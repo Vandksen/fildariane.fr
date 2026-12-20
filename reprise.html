@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Reprise des données de Mini-outils — Le Fil d’Ariane</title>
+<link rel="icon" href="images/fil-ariane-icone.svg" type="image/svg+xml">
+<style>
+  body { margin: 0; background: #1136DB; font: 16px/1.55 "Inter Tight", system-ui, sans-serif; color: #0B1B4D; }
+  main { max-width: 520px; margin: 14vh auto; padding: 32px; background: #F4EFE3; border-radius: 16px; }
+  h1 { margin: 0 0 12px; font-size: 24px; color: #1136DB; }
+  a { color: #1136DB; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Reprise des données de Mini-outils</h1>
+  <p id="etat" role="status">En attente des données…</p>
+</main>
+<script>
+/* Reçoit les données d'un navigateur envoyées par mini-outils.fr (demenagement.js de ce site-là) :
+   réglages de localStorage et dossiers enregistrés (IndexedDB « mini-outils », magasin « fiches »).
+   Rien n'est écrasé : un réglage déjà présent ici est gardé, une fiche n'est remplacée que si celle
+   de Mini-outils est plus récente. Seule l'origine mini-outils.fr est acceptée. */
+(function () {
+  "use strict";
+  var ORIGINES = ["https://mini-outils.fr", "https://www.mini-outils.fr"];
+  var etat = document.getElementById("etat");
+  var source = window.opener;
+  if (!source) {
+    etat.innerHTML = "Rien à reprendre ici. Ouvrez <a href=\"https://mini-outils.fr/\">mini-outils.fr</a> dans ce navigateur : la page propose le transfert. Sinon, <a href=\"./\">allez à l’accueil</a>.";
+    return;
+  }
+
+  function base() {
+    return new Promise(function (ok, ko) {
+      var d = indexedDB.open("mini-outils", 1);
+      d.onupgradeneeded = function () {
+        var m = d.result.createObjectStore("fiches", { keyPath: "id" });
+        m.createIndex("outil", "outil");
+        m.createIndex("dossier", "dossier");
+      };
+      d.onsuccess = function () { ok(d.result); };
+      d.onerror = function () { ko(d.error || new Error("stockage indisponible")); };
+    });
+  }
+  function ficheValide(f) {
+    return f && typeof f.id === "string" && f.id && typeof f.dossier === "string" && /^[a-z0-9-]+\.html$/.test(f.outil || "") &&
+           f.champs && typeof f.champs === "object" && typeof f.modifieLe === "string";
+  }
+  function ecritFiches(liste) {
+    if (!liste.length) return Promise.resolve(0);
+    return base().then(function (db) {
+      return new Promise(function (ok, ko) {
+        var t = db.transaction("fiches", "readwrite"), m = t.objectStore("fiches"), n = 0;
+        liste.forEach(function (f) {
+          if (!ficheValide(f)) return;
+          var r = m.get(f.id);
+          r.onsuccess = function () {
+            if (!r.result || r.result.modifieLe < f.modifieLe) { m.put(f); n++; }
+          };
+        });
+        t.oncomplete = function () { db.close(); ok(n); };
+        t.onerror = t.onabort = function () { db.close(); ko(t.error || new Error("écriture impossible")); };
+      });
+    });
+  }
+
+  var origine = null;
+  window.addEventListener("message", function (e) {
+    if (ORIGINES.indexOf(e.origin) < 0 || e.source !== source || !e.data || e.data.type !== "donnees") return;
+    origine = e.origin;
+    var p = e.data.paquet;
+    if (!p || p.format !== "fildariane-transfert") { source.postMessage({ type: "erreur", message: "données illisibles" }, origine); return; }
+    var reglages = 0;
+    try {
+      Object.keys(p.local || {}).forEach(function (k) {
+        if (typeof p.local[k] === "string" && localStorage.getItem(k) === null) { localStorage.setItem(k, p.local[k]); reglages++; }
+      });
+    } catch (er) {}
+    ecritFiches(Array.isArray(p.fiches) ? p.fiches : []).then(function (n) {
+      try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (er) {}
+      etat.textContent = "Données reprises : " + n + " enregistrement(s) et " + reglages + " réglage(s). Cet onglet va se fermer.";
+      source.postMessage({ type: "fait", fiches: n, reglages: reglages }, origine);
+      setTimeout(function () { window.close(); }, 800);
+    }).catch(function (er) {
+      etat.textContent = "Le transfert a échoué : " + er.message;
+      source.postMessage({ type: "erreur", message: er.message }, origine);
+    });
+  });
+  // Signale à mini-outils.fr que la page est prête à recevoir (les deux adresses possibles).
+  ORIGINES.forEach(function (o) { try { source.postMessage({ type: "pret" }, o); } catch (er) {} });
+})();
+</script>
+</body>
+</html>
