@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.151.1";
+  var VERSION = "1.151.2";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -121,11 +121,10 @@ window.MiniOutils = (function () {
   // (compte.js) ; il porte une pastille « PRO » dans le menu, sur l'accueil et sur sa page.
   // « sous » : sous-catégorie du menu ; les pages d'une même sous-catégorie se suivent dans la liste.
   // Catégorie « Wiki » du menu (1.150.0) : le wiki du cabinet, outil PRO à part. Son contenu est lu
-  // dans le stockage privé (wiki.html) ; les entrées suivantes ouvrent une page du wiki par l'adresse.
+  // dans une table protégée (wiki.html) ; les entrées suivantes ouvrent une page du wiki par l'adresse.
   // WIKI_OUTIL : la seule entrée qui compte comme un outil (accès PRO, recherche, accueil).
   var WIKI = [
-    { fichier: "wiki.html", nom: "Accueil du wiki", pro: true, nouveau: "2026-12-20", mots: "wiki procedures fiches rubriques cabinet" },
-    { fichier: "wiki.html#bibliotheque", nom: "Bibliothèque", mots: "wiki base documentaire documents formations" },
+    { fichier: "wiki.html", nom: "Accueil du wiki", pro: true, nouveau: "2026-12-20", mots: "wiki procedures fiches rubriques cabinet bibliotheque base documentaire documents formations" },
     { fichier: "wiki.html#sci", nom: "Sociétés civiles immobilières", mots: "wiki sci fiche" },
     { fichier: "wiki.html#lmnp", nom: "Loueur meublé non professionnel", mots: "wiki lmnp location meublee fiche" }
   ];
@@ -142,8 +141,8 @@ window.MiniOutils = (function () {
   ];
   // Icône du site : le « M » du logo, agrandi deux fois, avec son ombre dure, sur une
   // grille de 24 × 24 cases. "1" = couleur principale, "3" = ombre, "." = vide.
-  // Le même dessin est recopié dans icones/generer.py pour les icônes de l'application,
-  // et dans pdf.js (ICONE_M) pour l'en-tête des justificatifs.
+  // Les icônes de l'application sont Ariane depuis 1.151.2 (icones/generer-ariane.js) ; ce dessin reste
+  // dans pdf.js (ICONE_M) pour l'en-tête des justificatifs.
   var PIXELS = [
     "........................",
     "........................",

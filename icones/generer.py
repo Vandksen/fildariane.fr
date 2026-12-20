@@ -1,4 +1,5 @@
-"""Génère les icônes PNG de l'application (le « M » du logo en pixels sur fond bleu) et celle
+"""Depuis 1.151.2, les icônes de l'application sont la silhouette d'Ariane (icones/generer-ariane.js) ;
+ce script ne produit plus que celles des fichiers « .mo ». Autrefois : génère les icônes PNG de l'application (le « M » du logo en pixels sur fond bleu) et celle
 des fichiers « .mo ».
 
 À relancer seulement si le dessin change :  python3 icones/generer.py
@@ -130,13 +131,13 @@ def png_fichier(chemin, taille):
 
 ici = os.path.dirname(os.path.abspath(__file__))
 # Icônes « any » de l'application installée : petits coins arrondis (environ 12 % du côté).
-png(os.path.join(ici, "icone-m-192.png"), 192, 7, rayon=23)
-png(os.path.join(ici, "icone-m-512.png"), 512, 18, rayon=61)
+# png(os.path.join(ici, "icone-m-192.png"), 192, 7, rayon=23)  # remplacé par generer-ariane.js (1.151.2)
+# png(os.path.join(ici, "icone-m-512.png"), 512, 18, rayon=61)  # remplacé par generer-ariane.js (1.151.2)
 # Icône « maskable » : dessin plus petit, pour rester dans la zone sûre une fois rognée en rond.
 # Carrée : c'est le système qui la découpe.
-png(os.path.join(ici, "icone-m-512-maskable.png"), 512, 14)
+# png(os.path.join(ici, "icone-m-512-maskable.png"), 512, 14)  # remplacé par generer-ariane.js (1.151.2)
 # Écran d'accueil iPhone / iPad : carrée, iOS arrondit lui-même (des coins transparents y deviendraient noirs).
-png(os.path.join(ici, "icone-m-180.png"), 180, 6)
+# png(os.path.join(ici, "icone-m-180.png"), 180, 6)  # remplacé par generer-ariane.js (1.151.2)
 # Fichier « .mo » (export des dossiers) : icône montrée par le système quand l'application est installée
 # (file_handlers du manifeste).
 png_fichier(os.path.join(ici, "fichier-mo-192.png"), 192)

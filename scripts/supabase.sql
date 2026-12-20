@@ -696,3 +696,56 @@ alter table public.outils_portail drop constraint if exists outils_portail_fourn
 alter table public.outils_portail add constraint outils_portail_fournisseur_check check (fournisseur in ('ariane'));
 alter table public.affectations drop constraint if exists affectations_cabinet_check;
 alter table public.affectations add constraint affectations_cabinet_check check (cabinet in ('ariane'));
+
+-- ---------------------------------------------------------------------------------------------
+-- 1.151.2 : pages du wiki du cabinet (wiki.html) dans une table protégée, au lieu du seau « guides ».
+-- Lecture : comptes qui ont l'accès « wiki » (ou admin). Écriture : jamais par l'API, sauf la
+-- fonction depose_wiki_page, qui exige un jeton de dépôt valable 24 h dont seule l'empreinte
+-- (sha256) est gardée dans wiki_jeton. Le contenu du wiki n'entre jamais dans le dépôt du site.
+-- ---------------------------------------------------------------------------------------------
+create table if not exists public.wiki_pages (
+  page text primary key check (page ~ '^[a-z0-9-]+$'),
+  contenu text not null,
+  modifie_le timestamptz not null default now()
+);
+alter table public.wiki_pages enable row level security;
+revoke all on public.wiki_pages from anon;
+revoke insert, update, delete on public.wiki_pages from authenticated;
+grant select on public.wiki_pages to authenticated;
+drop policy if exists "wiki_pages : lire avec l'accès au wiki" on public.wiki_pages;
+create policy "wiki_pages : lire avec l'accès au wiki" on public.wiki_pages
+  for select to authenticated
+  using ((select public.est_admin()) or (not (select public.est_bloque()) and exists (
+    select 1 from public.acces a where a.compte = (select auth.uid()) and a.outil = 'wiki')));
+
+create table if not exists public.wiki_jeton (
+  empreinte text primary key,
+  expire_le timestamptz not null default now() + interval '24 hours'
+);
+alter table public.wiki_jeton enable row level security;
+revoke all on public.wiki_jeton from anon, authenticated;
+
+create or replace function public.depose_wiki_page(jeton text, page text, contenu text)
+returns void language plpgsql security definer set search_path to '' as $function$
+#variable_conflict use_variable
+begin
+  if jeton is null or not exists (
+    select 1 from public.wiki_jeton j
+    where j.empreinte = encode(sha256(convert_to(jeton, 'UTF8')), 'hex') and j.expire_le > now()
+  ) then
+    raise exception 'Jeton du wiki refusé ou expiré' using errcode = '42501';
+  end if;
+  if page is null or page !~ '^[a-z0-9-]+$' then
+    raise exception 'Nom de page invalide';
+  end if;
+  if coalesce(length(contenu), 0) = 0 or length(contenu) > 2000000 then
+    raise exception 'Page vide ou trop longue';
+  end if;
+  insert into public.wiki_pages as w (page, contenu, modifie_le)
+    values (depose_wiki_page.page, depose_wiki_page.contenu, now())
+    on conflict on constraint wiki_pages_pkey do update set contenu = excluded.contenu, modifie_le = now();
+end;
+$function$;
+grant execute on function public.depose_wiki_page(text, text, text) to anon, authenticated;
+-- Nouveau jeton (empreinte calculée hors de la base, le jeton lui-même n'y entre pas) :
+-- insert into public.wiki_jeton(empreinte) values ('<sha256 hex du jeton>');

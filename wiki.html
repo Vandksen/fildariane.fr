@@ -65,7 +65,7 @@ main { padding: 0 !important; margin: 0 !important; max-width: none !important; 
   // « wiki »), que la base ne rend qu'aux comptes qui ont l'accès « wiki ». En aperçu local, elles
   // sont lues dans prive/wiki/, dossier exclu de git.
   var OUTIL = "wiki";
-  var PAGES = ["index", "bibliotheque", "sci", "lmnp"];
+  var PAGES = ["index", "sci", "lmnp"];
   var LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   var cadre = $("cadre"), urlCourante = null, lance = false;
 
@@ -74,12 +74,17 @@ main { padding: 0 !important; margin: 0 !important; max-width: none !important; 
       if (!r.ok) throw new Error("fichier absent de prive/" + OUTIL + "/");
       return r.arrayBuffer();
     });
-    return window.MiniCompte.fichierPrive("guides/" + OUTIL + "/" + nom);
+    // En ligne : table protégée wiki_pages ; repli sur l'ancien dépôt du seau « guides ».
+    return window.MiniCompte.pageWiki(nom.replace(/\.html$/, "")).catch(function () {
+      return window.MiniCompte.fichierPrive("guides/" + OUTIL + "/" + nom);
+    });
   }
 
   // Adresse : wiki.html#sci ou wiki.html#index~r-7 (page du wiki, puis ancre dans la page).
   function litAdresse() {
     var h = decodeURIComponent(location.hash.slice(1)).split("~");
+    // La Bibliothèque fait partie de l'accueil depuis 1.151.2 : les anciens liens y mènent.
+    if (h[0] === "bibliotheque") return { page: "index", ancre: "bibliotheque" };
     return { page: PAGES.indexOf(h[0]) !== -1 ? h[0] : "index", ancre: h[1] || "" };
   }
 
