@@ -18,9 +18,12 @@
 /* Le wiki est un document protégé : cette page n'en contient aucun texte. Une fois l'accès vérifié,
    ses pages sont lues dans le stockage privé Supabase (seau « guides », dossier « wiki ») et
    affichées dans le cadre ci-dessous. */
-.wiki-cadre { display: block; width: 100%; height: calc(100vh - 140px); min-height: 560px; border: 1px solid var(--line); border-radius: var(--rayon-m); background: #fff; }
-.wiki-large { max-width: 1440px; margin: 8px auto 0; padding: 0 24px; }
-@media (max-width: 700px) { .wiki-large { padding: 0 8px; } }
+/* Le wiki prend toute la page : pas de titre, pas de pied, cadre à la hauteur de la fenêtre. */
+main { padding: 0 !important; margin: 0 !important; max-width: none !important; }
+#actions-page, .site-footer { display: none !important; }
+.visuellement-masque { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.wiki-cadre { display: block; width: 100%; height: calc(100dvh - 60px); min-height: 480px; border: 0; background: var(--paper); }
+.wiki-large { max-width: none; margin: 0; padding: 0; }
 .wiki-attente { display: grid; gap: 14px; padding: 28px; border: 1px solid var(--line); border-radius: var(--rayon-m); min-height: 420px; align-content: start; }
 .wiki-attente span { display: block; height: 14px; border-radius: 7px; background: var(--line); }
 .wiki-attente span:nth-child(3n) { width: 60%; } .wiki-attente span:nth-child(3n+1) { width: 85%; }
@@ -37,11 +40,7 @@
   <span>LE FIL D’ARIANE</span>
 </div>
 <main>
-  <div class="conteneur prose">
-    <p class="eyebrow">Wiki</p>
-    <h1>Wiki du <em>cabinet.</em></h1>
-    <p class="lead">Les procédures, les fiches techniques et la base documentaire du cabinet, réservées aux comptes qui y ont accès.</p>
-  </div>
+  <h1 class="visuellement-masque">Wiki du cabinet</h1>
   <div class="wiki-large">
     <div class="zone-pro" id="zonePro">
       <div class="contenu-pro">
@@ -49,18 +48,12 @@
           <p id="etat" role="status">Le wiki s'affiche une fois connecté avec un compte qui y a accès.</p>
           <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
         </div>
-        <iframe class="wiki-cadre" id="cadre" title="Wiki du cabinet" hidden></iframe>
+        <iframe class="wiki-cadre" id="cadre" title="Wiki du cabinet" allow="clipboard-write" hidden></iframe>
       </div>
       <div class="verrou-pro" hidden></div>
     </div>
   </div>
 </main>
-<footer class="site-footer">
-  <div class="conteneur">
-    <span>Wiki réservé aux comptes PRO</span>
-    <span>Son contenu n'est ni copié ni publié avec le site.</span>
-  </div>
-</footer>
 </div>
 <script src="commun.js"></script>
 <script src="compte.js"></script>
@@ -105,12 +98,36 @@
     });
   }
 
+  // Couleurs selon le type d'accès : le wiki reprend celles de la page (bleu d'origine, anthracite et
+  // orange du cabinet, mode sombre), lues dans les variables de commun.css. Variable du wiki ← du site.
+  var COULEURS = { "--or": "--blue", "--or-texte": "--blue-texte", "--sur-or": "--on-blue", "--sur-or-pale": "--on-blue-muted",
+    "--encre": "--ink", "--gris": "--muted", "--fond": "--cream", "--blanc": "--paper", "--puce": "--chip",
+    "--filet": "--line", "--carte": "--surface-elevee", "--rouge": "--rouge" };
+  function appliqueCouleurs() {
+    var doc = cadre.contentDocument;
+    if (!doc || !doc.documentElement) return;
+    var site = getComputedStyle(document.documentElement), racine = doc.documentElement;
+    Object.keys(COULEURS).forEach(function (v) {
+      var valeur = site.getPropertyValue(COULEURS[v]).trim();
+      if (valeur && valeur.indexOf("var(") === -1) racine.style.setProperty(v, valeur);
+    });
+    racine.classList.toggle("sombre", document.documentElement.classList.contains("theme-sombre"));
+  }
+  // Changement d'apparence ou de compte pendant la lecture (classes posées sur html par le site).
+  new MutationObserver(appliqueCouleurs).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+
   // Liens entre pages du wiki : interceptés dans le cadre, chargés depuis le stockage privé.
   function prepare(ancre) {
     $("attente").hidden = true; cadre.hidden = false;
     var doc = cadre.contentDocument;
     if (!doc) return;
-    if (ancre) { var cible = doc.getElementById(ancre); if (cible) cible.scrollIntoView(); }
+    appliqueCouleurs();
+    // Paragraphe visé : le wiki déplie ses toggles et l'amène en vue (ouvrirCible, app.js du wiki),
+    // une fois la mise en page posée.
+    if (ancre) setTimeout(function () {
+      var w = cadre.contentWindow, cible = doc.getElementById(ancre);
+      if (w && w.ouvrirCible) w.ouvrirCible(); else if (cible) cible.scrollIntoView();
+    }, 120);
     doc.addEventListener("click", function (e) {
       var a = e.target.closest && e.target.closest("a[href]");
       if (!a) return;
@@ -133,6 +150,16 @@
     ouvre(p.page, p.ancre);
     window.addEventListener("hashchange", function () { var q = litAdresse(); ouvre(q.page, q.ancre); });
   }
+
+  // Hauteur du cadre : de son bord haut jusqu'au bas de la fenêtre.
+  function ajuste() {
+    // Jusqu'au bas de la fenêtre. Le cadre de la page (#contenu) peut être réduit par une
+    // transformation : la hauteur est corrigée de cette échelle.
+    var r = cadre.getBoundingClientRect(), echelle = cadre.offsetHeight ? r.height / cadre.offsetHeight : 1;
+    cadre.style.height = Math.max(480, Math.round((window.innerHeight - r.top) / (echelle || 1))) + "px";
+  }
+  window.addEventListener("resize", ajuste);
+  new MutationObserver(ajuste).observe(cadre, { attributes: true, attributeFilter: ["hidden"] });
 
   if (LOCAL) charge();
   else window.MiniCompte.verrouPro(OUTIL, $("zonePro"), charge);
