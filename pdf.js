@@ -33,8 +33,8 @@
   };
   var SITE = "https://fildariane.fr/";
 
-  // Icône du site : le « M » en pixels avec son ombre dure, recopié de PIXELS dans commun.js
-  // (cadré sur les 20 cases utiles). "1" = bleu, "3" = ombre, "." = vide.
+  // Ancienne icône du site, gardée en secours si le dessin d'Ariane ne peut pas être lu :
+  // le « M » en pixels avec son ombre dure (cadré sur les 20 cases utiles). "1" = bleu, "3" = ombre.
   var ICONE_M = [
     "....................",
     "....................",
@@ -57,6 +57,62 @@
     "....................",
     "...................."
   ];
+
+  // Icône du site dans les PDF (1.151.3) : la silhouette d'Ariane, lue dans le dessin vectoriel
+  // images/fil-ariane-icone.svg (le dessin seul, sans son carré de fond) et traduite en tracés PDF, sans
+  // recopie du dessin ici. Lu dès le chargement ; à défaut, lu au premier PDF. Sans lui, le « M ».
+  var ICONE_SVG = "images/fil-ariane-icone.svg";
+  var traceAriane = null;
+  function lisAriane(source) {
+    if (traceAriane || !source) return traceAriane;
+    var g = /<g transform="translate\(([-\d.]+) ([-\d.]+)\) scale\(([\d.]+)\) translate\(([-\d.]+) ([-\d.]+)\)"/.exec(source);
+    var chemins = source.match(/ d="[^"]+"/g);
+    if (!g || !chemins) return null;
+    var ax = +g[1], ay = +g[2], ech = +g[3], bx = +g[4], by = +g[5];
+    // Repère du PDF : 0 à 256, y vers le haut.
+    var xs = [], ys = [];
+    var pt = function (x, y) {
+      var X = ax + ech * (x + bx), Y = 256 - (ay + ech * (y + by));
+      xs.push(X); ys.push(Y);
+      return nombre(X) + " " + nombre(Y);
+    };
+    var ops = [];
+    chemins.forEach(function (d) {
+      var j = d.slice(4, -1).match(/[MLCHVZ]|-?\d*\.?\d+(?:e-?\d+)?/gi), i = 0, cmd = "", x = 0, y = 0, x0 = 0, y0 = 0;
+      while (i < j.length) {
+        if (/[a-z]/i.test(j[i])) cmd = j[i++];
+        if (cmd === "Z" || cmd === "z") { ops.push("h"); x = x0; y = y0; continue; }
+        if (cmd === "M" || cmd === "L") {
+          x = +j[i]; y = +j[i + 1]; i += 2;
+          ops.push(pt(x, y) + (cmd === "M" ? " m" : " l"));
+          if (cmd === "M") { x0 = x; y0 = y; cmd = "L"; }
+        } else if (cmd === "H") { x = +j[i++]; ops.push(pt(x, y) + " l"); }
+        else if (cmd === "V") { y = +j[i++]; ops.push(pt(x, y) + " l"); }
+        else if (cmd === "C") {
+          ops.push(pt(+j[i], +j[i + 1]) + " " + pt(+j[i + 2], +j[i + 3]) + " " + pt(+j[i + 4], +j[i + 5]) + " c");
+          x = +j[i + 4]; y = +j[i + 5]; i += 6;
+        } else return;   // commande inattendue : on laisse le « M »
+      }
+    });
+    // Le dessin seul, en bleu, sans fond (pair-impair, comme dans le SVG), agrandi pour occuper
+    // tout le carré de l'icône : on le recadre sur ses bords réels, centré.
+    var x1 = Math.min.apply(null, xs), x2 = Math.max.apply(null, xs), y1 = Math.min.apply(null, ys), y2 = Math.max.apply(null, ys);
+    var f = 256 / Math.max(x2 - x1, y2 - y1), dx = (256 - f * (x2 - x1)) / 2 - f * x1, dy = (256 - f * (y2 - y1)) / 2 - f * y1;
+    traceAriane = "0.067 0.212 0.859 rg q " + nombre(f) + " 0 0 " + nombre(f) + " " + nombre(dx) + " " + nombre(dy) + " cm " + ops.join(" ") + " f* Q";
+    return traceAriane;
+  }
+  function chargeAriane(synchrone) {
+    if (traceAriane) return;
+    try {
+      if (synchrone) {
+        var x = new XMLHttpRequest(); x.open("GET", ICONE_SVG, false); x.send();
+        if (x.status === 200 || x.status === 0) lisAriane(x.responseText);
+      } else if (window.fetch) {
+        fetch(ICONE_SVG).then(function (r) { return r.ok ? r.text() : ""; }).then(lisAriane).catch(function () {});
+      }
+    } catch (e) { /* hors ligne sans copie : le « M » reste */ }
+  }
+  chargeAriane(false);
 
   // Largeurs des caractères d'Helvetica et d'Helvetica gras, en millièmes du corps, pour les
   // codes 32 à 126. Elles servent à aligner à droite et à couper les lignes.
@@ -156,6 +212,8 @@
     // Les images posées sont gardées dans « images », dans l'ordre de pose.
     // Les champs de formulaire de chaque page vont dans « champs », en parallèle de « pages ».
     var pages = [[]], contenu = pages[0], liens = [[]], images = [], champs = [[]], noms = {}, courante = 0;
+    // Icône d'Ariane : un seul dessin par document, rangé avec les images (numéro dans « images »).
+    var formeAriane = 0;
     // Deux champs ne peuvent pas porter le même nom : le second reçoit un numéro.
     var unique = function (nom) {
       nom = String(nom || "champ").replace(/[.()\\]/g, "_");
@@ -223,10 +281,18 @@
         contenu.push(couleur(nom || "fond") + " rg " + nombre(x) + " " + nombre(HAUTEUR - y - h) + " " + nombre(l) + " " + nombre(h) + " re f");
         return doc;
       },
-      // Icône « M » du site dans un carré de « cote » points, coin haut gauche en (x, y) :
+      // Icône du site (Ariane, à défaut le « M ») dans un carré de « cote » points, coin haut gauche en (x, y).
+      // Secours du « M » :
       // toute la forme dans la couleur d'ombre, puis les cases bleues par-dessus, chaque
       // suite de cases d'une ligne en un seul rectangle.
       iconeM: function (x, y, cote) {
+        chargeAriane(true);
+        if (traceAriane) {
+          if (!formeAriane) { images.push({ forme: traceAriane, cote: 256 }); formeAriane = images.length; }
+          var e = cote / 256;
+          contenu.push("q " + nombre(e) + " 0 0 " + nombre(e) + " " + nombre(x) + " " + nombre(HAUTEUR - y - cote) + " cm /Im" + formeAriane + " Do Q");
+          return doc;
+        }
         var c = cote / ICONE_M.length;
         [["13", "ombre"], ["1", "bleu"]].forEach(function (passe) {
           ICONE_M.forEach(function (ligne, j) {
@@ -320,6 +386,10 @@
                     "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
         objets = objets.concat(annotations);
         images.forEach(function (im) {
+          if (im.forme) {
+            objets.push("<< /Type /XObject /Subtype /Form /BBox [0 0 " + im.cote + " " + im.cote + "] /Length " + im.forme.length + " >>\nstream\n" + im.forme + "\nendstream");
+            return;
+          }
           if (im.jpeg) {
             // Photo ou page rendue en JPEG : le PDF lit directement le fichier JPEG (DCTDecode).
             var jpeg = atob(im.jpeg);

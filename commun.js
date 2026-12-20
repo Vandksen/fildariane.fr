@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.151.2";
+  var VERSION = "1.151.3";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -142,7 +142,7 @@ window.MiniOutils = (function () {
   // Icône du site : le « M » du logo, agrandi deux fois, avec son ombre dure, sur une
   // grille de 24 × 24 cases. "1" = couleur principale, "3" = ombre, "." = vide.
   // Les icônes de l'application sont Ariane depuis 1.151.2 (icones/generer-ariane.js) ; ce dessin reste
-  // dans pdf.js (ICONE_M) pour l'en-tête des justificatifs.
+  // dans pdf.js (ICONE_M), en secours de l'icône d'Ariane des justificatifs.
   var PIXELS = [
     "........................",
     "........................",
