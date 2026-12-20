@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.149.0";
+  var VERSION = "1.150.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -119,13 +119,22 @@ window.MiniOutils = (function () {
   // pro: true (dans n'importe quelle catégorie) : outil PRO, réservé aux comptes qui y ont accès
   // (compte.js) ; il porte une pastille « PRO » dans le menu, sur l'accueil et sur sa page.
   // « sous » : sous-catégorie du menu ; les pages d'une même sous-catégorie se suivent dans la liste.
+  // Catégorie « Wiki » du menu (1.150.0) : le wiki du cabinet, outil PRO à part. Son contenu est lu
+  // dans le stockage privé (wiki.html) ; les entrées suivantes ouvrent une page du wiki par l'adresse.
+  // WIKI_OUTIL : la seule entrée qui compte comme un outil (accès PRO, recherche, accueil).
+  var WIKI = [
+    { fichier: "wiki.html", nom: "Accueil du wiki", pro: true, nouveau: "2026-12-20", mots: "wiki procedures fiches rubriques cabinet" },
+    { fichier: "wiki.html#bibliotheque", nom: "Bibliothèque", mots: "wiki base documentaire documents formations" },
+    { fichier: "wiki.html#sci", nom: "Sociétés civiles immobilières", mots: "wiki sci fiche" },
+    { fichier: "wiki.html#lmnp", nom: "Loueur meublé non professionnel", mots: "wiki lmnp location meublee fiche" }
+  ];
+  var WIKI_OUTIL = [{ fichier: "wiki.html", nom: "Wiki du cabinet", pro: true, nouveau: "2026-12-20", mots: "wiki procedures fiches base documentaire sci lmnp formations" }];
   var REFERENTIEL = [
     { fichier: "pcg.html", nom: "Plan de comptes", sous: "Comptabilité", mots: "pcg comptes plan" },
     { fichier: "reglement-pcg.html", nom: "Règlement du PCG", sous: "Comptabilité", mots: "anc 2014-03 pcg reglement" },
     { fichier: "guide-bnc.html", nom: "Guide fiscal BNC", sous: "Fiscalité", pro: true, nouveau: "2026-12-10", mots: "2035 bnc liberal guide fiscal declaration controlee" },
     { fichier: "taux-interets.html", nom: "Taux d'intérêts déductibles", sous: "Fiscalité", mots: "cca taux maximal deductible 39-1 455 compte courant associe" },
     { fichier: "taux-interet-legal.html", nom: "Taux de l'intérêt légal", sous: "Fiscalité", mots: "taux legal" },
-    { fichier: "wiki.html", nom: "Wiki du cabinet", sous: "Cabinet", pro: true, nouveau: "2026-12-20", mots: "wiki procedures fiches base documentaire sci lmnp formations" },
     { fichier: "veille.html", nom: "Veille comptable et fiscale", sous: "Veille et données", mots: "actualite fiscale" },
     { fichier: "ventes-immobilieres.html", nom: "Ventes immobilières", sous: "Veille et données", pro: true, mots: "dvf prix immobilier" },
     { fichier: "questions-clients.html", nom: "Questions aux clients", sous: "Relation client", mots: "questionnaire client" }
@@ -749,7 +758,7 @@ window.MiniOutils = (function () {
     var champ = $("recherche-accueil"), liste = $("resultats-accueil");
     if (!champ || !liste) return;
     var simple = function (t) { return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); };
-    var tous = OUTILS.concat(ANALYSE, DASHBOARD, REFERENTIEL);
+    var tous = OUTILS.concat(ANALYSE, DASHBOARD, REFERENTIEL, WIKI_OUTIL);
     var trouves = [], active = 0;
     var dessine = function () {
       liste.textContent = "";
@@ -889,7 +898,7 @@ window.MiniOutils = (function () {
     var page = location.pathname.split("/").pop() || "index.html", suite = SUITES[page];
     var main = document.querySelector("main > .conteneur");
     if (!suite || !main) return;
-    var cible = OUTILS.concat(ANALYSE, DASHBOARD, REFERENTIEL).filter(function (o) { return o.fichier === suite[0]; })[0];
+    var cible = OUTILS.concat(ANALYSE, DASHBOARD, REFERENTIEL, WIKI_OUTIL).filter(function (o) { return o.fichier === suite[0]; })[0];
     if (!cible || (cible.horsCabinet && estCabinet())) return;
     var a = document.createElement("a");
     a.className = "etape-suivante" + (cible.horsCabinet ? " hors-cabinet" : "");
@@ -1013,6 +1022,7 @@ window.MiniOutils = (function () {
                ' title="' + o.nom + '"' + (o.mots ? ' data-mots="' + o.mots + '"' : '') + '><span class="lib">' + o.nom + '</span></a>';
       }).join(""), "outil")) +
       // Référentiel : entrées rangées par sous-catégorie (champ « sous »), comme les catégories d'outils.
+      rubrique("wiki", "Wiki", entreesOutils(WIKI, "entree")) +
       rubrique("referentiel", "Référentiel", entreesOutils(REFERENTIEL, "entree")) +
       rubrique("a-propos", "À propos", [
         ["a-propos.html", "Qui sommes-nous", ICONE_APROPOS],
@@ -1052,7 +1062,7 @@ window.MiniOutils = (function () {
       '<span><a class="compte-email" id="compte-email" href="connexion.html" hidden>Connecté</a>' +
       '<span id="pied-envoi">Saisies jamais envoyées</span> — <a class="version" href="versions.html" title="Version ' + VERSION + ' : nouveautés">v' + VERSION + '</a></span></div>';
     // Pastille PRO au bout de l'entrée de chaque outil PRO, et libellé de l'entrée du compte.
-    OUTILS.concat(ANALYSE, DASHBOARD, REFERENTIEL).forEach(function (o) {
+    OUTILS.concat(ANALYSE, DASHBOARD, REFERENTIEL, WIKI_OUTIL).forEach(function (o) {
       var a = (o.pro || o.beta) && nav.querySelector('a.entree[href="' + o.fichier + '"]');
       if (a) a.insertAdjacentHTML("beforeend", o.pro ? PASTILLE_PRO : PASTILLE_BETA);
       var n = estNouveau(o) && nav.querySelector('a.entree[href="' + o.fichier + '"]');
@@ -2316,7 +2326,7 @@ window.MiniOutils = (function () {
   // suite du surtitre au-dessus du titre ; sur l'accueil, sur la carte de chaque outil.
   function etiquettesType() {
     var tous = OUTILS.concat(ANALYSE, DASHBOARD);
-    var pro = OUTILS.concat(ANALYSE, DASHBOARD, REFERENTIEL).filter(function (o) { return o.pro; });
+    var pro = OUTILS.concat(ANALYSE, DASHBOARD, REFERENTIEL, WIKI_OUTIL).filter(function (o) { return o.pro; });
     var etiquette = function (outil) {
       var t = TYPES[outil.type];
       if (!t) return null;
@@ -2952,7 +2962,7 @@ window.MiniOutils = (function () {
     var section = $("outils"), titres = section ? section.querySelectorAll("h3.cartes-titre") : [];
     if (!titres.length) return;
     var premier = titres[0];
-    var tous = OUTILS.concat(ANALYSE, DASHBOARD, REFERENTIEL);
+    var tous = OUTILS.concat(ANALYSE, DASHBOARD, REFERENTIEL, WIKI_OUTIL);
     var raccourcis = document.createElement("div");
     raccourcis.className = "plus-utilises";
     // Sur ce poste : les outils les plus copiés d'abord (au moins deux copies), complétés par la liste fixe.
@@ -3606,7 +3616,7 @@ window.MiniOutils = (function () {
            envoieScanner: envoieScanner, fenetreLocal: fenetreLocal, brancheLocal: brancheLocal, aLaLigne: aLaLigne, afficheNote: afficheNote, calculs: calculs,
            TRACE_COMPTE: TRACE_COMPTE, icone: icone, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, etatPage: function () { return etatDeLaPage; },
            // Outils PRO : { cle (nom de la page sans « .html », utilisé dans la table « acces »), nom, fichier }.
-           outilsPro: OUTILS.concat(ANALYSE, DASHBOARD, REFERENTIEL).filter(function (o) { return o.pro; }).map(function (o) {
+           outilsPro: OUTILS.concat(ANALYSE, DASHBOARD, REFERENTIEL, WIKI_OUTIL).filter(function (o) { return o.pro; }).map(function (o) {
              return { cle: o.fichier.replace(/\.html$/, ""), nom: o.nom, fichier: o.fichier };
            }) };
 })();
