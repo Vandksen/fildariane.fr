@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Wiki du cabinet : procédures, fiches techniques et base documentaire, réservés aux comptes PRO.">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Wiki du cabinet — Le Fil d’Ariane</title>
+<link rel="canonical" href="https://fildariane.fr/wiki.html">
+<link rel="stylesheet" href="commun.css">
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* Le wiki est un document protégé : cette page n'en contient aucun texte. Une fois l'accès vérifié,
+   ses pages sont lues dans le stockage privé Supabase (seau « guides », dossier « wiki ») et
+   affichées dans le cadre ci-dessous. */
+.wiki-cadre { display: block; width: 100%; height: calc(100vh - 140px); min-height: 560px; border: 1px solid var(--line); border-radius: var(--rayon-m); background: #fff; }
+.wiki-large { max-width: 1440px; margin: 8px auto 0; padding: 0 24px; }
+@media (max-width: 700px) { .wiki-large { padding: 0 8px; } }
+.wiki-attente { display: grid; gap: 14px; padding: 28px; border: 1px solid var(--line); border-radius: var(--rayon-m); min-height: 420px; align-content: start; }
+.wiki-attente span { display: block; height: 14px; border-radius: 7px; background: var(--line); }
+.wiki-attente span:nth-child(3n) { width: 60%; } .wiki-attente span:nth-child(3n+1) { width: 85%; }
+.wiki-attente p { margin: 0 0 8px; }
+</style>
+</head>
+<body>
+<script src="avant.js"></script>
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+<main>
+  <div class="conteneur prose">
+    <p class="eyebrow">Référentiel</p>
+    <h1>Wiki du <em>cabinet.</em></h1>
+    <p class="lead">Les procédures, les fiches techniques et la base documentaire du cabinet, réservées aux comptes qui y ont accès.</p>
+  </div>
+  <div class="wiki-large">
+    <div class="zone-pro" id="zonePro">
+      <div class="contenu-pro">
+        <div class="wiki-attente" id="attente">
+          <p id="etat" role="status">Le wiki s'affiche une fois connecté avec un compte qui y a accès.</p>
+          <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <iframe class="wiki-cadre" id="cadre" title="Wiki du cabinet" hidden></iframe>
+      </div>
+      <div class="verrou-pro" hidden></div>
+    </div>
+  </div>
+</main>
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Wiki réservé aux comptes PRO</span>
+    <span>Son contenu n'est ni copié ni publié avec le site.</span>
+  </div>
+</footer>
+</div>
+<script src="commun.js"></script>
+<script src="compte.js"></script>
+<script>
+(function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  // En ligne, les pages du wiki sont lues dans le stockage privé Supabase (seau « guides », dossier
+  // « wiki »), que la base ne rend qu'aux comptes qui ont l'accès « wiki ». En aperçu local, elles
+  // sont lues dans prive/wiki/, dossier exclu de git.
+  var OUTIL = "wiki";
+  var PAGES = ["index", "bibliotheque", "sci", "lmnp"];
+  var LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  var cadre = $("cadre"), urlCourante = null, lance = false;
+
+  function fichier(nom) {
+    if (LOCAL) return fetch("prive/" + OUTIL + "/" + nom, { cache: "no-store" }).then(function (r) {
+      if (!r.ok) throw new Error("fichier absent de prive/" + OUTIL + "/");
+      return r.arrayBuffer();
+    });
+    return window.MiniCompte.fichierPrive("guides/" + OUTIL + "/" + nom);
+  }
+
+  // Adresse : wiki.html#sci ou wiki.html#index~r-7 (page du wiki, puis ancre dans la page).
+  function litAdresse() {
+    var h = decodeURIComponent(location.hash.slice(1)).split("~");
+    return { page: PAGES.indexOf(h[0]) !== -1 ? h[0] : "index", ancre: h[1] || "" };
+  }
+
+  function ouvre(page, ancre) {
+    $("etat").textContent = "Chargement du wiki…";
+    fichier(page + ".html").then(function (buf) {
+      var url = URL.createObjectURL(new Blob([buf], { type: "text/html;charset=utf-8" }));
+      if (urlCourante) URL.revokeObjectURL(urlCourante);
+      urlCourante = url;
+      cadre.onload = function () { prepare(ancre); };
+      cadre.src = url + (ancre ? "#" + ancre : "");
+    }).catch(function (err) {
+      lance = false;
+      $("attente").hidden = false; cadre.hidden = true;
+      $("etat").textContent = "Le wiki n'a pas pu être chargé (" + (err && err.message || err) + "). Vérifiez la connexion, puis rechargez la page.";
+    });
+  }
+
+  // Liens entre pages du wiki : interceptés dans le cadre, chargés depuis le stockage privé.
+  function prepare(ancre) {
+    $("attente").hidden = true; cadre.hidden = false;
+    var doc = cadre.contentDocument;
+    if (!doc) return;
+    if (ancre) { var cible = doc.getElementById(ancre); if (cible) cible.scrollIntoView(); }
+    doc.addEventListener("click", function (e) {
+      var a = e.target.closest && e.target.closest("a[href]");
+      if (!a) return;
+      var href = a.getAttribute("href");
+      var m = /^([a-z-]+)\.html(?:\?[^#]*)?(?:#(.*))?$/.exec(href);
+      if (m && PAGES.indexOf(m[1]) !== -1) {
+        e.preventDefault();
+        var h = m[1] + (m[2] ? "~" + m[2] : "");
+        if (location.hash.slice(1) === h) ouvre(m[1], m[2] || ""); else location.hash = h;
+      } else if (/^(https?:|mailto:)/.test(href)) {
+        a.target = "_blank"; a.rel = "noopener";
+      }
+    });
+  }
+
+  function charge() {
+    if (lance) return;
+    lance = true;
+    var p = litAdresse();
+    ouvre(p.page, p.ancre);
+    window.addEventListener("hashchange", function () { var q = litAdresse(); ouvre(q.page, q.ancre); });
+  }
+
+  if (LOCAL) charge();
+  else window.MiniCompte.verrouPro(OUTIL, $("zonePro"), charge);
+})();
+</script>
+</body>
+</html>

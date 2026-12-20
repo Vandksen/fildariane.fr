@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.148.6";
+  var VERSION = "1.149.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -125,6 +125,7 @@ window.MiniOutils = (function () {
     { fichier: "guide-bnc.html", nom: "Guide fiscal BNC", sous: "Fiscalité", pro: true, nouveau: "2026-12-10", mots: "2035 bnc liberal guide fiscal declaration controlee" },
     { fichier: "taux-interets.html", nom: "Taux d'intérêts déductibles", sous: "Fiscalité", mots: "cca taux maximal deductible 39-1 455 compte courant associe" },
     { fichier: "taux-interet-legal.html", nom: "Taux de l'intérêt légal", sous: "Fiscalité", mots: "taux legal" },
+    { fichier: "wiki.html", nom: "Wiki du cabinet", sous: "Cabinet", pro: true, nouveau: "2026-12-20", mots: "wiki procedures fiches base documentaire sci lmnp formations" },
     { fichier: "veille.html", nom: "Veille comptable et fiscale", sous: "Veille et données", mots: "actualite fiscale" },
     { fichier: "ventes-immobilieres.html", nom: "Ventes immobilières", sous: "Veille et données", pro: true, mots: "dvf prix immobilier" },
     { fichier: "questions-clients.html", nom: "Questions aux clients", sous: "Relation client", mots: "questionnaire client" }
