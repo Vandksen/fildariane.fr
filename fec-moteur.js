@@ -33,18 +33,28 @@
   }
   function deux(n) { return (n < 10 ? "0" : "") + n; }
 
-  // « 1234,56 », « 1234.56 », « -12,5 », « 1 234,56 » -> centimes ; vide -> 0 ; illisible -> NaN.
+  // « 1234,56 », « 1234.56 », « -12,5 », « 1 234,56 », « 1.234,56 », « 1,234.56 » -> centimes ;
+  // vide -> 0 ; illisible -> NaN. Quand le point et la virgule sont tous deux présents, le dernier
+  // des deux est la décimale et l'autre sépare les milliers ; un même signe répété (« 1.234.567 »)
+  // sépare les milliers.
   function centimes(t) {
     var s = String(t == null ? "" : t).replace(/[\s  ]/g, "");
     if (s === "") return 0;
-    if (s.indexOf(",") !== -1 && s.indexOf(".") !== -1) s = s.replace(/\./g, "");
-    s = s.replace(",", ".");
+    var v = s.lastIndexOf(","), p = s.lastIndexOf(".");
+    if (v !== -1 && p !== -1) {
+      var dec = v > p ? "," : ".";
+      s = s.split(dec === "," ? "." : ",").join("").replace(dec, ".");
+    } else if (v !== -1 || p !== -1) {
+      var sep = v !== -1 ? "," : ".";
+      s = s.split(sep).length > 2 ? s.split(sep).join("") : s.replace(sep, ".");
+    }
     if (!/^[-+]?\d*\.?\d+$/.test(s)) return NaN;
     return Math.round(parseFloat(s) * 100);
   }
-  // AAAAMMJJ ou JJ/MM/AAAA -> {a, m, j} ; vide ou invalide -> null.
+  // AAAAMMJJ, JJ/MM/AAAA ou AAAA-MM-JJ -> {a, m, j} ; vide ou invalide -> null. Une heure qui
+  // suit la date (« 20261231 00:00:00 », « 31/12/2026 00:00 ») est ignorée.
   function lireDate(t) {
-    var s = String(t || "").trim(), d = /^(\d{4})(\d{2})(\d{2})$/.exec(s), r = null;
+    var s = String(t || "").trim().replace(/[ T]+\d{1,2}:\d{2}(:\d{2}([.,]\d+)?)?\s*$/, ""), d = /^(\d{4})(\d{2})(\d{2})$/.exec(s), r = null;
     if (d) r = { a: +d[1], m: +d[2], j: +d[3] };
     else if ((d = /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/.exec(s))) r = { a: +d[3], m: +d[2], j: +d[1] };
     else if ((d = /^(\d{4})-(\d{2})-(\d{2})/.exec(s))) r = { a: +d[1], m: +d[2], j: +d[3] };
@@ -124,6 +134,48 @@
     return r;
   }
 
+  // Écriture d'à-nouveaux : journal AN, RAN, ANO ou A-NOUV, ou libellé « à nouveau ».
+  function estAN(l) {
+    return /^(AN|RAN|A-?NOUV|ANO)$/i.test(l.journal) || /a.?nouveau|report a nouveau|à nouveau/i.test(l.journalLib + " " + l.libelle);
+  }
+  // Clé d'une écriture : journal et numéro (la date quand le numéro manque).
+  function cleEcriture(l) { return l.journal + "\u0001" + (l.num || rang(l.date)); }
+  // Écritures de clôture, à écarter de toute analyse :
+  // - détermination du résultat : toutes les lignes sur les classes 6 et 7, le compte 12 ou un 89,
+  //   dont au moins une ligne de classe 6 ou 7 ; sans elle, charges et produits seraient soldés et le
+  //   résultat lu serait nul ;
+  // - bilan de clôture : écriture du dernier jour qui touche un 89, sans classe 6 ni 7 ; sans elle,
+  //   tous les comptes de bilan seraient soldés.
+  // Les à-nouveaux n'en sont jamais. Renvoie { cles: { cle: true }, ecritures, lignes }.
+  function ecrituresCloture(lignes) {
+    var parCle = {}, ordre = [], max = 0;
+    lignes.forEach(function (l) {
+      var k = cleEcriture(l), e = parCle[k];
+      if (!e) { e = parCle[k] = { an: false, autres: false, gestion: false, resultat: false, bilan89: false, date: 0, nb: 0 }; ordre.push(k); }
+      e.nb++;
+      if (estAN(l)) e.an = true;
+      if (/^[67]/.test(l.compte)) e.gestion = true;
+      else if (/^(12|89)/.test(l.compte)) { e.resultat = true; if (/^89/.test(l.compte)) e.bilan89 = true; }
+      else e.autres = true;
+      e.date = Math.max(e.date, rang(l.date));
+      max = Math.max(max, rang(l.date));
+    });
+    var r = { cles: {}, ecritures: 0, lignes: 0 };
+    ordre.forEach(function (k) {
+      var e = parCle[k];
+      if (e.an) return;
+      var determination = e.gestion && e.resultat && !e.autres;
+      var bilan = e.bilan89 && !e.gestion && e.date === max;
+      if (determination || bilan) { r.cles[k] = true; r.ecritures++; r.lignes += e.nb; }
+    });
+    return r;
+  }
+  // Lignes du fichier sans les écritures de clôture.
+  function sansCloture(lignes, clo) {
+    clo = clo || ecrituresCloture(lignes);
+    return clo.ecritures ? lignes.filter(function (l) { return !clo.cles[cleEcriture(l)]; }) : lignes;
+  }
+
   // Balance des comptes généraux : [{ compte, libelle, debit, credit, solde }] triée par compte.
   // solde > 0 : débiteur.
   function balance(lignes) {
@@ -143,8 +195,11 @@
   // Contrôles de forme et chiffres clés.
   function controle(r) {
     var c = { nbLignes: r.lignes.length, totalDebit: 0, totalCredit: 0, journaux: [], premiere: null, derniere: null,
-              desequilibrees: [], sansNum: 0, sansValidation: 0, apresCloture: 0, resultat: 0, nbEcritures: 0 };
+              desequilibrees: [], sansNum: 0, sansValidation: 0, apresCloture: 0, resultat: 0, nbEcritures: 0, cloture: null };
     var parJournal = {}, parEcriture = {}, ordre = [];
+    // Le résultat est lu hors écritures de clôture, qui soldent les classes 6 et 7.
+    var clo = ecrituresCloture(r.lignes);
+    c.cloture = { ecritures: clo.ecritures, lignes: clo.lignes };
     r.lignes.forEach(function (l) {
       c.totalDebit += l.debit;
       c.totalCredit += l.credit;
@@ -156,7 +211,7 @@
       if (!l.num) c.sansNum++;
       if (!l.validDate) c.sansValidation++;
       if (r.cloture && rang(l.date) > rang(r.cloture)) c.apresCloture++;
-      if (/^[67]/.test(l.compte)) c.resultat += l.credit - l.debit;
+      if (/^[67]/.test(l.compte) && !clo.cles[cleEcriture(l)]) c.resultat += l.credit - l.debit;
       // Une écriture : même journal et même numéro.
       var cle = l.journal + "\u0001" + l.num;
       var e = parEcriture[cle];
@@ -210,7 +265,8 @@
 
   var api = { lire: lire, lireNom: lireNom, lireDate: lireDate, centimes: centimes, balance: balance, controle: controle,
               lignesDe: lignesDe, texteGrandLivre: texteGrandLivre, texteBalanceComparative: texteBalanceComparative,
-              dateFr: dateFr, rang: rang, brut: brut };
+              dateFr: dateFr, rang: rang, brut: brut, estAN: estAN, cleEcriture: cleEcriture,
+              ecrituresCloture: ecrituresCloture, sansCloture: sansCloture };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else racine.MoteurFec = api;
 })(typeof window !== "undefined" ? window : this);

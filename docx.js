@@ -141,6 +141,20 @@
         return d;
       },
       saut: function () { para('<w:r><w:br w:type="page"/></w:r>'); return d; },
+      // Libellé à gauche, montant calé à droite (tabulation droite en fin de ligne).
+      montant: function (libelle, valeur, o) {
+        o = o || {};
+        para(run(libelle, o) + '<w:r><w:tab/></w:r>' + run(valeur, o), '<w:tabs><w:tab w:val="right" w:pos="' + largeurUtile + '"/></w:tabs>' + espace(0, 60));
+        return d;
+      },
+      // Deux textes côte à côte (signatures) : le second commence au milieu de la ligne. \n : ligne suivante.
+      colonnes: function (gauche, droite, o) {
+        o = o || {};
+        var a = String(gauche).split("\n"), b = String(droite).split("\n"), n = Math.max(a.length, b.length), r = [];
+        for (var i = 0; i < n; i++) r.push((i ? '<w:r><w:br/></w:r>' : "") + run(a[i] || "", o) + '<w:r><w:tab/></w:r>' + run(b[i] || "", o));
+        para(r.join(""), '<w:keepLines/><w:tabs><w:tab w:val="left" w:pos="' + Math.round(largeurUtile / 2) + '"/></w:tabs>' + espace(o.avant || 0, 120));
+        return d;
+      },
       // Image JPEG { largeur, hauteur (pixels), jpeg (base64) }, à la largeur utile au plus, et à
       // la hauteur donnée (en cm) au plus. o : largeurCm (largeur imposée), gauche (sans cadre,
       // alignée à gauche : un logo), apres (espace après, en vingtièmes de point).

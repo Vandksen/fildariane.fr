@@ -190,12 +190,14 @@
             <button class="btn ghost" id="copierObjet" type="button">Copier l'objet</button>
             <button class="btn ghost" id="ouvrirMail" type="button">Ouvrir dans la messagerie</button>
             <button class="btn ghost" id="imprimer" type="button">Imprimer</button>
-            <button class="btn ghost" id="pdf" type="button">Télécharger le PDF</button>
+            <button class="btn ghost" id="pdfInterne" type="button" title="Document interne au cabinet, avec le contenu de l'outil en pièce jointe (réimportable avec « Importer »)">PDF interne</button>
+            <button class="btn ghost" id="pdf" type="button" title="Compte rendu à envoyer au client, sans pièce jointe">PDF client</button>
             <button class="btn" id="copier" type="button">Copier le récapitulatif</button>
           </div>
         </div>
         <p class="resultat" id="resume">—</p>
         <p class="aide-bloc" id="destinataires"></p>
+        <p class="aide-bloc"><strong>PDF client</strong> : compte rendu de la réunion à joindre au mail du client, sans pièce jointe. <strong>PDF interne</strong> : même contenu, marqué « document interne », avec la réunion jointe au fichier pour la rouvrir avec « Importer » ; à garder au dossier, à ne pas transmettre au client.</p>
         <p class="avertissement-long" id="avertissementLong" hidden>Récapitulatif long : certaines messageries coupent le lien d'ouverture. Copiez-le plutôt et collez-le dans le mail.</p>
         <div class="apercu" id="apercu"></div>
       </section>
@@ -683,12 +685,15 @@
   });
   $("imprimer").addEventListener("click", function () { window.print(); });
 
-  // Sauvegarde PDF, comme les justificatifs des autres outils : réunion, actions par rubrique,
-  // recommandations et décisions. Document interne : il porte le contenu de l'outil en pièce
-  // jointe, pour être réimporté avec « Importer » ; le client reçoit le récapitulatif copié, pas ce PDF.
-  function sauvegardePdf() {
+  // Deux PDF, comme la Revue des tiers : réunion, actions par rubrique, recommandations et décisions.
+  // PDF client : compte rendu sans pièce jointe (aucun document destiné au client n'en porte).
+  // PDF interne : même contenu, marqué interne, avec le contenu de l'outil joint pour « Importer ».
+  function sauvegardePdf(interne) {
     var nom = $("dossier").value.trim(), date = dateFr($("dateReunion").value);
-    var f = window.MiniPdf.fiche("Réunion de synthèse" + (date ? " du " + date : ""));
+    var f = window.MiniPdf.fiche("Réunion de synthèse" + (date ? " du " + date : ""), interne ?
+      { etiquette: "Document interne", pied: "Document interne — à ne pas transmettre au client", joindre: true } :
+      { etiquette: "Compte rendu de réunion", pied: "Compte rendu de réunion", joindre: false });
+    if (interne) f.paragraphe("Document interne au cabinet, à ne pas transmettre au client. La réunion est jointe à ce fichier : « Importer » la rouvre dans l'outil.", { couleur: "gris", avant: 18 });
     f.section("Réunion");
     f.ligne("Dossier", nom || "—").ligne("Date de la réunion", date || "—").ligne("Clôture", dateFr($("cloture").value));
     if (etat.participants.length) f.ligne("Participants", etat.participants.map(libelleParticipant).join(", "));
@@ -708,13 +713,15 @@
     f.total("Actions", toutes ? toutes + " dont " + faites + " réalisée" + (faites > 1 ? "s" : "") : "aucune");
     return f;
   }
-  $("pdf").insertAdjacentHTML("afterbegin", M.icone("telecharger", 16));
-  $("pdf").addEventListener("click", function () {
-    var nom = window.MiniPdf.nomFichier(["Reunion synthese", $("dossier").value.trim(), dateFr($("dateReunion").value).replace(/\//g, "-")].filter(Boolean).join(" "));
-    sauvegardePdf().telecharger(nom + ".pdf");
-    $("etat").textContent = "PDF téléchargé";
+  [["pdf", false], ["pdfInterne", true]].forEach(function (b) {
+    $(b[0]).insertAdjacentHTML("afterbegin", M.icone("telecharger", 16));
+    $(b[0]).addEventListener("click", function () {
+      var nom = window.MiniPdf.nomFichier(["Reunion synthese", $("dossier").value.trim(), dateFr($("dateReunion").value).replace(/\//g, "-"), b[1] ? "interne" : ""].filter(Boolean).join(" "));
+      sauvegardePdf(b[1]).telecharger(nom + ".pdf");
+      $("etat").textContent = b[1] ? "PDF interne téléchargé" : "PDF client téléchargé";
+    });
   });
-  window.justificatifPdf = sauvegardePdf;   // pour les contrôles
+  window.justificatifPdf = function () { return sauvegardePdf(true); };   // pour les contrôles
 
   // ---------- « Mes dossiers » : l'état de la réunion est gardé avec les champs ----------
   function poseEtat(e) {

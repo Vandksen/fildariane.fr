@@ -13,8 +13,10 @@
        var cg = MiniLecteur.carteGrise(doc);
      });
    doc.texte : tout le texte ; doc.lignes : ses lignes ; doc.ocr : true si lu par OCR ;
-   doc.positions : pour chaque ligne d'un PDF à texte, ses morceaux { x, fin, t } (null si lue par OCR) ;
-   doc.pages : pour chaque ligne, le numéro de sa page dans le document. */
+   doc.positions : pour chaque ligne d'un PDF à texte, ses morceaux { x, fin, t, y, h } en points
+     (y : ligne de base comptée depuis le bas, h : corps du texte ; null si lue par OCR) ;
+   doc.pages : pour chaque ligne, le numéro de sa page dans le document ;
+   doc.formats : par numéro de page à texte, { cadre: [x0, y0, x1, y1], rotation } (depuis 1.150.0). */
 window.MiniLecteur = (function () {
   "use strict";
   var M = window.MiniOutils, $ = M.$;
@@ -95,7 +97,7 @@ window.MiniLecteur = (function () {
     var positions = [];
     var texte = lignes.map(function (l) {
       l.m.sort(function (a, b) { return a.x - b.x; });
-      positions.push(l.m.map(function (m) { return { x: m.x, fin: m.x + m.l, t: m.t }; }));
+      positions.push(l.m.map(function (m) { return { x: m.x, fin: m.x + m.l, t: m.t, y: m.y, h: m.h }; }));
       var txt = "", fin = null;
       l.m.forEach(function (m) {
         // Gras simulé en écrivant le texte deux fois, décalé d'une fraction de point :
@@ -160,7 +162,8 @@ window.MiniLecteur = (function () {
         return pdf.getPage(k).then(function (pg) {
           return pg.getTextContent().then(function (c) {
             var lignes = lignesPage(c);
-            if (texteUtile(lignes).length >= 30) { lu.pages.push({ lignes: lignes, positions: lignes.positions, ocr: false, numero: k }); return; }
+            // Format de la page (cadre et rotation) : sert à situer une ligne sur la page (depuis 1.150.0).
+            if (texteUtile(lignes).length >= 30) { lu.pages.push({ lignes: lignes, positions: lignes.positions, ocr: false, numero: k, format: { cadre: pg.view.slice(), rotation: pg.rotate || 0 } }); return; }
             // Page sans texte : c'est un scan, la reconnaissance de caractères prend le
             // relais, sauf si les données sont déjà trouvées ou le plafond atteint.
             if (lu.suffisant || lu.scannees >= ocrMax) { lu.scanneesNonLues++; return; }
@@ -293,13 +296,14 @@ window.MiniLecteur = (function () {
     ctl.signal = new Promise(function (r) { ctl.declenche = r; });
     var assez = o.assez && function (lignes) { return o.assez({ lignes: lignes, texte: lignes.join("\n") }); };
     var p = lire(fichier, o.etat, ctl, assez, o.pagesOcrMax, o.effacerCadres, o.pagesMax).then(function (lu) {
-      var lignes = [], positions = [], pages = [], ocr = false;
+      var lignes = [], positions = [], pages = [], formats = {}, ocr = false;
       lu.pages.forEach(function (pg) {
         lignes = lignes.concat(pg.lignes); ocr = ocr || pg.ocr;
+        if (pg.format) formats[pg.numero] = pg.format;
         pages = pages.concat(pg.lignes.map(function () { return pg.numero || 1; }));
         positions = positions.concat(pg.positions || pg.lignes.map(function () { return null; }));
       });
-      var doc = { nom: fichier.name, lignes: lignes, positions: positions, pages: pages, texte: lignes.join("\n"), ocr: ocr, total: lu.total, reste: lu.reste,
+      var doc = { nom: fichier.name, lignes: lignes, positions: positions, pages: pages, formats: formats, texte: lignes.join("\n"), ocr: ocr, total: lu.total, reste: lu.reste,
                   scannees: lu.scannees, scanneesNonLues: lu.scanneesNonLues, suffisant: lu.suffisant, arretPage: lu.arretPage };
       if (!doc.texte.replace(/\s/g, "")) throw new Error(lu.arretPage ? "Lecture arrêtée avant qu'un texte soit lu." : "Aucun texte lisible dans ce document.");
       return doc;

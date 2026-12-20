@@ -36,6 +36,51 @@ th.constats, td.constats { padding-left: 18px; }
 td.constats { min-width: 150px; }
 .legende { font-size: 13px; color: var(--muted); margin: 14px 0 0; }
 #note { white-space: pre-line; }
+/* 08 — Contrôles du FEC : un contrôle par ligne, statut en couleur (repris de Supervision de la tenue). */
+#panneauFec { margin-top: 32px; }
+.exercice-fec { display: flex; flex-wrap: wrap; gap: 12px 24px; align-items: end; margin: 6px 0 4px; }
+.exercice-fec .champ { min-width: 340px; margin: 0; }
+.compteurs { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.compteur { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: var(--rayon-pilule, 999px);
+  border: 1px solid var(--line); font-size: 13px; background: var(--paper, #fff); }
+.compteur strong { font-size: 15px; }
+.point-statut { display: inline-block; width: 11px; height: 11px; border-radius: 50%; flex: none; vertical-align: -1px; }
+.st-anomalie { background: #C62828; }
+.st-justifier { background: #E8A200; }
+.st-info { background: #2E7D32; }
+.st-conforme { background: transparent; box-shadow: inset 0 0 0 2px #2E7D32; }
+.st-sansobjet { background: var(--line); }
+table.revue { width: 100%; border-collapse: collapse; table-layout: fixed; min-width: 720px; }
+table.revue col.c-statut { width: 150px; } table.revue col.c-montant { width: 140px; }
+table.revue > thead th, table.revue > tbody > tr > td { vertical-align: top; text-align: left; padding: 12px 8px; border-bottom: 1px solid var(--line); font-size: 13px; line-height: 1.45; }
+table.revue > tbody > tr > td { white-space: normal; overflow-wrap: anywhere; font-family: var(--sans); }
+table.revue > thead th { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
+table.revue td.statut { white-space: nowrap; }
+table.revue td.statut .num { font-family: var(--mono, monospace); font-size: 12px; color: var(--muted); margin-left: 6px; }
+table.revue .titre-controle { font-weight: 600; display: block; }
+table.revue .action { color: var(--muted); margin: 4px 0 0; }
+table.revue td.montant, table.revue th.montant { text-align: right; font-family: var(--mono, monospace); white-space: nowrap; }
+table.revue tr.ligne-anomalie td.statut { box-shadow: inset 3px 0 0 #C62828; }
+table.revue tr.ligne-justifier td.statut { box-shadow: inset 3px 0 0 #E8A200; }
+table.revue tr.ligne-info td.statut { box-shadow: inset 3px 0 0 #2E7D32; }
+table.revue tr.ligne-sansobjet td { color: var(--muted); }
+table.revue details { margin-top: 8px; }
+table.revue summary { cursor: pointer; color: var(--blue); font-size: 12px; }
+table.detail-fec { width: 100%; border-collapse: collapse; margin-top: 6px; font-size: 12px; }
+table.detail-fec th, table.detail-fec td { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: left; white-space: nowrap; }
+table.detail-fec td.lib { white-space: normal; }
+table.detail-fec th { font-weight: 600; color: var(--muted); }
+table.detail-fec .droite { text-align: right; font-family: var(--mono, monospace); }
+.note-detail { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+@media (max-width: 819px) {
+  table.revue { min-width: 0; }
+  table.revue thead, table.revue colgroup { display: none; }
+  table.revue, table.revue > tbody { display: block; }
+  table.revue > tbody > tr { display: grid; grid-template-columns: 1fr auto; border-bottom: 1px solid var(--line); padding: 6px 0; }
+  table.revue > tbody > tr > td { border: 0; padding: 4px 6px; }
+  table.revue > tbody > tr > td:nth-child(2) { grid-column: 1 / 3; grid-row: 2; }
+  .cadre-detail { overflow-x: auto; }
+}
 </style>
 </head>
 <body>
@@ -54,7 +99,8 @@ td.constats { min-width: 150px; }
     <p class="eyebrow">Revue analytique — comparaison N / N-1</p>
     <h1>Contrôle de <em>cohérence.</em></h1>
     <p class="lead">Cet outil repère, dans une balance sur deux exercices, les comptes dont l'évolution demande une explication. Il retient les fortes variations, en pourcentage ou en valeur, et y signale les comptes nouveaux, soldés ou de sens inversé. Il relève aussi, quel que soit N-1, les soldes qui ne devraient pas exister à la clôture : compte d'attente non soldé, caisse créditrice, compte courant d'associé débiteur…</p>
-    <p class="lead">Collez la balance copiée depuis ACDCompta ou Sage Génération Experts. L'analyse est faite aussitôt ; elle désigne les points à regarder, elle ne les explique pas.</p>
+    <p class="lead">Collez la balance copiée depuis ACDCompta ou Sage Génération Experts, ou déposez le FEC de l'exercice, et celui de N-1 si vous l'avez. L'analyse est faite aussitôt ; elle désigne les points à regarder, elle ne les explique pas.</p>
+    <p class="lead">Avec un FEC, l'outil mène aussi des contrôles sur les écritures elles-mêmes : écritures hors exercice, à-nouveaux comparés à la clôture N-1, affectation du résultat, mois sans écriture, chiffre d'affaires mensuel, fournisseurs habituels sans facture en fin d'exercice, banque passée hors du journal de banque, compte courant d'associé débiteur en cours d'année et intérêts déductibles.</p>
 
     <div class="grille">
 
@@ -94,6 +140,12 @@ td.constats { min-width: 150px; }
         <section class="panel">
           <p class="eyebrow">02 — Balance comparative</p>
           <p class="aide-bloc">Copiez les lignes dans ACDCompta ou Sage Génération Experts, en-tête compris si possible, puis collez-les ici. Colonnes attendues : cycle, compte, intitulé, collaborateur, superviseur, solde N, solde N-1. Les sous-totaux sont reconnus et recalculés.</p>
+          <label class="lecteur-depot" id="depot">
+            <input id="fichierFec" class="lecteur-fichier" type="file" multiple accept=".txt,.csv,.tsv,text/plain">
+            <span class="lecteur-titre">Ou glisser le FEC ici, et celui de N-1 si besoin</span>
+            <span class="lecteur-sous">La balance comparative est reconstituée à partir des écritures et remplace le collage — fichier lu dans votre navigateur</span>
+          </label>
+          <p class="lecteur-etat" id="etatFec" role="status"></p>
           <textarea id="source" class="saisie" spellcheck="false" wrap="off" aria-label="Balance comparative à coller">Cyc&#9;N° de compte&#9;Intitulé&#9;Collab.&#9;Superv.&#9;Sld. 31/12/2025&#9;Solde N-1&#9;Variation N/N-1&#9;% var. N/N-1
 B&#9;471000&#9;Compte d'attente&#9;&#9;&#9;350,00&#9;0,00&#9;350,00&#9;0,00
 D&#9;606100&#9;Énergie&#9;&#9;&#9;2 480,00&#9;2 310,00&#9;170,00&#9;7,36
@@ -188,6 +240,33 @@ D&#9;626000&#9;Frais postaux et télécommunications&#9;&#9;&#9;1 320,00&#9;1 29
       </div>
 
     </div>
+
+    <section class="panel" id="panneauFec">
+      <div class="barre">
+        <p class="eyebrow">08 — Contrôles du FEC</p>
+        <div class="actions"><span class="etat" id="etatControlesFec" role="status"></span></div>
+      </div>
+      <p class="aide-bloc">Contrôles menés sur les écritures du FEC déposé en 02, et sur celui de N-1 s'il est déposé : dates, continuité des à-nouveaux, affectation du résultat, régularité des journaux, chiffre d'affaires mensuel, factures manquantes, banque et comptes courants d'associés. Les écritures de clôture (détermination du résultat, bilan de clôture) sont écartées. Les contrôles conformes restent affichés : ils prouvent que le contrôle a été fait.</p>
+      <div class="exercice-fec">
+        <div class="champ">
+          <label for="exoDebut">Début de l'exercice N<span class="aide">Déduit des fichiers, modifiable</span></label>
+          <input id="exoDebut" type="text" inputmode="numeric" placeholder="JJ/MM/AAAA">
+        </div>
+        <div class="champ">
+          <label for="exoFin">Fin de l'exercice N<span class="aide">Date de clôture</span></label>
+          <input id="exoFin" type="text" inputmode="numeric" placeholder="JJ/MM/AAAA">
+        </div>
+      </div>
+      <div class="compteurs" id="compteursFec"></div>
+      <div class="cadre-table">
+        <table class="revue">
+          <colgroup><col class="c-statut"><col><col class="c-montant"></colgroup>
+          <thead><tr><th>Statut</th><th>Contrôle</th><th class="montant">Montant en jeu</th></tr></thead>
+          <tbody id="controlesFec"></tbody>
+        </table>
+      </div>
+      <div class="vide" id="videFec">Déposez un FEC en 02 pour lancer ces contrôles.</div>
+    </section>
   </div>
 </main>
 
@@ -201,6 +280,9 @@ D&#9;626000&#9;Frais postaux et télécommunications&#9;&#9;&#9;1 320,00&#9;1 29
 
 <script src="commun.js"></script>
 <script src="pdf.js"></script>
+<script src="fec-moteur.js"></script>
+<script src="coherence-fec-moteur.js"></script>
+<script src="donnees-mensuelles.js"></script>
 <script>
 (function () {
   "use strict";
@@ -505,6 +587,8 @@ D&#9;626000&#9;Frais postaux et télécommunications&#9;&#9;&#9;1 320,00&#9;1 29
       $("legende").textContent = "";
     }
 
+    var texteFec = afficheFec();
+    if (texteFec) synthese = (synthese ? synthese + "\n" : "") + texteFec;
     $("copier").disabled = !synthese;
     synthese = M.aLaLigne(synthese);   // une phrase par ligne, à l'écran comme dans la copie
     M.afficheNote($("note"), synthese || "La note s'affichera une fois la balance collée.");
@@ -573,6 +657,23 @@ D&#9;626000&#9;Frais postaux et télécommunications&#9;&#9;&#9;1 320,00&#9;1 29
     } else f.ligne("Résultat", "Aucun compte ne dépasse les seuils");
     f.texte("Ligne en gras : point prioritaire, le compte dépasse les deux seuils, en % et en valeur. Une charge créditrice est écrite en capitales. " +
             "La variation et son pourcentage sont donnés en valeur absolue, sans signe ; le pourcentage est rapporté au solde N-1.");
+    if (analyseFec) {
+      var a = analyseFec;
+      f.section("Contrôles du FEC");
+      f.ligne("FEC de N", fec.n.nom).ligne("FEC de N-1", fec.p ? fec.p.nom : "Non déposé")
+       .ligne("Exercice N", "du " + F.dateFr(a.exercice.debut) + " au " + F.dateFr(a.exercice.fin))
+       .ligne("Écritures de clôture écartées", String(a.clotureN.ecritures + (a.clotureP ? a.clotureP.ecritures : 0)));
+      f.tableau([{ nom: "N°", largeur: 40 }, { nom: "Contrôle", largeur: 215 }, { nom: "Statut", largeur: 80 }, { nom: "Montant en jeu", largeur: 80, droite: true }],
+                triesFec(a).map(function (c) {
+                  var r = [c.num, c.titre, CF.STATUTS[c.statut], c.montant == null ? "" : M.affiche(c.montant)];
+                  r.gras = c.statut === "anomalie";
+                  return r;
+                }));
+      triesFec(a).forEach(function (c) {
+        if (c.statut === "conforme" || c.statut === "sansobjet") return;
+        f.texte(c.num + " - " + c.titre + " (" + CF.STATUTS[c.statut].toLowerCase() + ") : " + c.message + (c.action ? " Action : " + c.action : ""));
+      });
+    }
     return f;
   }
 
@@ -588,6 +689,177 @@ D&#9;626000&#9;Frais postaux et télécommunications&#9;&#9;&#9;1 320,00&#9;1 29
     $("etatPdf").textContent = "Justificatif téléchargé";
   });
   window.justificatifPdf = function () { return dernier ? justificatif(dernier) : null; };   // pour les contrôles
+
+  // ---------- 08 — Contrôles du FEC ----------
+  // Taux maximal des intérêts de comptes courants déductibles (CGI, art. 39-1-3°) pour une clôture donnée.
+  function tauxMax(fin) {
+    var t = window.DONNEES_MENSUELLES && window.DONNEES_MENSUELLES.tauxMaxDeductible;
+    if (!t) return null;
+    var iso = fin.a + "-" + (fin.m < 10 ? "0" : "") + fin.m + "-" + (fin.j < 10 ? "0" : "") + fin.j;
+    var l = t.lignes.filter(function (x) { return iso >= x[0] && iso <= x[1]; })[0];
+    return l ? l[2] : null;
+  }
+  function triesFec(a) {
+    return a.controles.map(function (c, k) { return { c: c, k: k }; })
+      .sort(function (x, y) { return CF.ORDRE[x.c.statut] - CF.ORDRE[y.c.statut] || x.k - y.k; })
+      .map(function (x) { return x.c; });
+  }
+  function boutonMontant(texte, piste, contexte) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "montant";
+    b.textContent = texte;
+    M.pisteCalcul(b, { contexte: contexte, titre: piste.titre, lignes: piste.lignes, note: piste.note });
+    return b;
+  }
+  function celluleDetail(v, droite, contexte) {
+    var td = document.createElement("td");
+    if (droite) td.className = "droite";
+    if (v && typeof v === "object") {
+      if (v.m == null) return td;
+      var t = M.affiche(v.m);
+      if (v.piste) td.appendChild(boutonMontant(t, v.piste, contexte)); else td.textContent = t;
+    } else {
+      td.textContent = v == null ? "" : v;
+      if (!droite && String(v).length > 24) td.className = "lib";
+    }
+    return td;
+  }
+  function tableDetail(c) {
+    var t = c.tableau;
+    var det = document.createElement("details"), sum = document.createElement("summary");
+    sum.textContent = "Détail (" + (t.lignes.length + (t.reste || 0)) + (t.lignes.length + (t.reste || 0) > 1 ? " lignes)" : " ligne)");
+    det.appendChild(sum);
+    var cadre = document.createElement("div");
+    cadre.className = "cadre-detail";
+    var table = document.createElement("table");
+    table.className = "detail-fec";
+    var tr = document.createElement("tr");
+    t.titres.forEach(function (x, k) { var th = document.createElement("th"); th.textContent = x; if (t.droite[k]) th.className = "droite"; tr.appendChild(th); });
+    var thead = document.createElement("thead"); thead.appendChild(tr); table.appendChild(thead);
+    var tb = document.createElement("tbody");
+    t.lignes.forEach(function (l) {
+      var r = document.createElement("tr");
+      l.forEach(function (v, k) { r.appendChild(celluleDetail(v, t.droite[k], c.num + " - " + c.titre)); });
+      tb.appendChild(r);
+    });
+    table.appendChild(tb);
+    cadre.appendChild(table);
+    det.appendChild(cadre);
+    if (t.reste || t.note) {
+      var p = document.createElement("p");
+      p.className = "note-detail";
+      p.textContent = [t.reste ? "Et " + t.reste + " autre" + (t.reste > 1 ? "s" : "") + ", non affichée" + (t.reste > 1 ? "s" : "") + "." : "", t.note || ""].filter(Boolean).join(" ");
+      det.appendChild(p);
+    }
+    return det;
+  }
+  // Rend la section 08 et renvoie le texte de la note de contrôle (vide sans FEC).
+  function afficheFec() {
+    var corps = $("controlesFec"), compteurs = $("compteursFec");
+    corps.textContent = "";
+    compteurs.textContent = "";
+    analyseFec = null;
+    var debut = F.lireDate($("exoDebut").value), fin = F.lireDate($("exoFin").value);
+    $("exoDebut").classList.toggle("erreur", !!fec && !debut);
+    $("exoFin").classList.toggle("erreur", !!fec && (!fin || (debut && F.rang(fin) <= F.rang(debut))));
+    if (!fec) { $("videFec").hidden = false; $("videFec").textContent = "Déposez un FEC en 02 pour lancer ces contrôles."; $("etatControlesFec").textContent = ""; return ""; }
+    if (!debut || !fin || F.rang(fin) <= F.rang(debut)) { $("videFec").hidden = false; $("videFec").textContent = "Saisissez les dates de début et de fin de l'exercice N, au format JJ/MM/AAAA."; return ""; }
+    var min = M.centimes($("ecartMin").value.trim());
+    var a = CF.analyse(fec.n.r, fec.p ? fec.p.r : null, { debut: debut, fin: fin, seuil: isNaN(min) ? 0 : min, taux: tauxMax });
+    if (!a) { $("videFec").hidden = false; $("videFec").textContent = "Aucune écriture lisible dans le FEC."; return ""; }
+    analyseFec = a;
+    $("videFec").hidden = true;
+    ["anomalie", "justifier", "info", "conforme", "sansobjet"].forEach(function (s) {
+      var span = document.createElement("span");
+      span.className = "compteur";
+      span.innerHTML = '<span class="point-statut st-' + s + '"></span><strong>' + a.compte[s] + "</strong>";
+      span.appendChild(document.createTextNode(CF.STATUTS[s]));
+      compteurs.appendChild(span);
+    });
+    $("etatControlesFec").textContent = "Exercice du " + F.dateFr(a.exercice.debut) + " au " + F.dateFr(a.exercice.fin) + (fec.p ? ", avec N-1" : ", sans N-1");
+    triesFec(a).forEach(function (c) {
+      var tr = document.createElement("tr");
+      tr.className = "ligne-" + c.statut;
+      var tdS = document.createElement("td");
+      tdS.className = "statut";
+      tdS.innerHTML = '<span class="point-statut st-' + c.statut + '"></span> ';
+      tdS.appendChild(document.createTextNode(CF.STATUTS[c.statut]));
+      var num = document.createElement("span"); num.className = "num"; num.textContent = c.num; tdS.appendChild(num);
+      var tdC = document.createElement("td");
+      var titre = document.createElement("span"); titre.className = "titre-controle"; titre.textContent = c.titre; tdC.appendChild(titre);
+      tdC.appendChild(document.createTextNode(c.message || ""));
+      if (c.action) { var p = document.createElement("p"); p.className = "action"; p.textContent = "Action : " + c.action; tdC.appendChild(p); }
+      if (c.tableau && c.tableau.lignes.length) tdC.appendChild(tableDetail(c));
+      var tdM = document.createElement("td");
+      tdM.className = "montant";
+      if (c.montant != null) {
+        if (c.piste) tdM.appendChild(boutonMontant(M.affiche(c.montant), c.piste, c.num + " - " + c.titre)); else tdM.textContent = M.affiche(c.montant);
+      }
+      [tdS, tdC, tdM].forEach(function (td) { tr.appendChild(td); });
+      corps.appendChild(tr);
+    });
+    M.navigationFleches(corps, ".a-piste");
+    var lignes = triesFec(a).map(function (c) {
+      return "- " + c.num + " " + c.titre + " : " + CF.STATUTS[c.statut].toLowerCase() + ". " + (c.message || "") + (c.action ? " Action : " + c.action : "");
+    });
+    return "Contrôles du FEC" + (fec.p ? " N et N-1" : " N") + ", exercice du " + F.dateFr(a.exercice.debut) + " au " + F.dateFr(a.exercice.fin) + " : " +
+      [a.compte.anomalie ? a.compte.anomalie + " anomalie(s)" : "", a.compte.justifier ? a.compte.justifier + " point(s) à justifier" : "",
+       a.compte.info ? a.compte.info + " information(s)" : "", a.compte.conforme + " contrôle(s) conforme(s)", a.compte.sansobjet ? a.compte.sansobjet + " sans objet" : ""].filter(Boolean).join(", ") +
+      ".\n" + lignes.join("\n");
+  }
+
+  // ---------- Import d'un FEC ----------
+  // Un FEC est en UTF-8 ou en Windows-1252. Le fichier dont les écritures sont les plus récentes
+  // est l'exercice N ; la balance comparative reconstituée remplace le collage.
+  var F = window.MoteurFec, CF = window.MoteurCoherenceFec;
+  var fec = null, analyseFec = null;   // fichiers lus { n, p } et dernière analyse des contrôles du FEC
+  function decode(tampon) {
+    try { return new TextDecoder("utf-8", { fatal: true }).decode(tampon); }
+    catch (e) { return new TextDecoder("windows-1252").decode(tampon); }
+  }
+  function lisFec(liste) {
+    var fichiers = Array.prototype.slice.call(liste || []).slice(0, 2);
+    if (!fichiers.length) return;
+    $("depot").classList.add("occupe");
+    $("etatFec").textContent = "Lecture en cours…";
+    Promise.all(fichiers.map(function (f) {
+      return f.arrayBuffer().then(function (t) {
+        var r = F.lire(decode(t), f.name);
+        return { nom: f.name, r: r, c: F.controle(r), b: F.balance(F.sansCloture(r.lignes)) };
+      });
+    })).then(function (lus) {
+      lus = lus.filter(function (x) { return x.r.lignes.length; });
+      if (!lus.length) { $("etatFec").textContent = "Aucune écriture lue : le fichier n'est pas un FEC reconnu."; return; }
+      lus.sort(function (a, b) { return F.rang(b.c.derniere) - F.rang(a.c.derniere); });
+      var n = lus[0], p = lus[1] || null;
+      $("source").value = F.texteBalanceComparative(n.b, p ? p.b : [], n.r.cloture || n.c.derniere);
+      fec = { n: n, p: p };
+      var ex = CF.exercice(n.r, p ? p.r : null);
+      $("exoDebut").value = ex ? F.dateFr(ex.debut) : "";
+      $("exoFin").value = ex ? F.dateFr(ex.fin) : "";
+      var clo = n.c.cloture.ecritures + (p ? p.c.cloture.ecritures : 0);
+      $("etatFec").textContent = (p ? "Deux FEC lus : " + n.nom + " (N) et " + p.nom + " (N-1)" : "FEC lu : " + n.nom + " (sans N-1, les soldes N-1 sont à zéro)") +
+        " — " + n.b.length + " comptes." + (n.r.rejets.length ? " " + n.r.rejets.length + " ligne(s) illisible(s) écartée(s)." : "") +
+        (clo ? " " + clo + (clo > 1 ? " écritures de clôture écartées." : " écriture de clôture écartée.") : "") + " Contrôles du FEC en 08.";
+      calcule();
+    }, function () {
+      $("etatFec").textContent = "Lecture impossible : le fichier n'a pas pu être ouvert.";
+    }).then(function () { $("depot").classList.remove("occupe"); });
+  }
+  // Une balance collée ou modifiée à la main ne vient plus du FEC : ses contrôles s'effacent.
+  $("source").addEventListener("input", function () {
+    if (!fec) return;
+    fec = null;
+    $("etatFec").textContent = "Balance modifiée à la main : les contrôles du FEC sont retirés.";
+  });
+  ["exoDebut", "exoFin"].forEach(function (id) { $(id).addEventListener("change", calcule); });
+  $("fichierFec").addEventListener("change", function () { lisFec($("fichierFec").files); });
+  ["dragenter", "dragover"].forEach(function (t) { $("depot").addEventListener(t, function (e) { e.preventDefault(); $("depot").classList.add("survol"); }); });
+  ["dragleave", "drop"].forEach(function (t) { $("depot").addEventListener(t, function () { $("depot").classList.remove("survol"); }); });
+  $("depot").addEventListener("drop", function (e) { e.preventDefault(); lisFec(e.dataTransfer.files); });
+  window.addEventListener("dragover", function (e) { e.preventDefault(); });
+  window.addEventListener("drop", function (e) { if (!$("depot").contains(e.target)) e.preventDefault(); });
   calcule();
 })();
 </script>

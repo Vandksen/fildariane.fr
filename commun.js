@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.150.2";
+  var VERSION = "1.151.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -59,7 +59,8 @@ window.MiniOutils = (function () {
     { fichier: "revue-tiers.html", nom: "Revue assistée des tiers", sous: "Révision", type: "detail", pro: true, mots: "401 411 lettrage fournisseurs clients balance agee" },
     { fichier: "points-suspens.html", nom: "Points en suspens", sous: "Révision", type: "calcul", nouveau: "2026-12-13", mots: "lps points en suspens pieces manquantes liste client bilan tenue cycles relance pdf mail" },
     { fichier: "reunion-synthese.html", nom: "Réunion de synthèse", sous: "Révision", type: "calcul", pro: true, nouveau: "2026-12-18", mots: "reunion synthese revue dossier actions todo decisions client recap mail equipe bilan" },
-    { fichier: "note-synthese.html", nom: "Note de synthèse", sous: "Révision", type: "calcul", nouveau: "2026-12-18", mots: "note synthese revue dossier bilan points saillants associe visa enjeux bibliotheque sujets" }
+    { fichier: "note-synthese.html", nom: "Note de synthèse", sous: "Révision", type: "calcul", nouveau: "2026-12-18", mots: "note synthese revue dossier bilan points saillants associe visa enjeux bibliotheque sujets" },
+    { fichier: "juridique-annuel.html", nom: "Juridique annuel", sous: "Juridique", type: "calcul", nouveau: "2026-12-19", mots: "juridique annuel approbation des comptes ago assemblee generale pv proces verbal affectation resultat dividendes reserve legale capitaux propres comptes courants associes 455" }
   ];
   // Catégorie « Fiscalité » : TVA, avantages, véhicules et taxes annuelles (ancienne catégorie « Taxes » comprise).
   var FISCALITE = [

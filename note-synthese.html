@@ -43,6 +43,12 @@ main section.panel + section.panel { margin-top: 32px; }
 .ns-cycle { border-bottom: 1px solid var(--line); }
 .ns-cycle:last-child { border-bottom: 0; }
 .ns-cycle-titre { display: flex; align-items: center; gap: 10px; margin: 0; padding: 14px 4px 6px; font: 600 15px/1.3 var(--sans); color: var(--ink); }
+/* Accordéon : chaque catégorie se replie ; Trésorerie est ouverte par défaut. */
+.ns-cycle-titre button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.ns-cycle-titre button:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 3px; border-radius: 4px; }
+.ns-cycle-titre .ns-chevron { flex: none; width: 8px; height: 8px; margin: 0 4px 0 2px; border: solid var(--muted); border-width: 0 2px 2px 0; transform: rotate(-45deg); transition: transform .15s; }
+.ns-cycle-titre button[aria-expanded="true"] .ns-chevron { transform: rotate(45deg); margin-top: -4px; }
+.ns-cycle-corps[hidden] { display: none; }
 .ns-cycle-titre .ns-nb { margin-left: auto; font: 12px var(--mono); color: var(--muted); }
 .ns-cycle-titre .ns-nb.actif { color: var(--blue-texte); font-weight: 700; }
 .ns-points { list-style: none; margin: 0 0 8px; padding: 0; }
@@ -101,11 +107,40 @@ main section.panel + section.panel { margin-top: 32px; }
 .ns-lien { justify-self: start; padding: 0; border: 0; background: none; font: 600 12.5px var(--sans); color: var(--blue-texte); cursor: pointer; }
 .ns-lien:hover { text-decoration: underline; }
 .ns-controles { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.ns-controles:empty { display: none; }
 .ns-controles li { font-size: 12.5px; padding: 4px 8px; border-radius: 6px; background: var(--voile-attention); color: var(--attention-texte); }
 .ns-controles li.info { background: var(--voile-bleu); color: var(--blue-texte); }
 .ns-retirer { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: var(--rayon-s); background: none; color: var(--muted); cursor: pointer; font-size: 18px; }
 .ns-retirer:hover, .ns-retirer:focus-visible { background: var(--voile-rouge); color: var(--rouge); }
 .ns-recap li { padding: 3px 0; }
+/* Encart économique : chiffres clés N et N-1, en tête de la note. */
+.ns-eco { margin: 4px 0 6px; padding: 12px 14px; border: 1px solid var(--trait-bleu); border-radius: var(--rayon-m); background: var(--voile-bleu); }
+.ns-eco h3 { margin: 0 0 8px; }
+.ns-eco table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ns-eco th { padding: 0 6px 4px; font: 600 11.5px var(--mono); color: var(--muted); text-align: right; }
+.ns-eco th:first-child { text-align: left; padding-left: 0; }
+.ns-eco td { padding: 2px 6px; vertical-align: middle; }
+.ns-eco td:first-child { padding-left: 0; }
+.ns-eco input { width: 100%; min-width: 70px; height: 30px; padding: 0 8px; text-align: right; font: 13px var(--mono); color: var(--ink);
+  background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: 6px; }
+.ns-eco input.erreur { border-color: var(--rouge); background: var(--voile-rouge); }
+.ns-eco .ns-eco-var { text-align: right; font: 12.5px var(--mono); color: var(--muted); white-space: nowrap; }
+@media (max-width: 820px) { .ns-eco th:nth-child(4), .ns-eco td:nth-child(4) { display: none; } }
+/* Point validé : replié, lu comme dans la note ; un clic le rouvre. */
+.ns-valider { justify-self: end; display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border: 1px solid var(--blue); border-radius: var(--rayon-bouton);
+  background: none; font: 600 12.5px var(--sans); color: var(--blue-texte); cursor: pointer; }
+.ns-valider:hover, .ns-valider:focus-visible { background: var(--voile-bleu); }
+.ns-fige { display: grid; gap: 3px; width: 100%; padding: 6px 8px; margin: 0 -8px; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-radius: var(--rayon-s); cursor: pointer; }
+.ns-fige:hover { background: color-mix(in srgb, var(--blue) 7%, transparent); }
+.ns-fige:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 1px; }
+.ns-fige strong { font-size: 14px; }
+.ns-fige .ns-etiquette { margin-left: 8px; font: 700 11.5px var(--mono); color: var(--muted); }
+.ns-fige .ns-etiquette.surveiller { color: var(--attention-texte); }
+.ns-fige .ns-etiquette.bloquant { color: var(--rouge); }
+.ns-fige .ns-ligne-fige { padding-left: 16px; font-size: 13.5px; }
+.ns-fige .ns-ligne-fige b { font-weight: 600; }
+.ns-fige .ns-modifier { font: 600 12px var(--sans); color: var(--blue-texte); opacity: 0; }
+.ns-fige:hover .ns-modifier, .ns-fige:focus-visible .ns-modifier { opacity: 1; }
 .ns-recap-aide { margin: -4px 0 6px; font-size: 12.5px; color: var(--muted); }
 .ns-renvoi { display: block; width: 100%; padding: 2px 4px; margin: 0 -4px; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-radius: 6px; cursor: pointer; }
 .ns-renvoi:hover { background: color-mix(in srgb, var(--blue) 7%, transparent); }
@@ -147,6 +182,9 @@ main section.panel + section.panel { margin-top: 32px; }
 .raccourcis .bouton-flottant:hover { filter: brightness(1.08); }
 .raccourcis .bouton-flottant.secondaire { background: var(--paper); color: var(--blue-texte); box-shadow: 0 0 0 1.5px var(--blue), var(--ombre-flottant); }
 .raccourcis .bouton-flottant.secondaire:hover { filter: none; background: color-mix(in srgb, var(--blue) 7%, var(--surface-elevee)); }
+/* Note sauvegardée et inchangée : icône verte, du même vert que « Sauvegardé à… ». */
+.raccourcis .bouton-flottant.sauve { background: var(--paper); color: var(--succes); box-shadow: 0 0 0 1.5px var(--succes), var(--ombre-flottant); }
+.raccourcis .bouton-flottant.sauve:hover { filter: none; background: color-mix(in srgb, var(--succes) 8%, var(--paper)); }
 .raccourcis .bouton-flottant:disabled { opacity: .5; cursor: default; filter: none; }
 .raccourcis .bouton-flottant:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 main { padding-bottom: 110px; }
@@ -187,6 +225,14 @@ main { padding-bottom: 110px; }
         <div class="champ">
           <label for="cloture">Date de clôture</label>
           <input id="cloture" type="text" inputmode="numeric" maxlength="10" placeholder="jj/mm/aaaa" autocomplete="off">
+        </div>
+        <div class="champ">
+          <label for="intitule">Intitulé du document</label>
+          <select id="intitule">
+            <option value="Note de synthèse">Note de synthèse</option>
+            <option value="Note de supervision">Note de supervision</option>
+            <option value="Note de synthèse et de supervision">Note de synthèse et de supervision</option>
+          </select>
         </div>
         <div class="champ">
           <label for="unite">Montants dans la note</label>
@@ -318,6 +364,8 @@ main { padding-bottom: 110px; }
   function pctTexte(p) { return (p > 0 ? "+" : p < 0 ? "−" : "") + Math.abs(p).toFixed(1).replace(".", ",") + " %"; }
   function dateLue(t) { var d = t ? M.lireDate(t) : null; return d; }
   function dateTexte(t) { var d = dateLue(t); return d ? M.dateFr(d) : ""; }
+  // Intitulé choisi au 01 : Note de synthèse, Note de supervision, ou les deux.
+  function intituleDoc() { return $("intitule").value || "Note de synthèse"; }
 
   // ---------- Bibliothèque (commune + personnelle) ----------
   function perso() { try { var l = JSON.parse(localStorage.getItem(CLE_PERSO)); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
@@ -327,12 +375,14 @@ main { padding-bottom: 110px; }
 
 
   // ---------- État ----------
-  var etat = { points: [] };
+  var etat = { points: [], eco: {} };
+  // Encart économique : chiffres clés du dossier, N et N-1 (montants dans l'unité de la note).
+  var ECO = [["ca", "Chiffre d'affaires"], ["ebe", "EBE"], ["marge", "Marge brute"], ["caf", "CAF"], ["remb1", "Emprunt à payer à 1 an"]];
   var dernierAjout = null;
 
   function nouveauPoint(s) {
     return { id: nouvelId(), cle: s.cle || "", cat: s.cat, titre: s.titre, n: "", n1: "", details: {}, commentaire: s.modele || "",
-             suite: s.suite || "", statut: s.statut || "valide", associe: !!s.associe, libre: !!s.libre, voirMontants: !!s.montants };
+             suite: s.suite || "", statut: s.statut || "valide", associe: !!s.associe, libre: !!s.libre, voirMontants: !!s.montants, fige: false };
   }
   function pointDe(cle) { return cle ? etat.points.filter(function (p) { return p.cle === cle; })[0] : null; }
   function aDuContenu(p) {
@@ -370,6 +420,8 @@ main { padding-bottom: 110px; }
       return correspond(s, mots);
     });
   }
+  // Catégories ouvertes dans la bibliothèque (accordéons) : Trésorerie seule au départ.
+  var ouvertes = { tresorerie: true };
   function rendBiblio() {
     var zone = $("biblio"), l = visibles(), recherche = $("recherche").value.trim();
     zone.textContent = "";
@@ -380,9 +432,19 @@ main { padding-bottom: 110px; }
       var total = sujets().filter(function (s) { return s.cat === c[0]; }).length;
       var pris = etat.points.filter(function (p) { return p.cat === c[0]; }).length;
       var bloc = el("div", "ns-cycle");
-      var h = el("h3", "ns-cycle-titre"); h.appendChild(el("span", "", c[1]));
-      h.appendChild(el("span", "ns-nb" + (pris ? " actif" : ""), pris + " / " + total));
-      bloc.appendChild(h);
+      // Pendant une recherche, les catégories qui ont un résultat s'ouvrent.
+      var ouverte = recherche ? true : !!ouvertes[c[0]];
+      var h = el("h3", "ns-cycle-titre"), bt = el("button"); bt.type = "button";
+      bt.setAttribute("aria-expanded", String(ouverte)); bt.setAttribute("aria-controls", "cycle-" + c[0]);
+      bt.appendChild(el("span", "ns-chevron")); bt.appendChild(el("span", "", c[1]));
+      bt.appendChild(el("span", "ns-nb" + (pris ? " actif" : ""), pris + " / " + total));
+      h.appendChild(bt); bloc.appendChild(h);
+      var contenu = el("div", "ns-cycle-corps"); contenu.id = "cycle-" + c[0]; contenu.hidden = !ouverte;
+      bt.addEventListener("click", function () {
+        var o = bt.getAttribute("aria-expanded") !== "true";
+        bt.setAttribute("aria-expanded", String(o)); contenu.hidden = !o;
+        if (!recherche) ouvertes[c[0]] = o;
+      });
       var ul = el("ul", "ns-points");
       dans.forEach(function (s) {
         var li = el("li"), b = el("button", "ns-ligne" + (recherche && premier ? " premier" : ""));
@@ -396,12 +458,14 @@ main { padding-bottom: 110px; }
         b.addEventListener("click", function () { bascule(s); });
         li.appendChild(b); ul.appendChild(li);
       });
-      bloc.appendChild(ul);
+      contenu.appendChild(ul);
       var libre = el("button", "ns-ajout-libre", "+ Point libre dans « " + c[1] + " »"); libre.type = "button";
       libre.addEventListener("click", function () {
         var p = ajoute({ cle: "", cat: c[0], titre: "", modele: recherche ? recherche.charAt(0).toUpperCase() + recherche.slice(1) : "", statut: "valide", libre: true, montants: false });
         var champ = document.querySelector('[data-point="' + p.id + '"] .ns-texte'); if (champ) { champ.focus(); champ.setSelectionRange(champ.value.length, champ.value.length); }
       });
+      // « + Point libre » reste visible, catégorie repliée ou non.
+      bloc.appendChild(contenu);
       bloc.appendChild(libre);
       zone.appendChild(bloc);
     });
@@ -518,10 +582,11 @@ main { padding-bottom: 110px; }
     var zone = $("doc"); zone.textContent = "";
     var tete = el("div", "ns-doc-tete");
     var nom = $("dossier").value.trim().toUpperCase();
-    tete.appendChild(el("strong", "", "Note de synthèse" + (nom ? " — " + nom : "")));
+    tete.appendChild(el("strong", "", intituleDoc() + (nom ? " — " + nom : "")));
     var manque = visas().filter(function (v) { return !v.vise; }).length;
     tete.appendChild(el("span", manque ? "attention" : "", manque ? "Non visée" : "Visée"));
     zone.appendChild(tete);
+    rendEco(zone);
     if (!etat.points.length) { zone.appendChild(el("p", "ns-vide", "Cochez un sujet à gauche. La note s'écrit ici, point par point.")); return; }
     var n = 0;
     CATS.forEach(function (c) {
@@ -540,6 +605,61 @@ main { padding-bottom: 110px; }
       if (v) { v.classList.add("vient"); v.scrollIntoView({ block: "nearest" }); }
       dernierAjout = null;
     }
+  }
+  // ---------- Encart économique ----------
+  // Valeur d'un indicateur : centimes pour un montant, nombre pour l'effectif (null si vide).
+  function ecoVal(x, cote) { var t = etat.eco[x[0] + "_" + cote]; return x[2] ? nb(t) : val(t); }
+  function ecoAffiche(x, v) { return x[2] ? ecrit(v) : montant(v); }
+  function ecoVariation(x) {
+    var n = ecoVal(x, "n"), n1 = ecoVal(x, "n1");
+    if (n == null || n1 == null || isNaN(n) || isNaN(n1)) return null;
+    return { n: n, n1: n1, v: n - n1, p: pct(n - n1, n1) };
+  }
+  // Variation sans décimale : montant arrondi au k€ (ou à l'euro), pourcentage arrondi à l'unité.
+  function ecoTexteVariation(x, v) {
+    var m;
+    if (x[2]) m = ecrit(Math.round(v.v));
+    else if (enK()) { var k = Math.round(v.v / 100000); m = (k < 0 ? "−" : "") + String(Math.abs(k)).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " k€"; }
+    else m = nombre(Math.round(v.v / 100) * 100, 0) + " €";
+    var p = v.p != null ? Math.round(v.p) : null;
+    return (/^[1-9]/.test(m) ? "+" : "") + m + (p != null ? " (" + (p > 0 ? "+" : p < 0 ? "−" : "") + Math.abs(p) + " %)" : "");
+  }
+  // Lignes remplies de l'encart, pour la note, le PDF et Word.
+  function ecoLignes() {
+    return ECO.map(function (x) {
+      var n = ecoVal(x, "n"), n1 = ecoVal(x, "n1"), v = ecoVariation(x);
+      var okN = n != null && !isNaN(n), okN1 = n1 != null && !isNaN(n1);
+      if (!okN && !okN1) return null;
+      return { x: x, n: okN ? ecoAffiche(x, n) : "", n1: okN1 ? ecoAffiche(x, n1) : "", v: v ? ecoTexteVariation(x, v) : "" };
+    }).filter(Boolean);
+  }
+  function rendEco(zone) {
+    var bloc = el("div", "ns-eco"); bloc.appendChild(el("h3", "", "Encart économique"));
+    var t = el("table"), th = el("tr");
+    ["Indicateur", "N" + uniteSaisie(), "N-1" + uniteSaisie(), "Variation"].forEach(function (x) { th.appendChild(el("th", "", x)); });
+    var tete = el("thead"); tete.appendChild(th); t.appendChild(tete);
+    var corps = el("tbody");
+    ECO.forEach(function (x) {
+      var tr = el("tr"); tr.appendChild(el("td", "", x[1]));
+      var cv = el("td", "ns-eco-var");
+      var majVar = function () {
+        var v = ecoVariation(x);
+        cv.textContent = v ? ecoTexteVariation(x, v) : "";
+        if (v && !x[2]) M.pisteCalcul(cv, { contexte: "Encart économique", titre: "Variation — " + x[1],
+          lignes: [["", x[1] + " N", v.n], ["−", x[1] + " N-1", v.n1], ["=", "Variation", v.v]], note: "Affichée sans décimale : arrondie " + (enK() ? "au k€" : "à l'euro") + ", pourcentage arrondi à l'unité." });
+      };
+      ["n", "n1"].forEach(function (cote) {
+        var td = el("td"), i = el("input"); i.type = "text"; i.inputMode = "decimal"; i.value = etat.eco[x[0] + "_" + cote] || "";
+        i.setAttribute("aria-label", x[1] + (cote === "n" ? " N" : " N-1"));
+        i.addEventListener("input", function () { i.classList.toggle("erreur", isNaN(nb(i.value))); etat.eco[x[0] + "_" + cote] = i.value; majVar(); majNote(); });
+        i.addEventListener("change", function () { var y = nb(i.value); if (y != null && !isNaN(y)) i.value = ecrit(y); etat.eco[x[0] + "_" + cote] = i.value; majVar(); majNote(); });
+        td.appendChild(i); tr.appendChild(td);
+      });
+      tr.appendChild(cv); corps.appendChild(tr);
+      majVar();
+    });
+    t.appendChild(corps); bloc.appendChild(t);
+    zone.appendChild(bloc);
   }
   // Les deux récapitulatifs de fin, refaits à chaque saisie pour suivre les points.
   function rendRecap() {
@@ -566,13 +686,47 @@ main { padding-bottom: 110px; }
     var li = el("li"), b = el("button", "ns-renvoi", texte); b.type = "button";
     b.title = "Modifier dans le point";
     b.addEventListener("click", function () {
+      if (p.fige) { p.fige = false; rendDoc(); }
       var t = document.querySelector('[data-point="' + p.id + '"] textarea[data-cle="' + cle + '"]');
       if (t) { t.scrollIntoView({ block: "center" }); t.focus(); }
     });
     li.appendChild(b);
     return li;
   }
+  // Point validé : replié et lu comme dans la note. Un clic (ou Entrée) le rouvre pour le modifier.
+  function itemFige(p, num) {
+    var li = el("li", "ns-item"); li.dataset.point = p.id;
+    li.appendChild(el("span", "ns-num", num + "."));
+    var corps = el("div", "ns-corps"), c = contenuPoint(p);
+    var b = el("button", "ns-fige"); b.type = "button"; b.title = "Modifier le point";
+    b.setAttribute("aria-label", "Point " + num + " validé : " + c.tete + ". Modifier le point");
+    var h = el("div"); h.appendChild(el("strong", "", c.tete));
+    if (c.statut) h.appendChild(el("span", "ns-etiquette " + p.statut, "[" + c.statut + "]"));
+    if (p.associe) h.appendChild(el("span", "ns-etiquette", "Associé"));
+    h.appendChild(el("span", "ns-etiquette ns-modifier", "✎ Modifier"));
+    b.appendChild(h);
+    c.lignes.forEach(function (x) { var d = el("div", "ns-ligne-fige"); d.appendChild(el("b", "", x[0] + " : ")); d.appendChild(document.createTextNode(x[1])); b.appendChild(d); });
+    b.addEventListener("click", function () {
+      p.fige = false; dernierAjout = p.id; rendDoc(); majNote();
+      var t = document.querySelector('[data-point="' + p.id + '"] textarea'); if (t) t.focus();
+    });
+    corps.appendChild(b);
+    // Les incohérences restent visibles sur un point validé.
+    var ctl = el("ul", "ns-controles");
+    p._maj = function () {
+      ctl.textContent = "";
+      controles(p).filter(function (x) { return x[0] === "alerte"; }).forEach(function (x) { ctl.appendChild(el("li", "", x[1])); });
+    };
+    corps.appendChild(ctl);
+    li.appendChild(corps);
+    var r = el("button", "ns-retirer", "×"); r.type = "button"; r.title = "Retirer de la note"; r.setAttribute("aria-label", "Retirer " + (p.titre || "le point") + " de la note");
+    r.addEventListener("click", function () { retire(p); });
+    li.appendChild(r);
+    p._maj();
+    return li;
+  }
   function itemPoint(p, num) {
+    if (p.fige) return itemFige(p, num);
     var s = sujetDe(p.cle) || {}, li = el("li", "ns-item"); li.dataset.point = p.id;
     li.appendChild(el("span", "ns-num", num + "."));
     var corps = el("div", "ns-corps");
@@ -634,6 +788,13 @@ main { padding-bottom: 110px; }
       });
       corps.appendChild(g);
     }
+    var ok = el("button", "ns-valider", "✓ Valider le point"); ok.type = "button";
+    ok.title = "Replier le point tel qu'il paraîtra dans la note";
+    ok.addEventListener("click", function () {
+      p.fige = true; rendDoc(); majNote();
+      var b = document.querySelector('[data-point="' + p.id + '"] .ns-fige'); if (b) b.focus();
+    });
+    corps.appendChild(ok);
     li.appendChild(corps);
     var r = el("button", "ns-retirer", "×"); r.type = "button"; r.title = "Retirer de la note"; r.setAttribute("aria-label", "Retirer " + (p.titre || "le point") + " de la note");
     r.addEventListener("click", function () { retire(p); });
@@ -684,28 +845,41 @@ main { padding-bottom: 110px; }
       return { role: v[0], ini: $(v[1] + "Ini").value.trim().toUpperCase(), date: dateTexte($(v[1] + "Date").value), vise: $(v[1]).checked };
     });
   }
-  function lignePoint(p) {
+  // Contenu d'un point tel qu'il paraît dans la note : intitulé, constat, chiffres, suite.
+  function contenuPoint(p) {
     var morceaux = [], v = variationDe(p), n = val(p.n), s = sujetDe(p.cle) || {};
     if (v) morceaux.push(montant(v.n) + " contre " + montant(v.n1) + " en N-1, soit " + signe(v.v) + (v.p != null ? " (" + pctTexte(v.p) + ")" : ""));
     else if (n != null && !isNaN(n)) morceaux.push(montant(n));
     var det = (s.details || []).filter(function (d) { var x = val(p.details[d[0]]); return x != null && !isNaN(x); })
       .map(function (d) { var x = d[1].replace(/^Dont /, ""); return x.charAt(0).toLowerCase() + x.slice(1) + " : " + montant(val(p.details[d[0]])); });
     if (det.length) morceaux.push(det.join(" ; "));
-    var com = p.commentaire.trim(), sui = String(p.suite || "").trim(), tete = p.titre.trim() || com || "(point sans constat)";
-    var l = [tete + (p.statut === "surveiller" ? " [À surveiller]" : p.statut === "bloquant" ? " [Bloquant]" : "")];
-    if (com && p.titre.trim()) l.push("    Constat : " + com);
-    if (morceaux.length) l.push("    Chiffres : " + morceaux.join(" ; ") + ".");
-    if (sui) l.push("    Suite à donner : " + sui);
+    var com = p.commentaire.trim(), sui = String(p.suite || "").trim();
+    var lignes = [];
+    if (com && p.titre.trim()) lignes.push(["Constat", com]);
+    if (morceaux.length) lignes.push(["Chiffres", morceaux.join(" ; ") + "."]);
+    if (sui) lignes.push(["Suite à donner", sui]);
+    return { tete: p.titre.trim() || com || "(point sans constat)", statut: p.statut === "surveiller" ? "À surveiller" : p.statut === "bloquant" ? "Bloquant" : "", lignes: lignes };
+  }
+  function lignePoint(p) {
+    var c = contenuPoint(p), l = [c.tete + (c.statut ? " [" + c.statut + "]" : "")];
+    c.lignes.forEach(function (x) { l.push("    " + x[0] + " : " + x[1]); });
     return l.join("\n");
   }
   function texteNote() {
     var t = [], nom = $("dossier").value.trim().toUpperCase();
-    t.push("NOTE DE SYNTHÈSE");
+    t.push(intituleDoc().toUpperCase());
     t.push("Client : " + (nom || "—"));
     t.push("Date de clôture : " + (dateTexte($("cloture").value) || "—"));
     var vs = visas(), manque = vs.filter(function (v) { return !v.vise; });
     t.push("Circuit : " + vs.map(function (v) { return v.role + " " + (v.ini || "—") + (v.date ? " le " + v.date : "") + (v.vise ? " (visé)" : " (non visé)"); }).join(" ; "));
     if (manque.length) t.push("Note non visée : " + manque.map(function (v) { return v.role; }).join(", ") + ".");
+    var eco = ecoLignes();
+    if (eco.length) {
+      t.push("", "Encart économique");
+      eco.forEach(function (l) {
+        t.push("    " + l.x[1] + " : " + (l.n && l.n1 ? l.n + " contre " + l.n1 + " en N-1, soit " + l.v : l.n ? l.n + " en N" : l.n1 + " en N-1"));
+      });
+    }
     var n = 0;
     CATS.forEach(function (c) {
       var l = etat.points.filter(function (p) { return p.cat === c[0]; });
@@ -763,18 +937,30 @@ main { padding-bottom: 110px; }
   // de l'outil y est joint (MiniPdf.fiche), pour être relu avec « Importer ».
   function pdfNote() {
     var nom = $("dossier").value.trim().toUpperCase();
-    var f = window.MiniPdf.fiche("Note de synthèse" + (nom ? " — " + nom : ""));
+    var f = window.MiniPdf.fiche(intituleDoc() + (nom ? " — " + nom : ""), { pied: "" });
     var lignes = texteNote().split("\n"), k = 1;
     f.section("Identification");
     for (; k < lignes.length && lignes[k]; k++) {
       var l = lignes[k], i = l.indexOf(" : ");
-      if (i > 0) f.ligne(l.slice(0, i), l.slice(i + 3), { gras: /^Note non visée/.test(l), couleur: /^Note non visée/.test(l) ? "rouge" : undefined });
+      // Le circuit de visa reste dans l'outil : il ne paraît pas dans le PDF.
+      if (/^(Circuit|Note non visée) : /.test(l)) continue;
+      if (i > 0) f.ligne(l.slice(0, i), l.slice(i + 3));
       else f.paragraphe(l);
+    }
+    // Date et heure où le PDF est produit.
+    var d = new Date(), h = (d.getHours() < 10 ? "0" : "") + d.getHours() + ":" + (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
+    f.ligne("Établie le", M.deux(d.getDate()) + "/" + M.deux(d.getMonth() + 1) + "/" + d.getFullYear() + " à " + h);
+    var eco = ecoLignes();
+    if (eco.length) {
+      f.section("Encart économique");
+      f.tableau([{ nom: "Indicateur", largeur: 199 }, { nom: "N", largeur: 95, droite: true }, { nom: "N-1", largeur: 95, droite: true }, { nom: "Variation", largeur: 110, droite: true }],
+        eco.map(function (l) { return [l.x[1], l.n, l.n1, l.v]; }));
     }
     var recap = false;
     for (; k < lignes.length; k++) {
       var t = lignes[k];
       if (!t || /^Note préparée/.test(t)) continue;
+      if (t === "Encart économique") { while (k + 1 < lignes.length && /^    /.test(lignes[k + 1])) k += 1; continue; }
       if (/^\d+0\. /.test(t)) { f.section(t); recap = /Points à voir|Informations à destination/.test(t); }
       else if (recap) f.paragraphe(t, { avant: 12 });
       else if (/^\d+\. /.test(t)) {
@@ -786,14 +972,13 @@ main { padding-bottom: 110px; }
       else if (/^    /.test(t)) f.paragraphe(t.trim(), { retrait: 22, avant: 12 });
       else f.paragraphe(t, { couleur: "gris" });
     }
-    f.texte("Note établie à partir de la revue du dossier. Les montants viennent de la saisie ; les variations sont calculées.");
     return f;
   }
   // ---------- Word (.docx) : le même contenu que le PDF, à retoucher dans Word ----------
   function wordNote() {
     var nom = $("dossier").value.trim().toUpperCase();
     var d = window.MiniDocx.creer({ marges: 2 });
-    d.titre("Note de synthèse" + (nom ? " — " + nom : ""));
+    d.titre(intituleDoc() + (nom ? " — " + nom : ""));
     var lignes = texteNote().split("\n"), k = 1, couples = [], recap = false;
     for (; k < lignes.length && lignes[k]; k++) {
       var l = lignes[k], i = l.indexOf(" : ");
@@ -807,6 +992,7 @@ main { padding-bottom: 110px; }
       var t = lignes[k];
       if (!t || /^Note préparée/.test(t)) continue;
       var m = /^(\d+)\. (.*)$/.exec(t);
+      if (t === "Encart économique") { d.section(t); recap = false; continue; }
       if (m && /0$/.test(m[1])) { d.section(t); recap = /Points à voir|Informations à destination/.test(t); }
       else if (m) {
         if (recap) d.point(m[1] + ".", m[2]);
@@ -825,15 +1011,15 @@ main { padding-bottom: 110px; }
   $("word").addEventListener("click", function () {
     if (!etat.points.length) { $("etat").textContent = "Ajoutez au moins un point avant de télécharger la note"; return; }
     var cl = dateTexte($("cloture").value);
-    var nom = window.MiniPdf.nomFichier(["Note de synthese", cl.replace(/\//g, "-"), $("dossier").value.trim()].filter(Boolean).join(" ")) + ".docx";
-    wordNote().telecharger(nom, "Note de synthèse" + ($("dossier").value.trim() ? " — " + $("dossier").value.trim().toUpperCase() : ""));
+    var nom = window.MiniPdf.nomFichier([sansAccent(intituleDoc()).replace(/^n/, "N"), cl.replace(/\//g, "-"), $("dossier").value.trim()].filter(Boolean).join(" ")) + ".docx";
+    wordNote().telecharger(nom, intituleDoc() + ($("dossier").value.trim() ? " — " + $("dossier").value.trim().toUpperCase() : ""));
     $("etat").textContent = "Word téléchargé : " + nom;
   });
   $("pdf").insertAdjacentHTML("afterbegin", M.icone("telecharger", 16));
   $("pdf").addEventListener("click", function () {
     if (!etat.points.length) { $("etat").textContent = "Ajoutez au moins un point avant de télécharger la note"; return; }
     var cl = dateTexte($("cloture").value);
-    var nom = window.MiniPdf.nomFichier(["Note de synthese", cl.replace(/\//g, "-"), $("dossier").value.trim()].filter(Boolean).join(" "));
+    var nom = window.MiniPdf.nomFichier([sansAccent(intituleDoc()).replace(/^n/, "N"), cl.replace(/\//g, "-"), $("dossier").value.trim()].filter(Boolean).join(" "));
     pdfNote().telecharger(nom + ".pdf");
     $("etat").textContent = "PDF téléchargé";
   });
@@ -866,18 +1052,19 @@ main { padding-bottom: 110px; }
 
   // ---------- « Mes dossiers » ----------
   function poseEtat(e) {
-    etat = { points: [] };
+    etat = { points: [], eco: {} };
+    if (e && e.eco && typeof e.eco === "object") Object.keys(e.eco).forEach(function (k) { if (k !== "commentaire") etat.eco[k] = String(e.eco[k] == null ? "" : e.eco[k]); });
     if (e && Array.isArray(e.points)) {
       etat.points = e.points.filter(function (p) { return p && rangCat(p.cat) < CATS.length; }).map(function (p) {
         return { id: nouvelId(), cle: String(p.cle || ""), cat: p.cat, titre: String(p.titre || ""), n: String(p.n || ""), n1: String(p.n1 || ""),
                  details: (p.details && typeof p.details === "object") ? p.details : {}, commentaire: String(p.commentaire || ""), suite: String(p.suite || ""), voirMontants: !!p.voirMontants,
-                 statut: ["valide", "surveiller", "bloquant"].indexOf(p.statut) !== -1 ? p.statut : "valide", associe: !!p.associe, libre: !!p.libre };
+                 statut: ["valide", "surveiller", "bloquant"].indexOf(p.statut) !== -1 ? p.statut : "valide", associe: !!p.associe, libre: !!p.libre, fige: !!p.fige };
       });
     }
     rendTout();
   }
   M.etatDossier({
-    lit: function () { return { points: etat.points.map(function (p) { return { cle: p.cle, cat: p.cat, titre: p.titre, n: p.n, n1: p.n1, details: p.details, commentaire: p.commentaire, suite: p.suite, statut: p.statut, associe: p.associe, libre: p.libre, voirMontants: !!p.voirMontants }; }) }; },
+    lit: function () { return { eco: etat.eco, points: etat.points.map(function (p) { return { cle: p.cle, cat: p.cat, titre: p.titre, n: p.n, n1: p.n1, details: p.details, commentaire: p.commentaire, suite: p.suite, statut: p.statut, associe: p.associe, libre: p.libre, voirMontants: !!p.voirMontants, fige: !!p.fige }; }) }; },
     ecrit: poseEtat
   });
   document.addEventListener("mini-outils-reinitialise", function () { poseEtat(null); });
@@ -906,9 +1093,10 @@ main { padding-bottom: 110px; }
       p.n = conv(p.n); p.n1 = conv(p.n1);
       Object.keys(p.details || {}).forEach(function (k) { p.details[k] = conv(p.details[k]); });
     });
+    if (f !== 1) ECO.forEach(function (x) { if (x[2]) return; ["n", "n1"].forEach(function (c) { var k = x[0] + "_" + c; if (etat.eco[k]) etat.eco[k] = conv(etat.eco[k]); }); });
     rendDoc(); majTout();
   });
-  ["dossier", "cloture", "visaCollIni", "visaCollDate", "visaColl", "visaCmIni", "visaCmDate", "visaCm", "visaRtIni", "visaRtDate", "visaRt"].forEach(function (id) {
+  ["dossier", "cloture", "intitule", "visaCollIni", "visaCollDate", "visaColl", "visaCmIni", "visaCmDate", "visaCm", "visaRtIni", "visaRtDate", "visaRt"].forEach(function (id) {
     $(id).addEventListener("change", function () { rendDoc(); majTout(); });
     $(id).addEventListener("input", majTout);
   });
@@ -927,11 +1115,14 @@ main { padding-bottom: 110px; }
     Array.prototype.forEach.call(document.querySelectorAll("#contenu input[id], #contenu select[id], #contenu textarea[id]"), function (c) {
       if (c.type !== "file" && c.id !== "recherche" && c.id !== "secteur") champs[c.id] = c.type === "checkbox" ? c.checked : c.value;
     });
-    return JSON.stringify([champs, etat.points.map(function (p) { return [p.cle, p.cat, p.titre, p.n, p.n1, p.details, p.commentaire, p.suite, p.statut, p.associe]; })]);
+    return JSON.stringify([champs, etat.points.map(function (p) { return [p.cle, p.cat, p.titre, p.n, p.n1, p.details, p.commentaire, p.suite, p.statut, p.associe, p.fige]; }), etat.eco]);
   }
-  var etatSur = null, attenteEtat = null, sauvegardeAffichee = null;
+  var etatSur = null, attenteEtat = null, sauvegardeAffichee = null, boutonSauver = null;
   function nonSauvegarde() { return etatSur !== null && etatPage() !== etatSur; }
-  function majEtiquette() { var n = nonSauvegarde(); $("nonSauve").hidden = !n; if (n) $("sauve").hidden = true; }
+  function majEtiquette() {
+    var n = nonSauvegarde(), D = window.MiniDossiers; $("nonSauve").hidden = !n; if (n) $("sauve").hidden = true;
+    if (boutonSauver) boutonSauver.classList.toggle("sauve", !n && !!(D && D.dossierOuvert && D.dossierOuvert()));
+  }
   function plusTard() { clearTimeout(attenteEtat); attenteEtat = setTimeout(majEtiquette, 250); }
   function memoriseEtat() { setTimeout(function () { etatSur = etatPage(); majEtiquette(); }, 0); }
   window.addEventListener("beforeunload", function (e) { if (!nonSauvegarde()) return; e.preventDefault(); e.returnValue = ""; });
@@ -972,7 +1163,7 @@ main { padding-bottom: 110px; }
   var boutonPdf = raccourci("telechargerPdf", "Télécharger le PDF", "Télécharger la note en PDF", "telecharger", function () { bulle.hidden = true; $("pdf").click(); });
   boutonPdf.classList.add("secondaire");
   boutonPdf.disabled = !etat.points.length;
-  var boutonSauver = raccourci("sauvegarder", "Sauvegarder", "Sauvegarder (Ctrl+S)", "", sauvegarder);
+  boutonSauver = raccourci("sauvegarder", "Sauvegarder", "Sauvegarder (Ctrl+S)", "", sauvegarder);
   function majTitreSauver() {
     boutonSauver.title = window.MiniDossiers.connecte() ? "Sauvegarder dans vos dossiers (Ctrl+S)" : "Sauvegarder (Ctrl+S) : connectez-vous pour enregistrer dans vos dossiers";
     if (window.MiniDossiers.connecte()) bulle.hidden = true;
@@ -999,12 +1190,12 @@ main { padding-bottom: 110px; }
   });
   document.addEventListener("mini-outils-reinitialise", memoriseEtat);
   ["input", "change", "click"].forEach(function (t) { $("contenu").addEventListener(t, plusTard, true); });
-  // Sauvegarde automatique toutes les 3 minutes, une fois la note enregistrée une première fois.
+  // Sauvegarde automatique toutes les 30 secondes, une fois la note enregistrée une première fois.
   setInterval(function () {
     var D = window.MiniDossiers;
     if (!D || !D.dossierOuvert || !D.dossierOuvert() || !D.connecte() || !nonSauvegarde() || document.querySelector("dialog[open]")) return;
     D.sauvegarder();
-  }, 3 * 60 * 1000);
+  }, 30 * 1000);
   document.addEventListener("keydown", function (e) {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === "s" || e.key === "S")) { e.preventDefault(); sauvegarder(); }
   });

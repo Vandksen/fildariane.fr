@@ -74,6 +74,24 @@ var exp = F.lireNom("981923956ExportStructureFEC20261231.txt");
 verifie("Nom avec un mot entre SIREN et FEC : SIREN", exp.siren, "981923956");
 verifie("Nom avec un mot entre SIREN et FEC : clôture", F.dateFr(exp.cloture), "31/12/2026");
 verifie("Centimes avec milliers", F.centimes("1.234,56"), 123456);
+verifie("Centimes au format anglais", F.centimes("1,234.56"), 123456);
+verifie("Centimes avec points de milliers seuls", F.centimes("1.234.567"), 123456700);
+verifie("Date suivie d'une heure", F.dateFr(F.lireDate("20261231 00:00:00")), "31/12/2026");
+verifie("Date française suivie d'une heure", F.dateFr(F.lireDate("31/12/2026 00:00")), "31/12/2026");
+
+// Écritures de clôture : la détermination du résultat est écartée du résultat et de l'analyse.
+var clo = F.lire([TITRES,
+  ligne(["AN", "A nouveaux", "1", "20260101", "512000", "Banque", "", "", "AN", "", "A nouveau", "100,00", "", "", "", "", "", ""]),
+  ligne(["AN", "A nouveaux", "1", "20260101", "890000", "Bilan d'ouverture", "", "", "AN", "", "A nouveau", "", "100,00", "", "", "", "", ""]),
+  ligne(["VE", "Ventes", "2", "20260315", "411000", "Clients", "", "", "V1", "", "Vente", "1200,00", "", "", "", "", "", ""]),
+  ligne(["VE", "Ventes", "2", "20260315", "706000", "Prestations", "", "", "V1", "", "Vente", "", "1200,00", "", "", "", "", ""]),
+  ligne(["CLO", "Clôture", "3", "20261231", "706000", "Prestations", "", "", "CL", "", "Détermination du résultat", "1200,00", "", "", "", "", "", ""]),
+  ligne(["CLO", "Clôture", "3", "20261231", "120000", "Résultat", "", "", "CL", "", "Détermination du résultat", "", "1200,00", "", "", "", "", ""])
+].join("\n"), "123456789FEC20261231.txt");
+var ec = F.ecrituresCloture(clo.lignes);
+verifie("Une écriture de clôture reconnue", ec.ecritures, 1);
+verifie("À-nouveaux sur 890 non écartés", F.sansCloture(clo.lignes).length, 4);
+verifie("Résultat lu hors clôture", F.controle(clo).resultat, 120000);
 
 console.log(echecs ? echecs + " échec(s)" : "Tous les contrôles sont bons.");
 process.exit(echecs ? 1 : 0);

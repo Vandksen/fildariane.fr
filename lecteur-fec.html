@@ -335,6 +335,8 @@ tr.ecart td { color: var(--rouge, #B42318); }
       if (c.sansNum) puce(controles, pluriel(c.sansNum, "ligne sans numéro d'écriture (EcritureNum)", "lignes sans numéro d'écriture (EcritureNum)") + " : l'équilibre par écriture n'est pas contrôlé pour elles.");
       if (c.sansValidation) puce(controles, pluriel(c.sansValidation, "ligne sans date de validation (ValidDate)", "lignes sans date de validation (ValidDate)") + " : écritures en brouillard, non validées.");
       if (c.apresCloture) puce(controles, pluriel(c.apresCloture, "ligne datée", "lignes datées") + " après la clôture du " + F.dateFr(n.r.cloture) + " lue dans le nom du fichier.");
+      if (c.cloture.ecritures) puce(controles, pluriel(c.cloture.ecritures, "écriture de clôture", "écritures de clôture") +
+        " (détermination du résultat ou bilan de clôture) : écartée" + (c.cloture.ecritures > 1 ? "s" : "") + " du résultat affiché et de la balance transmise au Contrôle de cohérence.");
       if (!n.r.cloture) puce(controles, "Le nom du fichier ne suit pas la forme SIRENFECAAAAMMJJ : la date de clôture n'en est pas tirée.");
       if (!controles.children.length) puce(controles, "Aucune anomalie de forme : écritures équilibrées, numérotées et validées.");
     }
@@ -361,7 +363,10 @@ tr.ecart td { color: var(--rouge, #B42318); }
       if (p) cellules(tr, [[b.compte in soldesP ? M.affiche(soldesP[b.compte]) : "", "droite colP"]]);
       corpsB.appendChild(tr);
     });
-    texteBalance = ok ? F.texteBalanceComparative(n.b, p ? p.b : [], n.r.cloture || c.derniere) : "";
+    // Balance transmise au Contrôle de cohérence : hors écritures de clôture, qui solderaient les
+    // classes 6 et 7.
+    texteBalance = ok ? F.texteBalanceComparative(F.balance(F.sansCloture(n.r.lignes)), p ? F.balance(F.sansCloture(p.r.lignes)) : [],
+                                                   n.r.cloture || c.derniere) : "";
     $("copierBalance").disabled = !ok;
     // Le Contrôle de cohérence compare deux exercices : il n'est proposé qu'avec le FEC de N-1.
     $("versCoherence").hidden = !(ok && p);
