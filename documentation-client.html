@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#009837">
+<link rel="icon" href="icones/icone-m-192.png">
+<title>Documentation — Espace client</title>
+<style>
+  /* Fenêtre de documentation d'un outil du portail client (depuis 1.130.0).
+     Le document est une page du dossier « aides-portail » (aides-portail/<outil>.html), générale et
+     anonymisée : aucune donnée propre à un client (depuis 1.130.1). Il s'affiche dans un cadre sans script. */
+  html, body { margin: 0; height: 100%; }
+  body { display: flex; flex-direction: column; font: 14px/1.5 -apple-system, "Segoe UI", Inter, Roboto, Arial, sans-serif; color: #1b2430; background: #F2F7F3; color-scheme: light; }
+  header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 18px; background: #fff; border-bottom: 3px solid #009837; }
+  header strong { font-size: 15px; }
+  header .actions { display: flex; gap: 8px; }
+  button { font: inherit; padding: 6px 14px; border-radius: 6px; border: 1px solid #B9D3BF; background: #fff; color: #007A2C; cursor: pointer; }
+  button:hover { background: #E3F0E6; }
+  button:disabled { opacity: .5; cursor: default; }
+  iframe { flex: 1; width: 100%; border: 0; background: #fff; }
+  .message { max-width: 520px; margin: 64px auto; padding: 24px 28px; background: #fff; border: 1px solid #D5E6D9; border-radius: 10px; }
+  .message h1 { font-size: 18px; margin: 0 0 8px; }
+  .message p { margin: 0; color: #4a5260; }
+</style>
+</head>
+<body>
+<header>
+  <strong id="titre">Documentation</strong>
+  <div class="actions">
+    <button type="button" id="imprimer" disabled>Imprimer</button>
+    <button type="button" id="fermer">Fermer</button>
+  </div>
+</header>
+<div class="message" id="message" hidden><h1></h1><p></p></div>
+<iframe id="cadre" title="Documentation" sandbox="allow-same-origin allow-modals" hidden></iframe>
+<script src="outils-client.js"></script>
+<script>
+(function () {
+  "use strict";
+  var P = window.MiniPortail;
+  function $(id) { return document.getElementById(id); }
+  var cle = new URLSearchParams(location.search).get("outil") || "", o = P.outil(cle);
+  function message(titre, texte) {
+    $("message").innerHTML = "<h1></h1><p></p>";
+    $("message").querySelector("h1").textContent = titre;
+    $("message").querySelector("p").textContent = texte;
+    $("message").hidden = false; $("cadre").hidden = true;
+  }
+  $("fermer").addEventListener("click", function () { window.close(); if (!window.closed) location.href = o ? o.fichier : "client.html"; });
+  $("imprimer").addEventListener("click", function () { $("cadre").contentWindow.print(); });
+  if (!o) { message("Documentation introuvable", "Aucun outil du portail ne porte ce nom."); return; }
+  $("titre").textContent = "Documentation — " + o.nom;
+  document.title = "Documentation — " + o.nom;
+  // Documentation générale de l'outil, sans données de client (dossier aides-portail du site).
+  $("cadre").addEventListener("load", function () { $("imprimer").disabled = false; });
+  $("cadre").src = "aides-portail/" + encodeURIComponent(cle) + ".html";
+  $("cadre").hidden = false; $("message").hidden = true;
+})();
+</script>
+</body>
+</html>

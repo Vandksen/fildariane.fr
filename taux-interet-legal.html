@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Taux de l'intérêt légal par semestre depuis 2015, selon que le créancier est un particulier ou un professionnel, avec le minimum des pénalités de retard entre professionnels et un justificatif PDF pour chaque semestre. Données de service-public.gouv.fr vérifiées chaque mois.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Taux de l'intérêt légal — Le Fil d’Ariane</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Le Fil d’Ariane">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Taux de l'intérêt légal — Le Fil d’Ariane">
+<meta property="og:description" content="Taux de l'intérêt légal par semestre, créancier particulier ou professionnel, avec un justificatif PDF pour chaque semestre.">
+<meta property="og:url" content="https://fildariane.fr/taux-interet-legal.html">
+<link rel="canonical" href="https://fildariane.fr/taux-interet-legal.html">
+<meta property="og:image" content="https://fildariane.fr/images/og/taux-interet-legal.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="« Taux de l'intérêt légal », un outil du Fil d’Ariane, sur un navire dans la tempête, avec le slogan « Quand la période fiscale se déchaîne, gardez le cap. »">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="commun.css">
+<!-- Polices de tout écran, demandées dès l'en-tête plutôt qu'après la lecture du style. -->
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+.panel-taux { margin: 28px 0 22px; }
+.recherche-taux { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px 18px; margin: 12px 0 8px; }
+.recherche-taux label { display: block; font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink); margin-bottom: 6px; }
+.resultat-taux { margin: 10px 0 0; font-size: 15px; }
+.resultat-taux strong { color: var(--blue-texte); }
+#taux td.taux { font-family: var(--mono); font-weight: 700; color: var(--blue-texte); text-align: right; white-space: nowrap; }
+#taux td.minimum { font-family: var(--mono); text-align: right; white-space: nowrap; }
+#taux tr.retenu td { background: color-mix(in srgb, var(--blue) 7%, transparent); }
+#taux td.action { text-align: right; width: 1%; white-space: nowrap; }
+</style>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur prose">
+    <p class="eyebrow">Référentiel</p>
+    <h1>Taux <em>de l'intérêt légal.</em></h1>
+    <p class="lead">Cet outil donne le taux légal applicable à une date, selon que la somme est due à un particulier ou à un professionnel, avec un justificatif PDF.</p>
+    <p>Le taux de l'intérêt légal est fixé pour chaque semestre civil par arrêté, fin juin et fin décembre (code monétaire et financier, art. L. 313-2). Il existe deux taux, selon le <strong>créancier</strong>, celui à qui la somme est due : le premier quand c'est un particulier, c'est-à-dire une personne physique n'agissant pas pour des besoins professionnels ; le second dans les autres cas, notamment quand c'est un professionnel. La qualité du débiteur ne change pas le taux.</p>
+    <p>Entre professionnels, le taux des pénalités de retard prévu par les conditions de vente ne peut pas être inférieur à <strong>3 fois le taux légal</strong> (code de commerce, art. L. 441-10) : ce minimum figure dans le tableau. Après une condamnation, le taux légal est majoré de 5 points si la somme n'est pas payée dans les 2 mois. Pour chiffrer des intérêts de retard : <a href="penalites-retard.html">Pénalités de retard</a>.</p>
+    <p>Les taux ci-dessous sont repris de service-public.gouv.fr et vérifiés chaque mois ; un nouveau semestre s'ajoute dès sa publication, les anciens restent.</p>
+
+    <section class="panel panel-taux">
+      <p class="eyebrow">01 — Recherche</p>
+      <div class="recherche-taux">
+        <div>
+          <label for="date">Date</label>
+          <input id="date" class="saisie-champ" type="date" value="">
+        </div>
+      </div>
+      <p class="resultat-taux" id="resultatTaux" role="status"></p>
+    </section>
+
+    <div class="cadre-table">
+      <table>
+        <thead>
+          <tr><th>Semestre</th><th class="droite">Créancier particulier</th><th class="droite">Créancier professionnel</th><th class="droite">Minimum des pénalités (3 fois)</th><th class="droite">Justificatif</th></tr>
+        </thead>
+        <tbody id="taux"></tbody>
+      </table>
+    </div>
+    <p class="aide-bloc" id="source"></p>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Taux de l'intérêt légal, code monétaire et financier art. L. 313-2</span>
+    <span>Calcul effectué dans votre navigateur : vos saisies ne sont jamais envoyées.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script src="pdf.js"></script>
+<script src="donnees-mensuelles.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, $ = M.$;
+  // Une ligne par semestre : [année, semestre, taux créancier particulier, taux autres créanciers], en %.
+  var TAUX = (window.DONNEES_MENSUELLES && window.DONNEES_MENSUELLES.tauxInteretLegal) || { lignes: [] };
+  function pct(x) { return x.toFixed(2).replace(".", ",") + " %"; }
+  function nom(l) { return (l[1] === 1 ? "1er" : "2e") + " semestre " + l[0]; }
+  function periode(l) { return l[1] === 1 ? "du 1er janvier au 30 juin " + l[0] : "du 1er juillet au 31 décembre " + l[0]; }
+  function triple(l) { return Math.round(l[3] * 300) / 100; }
+  function verifie() { return TAUX.verifieLe ? M.dateFr(M.lireDate(TAUX.verifieLe)) : ""; }
+  function rang(a, s) { return a * 2 + s; }
+
+  // Justificatif PDF d'un semestre : les deux taux, le minimum des pénalités, la base légale et la source.
+  function justificatif(l) {
+    var f = window.MiniPdf.fiche("Taux de l'intérêt légal");
+    f.section("Période");
+    f.ligne("Semestre", nom(l)).ligne("Dates", periode(l));
+    f.section("Taux");
+    f.ligne("Créancier particulier (personne physique n'agissant pas pour des besoins professionnels)", pct(l[2]))
+     .ligne("Autres créanciers (professionnels)", pct(l[3]))
+     .ligne("Après condamnation, au-delà de 2 mois : créancier particulier", pct(l[2] + 5))
+     .ligne("Après condamnation, au-delà de 2 mois : autres créanciers", pct(l[3] + 5));
+    f.total("Minimum des pénalités de retard entre professionnels (3 fois)", pct(triple(l)));
+    f.section("Base légale");
+    f.texte("Article L. 313-2 du code monétaire et financier : le taux de l'intérêt légal est fixé pour chaque semestre par arrêté ; il comprend un taux " +
+            "applicable lorsque le créancier est une personne physique n'agissant pas pour des besoins professionnels et un taux applicable dans tous les autres cas. " +
+            "Article L. 313-3 : en cas de condamnation, le taux est majoré de 5 points à l'expiration d'un délai de 2 mois. " +
+            "Article L. 441-10 du code de commerce : entre professionnels, le taux des pénalités de retard ne peut être inférieur à 3 fois le taux de l'intérêt légal ; " +
+            "à défaut de mention, il est égal au taux de la Banque centrale européenne majoré de 10 points.");
+    f.section("Source");
+    f.ligne("Publication", "service-public.gouv.fr, fiche F783")
+     .ligne("Adresse", TAUX.source || "")
+     .ligne("Vérifié par le Fil d’Ariane le", verifie());
+    return f;
+  }
+
+  // Tableau : du semestre le plus récent au plus ancien ; celui de la date saisie est mis en avant.
+  function affiche() {
+    var d = M.lireDate($("date").value), corps = $("taux"), retenue = null;
+    var cible = d ? rang(d.a, d.m <= 6 ? 1 : 2) : 0;
+    corps.textContent = "";
+    TAUX.lignes.slice().reverse().forEach(function (l) {
+      var tr = document.createElement("tr");
+      if (cible === rang(l[0], l[1])) { tr.className = "retenu"; retenue = l; }
+      [[nom(l), ""], [pct(l[2]), "taux"], [pct(l[3]), "taux"], [pct(triple(l)), "minimum"]].forEach(function (c) {
+        var td = document.createElement("td");
+        td.textContent = c[0];
+        if (c[1]) td.className = c[1];
+        tr.appendChild(td);
+      });
+      var td = document.createElement("td");
+      td.className = "action";
+      var b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn ghost petit";
+      b.textContent = "PDF";
+      b.title = "Télécharger le justificatif de ce semestre";
+      b.setAttribute("aria-label", "Télécharger le justificatif PDF, " + nom(l));
+      b.addEventListener("click", function () {
+        justificatif(l).telecharger(window.MiniPdf.nomFichier(["Taux interet legal", l[0], "S" + l[1]].join(" ")) + ".pdf");
+      });
+      td.appendChild(b);
+      tr.appendChild(td);
+      corps.appendChild(tr);
+    });
+    var dernier = TAUX.lignes[TAUX.lignes.length - 1], premier = TAUX.lignes[0];
+    var r = $("resultatTaux");
+    r.textContent = "";
+    var fort = function (x) { var e = document.createElement("strong"); e.textContent = x; return e; };
+    if (!d) r.textContent = "Saisissez une date pour retrouver le taux de son semestre.";
+    else if (retenue) r.append("Au " + M.dateFr(d) + " (" + nom(retenue) + ") : ", fort(pct(retenue[2])), " pour un créancier particulier, ", fort(pct(retenue[3])),
+                               " pour un créancier professionnel ; minimum des pénalités entre professionnels : ", fort(pct(triple(retenue))), ".");
+    else if (dernier && cible > rang(dernier[0], dernier[1])) r.append("Le taux applicable au " + M.dateFr(d) + " n'est pas encore publié ; les derniers connus (" + nom(dernier) + ") sont ",
+                               fort(pct(dernier[2])), " et ", fort(pct(dernier[3])), ".");
+    else if (premier) r.textContent = "Les semestres antérieurs au " + nom(premier) + " ne figurent pas dans la liste.";
+    else r.textContent = "Aucun taux disponible.";
+    var s = $("source");
+    s.textContent = "";
+    var a = document.createElement("a");
+    a.href = TAUX.source; a.target = "_blank"; a.rel = "noopener";
+    a.textContent = "service-public.gouv.fr, fiche F783";
+    s.append("Source : ", a, verifie() ? ", vérifiée le " + verifie() + "." : ".");
+  }
+  window.justificatifPdf = function () { var l = TAUX.lignes[TAUX.lignes.length - 1]; return l ? justificatif(l) : null; };   // pour les contrôles
+  // Date du jour proposée à l'ouverture.
+  var t = new Date();
+  $("date").value = t.getFullYear() + "-" + M.deux(t.getMonth() + 1) + "-" + M.deux(t.getDate());
+  ["date"].forEach(function (id) { $(id).addEventListener("input", affiche); $(id).addEventListener("change", affiche); });
+  affiche();
+})();
+</script>
+</body>
+</html>

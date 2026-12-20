@@ -1,0 +1,199 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Générateur d'écritures d'extourne : contre-passation des écritures d'inventaire à l'ouverture de l'exercice, à coller dans ACDCompta ou Sage Génération Experts.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Extournes — Le Fil d’Ariane</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Le Fil d’Ariane">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Extournes — Le Fil d’Ariane">
+<meta property="og:description" content="Générateur d'écritures d'extourne : contre-passation des écritures d'inventaire à l'ouverture de l'exercice, à coller dans ACDCompta ou Sage Génération Experts.">
+<meta property="og:url" content="https://fildariane.fr/extournes.html">
+<link rel="canonical" href="https://fildariane.fr/extournes.html">
+<meta property="og:image" content="https://fildariane.fr/images/og/extournes.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="« Extournes », un outil du Fil d’Ariane, sur un navire dans la tempête, avec le slogan « Quand la période fiscale se déchaîne, gardez le cap. »">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="commun.css">
+<!-- Polices de tout écran, demandées dès l'en-tête plutôt qu'après la lecture du style. -->
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur">
+    <p class="eyebrow">Générateur d'écritures — contre-passation</p>
+    <h1>Écritures <em>d'extourne.</em></h1>
+    <p class="lead">Cet outil contre-passe à l'ouverture les écritures d'inventaire de la clôture : stocks, charges à payer, congés payés… Il inverse débit et crédit, à la date d'extourne, et préfixe le libellé.</p>
+    <p class="lead">Collez les écritures à extourner, telles que copiées depuis ACDCompta ou Sage Génération Experts. Les écritures d'extourne sont générées aussitôt, prêtes à être collées dans ACDCompta ou Sage Génération Experts.</p>
+
+    <div class="grille">
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">01 — Configuration</p>
+          <div class="champ">
+            <label for="date">Date de l'extourne</label>
+            <input id="date" type="date" value="2026-01-01">
+          </div>
+          <div class="champ">
+            <label for="prefixe">Préfixe du libellé<span class="aide">« Extourne - » si vide</span></label>
+            <input id="prefixe" type="text" placeholder="Extourne - " value="Extourne - ">
+          </div>
+          <div class="champ">
+            <label for="piece">Pièce<span class="aide">Facultatif</span></label>
+            <input id="piece" type="text">
+          </div>
+          <ul class="alertes" id="alertes"></ul>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">02 — Écritures d'origine</p>
+          <p class="aide-bloc">Une ligne par écriture, colonnes séparées par des tabulations : date, pièce, compte, libellé, deux colonnes ignorées, débit, crédit. Le format à 6 colonnes, sans les deux colonnes ignorées, est aussi accepté.</p>
+          <textarea id="source" class="saisie" spellcheck="false" wrap="off" aria-label="Écritures d'origine à coller"></textarea>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">03 — Vérification</p>
+          <div class="champ"><span class="etiquette">Lignes lues</span><span class="valeur droite" id="nbLues"></span></div>
+          <div class="champ"><span class="etiquette">Total débit</span><span class="valeur droite" id="totDebit"></span></div>
+          <div class="champ"><span class="etiquette">Total crédit</span><span class="valeur droite" id="totCredit"></span></div>
+          <div class="champ"><span class="etiquette">Équilibre</span><span class="valeur droite"><span id="equilibre"></span></span></div>
+          <div class="champ"><span class="etiquette">Lignes générées</span><span class="valeur droite" id="nbLignes"></span></div>
+        </section>
+      </div>
+
+      <section class="panel">
+        <div class="barre">
+          <p class="eyebrow">04 — Écritures d'extourne</p>
+          <div class="actions">
+            <span class="etat" id="etat" role="status"></span>
+            <button class="btn" id="copier" type="button">Copier pour ACDCompta</button>
+          </div>
+        </div>
+        <div class="cadre-table">
+          <table>
+            <thead>
+              <tr>
+                <th>N°</th><th>Date</th><th>Pièce</th><th>Compte</th><th>Libellé</th>
+                <th class="droite">Débit</th><th class="droite">Crédit</th>
+              </tr>
+            </thead>
+            <tbody id="lignes"></tbody>
+          </table>
+        </div>
+        <div class="vide" id="vide" hidden></div>
+      </section>
+
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Colonnes copiées : date — pièce — compte — libellé — débit — crédit</span>
+    <span>Calcul effectué dans votre navigateur : vos saisies ne sont jamais envoyées.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, $ = M.$;
+  var ids = ["date", "prefixe", "piece", "source"];
+
+  // Exemple fictif de départ : deux lignes de stock au format ACDCompta à 8 colonnes.
+  var TAB = String.fromCharCode(9), SAUT = String.fromCharCode(10);
+  $("source").value = [
+    ["31/12/2025", "", "372000", "Stocks 31.12.2025", "", "Faux", "1000,00", "0,00"].join(TAB),
+    ["31/12/2025", "", "603720", "Stocks 31.12.2025", "", "Faux", "0,00", "1000,00"].join(TAB)
+  ].join(SAUT);
+
+  function calcule() {
+    var d = M.lireDate($("date").value);
+    // Le préfixe n'est pas rogné : l'espace final de « Extourne - » compte.
+    var prefixe = $("prefixe").value || "Extourne - ", piece = $("piece").value.trim();
+    $("date").classList.toggle("erreur", !d);
+
+    var alertes = [], ecritures = [], lues = 0, aNePasExtourner = [];
+    var lignes = $("source").value.split(/\r?\n/);
+    lignes.forEach(function (ligne, i) {
+      if (!ligne.trim()) return;
+      var c = ligne.split("\t").map(function (x) { return x.trim(); });
+      // Ligne de titres recopiée avec les écritures : ignorée.
+      if (/^date$/i.test(c[0])) return;
+      lues++;
+      // Une dernière case vide (crédit) peut disparaître au collage : on la rétablit.
+      if (c.length === 7 || c.length === 5) c.push("");
+      // 8 colonnes ou plus : débit et crédit en 7e et 8e. 6 ou 7 colonnes : en 5e et 6e.
+      var iDebit = c.length >= 8 ? 6 : 4;
+      if (c.length < 6) {
+        alertes.push("Ligne " + (i + 1) + " ignorée : " + M.refusColonnes(c.length, "6 ou 8") + ".");
+        return;
+      }
+      var debit = M.centimes(c[iDebit]), credit = M.centimes(c[iDebit + 1]);
+      if (isNaN(debit) || isNaN(credit)) {
+        alertes.push("Ligne " + (i + 1) + " ignorée : " + M.refusMontants(c[iDebit], c[iDebit + 1]) + ".");
+        return;
+      }
+      if (!c[2]) {
+        alertes.push("Ligne " + (i + 1) + " ignorée : le compte (3e colonne) est vide.");
+        return;
+      }
+      // Écritures qui ne se contre-passent pas à l'ouverture : dotations et reprises (68, 78),
+      // amortissements et dépréciations (28, 29, 39, 49), provisions (15), impôt sur les bénéfices
+      // (695, 699) et résultat (12). Elles sont générées quand même, mais signalées.
+      if (/^(68|78|28|29|39|49|15|695|699|12)/.test(c[2]) && aNePasExtourner.indexOf(c[2]) === -1) aNePasExtourner.push(c[2]);
+      // Inversion : le crédit d'origine passe au débit, et inversement.
+      // Une case vide à l'origine reste vide, un 0,00 reste 0,00, comme dans le classeur.
+      ecritures.push({
+        date: d ? M.dateFr(d) : "",
+        piece: piece,
+        compte: c[2],
+        libelle: prefixe + c[3],
+        debit: c[iDebit + 1] === "" ? null : credit,
+        credit: c[iDebit] === "" ? null : debit,
+        debut: false
+      });
+    });
+
+    if (aNePasExtourner.length) {
+      alertes.push((aNePasExtourner.length > 1 ? "Les comptes " + aNePasExtourner.slice(0, -1).join(", ") + " et " + aNePasExtourner.slice(-1)
+                                               : "Le compte " + aNePasExtourner[0]) +
+                   " ne s'extournent pas d'habitude : dotations, reprises, amortissements, dépréciations, provisions, impôt sur les bénéfices et résultat restent acquis. " +
+                   "Retirez ces lignes si elles ont été copiées par erreur.");
+    }
+
+    var blocage = "";
+    if (!d) { blocage = "Renseignez la date de l'extourne."; ecritures = []; }
+    else if (!lues) blocage = "Collez les écritures à extourner dans le cadre « Écritures d'origine ».";
+    else if (!ecritures.length) blocage = "Aucune ligne exploitable : vérifiez le format collé.";
+
+    $("nbLues").textContent = lues;
+    M.rendre(ecritures, blocage, alertes);
+  }
+
+  M.brancher(ids, calcule);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Générateur d'écritures comptables mensuelles pour un abonnement ou un loyer, en charge ou en produit, à coller dans ACDCompta ou Sage Génération Experts.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Abonnement mensuel — Le Fil d’Ariane</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Le Fil d’Ariane">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Abonnement mensuel — Le Fil d’Ariane">
+<meta property="og:description" content="Générateur d'écritures comptables mensuelles pour un abonnement ou un loyer, en charge ou en produit, à coller dans ACDCompta ou Sage Génération Experts.">
+<meta property="og:url" content="https://fildariane.fr/abo-mensuel.html">
+<link rel="canonical" href="https://fildariane.fr/abo-mensuel.html">
+<meta property="og:image" content="https://fildariane.fr/images/og/abo-mensuel.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="« Abonnement mensuel », un outil du Fil d’Ariane, sur un navire dans la tempête, avec le slogan « Quand la période fiscale se déchaîne, gardez le cap. »">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="commun.css">
+<!-- Polices de tout écran, demandées dès l'en-tête plutôt qu'après la lecture du style. -->
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur">
+    <p class="eyebrow">Générateur d'écritures — abonnements et loyers</p>
+    <h1>Abonnement <em>mensuel.</em></h1>
+    <p class="lead">Cet outil prépare en une fois les écritures d'un abonnement ou d'un loyer de même montant chaque mois, en charge ou en produit. Chaque mois reçoit sa ligne de tiers, sa ligne de charge ou de produit et sa ligne de TVA.</p>
+    <p class="lead">Renseignez la configuration. Les écritures sont générées aussitôt, prêtes à être copiées puis collées dans ACDCompta ou Sage Génération Experts.</p>
+
+    <div class="grille">
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">01 — Configuration</p>
+          <div class="champ pleine">
+            <label for="sens">Sens</label>
+            <select id="sens" class="segments">
+              <option value="charge">Charge</option>
+              <option value="produit">Produit</option>
+            </select>
+          </div>
+          <div class="champ">
+            <label for="date">Date de la 1re écriture</label>
+            <input id="date" type="date" value="2026-01-01">
+          </div>
+          <div class="champ">
+            <label for="mois">Nombre de mois<span class="aide">Entre 1 et 36</span></label>
+            <input id="mois" type="number" min="1" max="36" step="1" value="12">
+          </div>
+          <div class="champ">
+            <label for="piece">Pièce</label>
+            <input id="piece" type="text" placeholder="Bail" value="Bail">
+          </div>
+          <div class="champ">
+            <label for="tiers">Nom du tiers</label>
+            <input id="tiers" type="text" value="MARCHAL GLOBAL">
+          </div>
+          <div class="champ">
+            <span class="etiquette">Compte tiers automatique</span>
+            <span class="valeur code" id="tiersAuto"></span>
+          </div>
+          <div class="champ">
+            <label for="tiersForce">Compte tiers forcé<span class="aide">Facultatif</span></label>
+            <input id="tiersForce" type="text">
+          </div>
+          <div class="champ">
+            <label for="libelle">Libellé</label>
+            <input id="libelle" type="text" value="Abonnement">
+          </div>
+          <div class="champ">
+            <label for="cptPrincipal">Compte principal</label>
+            <input id="cptPrincipal" type="text" inputmode="numeric" value="613400">
+          </div>
+          <div class="champ">
+            <label for="mntPrincipal">Montant HT principal</label>
+            <input id="mntPrincipal" class="droite" type="text" inputmode="decimal" value="100,00">
+          </div>
+          <div class="champ">
+            <label for="cptSecondaire">Compte secondaire<span class="aide">Charges locatives, provisions. Facultatif</span></label>
+            <input id="cptSecondaire" type="text" inputmode="numeric">
+          </div>
+          <div class="champ">
+            <label for="mntSecondaire">Montant HT secondaire</label>
+            <input id="mntSecondaire" class="droite" type="text" inputmode="decimal">
+          </div>
+          <div class="champ">
+            <label for="cptTva">Compte de TVA<span class="aide">Facultatif</span></label>
+            <input id="cptTva" type="text" inputmode="numeric" value="445600">
+          </div>
+          <div class="champ">
+            <label for="mntTva">Montant TVA</label>
+            <input id="mntTva" class="droite" type="text" inputmode="decimal" value="20,00">
+          </div>
+          <div class="champ total">
+            <span class="etiquette">Montant TTC</span>
+            <span class="valeur" id="ttc"></span>
+          </div>
+          <ul class="alertes" id="alertes"></ul>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">02 — Vérification</p>
+          <div class="champ"><span class="etiquette">Total débit</span><span class="valeur droite" id="totDebit"></span></div>
+          <div class="champ"><span class="etiquette">Total crédit</span><span class="valeur droite" id="totCredit"></span></div>
+          <div class="champ"><span class="etiquette">Équilibre</span><span class="valeur droite"><span id="equilibre"></span></span></div>
+          <div class="champ"><span class="etiquette">Lignes générées</span><span class="valeur droite" id="nbLignes"></span></div>
+        </section>
+      </div>
+
+      <section class="panel">
+        <div class="barre">
+          <p class="eyebrow">03 — Écritures</p>
+          <div class="actions">
+            <span class="etat" id="etat" role="status"></span>
+            <button class="btn" id="copier" type="button">Copier pour ACDCompta</button>
+          </div>
+        </div>
+        <div class="cadre-table">
+          <table>
+            <thead>
+              <tr>
+                <th>N°</th><th>Date</th><th>Pièce</th><th>Compte</th><th>Libellé</th>
+                <th class="droite">Débit</th><th class="droite">Crédit</th>
+              </tr>
+            </thead>
+            <tbody id="lignes"></tbody>
+          </table>
+        </div>
+        <div class="vide" id="vide" hidden></div>
+      </section>
+
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Colonnes copiées : date — pièce — compte — libellé — débit — crédit</span>
+    <span>Calcul effectué dans votre navigateur : vos saisies ne sont jamais envoyées.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, $ = M.$;
+  var ids = ["sens", "date", "mois", "piece", "tiers", "tiersForce", "libelle",
+             "cptPrincipal", "mntPrincipal", "cptSecondaire", "mntSecondaire", "cptTva", "mntTva"];
+
+  function compteAuto(sens, nom) {
+    var n = nom.toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Z0-9]/g, "");
+    return n ? (sens === "produit" ? "C" : "F") + n : "";
+  }
+
+  function calcule() {
+    var v = {};
+    ids.forEach(function (id) { v[id] = $(id).value.trim(); });
+    var alertes = [], ecritures = [];
+    v.piece = v.piece || "Bail"; // valeur du classeur si la case est laissée vide
+
+    var auto = compteAuto(v.sens, v.tiers);
+    $("tiersAuto").textContent = auto || "—";
+    var cptTiers = v.tiersForce || auto;
+
+    var mnt = {
+      principal: M.centimes(v.mntPrincipal),
+      secondaire: M.centimes(v.mntSecondaire),
+      tva: M.centimes(v.mntTva)
+    };
+    [["mntPrincipal", mnt.principal], ["mntSecondaire", mnt.secondaire], ["mntTva", mnt.tva]].forEach(function (p) {
+      $(p[0]).classList.toggle("erreur", isNaN(p[1]));
+    });
+    var montantsValides = !isNaN(mnt.principal) && !isNaN(mnt.secondaire) && !isNaN(mnt.tva);
+    var ttc = montantsValides ? mnt.principal + mnt.secondaire + mnt.tva : NaN;
+    $("ttc").textContent = montantsValides ? M.affiche(ttc) + " €" : "—";
+
+    var d = M.lireDate(v.date);
+    var nb = parseInt(v.mois, 10);
+    var moisValide = /^\d+$/.test(v.mois) && nb >= 1 && nb <= 36;
+    $("date").classList.toggle("erreur", !d);
+    $("mois").classList.toggle("erreur", !moisValide);
+
+    var blocage = "";
+    if (!d || !moisValide) blocage = "Renseignez la date et le nombre de mois (entre 1 et 36).";
+    else if (!montantsValides) blocage = "Un montant n'est pas un nombre valide.";
+
+    if (!blocage) {
+      // Ordre des lignes identique au classeur : tiers, principal, secondaire, TVA.
+      var lignes = [
+        { cpt: cptTiers, mnt: ttc, nom: "le compte tiers", tiers: true },
+        { cpt: v.cptPrincipal, mnt: mnt.principal, nom: "le compte principal" },
+        { cpt: v.cptSecondaire, mnt: mnt.secondaire, nom: "le compte secondaire", secondaire: true },
+        { cpt: v.cptTva, mnt: mnt.tva, nom: "le compte de TVA" }
+      ];
+      lignes.forEach(function (l) {
+        if (l.mnt !== 0 && !l.cpt) alertes.push("Un montant est saisi mais " + l.nom + " est vide : la ligne n'est pas générée.");
+      });
+      var libSecondaire = v.libelle.replace(/\bloyers?\b/gi, "Charges");
+      for (var k = 0; k < nb; k++) {
+        var dt = M.decale(d, k), premier = true;
+        lignes.forEach(function (l) {
+          if (l.mnt === 0 || !l.cpt) return;
+          // Charge : tiers au crédit, autres au débit. Produit : l'inverse.
+          var auDebit = (v.sens === "produit") ? !!l.tiers : !l.tiers;
+          ecritures.push({
+            date: M.dateFr(dt),
+            piece: v.piece,
+            compte: l.cpt,
+            libelle: v.tiers + " - " + (l.secondaire ? libSecondaire : v.libelle) + " " + dt.a + "." + M.deux(dt.m),
+            debit: auDebit ? l.mnt : null,
+            credit: auDebit ? null : l.mnt,
+            debut: premier
+          });
+          premier = false;
+        });
+      }
+      if (!ecritures.length) blocage = "Aucune ligne à générer : renseignez au moins un compte et un montant.";
+    }
+
+    M.rendre(ecritures, blocage, alertes);
+  }
+
+  // Comptes proposés selon le sens : un produit ne doit pas partir avec un compte de charge
+  // ni avec de la TVA déductible. On ne remplace que les valeurs proposées, jamais une saisie.
+  var DEFAUTS = {
+    charge: { cptPrincipal: "613400", cptTva: "445600" },
+    produit: { cptPrincipal: "706000", cptTva: "445710" }
+  };
+  $("sens").addEventListener("change", function () {
+    var avant = DEFAUTS[this.value === "produit" ? "charge" : "produit"], apres = DEFAUTS[this.value];
+    ["cptPrincipal", "cptTva"].forEach(function (id) {
+      if ($(id).value.trim() === avant[id]) $(id).value = apres[id];
+    });
+    calcule();
+  });
+
+  M.brancher(ids, calcule);
+})();
+</script>
+</body>
+</html>

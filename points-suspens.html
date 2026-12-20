@@ -1,0 +1,1877 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Liste des points en suspens pour la tenue ou la préparation du bilan : les pièces à demander au client, cochées cycle par cycle, puis envoyées en PDF ou par mail. Gratuit, sans envoi de vos saisies.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Points en suspens — Le Fil d’Ariane</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Le Fil d’Ariane">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Points en suspens — Le Fil d’Ariane">
+<meta property="og:description" content="Liste des points en suspens pour la tenue ou la préparation du bilan : les pièces à demander au client, cochées cycle par cycle, puis envoyées en PDF ou par mail.">
+<meta property="og:url" content="https://fildariane.fr/points-suspens.html">
+<link rel="canonical" href="https://fildariane.fr/points-suspens.html">
+<link rel="stylesheet" href="commun.css">
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  /* ---------- 01 — Le dossier ---------- */
+  .ps-dossier { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 28px; }
+  .ps-reglages { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; padding: 12px 0 4px; }
+  .ps-reglage { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .ps-reglage > span { font-family: var(--mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink); }
+  .ps-plus { margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+  .ps-plus summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--blue-texte); padding: 6px 0; }
+  .ps-plus textarea { width: 100%; min-height: 64px; padding: 8px 12px; font: 13px/1.5 var(--sans); color: var(--ink);
+    background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: 8px; resize: vertical; }
+  @media (max-width: 820px) { .ps-dossier { grid-template-columns: minmax(0, 1fr); } }
+
+  /* ---------- Listes précédentes (Mes dossiers) ---------- */
+  .ps-anciennes { margin: 4px 0 16px; padding: 14px 18px; border: 1px solid var(--line); border-radius: var(--rayon-l); background: var(--paper); }
+  .ps-anciennes-tete { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; margin-bottom: 8px; }
+  .ps-anciennes-tete strong { font-size: 15px; }
+  .ps-anciennes-tete .recherche-ref { flex: 1 1 260px; max-width: 420px; margin-left: auto; }
+  .ps-anciennes-tete input[type="search"] { display: block; width: 100%; height: 36px; padding: 0 40px 0 12px; font-family: var(--mono); font-size: 12.5px; color: var(--ink);
+    background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: var(--rayon-bouton); }
+  .ps-anciennes-tete input[type="search"]:focus { outline: 2px solid var(--blue-texte); outline-offset: 1px; border-color: var(--blue-texte); }
+  .ps-anciennes-tete input::placeholder { color: var(--muted); opacity: 1; }
+  .ps-anciennes ul { list-style: none; margin: 0; padding: 0; }
+  .ps-ancienne { display: flex; align-items: baseline; gap: 6px 14px; flex-wrap: wrap; width: 100%; min-height: 44px; padding: 8px 10px; border: 0;
+    border-top: 1px solid var(--line); background: none; font: 14px/1.4 var(--sans); color: var(--ink); text-align: left; cursor: pointer; }
+  .ps-ancienne:hover, .ps-ancienne:focus-visible { background: var(--voile-bleu); }
+  .ps-ancienne strong { flex: 1 1 200px; }
+  .ps-ancienne span { font: 12px var(--mono); color: var(--muted); }
+  .ps-ancienne.courante strong::after { content: " · ouverte"; font: 12px var(--mono); color: var(--blue-texte); }
+  .ps-anciennes-info { margin: 4px 0 0; font-size: 13.5px; color: var(--muted); }
+
+  /* ---------- 02 — Les points : bibliothèque à gauche, liste à droite ---------- */
+  /* Hauteur occupée en haut de l'écran : bandeau du menu et bandeau de consentement (zoom de #contenu compensé). */
+  #cadrePoints { --haut-page: calc(var(--barre-page, 0px) + var(--bandeau, 0px) / var(--zoom)); }
+  .ps-barre-fixe { position: sticky; top: var(--haut-page); z-index: 6; margin: 0 -12px 12px; padding: 10px 12px 4px; background: var(--paper);
+    border-bottom: 1px solid transparent; transition: border-color .15s; }
+  .ps-barre-fixe.colle { border-bottom-color: var(--line); box-shadow: 0 8px 12px -10px color-mix(in srgb, var(--ink) 25%, transparent); }
+  #cadrePoints.grand-ecran { --haut-page: 0px; }
+  #cadrePoints.grand-ecran > .barre { padding-top: 24px; }
+  /* Téléphone : la barre resterait trop haute (recherche, filtres, onglets) ; elle défile avec la page. */
+  @media (max-width: 820px) { .ps-barre-fixe { position: static; margin: 0 0 12px; padding: 0; } }
+  .ps-outils { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 14px; }
+  .ps-outils .recherche-ref { flex: 1 1 320px; max-width: 560px; min-width: 0; }
+  .ps-outils input[type="search"] { display: block; width: 100%; height: 40px; padding: 0 40px 0 14px; font-family: var(--mono); font-size: 13px; color: var(--ink);
+    background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: var(--rayon-bouton); }
+  .ps-outils input[type="search"]:focus { outline: 2px solid var(--blue-texte); outline-offset: 1px; border-color: var(--blue-texte); box-shadow: 0 0 0 4px var(--voile-bleu); }
+  .ps-outils input::placeholder { color: var(--muted); opacity: 1; }
+  .ps-reglages div.segments button, .ps-reglage div.segments button { flex: none; white-space: nowrap; padding-left: 12px; padding-right: 12px; }
+  #contenu .pastille-exemple, #contenu .premiers-pas, #vider { display: none; }
+  .ps-compteur { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  div.segments.ps-vues { display: none; }
+  /* Plein écran du cadre 02 : plein écran du navigateur quand il est permis, sinon le cadre couvre la fenêtre. */
+  #cadrePoints.grand-ecran { position: fixed; inset: 0; z-index: 300; margin: 0 !important; border-radius: 0; overflow: auto;
+    padding: 0 clamp(20px, 4vw, 56px) 24px; background: var(--paper); }
+
+  #cadrePoints:fullscreen { background: var(--paper); }
+  body.grand-ecran-ouvert { overflow: hidden; }
+  /* « Sauvegarder » dans le cadre 02 : en plein écran seulement (ailleurs, le menu des dossiers est en vue). */
+  #sauverListe { display: none; }
+  #cadrePoints.grand-ecran #sauverListe { display: inline-flex; }
+  /* Les boutons s'étirent : chaque ligne remplit toute la largeur, sans vide à droite. */
+  div.segments.ps-categories { flex-wrap: wrap; margin: 0 0 16px; }
+  div.segments.ps-etat { flex: none; }
+  div.segments.ps-etat button { flex: none; white-space: nowrap; padding: 4px 12px; }
+  div.segments.ps-categories button { flex: 1 1 auto; white-space: nowrap; padding: 4px 12px; }
+  .ps-grille { display: grid; grid-template-columns: minmax(0, 45fr) minmax(0, 55fr); gap: 24px; align-items: start; }
+
+  .ps-cycle { border-bottom: 1px solid var(--line); }
+  .ps-cycle:last-child { border-bottom: 0; }
+  .ps-cycle-titre { display: flex; align-items: center; gap: 10px; margin: 0; padding: 14px 4px 6px; font: 600 15px/1.3 var(--sans); color: var(--ink); }
+  .ps-cycle-titre .ps-nb { margin-left: auto; font: 12px var(--mono); color: var(--muted); }
+  .ps-cycle-titre .ps-nb.actif { color: var(--blue-texte); font-weight: 700; }
+  .ps-points { list-style: none; margin: 0 0 8px; padding: 0; }
+  .ps-points[hidden] { display: none; }
+  .ps-ligne { display: flex; align-items: flex-start; gap: 10px; width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid transparent;
+    border-radius: var(--rayon-m); background: none; font: 14px/1.45 var(--sans); color: var(--ink); text-align: left; cursor: pointer; }
+  .ps-ligne:hover { background: var(--voile-bleu); }
+  .ps-ligne[aria-pressed="true"] { background: var(--voile-bleu); border-color: var(--trait-bleu); }
+  .ps-coche { flex: none; width: 18px; height: 18px; margin-top: 1px; border: 1.5px solid var(--trait-champ); border-radius: 4px;
+    display: grid; place-items: center; background: var(--fond-champ); color: var(--on-blue); }
+  .ps-ligne[aria-pressed="true"] .ps-coche { background: var(--blue); border-color: var(--blue); }
+  .ps-ligne[aria-pressed="true"] .ps-coche::after { content: ""; width: 5px; height: 10px; margin-top: -2px; border: solid var(--on-blue);
+    border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .ps-profil { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: var(--rayon-pilule); background: var(--chip);
+    font: 600 11px/18px var(--mono); color: var(--muted); vertical-align: 1px; }
+  .ps-sous { list-style: none; margin: 0 0 4px 18px; padding: 0; }
+  .ps-intro-biblio { margin: 6px 0 2px; padding: 4px 10px; font: italic 14px/1.45 var(--sans); color: var(--muted); }
+  .ps-ligne-sous { min-height: 38px; padding: 6px 10px; font-size: 13.5px; }
+  @media (max-width: 820px) { .ps-ligne { min-height: 52px; } .ps-ligne-sous { min-height: 46px; } }
+  .ps-ajout-libre { margin: 2px 0 10px 10px; padding: 6px 8px; border: 0; background: none; font: 600 13px var(--sans); color: var(--blue-texte); cursor: pointer; }
+  .ps-ajout-libre:hover { text-decoration: underline; }
+  mark.ps-trouve { background: var(--voile-attention); color: inherit; border-radius: 2px; }
+  .ps-aucun { padding: 14px 4px; color: var(--muted); font-size: 14px; }
+
+  /* La liste, lue comme le document envoyé. Elle reste en vue au défilement. */
+  .ps-doc { position: sticky; top: calc(var(--haut-page, 0px) + var(--haut-barre, 0px) + 12px);
+    max-height: calc(100vh / var(--zoom) - var(--haut-page, 0px) - var(--haut-barre, 0px) - 28px); overflow: auto; overscroll-behavior: contain;
+    padding: 22px 24px; border: 1px solid var(--line); border-radius: var(--rayon-l); background: var(--surface-elevee);
+    font: 14px/1.55 var(--sans); color: var(--ink); }
+  .ps-doc-tete { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap;
+    padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+  .ps-doc-tete strong { font-size: 16px; }
+  .ps-doc-tete span { font: 12px var(--mono); color: var(--muted); }
+  .ps-doc-tete span.attention { color: var(--attention-texte); font-weight: 700; }
+  .ps-doc h3 { margin: 18px 0 6px; font: 700 12px var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--blue-texte); }
+  .ps-doc ol { list-style: none; margin: 0; padding: 0; }
+  /* Filet discret entre deux catégories : un bloc visuel par catégorie. */
+  .ps-doc ol + h3, .ps-doc .ps-intro + h3 { margin-top: 14px; padding-top: 16px; border-top: 1px solid var(--line); }
+  .ps-item { position: relative; display: grid; grid-template-columns: 26px minmax(0, 1fr) 32px; gap: 4px; padding: 6px 0; border-radius: var(--rayon-s); }
+  .ps-item.vient { animation: ps-eclaire 0.6s ease-out; }
+  @keyframes ps-eclaire { from { background: var(--voile-bleu); } to { background: transparent; } }
+  .ps-num { font: 700 13px/1.55 var(--mono); color: var(--blue-texte); }
+  .ps-item ul { margin: 4px 0 0; padding-left: 18px; }
+  .ps-item li { margin: 2px 0; }
+  .ps-hors { display: inline-block; margin-left: 6px; font: 11px var(--mono); color: var(--attention-texte); }
+  .ps-retirer { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: var(--rayon-s); background: none; color: var(--muted); cursor: pointer; }
+  .ps-retirer:hover, .ps-retirer:focus-visible { background: var(--voile-rouge); color: var(--rouge); }
+  .ps-blanc { font: inherit; color: var(--ink); min-width: 7ch; max-width: 100%; padding: 0 4px; border: 0; border-bottom: 1.5px dashed var(--attention);
+    border-radius: 3px 3px 0 0; background: var(--voile-attention); }
+  .ps-blanc.rempli { border-bottom: 1px solid var(--line); background: transparent; }
+  .ps-blanc:focus { outline: 2px solid var(--blue-texte); outline-offset: 1px; }
+  .ps-liste-libre, .ps-texte-libre { display: block; width: 100%; margin-top: 4px; padding: 6px 10px; font: 13.5px/1.5 var(--sans); color: var(--ink);
+    background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: 6px; resize: vertical; }
+  .ps-liste-libre.vide-a-remplir, .ps-texte-libre.vide-a-remplir { border-style: dashed; border-color: var(--attention); background: var(--voile-attention); }
+  .ps-intro { margin: 0 0 4px; }
+  .ps-ancienne-ligne { display: flex; align-items: stretch; border-top: 1px solid var(--line); }
+  .ps-ancienne-ligne .ps-ancienne { border-top: 0; }
+  .ps-ancienne-reprise { flex: none; border: 0; background: none; padding: 0 12px; font: 600 13px var(--sans); color: var(--blue-texte); cursor: pointer; border-radius: var(--rayon-s); }
+  .ps-ancienne-reprise:hover, .ps-ancienne-reprise:focus-visible { background: var(--voile-bleu); }
+  .ps-client { font-weight: 600; margin-bottom: 10px; }
+  .ps-appel { margin-bottom: 8px; }
+  .ps-politesse { margin: 20px 0 0; padding-top: 12px; border-top: 1px solid var(--line); }
+  .ps-signature { margin: 8px 0 0; font-weight: 600; }
+  .ps-vide { padding: 22px 6px; color: var(--muted); text-align: center; }
+  .ps-annule { position: fixed; left: 50%; bottom: 24px; z-index: 950; transform: translateX(-50%); display: flex; align-items: center; gap: 14px;
+    padding: 10px 12px 10px 18px; border-radius: var(--rayon-m); background: var(--ink); color: var(--paper); box-shadow: var(--ombre-bulle); font-size: 14px; }
+  .ps-annule button { border: 0; background: none; color: inherit; font: 700 14px var(--sans); text-decoration: underline; cursor: pointer; padding: 6px; }
+  .ps-annule[hidden] { display: none; }
+
+  /* ---------- 04 — L'envoi (03 : les annexes, plus haut) ---------- */
+  #contenu .ps-resume { margin: 0 0 12px; font: 600 15px/1.4 var(--sans); color: var(--ink); }
+  .ps-alerte { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 14px; padding: 10px 14px; border-radius: var(--rayon-m);
+    background: var(--voile-attention); color: var(--attention-texte); font-size: 14px; font-weight: 600; }
+  .ps-alerte svg { flex: none; color: var(--attention); }
+  .ps-alerte[hidden] { display: none; }
+  .ps-objet { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 12px 0; padding: 10px 14px; border-radius: var(--rayon-m); background: var(--chip); }
+  .ps-objet-lib { font: 12px var(--mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .ps-objet-texte { flex: 1 1 240px; font-weight: 600; }
+  .ps-mail { white-space: pre-wrap; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--rayon-m); background: var(--surface-elevee);
+    font: 14px/1.6 var(--sans); color: var(--ink); max-height: 420px; overflow: auto; }
+  .ps-envoi { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+  .ps-aide-envoi { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+
+  /* Annexes : PDF ou images collés, glissés ou choisis, ajoutés à la fin du PDF. */
+  .ps-annexes { margin-top: 4px; padding: 14px 16px; border: 1.5px dashed var(--trait-champ); border-radius: var(--rayon-l); background: var(--paper); }
+  .ps-annexes.survol { border-color: var(--blue-texte); background: var(--voile-bleu); }
+  .ps-annexes:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 2px; }
+  .ps-annexes-tete { display: flex; align-items: center; gap: 10px 14px; flex-wrap: wrap; }
+  .ps-annexes-tete strong { font-size: 15px; }
+  .ps-annexes-tete p { flex: 1 1 260px; margin: 0; font-size: 13.5px; color: var(--muted); }
+  .ps-annexes ol { list-style: none; margin: 10px 0 0; padding: 0; }
+  .ps-annexe { display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 8px 0; border-top: 1px solid var(--line); }
+  .ps-annexe-label { flex: none; padding: 2px 8px; border-radius: var(--rayon-pilule); background: var(--blue); color: var(--on-blue); font: 700 12px/18px var(--mono); }
+  .ps-annexe input { flex: 1 1 200px; min-width: 0; height: 34px; padding: 0 10px; font: 13.5px var(--sans); color: var(--ink);
+    background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: 6px; }
+  .ps-annexe-info { font: 12px var(--mono); color: var(--muted); }
+  .ps-annexe-info.erreur { color: var(--rouge); }
+  .ps-annexe button { width: 34px; height: 34px; display: grid; place-items: center; border: 0; border-radius: var(--rayon-s); background: none; color: var(--muted); cursor: pointer; }
+  .ps-annexe button:hover:not(:disabled), .ps-annexe button:focus-visible { background: var(--voile-bleu); color: var(--blue-texte); }
+  .ps-annexe button.suppr:hover, .ps-annexe button.suppr:focus-visible { background: var(--voile-rouge); color: var(--rouge); }
+  .ps-annexe button:disabled { opacity: 0.35; cursor: default; }
+
+  @media (max-width: 820px) {
+    div.segments.ps-vues { display: flex; margin-bottom: 12px; }
+    /* Téléphone : les catégories sur une ligne qui défile, au lieu de cinq lignes de boutons. */
+    div.segments.ps-categories { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+    div.segments.ps-categories::-webkit-scrollbar { display: none; }
+    div.segments.ps-categories button { flex: none; }
+    div.segments.ps-vues button { flex: 1 1 0; }
+    .ps-grille { grid-template-columns: minmax(0, 1fr); }
+    .ps-grille[data-vue="biblio"] .ps-doc { display: none; }
+    .ps-grille[data-vue="liste"] .ps-biblio { display: none; }
+    .ps-doc { position: static; max-height: none; padding: 16px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ps-item.vient { animation: none; background: var(--voile-bleu); }
+  }
+  /* Raccourcis flottants en bas à droite, comme la Revue des tiers : « PDF de la liste » et « Sauvegarder ». */
+  .raccourcis { position: fixed; right: 28px; bottom: 28px; z-index: 45; display: flex; align-items: center; gap: 10px; }
+  .raccourcis .bulle-sauvegarde { position: absolute; right: 0; bottom: calc(100% + 10px); width: min(360px, calc(100vw - 56px)); padding: 12px 34px 12px 14px;
+    font-size: 13px; line-height: 1.45; color: var(--ink); background: var(--paper); border: 1px solid color-mix(in srgb, var(--trait-champ) 65%, var(--paper)); border-radius: var(--rayon-l); box-shadow: var(--ombre-bulle); }
+  .raccourcis .bulle-sauvegarde[hidden] { display: none; }
+  .raccourcis .bulle-sauvegarde a { color: var(--blue-texte); font-weight: 700; }
+  .raccourcis .fermer-bulle { position: absolute; top: 6px; right: 6px; display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--rayon-bouton); background: none; color: var(--muted); cursor: pointer; }
+  .raccourcis .fermer-bulle:hover { color: var(--ink); }
+  .raccourcis .bouton-flottant { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; padding: 0; background: var(--blue); color: var(--on-blue);
+    border: 0; border-radius: var(--rayon-l); box-shadow: var(--ombre-flottant); cursor: pointer; }
+  .raccourcis .bouton-flottant:hover { filter: brightness(1.08); }
+  .raccourcis .bouton-flottant.secondaire { background: var(--paper); color: var(--blue-texte); box-shadow: 0 0 0 1.5px var(--blue), var(--ombre-flottant); }
+  .raccourcis .bouton-flottant.secondaire:hover { filter: none; background: color-mix(in srgb, var(--blue) 7%, var(--surface-elevee)); }
+  .raccourcis .bouton-flottant:disabled { opacity: .5; cursor: default; filter: none; }
+  .raccourcis .bouton-flottant:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+  @media print { .raccourcis { display: none; } }
+</style>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur">
+    <p class="eyebrow">Clôture — pièces à demander au client</p>
+    <h1><em>Points en suspens.</em></h1>
+    <p class="lead">Cochez, cycle par cycle, ce qui manque pour finir le dossier. La liste s'écrit à droite, telle que le client la lira : il ne reste qu'à compléter les blancs, puis à l'envoyer en PDF ou dans le mail.</p>
+
+    <section class="panel" id="cadreDossier">
+      <!-- Surtitre posé seul : commun.js l'entoure d'une barre (boutons de « Mes dossiers »). -->
+      <p class="eyebrow">01 — Le dossier</p>
+        <!-- Listes enregistrées de cet outil : les 5 dernières, avec une recherche. -->
+      <div class="ps-anciennes" id="anciennes" role="region" aria-labelledby="titreAnciennes">
+        <div class="ps-anciennes-tete">
+          <strong id="titreAnciennes">Listes précédentes</strong>
+          <span class="ps-compteur" id="nbAnciennes"></span>
+          <div class="recherche-ref">
+            <input type="search" placeholder="Chercher un client…" aria-label="Chercher une liste enregistrée" autocomplete="off" data-anciennes>
+            <button type="button" class="effacer-recherche" title="Annuler la recherche" aria-label="Annuler la recherche"></button>
+          </div>
+        </div>
+        <ul id="listeAnciennes"></ul>
+        <p class="ps-anciennes-info" id="infoAnciennes"></p>
+      </div>
+      <div class="ps-dossier">
+        <div>
+          <div class="champ"><label for="client">Client<span class="aide">Dénomination, en tête du PDF et dans l'objet</span></label><input id="client" type="text" value="" placeholder="MIRABELLE ENTREPRISE" autocomplete="off"></div>
+          <div class="champ"><label for="dirigeant">Dirigeant<span class="aide">Nom, pour « Bonjour Madame… »</span></label><input id="dirigeant" type="text" value="" placeholder="MARCHAL" autocomplete="off"></div>
+        </div>
+        <div>
+          <div class="champ"><label for="cloture">Date de clôture</label><input id="cloture" type="date"></div>
+          <div class="champ"><label for="dateRetour">Retour souhaité<span class="aide">En bilan, compté à partir de la clôture si elle est à venir</span></label><input id="dateRetour" type="date"></div>
+        </div>
+      </div>
+      <div class="ps-reglages">
+        <div class="ps-reglage"><span id="libContexte">Liste</span><div class="segments" id="contexte" role="group" aria-labelledby="libContexte"></div></div>
+        <div class="ps-reglage"><span id="libProfil">Profil</span><div class="segments" id="profil" role="group" aria-labelledby="libProfil"></div></div>
+        <div class="ps-reglage"><span id="libRetour">Délai de retour</span><div class="segments" id="delaiRetour" role="group" aria-labelledby="libRetour"></div></div>
+        <div class="ps-reglage"><span id="libCivilite">Civilité</span><div class="segments" id="civilite" role="group" aria-labelledby="libCivilite"></div></div>
+      </div>
+      <details class="ps-plus" id="plus">
+        <summary>Plus : collaborateur, cabinet, texte de fin</summary>
+        <div class="ps-dossier">
+          <div>
+            <div class="champ"><label for="collaborateur">Collaborateur<span class="aide">Signe le mail, en tête du PDF</span></label><input id="collaborateur" type="text" value="" autocomplete="off"></div>
+            <div class="champ"><label for="mailCollaborateur">Mail<span class="aide">Contact en fin de liste</span></label><input id="mailCollaborateur" type="text" value="" autocomplete="off"></div>
+          </div>
+          <div>
+            <div class="champ"><label for="telephone">Téléphone<span class="aide">Facultatif</span></label><input id="telephone" type="text" value="" autocomplete="off"></div>
+            <div class="champ"><label for="cabinet">Cabinet<span class="aide">Facultatif</span></label><input id="cabinet" type="text" value="" autocomplete="off"></div>
+          </div>
+        </div>
+        <div class="champ" style="grid-template-columns: minmax(0, 1fr);">
+          <label for="texteFin">Texte de fin<span class="aide">Facultatif : ajouté en fin de liste (portail de dépôt des pièces, consignes du cabinet…)</span></label>
+          <textarea id="texteFin" rows="2"></textarea>
+        </div>
+        <label class="marque-blanche"><input id="marqueBlanche" type="checkbox" class="bascule" role="switch"> Marque blanche<span class="aide">Sans le logo ni le lien du Fil d’Ariane dans le PDF ; le nom du cabinet, s'il est saisi, prend leur place.</span></label>
+      </details>
+    </section>
+
+    <section class="panel" id="cadrePoints" style="margin-top: 32px;">
+      <div class="barre">
+        <p class="eyebrow">02 — Les points</p>
+        <div class="actions">
+          <span class="etat" id="etatSauve" role="status"></span>
+          <button class="btn ghost" id="sauverListe" type="button" title="Sauvegarder dans Mes dossiers (Ctrl+S)">Sauvegarder</button>
+          <button class="btn ghost" id="grandEcran" type="button" aria-pressed="false" title="Afficher le cadre en plein écran (Échap pour revenir)">Plein écran</button>
+          <button class="btn ghost" id="viderListe" type="button">Vider la liste</button>
+        </div>
+      </div>
+      <!-- Recherche et filtres : figés en haut de l'écran pendant le défilement du cadre. -->
+      <div class="ps-barre-fixe" id="barreFixe">
+        <div class="ps-outils">
+          <div class="recherche-ref">
+            <input type="search" id="recherche" placeholder="Chercher un point : bail, emprunt, véhicule…  (touche /)" aria-label="Chercher un point" autocomplete="off" aria-describedby="aideRecherche">
+            <button type="button" class="effacer-recherche" title="Annuler la recherche" aria-label="Annuler la recherche"></button>
+          </div>
+          <div class="segments ps-etat" id="etatPoints" role="group" aria-label="Points affichés"></div>
+          <span class="ps-compteur" id="compteur" role="status"></span>
+          <span class="sr-only" id="aideRecherche">Entrée ajoute le premier point trouvé à la liste.</span>
+        </div>
+        <div class="segments ps-categories" id="categories" role="group" aria-label="Catégorie affichée"></div>
+        <div class="segments ps-vues" id="vues" role="group" aria-label="Afficher"></div>
+      </div>
+      <div class="ps-grille" id="grille" data-vue="biblio">
+        <div class="ps-biblio" id="biblio" aria-label="Bibliothèque des points"></div>
+        <div class="ps-doc" id="doc" aria-label="La liste, telle qu'elle sera envoyée"></div>
+      </div>
+      <p class="sr-only" id="annonce" aria-live="polite"></p>
+      <!-- Dans le cadre, pour rester visible en plein écran. -->
+      <div class="ps-annule" id="annule" role="status" hidden><span id="texteAnnule"></span><button type="button" id="boutonAnnule">Annuler</button></div>
+    </section>
+
+    <section class="panel" id="cadreAnnexes" style="margin-top: 32px;" aria-labelledby="titreAnnexes">
+      <p class="eyebrow" id="titreAnnexes">03 — Les annexes du PDF</p>
+      <div class="ps-annexes" id="zoneAnnexes" tabindex="0">
+        <div class="ps-annexes-tete">
+          <p>Collez ici (Ctrl+V), glissez ou choisissez des PDF ou des images : ils sont ajoutés à la fin du PDF de la liste, chacun avec son label « Annexe 1 », « Annexe 2 »…</p>
+          <button class="btn ghost btn-icone" id="choisirAnnexes" type="button">Ajouter des annexes</button>
+          <input type="file" id="fichiersAnnexes" accept=".pdf,application/pdf,image/*" multiple hidden>
+        </div>
+        <ol id="listeAnnexes"></ol>
+      </div>
+    </section>
+
+    <section class="panel" id="cadreEnvoi" style="margin-top: 32px;">
+      <div class="barre">
+        <p class="eyebrow">04 — L'envoi</p>
+        <div class="actions">
+          <span class="etat" id="etat" role="status"></span>
+          <button class="btn ghost" id="word" type="button" title="Document Word à retoucher avant envoi">Word</button>
+          <button class="btn" id="pdf" type="button">PDF de la liste</button>
+        </div>
+      </div>
+      <p class="sous-titre sr-only">La liste</p>
+      <p class="resultat ps-resume" id="resume"></p>
+      <div class="ps-alerte" id="alerteBlancs" hidden>
+        <span id="texteBlancs"></span>
+        <button class="btn ghost" id="allerBlanc" type="button">Aller au premier</button>
+      </div>
+      <div class="ps-reglage"><span id="libEnvoi">Liste</span><div class="segments" id="envoi" role="group" aria-labelledby="libEnvoi"></div></div>
+      <div class="ps-objet">
+        <span class="ps-objet-lib">Objet</span>
+        <span class="ps-objet-texte" id="objet"></span>
+        <button class="btn ghost btn-icone" id="copierObjet" type="button">Copier l'objet</button>
+      </div>
+      <div class="ps-mail" id="mail"></div>
+      <div class="ps-envoi">
+        <button class="btn" id="copier" type="button">Copier le mail</button>
+        <button class="btn ghost btn-icone" id="rappel" type="button" disabled>Rappel agenda (.ics)</button>
+      </div>
+      <p class="ps-aide-envoi" id="aideEnvoi">PDF de la liste : le document tel qu'il s'affiche en 02, à joindre au mail ; le client y répond en l'annotant.</p>
+    </section>
+  </div>
+</main>
+
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Bibliothèque de points du <span id="majBiblio"></span>, à adapter au dossier</span>
+    <span>Liste composée dans votre navigateur : rien n'est envoyé.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script src="compte.js"></script>
+<script src="pdf.js"></script>
+<script src="lecteur.js"></script>
+<script src="docx.js"></script>
+<script src="points-suspens-donnees.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, $ = M.$, P = window.MiniPdf, B = window.POINTS_SUSPENS;
+  var CYCLES = B.cycles, PROFILS = B.profils;
+  var POINTS = {}, ORDRE = [];   // id -> point ; ids dans l'ordre de la bibliothèque
+  B.points.forEach(function (p) { POINTS[p.id] = p; ORDRE.push(p.id); });
+  var NOM_PROFIL = {}; PROFILS.forEach(function (p) { NOM_PROFIL[p[0]] = p[1]; });
+  var CONTEXTES = [["bilan", "Bilan"], ["tenue", "Tenue"]];
+  var CIVILITES = [["madame", "Madame"], ["monsieur", "Monsieur"], ["maitre", "Maître"], ["docteur", "Docteur"], ["les-deux", "Madame, Monsieur"]];
+  var ENVOIS = [["mail", "Dans le mail"], ["joint", "En pièce jointe"]];
+  var DELAIS = [["8", "8 j"], ["15", "15 j"], ["30", "1 mois"], ["aucun", "Sans date"]];
+  var reduit = function () { return matchMedia("(prefers-reduced-motion: reduce)").matches; };
+
+  // État de la liste, hors des champs du dossier (gardés par dossiers.js).
+  //   coches : ids des points ; sous : ids des sous-points cochés ; blancs : « id|rang » -> texte ;
+  //   listes : id -> lignes ; libres : [{ id, cycle, texte }].
+  var etat;
+  function etatVide() {
+    return { profil: "toutes", contexte: "bilan", contexteChoisi: false, civilite: "les-deux", envoi: "mail", coches: [], sous: {}, blancs: {}, listes: {}, libres: [], ouverts: {} };
+  }
+  etat = etatVide();
+
+  function el(tag, classe, texte) {
+    var e = document.createElement(tag);
+    if (classe) e.className = classe;
+    if (texte !== undefined) e.textContent = texte;
+    return e;
+  }
+  function deux(n) { return (n < 10 ? "0" : "") + n; }
+  function simplifie(t) { return String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+
+  // ---------- Dates (commun.js change les champs date en texte JJ/MM/AAAA) ----------
+  function lireJour(id) {
+    var v = $(id).value.trim(), m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v), f = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(v);
+    var d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : f ? new Date(+f[3], +f[2] - 1, +f[1]) : null;
+    return d && !isNaN(d) && (m ? d.getDate() === +m[3] : d.getDate() === +f[1]) ? d : null;
+  }
+  function isoJour(d) { return d.getFullYear() + "-" + deux(d.getMonth() + 1) + "-" + deux(d.getDate()); }
+  function poseJour(id, d) {
+    var iso = isoJour(d), p = iso.split("-");
+    $(id).value = $(id).type === "date" ? iso : p[2] + "/" + p[1] + "/" + p[0];
+  }
+  function jourFr(d) { return d ? deux(d.getDate()) + "/" + deux(d.getMonth() + 1) + "/" + d.getFullYear() : ""; }
+  function paques(an) {   // algorithme de Meeus
+    var a = an % 19, b = Math.floor(an / 100), c = an % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25),
+        g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4,
+        l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mois = Math.floor((h + l - 7 * m + 114) / 31);
+    return new Date(an, mois - 1, ((h + l - 7 * m + 114) % 31) + 1);
+  }
+  function ferie(d) {
+    var j = deux(d.getMonth() + 1) + "-" + deux(d.getDate());
+    if (["01-01", "05-01", "05-08", "07-14", "08-15", "11-01", "11-11", "12-25"].indexOf(j) !== -1) return true;
+    var p = paques(d.getFullYear()), ecart = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - p) / 86400000);
+    return ecart === 1 || ecart === 39 || ecart === 50;
+  }
+  // Point de départ du délai de retour : aujourd'hui ; en bilan, la clôture si elle est à venir
+  // (une date de retour ne tombe jamais avant la clôture).
+  function baseRetour() {
+    var a = new Date(), auj = new Date(a.getFullYear(), a.getMonth(), a.getDate()), c = lireJour("cloture");
+    return etat.contexte === "bilan" && c && c > auj ? c : auj;
+  }
+  // Dans n jours (30 = un mois) à partir de baseRetour(), reporté au premier jour ouvré.
+  function dateDans(n) {
+    var auj = baseRetour(), d;
+    if (n === 30) {
+      d = new Date(auj.getFullYear(), auj.getMonth() + 1, 1);
+      d.setDate(Math.min(auj.getDate(), new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));
+    } else d = new Date(auj.getFullYear(), auj.getMonth(), auj.getDate() + n);
+    while (d.getDay() === 0 || d.getDay() === 6 || ferie(d)) d.setDate(d.getDate() + 1);
+    return d;
+  }
+  function majDelai() {
+    var r = lireJour("dateRetour");
+    Array.prototype.forEach.call($("delaiRetour").children, function (b) { b.setAttribute("aria-pressed", String(b.dataset.valeur === "aucun" ? !r && !$("dateRetour").value.trim() : !!r && isoJour(dateDans(+b.dataset.valeur)) === isoJour(r))); });
+  }
+  // Clôture proposée : le dernier 31 décembre passé, ou celui de l'année à partir d'octobre.
+  function clotureParDefaut() {
+    var auj = new Date();
+    return new Date(auj.getMonth() >= 9 ? auj.getFullYear() : auj.getFullYear() - 1, 11, 31);
+  }
+  // Délai choisi par un bouton (« 8 », « 15 », « 30 ») : la date de retour le suit quand la clôture
+  // ou le contexte change ; une date tapée à la main le remet à vide.
+  var delaiChoisi = "15";
+  // « Sans date » : le champ est vidé, et la liste ne mentionne aucune date de retour.
+  function suitDelai() {
+    if (!delaiChoisi) return;
+    if (delaiChoisi === "aucun") $("dateRetour").value = ""; else poseJour("dateRetour", dateDans(+delaiChoisi));
+    majDelai();
+  }
+  function datesParDefaut() {
+    poseJour("cloture", clotureParDefaut());
+    delaiChoisi = etat.contexte === "tenue" ? "8" : "15";
+    suitDelai();
+  }
+  // Contexte proposé d'après la clôture : à venir, « Tenue » ; passée ou du jour, « Bilan ».
+  // Un choix fait à la main n'est plus changé.
+  function contexteAuto() {
+    if (etat.contexteChoisi) return;
+    var c = lireJour("cloture"), a = new Date(), auj = new Date(a.getFullYear(), a.getMonth(), a.getDate());
+    var v = c && c > auj ? "tenue" : "bilan";
+    if (v === etat.contexte) return;
+    etat.contexte = v;
+    presse($("contexte"), v);
+    if (delaiChoisi && delaiChoisi !== "aucun") { delaiChoisi = v === "tenue" ? "8" : "15"; suitDelai(); }
+  }
+
+  // ---------- Textes ----------
+  function variables() {
+    var c = lireJour("cloture");
+    return {
+      cloture: c ? jourFr(c) : "[date de clôture]",
+      exercice: c ? String(c.getFullYear()) : "[exercice]",
+      exercice_precedent: c ? String(c.getFullYear() - 1) : "[exercice précédent]",
+      // Exercice civil : « l'année 2026 » ; exercice décalé : « l'exercice clos le 30/06/2026 ».
+      periode: !c ? "[l'exercice]" : (c.getMonth() === 11 && c.getDate() === 31 ? "l'année " + c.getFullYear() : "l'exercice clos le " + jourFr(c)),
+      pendant: !c ? "[pendant l'exercice]" : (c.getMonth() === 11 && c.getDate() === 31 ? "en " + c.getFullYear() : "au cours de l'exercice clos le " + jourFr(c))
+    };
+  }
+  function remplit(texte) {
+    var v = variables();
+    return texte.replace(/\{(cloture|exercice|exercice_precedent|periode|pendant)\}/g, function (t, cle) { return v[cle]; });
+  }
+  // Morceaux d'un texte : chaînes et blancs { blanc: nom, rang }.
+  function morceaux(texte) {
+    var r = [], rang = 0, dernier = 0, re = /\[\[([^\]]+)\]\]/g, m;
+    texte = remplit(texte);
+    while ((m = re.exec(texte))) {
+      if (m.index > dernier) r.push(texte.slice(dernier, m.index));
+      r.push({ blanc: m[1], rang: rang++ });
+      dernier = re.lastIndex;
+    }
+    if (dernier < texte.length) r.push(texte.slice(dernier));
+    return r;
+  }
+  // Texte final, blancs remplis ; un blanc vide devient « vide » (par défaut « … »).
+  function texteFinal(cle, texte, vide) {
+    return morceaux(texte).map(function (m) {
+      if (typeof m === "string") return m;
+      var v = (etat.blancs[cle + "|" + m.rang] || "").trim();
+      return v || (vide === undefined ? "…" : vide);
+    }).join("");
+  }
+  // Un seul sous-point coché : il suit le point sur la même ligne (« Je vous remercie de me transmettre copie de… »).
+  function sansDeuxPoints(texte) { return texte.replace(/\s*:\s*$/, ""); }
+  function sousCoches(p) { return (p.sous || []).filter(function (s) { return etat.sous[s[0]]; }); }
+  function lignesListe(id) { return String(etat.listes[id] || "").split(/\r?\n/).map(function (l) { return l.trim(); }).filter(Boolean); }
+
+  // ---------- Contenu de la liste ----------
+  // « Toutes » : toute la bibliothèque, quel que soit le profil (chaque point garde son étiquette de profil).
+  function dansProfil(p) { return !p.profils || etat.profil === "toutes" || (etat.profil !== "generale" && p.profils.indexOf(etat.profil) !== -1); }
+  function estCoche(id) { return etat.coches.indexOf(id) !== -1; }
+  // Points de la liste, cycle par cycle, dans l'ordre de la bibliothèque, puis les points libres du cycle.
+  function contenu() {
+    return CYCLES.map(function (c) {
+      var items = ORDRE.filter(function (id) { return POINTS[id].cycle === c[0] && estCoche(id); }).map(function (id) { return { point: POINTS[id] }; })
+        .concat(etat.libres.filter(function (l) { return l.cycle === c[0]; }).map(function (l) { return { libre: l }; }));
+      return { cle: c[0], nom: c[1], items: items };
+    }).filter(function (c) { return c.items.length; });
+  }
+  function nbPoints() { return etat.coches.length + etat.libres.length; }
+  // Blancs encore vides : [{ cle, rang } | { liste: id } | { libre: id }], dans l'ordre de la liste.
+  function blancsVides() {
+    var r = [];
+    contenu().forEach(function (c) {
+      c.items.forEach(function (it) {
+        if (it.libre) { if (!it.libre.texte.trim()) r.push({ libre: it.libre.id }); return; }
+        var p = it.point, verif = function (cle, texte) {
+          morceaux(texte).forEach(function (m) { if (typeof m !== "string" && !(etat.blancs[cle + "|" + m.rang] || "").trim()) r.push({ cle: cle, rang: m.rang }); });
+        };
+        verif(p.id, p.texte);
+        (p.sous || []).forEach(function (s) { if (etat.sous[s[0]]) verif(s[0], s[1]); });
+        if (p.liste && !lignesListe(p.id).length) r.push({ liste: p.id });
+        if (p.sous && !p.sous.some(function (s) { return etat.sous[s[0]]; })) r.push({ sousManquant: p.id });
+      });
+    });
+    return r;
+  }
+
+  // ---------- Contenu envoyé ----------
+  function envoi() { return contenu(); }
+  function sousDe(it) { return it.point ? sousCoches(it.point) : []; }
+  function renvoi() { return ""; }
+  function nbEnvoi() { return nbPoints(); }
+  function titreEnvoi() { return titreListe(); }
+  function introEnvoi() { return introduction(); }
+
+  // ---------- Bibliothèque ----------
+  function surligne(conteneur, texte, mots) {
+    if (!mots.length) { conteneur.textContent = texte; return; }
+    var s = simplifie(texte), plages = [];
+    mots.forEach(function (m) { var i = s.indexOf(m); while (i !== -1) { plages.push([i, i + m.length]); i = s.indexOf(m, i + m.length); } });
+    plages.sort(function (a, b) { return a[0] - b[0]; });
+    var pos = 0;
+    plages.forEach(function (p) {
+      if (p[0] < pos) return;
+      conteneur.appendChild(document.createTextNode(texte.slice(pos, p[0])));
+      conteneur.appendChild(el("mark", "ps-trouve", texte.slice(p[0], p[1])));
+      pos = p[1];
+    });
+    conteneur.appendChild(document.createTextNode(texte.slice(pos)));
+  }
+  function texteRecherche(p) { return simplifie(remplit(p.texte).replace(/\[\[|\]\]/g, "") + " " + (p.sous || []).map(function (s) { return s[1]; }).join(" ") + " " + (p.liste || "")); }
+  function motsRecherche() { return simplifie($("recherche").value.trim()).split(/\s+/).filter(Boolean); }
+  function trouve(p, mots) { var t = texteRecherche(p); return mots.every(function (m) { return t.indexOf(m) !== -1; }); }
+  // Bulle « pourquoi » (aide du collaborateur, jamais envoyée au client) : source et relecture.
+  function bullePourquoi(p) {
+    return (p.relu ? "Pourquoi" : "Pourquoi (à relire)") + " : " + p.pourquoi + (p.source ? "\nSource : " + p.source : "") + (p.relu ? "\nRelu le " + p.relu : "");
+  }
+  var premierTrouve = null, filtreCycle = "tous", filtreEtat = "toutes";
+  // Filtre « Toutes / Non cochées / Cochées » : un point simple suit sa case ; une phrase
+  // d'introduction reste si l'un de ses éléments correspond (seuls ceux-là sont montrés).
+  function garde(p) {
+    if (filtreEtat === "toutes") return true;
+    var veut = filtreEtat === "cochees";
+    if (p.sous) return p.sous.some(function (x) { return !!etat.sous[x[0]] === veut; });
+    return estCoche(p.id) === veut;
+  }
+
+  function dessineBiblio() {
+    var b = $("biblio"), mots = motsRecherche(), total = 0;
+    // Le point qui avait le focus (clavier) le retrouve après le nouveau dessin.
+    var actif = document.activeElement && b.contains(document.activeElement) && document.activeElement.dataset ? document.activeElement.dataset : null;
+    var focusSel = actif ? (actif.sous ? '[data-sous="' + actif.sous + '"]' : actif.id ? '.ps-ligne[data-id="' + actif.id + '"]' : null) : null;
+    b.textContent = "";
+    premierTrouve = null;
+    var seul = filtreCycle !== "tous";
+    CYCLES.forEach(function (c) {
+      if (seul && c[0] !== filtreCycle) return;
+      // Points du profil, plus ceux déjà cochés (marqués hors profil) ; filtrés par la recherche.
+      var ids = ORDRE.filter(function (id) { var p = POINTS[id]; return p.cycle === c[0] && (dansProfil(p) || estCoche(id)) && (!mots.length || trouve(p, mots)) && garde(p); });
+      if (!seul && !ids.length && (filtreEtat !== "toutes" || !(mots.length === 0 && etat.libres.some(function (l) { return l.cycle === c[0]; })))) return;
+      // Compteur : un point simple compte pour un ; une phrase d'introduction, pour ses éléments.
+      var unites = 0, coches = 0;
+      ids.forEach(function (id) {
+        var p = POINTS[id];
+        if (p.sous) { unites += p.sous.length; coches += p.sous.filter(function (x) { return etat.sous[x[0]]; }).length; }
+        else { unites++; if (estCoche(id)) coches++; }
+      });
+      total += unites;
+      var bloc = el("div", "ps-cycle");
+      // Pas d'accordéon : chaque catégorie est toujours dépliée, sous son intitulé.
+      // Catégorie choisie dans la rangée de filtres : les sous-points de chaque point sont aussi montrés.
+      var titre = el("h3", "ps-cycle-titre");
+      titre.appendChild(el("span", "", c[1]));
+      var nb = el("span", "ps-nb" + (coches ? " actif" : ""), coches + " / " + unites);
+      nb.setAttribute("aria-label", coches + " cochés sur " + unites);
+      titre.appendChild(nb);
+      var liste = el("ul", "ps-points");
+      liste.id = "cycle-" + c[0];
+      liste.setAttribute("aria-label", c[1]);
+      ids.forEach(function (id) {
+        var p = POINTS[id], li = el("li");
+        // Ligne cochable (un point, ou un élément d'une phrase d'introduction).
+        var ligne = function (texte, coche, titre, clic, classe) {
+          var bouton = el("button", "ps-ligne" + (classe ? " " + classe : ""));
+          bouton.type = "button";
+          bouton.setAttribute("aria-pressed", String(coche));
+          if (titre) bouton.title = titre;
+          var t = el("span");
+          surligne(t, remplit(texte).replace(/\[\[([^\]]+)\]\]/g, "[$1]"), mots);
+          bouton.append(el("span", "ps-coche"), t);
+          bouton.addEventListener("click", clic);
+          return bouton;
+        };
+        var marque = function (conteneur) {
+          if (p.profils) conteneur.appendChild(el("span", "ps-profil", p.profils.map(function (x) { return NOM_PROFIL[x]; }).join(", ")));
+        };
+        if (p.sous) {
+          // Phrase d'introduction : un intitulé sans case ; on coche ses éléments, toujours visibles.
+          var intro = el("p", "ps-intro-biblio");
+          surligne(intro, remplit(p.texte), mots);
+          marque(intro);
+          intro.dataset.id = id;
+          if (p.pourquoi) intro.title = bullePourquoi(p);
+          li.appendChild(intro);
+          var sous = el("ul", "ps-sous");
+          p.sous.forEach(function (sp) {
+            var l2 = el("li"), on = !!etat.sous[sp[0]];
+            if ((filtreEtat === "cochees" && !on) || (filtreEtat === "non" && on)) return;
+            var b2 = ligne(sp[1], on, p.pourquoi ? bullePourquoi(p) : "", function () { cocheSous(id, sp[0]); }, "ps-ligne-sous");
+            b2.dataset.sous = sp[0];
+            l2.appendChild(b2); sous.appendChild(l2);
+            if (!premierTrouve && !on && (!mots.length || trouve({ texte: sp[1] }, mots))) premierTrouve = { parent: id, sous: sp[0] };
+          });
+          li.appendChild(sous);
+        } else {
+          var b1 = ligne(p.texte, estCoche(id), p.pourquoi ? bullePourquoi(p) : "", function () { bascule(id); });
+          b1.dataset.id = id;
+          marque(b1.lastChild);
+          li.appendChild(b1);
+          if (!premierTrouve && !estCoche(id)) premierTrouve = { id: id };
+        }
+        liste.appendChild(li);
+      });
+      if (!mots.length) {
+        var libre = el("button", "ps-ajout-libre", "+ Point libre dans « " + c[1] + " »");
+        libre.type = "button";
+        libre.addEventListener("click", function () { ajouteLibre(c[0]); });
+        var li2 = el("li"); li2.appendChild(libre); liste.appendChild(li2);
+      }
+      bloc.append(titre, liste);
+      b.appendChild(bloc);
+    });
+    if (!total && filtreEtat !== "toutes" && !mots.length) b.insertBefore(el("p", "ps-aucun", filtreEtat === "cochees" ? "Aucun point coché pour l'instant." : "Tous les points sont cochés."), b.firstChild);
+    else if (seul && !total && !mots.length) b.insertBefore(el("p", "ps-aucun", "Pas encore de point de bibliothèque pour ce profil dans cette catégorie : ajoutez un point libre."), b.firstChild);
+    if (!b.children.length) {
+      var aucun = el("p", "ps-aucun", "Aucun point ne correspond à « " + $("recherche").value.trim() + " ».");
+      b.appendChild(aucun);
+    }
+    $("compteur").textContent = mots.length ? total + (total > 1 ? " points trouvés" : " point trouvé") : "";
+    // Clavier : un seul arrêt de tabulation par catégorie ; flèches haut et bas d'une ligne à l'autre.
+    Array.prototype.forEach.call(b.querySelectorAll(".ps-cycle"), function (cy) {
+      Array.prototype.forEach.call(cy.querySelectorAll(".ps-ligne"), function (x, k) { x.tabIndex = k ? -1 : 0; });
+    });
+    if (focusSel) { var g = b.querySelector(focusSel); if (g) { var cy = g.closest(".ps-cycle"); if (cy) Array.prototype.forEach.call(cy.querySelectorAll(".ps-ligne"), function (x) { x.tabIndex = x === g ? 0 : -1; }); g.focus({ preventScroll: true }); } }
+  }
+
+  // ---------- La liste (aperçu du document) ----------
+  function champBlanc(cle, rang, nom) {
+    var i = document.createElement("input");
+    i.type = "text"; i.className = "ps-blanc"; i.placeholder = nom.toLowerCase();
+    i.setAttribute("aria-label", nom + " (à remplir)");
+    i.dataset.blanc = cle + "|" + rang;
+    var v = etat.blancs[cle + "|" + rang] || "";
+    i.value = v;
+    var taille = function () { i.size = Math.max(7, Math.min(40, (i.value || i.placeholder).length + 1)); i.classList.toggle("rempli", !!i.value.trim()); };
+    taille();
+    i.addEventListener("input", function () {
+      if (i.value) etat.blancs[i.dataset.blanc] = i.value; else delete etat.blancs[i.dataset.blanc];
+      taille(); majEnvoi(); change();
+    });
+    return i;
+  }
+  function ecritTexte(conteneur, cle, texte) {
+    morceaux(texte).forEach(function (m) {
+      if (typeof m === "string") conteneur.appendChild(document.createTextNode(m));
+      else conteneur.appendChild(champBlanc(cle, m.rang, m.blanc));
+    });
+  }
+  function introduction() {
+    return etat.contexte === "tenue" ? "Je vous prie de trouver ci-dessous les points en suspens à la suite de la tenue de votre comptabilité :"
+                                     : "Je vous prie de trouver ci-dessous les points en suspens pour la préparation de votre bilan :";
+  }
+  // Tenue : la liste est datée du jour ; bilan : de la clôture.
+  // Dépôt des pièces : phrase de fin de liste (mail, PDF, Word), avec le lien vers Dext.
+  var LIEN_DEXT = "https://app.dext.com";
+  var DEPOT = "Merci de déposer vos justificatifs sur Dext\u00a0:";
+  // Dans le PDF et le Word, « app.dext.com » suit la phrase : lien souligné, couleur Dext, cliquable.
+  var TEXTE_DEXT = "app.dext.com", COULEUR_DEXT = "F26522";
+  function lienDextPdf(doc, x, y, taille, couleurTexte) {
+    var avant = DEPOT + " ", xl = x + P.largeur(avant, taille), l = P.largeur(TEXTE_DEXT, taille);
+    doc.texte(x, y, avant, { taille: taille, couleur: couleurTexte });
+    doc.texte(xl, y, TEXTE_DEXT, { taille: taille, couleur: "dext" });
+    doc.trait(xl, y + 1.6, xl + l, y + 1.6, "dext", 0.6);
+    doc.lien(xl, y - taille, l, taille + 3, LIEN_DEXT);
+    return y + taille * 1.45;
+  }
+  // Demande de retour, en fin de liste.
+  function demandeRetour(retour) {
+    return "Je vous remercie d'annoter la présente liste et ses annexes et de nous les retourner avec vos réponses" + (retour ? ", pour le " + jourFr(retour) : "") +
+      ". Un retour complet, accompagné de cette liste, nous permettra de traiter vos réponses dans les meilleurs délais.";
+  }
+  function dateListe() { return etat.contexte === "tenue" ? jourFr(new Date()) : variables().cloture; }
+  function titreListe() { return "Points en suspens au " + dateListe(); }
+  function dessineDoc(vient) {
+    var d = $("doc"), focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.blanc : null;
+    d.textContent = "";
+    var tete = el("div", "ps-doc-tete");
+    tete.appendChild(el("strong", "", titreListe()));
+    var n = nbPoints(), vides = blancsVides().length;
+    var info = el("span", vides ? "attention" : "", n ? n + (n > 1 ? " points" : " point") + (vides ? " · " + vides + (vides > 1 ? " blancs à remplir" : " blanc à remplir") : "") : "");
+    info.id = "infoDoc";
+    tete.appendChild(info);
+    d.appendChild(tete);
+    var cycles = contenu();
+    if (!cycles.length) {
+      d.appendChild(el("p", "ps-vide", "Cochez un point à gauche. La liste s'écrit ici, comme le client la lira."));
+      return;
+    }
+    if ($("client").value.trim()) d.appendChild(el("p", "ps-intro ps-client", $("client").value.trim()));
+    d.appendChild(el("p", "ps-intro ps-appel", salutation()));
+    d.appendChild(el("p", "ps-intro", introduction()));
+    var num = 0;
+    cycles.forEach(function (c) {
+      d.appendChild(el("h3", "", c.nom));
+      var ol = el("ol");
+      c.items.forEach(function (it) {
+        num++;
+        var li = el("li", "ps-item"), corps = el("div");
+        li.appendChild(el("span", "ps-num", num + "."));
+        var retirer = el("button", "ps-retirer");
+        retirer.type = "button";
+        retirer.innerHTML = M.icone("supprimer", 18);
+        if (it.libre) {
+          var l = it.libre, ta = document.createElement("textarea");
+          ta.className = "ps-texte-libre" + (l.texte.trim() ? "" : " vide-a-remplir");
+          ta.rows = 2; ta.value = l.texte; ta.placeholder = "Votre demande au client (point libre)";
+          ta.setAttribute("aria-label", "Point libre " + num);
+          ta.dataset.libre = l.id;
+          ta.addEventListener("input", function () { l.texte = ta.value; ta.classList.toggle("vide-a-remplir", !ta.value.trim()); majEnvoi(); change(); });
+          corps.appendChild(ta);
+          retirer.setAttribute("aria-label", "Retirer le point libre " + num);
+          retirer.title = "Retirer";
+          retirer.addEventListener("click", function () { retireLibre(l.id); });
+          if (vient === l.id) li.classList.add("vient");
+        } else {
+          var p = it.point;
+          var sous = sousCoches(p);
+          if (sous.length === 1) {
+            ecritTexte(corps, p.id, sansDeuxPoints(p.texte));
+            corps.appendChild(document.createTextNode(" "));
+            ecritTexte(corps, sous[0][0], sous[0][1]);
+          } else ecritTexte(corps, p.id, p.texte);
+          if (!dansProfil(p)) corps.appendChild(el("span", "ps-hors", "hors profil " + NOM_PROFIL[etat.profil]));
+          if (sous.length > 1) {
+            var ul = el("ul");
+            sous.forEach(function (s) { var l2 = el("li"); ecritTexte(l2, s[0], s[1]); ul.appendChild(l2); });
+            corps.appendChild(ul);
+          } else if (p.sous && !sous.length) corps.appendChild(el("span", "ps-hors", "cochez au moins un élément à gauche"));
+          if (p.liste) {
+            var ta2 = document.createElement("textarea");
+            ta2.className = "ps-liste-libre" + (lignesListe(p.id).length ? "" : " vide-a-remplir");
+            ta2.rows = Math.max(2, lignesListe(p.id).length + 1);
+            ta2.value = etat.listes[p.id] || "";
+            ta2.placeholder = p.liste + " : une ligne par élément (collage Excel accepté)";
+            ta2.setAttribute("aria-label", p.liste + ", une ligne par élément");
+            ta2.dataset.liste = p.id;
+            ta2.addEventListener("input", function () {
+              etat.listes[p.id] = ta2.value;
+              ta2.classList.toggle("vide-a-remplir", !lignesListe(p.id).length);
+              majEnvoi(); change();
+            });
+            corps.appendChild(ta2);
+          }
+          retirer.setAttribute("aria-label", "Retirer le point " + num);
+          retirer.title = "Retirer";
+          retirer.addEventListener("click", function () { bascule(p.id); });
+          if (vient === p.id) li.classList.add("vient");
+        }
+        li.append(corps, retirer);
+        ol.appendChild(li);
+      });
+      d.appendChild(ol);
+    });
+    d.appendChild(el("p", "ps-politesse", politesse()));
+    if ($("collaborateur").value.trim()) d.appendChild(el("p", "ps-signature", $("collaborateur").value.trim()));
+    if (focus) { var f = d.querySelector('[data-blanc="' + focus + '"]'); if (f) f.focus(); }
+  }
+  function majInfoDoc() {
+    var info = $("infoDoc"); if (!info) return;
+    var n = nbPoints(), vides = blancsVides().length;
+    info.className = vides ? "attention" : "";
+    info.textContent = n ? n + (n > 1 ? " points" : " point") + (vides ? " · " + vides + (vides > 1 ? " blancs à remplir" : " blanc à remplir") : "") : "";
+  }
+
+  // ---------- Actions ----------
+  var annulation = null, minuteurAnnule = 0;
+  function memorise(texte) {
+    annulation = JSON.stringify(etat);
+    $("texteAnnule").textContent = texte;
+    $("annule").hidden = false;
+    clearTimeout(minuteurAnnule);
+    minuteurAnnule = setTimeout(function () { $("annule").hidden = true; annulation = null; }, 8000);
+  }
+  function annule() {
+    if (!annulation) return;
+    etat = JSON.parse(annulation);
+    annulation = null;
+    $("annule").hidden = true;
+    presseTout(); maj();
+    $("annonce").textContent = "Retrait annulé.";
+  }
+  function bascule(id) {
+    var p = POINTS[id], i = etat.coches.indexOf(id);
+    if (i === -1) {
+      etat.coches.push(id);
+      if (p.sous && p.sous.length === 1) etat.sous[p.sous[0][0]] = true;
+      $("annonce").textContent = "Ajouté : " + remplit(p.texte).replace(/\[\[|\]\]/g, "") + ".";
+      maj({ vient: id });
+    } else {
+      memorise("Point retiré.");
+      etat.coches.splice(i, 1);
+      (p.sous || []).forEach(function (s) { delete etat.sous[s[0]]; });
+      $("annonce").textContent = "Point retiré. Ctrl+Z pour annuler.";
+      maj();
+    }
+  }
+  // Élément d'une phrase d'introduction : le cocher ajoute l'introduction à la liste ; décocher le
+  // dernier la retire (une introduction ne part jamais seule).
+  function cocheSous(parent, id) {
+    var p = POINTS[parent];
+    if (etat.sous[id]) {
+      memorise("Élément retiré.");
+      delete etat.sous[id];
+      if (!p.sous.some(function (x) { return etat.sous[x[0]]; })) etat.coches = etat.coches.filter(function (c) { return c !== parent; });
+      $("annonce").textContent = "Élément retiré. Ctrl+Z pour annuler.";
+      maj();
+    } else {
+      etat.sous[id] = true;
+      if (!estCoche(parent)) etat.coches.push(parent);
+      $("annonce").textContent = "Ajouté : " + remplit(p.sous.filter(function (x) { return x[0] === id; })[0][1]).replace(/\[\[|\]\]/g, "") + ".";
+      maj({ vient: parent });
+    }
+  }
+  function ajouteLibre(cycle) {
+    var l = { id: "libre-" + Date.now().toString(36), cycle: cycle, texte: "" };
+    etat.libres.push(l);
+    maj({ vient: l.id });
+    if (matchMedia("(max-width: 820px)").matches) vue("liste");
+    var t = $("doc").querySelector('[data-libre="' + l.id + '"]');
+    if (t) { t.focus(); t.scrollIntoView({ block: "nearest", behavior: reduit() ? "auto" : "smooth" }); }
+  }
+  function retireLibre(id) {
+    memorise("Point libre retiré.");
+    etat.libres = etat.libres.filter(function (l) { return l.id !== id; });
+    maj();
+  }
+
+  // ---------- Mail ----------
+  function salutation() {
+    var nom = $("dirigeant").value.trim();
+    if (etat.civilite === "madame") return "Bonjour Madame" + (nom ? " " + nom : "") + ",";
+    if (etat.civilite === "monsieur") return "Bonjour Monsieur" + (nom ? " " + nom : "") + ",";
+    if (etat.civilite === "maitre") return "Bonjour Maître" + (nom ? " " + nom : "") + ",";
+    if (etat.civilite === "docteur") return "Bonjour Docteur" + (nom ? " " + nom : "") + ",";
+    return "Bonjour Madame, Monsieur,";
+  }
+  // Civilité seule, pour la formule de politesse (« …, Madame, l'expression… »).
+  function appel() {
+    return { madame: "Madame", monsieur: "Monsieur", maitre: "Maître", docteur: "Docteur" }[etat.civilite] || "Madame, Monsieur";
+  }
+  function politesse() {
+    return "Je vous remercie par avance de votre retour et vous prie d'agréer, " + appel() + ", l'expression de mes salutations distinguées.";
+  }
+  function objetMail() {
+    var client = $("client").value.trim(), v = variables();
+    var sujet = etat.contexte === "tenue" ? "Points en suspens au " + dateListe() : "Préparation de votre bilan " + v.exercice;
+    return client ? client.toUpperCase() + " - " + sujet : sujet;
+  }
+  function listeTexte() {
+    var l = [], num = 0;
+    envoi().forEach(function (c) {
+      l.push("", c.nom.toUpperCase());
+      c.items.forEach(function (it) {
+        num++;
+        if (it.libre) { l.push(num + ". " + (it.libre.texte.trim() || "…") + renvoi(it)); return; }
+        var p = it.point;
+        var sous = sousDe(it);
+        if (sous.length === 1) l.push(num + ". " + texteFinal(p.id, sansDeuxPoints(p.texte)) + " " + texteFinal(sous[0][0], sous[0][1]) + renvoi(it));
+        else {
+          l.push(num + ". " + texteFinal(p.id, p.texte) + renvoi(it));
+          sous.forEach(function (s) { l.push("   - " + texteFinal(s[0], s[1])); });
+        }
+        lignesListe(p.id).forEach(function (x) { l.push("   - " + x); });
+      });
+    });
+    return l;
+  }
+  function contact() {
+    var tel = $("telephone").value.trim(), mail = $("mailCollaborateur").value.trim();
+    if (!tel && !mail) return "";
+    return "N'hésitez pas à me contacter pour toute question" + (tel ? " au " + tel : "") + (tel && mail ? " ou" : "") + (mail ? " par mail à l'adresse " + mail : "") + ".";
+  }
+  var mailTexte = "";
+  function majMail() {
+    var v = variables(), retour = lireJour("dateRetour"), dansMail = etat.envoi === "mail";
+    var l = [salutation(), ""];
+    var sujet = etat.contexte === "tenue" ? "à la suite de la tenue de votre comptabilité" : "pour la préparation du bilan " + v.exercice;
+    l.push("Je vous prie de trouver " + (dansMail ? "ci-dessous" : "ci-joint") + " la liste des points en suspens " + sujet + ".");
+    if (dansMail && nbEnvoi()) l = l.concat(listeTexte(), [""]);
+    else l.push("");
+    l.push(DEPOT + " " + LIEN_DEXT, "");
+    l.push("Je me tiens à votre entière disposition pour échanger sur ces demandes.", "");
+    l.push("Je vous remercie par avance de votre retour complet" + (retour ? " pour le " + jourFr(retour) : "") + " et vous souhaite une bonne journée.");
+    if ($("texteFin").value.trim()) l.push("", $("texteFin").value.trim());
+    var c = contact(); if (c && dansMail) l.push("", c);
+    if ($("collaborateur").value.trim()) l.push("", $("collaborateur").value.trim());
+    mailTexte = l.join("\n");
+    $("mail").textContent = mailTexte;
+    $("objet").textContent = objetMail();
+  }
+  function majEnvoi() {
+    var vides = blancsVides(), n = nbPoints();
+    $("alerteBlancs").hidden = !vides.length || !n;
+    $("texteBlancs").textContent = vides.length + (vides.length > 1 ? " blancs à remplir dans la liste." : " blanc à remplir dans la liste.");
+    var ne = n ? nbEnvoi() : 0;
+    $("pdf").disabled = !ne;
+    $("word").disabled = !ne;
+    if ($("pdfFlottant")) $("pdfFlottant").disabled = !ne;
+    $("resume").textContent = n ? n + (n > 1 ? " points" : " point") + (vides.length ? " · " + vides.length + (vides.length > 1 ? " blancs à remplir" : " blanc à remplir") : (n > 1 ? " · prêts à envoyer" : " · prêt à envoyer")) : "";
+    $("resume").hidden = !n;
+    majInfoDoc();
+    majMail();
+    majRappel();
+  }
+  function allerPremierBlanc() {
+    var v = blancsVides()[0]; if (!v) return;
+    if (matchMedia("(max-width: 820px)").matches) vue("liste");
+    var cible = v.libre ? $("doc").querySelector('[data-libre="' + v.libre + '"]') : v.liste ? $("doc").querySelector('[data-liste="' + v.liste + '"]')
+              : v.sousManquant ? $("biblio").querySelector('[data-id="' + v.sousManquant + '"]') : $("doc").querySelector('[data-blanc="' + v.cle + "|" + v.rang + '"]');
+    if (cible) { cible.scrollIntoView({ block: "center", behavior: reduit() ? "auto" : "smooth" }); cible.focus({ preventScroll: true }); }
+  }
+
+  // ---------- PDF de la liste (non modifiable : ni champ ni case) ----------
+  function pdf() {
+    if (!nbEnvoi()) return;
+    var doc = P.creer(), G = 48, D = doc.largeur - 48, W = D - G, BAS = 770, y, jour = new Date();
+    var client = $("client").value.trim(), retour = lireJour("dateRetour"), v = variables();
+    var blanche = $("marqueBlanche").checked, nomCabinet = $("cabinet").value.trim(), titre = titreEnvoi();
+    var ajuste = function (t, max, taille, gras) { t = String(t); while (t.length > 1 && P.largeur(t, taille, gras) > max) t = t.slice(0, -2) + "…"; return t; };
+    var saut = function () {
+      doc.nouvellePage();
+      doc.rectangle(0, 0, doc.largeur, 5, "bleu");
+      if (!blanche) doc.iconeM(G - 2, 22, 16).lien(G - 2, 22, 16, 16, "https://fildariane.fr/");
+      else if (nomCabinet) doc.texte(G, 36, ajuste(nomCabinet, W / 2 - 10, 8, true), { taille: 8, gras: true, couleur: "bleu" });
+      doc.texte(D, 36, ajuste(titre + (client ? " — " + client : "") + " (suite)", W / 2, 8), { taille: 8, couleur: "gris", align: "droite" });
+      y = 58;
+    };
+    var place = function (h) { if (y + h > BAS) saut(); };
+    // Titre de bloc, précédé d'un filet gris clair, comme entre les catégories à l'écran.
+    var section = function (texte) {
+      place(90);
+      y += 12;
+      doc.trait(G, y, D, y, "trait", 0.6);
+      y += 18;
+      doc.texte(G, y, texte.toUpperCase(), { taille: 8, gras: true, couleur: "bleu" });
+      y += 7;
+    };
+    var hauteur = function (texte, max, taille) { return P.couper(texte, max, taille).length * taille * 1.45; };
+
+    if (!blanche) P.entete(doc, "Points en suspens", titre);
+    else {
+      doc.rectangle(0, 0, doc.largeur, 5, "bleu");
+      if (nomCabinet) doc.texte(G, 44, ajuste(nomCabinet, W / 2 - 10, 11, true), { taille: 11, gras: true, couleur: "bleu" });
+      doc.texte(D, 44, "Points en suspens", { taille: 8, couleur: "gris", align: "droite" });
+      doc.texte(G, 78, titre, { taille: 22, gras: true });
+    }
+    y = 102;
+    var infos = [["Client", client || "—"], ["Date de clôture", v.cloture]]
+      .concat($("collaborateur").value.trim() ? [["Collaborateur", $("collaborateur").value.trim()]] : [])
+      .concat(retour ? [["Retour souhaité", jourFr(retour)]] : []);
+    infos.forEach(function (c, k) {
+      var x = k % 2 ? G + W / 2 + 8 : G;
+      if (k % 2 === 0 && k) y += 26;
+      doc.texte(x, y, c[0].toUpperCase(), { taille: 7, gras: true, couleur: "gris" });
+      doc.texte(x, y + 12, ajuste(c[1], W / 2 - 16, 10.5, true), { taille: 10.5, gras: true });
+    });
+    y += 40;
+    y = doc.paragraphe(G, y, W, salutation(), { taille: 10, couleur: "encre" }) + 2;
+    y = doc.paragraphe(G, y, W, introEnvoi(), { taille: 10, couleur: "encre" }) - 8;
+
+    var num = 0, X = G + 20, LT = W - 20;
+    envoi().forEach(function (c) {
+      section(c.nom);
+      c.items.forEach(function (it) {
+        num++;
+        var texte, puces = [];
+        if (it.libre) texte = (it.libre.texte.trim() || "…") + renvoi(it);
+        else {
+          var p = it.point;
+          var sous = sousDe(it);
+          if (sous.length === 1) texte = texteFinal(p.id, sansDeuxPoints(p.texte), "……") + " " + texteFinal(sous[0][0], sous[0][1], "……") + renvoi(it);
+          else {
+            texte = texteFinal(p.id, p.texte, "……") + renvoi(it);
+            sous.forEach(function (s) { puces.push(texteFinal(s[0], s[1], "……")); });
+          }
+          puces = puces.concat(lignesListe(p.id));
+        }
+        var h = hauteur(texte, LT, 10) + puces.reduce(function (t, x) { return t + hauteur(x, LT - 12, 9.5); }, 0) + 16;
+        place(Math.min(h, BAS - 70));
+        y += 9;
+        doc.texte(G, y, num + ".", { taille: 10, gras: true, couleur: "bleu" });
+        y = doc.paragraphe(X, y, LT, texte, { taille: 10 }) - 4;
+        puces.forEach(function (x) {
+          place(16);
+          y += 3;
+          doc.texte(X + 2, y + 9, "-", { taille: 9.5, couleur: "gris" });
+          y = doc.paragraphe(X + 12, y + 9, LT - 12, x, { taille: 9.5, couleur: "encre" }) - 6;
+        });
+        y += 2;
+      });
+    });
+
+    // Annexes : leur liste avant le mot de la fin ; leurs pages après.
+    var jointes = annexes.filter(function (a) { return a.pages && a.pages.length; });
+    if (jointes.length) {
+      section("Annexes");
+      jointes.forEach(function (a, k) {
+        place(18); y += 16;
+        doc.texte(G, y, "Annexe " + (k + 1), { taille: 9.5, gras: true, couleur: "bleu" });
+        doc.texte(G + 62, y, ajuste(titreAnnexe(a) + " (" + a.pages.length + (a.pages.length > 1 ? " pages)" : " page)"), W - 62, 9.5), { taille: 9.5, couleur: "encre" });
+      });
+    }
+
+    section("Pour finir");
+    y += 8;
+    var fin = [demandeRetour(retour), DEPOT];
+    if ($("texteFin").value.trim()) fin.unshift($("texteFin").value.trim());
+    if (contact()) fin.push(contact());
+    fin.push(politesse());
+    fin.forEach(function (t) {
+      if (t === DEPOT) { place(20); y = lienDextPdf(doc, G, y + 4, 9.5, "encre") - 2; return; }
+      place(hauteur(t, W, 9.5) + 6); y = doc.paragraphe(G, y + 4, W, t, { taille: 9.5, couleur: "encre" }) - 2;
+    });
+    if ($("collaborateur").value.trim()) { place(24); y = doc.paragraphe(G, y + 10, W, $("collaborateur").value.trim(), { taille: 10, gras: true }); }
+
+    // Annexes : chaque page jointe sur sa propre page, avec son label.
+    if (jointes.length) {
+      jointes.forEach(function (a, k) {
+        a.pages.forEach(function (img, j) {
+          doc.nouvellePage();
+          doc.rectangle(0, 0, doc.largeur, 5, "bleu");
+          doc.texte(G, 36, ajuste("Annexe " + (k + 1) + " — " + titreAnnexe(a), W - 90, 11, true), { taille: 11, gras: true, couleur: "bleu" });
+          if (a.pages.length > 1) doc.texte(D, 36, "page " + (j + 1) + " / " + a.pages.length, { taille: 8, couleur: "gris", align: "droite" });
+          var haut = 50, hMax = BAS + 10 - haut, l = W, h = l * img.hauteur / img.largeur;
+          if (h > hMax) { h = hMax; l = h * img.largeur / img.hauteur; }
+          var x = G + (W - l) / 2;
+          doc.image(x, haut, l, h, img);
+          doc.trait(x, haut, x + l, haut).trait(x + l, haut, x + l, haut + h).trait(x + l, haut + h, x, haut + h).trait(x, haut + h, x, haut);
+        });
+      });
+    }
+
+    var n = doc.nbPages();
+    for (var i = 0; i < n; i++) { doc.allerPage(i); P.pied(doc, jour, (n > 1 ? "Page " + (i + 1) + " / " + n + " — " : "") + "Points en suspens"); }
+    var nom = P.nomFichier((client || "Client") + " Points en suspens " + v.exercice) + ".pdf";
+    doc.telecharger(nom);
+    $("etat").textContent = "PDF téléchargé : " + nom;
+    M.fete($("pdf"));
+  }
+  // ---------- Word (.docx) : le même contenu que le PDF, à retoucher ----------
+  function word() {
+    if (!nbEnvoi()) return;
+    var d = window.MiniDocx.creer({ marges: 2 }), client = $("client").value.trim(), retour = lireJour("dateRetour"), v = variables();
+    var nomCabinet = $("cabinet").value.trim();
+    if (nomCabinet) d.mention(nomCabinet);
+    d.titre(titreEnvoi());
+    d.infos([["Client", client || "—"], ["Clôture", v.cloture]].concat(retour ? [["Retour souhaité", jourFr(retour)]] : [])
+      .concat($("collaborateur").value.trim() ? [["Collaborateur", $("collaborateur").value.trim()]] : []));
+    d.paragraphe(salutation());
+    d.paragraphe(introEnvoi());
+    var num = 0;
+    envoi().forEach(function (c) {
+      d.section(c.nom);
+      c.items.forEach(function (it) {
+        num++;
+        if (it.libre) { d.point(num + ".", (it.libre.texte.trim() || "……") + renvoi(it)); return; }
+        var p = it.point, sous = sousDe(it);
+        if (sous.length === 1) d.point(num + ".", texteFinal(p.id, sansDeuxPoints(p.texte), "……") + " " + texteFinal(sous[0][0], sous[0][1], "……") + renvoi(it));
+        else {
+          d.point(num + ".", texteFinal(p.id, p.texte, "……") + renvoi(it));
+          sous.forEach(function (x) { d.puce(texteFinal(x[0], x[1], "……")); });
+        }
+        lignesListe(p.id).forEach(function (l) { d.puce(l); });
+      });
+    });
+    var jointes = annexes.filter(function (a) { return a.pages && a.pages.length; });
+    if (jointes.length) {
+      d.section("Annexes");
+      jointes.forEach(function (a, k) { d.paragraphe("Annexe " + (k + 1) + " — " + titreAnnexe(a) + " (" + a.pages.length + (a.pages.length > 1 ? " pages)" : " page)")); });
+    }
+    d.section("Pour finir");
+    if ($("texteFin").value.trim()) d.paragraphe($("texteFin").value.trim());
+    d.paragraphe(demandeRetour(retour));
+    d.lien(DEPOT + " ", TEXTE_DEXT, LIEN_DEXT, COULEUR_DEXT);
+    if (contact()) d.paragraphe(contact());
+    d.paragraphe(politesse());
+    if ($("collaborateur").value.trim()) d.paragraphe($("collaborateur").value.trim(), { gras: true });
+    // Annexes : chaque page jointe sur sa propre page, sous son label.
+    jointes.forEach(function (a, k) {
+      a.pages.forEach(function (img, j) {
+        d.saut();
+        d.paragraphe("Annexe " + (k + 1) + " — " + titreAnnexe(a) + (a.pages.length > 1 ? " (page " + (j + 1) + " / " + a.pages.length + ")" : ""), { gras: true, couleur: "1136DB" });
+        d.image(img, 22.5);
+      });
+    });
+    var nom = P.nomFichier((client || "Client") + " Points en suspens " + v.exercice) + ".docx";
+    d.telecharger(nom, (client ? client + " — " : "") + titreEnvoi());
+    $("etat").textContent = "Word téléchargé : " + nom;
+    M.fete($("word"));
+  }
+  // ---------- Export en mode cabinet : charte ARIANE EXPERTS 2026 (courrier, sans pied de page) ----------
+  // Compte connecté de catégorie « cabinet » (html.categorie-cabinet, commun.js) : le PDF et le Word
+  // prennent la charte du cabinet (logo, date et référence, bandeau client, filets orange, texte
+  // noir justifié, points numérotés), au lieu de la mise en page du Fil d’Ariane.
+  function enCabinet() { return document.documentElement.classList.contains("categorie-cabinet"); }
+  // Le logo du cabinet, préparé par pdf.js (partagé avec tous les justificatifs).
+  function logoCabinet() { return P.prepareLogo(); }
+  function sousTitreCabinet() { return etat.contexte === "tenue" ? "Tenue au " + dateListe() : "Bilan au " + variables().cloture; }
+  function refCabinet() { return ($("client").value.trim() || "").toUpperCase(); }
+  function finCabinet(retour) {
+    var fin = [];
+    if ($("texteFin").value.trim()) fin.push($("texteFin").value.trim());
+    fin.push(demandeRetour(retour), DEPOT);
+    if (contact()) fin.push(contact());
+    fin.push(politesse());
+    return fin;
+  }
+  function pdfCabinet(logo) {
+    if (!nbEnvoi()) return;
+    var doc = P.creer(), G = 56, D = doc.largeur - 56, W = D - G, BAS = 790, y;
+    var client = $("client").value.trim(), retour = lireJour("dateRetour"), v = variables(), collab = $("collaborateur").value.trim();
+    var ajuste = function (t, max, taille, gras) { t = String(t); while (t.length > 1 && P.largeur(t, taille, gras) > max) t = t.slice(0, -2) + "…"; return t; };
+    var just = { taille: 10, couleur: "noir", justifie: true };
+    var hauteur = function (texte, max, taille) { return P.couper(texte, max, taille).length * taille * 1.45; };
+    var tetePage = function () {
+      if (logo) doc.image(G, 26, 90, 90 * logo.hauteur / logo.largeur, logo);
+      doc.texte(D, 38, ajuste((client ? client + " — " : "") + "Points en suspens", W - 110, 8), { taille: 8, couleur: "grisCharte", align: "droite" });
+    };
+    var saut = function () { doc.nouvellePage(); tetePage(); y = 76; };
+    var place = function (h) { if (y + h > BAS) saut(); };
+    var section = function (texte) {
+      place(80);
+      y += 16;
+      doc.texte(G, y, texte.toUpperCase(), { taille: 8.5, gras: true, couleur: "noir" });
+      y += 6;
+      doc.trait(G, y, D, y, "orange", 0.8);
+      y += 4;
+    };
+
+    // Première page : logo, lieu et date, référence ; titre ; bandeau client.
+    if (logo) doc.image(G, 34, 150, 150 * logo.hauteur / logo.largeur, logo);
+    var date = jourFr(new Date()), lw = P.largeur(date, 10, true);
+    doc.texte(D - lw, 52, date, { taille: 10, gras: true, couleur: "noir" });
+    doc.texte(D - lw, 52, "Strasbourg, le ", { taille: 10, couleur: "noir", align: "droite" });
+    var ref = refCabinet();
+    if (ref) {
+      ref = ajuste(ref, 170, 10);
+      var rw = P.largeur(ref, 10), uw = P.largeur("_", 10, true);
+      doc.texte(D - rw, 66, ref, { taille: 10, couleur: "noir" });
+      doc.texte(D - rw - P.largeur("/", 10), 66, "/", { taille: 10, couleur: "noir" });
+      doc.texte(D - rw - P.largeur("/", 10) - uw, 66, "_", { taille: 10, gras: true, couleur: "orange" });
+      doc.texte(D - rw - P.largeur("/", 10) - uw, 66, "Réf", { taille: 10, couleur: "noir", align: "droite" });
+    }
+    doc.texte(G, 122, "Points en suspens", { taille: 16, gras: true, couleur: "noir" });
+    doc.texte(G, 140, sousTitreCabinet(), { taille: 10, couleur: "grisCharte" });
+    var infos = [["Client", client || "—", true]].concat(collab ? [["Collaborateur", collab, false]] : []).concat(retour ? [["Retour souhaité", jourFr(retour), true]] : []);
+    doc.trait(G, 156, D, 156, "noir", 0.6);
+    infos.forEach(function (c, k) {
+      var x = G + k * W / infos.length;
+      doc.texte(x, 170, c[0].toUpperCase(), { taille: 7, couleur: "grisCharte" });
+      doc.texte(x, 184, ajuste(c[1], W / infos.length - 10, 10, c[2]), { taille: 10, gras: c[2], couleur: "noir" });
+    });
+    doc.trait(G, 194, D, 194, "noir", 0.6);
+    y = 218;
+    y = doc.paragraphe(G, y, W, salutation(), just) + 4;
+    y = doc.paragraphe(G, y, W, introEnvoi(), just) - 4;
+
+    var num = 0, X = G + 20, LT = W - 20;
+    envoi().forEach(function (c) {
+      section(c.nom);
+      c.items.forEach(function (it) {
+        num++;
+        var texte, puces = [];
+        if (it.libre) texte = (it.libre.texte.trim() || "…") + renvoi(it);
+        else {
+          var p = it.point, sous = sousDe(it);
+          if (sous.length === 1) texte = texteFinal(p.id, sansDeuxPoints(p.texte), "……") + " " + texteFinal(sous[0][0], sous[0][1], "……") + renvoi(it);
+          else {
+            texte = texteFinal(p.id, p.texte, "……") + renvoi(it);
+            sous.forEach(function (x) { puces.push(texteFinal(x[0], x[1], "……")); });
+          }
+          puces = puces.concat(lignesListe(p.id));
+        }
+        var h = hauteur(texte, LT, 10) + puces.reduce(function (t, x) { return t + hauteur(x, LT - 12, 10); }, 0) + 16;
+        place(Math.min(h, BAS - 80));
+        y += 12;
+        doc.texte(G, y, num + ".", { taille: 10, gras: true, couleur: "noir" });
+        y = doc.paragraphe(X, y, LT, texte, just) - 4;
+        puces.forEach(function (x) {
+          place(16);
+          y += 4;
+          doc.texte(X + 2, y + 9, "–", { taille: 10, couleur: "noir" });
+          y = doc.paragraphe(X + 12, y + 9, LT - 12, x, just) - 6;
+        });
+        y += 2;
+      });
+    });
+
+    var jointes = annexes.filter(function (a) { return a.pages && a.pages.length; });
+    if (jointes.length) {
+      section("Annexes");
+      jointes.forEach(function (a, k) {
+        place(18); y += 15;
+        doc.texte(G, y, "Annexe " + (k + 1), { taille: 10, gras: true, couleur: "noir" });
+        doc.texte(G + 62, y, ajuste(titreAnnexe(a) + " (" + a.pages.length + (a.pages.length > 1 ? " pages)" : " page)"), W - 62, 10), { taille: 10, couleur: "noir" });
+      });
+    }
+    y += 14;
+    finCabinet(retour).forEach(function (t) {
+      if (t === DEPOT) { place(22); y = lienDextPdf(doc, G, y + 8, 10, "noir") - 2; return; }
+      place(hauteur(t, W, 10) + 8); y = doc.paragraphe(G, y + 8, W, t, just) - 2;
+    });
+    if (collab) { place(30); y = doc.paragraphe(G, y + 18, W, collab, { taille: 10, gras: true, couleur: "noir" }); }
+
+    jointes.forEach(function (a, k) {
+      a.pages.forEach(function (img, j) {
+        doc.nouvellePage(); tetePage();
+        doc.texte(G, 70, ajuste("Annexe " + (k + 1) + " — " + titreAnnexe(a) + (a.pages.length > 1 ? " (page " + (j + 1) + " / " + a.pages.length + ")" : ""), W, 10, true), { taille: 10, gras: true, couleur: "noir" });
+        var haut = 82, hMax = BAS + 20 - haut, l = W, h = l * img.hauteur / img.largeur;
+        if (h > hMax) { h = hMax; l = h * img.largeur / img.hauteur; }
+        doc.image(G + (W - l) / 2, haut, l, h, img);
+      });
+    });
+
+    // Pagination des pages suivantes, en orange clair (la première page n'en porte pas).
+    var n = doc.nbPages();
+    for (var i = 1; i < n; i++) { doc.allerPage(i); doc.texte(D, 50, (i + 1) + "/" + n, { taille: 8, couleur: "orangeClair", align: "droite" }); }
+    var nom = P.nomFichier((client || "Client") + " Points en suspens " + v.exercice) + ".pdf";
+    doc.telecharger(nom);
+    $("etat").textContent = "PDF téléchargé : " + nom;
+    M.fete($("pdf"));
+  }
+  function wordCabinet(logo) {
+    if (!nbEnvoi()) return;
+    var d = window.MiniDocx.creer({ marges: 2, charte: { accent: "F39910", encre: "000000", gris: "6B6C6E", numero: "000000", section: "000000", justifie: true } });
+    var client = $("client").value.trim(), retour = lireJour("dateRetour"), v = variables(), collab = $("collaborateur").value.trim();
+    if (logo) d.image(logo, 2, { largeurCm: 5.3, gauche: true, apres: 120 });
+    d.morceaux([["Strasbourg, le "], [jourFr(new Date()), { gras: true }]], { align: "droite", apres: 0 });
+    if (refCabinet()) d.morceaux([["Réf"], ["_", { gras: true, couleur: "F39910" }], ["/" + refCabinet()]], { align: "droite", apres: 360 });
+    d.titre("Points en suspens", { taille: 16, apres: 40 });
+    d.paragraphe(sousTitreCabinet(), { couleur: "6B6C6E", align: "gauche" });
+    d.bandeau([["Client", client || "—"]].concat(collab ? [["Collaborateur", collab]] : []).concat(retour ? [["Retour souhaité", jourFr(retour)]] : []));
+    d.paragraphe(salutation());
+    d.paragraphe(introEnvoi());
+    var num = 0;
+    envoi().forEach(function (c) {
+      d.section(c.nom);
+      c.items.forEach(function (it) {
+        num++;
+        if (it.libre) { d.point(num + ".", (it.libre.texte.trim() || "……") + renvoi(it)); return; }
+        var p = it.point, sous = sousDe(it);
+        if (sous.length === 1) d.point(num + ".", texteFinal(p.id, sansDeuxPoints(p.texte), "……") + " " + texteFinal(sous[0][0], sous[0][1], "……") + renvoi(it));
+        else {
+          d.point(num + ".", texteFinal(p.id, p.texte, "……") + renvoi(it));
+          sous.forEach(function (x) { d.puce(texteFinal(x[0], x[1], "……")); });
+        }
+        lignesListe(p.id).forEach(function (l) { d.puce(l); });
+      });
+    });
+    var jointes = annexes.filter(function (a) { return a.pages && a.pages.length; });
+    if (jointes.length) {
+      d.section("Annexes");
+      jointes.forEach(function (a, k) { d.paragraphe("Annexe " + (k + 1) + " — " + titreAnnexe(a) + " (" + a.pages.length + (a.pages.length > 1 ? " pages)" : " page)")); });
+    }
+    d.paragraphe("", { apres: 0 });
+    finCabinet(retour).forEach(function (t) { if (t === DEPOT) d.lien(DEPOT + " ", TEXTE_DEXT, LIEN_DEXT, COULEUR_DEXT); else d.paragraphe(t); });
+    if (collab) { d.paragraphe("", { apres: 0 }); d.paragraphe(collab, { gras: true }); }
+    jointes.forEach(function (a, k) {
+      a.pages.forEach(function (img, j) {
+        d.saut();
+        d.paragraphe("Annexe " + (k + 1) + " — " + titreAnnexe(a) + (a.pages.length > 1 ? " (page " + (j + 1) + " / " + a.pages.length + ")" : ""), { gras: true });
+        d.image(img, 22.5);
+      });
+    });
+    var nom = P.nomFichier((client || "Client") + " Points en suspens " + v.exercice) + ".docx";
+    d.telecharger(nom);
+    $("etat").textContent = "Word téléchargé : " + nom;
+    M.fete($("word"));
+  }
+  // Export PDF ou Word : charte du cabinet en mode cabinet, mise en page du Fil d’Ariane sinon.
+  function exportePdf() { if (enCabinet()) logoCabinet().then(pdfCabinet); else pdf(); }
+  function exporteWord() { if (enCabinet()) logoCabinet().then(wordCabinet); else word(); }
+  function confirmeEtExporte(action) {
+    var vides = blancsVides().length;
+    if (!vides) { action(); return; }
+    M.confirmer(vides + (vides > 1 ? " blancs ne sont pas remplis" : " blanc n'est pas rempli"),
+      "Dans le PDF, le Word et le mail, un blanc vide est remplacé par « …… ». Exporter quand même ?",
+      "Exporter quand même", action);
+  }
+
+  // ---------- Rappel d'agenda (.ics) à la date de retour ----------
+  function echappeIcs(t) { return String(t).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n"); }
+  function plieIcs(ligne) {
+    var sortie = [], courant = "", taille = 0;
+    Array.from(ligne).forEach(function (c) {
+      var o = unescape(encodeURIComponent(c)).length;
+      if (taille + o > 75) { sortie.push(courant); courant = " "; taille = 1; }
+      courant += c; taille += o;
+    });
+    sortie.push(courant);
+    return sortie.join("\r\n");
+  }
+  function majRappel() { $("rappel").disabled = !$("client").value.trim() || !lireJour("dateRetour"); }
+  function fichierIcs() {
+    var client = $("client").value.trim(), titre = client + " - relance points en suspens", j = lireJour("dateRetour");
+    var debut = new Date(j.getFullYear(), j.getMonth(), j.getDate(), 10, 0), fin = new Date(debut.getTime() + 30 * 60000);
+    var local = function (d) { return d.getFullYear() + deux(d.getMonth() + 1) + deux(d.getDate()) + "T" + deux(d.getHours()) + deux(d.getMinutes()) + "00"; };
+    var t = new Date(), stamp = t.getUTCFullYear() + deux(t.getUTCMonth() + 1) + deux(t.getUTCDate()) + "T" + deux(t.getUTCHours()) + deux(t.getUTCMinutes()) + deux(t.getUTCSeconds()) + "Z";
+    var description = "Retour attendu des points en suspens de " + client + " (" + nbEnvoi() + " points)." + "\n" + listeTexte().join("\n");
+    var l = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Le Fil d’Ariane//Points en suspens//FR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+             "BEGIN:VEVENT", "UID:" + stamp + "-" + Math.random().toString(36).slice(2, 10) + "@fildariane.fr", "DTSTAMP:" + stamp,
+             "DTSTART:" + local(debut), "DTEND:" + local(fin), "SUMMARY:" + echappeIcs(titre), "DESCRIPTION:" + echappeIcs(description),
+             "TRANSP:OPAQUE", "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + echappeIcs(titre), "TRIGGER:-PT15M", "END:VALARM",
+             "END:VEVENT", "END:VCALENDAR"];
+    return l.map(plieIcs).join("\r\n") + "\r\n";
+  }
+
+  // ---------- Mise à jour et réglages ----------
+  function maj(o) {
+    o = o || {};
+    dessineBiblio();
+    dessineDoc(o.vient);
+    majEnvoi();
+    var n = nbPoints();
+    $("viderListe").disabled = !n;
+    var bv = $("vues").querySelector('[data-valeur="liste"]'); if (bv) bv.textContent = "Liste" + (n ? " (" + n + ")" : "");
+    change();
+  }
+  function segments(conteneur, choix, valeur, rappel) {
+    conteneur.textContent = "";
+    choix.forEach(function (ch) {
+      var b = el("button", "", ch[1]);
+      b.type = "button"; b.dataset.valeur = ch[0];
+      b.setAttribute("aria-pressed", String(ch[0] === valeur));
+      b.addEventListener("click", function () {
+        Array.prototype.forEach.call(conteneur.children, function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+        rappel(ch[0]);
+      });
+      conteneur.appendChild(b);
+    });
+  }
+  function presse(conteneur, valeur) { Array.prototype.forEach.call(conteneur.children, function (b) { b.setAttribute("aria-pressed", String(b.dataset.valeur === valeur)); }); }
+  function presseTout() { presse($("profil"), etat.profil); presse($("contexte"), etat.contexte); presse($("civilite"), etat.civilite); presse($("envoi"), etat.envoi); }
+  function vue(v) { $("grille").dataset.vue = v; presse($("vues"), v); }
+
+  segments($("contexte"), CONTEXTES, etat.contexte, function (v) {
+    etat.contexte = v;
+    etat.contexteChoisi = true;
+    // La date de retour suit le contexte tant qu'elle est celle d'un bouton.
+    if (delaiChoisi && delaiChoisi !== "aucun") { delaiChoisi = v === "tenue" ? "8" : "15"; suitDelai(); }
+    maj();
+  });
+  segments($("profil"), PROFILS, etat.profil, function (v) { etat.profil = v; maj(); });
+  segments($("civilite"), CIVILITES, etat.civilite, function (v) { etat.civilite = v; dessineDoc(); majMail(); change(); });
+  segments($("envoi"), ENVOIS, etat.envoi, function (v) { etat.envoi = v; majMail(); change(); });
+  segments($("delaiRetour"), DELAIS, "", function (v) {
+    if (v === "aucun") $("dateRetour").value = ""; else poseJour("dateRetour", dateDans(+v));
+    $("dateRetour").dispatchEvent(new Event("input", { bubbles: true }));
+    $("dateRetour").dispatchEvent(new Event("change", { bubbles: true }));
+    delaiChoisi = v;
+  });
+  $("dateRetour").addEventListener("input", function (e) { if (e.isTrusted) delaiChoisi = null; });
+  segments($("vues"), [["biblio", "Bibliothèque"], ["liste", "Liste"]], "biblio", vue);
+  segments($("etatPoints"), [["toutes", "Toutes"], ["non", "Non cochées"], ["cochees", "Cochées"]], "toutes", function (v) { filtreEtat = v; dessineBiblio(); });
+  // Filtre par catégorie : « Toutes », ou une seule catégorie, entièrement dépliée.
+  segments($("categories"), [["tous", "Toutes"]].concat(CYCLES), "tous", function (v) {
+    filtreCycle = v;
+    if (matchMedia("(max-width: 820px)").matches) {
+      vue("biblio");
+      var choisi = $("categories").querySelector('[aria-pressed="true"]');
+      if (choisi) choisi.scrollIntoView({ inline: "nearest", block: "nearest", behavior: reduit() ? "auto" : "smooth" });
+    }
+    dessineBiblio();
+  });
+
+  ["dateRetour"].forEach(function (id) { $(id).addEventListener("input", majDelai); $(id).addEventListener("change", majDelai); });
+  ["cloture"].forEach(function (id) { ["input", "change"].forEach(function (t) { $(id).addEventListener(t, function () { if (lireJour("cloture")) { contexteAuto(); suitDelai(); } dessineBiblio(); dessineDoc(); majEnvoi(); }); }); });
+  ["client", "dirigeant", "collaborateur", "mailCollaborateur", "telephone", "dateRetour", "texteFin"].forEach(function (id) {
+    $(id).addEventListener("input", function () { if (id === "client" || id === "dirigeant" || id === "collaborateur") dessineDoc(); majEnvoi(); });
+  });
+
+  // Recherche : filtre ; Entrée ajoute le premier point trouvé ; « / » y place le curseur.
+  var effacer = document.querySelector(".ps-outils .effacer-recherche");
+  effacer.innerHTML = M.icone("fermer", 18);
+  function majEffacer() { effacer.hidden = !$("recherche").value; }
+  $("recherche").addEventListener("input", function () { majEffacer(); dessineBiblio(); });
+  $("recherche").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (premierTrouve) {
+        var t = premierTrouve; $("recherche").value = ""; majEffacer();
+        if (t.sous) cocheSous(t.parent, t.sous); else bascule(t.id);
+      }
+    } else if (e.key === "Escape" && $("recherche").value) { e.preventDefault(); $("recherche").value = ""; majEffacer(); dessineBiblio(); }
+  });
+  effacer.addEventListener("click", function () { $("recherche").value = ""; majEffacer(); dessineBiblio(); $("recherche").focus(); });
+  document.addEventListener("keydown", function (e) {
+    var t = e.target, saisie = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable);
+    if (e.key === "/" && !saisie && !e.ctrlKey && !e.metaKey) { e.preventDefault(); $("recherche").focus(); }
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && (e.key === "z" || e.key === "Z") && !saisie && annulation) { e.preventDefault(); annule(); }
+  });
+  $("boutonAnnule").addEventListener("click", annule);
+
+  $("viderListe").addEventListener("click", function () {
+    M.confirmer("Vider la liste ?", "Tous les points cochés, les blancs remplis et les points libres seront retirés.", "Vider la liste", function () {
+      memorise("Liste vidée.");
+      etat.coches = []; etat.sous = {}; etat.blancs = {}; etat.listes = {}; etat.libres = [];
+      maj();
+    });
+  });
+  $("allerBlanc").addEventListener("click", allerPremierBlanc);
+
+  // ---------- Barre de recherche figée ----------
+  // Sa hauteur décale la liste de droite, figée elle aussi ; un trait la souligne une fois collée en haut.
+  (function () {
+    var barre = $("barreFixe"), cadre = $("cadrePoints");
+    var mesure = function () { cadre.style.setProperty("--haut-barre", barre.offsetHeight + "px"); };
+    mesure();
+    if (window.ResizeObserver) new ResizeObserver(mesure).observe(barre);
+    var colle = function () {
+      var haut = parseFloat(getComputedStyle(barre).top) || 0, r = barre.getBoundingClientRect(), zoom = r.height / (barre.offsetHeight || 1) || 1;
+      var defile = cadre.classList.contains("grand-ecran") ? cadre.scrollTop > 10 : cadre.getBoundingClientRect().top < r.top - 1;
+      barre.classList.toggle("colle", r.top <= haut * zoom + 1 && defile);
+    };
+    window.addEventListener("scroll", colle, { passive: true });
+    cadre.addEventListener("scroll", colle, { passive: true });
+    colle();
+  })();
+
+  // ---------- Sauvegarde (bouton du cadre 02 en plein écran, et Ctrl+S partout) ----------
+  function sauvegarde() {
+    var D = window.MiniDossiers;
+    if (!D) return;
+    var fait = D.sauvegarder();
+    if (fait === "connexion") {
+      $("etatSauve").textContent = "Connectez-vous pour sauvegarder dans Mes dossiers (menu en haut de page).";
+      $("etat").textContent = $("etatSauve").textContent;
+    }
+  }
+  $("sauverListe").addEventListener("click", sauvegarde);
+  document.addEventListener("keydown", function (e) {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === "s" || e.key === "S")) { e.preventDefault(); sauvegarde(); }
+  });
+  (function icone(essais) {   // icône « Enregistrer » de dossiers.js, chargé après la page
+    var D = window.MiniDossiers;
+    if (!D) { if (essais < 100) setTimeout(function () { icone(essais + 1); }, 100); return; }
+    if (D.TRACE_ENREGISTRER) $("sauverListe").insertAdjacentHTML("afterbegin", '<svg class="icone" width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" focusable="false"><path d="' + D.TRACE_ENREGISTRER + '"/></svg>');
+  })(0);
+
+  // ---------- Raccourcis flottants en bas à droite (comme la Revue des tiers) ----------
+  // « PDF de la liste » fait la même chose que le bouton du cadre 04, avec la même disponibilité ;
+  // « Sauvegarder » reprend « Enregistrer » du menu (Ctrl+S fait de même).
+  var raccourcis = el("div", "raccourcis"), bulle = el("div", "bulle-sauvegarde");
+  bulle.setAttribute("role", "status");
+  bulle.hidden = true;
+  raccourcis.appendChild(bulle);
+  document.body.appendChild(raccourcis);
+  function raccourci(id, texte, titre, trace, action) {
+    var b = el("button", "bouton-flottant");
+    b.type = "button"; b.id = id; b.title = titre;
+    b.setAttribute("aria-label", texte);
+    b.innerHTML = trace ? M.icone(trace, 22) : "";
+    b.addEventListener("click", action);
+    raccourcis.appendChild(b);
+    return b;
+  }
+  function inviteConnexion() {
+    var D = window.MiniDossiers;
+    bulle.textContent = "";
+    var lien = el("a", "", "Connectez-vous");
+    lien.href = D.adresseConnexion();
+    bulle.append(lien, " pour sauvegarder la liste dans vos dossiers. L'export en fichier .mo reste possible depuis le menu en haut de page.");
+    var fermer = el("button", "fermer-bulle");
+    fermer.type = "button"; fermer.setAttribute("aria-label", "Fermer"); fermer.innerHTML = M.icone("fermer", 18);
+    fermer.addEventListener("click", function () { bulle.hidden = true; });
+    bulle.appendChild(fermer);
+    bulle.hidden = false;
+  }
+  var boutonPdf = raccourci("pdfFlottant", "PDF de la liste", "Télécharger le PDF de la liste", "telecharger", function () {
+    bulle.hidden = true;
+    if (!$("pdf").disabled) $("pdf").click();
+  });
+  boutonPdf.classList.add("secondaire");
+  boutonPdf.disabled = $("pdf").disabled;
+  var boutonSauver = raccourci("sauverFlottant", "Sauvegarder", "Sauvegarder dans Mes dossiers (Ctrl+S)", "", function () {
+    var D = window.MiniDossiers;
+    if (D && D.sauvegarder() === "connexion") inviteConnexion();
+  });
+  document.addEventListener("mini-outils-enregistre", function () { bulle.hidden = true; });
+  (function quandDossiers(essais) {   // dossiers.js est chargé par commun.js après la page
+    var D = window.MiniDossiers;
+    if (!D) { if (essais < 100) setTimeout(function () { quandDossiers(essais + 1); }, 100); return; }
+    if (D.TRACE_ENREGISTRER) boutonSauver.insertAdjacentHTML("afterbegin", '<svg class="icone" width="22" height="22" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" focusable="false"><path d="' + D.TRACE_ENREGISTRER + '"/></svg>');
+  })(0);
+
+  // ---------- Plein écran du cadre 02 ----------
+  function grandEcran(ouvrir) {
+    var cadre = $("cadrePoints"), b = $("grandEcran");
+    cadre.classList.toggle("grand-ecran", ouvrir);
+    document.body.classList.toggle("grand-ecran-ouvert", ouvrir);
+    b.innerHTML = M.icone(ouvrir ? "quitterPleinEcran" : "pleinEcran", 16);
+    b.appendChild(document.createTextNode(ouvrir ? "Quitter le plein écran" : "Plein écran"));
+    b.setAttribute("aria-pressed", ouvrir ? "true" : "false");
+    if (ouvrir && cadre.requestFullscreen && !document.fullscreenElement) cadre.requestFullscreen().catch(function () {});
+    if (!ouvrir && document.fullscreenElement) document.exitFullscreen().catch(function () {});
+  }
+  grandEcran(false);
+  $("grandEcran").addEventListener("click", function () { grandEcran(!$("cadrePoints").classList.contains("grand-ecran")); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape" && $("cadrePoints").classList.contains("grand-ecran") && !document.querySelector("dialog[open]")) grandEcran(false); });
+  document.addEventListener("fullscreenchange", function () { if (!document.fullscreenElement && $("cadrePoints").classList.contains("grand-ecran")) grandEcran(false); });
+  $("pdf").innerHTML = M.icone("telecharger", 16) + "PDF de la liste";
+  $("pdf").addEventListener("click", function () { if (!this.disabled) confirmeEtExporte(exportePdf); });
+  $("word").innerHTML = M.icone("telecharger", 16) + "Word";
+  $("word").addEventListener("click", function () { if (!this.disabled) confirmeEtExporte(exporteWord); });
+
+  $("copier").innerHTML = M.icone("copier", 16) + "Copier le mail";
+  $("copier").addEventListener("click", function () {
+    var bouton = $("copier");
+    var fait = function () {
+      M.pressePapiers(mailTexte, function () { $("etat").textContent = "Mail copié"; M.fete(bouton); },
+        function () { $("etat").textContent = "Copie impossible dans ce navigateur"; });
+    };
+    if (etat.envoi === "mail") confirmeEtExporte(fait); else fait();
+  });
+  $("copierObjet").innerHTML = M.icone("copier", 16) + "Copier l'objet";
+  $("copierObjet").addEventListener("click", function () {
+    var bouton = $("copierObjet");
+    M.pressePapiers(objetMail(), function () { $("etat").textContent = "Objet copié"; M.fete(bouton); },
+      function () { $("etat").textContent = "Copie impossible dans ce navigateur"; });
+  });
+  $("rappel").innerHTML = M.icone("calendrier", 16) + "Rappel agenda (.ics)";
+  $("rappel").addEventListener("click", function () {
+    if (this.disabled) return;
+    var lien = document.createElement("a"), base = P.nomFichier($("client").value.trim()).toLowerCase() || "client";
+    lien.href = URL.createObjectURL(new Blob([fichierIcs()], { type: "text/calendar;charset=utf-8" }));
+    lien.download = base + "-points-en-suspens.ics";
+    document.body.appendChild(lien); lien.click(); lien.remove();
+    setTimeout(function () { URL.revokeObjectURL(lien.href); }, 1000);
+    $("etat").textContent = "Rappel téléchargé : ouvrez « " + lien.download + " » pour l'ajouter à votre agenda.";
+  });
+
+  // ---------- Mes dossiers : état, proposition après 2 minutes, sauvegarde toutes les 2 minutes ----------
+  function valide(liste, v, defaut) { return liste.some(function (c) { return c[0] === v; }) ? v : defaut; }
+  function poseEtat(e) {
+    e = e || {};
+    var n = etatVide();
+    n.profil = valide(PROFILS, e.profil, "toutes");
+    n.contexte = valide(CONTEXTES, e.contexte, "bilan");
+    n.contexteChoisi = e.contexteChoisi === undefined ? !!e.contexte : !!e.contexteChoisi;   // ancienne liste : contexte gardé
+    n.civilite = valide(CIVILITES, e.civilite, "les-deux");
+    n.envoi = valide(ENVOIS, e.envoi, "mail");
+    n.coches = (Array.isArray(e.coches) ? e.coches : []).filter(function (id, k, t) { return POINTS[id] && t.indexOf(id) === k; });
+    ["sous", "blancs", "listes"].forEach(function (k) { if (e[k] && typeof e[k] === "object") Object.keys(e[k]).forEach(function (c) { n[k][c] = k === "sous" ? true : String(e[k][c]); }); });
+    n.libres = (Array.isArray(e.libres) ? e.libres : []).filter(function (l) { return l && l.id && CYCLES.some(function (c) { return c[0] === l.cycle; }); })
+      .map(function (l) { return { id: String(l.id), cycle: l.cycle, texte: String(l.texte || "") }; });
+    // Une phrase d'introduction sans élément coché (ancienne liste) n'est pas reprise.
+    n.coches = n.coches.filter(function (id) { var p = POINTS[id]; return !p.sous || p.sous.some(function (x) { return n.sous[x[0]]; }); });
+    etat = n;
+    presseTout(); majDelai(); maj();
+  }
+  M.etatDossier({
+    lit: function () { var c = JSON.parse(JSON.stringify(etat)); delete c.ouverts; return c; },
+    ecrit: poseEtat
+  });
+  document.addEventListener("mini-outils-reinitialise", function () { poseEtat(null); datesParDefaut(); contexteAuto(); maj(); });
+
+  var DEUX_MINUTES = 2 * 60 * 1000, derniere = null, proposee = false;
+  function releve() { var D = window.MiniDossiers; return D && D.releve ? JSON.stringify(D.releve()) : ""; }
+  function change() { /* la comparaison se fait au moment de la sauvegarde */ }
+  document.addEventListener("mini-outils-enregistre", function (e) {
+    if (!e.detail || (e.detail.type !== "enregistre" && e.detail.type !== "ouvert")) return;
+    derniere = releve();
+    var b = $("propositionSauvegarde"); if (b) b.remove();
+    if (e.detail.type === "enregistre") {
+      var d = new Date();
+      $("etat").textContent = "Sauvegardé à " + deux(d.getHours()) + ":" + deux(d.getMinutes()) + " — sauvegarde automatique toutes les 2 minutes";
+      $("etatSauve").textContent = "Sauvegardé à " + deux(d.getHours()) + ":" + deux(d.getMinutes());
+    }
+  });
+  function proposeSauvegarde() {
+    var D = window.MiniDossiers;
+    if (proposee || !D || D.dossierOuvert() || !nbPoints()) return;
+    proposee = true;
+    var bandeau = el("div", "reprise-saisie");
+    bandeau.id = "propositionSauvegarde";
+    bandeau.setAttribute("role", "region");
+    bandeau.setAttribute("aria-label", "Enregistrer la liste");
+    bandeau.innerHTML = M.icone("info", 18) + "<p></p>";
+    var p = bandeau.querySelector("p");
+    var oui = el("button", "btn", "Enregistrer"), non = el("button", "btn ghost", "Plus tard");
+    oui.type = non.type = "button";
+    if (D.connecte()) {
+      p.textContent = "Enregistrer cette liste dans Mes dossiers ? Elle sera ensuite sauvegardée toutes les 2 minutes.";
+      oui.addEventListener("click", function () { D.sauvegarder(); });
+      bandeau.append(oui, non);
+    } else {
+      var lien = el("a", "", "Connectez-vous");
+      lien.href = D.adresseConnexion();
+      p.append(lien, " pour enregistrer cette liste dans Mes dossiers : elle sera ensuite sauvegardée toutes les 2 minutes. Sinon, l'export en fichier reste possible depuis le menu.");
+      bandeau.append(non);
+    }
+    non.addEventListener("click", function () { bandeau.remove(); });
+    var cadre = $("cadrePoints");
+    cadre.parentNode.insertBefore(bandeau, cadre);
+  }
+  setTimeout(function attend() {
+    if (nbPoints()) proposeSauvegarde();
+    else setTimeout(attend, 15000);   // la proposition attend le premier point coché
+  }, DEUX_MINUTES);
+  setInterval(function () {
+    var D = window.MiniDossiers;
+    if (!D || !D.dossierOuvert || !D.dossierOuvert() || !D.connecte() || document.querySelector("dialog[open]")) return;
+    var r = releve();
+    if (r && r !== derniere) D.sauvegarder();
+  }, DEUX_MINUTES);
+
+  // ---------- Annexes : PDF ou images, lus dans le navigateur, ajoutés à la fin du PDF ----------
+  // Gardés le temps de la page seulement : ils ne sont pas enregistrés dans Mes dossiers.
+  var annexes = [], PAGES_ANNEXE = 40;
+  function titreAnnexe(a) { return (a.titre || "").trim() || a.nom.replace(/\.[a-z0-9]+$/i, ""); }
+  function accepte(f) { return /pdf$/i.test(f.type) || /\.pdf$/i.test(f.name) || /^image\//.test(f.type); }
+  function ajouteAnnexes(liste) {
+    var fichiers = Array.prototype.filter.call(liste || [], accepte);
+    if (!fichiers.length) { $("etat").textContent = "Seuls les PDF et les images peuvent être joints en annexe."; return; }
+    fichiers.forEach(function (f) {
+      var a = { id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), nom: f.name || "Document collé", titre: "", pages: null, info: "Lecture…" };
+      annexes.push(a);
+      dessineAnnexes();
+      window.MiniLecteur.pages(f, 1400, PAGES_ANNEXE).then(function (r) {
+        a.pages = r.pages;
+        a.info = r.pages.length + (r.pages.length > 1 ? " pages" : " page") + (r.total > r.pages.length ? " (sur " + r.total + " : les " + PAGES_ANNEXE + " premières)" : "");
+        dessineAnnexes();
+        $("annonce").textContent = "Annexe ajoutée : " + a.nom + ".";
+      }, function () {
+        a.erreur = true; a.info = "Fichier illisible (protégé par un mot de passe ou abîmé)";
+        dessineAnnexes();
+      });
+    });
+  }
+  function dessineAnnexes() {
+    var ol = $("listeAnnexes"), rang = 0;
+    ol.textContent = "";
+    annexes.forEach(function (a, k) {
+      var li = el("li", "ps-annexe");
+      li.appendChild(el("span", "ps-annexe-label", a.erreur ? "—" : "Annexe " + (++rang)));
+      var t = document.createElement("input");
+      t.type = "text"; t.value = a.titre; t.placeholder = a.nom.replace(/\.[a-z0-9]+$/i, "");
+      t.setAttribute("aria-label", "Titre de l'annexe " + rang);
+      t.addEventListener("input", function () { a.titre = t.value; });
+      li.appendChild(t);
+      li.appendChild(el("span", "ps-annexe-info" + (a.erreur ? " erreur" : ""), a.info));
+      [["caretGauche", "Monter", -1], ["caretDroite", "Descendre", 1]].forEach(function (d) {
+        var b = el("button"); b.type = "button"; b.innerHTML = M.icone(d[0], 16);
+        b.style.transform = "rotate(90deg)";
+        b.setAttribute("aria-label", d[1] + " l'annexe"); b.title = d[1];
+        var cible = k + d[2];
+        b.disabled = cible < 0 || cible >= annexes.length;
+        b.addEventListener("click", function () { var x = annexes.splice(k, 1)[0]; annexes.splice(cible, 0, x); dessineAnnexes(); });
+        li.appendChild(b);
+      });
+      var suppr = el("button", "suppr"); suppr.type = "button"; suppr.innerHTML = M.icone("supprimer", 16);
+      suppr.setAttribute("aria-label", "Retirer l'annexe"); suppr.title = "Retirer";
+      suppr.addEventListener("click", function () { annexes.splice(k, 1); dessineAnnexes(); });
+      li.appendChild(suppr);
+      ol.appendChild(li);
+    });
+    var n = annexes.filter(function (a) { return a.pages; }).length;
+    $("aideEnvoi").textContent = "PDF de la liste : le document tel qu'il s'affiche en 02, à joindre au mail ; le client y répond en l'annotant." +
+      (n ? " " + n + (n > 1 ? " annexes sont ajoutées" : " annexe est ajoutée") + " à la fin, page par page." : "");
+  }
+  $("choisirAnnexes").innerHTML = M.icone("importer", 16) + "Ajouter des annexes";
+  $("choisirAnnexes").addEventListener("click", function () { $("fichiersAnnexes").click(); });
+  $("fichiersAnnexes").addEventListener("change", function () { ajouteAnnexes(this.files); this.value = ""; });
+  var zone = $("zoneAnnexes");
+  ["dragenter", "dragover"].forEach(function (t) { zone.addEventListener(t, function (e) { e.preventDefault(); zone.classList.add("survol"); }); });
+  ["dragleave", "drop"].forEach(function (t) { zone.addEventListener(t, function () { zone.classList.remove("survol"); }); });
+  zone.addEventListener("drop", function (e) { e.preventDefault(); ajouteAnnexes(e.dataTransfer.files); });
+  // Coller : dans la zone, ou n'importe où hors d'un champ de saisie, dès que le presse-papiers porte un fichier.
+  document.addEventListener("paste", function (e) {
+    var fichiers = e.clipboardData && e.clipboardData.files;
+    if (!fichiers || !fichiers.length) return;
+    var t = e.target, saisie = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA") && !zone.contains(t);
+    if (saisie) return;
+    e.preventDefault();
+    ajouteAnnexes(fichiers);
+    zone.scrollIntoView({ block: "nearest", behavior: reduit() ? "auto" : "smooth" });
+  });
+  // « Nouvelle liste » repart aussi sans annexe.
+  document.addEventListener("mini-outils-reinitialise", function () { annexes = []; dessineAnnexes(); });
+
+  // Reprise N-1 : la liste enregistrée est rechargée puis détachée de son enregistrement ; la clôture
+  // avance d'un an.
+  function repartDe(f) {
+    var D = window.MiniDossiers;
+    D.restaure(f);
+    D.fermerDossier();
+    var c = lireJour("cloture");
+    if (c) {
+      var n = new Date(c.getFullYear() + 1, c.getMonth(), 1);
+      n.setDate(Math.min(c.getDate(), new Date(n.getFullYear(), n.getMonth() + 1, 0).getDate()));
+      poseJour("cloture", n);
+    }
+    etat.contexteChoisi = false;
+    delaiChoisi = etat.contexte === "tenue" ? "8" : "15";
+    contexteAuto();
+    suitDelai();
+    maj();
+    derniere = null;
+    $("etat").textContent = "";
+    window.scrollTo({ top: 0, behavior: reduit() ? "auto" : "smooth" });
+    $("annonce").textContent = "Liste reprise pour l'exercice suivant : " + nbPoints() + " points. Enregistrez-la comme nouveau dossier.";
+    $("infoAnciennes").textContent = "Liste reprise pour l'exercice suivant (" + nbPoints() + " points) : vérifiez-la, puis enregistrez-la avec « Enregistrer sous ».";
+  }
+
+  // ---------- Listes précédentes : les 5 dernières, recherche, ouverture d'un clic ----------
+  var rechAnc = document.querySelector("[data-anciennes]"), effAnc = $("anciennes").querySelector(".effacer-recherche");
+  effAnc.innerHTML = M.icone("fermer", 18);
+  function nbDe(f) { var e = f.etat || {}; return (e.coches || []).length + (e.libres || []).length; }
+  function dessineAnciennes() {
+    var D = window.MiniDossiers, ul = $("listeAnciennes"), info = $("infoAnciennes");
+    if (!D) return;
+    ul.textContent = ""; info.textContent = ""; $("nbAnciennes").textContent = "";
+    if (!D.connecte()) {
+      rechAnc.parentNode.hidden = true;
+      var lien = el("a", "", "Connectez-vous");
+      lien.href = D.adresseConnexion();
+      info.append(lien, " pour retrouver ici vos listes enregistrées et les rouvrir d'un clic.");
+      return;
+    }
+    D.liste({ outil: "points-suspens.html" }).then(function (fiches) {
+      var mots = simplifie(rechAnc.value.trim()).split(/\s+/).filter(Boolean), ouverte = D.dossierOuvert();
+      rechAnc.parentNode.hidden = !fiches.length;
+      var trouvees = fiches.filter(function (f) {
+        var t = simplifie([f.dossier, f.libelle, f.champs && f.champs.client].join(" "));
+        return mots.every(function (m) { return t.indexOf(m) !== -1; });
+      });
+      $("nbAnciennes").textContent = fiches.length ? (mots.length ? trouvees.length + " / " : "") + fiches.length + (fiches.length > 1 ? " enregistrées" : " enregistrée") : "";
+      trouvees.slice(0, 5).forEach(function (f) {
+        var li = el("li"), b = el("button", "ps-ancienne"), c = f.champs || {}, n = nbDe(f);
+        b.type = "button";
+        if (ouverte && ouverte === D.titreFiche(f)) b.classList.add("courante");
+        b.appendChild(el("strong", "", D.titreFiche(f)));
+        b.appendChild(el("span", "", (c.cloture ? "clôture " + c.cloture + " · " : "") + n + (n > 1 ? " points" : " point")));
+        b.appendChild(el("span", "", "enregistrée le " + D.jourFr(f.modifieLe)));
+        b.addEventListener("click", function () {
+          var ouvre = function () { D.ouvreFiche(f); window.scrollTo({ top: 0, behavior: reduit() ? "auto" : "smooth" }); };
+          if (nbPoints() && releve() !== derniere) M.confirmer("Ouvrir cette liste ?", "La liste en cours n'est pas enregistrée : elle sera remplacée.", "Ouvrir", ouvre);
+          else ouvre();
+        });
+        // Repartir de cette liste pour l'exercice suivant (reprise N-1).
+        var annee = /(\d{4})$/.exec(c.cloture || ""), r = el("button", "ps-ancienne-reprise", "Repartir pour " + (annee ? +annee[1] + 1 : "l'exercice suivant"));
+        r.type = "button";
+        r.title = "Nouvelle liste pour l'exercice suivant, à partir de celle-ci : mêmes points, clôture avancée d'un an.";
+        r.addEventListener("click", function () {
+          var faire = function () { repartDe(f); };
+          if (nbPoints() && releve() !== derniere) M.confirmer("Repartir de cette liste ?", "La liste en cours n'est pas enregistrée : elle sera remplacée.", "Repartir", faire);
+          else faire();
+        });
+        li.className = "ps-ancienne-ligne";
+        li.append(b, r); ul.appendChild(li);
+      });
+      if (!fiches.length) info.textContent = "Aucune liste enregistrée pour l'instant. Une fois enregistrées, les 5 dernières s'affichent ici.";
+      else if (!trouvees.length) info.textContent = "Aucune liste ne correspond à « " + rechAnc.value.trim() + " ».";
+      else if (trouvees.length > 5) info.textContent = "Les 5 plus récentes sont affichées : cherchez un client pour les autres.";
+    }, function () { info.textContent = "Les listes enregistrées ne sont pas lisibles dans ce navigateur."; });
+  }
+  rechAnc.addEventListener("input", dessineAnciennes);
+  rechAnc.addEventListener("keydown", function (e) { if (e.key === "Escape" && rechAnc.value) { e.preventDefault(); rechAnc.value = ""; dessineAnciennes(); } });
+  effAnc.addEventListener("click", function () { rechAnc.value = ""; dessineAnciennes(); rechAnc.focus(); });
+  document.addEventListener("mini-outils-enregistre", function () { setTimeout(dessineAnciennes, 50); });
+  (function quandDossiers(essais) {
+    var D = window.MiniDossiers;
+    if (!D) { if (essais < 100) setTimeout(function () { quandDossiers(essais + 1); }, 100); return; }
+    dessineAnciennes();
+    D.surCompte(dessineAnciennes);
+  })(0);
+
+  // Flèches haut et bas dans la bibliothèque (le focus suit, la case reste à cocher avec Entrée ou Espace).
+  $("biblio").addEventListener("keydown", function (e) {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    var lignes = Array.prototype.slice.call($("biblio").querySelectorAll(".ps-ligne")), i = lignes.indexOf(document.activeElement);
+    if (i === -1) return;
+    e.preventDefault();
+    var cible = lignes[Math.max(0, Math.min(lignes.length - 1, i + (e.key === "ArrowDown" ? 1 : -1)))];
+    var cy = cible.closest(".ps-cycle");
+    if (cy) Array.prototype.forEach.call(cy.querySelectorAll(".ps-ligne"), function (x) { x.tabIndex = x === cible ? 0 : -1; });
+    cible.focus();
+  });
+
+  // Avertissement avant de quitter ou de recharger la page si la liste n'est pas enregistrée.
+  window.addEventListener("beforeunload", function (e) {
+    if (!nbPoints() || releve() === derniere) return;
+    e.preventDefault();
+    e.returnValue = "";
+  });
+
+  // ---------- Démarrage ----------
+  $("majBiblio").textContent = B.maj;
+  datesParDefaut();
+  contexteAuto();
+  majEffacer();
+  maj();
+  if ($("reinit")) {
+    $("reinit").lastChild.textContent = "Nouvelle liste";
+    $("reinit").title = "Repartir d'une liste vide";
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Calcul des indemnités kilométriques annuelles d'une voiture selon le barème fiscal, avec la note de calcul et l'écriture comptable (625110) à coller dans ACDCompta ou Sage Génération Experts. Gratuit, sans envoi de données.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Indemnités kilométriques — Le Fil d’Ariane</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Le Fil d’Ariane">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Indemnités kilométriques — Le Fil d’Ariane">
+<meta property="og:description" content="Calcul des indemnités kilométriques annuelles d'une voiture selon le barème fiscal, avec la note de calcul et l'écriture comptable (625110) à coller dans ACDCompta ou Sage Génération Experts. Gratuit, sans envoi de données.">
+<meta property="og:url" content="https://fildariane.fr/indemnites-km.html">
+<link rel="canonical" href="https://fildariane.fr/indemnites-km.html">
+<meta property="og:image" content="https://fildariane.fr/images/og/indemnites-km.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="« Indemnités kilométriques », un outil du Fil d’Ariane, sur un navire dans la tempête, avec le slogan « Quand la période fiscale se déchaîne, gardez le cap. »">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="commun.css">
+<!-- Polices de tout écran, demandées dès l'en-tête plutôt qu'après la lecture du style. -->
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur">
+    <p class="eyebrow">Barème kilométrique — compte 625110</p>
+    <h1>Indemnités <em>kilométriques.</em></h1>
+    <p class="lead">Cet outil calcule l'indemnité annuelle d'une voiture d'après le <a href="https://www.service-public.gouv.fr/particuliers/actualites/A14686" target="_blank" rel="noopener">barème kilométrique publié par l'administration</a>. Il fournit la note de calcul, un justificatif PDF et l'écriture au compte courant du conducteur.</p>
+    <p class="lead">Renseignez le véhicule, les kilomètres parcourus à titre professionnel et l'année. Le résultat est calculé aussitôt.</p>
+
+    <div class="grille">
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">01 — Configuration</p>
+          <div class="champ">
+            <label for="dossier">Dossier<span class="aide">Facultatif, pour le justificatif PDF</span></label>
+            <input id="dossier" type="text" value="MIRABELLE ENTREPRISE">
+          </div>
+          <div class="champ">
+            <label for="conducteur">Conducteur<span class="aide">Facultatif, pour le justificatif PDF</span></label>
+            <input id="conducteur" type="text" value="Cécile MARCHAL">
+          </div>
+          <div class="champ">
+            <label for="vehicule">Référence du véhicule<span class="aide">Immatriculation ou désignation</span></label>
+            <input id="vehicule" type="text" value="AB-123-CD">
+          </div>
+          <div class="champ">
+            <label for="puissance">Puissance administrative</label>
+            <select id="puissance">
+              <option value="0">3 CV et moins</option>
+              <option value="1">4 CV</option>
+              <option value="2" selected>5 CV</option>
+              <option value="3">6 CV</option>
+              <option value="4">7 CV et plus</option>
+            </select>
+          </div>
+          <div class="champ">
+            <label for="electrique">Véhicule électrique<span class="aide">Majoration de 20 %</span></label>
+            <input id="electrique" type="checkbox" class="bascule" role="switch">
+          </div>
+          <div class="champ">
+            <label for="km">Nombre de kilomètres</label>
+            <input id="km" class="droite" type="text" inputmode="numeric" value="8000">
+          </div>
+          <div class="champ">
+            <label for="annee">Année</label>
+            <input id="annee" type="number" min="2022" max="2099" step="1" value="2026">
+          </div>
+          <div class="champ">
+            <label for="cptConducteur">Compte courant du conducteur</label>
+            <input id="cptConducteur" type="text" inputmode="numeric" value="455110">
+          </div>
+          <div class="champ">
+            <label for="cptCharge">Compte de charge</label>
+            <input id="cptCharge" type="text" inputmode="numeric" placeholder="625110" value="625110">
+          </div>
+          <div class="champ">
+            <label for="piece">Pièce<span class="aide">Vide : code automatique de 6 caractères</span></label>
+            <input id="piece" type="text">
+          </div>
+          <div class="champ total">
+            <span class="etiquette">Indemnité annuelle</span>
+            <span class="valeur" id="indemnite"></span>
+          </div>
+          <ul class="alertes" id="alertes"></ul>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">02 — Vérification</p>
+          <div class="champ"><span class="etiquette">Tranche du barème</span><span class="valeur droite" id="tranche"></span></div>
+          <div class="champ"><span class="etiquette">Formule</span><span class="valeur droite" id="formule"></span></div>
+          <div class="champ"><span class="etiquette">Total débit</span><span class="valeur droite" id="totDebit"></span></div>
+          <div class="champ"><span class="etiquette">Total crédit</span><span class="valeur droite" id="totCredit"></span></div>
+          <div class="champ"><span class="etiquette">Équilibre</span><span class="valeur droite"><span id="equilibre"></span></span></div>
+          <div class="champ"><span class="etiquette">Lignes générées</span><span class="valeur droite" id="nbLignes"></span></div>
+        </section>
+      </div>
+
+      <div class="colonne">
+        <section class="panel">
+          <div class="barre">
+            <p class="eyebrow">03 — Note de calcul</p>
+            <div class="actions">
+              <span class="etat" id="etatNote" role="status"></span>
+              <button class="btn ghost" id="copierNote" type="button">Copier la note</button>
+              <button class="btn ghost" id="pdf" type="button">Télécharger le justificatif PDF</button>
+            </div>
+          </div>
+          <p class="note" id="note"></p>
+        </section>
+
+        <section class="panel">
+          <div class="barre">
+            <p class="eyebrow">04 — Écriture</p>
+            <div class="actions">
+              <span class="etat" id="etat" role="status"></span>
+              <button class="btn" id="copier" type="button">Copier pour ACDCompta</button>
+            </div>
+          </div>
+          <div class="cadre-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>N°</th><th>Date</th><th>Pièce</th><th>Compte</th><th>Libellé</th>
+                  <th class="droite">Débit</th><th class="droite">Crédit</th>
+                </tr>
+              </thead>
+              <tbody id="lignes"></tbody>
+            </table>
+          </div>
+          <div class="vide" id="vide" hidden></div>
+        </section>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Colonnes copiées : date — pièce — compte — libellé — débit — crédit</span>
+    <span>Calcul effectué dans votre navigateur : vos saisies ne sont jamais envoyées.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script src="pdf.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, $ = M.$;
+  var ids = ["dossier", "conducteur", "vehicule", "puissance", "electrique", "km", "annee", "cptConducteur", "cptCharge", "piece"];
+  var note = "";
+  var dernier = null;   // dernier calcul valide, repris par le justificatif PDF
+
+  // Barème kilométrique des voitures (les deux-roues ne sont pas repris) publié par l'administration (service-public.gouv.fr, actualité A14686,
+  // 9 avril 2026) pour l'impôt 2026 sur les revenus 2025. Il n'a pas été revalorisé depuis la
+  // hausse de 2023 : les mêmes chiffres valent pour les kilomètres des années 2022 à 2025.
+  // Chaque tranche : [coefficient en millièmes d'euro par km, somme fixe en euros].
+  // Quand un nouveau barème paraît : ajouter ses chiffres et augmenter DERNIERE_ANNEE.
+  var PREMIERE_ANNEE = 2022, DERNIERE_ANNEE = 2025;
+  // Les puissances suivent l'ordre de la liste déroulante « Puissance administrative ».
+  var BAREME = {
+    nom: "voiture", seuils: [5000, 20000],
+    puissances: [
+      ["3 CV et moins", [[529, 0], [316, 1065], [370, 0]]],
+      ["4 CV",          [[606, 0], [340, 1330], [407, 0]]],
+      ["5 CV",          [[636, 0], [357, 1395], [427, 0]]],
+      ["6 CV",          [[665, 0], [374, 1457], [447, 0]]],
+      ["7 CV et plus",  [[697, 0], [394, 1515], [470, 0]]]
+    ]
+  };
+
+  function entier(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f"); }   // espace fine insécable, comme M.affiche
+  function coef(c) { return "0," + ("00" + c).slice(-3); }
+
+  function calcule() {
+    var v = {};
+    ids.forEach(function (id) { v[id] = $(id).value.trim(); });
+    v.cptCharge = v.cptCharge || "625110";
+    var bareme = BAREME, puissance = bareme.puissances[+v.puissance] || bareme.puissances[2];
+    var electrique = $("electrique").checked;
+    var alertes = [], ecritures = [], blocage = "";
+
+    var kmTexte = v.km.replace(/[\s  ]/g, "");
+    var km = /^\d+$/.test(kmTexte) ? parseInt(kmTexte, 10) : NaN;
+    var annee = /^\d{4}$/.test(v.annee) ? parseInt(v.annee, 10) : NaN;
+    $("km").classList.toggle("erreur", isNaN(km));
+    $("annee").classList.toggle("erreur", isNaN(annee) || annee < PREMIERE_ANNEE);
+
+    if (isNaN(km)) blocage = "Le nombre de kilomètres doit être un nombre entier.";
+    else if (km === 0) blocage = "Renseignez le nombre de kilomètres.";
+    else if (isNaN(annee)) blocage = "Renseignez l'année sur quatre chiffres.";
+    else if (annee < PREMIERE_ANNEE) blocage = "L'outil reprend le barème à partir de l'année " + PREMIERE_ANNEE + ".";
+
+    note = "";
+    dernier = null;
+    if (!blocage) {
+      if (annee > DERNIERE_ANNEE) {
+        alertes.push("Le barème de l'année " + annee + " n'est pas repris dans l'outil : le dernier barème connu (année " +
+                     DERNIERE_ANNEE + ") est appliqué. Vérifiez qu'il n'a pas été revalorisé.");
+      }
+      var rang = km <= bareme.seuils[0] ? 0 : (km <= bareme.seuils[1] ? 1 : 2);
+      var ligne = puissance[1][rang];
+      var tranche = rang === 0 ? "jusqu'à " + entier(bareme.seuils[0]) + " km"
+                  : rang === 1 ? "de " + entier(bareme.seuils[0] + 1) + " à " + entier(bareme.seuils[1]) + " km"
+                  : "au-delà de " + entier(bareme.seuils[1]) + " km";
+      var formule = ligne[1] ? "(" + entier(km) + " km x " + coef(ligne[0]) + ") + " + entier(ligne[1])
+                             : entier(km) + " km x " + coef(ligne[0]);
+      // Tout est compté en millièmes d'euro, puis arrondi au centime une seule fois.
+      var base = km * ligne[0] + ligne[1] * 1000;
+      var baseCentimes = Math.round(base / 10);
+      var montant = electrique ? Math.round(base * 12 / 100) : baseCentimes;
+
+      $("indemnite").textContent = M.affiche(montant) + " €";
+      $("tranche").textContent = tranche;
+      $("formule").textContent = formule + (electrique ? ", + 20 %" : "");
+
+      var designation = bareme.nom + ", " + puissance[0] +
+                        (electrique ? ", électrique" : "");
+      note = "Indemnités kilométriques " + annee + (v.vehicule ? " - véhicule " + v.vehicule : "") + " (" + designation + ") : " +
+             entier(km) + " km parcourus à titre professionnel. Barème kilométrique de l'année " + Math.min(annee, DERNIERE_ANNEE) +
+             ", tranche " + tranche + " : " + formule + " = " + M.affiche(baseCentimes) + " Euros" +
+             (electrique ? ", majorés de 20 % pour un véhicule électrique, soit " + M.affiche(montant) + " Euros" : "") + ".";
+
+      dernier = { dossier: v.dossier, conducteur: v.conducteur, vehicule: v.vehicule, puissance: puissance[0], rangPuissance: bareme.puissances.indexOf(puissance),
+                  electrique: electrique, km: km, annee: annee, anneeBareme: Math.min(annee, DERNIERE_ANNEE), rang: rang, tranche: tranche,
+                  formule: formule, base: baseCentimes, montant: montant, ecritures: ecritures };
+      if (!v.cptConducteur) blocage = "Renseignez le compte courant du conducteur.";
+      else {
+        note += " Montant porté au crédit du compte " + v.cptConducteur + " par le débit du compte " + v.cptCharge + ".";
+        var piece = v.piece || M.code6(["ik", v.vehicule, v.puissance, electrique, km, annee, v.cptConducteur, v.cptCharge].join("|"));
+        var libelle = "IK " + annee + (v.vehicule ? " - " + v.vehicule : "") + " - " + entier(km) + " km";
+        var date = "31/12/" + annee;
+        ecritures.push(
+          { date: date, piece: piece, compte: v.cptCharge, libelle: libelle, debit: montant, credit: null, debut: true },
+          { date: date, piece: piece, compte: v.cptConducteur, libelle: libelle, debit: null, credit: montant }
+        );
+      }
+    } else {
+      $("indemnite").textContent = "—";
+      $("tranche").textContent = "—";
+      $("formule").textContent = "—";
+    }
+
+    note = M.aLaLigne(note);   // une phrase par ligne, à l'écran comme dans la copie
+    M.afficheNote($("note"), note || "La note s'affichera une fois la configuration complète.");
+    $("copierNote").disabled = !note;
+    $("pdf").disabled = !dernier;
+    $("etatNote").textContent = "";
+    M.rendre(ecritures, blocage, alertes);
+  }
+
+  $("copierNote").addEventListener("click", function () {
+    var fait = function () { $("etatNote").textContent = "Note copiée"; };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(note).then(fait, function () { $("etatNote").textContent = "Copie impossible dans ce navigateur"; });
+    } else $("etatNote").textContent = "Copie impossible dans ce navigateur";
+  });
+  // Justificatif PDF d'une page : identification, calcul, barème appliqué, écriture.
+  function justificatif(d) {
+    var doc = window.MiniPdf.creer(), G = 48, D = doc.largeur - 48, y;
+    doc.joindre = true;   // contenu de l'outil joint au PDF, relu par « Importer » (pdf.js)
+    var titre = function (texte) {
+      y += 30;
+      doc.texte(G, y, texte.toUpperCase(), { taille: 8, gras: true, couleur: "bleu" });
+      y += 7;
+      doc.trait(G, y, D, y, document.documentElement.classList.contains("categorie-cabinet") ? "orange" : "bleu", 0.8);
+      y += 6;
+    };
+    var ligne = function (nom, valeur, o) {
+      y += 17;
+      doc.texte(G, y, nom, { couleur: "gris" });
+      doc.texte(D, y, valeur, { align: "droite", gras: o && o.gras, couleur: o && o.couleur });
+      doc.trait(G, y + 6, D, y + 6);
+    };
+
+    // En-tête commun des justificatifs (pdf.js) : icône « M » cliquable vers le site.
+    window.MiniPdf.entete(doc, "Justificatif de calcul", "Indemnités kilométriques " + d.annee);
+    y = doc.debutCorps || 86;
+
+    titre("Identification");
+    if (d.dossier) ligne("Dossier", d.dossier);
+    if (d.conducteur) ligne("Conducteur", d.conducteur);
+    if (d.vehicule) ligne("Véhicule", d.vehicule);
+    ligne("Puissance administrative", d.puissance);
+    ligne("Motorisation", d.electrique ? "Électrique" : "Thermique ou hybride");
+
+    titre("Calcul");
+    ligne("Kilomètres parcourus à titre professionnel en " + d.annee, entier(d.km) + " km");
+    ligne("Barème appliqué", "Barème kilométrique des voitures, année " + d.anneeBareme);
+    ligne("Tranche", d.tranche.charAt(0).toUpperCase() + d.tranche.slice(1));
+    ligne("Formule", d.formule);
+    ligne("Indemnité selon le barème", M.affiche(d.base) + " €");
+    if (d.electrique) ligne("Majoration de 20 % pour un véhicule électrique", M.affiche(d.montant - d.base) + " €");
+    y += 12;
+    doc.rectangle(G, y, D - G, 34, "fond");
+    doc.texte(G + 12, y + 21, "Indemnité kilométrique annuelle", { taille: 11, gras: true });
+    doc.texte(D - 12, y + 22, M.affiche(d.montant) + " €", { taille: 15, gras: true, couleur: "bleu", align: "droite" });
+    y += 34;
+
+    // Le barème complet, avec la case appliquée en gras et en bleu.
+    titre("Barème kilométrique des voitures (d = distance parcourue en km)");
+    var colonnes = [G + 210, G + 355, D], seuils = BAREME.seuils;
+    y += 15;
+    doc.texte(G, y, "Puissance", { taille: 8, gras: true, couleur: "gris" });
+    ["Jusqu'à " + entier(seuils[0]) + " km", "De " + entier(seuils[0] + 1) + " à " + entier(seuils[1]) + " km", "Au-delà de " + entier(seuils[1]) + " km"]
+      .forEach(function (t, k) { doc.texte(colonnes[k], y, t, { taille: 8, gras: true, couleur: "gris", align: "droite" }); });
+    doc.trait(G, y + 5, D, y + 5);
+    BAREME.puissances.forEach(function (p, i) {
+      y += 15;
+      var laLigne = i === d.rangPuissance;
+      doc.texte(G, y, p[0], { taille: 9, gras: laLigne });
+      p[1].forEach(function (c, k) {
+        var applique = laLigne && k === d.rang;
+        doc.texte(colonnes[k], y, c[1] ? "(d x " + coef(c[0]) + ") + " + entier(c[1]) : "d x " + coef(c[0]),
+                  { taille: 9, gras: applique, couleur: applique ? "bleu" : "encre", align: "droite" });
+      });
+      doc.trait(G, y + 5, D, y + 5);
+    });
+    y += 8;
+    y = doc.paragraphe(G, y + 10, D - G, "Source : barème kilométrique publié par l'administration (service-public.gouv.fr). " +
+                       "Le montant est majoré de 20 % pour les véhicules électriques.", { taille: 8, couleur: "gris" }) - 10;
+
+    if (d.ecritures.length) {
+      titre("Écriture comptable");
+      y += 15;
+      var x = { date: G, piece: G + 62, compte: G + 112, libelle: G + 168, debit: D - 70, credit: D };
+      doc.texte(x.date, y, "Date", { taille: 8, gras: true, couleur: "gris" });
+      doc.texte(x.piece, y, "Pièce", { taille: 8, gras: true, couleur: "gris" });
+      doc.texte(x.compte, y, "Compte", { taille: 8, gras: true, couleur: "gris" });
+      doc.texte(x.libelle, y, "Libellé", { taille: 8, gras: true, couleur: "gris" });
+      doc.texte(x.debit, y, "Débit", { taille: 8, gras: true, couleur: "gris", align: "droite" });
+      doc.texte(x.credit, y, "Crédit", { taille: 8, gras: true, couleur: "gris", align: "droite" });
+      doc.trait(G, y + 5, D, y + 5);
+      d.ecritures.forEach(function (e) {
+        y += 15;
+        var libelle = e.libelle;
+        while (libelle.length > 4 && doc.mesure(libelle, 9) > x.debit - 62 - x.libelle) libelle = libelle.slice(0, -2) + "…";
+        doc.texte(x.date, y, e.date, { taille: 9 });
+        doc.texte(x.piece, y, e.piece, { taille: 9 });
+        doc.texte(x.compte, y, e.compte, { taille: 9 });
+        doc.texte(x.libelle, y, libelle, { taille: 9 });
+        if (e.debit !== null) doc.texte(x.debit, y, M.affiche(e.debit), { taille: 9, align: "droite" });
+        if (e.credit !== null) doc.texte(x.credit, y, M.affiche(e.credit), { taille: 9, align: "droite" });
+        doc.trait(G, y + 5, D, y + 5);
+      });
+    }
+
+    // Pied commun des justificatifs (pdf.js) : date et heure de production en bas à gauche.
+    window.MiniPdf.pied(doc, new Date());
+    return doc;
+  }
+
+  window.justificatifPdf = function () { return dernier ? justificatif(dernier) : null; };   // pour les contrôles
+  $("pdf").insertAdjacentHTML("afterbegin", M.icone("telecharger", 16));
+  $("pdf").addEventListener("click", function () {
+    if (!dernier) return;
+    var nom = window.MiniPdf.nomFichier(["IK", dernier.annee, dernier.vehicule || dernier.conducteur].filter(Boolean).join(" "));
+    justificatif(dernier).telecharger(nom + ".pdf");
+    $("etatNote").textContent = "Justificatif téléchargé";
+  });
+  window.justificatifIK = function () { return dernier ? justificatif(dernier) : null; };   // pour les contrôles
+  M.brancher(ids, calcule);
+})();
+</script>
+</body>
+</html>

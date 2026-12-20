@@ -1,0 +1,526 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Espace client — Le Fil d’Ariane</title>
+<meta name="description" content="Espace client du Fil d’Ariane : connexion sécurisée par code à usage unique et accès aux outils ouverts pour votre entreprise.">
+<meta name="robots" content="noindex">
+<!-- Application « Espace client » (portail ARIANE EXPERTS) : « a » orange d'ARIANE EXPERTS sur anthracite. -->
+<link rel="apple-touch-icon" href="icones/client-180.png">
+<link rel="icon" href="icones/client-192.png" media="(prefers-color-scheme: light)">
+<link rel="icon" href="icones/client-sombre-192.png" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="client.webmanifest">
+<meta name="theme-color" content="#1f3a5f">
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+@font-face { font-family: 'Inter Tight'; font-weight: 400; font-display: swap; src: url(polices/inter-tight-latin.woff2) format('woff2'); }
+@font-face { font-family: 'Inter Tight'; font-weight: 500; font-display: swap; src: url(polices/inter-tight-latin.woff2) format('woff2'); }
+@font-face { font-family: 'Inter Tight'; font-weight: 700; font-display: swap; src: url(polices/inter-tight-latin.woff2) format('woff2'); }
+/* Espace client : sobre et neutre. Une seule couleur d'accent, un gris de texte, des filets fins. */
+:root {
+  --fond: #f6f7f9; --carte: #ffffff; --encre: #1b2430; --texte: #3d4754; --discret: #6b7480; --filet: #dfe3e8;
+  --accent: #1f3a5f; --accent-clair: #e8eef5; --erreur: #a3261b; --ok: #2f6b3a;
+  --sans: 'Inter Tight', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { min-height: 100vh; display: flex; flex-direction: column; background: var(--fond); color: var(--texte); font: 15px/1.55 var(--sans); -webkit-font-smoothing: antialiased; }
+a { color: var(--accent); }
+header.portail { background: var(--carte); border-bottom: 1px solid var(--filet); }
+.barre { max-width: 1040px; margin: 0 auto; padding: 0 28px; height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.marque { display: flex; align-items: baseline; gap: 12px; color: var(--encre); text-decoration: none; }
+.marque strong { font-size: 16px; font-weight: 700; letter-spacing: -.01em; }
+.marque span { font-size: 13px; color: var(--discret); padding-left: 12px; border-left: 1px solid var(--filet); }
+/* Compte Tarifold : le logo du client remplace « Espace client » à côté du Fil d’Ariane (depuis 1.123.0). */
+.marques { display: flex; align-items: center; gap: 12px; }
+.logo-client { height: 30px; width: auto; padding-left: 12px; border-left: 1px solid var(--filet); box-sizing: content-box; }
+header.co-marque .marque span { display: none; }
+h2 .logo-section { display: block; height: 36px; width: auto; }
+/* Logo ERA@C3 : l'image a des marges blanches (76 px sur 1130 × 335) ; on les compense pour que le dessin
+   s'aligne à gauche sur les cartes et repose sur la même ligne que le logo Tarifold. */
+h2 .logo-section.logo-era { height: 41px; margin: 1px 0 -6px -9px; }
+/* Signature du cabinet en pied de page (depuis 1.126.0) : logo officiel, ni recoloré ni déformé. */
+.signature { display: inline-block; white-space: nowrap; color: var(--discret); font-size: 13px; line-height: 1; }
+.signature img { width: auto; }
+/* Ligne de base de « ariane EXPERTS » : 233 px sur 400 dans le logo (aussi posé par outils-client.js). */
+.signature img[src*="ariane-experts-logo"] { vertical-align: -0.19px; }
+#signaturePied { display: inline-flex; gap: 24px; align-items: center; }
+/* Compte Tarifold connecté : couleurs du logo (vert #009837), comme l'outil Relevé du factor (depuis 1.124.1). */
+body.marque-tarifold { --fond: #F2F7F3; --filet: #D5E6D9; --accent: #009837; --accent-clair: #E3F0E6; }
+body.marque-tarifold a:not(.marque):not(.outil), body.marque-tarifold .lien { color: #007A2C; }
+body.marque-tarifold header.portail { border-bottom: 3px solid #009837; }
+body.marque-tarifold .badge, body.marque-tarifold .apercu { color: #007A2C; }
+body.marque-tarifold .bouton:hover { background: #007A2C; }
+/* Compte ERA@C3 connecté : rouge du logo (#9B0D2C), depuis 1.139.0. */
+body.marque-era { --fond: #F8F4F5; --filet: #E8D9DC; --accent: #9B0D2C; --accent-clair: #F5E4E8; }
+body.marque-era a:not(.marque):not(.outil), body.marque-era .lien { color: #8A0B27; }
+body.marque-era header.portail { border-bottom: 3px solid #9B0D2C; }
+body.marque-era .badge, body.marque-era .apercu { color: #8A0B27; }
+body.marque-era .bouton:hover { background: #7E0A23; }
+.compte { display: flex; align-items: center; gap: 16px; font-size: 13px; color: var(--discret); }
+.compte[hidden] { display: none; }
+.compte button.installer-haut { display: inline-flex; text-decoration: none; align-items: center; gap: 6px; padding: 5px 12px; border: 1px solid var(--filet); border-radius: 9999px; color: var(--encre, #1f2328); font-weight: 600; }
+.compte button.installer-haut:hover { background: rgba(0, 0, 0, .04); }
+.compte button.installer-haut[hidden] { display: none; }
+main { flex: 1; display: flex; flex-direction: column; width: 100%; max-width: 1040px; margin: 0 auto; padding: 48px 28px 64px; }
+h1 { margin: 0 0 6px; color: var(--encre); font-size: 26px; font-weight: 700; letter-spacing: -.02em; line-height: 1.2; }
+h2 { margin: 0 0 16px; color: var(--encre); font-size: 13px; font-weight: 500; letter-spacing: .06em; text-transform: uppercase; }
+.sous-titre { margin: 0 0 40px; color: var(--discret); }
+.carte { background: var(--carte); border: 1px solid var(--filet); border-radius: 10px; padding: 32px; }
+/* Code à six chiffres : une case par chiffre */
+.cases { display: flex; gap: 8px; justify-content: space-between; }
+.cases input { width: 100%; max-width: 54px; height: 56px; padding: 0; border: 1px solid #c9cfd6; border-radius: 8px; background: #fff; color: var(--encre);
+  font: 500 22px/1 var(--sans); text-align: center; font-variant-numeric: tabular-nums; caret-color: var(--accent); }
+.cases input:focus { border-color: var(--accent); outline: 2px solid var(--accent); outline-offset: 0; }
+
+.connexion p.aide { margin: 0 0 24px; color: var(--discret); font-size: 14px; }
+label { display: block; margin: 0 0 6px; color: var(--encre); font-size: 13px; font-weight: 500; }
+input[type="email"], input[type="text"] { width: 100%; height: 44px; padding: 0 14px; border: 1px solid #c9cfd6; border-radius: 8px; background: #fff; color: var(--encre); font: inherit; }
+input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input.code { letter-spacing: .3em; font-variant-numeric: tabular-nums; }
+.bouton { display: inline-flex; align-items: center; justify-content: center; height: 44px; padding: 0 22px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font: inherit; font-weight: 500; cursor: pointer; }
+.bouton:hover { background: #172d4a; }
+.bouton:disabled { opacity: .6; cursor: default; }
+.bouton.plein { width: 100%; margin-top: 16px; }
+.lien { padding: 0; border: 0; background: none; color: var(--accent); font: inherit; font-size: 13px; cursor: pointer; text-decoration: underline; text-underline-offset: 2px; }
+.etat { min-height: 22px; margin: 14px 0 0; font-size: 14px; }
+.etat.erreur { color: var(--erreur); }
+.etat.ok { color: var(--ok); }
+.etape[hidden], [hidden] { display: none !important; }
+.badge { display: inline-block; padding: 2px 10px; border-radius: 999px; background: var(--accent-clair); color: var(--accent); font-size: 12px; font-weight: 500; }
+/* Espaces côte à côte (Tarifold, ERA@C3, outils communs…), puis à la ligne quand la place manque ;
+   les cartes gardent toutes la même largeur. */
+#sections { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 40px 32px; margin-top: 40px; }
+section.espace { flex: 0 1 auto; min-width: 0; }
+.grille { display: flex; flex-wrap: wrap; gap: 16px; }
+.grille > .outil { flex: 0 1 300px; width: 300px; }
+a.outil { display: block; padding: 22px 24px; background: var(--carte); border: 1px solid var(--filet); border-radius: 10px; color: inherit; text-decoration: none; transition: border-color .15s; }
+a.outil:hover { border-color: var(--accent); }
+a.outil strong { display: block; margin-bottom: 4px; color: var(--encre); font-size: 16px; font-weight: 500; }
+/* Outil en bêta (beta: true dans outils-client.js, depuis 1.131.0). */
+.pastille-beta { display: inline-flex; align-items: center; height: 16px; margin-left: 8px; padding: 0 6px; border-radius: 4px; vertical-align: 2px;
+  font-size: 10px; font-weight: 700; letter-spacing: .08em; }
+/* Ambre avec contour, comme sur le site : distincte de la pastille PRO (1.136.9). */
+.pastille-beta, a.outil span.pastille-beta { background: #FBF1E4; color: #7A4300; box-shadow: inset 0 0 0 1px #E6C08F; font-size: 10px; }
+a.outil span { color: var(--discret); font-size: 14px; }
+/* Rappel du fonctionnement local et installation */
+.local { display: grid; grid-template-columns: auto 1fr auto; gap: 14px 16px; align-items: start; margin: -16px 0 8px; padding: 18px 20px; background: var(--carte); border: 1px solid var(--filet); border-radius: 10px; }
+.local-icone { color: var(--accent); margin-top: -1px; }
+.local-texte strong { display: block; margin-bottom: 2px; color: var(--encre); font-size: 14px; font-weight: 500; }
+.local-texte span { display: block; color: var(--discret); font-size: 13px; line-height: 1.5; }
+.local-action { align-self: center; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; }
+.local-info { max-width: 260px; color: var(--discret); font-size: 12px; text-align: right; }
+.bouton.second { background: #fff; color: var(--accent); border: 1px solid #c9cfd6; white-space: nowrap; }
+.bouton.second:hover { background: var(--accent-clair); border-color: var(--accent); }
+body.marque-tarifold .bouton.second:hover { background: var(--accent-clair); color: #007A2C; }
+@media (max-width: 700px) {
+  .local { grid-template-columns: auto 1fr; }
+  .local-action { grid-column: 1 / -1; align-items: stretch; }
+  .local-info { max-width: none; text-align: left; }
+}
+a.outil .carte-signature { display: block; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--filet); font-size: 12px; }
+a.outil .carte-signature img { max-height: 32px; }
+.vide { padding: 28px 32px; background: var(--carte); border: 1px dashed #c9cfd6; border-radius: 10px; color: var(--discret); }
+.vide strong { display: block; margin-bottom: 4px; color: var(--encre); font-weight: 500; }
+.apercu { margin: 0 0 24px; padding: 10px 14px; border-left: 3px solid var(--accent); background: var(--accent-clair); color: var(--accent); font-size: 13px; }
+footer.portail { border-top: 1px solid var(--filet); background: var(--carte); }
+.version-portail { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; text-decoration: none; }
+.version-portail-entete { display: inline-block; margin: 0; padding: 1px 7px; border-radius: 9999px; border: 1px solid currentColor; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 11px; font-weight: 400; opacity: .7; white-space: nowrap; }
+footer .barre { height: auto; padding-top: 18px; padding-bottom: 18px; font-size: 12px; color: var(--discret); flex-wrap: wrap; }
+footer a { color: var(--discret); }
+/* Connexion en deux volets : formulaire à gauche, tempête à droite (depuis 1.122.0).
+   La page entière sert à la connexion : en-tête et pied de page du portail sont masqués. */
+body.mode-connexion header.portail, body.mode-connexion footer.portail { display: none; }
+body.mode-connexion { background: var(--carte); }
+body.mode-connexion main { max-width: none; padding: 0; }
+.connexion { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); min-height: 100vh; width: 100%; }
+.volet-form { display: flex; flex-direction: column; padding: 32px 48px; }
+.volet-form .marque { align-self: flex-start; }
+.formulaire { width: 100%; max-width: 400px; margin: auto; padding: 40px 0; }
+.formulaire h1 { font-size: 28px; margin-bottom: 8px; }
+.pied-connexion { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; font-size: 12px; color: var(--discret); }
+.pied-connexion a { color: var(--discret); }
+.volet-image { position: relative; margin: 16px; border-radius: 18px; overflow: hidden; display: flex; align-items: flex-end;
+  background: #1b2a3f url("images/fond-tempete-cabinet.webp") 70% center / cover no-repeat; }
+.volet-image::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(31,58,95,.35) 0%, rgba(20,36,60,.55) 55%, rgba(15,27,45,.88) 100%); mix-blend-mode: multiply; }
+.volet-image::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 55%, rgba(15,27,45,.55) 100%); }
+.legende { position: relative; z-index: 1; padding: 40px 44px; color: #fff; max-width: 520px; }
+.legende strong { display: block; font-size: 24px; font-weight: 700; letter-spacing: -.02em; line-height: 1.25; margin-bottom: 10px; }
+.legende span { display: block; font-size: 14px; color: rgba(255,255,255,.78); }
+@media (max-width: 900px) {
+  .connexion { grid-template-columns: 1fr; }
+  .volet-image { display: none; }
+  .volet-form { padding: 24px 22px; }
+  body .volet-form .marque span { display: inline; }
+}
+@media (max-width: 600px) {
+  .barre, main { padding-left: 18px; padding-right: 18px; }
+  .marque span { display: none; }
+  .compte #email { display: none; }
+  .installer-haut span { display: none; }
+  main { padding-top: 32px; }
+  .carte { padding: 24px 20px; }
+}
+</style>
+</head>
+<body>
+<header class="portail" id="entete">
+  <div class="barre">
+    <div class="marques">
+      <a class="marque" href="client.html"><strong>Le Fil d’Ariane</strong><span>Espace client</span></a>
+      <img class="logo-client" id="logoClient" src="images/tarifold-logo.png" alt="Tarifold" width="120" height="30" hidden>
+    </div>
+    <div class="compte" id="compte" hidden>
+      <!-- Installation de l'application « Espace client », proposée dans la barre du haut (depuis 1.139.15). -->
+      <button type="button" class="lien installer-haut" id="installer" hidden title="Installer l'application Espace client sur ce poste"><svg width="15" height="15" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,144v64a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V144a8,8,0,0,1,16,0v56H208V144a8,8,0,0,1,16,0Zm-101.66,5.66a8,8,0,0,0,11.32,0l40-40a8,8,0,0,0-11.32-11.32L136,124.69V32a8,8,0,0,0-16,0v92.69L93.66,98.34a8,8,0,0,0-11.32,11.32Z"/></svg><span>Installer l'application</span></button>
+      <span id="email"></span>
+      <a href="client-admin.html" id="lienAdmin" hidden>Administration</a>
+      <button type="button" class="lien" id="deconnexion">Se déconnecter</button>
+    </div>
+  </div>
+</header>
+
+<main id="contenu">
+  <p class="etat" id="chargement" role="status">Chargement de votre espace…</p>
+
+  <!-- Connexion : adresse mail, puis code à usage unique reçu par mail -->
+  <div class="connexion" id="connexion" hidden>
+   <div class="volet-form">
+    <a class="marque" href="client.html"><strong>Le Fil d’Ariane</strong><span>Espace client</span></a>
+    <div class="formulaire">
+    <form class="etape" id="etapeEmail" novalidate>
+      <h1>Connexion à votre espace</h1>
+      <p class="aide">Saisissez l'adresse mail communiquée au cabinet. Vous recevrez un code à usage unique : aucun mot de passe n'est nécessaire.</p>
+      <label for="adresse">Adresse mail</label>
+      <input type="email" id="adresse" autocomplete="email" required>
+      <button type="submit" class="bouton plein" id="envoyer">Recevoir un code</button>
+    </form>
+    <form class="etape" id="etapeCode" hidden novalidate>
+      <h1>Saisissez votre code</h1>
+      <p class="aide">Un code vient d'être envoyé à <strong id="adresseEnvoi"></strong>. Il est valable une heure. Vous pouvez aussi cliquer sur le lien du message.</p>
+      <label for="code1" id="libelleCode">Code reçu par mail</label>
+      <div class="cases" id="cases" role="group" aria-labelledby="libelleCode">
+        <input id="code1" inputmode="numeric" autocomplete="one-time-code" maxlength="6" aria-label="Chiffre 1">
+        <input inputmode="numeric" maxlength="1" aria-label="Chiffre 2">
+        <input inputmode="numeric" maxlength="1" aria-label="Chiffre 3">
+        <input inputmode="numeric" maxlength="1" aria-label="Chiffre 4">
+        <input inputmode="numeric" maxlength="1" aria-label="Chiffre 5">
+        <input inputmode="numeric" maxlength="1" aria-label="Chiffre 6">
+      </div>
+      <button type="submit" class="bouton plein" id="valider">Se connecter</button>
+      <p style="margin:16px 0 0"><button type="button" class="lien" id="autreAdresse">Utiliser une autre adresse</button></p>
+    </form>
+    <div class="etape" id="etapeLien" hidden>
+      <h1>Terminer la connexion</h1>
+      <p class="aide">Vous avez ouvert le lien reçu par mail. Confirmez pour vous connecter sur ce poste.</p>
+      <button type="button" class="bouton plein" id="terminer">Terminer la connexion</button>
+    </div>
+    <p class="etat" id="etatConnexion" role="status" aria-live="polite"></p>
+    </div>
+    <div class="pied-connexion">
+      <span class="signature">Un service <img src="images/ariane-experts-logo.svg" alt="ARIANE EXPERTS" width="121" height="18" style="display:inline-block;margin-left:6px;vertical-align:-0.19px"></span>
+      <span><a href="mentions-legales.html">Mentions légales</a> · <a href="securite.html">Sécurité</a></span>
+    </div>
+   </div>
+   <aside class="volet-image" aria-hidden="true">
+     <div class="legende">
+       <strong>Vos outils, accessibles en toute sécurité.</strong>
+       <span>Connexion par code à usage unique, sans mot de passe. Vos fichiers sont lus et calculés sur votre poste : ils ne sont jamais envoyés.</span>
+     </div>
+   </aside>
+  </div>
+
+  <!-- Espace du compte connecté -->
+  <div id="espace" hidden>
+    <p class="apercu" id="apercu" hidden>Aperçu administrateur : vous voyez tous les espaces du portail.</p>
+    <h1 id="titreEspace">Votre espace</h1>
+    <p class="sous-titre" id="sousTitre"></p>
+    <!-- Rappel du fonctionnement local et installation de l'application (depuis 1.128.0) -->
+    <div class="local" id="local">
+      <svg class="local-icone" width="22" height="22" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M208,80H176V56a48,48,0,0,0-96,0V80H48A16,16,0,0,0,32,96V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V96A16,16,0,0,0,208,80ZM96,56a32,32,0,0,1,64,0V80H96ZM208,208H48V96H208V208Z"/></svg>
+      <div class="local-texte">
+        <strong>Vos fichiers restent sur votre poste</strong>
+        <span>Les documents que vous déposez dans un outil sont lus et calculés dans votre navigateur. Ils ne sont envoyés ni au cabinet ni à un serveur. Seuls votre adresse mail et vos dates de connexion sont enregistrées, pour l'accès à votre espace.</span>
+      </div>
+      <div class="local-action" id="zoneInstaller">
+        <span class="local-info" id="installerInfo" role="status" hidden></span>
+      </div>
+    </div>
+    <div id="sections"></div>
+  </div>
+
+  <div class="carte" id="bloque" hidden>
+    <h1>Accès suspendu</h1>
+    <p>L'accès de ce compte est suspendu. Contactez le cabinet pour le rétablir.</p>
+  </div>
+</main>
+
+<footer class="portail">
+  <div class="barre">
+    <span id="signaturePied"><span class="signature">Un service <img src="images/ariane-experts-logo.svg" alt="ARIANE EXPERTS" width="121" height="18" style="display:inline-block;margin-left:6px;vertical-align:-0.19px"></span></span>
+    <span><a href="mentions-legales.html">Mentions légales</a> · <a href="securite.html">Sécurité</a><a class="version-portail" id="versionPortail" href="versions.html" hidden></a></span>
+  </div>
+</footer>
+<script>
+// Numéro de version du site, comme en bas du menu du Fil d’Ariane (cette page ne charge pas commun.js).
+fetch("version.json", { cache: "no-store" }).then(function (r) { return r.json(); }).then(function (v) {
+  var a = document.getElementById("versionPortail");
+  if (!v || !v.version) return;
+  a.textContent = " · v" + v.version; a.title = "Version " + v.version + " : nouveautés"; a.hidden = false;
+  // Aussi à droite de la barre du haut, après les liens du compte.
+  var compte = document.getElementById("compte");
+  if (compte) {
+    var e = document.createElement("span");
+    e.className = "version-portail-entete"; e.textContent = "v" + v.version; e.title = "Version " + v.version;
+    compte.appendChild(e);
+  }
+}).catch(function () {});
+</script>
+
+<script src="compte.js"></script>
+<script src="outils-client.js"></script>
+<script>
+(function () {
+  "use strict";
+  var C = window.MiniCompte;
+  function $(id) { return document.getElementById(id); }
+
+  // ---------- Outils du portail ----------
+  // Liste dans outils-client.js, partagée avec l'administration du portail (client-admin.html).
+  var OUTILS = window.MiniPortail.OUTILS;
+
+  // Espaces affichés, dans l'ordre : l'espace commun, puis l'espace propre au type d'accès.
+  var ESPACES = [
+    { cle: "client", titre: "Vos outils", pour: ["client", "tarifold", "era", "externe", "cabinet", ""] },
+    { cle: "tarifold", titre: "Espace Tarifold", pour: ["tarifold"] },
+    { cle: "era", titre: "Espace ERA@C3", pour: ["era"] }
+  ];
+  var MARQUES = window.MiniPortail.MARQUES;
+  var LIBELLES = { cabinet: "Cabinet", externe: "Externe", client: "Client", tarifold: "Tarifold", era: "ERA@C3" };
+
+  function vue(nom) {
+    ["chargement", "connexion", "espace", "bloque"].forEach(function (id) { $(id).hidden = id !== nom; });
+    document.body.classList.toggle("mode-connexion", nom === "connexion");
+    if (nom !== "espace") Object.keys(MARQUES).forEach(function (m) { document.body.classList.remove("marque-" + m); });
+  }
+  function etat(texte, genre) {
+    var p = $("etatConnexion");
+    p.textContent = texte || "";
+    p.className = "etat" + (genre ? " " + genre : "");
+  }
+
+  // Réglages des outils (client et fournisseur), relus une fois depuis l'administration du portail.
+  var reglages = null;
+  function afficheEspace(s) {
+    if (!reglages) { reglages = window.MiniPortail.charge(C); }
+    reglages.then(function () { rendEspace(s); });
+  }
+  function rendEspace(s) {
+    $("compte").hidden = false;
+    $("email").textContent = s.email;
+    if (s.bloque) { vue("bloque"); return; }
+    var admin = !!s.admin, tout = window.MiniPortail.voitTout(s.categorie || "", admin);
+    // Outils ouverts au compte (1.138.0) : tous pour un administrateur, sinon ses
+    // affectations, chacune avec son type d'accès et son cabinet. L'espace du compte suit ses
+    // affectations : celui d'un client qui a son espace (Tarifold, ERA@C3) dès qu'un outil lui est
+    // affecté avec ce type d'accès.
+    var ouverts = window.MiniPortail.outilsDu(s);
+    var aType = function (t) { return ouverts.some(function (o) { return o.acces.indexOf(t) !== -1; }); };
+    var marque = tout ? "" : Object.keys(MARQUES).filter(function (m) { return aType(m) || s.categorie === m; })[0] || "";
+    var cat = tout ? s.categorie || "" : marque || (ouverts.length ? "client" : s.categorie || "");
+    $("apercu").textContent = admin ? "Aperçu administrateur : vous voyez tous les espaces du portail." : "Accès cabinet : vous voyez tous les espaces du portail, pour suivre les dossiers.";
+    $("apercu").hidden = !tout;
+    $("lienAdmin").hidden = !admin;
+    $("titreEspace").textContent = marque ? "Espace " + MARQUES[marque].nom : "Votre espace";
+    // Co-marquage : un compte d'un client qui a son espace voit son logo dans l'en-tête, et ses couleurs.
+    if (marque) { $("logoClient").src = MARQUES[marque].logo; $("logoClient").alt = MARQUES[marque].nom; $("logoClient").width = MARQUES[marque].largeur; }
+    $("logoClient").hidden = !marque;
+    $("entete").classList.toggle("co-marque", !!marque);
+    Object.keys(MARQUES).forEach(function (m) { document.body.classList.toggle("marque-" + m, m === marque); });
+    $("sousTitre").innerHTML = "";
+    $("sousTitre").appendChild(document.createTextNode("Connecté avec " + s.email + " "));
+    if (LIBELLES[cat]) {
+      var b = document.createElement("span");
+      b.className = "badge"; b.textContent = "Accès " + LIBELLES[cat];
+      $("sousTitre").appendChild(b);
+    }
+    var zone = $("sections"), vus = {};
+    zone.textContent = "";
+    ESPACES.forEach(function (esp) {
+      if (!tout && esp.pour.indexOf(cat) === -1 && !(MARQUES[esp.cle] && aType(esp.cle))) return;
+      // Pas de double titre : pour un compte d'un client qui a son espace, l'espace commun s'appelle « Outils communs ».
+      var titre = esp.cle === "client" && (marque || tout) ? "Outils communs" : esp.titre;
+      var outils = ouverts.filter(function (o) {
+        return esp.cle === "client" ? o.acces.indexOf("tous") !== -1 || o.acces.indexOf("client") !== -1 : o.acces.indexOf(esp.cle) !== -1;
+      });
+      var sec = document.createElement("section"), h = document.createElement("h2");
+      sec.className = "espace";
+      if (MARQUES[esp.cle]) {
+        // Section d'un client qui a son espace : son logo sert de titre.
+        var img = document.createElement("img");
+        img.className = "logo-section logo-" + esp.cle; img.src = MARQUES[esp.cle].logo; img.alt = titre;
+        h.appendChild(img);
+      } else h.textContent = titre;
+      sec.appendChild(h);
+      if (outils.length) {
+        var g = document.createElement("div");
+        g.className = "grille";
+        outils.forEach(function (o) {
+          var a = document.createElement("a"), n = document.createElement("strong"), d = document.createElement("span");
+          a.className = "outil"; a.href = o.fichier;
+          n.textContent = o.nom; d.textContent = o.description || "";
+          if (o.beta) { var bt = document.createElement("span"); bt.className = "pastille-beta"; bt.textContent = "BÊTA"; bt.title = "Outil en bêta : en cours de mise au point"; n.appendChild(bt); }
+          a.appendChild(n); a.appendChild(d);
+          // Fournisseur de l'outil, sous la description : gardé seulement si les outils du compte
+          // viennent de plusieurs fournisseurs (sinon le pied de page suffit, voir plus bas).
+          var sig = window.MiniPortail.signature(o.fournisseur);
+          sig.classList.add("carte-signature");
+          a.appendChild(sig);
+          vus[o.fournisseur] = true;
+          g.appendChild(a);
+        });
+        sec.appendChild(g);
+      } else {
+        var v = document.createElement("div"), t = document.createElement("strong");
+        v.className = "vide";
+        t.textContent = "Aucun outil pour le moment";
+        v.appendChild(t);
+        v.appendChild(document.createTextNode("Les outils mis à votre disposition par le cabinet apparaîtront ici. Vous serez prévenu dès leur ouverture."));
+        sec.appendChild(v);
+      }
+      zone.appendChild(sec);
+    });
+    // Pied de page : le fournisseur des outils du compte, ou les fournisseurs s'il y en a plusieurs ;
+    // ARIANE EXPERTS tant qu'aucun outil n'est ouvert.
+    var pied = $("signaturePied"), noms = Object.keys(vus);
+    if (noms.length < 2) Array.prototype.forEach.call(zone.querySelectorAll(".carte-signature"), function (x) { x.remove(); });
+    pied.textContent = "";
+    (noms.length ? noms : ["ariane"]).forEach(function (f) { pied.appendChild(window.MiniPortail.signature(f)); });
+    vue("espace");
+  }
+
+  function demarre() {
+    // Lien du mail (client.html?token_hash=…) : la connexion se termine au clic, pour qu'un antivirus
+    // de messagerie qui ouvre le lien avant l'utilisateur ne le consomme pas.
+    var lien = C.jetonDuLien();
+    if (lien) {
+      $("compte").hidden = true; vue("connexion");
+      $("etapeEmail").hidden = true; $("etapeLien").hidden = false;
+      $("terminer").addEventListener("click", function () {
+        $("terminer").disabled = true; etat("Connexion…");
+        C.valideLien(lien).then(function (s) { etat(""); $("etapeLien").hidden = true; $("etapeEmail").hidden = false; afficheEspace(s); }, function (err) {
+          $("terminer").disabled = false;
+          $("etapeLien").hidden = true; $("etapeEmail").hidden = false;
+          etat(err.message, "erreur");
+        });
+      });
+      return;
+    }
+    if (!C.session()) { $("compte").hidden = true; vue("connexion"); $("adresse").focus(); return; }
+    // Relit le compte (type d'accès, blocage) auprès du serveur à chaque ouverture.
+    C.profil().then(afficheEspace, function () {
+      $("compte").hidden = true;
+      vue("connexion");
+      etat("Votre session a expiré. Connectez-vous de nouveau.", "erreur");
+    });
+  }
+
+  // ---------- Code en six cases ----------
+  var cases = Array.prototype.slice.call(document.querySelectorAll("#cases input"));
+  function codeSaisi() { return cases.map(function (c) { return c.value; }).join(""); }
+  function videCases() { cases.forEach(function (c) { c.value = ""; }); }
+  function remplit(depuis, chiffres) {
+    chiffres = chiffres.replace(/\D/g, "");
+    for (var i = depuis; i < cases.length && chiffres; i++) { cases[i].value = chiffres[0]; chiffres = chiffres.slice(1); }
+    var suivante = cases.filter(function (c) { return !c.value; })[0];
+    (suivante || cases[cases.length - 1]).focus();
+    if (codeSaisi().length === cases.length) $("etapeCode").requestSubmit();
+  }
+  cases.forEach(function (c, i) {
+    c.addEventListener("input", function () {
+      var v = c.value.replace(/\D/g, "");
+      c.value = "";
+      if (v) remplit(i, v);          // saisie, collage ou remplissage automatique du code
+    });
+    c.addEventListener("keydown", function (e) {
+      if (e.key === "Backspace" && !c.value && i > 0) { cases[i - 1].value = ""; cases[i - 1].focus(); e.preventDefault(); }
+      else if (e.key === "ArrowLeft" && i > 0) { cases[i - 1].focus(); e.preventDefault(); }
+      else if (e.key === "ArrowRight" && i < cases.length - 1) { cases[i + 1].focus(); e.preventDefault(); }
+    });
+    c.addEventListener("paste", function (e) {
+      var t = (e.clipboardData || window.clipboardData).getData("text");
+      e.preventDefault(); remplit(i, t);
+    });
+    c.addEventListener("focus", function () { c.select(); });
+  });
+
+  var adresseSaisie = "";
+  $("etapeEmail").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var a = $("adresse").value.trim();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(a)) { etat("Saisissez une adresse mail valide.", "erreur"); return; }
+    $("envoyer").disabled = true;
+    etat("Envoi du code…");
+    C.demandeLien(a, "client.html", "client.html").then(function () {
+      adresseSaisie = a;
+      $("adresseEnvoi").textContent = a;
+      $("etapeEmail").hidden = true; $("etapeCode").hidden = false;
+      etat("");
+      videCases(); cases[0].focus();
+    }, function (err) {
+      etat("Le code n'a pas pu être envoyé (" + err.message + "). Réessayez dans un instant.", "erreur");
+    }).then(function () { $("envoyer").disabled = false; });
+  });
+  $("etapeCode").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var code = codeSaisi();
+    if (!/^\d{6}$/.test(code)) { etat("Saisissez les six chiffres du code reçu par mail.", "erreur"); return; }
+    $("valider").disabled = true;
+    etat("Vérification…");
+    C.verifieCode(adresseSaisie, code).then(function (s) { etat(""); afficheEspace(s); }, function (err) {
+      etat(err.message, "erreur");
+    }).then(function () { $("valider").disabled = false; });
+  });
+  $("autreAdresse").addEventListener("click", function () {
+    $("etapeCode").hidden = true; $("etapeEmail").hidden = false; videCases();
+    etat(""); $("adresse").focus();
+  });
+  $("deconnexion").addEventListener("click", function () {
+    C.deconnecte().then(function () {
+      $("compte").hidden = true; $("etapeCode").hidden = true; $("etapeEmail").hidden = false;
+      vue("connexion"); etat("Vous êtes déconnecté.", "ok");
+    });
+  });
+
+  // ---------- Application installable (depuis 1.128.0) ----------
+  // Le manifeste client.webmanifest ouvre l'application sur l'espace client. Chrome et Edge
+  // proposent l'installation (beforeinstallprompt) ; Safari passe par « Sur l'écran d'accueil ».
+  var invite = null;
+  function enApplication() { return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true; }
+  function majInstaller() { $("installer").hidden = enApplication(); }
+  window.addEventListener("beforeinstallprompt", function (e) { e.preventDefault(); invite = e; majInstaller(); });
+  window.addEventListener("appinstalled", function () {
+    invite = null;
+    $("installerInfo").textContent = "Application installée : retrouvez « Espace client » parmi vos applications.";
+    $("installerInfo").hidden = false;
+  });
+  $("installer").addEventListener("click", function () {
+    var info = $("installerInfo");
+    if (invite) { info.hidden = true; invite.prompt(); Promise.resolve(invite.userChoice).then(function () { invite = null; }); return; }
+    var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    info.textContent = ios ? "Sur iPhone ou iPad : touchez le bouton Partager de Safari, puis « Sur l'écran d'accueil »."
+      : "Déjà installée sur ce poste, ou installation non proposée par ce navigateur. Sinon, ouvrez le menu du navigateur puis « Installer » ou « Ajouter à l'écran d'accueil ».";
+    info.hidden = false;
+  });
+  majInstaller();
+  // Service hors ligne commun au site (sw.js) : l'application s'ouvre même sans réseau.
+  if ("serviceWorker" in navigator && location.protocol === "https:") {
+    navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(function () {});
+  }
+
+  demarre();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,28 @@
+{
+  "page": "releve-carte.html",
+  "sortie": "images",
+  "etapes": [
+    { "num": "Relevé de carte différée", "texte": "Du relevé de carte bancaire à l'écriture 467CB / 467RELCB", "cible": "h1", "duree": 2.5 },
+    { "cadre": "images/cadre.html", "num": "0", "texte": "Le relevé reçu de la banque : un paiement par ligne, puis le total débité", "duree": 3.5 },
+    { "num": "1", "texte": "Déposez le PDF du relevé : il est lu dans le navigateur, jamais envoyé", "cible": "#depot", "duree": 3 },
+    { "num": "1", "texte": "Relevé lu : 20 paiements, la carte, la date et le montant du débit", "cible": "#etatLecture", "duree": 3.2,
+      "actions": [
+        { "type": "fichier", "fichier": "document.pdf", "nom": "releve-carte.pdf" },
+        { "type": "remplace-texte", "cible": "#etatLecture", "de": " de [A-Z][^,]*(?=,)" },
+        { "type": "defile", "cible": "#depot" }
+      ] },
+    { "num": "2", "texte": "Date du débit, montant débité et pièce sont repris ; les comptes 467CB et 467RELCB se changent", "cible": "#montantDebit", "duree": 3.5,
+      "actions": [ { "type": "defile", "cible": "#date", "marge": 160 } ] },
+    { "num": "3", "texte": "Chaque paiement lu se vérifie et se corrige ; un remboursement se saisit en négatif", "cible": "#paiements", "duree": 3.5 },
+    { "num": "3", "texte": "Contrôle : la somme des paiements doit égaler le montant débité par la banque", "cible": "#totaux", "duree": 3.5,
+      "actions": [ { "type": "defile", "cible": "#totaux", "marge": 360 } ] },
+    { "num": "3", "texte": "Survolez un total pour voir son calcul posé", "cible": "#totaux", "duree": 3.5,
+      "actions": [ { "type": "defile", "cible": "#totaux", "marge": 500 }, { "type": "survol", "cible": "#totaux .a-piste", "rang": 1 } ] },
+    { "num": "4", "texte": "Un écart bloque la copie : l'écriture n'est prête que si le relevé est complet", "cible": "#vide", "duree": 3.5,
+      "actions": [ { "type": "souris-ailleurs" }, { "type": "remplir", "cible": "#montantDebit", "valeur": "4 800,00" }, { "type": "defile", "cible": "#vide", "marge": 200 } ] },
+    { "num": "4", "texte": "Une ligne par paiement au débit de 467CB, le total débité au crédit de 467RELCB", "cible": "#lignes", "duree": 4,
+      "actions": [ { "type": "remplir", "cible": "#montantDebit", "valeur": "4 858,07" }, { "type": "defile", "cible": "#copier", "marge": 40 } ] },
+    { "num": "5", "texte": "Copiez pour ACDCompta (ou Sage) et collez : chaque ligne se lettre avec sa pièce d'achat et la banque", "cible": "#copier", "duree": 4.5,
+      "actions": [ { "type": "clic", "cible": "#copier" } ] }
+  ]
+}

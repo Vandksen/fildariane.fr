@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Générateur d'écritures de rémunération de gérance (comptes 64x) sur plusieurs mois, avec provision de charges sociales, à coller dans ACDCompta ou Sage Génération Experts.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Rémunération gérance — Le Fil d’Ariane</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Le Fil d’Ariane">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Rémunération gérance — Le Fil d’Ariane">
+<meta property="og:description" content="Générateur d'écritures de rémunération de gérance (comptes 64x) sur plusieurs mois, avec provision de charges sociales, à coller dans ACDCompta ou Sage Génération Experts.">
+<meta property="og:url" content="https://fildariane.fr/rem-gerance.html">
+<link rel="canonical" href="https://fildariane.fr/rem-gerance.html">
+<meta property="og:image" content="https://fildariane.fr/images/og/rem-gerance.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="« Rémunération gérance », un outil du Fil d’Ariane, sur un navire dans la tempête, avec le slogan « Quand la période fiscale se déchaîne, gardez le cap. »">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="commun.css">
+<!-- Polices de tout écran, demandées dès l'en-tête plutôt qu'après la lecture du style. -->
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur">
+    <p class="eyebrow">Générateur d'écritures — comptes 64x</p>
+    <h1>Rémunération <em>gérance.</em></h1>
+    <p class="lead">Cet outil comptabilise la rémunération mensuelle du gérant sur plusieurs mois, par le crédit de son compte. Il peut aussi provisionner les charges sociales, en pourcentage de la rémunération : un taux saisi, ou un taux calculé au barème des travailleurs non salariés de l'année, sur la nouvelle assiette sociale unique.</p>
+    <p class="lead">Renseignez la configuration. Les écritures sont générées aussitôt, prêtes à être copiées puis collées dans ACDCompta ou Sage Génération Experts.</p>
+
+    <div class="grille">
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">01 — Configuration</p>
+          <div class="champ">
+            <label for="date">Date de la 1re écriture</label>
+            <input id="date" type="date" value="2026-01-01">
+          </div>
+          <div class="champ">
+            <label for="mois">Nombre de mois<span class="aide">12 si vide, 36 au plus</span></label>
+            <input id="mois" type="number" min="1" max="36" step="1" placeholder="12" value="12">
+          </div>
+          <div class="champ">
+            <label for="gerant">Nom du gérant</label>
+            <input id="gerant" type="text" value="Henri MARCHAL">
+          </div>
+          <div class="champ">
+            <label for="cptGerant">Compte gérant</label>
+            <input id="cptGerant" type="text" inputmode="numeric" value="455110">
+          </div>
+          <div class="champ">
+            <label for="cptCharge">Compte de charge</label>
+            <input id="cptCharge" type="text" inputmode="numeric" value="641100">
+          </div>
+          <div class="champ">
+            <label for="montant">Montant mensuel</label>
+            <input id="montant" class="droite" type="text" inputmode="decimal" value="2000,00">
+          </div>
+          <div class="champ">
+            <label for="piece">Pièce rémunération<span class="aide">Vide : code automatique de 6 caractères</span></label>
+            <input id="piece" type="text">
+          </div>
+          <div class="champ">
+            <label for="provision">Provisionner les charges</label>
+            <input id="provision" type="checkbox" class="bascule" role="switch">
+          </div>
+          <div class="champ prov pleine">
+            <label for="modeTaux">Taux de charges</label>
+            <select id="modeTaux" class="segments">
+              <option value="calcule">Calculé (gérant majoritaire)</option>
+              <option value="saisi">Saisi</option>
+            </select>
+          </div>
+          <div class="champ prov">
+            <label for="taux">% de charges sociales<span class="aide" id="aideTaux"></span></label>
+            <input id="taux" class="droite" type="text" inputmode="decimal" value="45">
+          </div>
+          <div class="champ prov">
+            <label for="cptDette">Compte de dette sociale</label>
+            <input id="cptDette" type="text" inputmode="numeric" placeholder="438610" value="438610">
+          </div>
+          <div class="champ prov">
+            <label for="cptCotis">Compte de cotisations</label>
+            <input id="cptCotis" type="text" inputmode="numeric" placeholder="646900" value="646900">
+          </div>
+          <div class="champ prov">
+            <label for="pieceProv">Pièce provision</label>
+            <input id="pieceProv" type="text" placeholder="TDB" value="TDB">
+          </div>
+          <div class="champ total">
+            <span class="etiquette">Charges sociales par mois</span>
+            <span class="valeur" id="charges"></span>
+          </div>
+          <ul class="alertes" id="alertes"></ul>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">02 — Vérification</p>
+          <div class="champ"><span class="etiquette">Total débit</span><span class="valeur droite" id="totDebit"></span></div>
+          <div class="champ"><span class="etiquette">Total crédit</span><span class="valeur droite" id="totCredit"></span></div>
+          <div class="champ"><span class="etiquette">Équilibre</span><span class="valeur droite"><span id="equilibre"></span></span></div>
+          <div class="champ"><span class="etiquette">Lignes générées</span><span class="valeur droite" id="nbLignes"></span></div>
+        </section>
+      </div>
+
+      <section class="panel">
+        <div class="barre">
+          <p class="eyebrow">03 — Écritures</p>
+          <div class="actions">
+            <span class="etat" id="etat" role="status"></span>
+            <button class="btn" id="copier" type="button">Copier pour ACDCompta</button>
+          </div>
+        </div>
+        <div class="cadre-table">
+          <table>
+            <thead>
+              <tr>
+                <th>N°</th><th>Date</th><th>Pièce</th><th>Compte</th><th>Libellé</th>
+                <th class="droite">Débit</th><th class="droite">Crédit</th>
+              </tr>
+            </thead>
+            <tbody id="lignes"></tbody>
+          </table>
+        </div>
+        <div class="vide" id="vide" hidden></div>
+      </section>
+
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Colonnes copiées : date — pièce — compte — libellé — débit — crédit</span>
+    <span>Calcul effectué dans votre navigateur : vos saisies ne sont jamais envoyées.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script src="remuneration-moteur.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, $ = M.$;
+  var ids = ["date", "mois", "gerant", "cptGerant", "cptCharge", "montant", "piece",
+             "provision", "modeTaux", "taux", "cptDette", "cptCotis", "pieceProv"];
+  var R = window.MoteurRemuneration;
+
+  // Taux de cotisations d'un gérant majoritaire (travailleur non salarié) pour une rémunération
+  // annuelle nette de cotisations, en centièmes de pour cent. L'assiette sociale part du revenu
+  // avant cotisations (rémunération + cotisations) : on cherche le point fixe où
+  // revenu - cotisations(revenu) = rémunération, comme le moteur de Rémunération du dirigeant.
+  function tauxTNS(remunerationAnnuelle) {
+    if (!(remunerationAnnuelle > 0)) return NaN;
+    var cotis = 0;
+    for (var tour = 0; tour < 60; tour++) {
+      var suivant = R.cotisationsTNS(R.assietteTNS(remunerationAnnuelle + cotis)).total;
+      if (Math.abs(suivant - cotis) <= 1) { cotis = suivant; break; }
+      cotis = suivant;
+    }
+    return Math.round(cotis * 10000 / remunerationAnnuelle);
+  }
+
+  function calcule() {
+    var v = {};
+    ids.forEach(function (id) { v[id] = $(id).value.trim(); });
+    // Cases laissées vides : valeurs fixées dans le classeur.
+    v.mois = v.mois || "12";
+    v.cptDette = v.cptDette || "438610";
+    v.cptCotis = v.cptCotis || "646900";
+    v.pieceProv = v.pieceProv || "TDB";
+    var provision = $("provision").checked;
+    var alertes = [], ecritures = [];
+
+    // Les réglages de provision ne servent que si la case est cochée.
+    Array.prototype.forEach.call(document.querySelectorAll(".champ.prov"), function (c) { c.hidden = !provision; });
+
+    var montant = M.centimes(v.montant);
+    var tauxCalcule = provision && $("modeTaux").value === "calcule";
+    var taux;
+    if (tauxCalcule) {
+      // Rémunération mensuelle portée sur 12 mois, quel que soit le nombre de mois générés.
+      taux = isNaN(montant) ? NaN : tauxTNS(montant * 12);
+      $("taux").value = isNaN(taux) ? "" : M.affiche(taux);
+    } else {
+      taux = M.centimes(v.taux); // en centièmes de pour cent : 45 % -> 4500
+    }
+    $("taux").readOnly = tauxCalcule;
+    $("aideTaux").textContent = tauxCalcule
+      ? "Barème TNS " + R.BAREMES.annee + ", sur 12 mois, hors dividendes"
+      : "Pourcentage de la rémunération";
+    $("montant").classList.toggle("erreur", isNaN(montant));
+    $("taux").classList.toggle("erreur", provision && isNaN(taux));
+    // Charges = arrondi au centime de montant × taux, comme ROUND(montant*taux;2).
+    var charges = (!isNaN(montant) && !isNaN(taux)) ? Math.round(montant * taux / 10000) : NaN;
+    $("charges").textContent = !provision ? "Non provisionnées" : (isNaN(charges) ? "—" : M.affiche(charges) + " €");
+    $("charges").classList.toggle("sans-montant", !provision);   // un texte, pas un montant : plus petit
+
+    var d = M.lireDate(v.date);
+    var nb = parseInt(v.mois, 10);
+    var moisValide = /^\d+$/.test(v.mois) && nb >= 1 && nb <= 36;
+    $("date").classList.toggle("erreur", !d);
+    $("mois").classList.toggle("erreur", !moisValide);
+
+    var blocage = "";
+    if (!d || !moisValide) blocage = "Renseignez la date et le nombre de mois (entre 1 et 36).";
+    else if (isNaN(montant) || (provision && isNaN(charges))) blocage = "Le montant ou le pourcentage n'est pas un nombre valide.";
+    else if (montant === 0) blocage = "Renseignez le montant mensuel.";
+    if (!blocage && provision && charges === 0) alertes.push("Renseignez le % de charges sociales : la provision n'est pas générée.");
+
+    if (!blocage) {
+      // Sans pièce saisie, un code de six caractères tiré de la configuration sert de pièce :
+      // il permet de retrouver et de lettrer les lignes de rémunération.
+      var piece = v.piece || M.code6(["gerance", v.date, v.mois, v.gerant, v.cptGerant, v.cptCharge, montant].join("|"));
+      // Ordre identique au classeur : gérant (crédit), charge (débit), puis provision.
+      var lignes = [
+        { cpt: v.cptGerant, mnt: montant, debit: false, piece: piece, lib: "Rémunération gérance", nom: "le compte gérant" },
+        { cpt: v.cptCharge, mnt: montant, debit: true, piece: piece, lib: "Rémunération gérance", nom: "le compte de charge" }
+      ];
+      if (provision) {
+        lignes.push(
+          { cpt: v.cptDette, mnt: charges, debit: false, piece: v.pieceProv, lib: "Charges sociales gérance", nom: "le compte de dette sociale" },
+          { cpt: v.cptCotis, mnt: charges, debit: true, piece: v.pieceProv, lib: "Charges sociales gérance", nom: "le compte de cotisations" }
+        );
+      }
+      lignes.forEach(function (l) {
+        if (l.mnt !== 0 && !l.cpt) alertes.push("Renseignez " + l.nom + " : la ligne n'est pas générée.");
+      });
+      for (var k = 0; k < nb; k++) {
+        var dt = M.decale(d, k), premier = true;
+        lignes.forEach(function (l) {
+          if (l.mnt === 0 || !l.cpt) return;
+          ecritures.push({
+            date: M.dateFr(dt),
+            piece: l.piece,
+            compte: l.cpt,
+            libelle: v.gerant + " - " + l.lib + " " + M.deux(dt.m) + "." + dt.a,
+            debit: l.debit ? l.mnt : null,
+            credit: l.debit ? null : l.mnt,
+            debut: premier
+          });
+          premier = false;
+        });
+      }
+      if (!ecritures.length) blocage = "Aucune ligne à générer : renseignez les comptes.";
+    }
+
+    M.rendre(ecritures, blocage, alertes);
+  }
+
+  M.brancher(ids, calcule);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Lit le relevé mensuel d'une carte bancaire à débit différé et prépare l'écriture : paiements au débit du compte d'attente 467CB, total débité au crédit du compte du relevé 467RELCB, avec contrôle du total.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Relevé de carte différée — Le Fil d’Ariane</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Le Fil d’Ariane">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Relevé de carte différée — Le Fil d’Ariane">
+<meta property="og:description" content="Relevé de carte bancaire à débit différé transformé en écriture : 467CB au débit, 467RELCB au crédit.">
+<meta property="og:url" content="https://fildariane.fr/releve-carte.html">
+<link rel="canonical" href="https://fildariane.fr/releve-carte.html">
+<meta name="twitter:card" content="summary">
+<link rel="stylesheet" href="commun.css">
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  .table-saisie input[type="text"], .table-saisie input[type="date"] { width: 100%; font: inherit; padding: 4px 6px; border: 1px solid var(--line, #d8dbe6); border-radius: 4px; background: transparent; color: inherit; }
+  .table-saisie input.montant { min-width: 84px; text-align: right; font-variant-numeric: tabular-nums; }
+  .table-saisie input.carte { width: 64px; text-align: center; }
+  .table-saisie input:focus { outline: 2px solid var(--blue-texte); outline-offset: -1px; }
+  .table-saisie td, .table-saisie th { vertical-align: middle; }
+  .table-saisie tfoot td { font-weight: 600; }
+  .table-saisie tfoot tr.ecart td { color: var(--rouge-texte, #b3261e); }
+  .table-saisie .retirer { border: 0; background: none; cursor: pointer; color: var(--muted); padding: 4px; line-height: 0; }
+  .table-saisie .retirer:hover { color: var(--ink); }
+  .table-saisie .devise { display: block; font-size: 11px; color: var(--muted); }
+  #coller { width: 100%; min-height: 96px; padding: 8px 12px; font: 12px/1.5 var(--mono); color: var(--ink);
+    background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: 8px; resize: vertical; }
+</style>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur">
+    <p class="eyebrow">Banque — carte bancaire à débit différé</p>
+    <h1>Relevé de <em>carte différée.</em></h1>
+    <p class="lead">Une carte à débit différé regroupe les paiements du mois et la banque les débite en une fois. Chaque achat est passé avec sa pièce au crédit du compte d'attente des paiements par carte (467CB) ; le débit de la banque va au débit du compte du relevé (467RELCB). Déposez le relevé mensuel de la carte : l'outil solde l'un par l'autre.</p>
+    <p class="lead">Une ligne au débit de 467CB par paiement, pour la lettrer avec la pièce d'achat, et le total débité au crédit de 467RELCB, pour le lettrer avec la ligne de banque. L'écriture n'est prête que si la somme des paiements égale le montant débité.</p>
+
+    <div class="grille">
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">01 — Relevé de carte</p>
+          <label class="lecteur-depot" id="depot">
+            <input id="fichier" class="lecteur-fichier" type="file" accept="application/pdf,.pdf,image/*">
+            <span class="lecteur-titre">Glisser le PDF du relevé ici</span>
+            <span class="lecteur-sous">ou cliquer pour choisir</span>
+          </label>
+          <p class="aide-bloc">Relevés lus pour l'instant : Banque Populaire (relevé mensuel des opérations par carte) et Crédit Mutuel (page « Espace personnel » de la carte, imprimée en PDF). Pour une autre banque, collez les lignes du relevé ou saisissez les paiements dans le tableau 03.</p>
+          <div class="lecteur-suivi">
+            <p class="lecteur-etat" id="etatLecture" role="status"></p>
+          </div>
+          <details>
+            <summary>Ou coller les lignes du relevé</summary>
+            <p class="aide-bloc">Une ligne par paiement : date, commerçant, montant (« 02/10/26 AMAZON EU SARL 19,35 »). La ligne « débit passé à votre compte le … pour un total de … » est lue aussi.</p>
+            <textarea id="coller" spellcheck="false" aria-label="Lignes du relevé collées"></textarea>
+            <p><button class="btn ghost" id="lireColle" type="button">Lire les lignes</button></p>
+          </details>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">02 — Écriture</p>
+          <div class="champ">
+            <label for="date">Date du débit<span class="aide">Lue sur le relevé</span></label>
+            <input id="date" type="date" value="2026-11-30">
+          </div>
+          <div class="champ">
+            <label for="montantDebit">Montant débité<span class="aide">Total annoncé par la banque</span></label>
+            <input id="montantDebit" type="text" inputmode="decimal" value="1 248,40">
+          </div>
+          <div class="champ">
+            <label for="piece">Pièce<span class="aide">Facultatif</span></label>
+            <input id="piece" type="text" value="CB2611">
+          </div>
+          <div class="champ">
+            <label for="compteCB">Compte des paiements<span class="aide">Au débit</span></label>
+            <input id="compteCB" type="text" value="467CB">
+          </div>
+          <div class="champ">
+            <label for="compteReleve">Compte du relevé<span class="aide">Au crédit</span></label>
+            <input id="compteReleve" type="text" value="467RELCB">
+          </div>
+          <div class="champ">
+            <label for="prefixe">Début du libellé</label>
+            <input id="prefixe" type="text" value="CB ">
+          </div>
+          <div class="champ">
+            <label for="dateAchat">Date de l'achat<span class="aide">Sur chaque ligne de paiement</span></label>
+            <input id="dateAchat" type="checkbox" class="bascule" role="switch">
+          </div>
+          <ul class="alertes" id="alertes"></ul>
+        </section>
+      </div>
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">03 — Paiements lus sur le relevé</p>
+          <p class="aide-bloc">Chaque case se corrige. Un remboursement du commerçant se saisit en négatif. La carte (quatre derniers chiffres) regroupe les paiements quand le relevé en porte plusieurs.</p>
+          <div class="cadre-table">
+            <table class="table-saisie">
+              <thead><tr><th>Date</th><th>Commerçant</th><th>Carte</th><th class="droite">Montant</th><th><span class="sr-only">Retirer</span></th></tr></thead>
+              <tbody id="paiements"></tbody>
+              <tfoot id="totaux"></tfoot>
+            </table>
+          </div>
+          <p><button class="btn ghost" id="ajout" type="button">Ajouter un paiement</button></p>
+        </section>
+
+        <section class="panel">
+          <div class="barre">
+            <p class="eyebrow">04 — Écriture</p>
+            <div class="actions">
+              <span class="etat" id="etat" role="status"></span>
+              <button class="btn" id="copier" type="button">Copier pour ACDCompta</button>
+            </div>
+          </div>
+          <div class="cadre-table">
+            <table>
+              <thead>
+                <tr><th>N°</th><th>Date</th><th>Pièce</th><th>Compte</th><th>Libellé</th><th class="droite">Débit</th><th class="droite">Crédit</th></tr>
+              </thead>
+              <tbody id="lignes"></tbody>
+            </table>
+          </div>
+          <div class="vide" id="vide" hidden></div>
+        </section>
+      </div>
+
+    </div>
+  </div>
+  <!-- Paiements lus ou saisis, recopiés à chaque calcul : le menu des dossiers les enregistre et
+       les rouvre comme un champ, et l'étiquette « Exemple » les compare à l'exemple de départ. -->
+  <input type="hidden" id="donneesReleve">
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Paiements au débit de 467CB, total débité au crédit de 467RELCB</span>
+    <span>Lecture et calcul dans votre navigateur : le relevé n'est jamais envoyé.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script src="lecteur.js"></script>
+<script src="releve-cb-moteur.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, $ = M.$, R = window.MoteurReleveCB, L = window.MiniLecteur;
+
+  // Exemple de départ : relevé fictif de novembre 2026, une carte, huit paiements dont un
+  // remboursement, débité le 30/11/2026 pour 1 248,40 €.
+  function p(j, commercant, montant) { return { date: { a: 2026, m: 11, j: j }, commercant: commercant, lieu: "", montant: montant, carte: "4521", devise: "" }; }
+  var EXEMPLE = [
+    p(3, "STATION TOTAL ENERGIES", 8240), p(5, "AMAZON PAYMENTS", 3999), p(9, "RESTAURANT LE MARCHE", 6450),
+    p(12, "SNCF CONNECT", 12800), p(16, "LEROY MERLIN", 42315), p(18, "AMAZON PAYMENTS", -3999),
+    p(23, "METRO FRANCE", 53825), p(27, "ORANGE BOUTIQUE", 1210)
+  ];
+  function copie(o) { return JSON.parse(JSON.stringify(o)); }
+  var paiements = copie(EXEMPLE), alertesLecture = [];
+
+  // État complet dans le champ caché, comme dans Cotisations Urssaf.
+  function ecritEtat() { $("donneesReleve").value = JSON.stringify({ p: paiements }); }
+  function chargeEtat() {
+    var x;
+    try { x = JSON.parse($("donneesReleve").value); } catch (e) { return; }
+    if (!x || !x.p) return;
+    paiements = x.p; alertesLecture = [];
+    dessine(); calcule();
+  }
+  document.addEventListener("mini-outils-reinitialise", chargeEtat);
+  $("donneesReleve").addEventListener("input", chargeEtat);
+  document.addEventListener("click", function (ev) {
+    if (!ev.target.closest || !ev.target.closest("#vider")) return;
+    paiements = []; alertesLecture = [];
+    dessine(); calcule();
+  });
+
+  function iso(d) { return d.a + "-" + M.deux(d.m) + "-" + M.deux(d.j); }
+  function montant(c) { return c || c === 0 ? M.affiche(c) : ""; }
+  function lu(t) { var c = M.centimes(t); return isNaN(c) ? null : c; }
+  function cellule(tr, contenu, classe) {
+    var td = document.createElement("td");
+    if (classe) td.className = classe;
+    if (contenu && contenu.nodeType) td.appendChild(contenu); else if (contenu != null) td.textContent = contenu;
+    tr.appendChild(td);
+    return td;
+  }
+  function saisie(valeur, classe, nom, surSaisie) {
+    var i = document.createElement("input");
+    i.type = "text"; i.value = valeur; i.className = classe || ""; i.setAttribute("aria-label", nom);
+    if (classe === "montant") i.inputMode = "decimal";
+    i.addEventListener("input", function () { surSaisie(i); });
+    return i;
+  }
+
+  // ---------- Tableau 03 ----------
+  function dessine() {
+    var corps = $("paiements");
+    corps.textContent = "";
+    paiements.forEach(function (x, k) {
+      var tr = document.createElement("tr"), n = " du paiement " + (k + 1);
+      var d = document.createElement("input");
+      d.type = "date"; d.value = x.date ? iso(x.date) : ""; d.setAttribute("aria-label", "Date" + n);
+      d.addEventListener("change", function () { x.date = M.lireDate(d.value); calcule(); });
+      cellule(tr, d);
+      var td = cellule(tr, saisie(x.commercant, "", "Commerçant" + n, function (i) { x.commercant = i.value; calcule(); }));
+      if (x.devise) { var s = document.createElement("span"); s.className = "devise"; s.textContent = "Origine " + x.devise; td.appendChild(s); }
+      cellule(tr, saisie(x.carte, "carte", "Carte" + n, function (i) { x.carte = i.value.replace(/\D/g, "").slice(-4); calcule(); }));
+      cellule(tr, saisie(montant(x.montant), "montant", "Montant" + n, function (i) {
+        var c = lu(i.value);
+        i.classList.toggle("erreur", c === null);
+        if (c !== null) { x.montant = c; calcule(); }
+      }), "droite");
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "retirer"; b.innerHTML = M.icone("supprimer", 16);
+      b.setAttribute("aria-label", "Retirer le paiement " + (k + 1));
+      b.addEventListener("click", function () { paiements.splice(k, 1); dessine(); calcule(); });
+      cellule(tr, b);
+      corps.appendChild(tr);
+    });
+  }
+  $("ajout").addEventListener("click", function () {
+    var der = paiements[paiements.length - 1], dt = M.lireDate($("date").value);
+    paiements.push({ date: der ? copie(der.date) : dt, commercant: "", lieu: "", montant: 0, carte: der ? der.carte : "", devise: "" });
+    dessine();
+    calcule();
+    var champs = $("paiements").querySelectorAll("tr:last-child input[type=text]");
+    if (champs[0]) champs[0].focus();
+  });
+
+  // Pied du tableau 03 : sous-totaux par carte, total, débit annoncé et écart, avec leur piste.
+  function totaux(debit) {
+    var pied = $("totaux"), groupes = R.parCarte(paiements), total = R.somme(paiements);
+    pied.textContent = "";
+    var ligne = function (lib, valeur, piste, classe) {
+      var tr = document.createElement("tr");
+      if (classe) tr.className = classe;
+      var t = cellule(tr, lib); t.colSpan = 3;
+      var td = cellule(tr, valeur === null ? "" : M.affiche(valeur), "droite");
+      if (piste) M.pisteCalcul(td, piste);
+      cellule(tr, "");
+      pied.appendChild(tr);
+    };
+    var nomCarte = function (g) { return g.carte ? "Carte *" + g.carte : "Paiements sans carte"; };
+    if (groupes.length > 1) groupes.forEach(function (g) {
+      ligne("Total " + nomCarte(g).replace(/^C/, "c").replace(/^P/, "p"), g.total, {
+        contexte: "Paiements", titre: "Total " + nomCarte(g), cle: "carte" + g.carte,
+        lignes: g.paiements.map(function (x, i) { return [i ? (x.montant < 0 ? "−" : "+") : "", M.deux(x.date ? x.date.j : 0) + "/" + M.deux(x.date ? x.date.m : 0) + " " + (x.commercant || "?"), i && x.montant < 0 ? -x.montant : x.montant]; })
+          .concat([["=", "Total " + nomCarte(g), g.total]])
+      });
+    });
+    var lignesTotal = groupes.length > 1
+      ? groupes.map(function (g, i) { return [i ? "+" : "", "Total " + nomCarte(g), g.total]; })
+      : paiements.map(function (x, i) { return [i ? (x.montant < 0 ? "−" : "+") : "", M.deux(x.date ? x.date.j : 0) + "/" + M.deux(x.date ? x.date.m : 0) + " " + (x.commercant || "?"), i && x.montant < 0 ? -x.montant : x.montant]; });
+    ligne("Total des paiements (" + paiements.length + ")", total, paiements.length ? {
+      contexte: "Paiements", titre: "Total des paiements", cle: "total",
+      sources: groupes.length > 1 ? groupes.map(function (g) { return "carte" + g.carte; }) : undefined,
+      lignes: lignesTotal.concat([["=", "Total des paiements", total]])
+    } : null);
+    ligne("Montant débité", debit, null);
+    if (debit !== null && paiements.length) {
+      var ecart = debit - total;
+      ligne("Écart", ecart, { contexte: "Paiements", titre: "Écart", cle: "ecart", sources: ["total"],
+        lignes: [["", "Montant débité", debit], ["−", "Total des paiements", total], ["=", "Écart", ecart]] }, ecart ? "ecart" : "");
+    }
+    M.navigationFleches(pied, ".a-piste");
+    return total;
+  }
+
+  // ---------- Calcul ----------
+  function calcule() {
+    ecritEtat();
+    var alertes = alertesLecture.slice();
+    var debit = lu($("montantDebit").value);
+    $("montantDebit").classList.toggle("erreur", $("montantDebit").value.trim() !== "" && debit === null);
+    if ($("montantDebit").value.trim() === "") debit = null;
+    var total = totaux(debit);
+    var dt = M.lireDate($("date").value);
+    var sansDate = paiements.filter(function (x) { return !x.date; }).length;
+    var vides = paiements.filter(function (x) { return !x.montant; }).length;
+    if (vides) alertes.push(vides + " paiement" + (vides > 1 ? "s" : "") + " sans montant, laissé" + (vides > 1 ? "s" : "") + " hors de l'écriture.");
+    var cartes = R.parCarte(paiements).length;
+    if (cartes > 1) alertes.push(cartes + " cartes sur le relevé : le compte du relevé est crédité du total débité, en une ligne.");
+    var ecr = R.ecritures({ paiements: paiements }, {
+      date: dt, piece: $("piece").value.trim(), compteCB: $("compteCB").value.trim() || "467CB", compteReleve: $("compteReleve").value.trim() || "467RELCB",
+      prefixe: $("prefixe").value, detail: "paiement", dateAchat: $("dateAchat").checked
+    });
+    var blocage = "";
+    if (!paiements.length) blocage = "Déposez le relevé de carte, ou ajoutez les paiements dans le tableau 03.";
+    else if (!dt) blocage = "Renseignez la date du débit.";
+    else if ($("dateAchat").checked && sansDate) blocage = "Date manquante sur " + sansDate + " paiement" + (sansDate > 1 ? "s" : "") + ".";
+    else if (debit === null) blocage = "Renseignez le montant débité par la banque, pour contrôler le relevé.";
+    else if (debit !== total) blocage = "La somme des paiements (" + M.affiche(total) + " €) ne correspond pas au montant débité (" + M.affiche(debit) + " €) : écart de " + M.affiche(debit - total) + " €. Vérifiez le tableau 03.";
+    if (blocage) ecr = [];
+    M.rendre(ecr, blocage, alertes);
+  }
+
+  // ---------- Lecture ----------
+  function applique(r, ocr, source) {
+    if (!r.reconnu) {
+      $("etatLecture").textContent = "Relevé non reconnu : aucune ligne de paiement (date, commerçant, montant) trouvée. Saisissez les paiements dans le tableau 03.";
+      return;
+    }
+    paiements = r.paiements;
+    alertesLecture = r.alertes.slice();
+    if (ocr) alertesLecture.unshift("Relevé scanné, lu par reconnaissance de caractères : vérifiez chaque montant.");
+    var devises = r.paiements.filter(function (x) { return x.devise; }).length;
+    if (devises) alertesLecture.push(devises + " paiement" + (devises > 1 ? "s" : "") + " en devise : le montant retenu est celui débité en euros.");
+    var dt = r.debit && r.debit.date || r.dateReleve;
+    if (dt) {
+      $("date").value = iso(dt);
+      $("piece").value = "CB" + String(dt.a).slice(2) + M.deux(dt.m);
+    }
+    $("montantDebit").value = r.debit && r.debit.montant !== null ? M.affiche(r.debit.montant) : "";
+    if (!r.debit) alertesLecture.push("Montant débité non trouvé sur le relevé : saisissez-le pour contrôler le total.");
+    dessine();
+    $("etatLecture").textContent = source + " lu" + (r.banque ? " (" + r.banque + ")" : "") + " : " + r.paiements.length + " paiement" + (r.paiements.length > 1 ? "s" : "") +
+      (r.cartes.length ? " sur " + r.cartes.map(function (c) { return "la carte *" + c.numero + (c.porteur ? " de " + c.porteur : ""); }).join(" et ") : "") +
+      (r.debit && r.debit.montant !== null ? ", débit de " + M.affiche(r.debit.montant) + " €" + (r.debit.date ? " le " + M.deux(r.debit.date.j) + "/" + M.deux(r.debit.date.m) + "/" + r.debit.date.a : "") : "") + ".";
+    // Comme une saisie : le calcul repart et l'étiquette « Exemple » disparaît.
+    $("date").dispatchEvent(new Event("input", { bubbles: true }));
+  }
+  function lisFichier(f) {
+    if (!f) return;
+    $("depot").classList.add("occupe");
+    L.lireDocument(f, { pagesMax: 12, pagesOcrMax: 6, etat: function (t) { $("etatLecture").textContent = t; } }).then(function (doc) {
+      applique(R.lire(doc.lignes), doc.ocr, "Relevé");
+    }, function (e) {
+      $("etatLecture").textContent = "Lecture impossible : " + (e && e.message || "erreur") + ".";
+    }).then(function () { $("depot").classList.remove("occupe"); });
+  }
+  $("lireColle").addEventListener("click", function () {
+    var r = R.lire($("coller").value.split(/\r?\n/));
+    if (r.paiements.length) r.reconnu = true;
+    applique(r, false, "Lignes collées");
+  });
+  $("fichier").addEventListener("change", function () { lisFichier(this.files[0]); this.value = ""; });
+  ["dragenter", "dragover"].forEach(function (t) { $("depot").addEventListener(t, function (e) { e.preventDefault(); $("depot").classList.add("survol"); }); });
+  ["dragleave", "drop"].forEach(function (t) { $("depot").addEventListener(t, function () { $("depot").classList.remove("survol"); }); });
+  $("depot").addEventListener("drop", function (e) { e.preventDefault(); lisFichier(e.dataTransfer.files[0]); });
+  window.addEventListener("dragover", function (e) { e.preventDefault(); });
+  window.addEventListener("drop", function (e) { if (!$("depot").contains(e.target)) e.preventDefault(); });
+
+  dessine();
+  M.brancher(["date", "montantDebit", "piece", "compteCB", "compteReleve", "prefixe", "dateAchat"], calcule);
+})();
+</script>
+</body>
+</html>

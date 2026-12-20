@@ -1,0 +1,312 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="robots" content="noindex">
+<meta name="description" content="Fonctionnement de la Supervision de la tenue : méthodes engagement et trésorerie, contrôles, règles et seuils, réglages, lecture de la revue et limites connues.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Supervision de la tenue — fonctionnement — Le Fil d’Ariane</title>
+<link rel="stylesheet" href="commun.css">
+<!-- Polices de tout écran, demandées dès l'en-tête plutôt qu'après la lecture du style. -->
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+.prose h3 { font-size: 17px; font-weight: 500; color: var(--ink); margin: 26px 0 8px; }
+.prose ul { margin: 0 0 10px; padding-left: 22px; }
+.prose li { margin: 0 0 6px; }
+.faq details p, .faq details ul { margin-top: 8px; }
+.pastille { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 6px; vertical-align: 0; }
+.pastille.rouge { background: #C62828; } .pastille.jaune { background: #E8A200; } .pastille.vert { background: #2E7D32; }
+</style>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur prose">
+    <p class="eyebrow">Aide — Supervision de la tenue</p>
+    <h1>Supervision de la tenue — <em>fonctionnement.</em></h1>
+    <p class="lead">Ce que contrôle l'outil, avec quelle règle et quel seuil, et comment lire la revue. La page décrit le code tel qu'il est. Tous les contrôles décrits sont en service.</p>
+    <p><a href="supervision-tenue.html">Ouvrir la Supervision de la tenue</a></p>
+
+    <h2>10. Objet</h2>
+    <p>L'outil lit un FEC provisoire, exporté du logiciel depuis le début de l'exercice. Il relève les anomalies de tenue avant la clôture : saisie des ventes, doublons, comptes de tiers, caisse, comptes d'attente, TVA, OD périodiques et charges.</p>
+    <p>Chaque constat se lit en deux colonnes : le compte et la correction à apporter, puis la justification. Le fichier est lu dans le navigateur. Il n'est jamais envoyé.</p>
+    <p>L'outil ne remplace pas la revue du dossier. Il signale des points à vérifier sur pièce. Un point signalé n'est pas forcément une erreur.</p>
+
+    <h2>20. Méthodes : engagement et trésorerie</h2>
+    <h3>21. Détection</h3>
+    <p>L'outil compte les lignes passées sur des comptes de tiers (401, 403, 404, 405, 411, 413, 416), hors à-nouveaux. À partir de 10 lignes, la comptabilité est dite d'engagement. En dessous, elle est dite de trésorerie. Le réglage « Comptabilité » permet de forcer la méthode.</p>
+    <h3>22. Engagement</h3>
+    <p>Les factures sont saisies au journal. L'outil contrôle chaque facture : numérotation, structure HT + TVA = TTC, TVA, date de pièce. Il contrôle aussi le lettrage, le sens des soldes de tiers et les extournes d'ouverture.</p>
+    <ul>
+      <li>Vente : une écriture avec un compte 70 et un compte 41 (facture client), ou un compte 70 avec une caisse 53 ou des valeurs à l'encaisser 511 (vente au comptant, ticket Z). Une écriture qui porte une banque 512 n'est jamais une vente. Le TTC se lit au débit des comptes 41, 53 et 511.</li>
+      <li>Achat : une écriture avec un compte 40 et un compte de classe 6 ou 2, sans compte de classe 5.</li>
+    </ul>
+    <h3>23. Trésorerie</h3>
+    <p>Les recettes et les dépenses sont saisies au relevé. Une écriture de banque regroupe souvent toute une journée, avec une seule ligne de banque. L'outil reconstitue chaque opération en rassemblant les lignes de même libellé (produit ou charge, et sa TVA).</p>
+    <p>Il juge d'abord l'écriture entière, car la TVA d'une recette est souvent saisie sous le libellé d'une autre :</p>
+    <ul>
+      <li>recettes justes si la TVA collectée de l'écriture tombe sur l'un des taux légaux appliqué au total des comptes 70, ou, pour une écriture à plusieurs taux (au moins deux lignes 70 et autant de lignes 4457, comme un ticket Z), si chaque ligne de TVA correspond à une ligne de HT à l'un des taux ;</li>
+      <li>dépenses justes si la TVA déductible de l'écriture ne dépasse pas 20 % des débits des comptes 60, 61, 62, 21, 22 et 23 (les salaires et les impôts n'entrent pas dans cette base).</li>
+    </ul>
+    <p>Les opérations d'une écriture juste ne donnent ni point 23 ni point 71. Le contrôle 72 porte sur toutes les opérations.</p>
+    <p>Les contrôles de lettrage (41 à 43) et d'extournes (83) ne sont pas faits : il n'y a pas de comptes de tiers suivis. Les recettes sans TVA sont regroupées en un seul point (23). Un mois sans TVA est signalé à part (25). La paie est jugée faite dès qu'un salaire est comptabilisé dans le mois (81). Les ventes en caisse sont contrôlées par opération, et non par écriture.</p>
+    <h3>24. Exercice, régime de TVA, salariés</h3>
+    <ul>
+      <li>Exercice : d'après la date de clôture lue dans le nom du fichier ; à défaut, douze mois à partir de la première écriture. La date d'arrêté est celle de la dernière écriture.</li>
+      <li>Régime de TVA : d'après les OD de TVA (écritures qui portent 44551 ou 44567, ou à la fois 4457 et 4456 hors facture). Des OD presque tous les mois donnent le régime mensuel ; des OD en fin de trimestre seulement, le régime trimestriel ; des acomptes en 44581 sans OD mensuelle, le régime simplifié (CA12) ; aucune OD, « non assujetti ».</li>
+      <li>Salariés : oui si un compte 641, 421 ou 431 est mouvementé hors à-nouveaux.</li>
+    </ul>
+
+    <h2>30. Contrôles</h2>
+    <p>Chaque contrôle porte un numéro. La dizaine donne le thème : 20 ventes, 30 doublons, 40 tiers, 50 caisse, 60 comptes d'attente, 70 TVA, 80 OD périodiques, 90 charges. Les couleurs sont expliquées en 50.</p>
+
+    <h3>31. Saisie des ventes (21 à 25)</h3>
+    <div class="faq">
+      <details>
+        <summary>21 — Numérotation des factures</summary>
+        <p>Les numéros de pièce des ventes sont regroupés par journal et par préfixe (partie avant les derniers chiffres). Exemple fictif : FA0012 a le préfixe « FA » et le numéro 12.</p>
+        <ul>
+          <li><span class="pastille rouge"></span>Même numéro sur deux écritures : rouge.</li>
+          <li><span class="pastille jaune"></span>Numéros manquants dans la suite : jaune, avec la liste des numéros manquants.</li>
+          <li><span class="pastille jaune"></span>Facture plus récente avec un numéro plus petit : jaune.</li>
+        </ul>
+        <p>En trésorerie, le contrôle ne porte que sur les ventes sans compte de classe 5, souvent absentes.</p>
+      </details>
+      <details>
+        <summary>22 — Structure de la facture (HT + TVA = TTC)</summary>
+        <p>Le TTC (débit des 41, 53 et 511) doit égaler le HT (crédit des 70) plus la TVA (crédit des 4457), à 1 centime près. Le contrôle n'est fait que si la vente ne porte pas d'autre compte (port, débours, écart d'arrondi en 658 ou 758).</p>
+        <p><span class="pastille rouge"></span>Écart : rouge, avec la piste de calcul TTC − HT − TVA.</p>
+        <p>Exemple fictif : ticket Z avec 240 € en caisse et 1 000 € en 511, pour 1 000 € HT et 200 € de TVA. Écart de 40 € : rouge.</p>
+      </details>
+      <details>
+        <summary>23 — Vente sans TVA</summary>
+        <p>Engagement : chaque vente avec un HT positif et aucune TVA collectée. <span class="pastille jaune"></span>Jaune, une ligne par vente.</p>
+        <p>Trésorerie : chaque opération avec un produit 70 et aucune TVA, sauf si l'écriture de la journée est juste (voir 23 de la partie 20) ou si son mois est déjà signalé par le contrôle 25. <span class="pastille jaune"></span>Un seul point jaune, avec le total et la liste des opérations.</p>
+      </details>
+      <details>
+        <summary>24 — Date de pièce</summary>
+        <p>La date de pièce est comparée à la date d'écriture et à l'exercice.</p>
+        <ul>
+          <li><span class="pastille rouge"></span>Pièce datée hors de l'exercice : rouge.</li>
+          <li><span class="pastille jaune"></span>Plus de 30 jours d'écart avec la date d'écriture : jaune.</li>
+        </ul>
+      </details>
+      <details>
+        <summary>25 — Mois sans TVA collectée (trésorerie)</summary>
+        <p>Pour chaque mois, l'outil totalise les comptes 70 et la TVA collectée des écritures de banque qui portent des recettes. Il retient les mois d'au moins 1 000 € de recettes, et il en faut au moins trois.</p>
+        <p>Pour chaque mois retenu, il calcule la médiane des taux TVA / recettes des autres mois. Si cette médiane atteint 2 % et que le taux du mois est inférieur au quart de la médiane : <span class="pastille rouge"></span>rouge.</p>
+        <p>Le montant est la TVA manquante estimée : recettes du mois × taux médian − TVA comptabilisée. Les opérations du mois sortent du point 23.</p>
+        <p>Exemple fictif : six mois à 20 %, puis un mois de 1 500 € de recettes sans TVA. Ce mois est rouge, pour 300 € de TVA manquante estimée.</p>
+      </details>
+    </div>
+
+    <h3>32. Doublons (31 à 33)</h3>
+    <div class="faq">
+      <details>
+        <summary>31 — Achat en double</summary>
+        <p>Engagement : deux factures d'achat du même fournisseur, au même TTC. Les références sont comparées en majuscules, sans espace, point, tiret, tiret bas ni barre : « BP-778 » et « bp 778 » sont la même référence. « Dates proches » veut dire 3 jours d'écart au plus.</p>
+        <ul>
+          <li><span class="pastille rouge"></span>Même référence, avec un chiffre et moins de 25 jours d'écart : rouge.</li>
+          <li><span class="pastille rouge"></span>Même référence sans chiffre (référence générique, par exemple « Bail ») : rouge seulement si les dates sont proches.</li>
+          <li><span class="pastille jaune"></span>Références différentes, dates proches et ventilation identique (mêmes montants sur chaque compte de charge, d'immobilisation et de TVA) : jaune. Il peut s'agir de deux livraisons, ou de l'échéance suivante d'un contrat (charge constatée d'avance).</li>
+          <li>Références différentes et ventilation différente : pas d'alerte.</li>
+          <li><span class="pastille rouge"></span>Une référence absente et dates proches : rouge.</li>
+        </ul>
+        <p>Trésorerie : deux opérations de même libellé et de même charge, à 3 jours d'écart au plus. <span class="pastille rouge"></span>Rouge.</p>
+      </details>
+      <details>
+        <summary>32 — Vente en double</summary>
+        <p>Deux ventes au même client, au même TTC, le même jour. Pour une vente au comptant, la caisse (53) ou le compte 511 tient lieu de client. <span class="pastille rouge"></span>Rouge.</p>
+      </details>
+      <details>
+        <summary>33 — Mouvement bancaire en double</summary>
+        <p>Deux écritures distinctes portent sur le même compte 512 un mouvement de même date, même montant, même sens et même libellé. <span class="pastille jaune"></span>Jaune. Ce contrôle est peu utile quand la banque est centralisée par jour : une seule ligne de banque par écriture.</p>
+      </details>
+    </div>
+
+    <h3>33. Comptes de tiers (41 à 43) — engagement seulement</h3>
+    <div class="faq">
+      <details>
+        <summary>41 — Lignes non lettrées anciennes</summary>
+        <p>Si aucune ligne de tiers n'est lettrée : <span class="pastille rouge"></span>un point rouge unique.</p>
+        <p>Sinon, par compte de tiers : lignes non lettrées de plus de 60 jours à la date d'arrêté (réglage « Délai de lettrage »), hors paires débit/crédit de même montant (contrôle 42).</p>
+        <ul>
+          <li><span class="pastille rouge"></span>Net d'au moins 1 000 € : rouge.</li>
+          <li><span class="pastille jaune"></span>Net de 50 € à 1 000 € : jaune.</li>
+          <li><span class="pastille vert"></span>Net de moins de 50 € : vert.</li>
+        </ul>
+      </details>
+      <details>
+        <summary>42 — Débit et crédit de même montant non lettrés</summary>
+        <p>Sur un même tiers, un débit et un crédit non lettrés de même montant. <span class="pastille vert"></span>Vert : à lettrer s'ils se correspondent.</p>
+      </details>
+      <details>
+        <summary>43 — Solde inversé</summary>
+        <p>Client créditeur ou fournisseur débiteur de plus de 1 €, avec la piste débits − crédits. <span class="pastille jaune"></span>Jaune à partir de 50 €, <span class="pastille vert"></span>vert en dessous.</p>
+      </details>
+    </div>
+
+    <h3>34. Caisse (51 et 52)</h3>
+    <div class="faq">
+      <details>
+        <summary>51 — Caisse créditrice</summary>
+        <p>Le solde de chaque compte 53 est recalculé jour par jour, à-nouveaux compris. Un solde du soir négatif est signalé. <span class="pastille rouge"></span>Rouge, avec le premier jour, le pire solde et sa piste.</p>
+        <p>Caisse centralisée en fin de mois : si au moins 80 % des entrées en caisse (débits hors à-nouveaux) viennent de ventes passées le dernier jour du mois, seul le dernier solde de chaque mois est contrôlé. Un point <span class="pastille vert"></span>vert le signale et demande le brouillard de caisse quotidien.</p>
+        <p>Exemple fictif : remises en banque de 300 € et 200 € dans le mois, ticket Z de 800 € le 31. La caisse paraît créditrice en cours de mois, mais elle est positive en fin de mois : un point vert, pas de rouge.</p>
+      </details>
+      <details>
+        <summary>52 — Caisse élevée</summary>
+        <p>Solde au-delà du plafond (5 000 € par défaut, réglage « Plafond de caisse »). Les mêmes soldes que pour le 51 sont retenus : chaque soir, ou chaque fin de mois si la caisse est centralisée. <span class="pastille jaune"></span>Jaune.</p>
+      </details>
+    </div>
+
+    <h3>35. Comptes d'attente (61 et 62)</h3>
+    <div class="faq">
+      <details>
+        <summary>61 — Solde en attente</summary>
+        <p>Comptes 471, 472 et 473 avec un solde ou des lignes non lettrées. <span class="pastille rouge"></span>Rouge si le solde atteint 1 000 €, <span class="pastille jaune"></span>jaune sinon.</p>
+      </details>
+      <details>
+        <summary>62 — Piste de reclassement</summary>
+        <p>Une ligne en attente de même montant qu'une ligne de tiers non lettrée, de sens opposé. <span class="pastille vert"></span>Vert : piste à confirmer sur le relevé. En trésorerie, faute de comptes de tiers, le contrôle ne trouve en général rien.</p>
+      </details>
+    </div>
+
+    <h3>36. TVA (71 à 73)</h3>
+    <div class="faq">
+      <details>
+        <summary>71 — Taux de TVA incohérent</summary>
+        <p>Taux admis : 20 %, 10 %, 5,5 % et 2,1 %, à 1 € près (réglage interne « tolérance TVA »).</p>
+        <ul>
+          <li>Vente à une ligne de HT et une ligne de TVA : la TVA doit tomber sur l'un des taux.</li>
+          <li>Vente à plusieurs taux (au moins deux lignes de HT et autant de lignes de TVA, comme un ticket Z) : chaque ligne de TVA doit correspondre à une ligne de HT à l'un des taux. Sinon, le point cite la ligne de TVA sans correspondance.</li>
+          <li>Autre vente à plusieurs lignes, et tout achat : seule une TVA supérieure à 20 % des montants HT est signalée.</li>
+          <li>Trésorerie : le contrôle porte sur chaque opération, sauf si l'écriture de la journée est juste.</li>
+        </ul>
+        <p><span class="pastille jaune"></span>Jaune, avec le taux constaté et la piste TVA comptabilisée − TVA attendue au taux le plus proche. À l'achat, la TVA attendue se calcule sur le TTC du fournisseur : le montant reste juste si le HT et la TVA ont été inversés.</p>
+        <p>Exemple fictif : achat de 10,25 € TTC saisi avec 1,05 € HT et 9,20 € de TVA. TVA attendue à 20 % sur le TTC : 1,71 €. Écart : 7,49 €.</p>
+      </details>
+      <details>
+        <summary>72 — TVA déduite sur une dépense exclue</summary>
+        <p>Sur un achat avec TVA déductible :</p>
+        <ul>
+          <li>cadeaux (6234) ;</li>
+          <li>hébergement (625 avec un libellé du type hôtel, nuitée, logement) ;</li>
+          <li>matériel de transport (2182), à vérifier sur la carte grise ;</li>
+          <li>carburant de type essence (606, 6022 ou 625 avec un libellé essence, SP95, E10…) quand la TVA égale 20 % de la base, donc déduite à 100 %.</li>
+        </ul>
+        <p><span class="pastille jaune"></span>Jaune, un point par nature et par pièce (par opération en trésorerie).</p>
+        <p>Cadeaux : pas d'alerte quand la charge 6234 plus la TVA de la pièce (de l'opération en trésorerie) ne dépasse pas 73 € TTC. Exemple fictif : 50 € HT et 10 € de TVA, pas d'alerte ; 100 € HT et 20 € de TVA, jaune.</p>
+      </details>
+      <details>
+        <summary>73 — TVA collectée comptabilisée et TVA déclarée</summary>
+        <p>Pour chaque période due, la TVA collectée comptabilisée (crédit des 4457 hors OD de TVA) est comparée à la TVA reprise dans l'OD de déclaration (débit des 4457). L'OD est rattachée au mois cité dans son libellé ; sinon, une OD datée avant le 25 enregistre la déclaration du mois précédent.</p>
+        <ul>
+          <li><span class="pastille vert"></span>Écarts qui se compensent sur plusieurs périodes, à 1 € près : vert (décalage de rattachement).</li>
+          <li><span class="pastille jaune"></span>Même compensation, mais étalée sur plus de deux périodes en écart, ou avec un premier écart d'au moins 1 000 € : jaune. Le montant affiché est le premier écart.</li>
+          <li><span class="pastille rouge"></span>Écart non compensé d'au moins 100 € : rouge ; <span class="pastille jaune"></span>jaune au-delà de 1 €.</li>
+        </ul>
+      </details>
+    </div>
+
+    <h3>37. OD périodiques (81 à 83)</h3>
+    <div class="faq">
+      <details>
+        <summary>81 — Paie du mois</summary>
+        <p>Si l'entreprise a des salariés, chaque mois écoulé depuis plus de 31 jours à la date d'arrêté doit porter la paie.</p>
+        <ul>
+          <li>Engagement : une OD avec 641 ou 644 et 421, 425 ou 431.</li>
+          <li>Trésorerie : un débit en 641 ou 644 dans le mois.</li>
+        </ul>
+        <p><span class="pastille rouge"></span>Mois manquant : rouge.</p>
+      </details>
+      <details>
+        <summary>82 — OD de TVA de la période</summary>
+        <p>Régime mensuel ou trimestriel : chaque période dont le mois suivant est écoulé à la date d'arrêté doit avoir son OD de TVA. <span class="pastille rouge"></span>Rouge si elle manque.</p>
+        <p>Régime simplifié : acomptes de juillet et de décembre en 44581 (mois de l'acompte ou mois suivant). <span class="pastille jaune"></span>Jaune s'il manque.</p>
+      </details>
+      <details>
+        <summary>83 — Extournes d'ouverture (engagement)</summary>
+        <p>Chaque à-nouveau non lettré sur 408, 418, 4286, 4386, 4486, 4686, 486 ou 487 doit trouver, dans l'exercice, une ligne du même compte, de même montant et de sens opposé. Sinon : <span class="pastille jaune"></span>jaune.</p>
+        <p>Exemple fictif : à-nouveau de 300 € au crédit du 408, sans OD 408 de 300 € au débit. Jaune.</p>
+        <p>Extourne globale : après l'appariement ligne à ligne, si le total des à-nouveaux restants d'un compte égale le total des lignes de sens opposé restantes du même compte, aucune alerte. Exemple fictif : à-nouveaux de 100 € et 200 € au crédit du 408, une seule OD de 300 € au débit : pas d'alerte.</p>
+      </details>
+    </div>
+
+    <h3>38. Charges (91)</h3>
+    <div class="faq">
+      <details>
+        <summary>91 — Petit équipement au-delà de 500 € HT</summary>
+        <p>Ligne hors à-nouveaux au débit de 6063 ou 6068, d'au moins 500 € HT. <span class="pastille jaune"></span>Jaune : vérifier sur la facture s'il s'agit d'un bien durable à immobiliser. Les deux méthodes.</p>
+        <p>Exemple fictif : 650 € HT en 6063, jaune ; 450 € HT, pas d'alerte.</p>
+      </details>
+    </div>
+
+    <h2>40. Réglages</h2>
+    <ul>
+      <li><strong>Comptabilité</strong> : détectée, engagement ou trésorerie. Change les contrôles faits (voir 20).</li>
+      <li><strong>Régime de TVA</strong> : détecté, mensuel, trimestriel, simplifié (CA12) ou non assujetti. Non assujetti supprime les contrôles 73 et 82.</li>
+      <li><strong>Salariés</strong> : détectés, oui ou non. Non supprime le contrôle 81.</li>
+      <li><strong>Plafond de caisse</strong> : 5 000 € par défaut (contrôle 52).</li>
+      <li><strong>Délai de lettrage</strong> : 60 jours par défaut (contrôle 41).</li>
+    </ul>
+    <p>Réglages internes, non modifiables dans la page : tolérance de TVA 1 €, écart de dates des doublons 3 jours, écart entre date de pièce et date d'écriture 30 jours. Les seuils fixes (50 €, 500 €, 1 000 €, 80 %) sont décrits avec chaque contrôle.</p>
+    <p>La valeur détectée s'affiche sous chaque réglage. Les réglages sont gardés avec le dossier.</p>
+
+    <h2>50. Lecture de la revue</h2>
+    <h3>51. Couleurs</h3>
+    <ul>
+      <li><span class="pastille rouge"></span><strong>Rouge</strong> : erreur à corriger avant la clôture.</li>
+      <li><span class="pastille jaune"></span><strong>Jaune</strong> : point à vérifier sur pièce.</li>
+      <li><span class="pastille vert"></span><strong>Vert</strong> : amélioration ou piste (lettrage, reclassement, décalage, petit montant).</li>
+    </ul>
+    <p>Les points sont triés par couleur, puis par numéro de contrôle. Les compteurs en tête de revue donnent le nombre de points par couleur et le nombre de points traités.</p>
+    <h3>52. Lire un point</h3>
+    <p>Première colonne : le compte et la correction. Deuxième colonne : la justification, avec la règle et sa source. Le montant ouvre, quand il existe, une piste de calcul. Exemple fictif : « 445 TVA – juin 2026 : pas d'OD de TVA pour juin 2026 ».</p>
+    <p>Le détail d'un point liste au plus 12 lignes d'écriture.</p>
+    <h3>53. Case « traité » et notes</h3>
+    <p>La case « traité » grise le point et date le traitement. Le champ « Note de supervision » garde un commentaire. Les cases et les notes sont gardées avec le dossier. À la réouverture, déposez de nouveau le FEC : les points sont retrouvés par leur identifiant.</p>
+    <p>Filtres : importance, thème, et « Masquer les points traités ».</p>
+    <h3>54. Export Excel et PDF</h3>
+    <ul>
+      <li><strong>Excel</strong> : une ligne par point, avec importance, point, justification, montant, traité (☐ ou ☑, modifiable), note et thème.</li>
+      <li><strong>PDF de supervision</strong> : document interne. Il reprend le dossier, l'exercice, le décompte des points, puis les points par couleur, avec les notes et la mention « [Traité] ».</li>
+    </ul>
+
+    <h2>60. Limites connues</h2>
+    <ul>
+      <li>La détection de la méthode repose sur le nombre de lignes de tiers. Un dossier de trésorerie qui utilise des comptes 411 pour quelques clients peut être pris pour un dossier d'engagement, et l'inverse. Le contrôle 81 donne alors des mois de paie manquants à tort : forcer la méthode.</li>
+      <li>Le contrôle 71 ne connaît pas le taux propre à chaque compte de vente. Une vente à 10 % taxée à 20 % passe si le montant tombe sur un taux légal.</li>
+      <li>La TVA déductible déclarée n'est pas rapprochée de la TVA déductible comptabilisée : la TVA sur services n'est déductible qu'au paiement, et les déclarations sont arrondies à l'euro. Une règle fiable reste à définir.</li>
+      <li>Le contrôle 72 donne un point par opération : plusieurs cadeaux d'une même journée font plusieurs points.</li>
+      <li>Le contrôle 33 est peu utile quand la banque est centralisée par jour.</li>
+      <li>Les justifications citent les textes en vigueur au 1er janvier 2026. Elles ne remplacent pas l'examen des pièces.</li>
+    </ul>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Le Fil d’Ariane — générateurs d'écritures pour ACDCompta et Sage Génération Experts, sur <a href="https://fildariane.fr/">fildariane.fr</a></span>
+    <span>Calcul effectué dans votre navigateur : vos saisies ne sont jamais envoyées.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+</body>
+</html>

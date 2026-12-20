@@ -1,0 +1,300 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Mini-scanner : lit une carte grise (PDF, scan ou photo) et préremplit « Plafond véhicule » ou « Avantage en nature véhicule » : immatriculation, première immatriculation, marque et modèle, énergie, CO₂. Lecture dans le navigateur, sans envoi du document.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Mini-scanner — Le Fil d’Ariane</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Le Fil d’Ariane">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Mini-scanner — Le Fil d’Ariane">
+<meta property="og:description" content="Mini-scanner : lit une carte grise (PDF, scan ou photo) et préremplit « Plafond véhicule » ou « Avantage en nature véhicule » : immatriculation, première immatriculation, marque et modèle, énergie, CO₂. Lecture dans le navigateur, sans envoi du document.">
+<meta property="og:url" content="https://fildariane.fr/mini-scanner.html">
+<link rel="canonical" href="https://fildariane.fr/mini-scanner.html">
+<meta property="og:image" content="https://fildariane.fr/images/og-tempete.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Un navire dans la tempête, avec le slogan « Quand la période fiscale se déchaîne, gardez le cap. »">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="commun.css">
+<!-- Polices de tout écran, demandées dès l'en-tête plutôt qu'après la lecture du style. -->
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur">
+    <p class="eyebrow">Lecture de la carte grise — PDF, scan ou photo</p>
+    <h1>Mini-<em>scanner.</em></h1>
+    <p class="lead">Cet outil lit la carte grise à votre place et en reprend les rubriques utiles dans « Plafond véhicule », « Taxes véhicules de tourisme » ou « Avantage en nature véhicule ».</p>
+    <p class="lead">Déposez le fichier, vérifiez les valeurs lues, puis ouvrez l'outil prérempli. Le document est lu dans votre navigateur : il n'est envoyé nulle part.</p>
+
+    <div class="grille">
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">01 — Carte grise</p>
+          <p class="aide-bloc">Certificat d'immatriculation : immatriculation (A), première immatriculation (B), marque et modèle (D.1, D.3), date du certificat (I), genre (J.1), énergie (P.3) et CO₂ (V.7). <strong>Prix, date d'acquisition et mode de détention n'y figurent pas</strong> : ils restent à saisir dans l'outil.</p>
+          <label class="lecteur-depot" id="depot">
+            <input id="fichier" class="lecteur-fichier" type="file" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp">
+            <span class="lecteur-titre">Glisser un PDF ou une photo ici</span>
+            <span class="lecteur-sous">ou cliquer pour choisir un fichier</span>
+          </label>
+          <div class="lecteur-suivi">
+            <p class="lecteur-etat" id="etatLecture" role="status"></p>
+            <button class="btn ghost" id="arreter" type="button" hidden>Arrêter la lecture</button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">Comment c'est lu</p>
+          <p class="aide-bloc">Un PDF qui contient du texte est lu en entier, en une ou deux secondes. Un PDF scanné ou une photo passe par une reconnaissance de caractères en français : environ 5 Mo sont chargés au premier usage, puis gardés pour le hors-ligne. Photographiez la carte grise à plat, bien éclairée, sans reflet.</p>
+          <p class="aide-bloc">Chaque page scannée demande quelques secondes : 10 pages scannées au plus sont reconnues, et la lecture s'arrête dès que l'immatriculation, la date B, l'énergie et le CO₂ sont trouvés. « Arrêter la lecture » garde les pages déjà lues.</p>
+        </section>
+      </div>
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow" id="titreLu">02 — Données lues</p>
+          <ul class="alertes" id="alertesLecture"></ul>
+          <div class="cadre-table lecteur-resultat" id="cadreLu" hidden>
+            <table>
+              <thead>
+                <tr><th>Donnée</th><th>Valeur lue</th></tr>
+              </thead>
+              <tbody id="lu"></tbody>
+            </table>
+          </div>
+          <p class="vide" id="videLu">Déposez une carte grise pour voir les données reconnues.</p>
+          <details class="lecteur-texte" id="texteLu" hidden>
+            <summary id="resumeTexte">Texte lu</summary>
+            <pre id="texte"></pre>
+          </details>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">03 — Préremplir un outil</p>
+          <p class="aide-bloc">L'outil s'ouvre avec les champs repris surlignés ; les autres gardent leurs valeurs habituelles. Les valeurs ne passent que par cet onglet du navigateur.</p>
+          <div class="scanner-cibles" id="cibles"></div>
+        </section>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Lecture avec pdf.js et Tesseract.js, hébergés avec le site</span>
+    <span>Document lu dans votre navigateur, jamais envoyé.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script src="lecteur.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, L = window.MiniLecteur, $ = M.$;
+  var doc = null;   // dernière carte grise lue
+
+  // La lecture s'arrête dès que ces rubriques sont trouvées (pages scannées suivantes sautées).
+  function complet(d) { return !!(d.immat && d.b && d.co2 && d.energie); }
+  function nomVehicule(d) { return [d.marque && d.marque.valeur, d.modele && d.modele.valeur].filter(Boolean).join(" "); }
+
+  function lignes(d) {
+    var l = [];
+    if (d.immat) l.push(["Immatriculation (A)", d.immat.valeur, d.immat.ligne]);
+    if (d.b) l.push(["Première immatriculation (B)", M.dateFr(d.b.valeur), d.b.ligne]);
+    if (d.marque || d.modele) l.push(["Marque et modèle (D.1, D.3)", nomVehicule(d), (d.marque || d.modele).ligne]);
+    if (d.i) l.push(["Date du certificat (I)", M.dateFr(d.i.valeur), d.i.ligne]);
+    if (d.genre) l.push(["Genre national (J.1)", d.genre.valeur, d.genre.ligne]);
+    if (d.energie) l.push(["Énergie (P.3)", d.energie.valeur + (d.energie.nom ? " — " + d.energie.nom : ""), d.energie.ligne]);
+    if (d.co2) l.push(["Taux de CO₂ (V.7)", d.co2.valeur + " g/km", d.co2.ligne]);
+    return l;
+  }
+  function alertes(d) {
+    var a = [];
+    if (!d.co2) a.push("Taux de CO₂ (rubrique V.7) non trouvé.");
+    if (!d.b) a.push("Date de première immatriculation (rubrique B) non trouvée.");
+    if (d.genre && d.genre.valeur !== "VP") a.push("Genre « " + d.genre.valeur + " » (rubrique J.1) : ce n'est pas une voiture particulière. Vérifiez que le véhicule relève bien des véhicules de tourisme avant d'appliquer le plafond.");
+    if (d.energie && d.energie.valeur === "EL" && d.co2 && +d.co2.valeur > 0) a.push("Énergie « EL » (électrique) avec un CO₂ de " + d.co2.valeur + " g/km : relisez la rubrique V.7.");
+    return a;
+  }
+
+  // Outils préremplis : champs(d) rend les champs de leur page ({ id, valeur, libelle }).
+  var CIBLES = [
+    { page: "plafond-vehicule.html", nom: "Plafond véhicule", champs: function (d) {
+      var c = [];
+      if (d.immat) c.push({ id: "vehicule", valeur: d.immat.valeur, libelle: "véhicule" });
+      if (d.co2) c.push({ id: "co2", valeur: d.co2.valeur, libelle: "CO₂" });
+      if (d.b) {
+        var jb = L.jour(d.b.valeur);
+        c.push({ id: "ancien", valeur: jb < L.jour({ a: 2004, m: 6, j: 2 }), libelle: "mise en circulation avant le 2 juin 2004" });
+        // Les cartes grises établies depuis le 1er mars 2020 portent un CO2 mesuré en WLTP.
+        c.push({ id: "norme", valeur: jb >= L.jour({ a: 2020, m: 3, j: 1 }) ? "wltp" : "autre", libelle: "mesure WLTP ou NEDC" });
+      }
+      return c;
+    } },
+    { page: "tvs.html", nom: "Taxes véhicules de tourisme", champs: function (d) {
+      var c = [];
+      if (d.immat) c.push({ id: "immat", valeur: d.immat.valeur, libelle: "immatriculation" });
+      if (d.marque) c.push({ id: "marque", valeur: d.marque.valeur, libelle: "marque" });
+      if (d.modele) c.push({ id: "modele", valeur: d.modele.valeur, libelle: "modèle" });
+      if (d.b) c.push({ id: "b", valeur: d.b.valeur, libelle: "première immatriculation" });
+      if (d.categorie) { var cat = d.categorie.valeur.slice(0, 2).toUpperCase(); c.push({ id: "categorie", valeur: cat === "M1" || cat === "N1" ? cat : "autre", libelle: "catégorie" }); }
+      if (d.genre) c.push({ id: "genre", valeur: d.genre.valeur, libelle: "genre" });
+      if (d.carrosserie) c.push({ id: "carrosserie", valeur: d.carrosserie.valeur, libelle: "carrosserie" });
+      if (d.places) c.push({ id: "places", valeur: d.places.valeur, libelle: "places assises" });
+      if (d.energie) c.push({ id: "energie", valeur: d.energie.valeur, libelle: "énergie" });
+      if (d.co2) c.push({ id: "co2", valeur: d.co2.valeur, libelle: "CO₂" });
+      if (d.cv) c.push({ id: "cv", valeur: d.cv.valeur, libelle: "puissance fiscale" });
+      if (d.euro && d.euro.valeur) c.push({ id: "euro", valeur: +d.euro.valeur <= 3 ? "3" : d.euro.valeur, libelle: "norme Euro" });
+      if (d.reception) c.push({ id: "reception", valeur: d.reception.europeenne, libelle: "réception européenne" });
+      return c;
+    } },
+    { page: "avantage-nature.html", nom: "Avantage en nature", champs: function (d) {
+      var c = [];
+      if (d.immat) c.push({ id: "immat", valeur: d.immat.valeur, libelle: "immatriculation" });
+      if (nomVehicule(d)) c.push({ id: "vehicule", valeur: nomVehicule(d), libelle: "marque et modèle" });
+      if (d.energie) c.push({ id: "electrique", valeur: d.energie.valeur === "EL", libelle: "100 % électrique" });
+      if (d.b) {
+        // Âge au 1er janvier de l'année en cours : plus de 5 ans si la première
+        // immatriculation précède le 1er janvier de l'année moins 5.
+        var annee = new Date().getFullYear();
+        c.push({ id: "age", valeur: L.jour(d.b.valeur) < L.jour({ a: annee - 5, m: 1, j: 1 }) ? "ancien" : "recent", libelle: "âge du véhicule (au 1er janvier " + annee + ")" });
+      }
+      return c;
+    } }
+  ];
+
+  // Pages du document qui n'ont pas été lues, et pourquoi.
+  function pagesNonLues(doc) {
+    var m = [], n = doc.scanneesNonLues;
+    if (doc.arretPage) m.push("Lecture arrêtée à la page " + doc.arretPage + " sur " + doc.total + " : les pages suivantes n'ont pas été lues.");
+    else {
+      if (n && doc.suffisant) m.push("Les rubriques cherchées ont été trouvées : " + n + " page" + (n > 1 ? "s scannées suivantes n'ont" : " scannée suivante n'a") + " pas été reconnue" + (n > 1 ? "s" : "") + ".");
+      else if (n) m.push("Seules les " + L.PAGES_OCR_MAX + " premières pages scannées ont été reconnues (" + n + " de plus dans le document).");
+      if (doc.reste) m.push("Seules les " + L.PAGES_MAX + " premières pages ont été lues (" + doc.reste + " de plus dans le document).");
+    }
+    return m;
+  }
+  function el(balise, classe, texte) {
+    var e = document.createElement(balise);
+    if (classe) e.className = classe;
+    if (texte !== undefined) e.textContent = texte;
+    return e;
+  }
+
+  // Affiche les données de la carte grise lue et les outils à préremplir.
+  function affiche() {
+    var corps = $("lu"), liste = $("alertesLecture"), cibles = $("cibles");
+    corps.textContent = ""; liste.textContent = ""; cibles.textContent = "";
+    var d = doc ? L.carteGrise(doc) : null, l = d && d.reconnue ? lignes(d) : [];
+    var messages = [];
+    if (doc && doc.ocr) messages.push("Texte reconnu sur une image : relisez chaque valeur avant de vous en servir.");
+    if (d && !d.reconnue) messages.push("Ce document ne ressemble pas à une carte grise : aucune rubrique V.7, J.1 ou P.3 n'a été trouvée.");
+    else if (d) messages = messages.concat(alertes(d));
+    if (doc) messages = messages.concat(pagesNonLues(doc));
+    messages.forEach(function (m) { liste.appendChild(el("li", "", m)); });
+    l.forEach(function (x) {
+      var tr = el("tr");
+      tr.appendChild(el("td", "", x[0]));
+      tr.appendChild(el("td", "", x[1]));
+      corps.appendChild(tr);
+    });
+    $("cadreLu").hidden = !l.length;
+    $("videLu").hidden = !!l.length;
+    $("videLu").textContent = doc ? "Aucune rubrique de carte grise reconnue." : "Déposez une carte grise pour voir les données reconnues.";
+    $("texteLu").hidden = !doc;
+    if (doc) {
+      $("resumeTexte").textContent = "Texte lu (" + doc.lignes.length + " lignes" + (doc.ocr ? ", reconnaissance de caractères" : "") + ")";
+      $("texte").textContent = doc.texte;
+    }
+    $("titreLu").textContent = "02 — Données lues" + (doc ? " dans « " + doc.nom + " »" : "");
+
+    // Un bouton par outil, avec les champs qu'il recevra.
+    CIBLES.forEach(function (c) {
+      var champs = d && d.reconnue ? c.champs(d) : [];
+      var ligne = el("div", "scanner-cible");
+      var b = el("button", "btn", "Ouvrir « " + c.nom + " » prérempli");
+      b.type = "button";
+      b.disabled = !champs.length;
+      b.addEventListener("click", function () {
+        if (!M.envoieScanner(c.page, doc.nom, champs)) { $("etatLecture").textContent = "Envoi impossible dans ce navigateur (mémoire de l'onglet bloquée)."; return; }
+        location.href = c.page;
+      });
+      ligne.appendChild(b);
+      ligne.appendChild(el("span", "aide-bloc", champs.length ? "Remplit : " + champs.map(function (x) { return x.libelle; }).join(", ") + "." :
+                                                (doc ? "Aucun champ de cet outil n'a été trouvé dans le document." : "Disponible une fois la carte grise lue.")));
+      cibles.appendChild(ligne);
+    });
+  }
+
+  var occupe = false, lecture = null;
+  function traite(fichier) {
+    if (!fichier || occupe) return;
+    occupe = true;
+    $("depot").classList.add("occupe");
+    lecture = L.lireDocument(fichier, {
+      etat: function (e) { $("etatLecture").textContent = e; },
+      assez: function (partiel) { var d = L.carteGrise(partiel); return d.reconnue && complet(d); }
+    });
+    $("arreter").hidden = false;
+    $("arreter").disabled = false;
+    lecture.then(function (d) {
+      doc = d;
+      $("etatLecture").textContent = "« " + d.nom + " » lu" + (d.total > 1 ? " : " + (d.arretPage ? (d.arretPage - 1) + " page" + (d.arretPage > 2 ? "s" : "") + " sur " + d.total : d.total + " pages") : "") + ".";
+    }).catch(function (e) {
+      doc = null;
+      $("etatLecture").textContent = e && e.message ? e.message : "Lecture impossible.";
+    }).then(function () {
+      occupe = false;
+      lecture = null;
+      $("arreter").hidden = true;
+      $("depot").classList.remove("occupe");
+      $("fichier").value = "";
+      affiche();
+    });
+  }
+
+  $("arreter").addEventListener("click", function () {
+    if (!lecture) return;
+    lecture.arreter();
+    $("arreter").disabled = true;
+    $("etatLecture").textContent = "Arrêt de la lecture…";
+  });
+  $("fichier").addEventListener("change", function () { traite($("fichier").files[0]); });
+  ["dragenter", "dragover"].forEach(function (t) {
+    $("depot").addEventListener(t, function (e) { e.preventDefault(); $("depot").classList.add("survol"); });
+  });
+  ["dragleave", "drop"].forEach(function (t) {
+    $("depot").addEventListener(t, function () { $("depot").classList.remove("survol"); });
+  });
+  $("depot").addEventListener("drop", function (e) { e.preventDefault(); traite(e.dataTransfer.files[0]); });
+  // Un fichier lâché à côté de la zone ne doit pas remplacer la page.
+  window.addEventListener("dragover", function (e) { e.preventDefault(); });
+  window.addEventListener("drop", function (e) { if (!$("depot").contains(e.target)) e.preventDefault(); });
+  document.addEventListener("mini-outils-reinitialise", function () { doc = null; $("etatLecture").textContent = ""; affiche(); });
+  affiche();
+})();
+</script>
+</body>
+</html>

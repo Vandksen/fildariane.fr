@@ -1,0 +1,713 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Classes de Nice proposées à partir de l'activité du client, taxes de dépôt d'une marque française (INPI) et d'une marque de l'Union européenne (EUIPO), ligne de débours pour la facture, et fichier calendrier des relances de renouvellement.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Taxes de dépôt de marque — Le Fil d’Ariane</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Le Fil d’Ariane">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Taxes de dépôt de marque — Le Fil d’Ariane">
+<meta property="og:description" content="Taxes INPI et EUIPO selon le nombre de classes, ligne de débours pour la facture et relances de renouvellement dans votre calendrier.">
+<meta property="og:url" content="https://fildariane.fr/taxes-marque.html">
+<link rel="canonical" href="https://fildariane.fr/taxes-marque.html">
+<meta property="og:image" content="https://fildariane.fr/images/og/taxes-marque.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="« Taxes de dépôt de marque », un outil du Fil d’Ariane, sur un navire dans la tempête, avec le slogan « Quand la période fiscale se déchaîne, gardez le cap. »">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="commun.css">
+<!-- Polices de tout écran, demandées dès l'en-tête plutôt qu'après la lecture du style. -->
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+tbody tr.office td { font-weight: 500; background: var(--cream); }
+td.montant, th.montant { text-align: right; font-family: var(--mono); white-space: nowrap; }
+.ligne-facture { margin: 4px 0 14px; padding: 12px 14px; border: 1px dashed var(--line); border-radius: var(--rayon-m); font-family: var(--mono); font-size: 14px; }
+.pastille-etat.a-confirmer { margin-left: 6px; vertical-align: middle; }
+.sources { margin: 10px 0 0; padding-left: 18px; font-size: 13px; color: var(--muted); }
+.sources a { color: var(--blue-texte); }
+.zone-activite { width: 100%; min-height: 76px; padding: 10px 12px; resize: vertical; font-family: var(--sans); font-size: 15px; line-height: 1.4;
+                 color: var(--ink); background: var(--cream); border: 1px solid var(--line); border-radius: var(--rayon-m); }
+.zone-activite:focus { outline: 2px solid var(--blue); outline-offset: 1px; border-color: var(--blue); }
+/* Petit titre commun (.sous-titre), ici avec ses boutons à droite. */
+.sous-titre { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.liste-classes { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--line); }
+.liste-classes li { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; gap: 12px; align-items: start; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.liste-classes .num-classe { display: inline-grid; place-items: center; height: 30px; border-radius: var(--rayon-m); background: var(--blue); color: var(--on-blue);
+                             font-family: var(--mono); font-weight: 700; font-size: 14px; }
+.liste-classes .proposee .num-classe { background: var(--chip); color: var(--blue-texte); }
+.liste-classes .intitule { font-size: 14px; line-height: 1.4; color: var(--ink); }
+.liste-classes .pourquoi { display: block; margin-top: 3px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.liste-classes .btn.ghost { white-space: nowrap; }
+.sous-titre .actions { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+.etat-liste { margin: -4px 0 6px; min-height: 0; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.etat-liste:empty { display: none; }
+.etat-liste button { margin-left: 6px; padding: 0; border: 0; background: none; font: inherit; color: var(--blue-texte); text-decoration: underline; cursor: pointer; text-transform: none; }
+.liste-classes .vide { display: block; padding: 12px 16px; font-size: 14px; color: var(--muted); }
+.ajout-classe { position: relative; }
+.encadre { margin: 20px 0 0; padding: 4px 16px 8px; border: 1px solid var(--line); border-radius: var(--rayon-l); background: var(--paper); }
+.encadre .sous-titre { margin-top: 12px; }
+.encadre .liste-classes li:last-child { border-bottom: 0; }
+.encadre + .aide-bloc { margin-top: 12px; }
+.bloc-ajout { padding-bottom: 16px; background: color-mix(in srgb, var(--blue) 4%, transparent); }
+/* Menu de recherche des classes : dessin commun de .choix-liste, numéro de classe en colonne. */
+.menu-classes { z-index: 20; max-height: 320px; }
+.menu-classes li { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 10px; line-height: 1.35; }
+.menu-classes li strong { font-family: var(--mono); color: var(--blue-texte); }
+.menu-classes li.deja { color: var(--muted); }
+.menu-classes li.aucune { display: block; cursor: default; color: var(--muted); background: none; }
+.pastilles { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.pastille { display: inline-flex; align-items: center; gap: 5px; padding: 3px 10px; border-radius: var(--rayon-bouton); border: 1px solid color-mix(in srgb, var(--blue) 35%, transparent); background: transparent; color: var(--blue-texte);
+            font-family: var(--sans); font-size: 13px; line-height: 1.35; text-align: left; cursor: pointer; }
+.pastille:hover { background: color-mix(in srgb, var(--blue) 8%, transparent); }
+.pastille.choisie { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
+.pastille:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.liste-classes li.ligne-vide { display: block; }
+.menu-classes li.groupe { display: block; }
+.sous-titre .actions { display: flex; align-items: center; gap: 10px; }
+.sous-titre .aide { text-transform: none; letter-spacing: 0; color: var(--muted); font-size: 11px; }
+</style>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur">
+    <p class="eyebrow">Propriété intellectuelle — INPI et EUIPO</p>
+    <h1>Taxes de dépôt <em>de marque.</em></h1>
+    <p class="lead">Cet outil chiffre les taxes de dépôt d'une marque à l'INPI ou à l'EUIPO selon le nombre de classes. Il prépare la ligne de débours de la facture et les relances de renouvellement pour votre calendrier.</p>
+    <p class="lead">Décrivez en quelques mots l'activité du client : l'outil propose les classes de Nice correspondantes, à retenir ou à compléter depuis la liste des 45 classes. La marque est protégée 10 ans ; le fichier calendrier place une relance 6 mois et 3 mois avant la fin de validité.</p>
+
+    <div class="zone-pro" id="zonePro">
+    <div class="contenu-pro">
+    <div class="grille">
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">01 — Dépôt</p>
+          <div class="champ">
+            <label for="client">Client<span class="aide">Facultatif</span></label>
+            <input id="client" type="text" value="MIRABELLE ENTREPRISE">
+          </div>
+          <div class="champ">
+            <label for="marque">Marque</label>
+            <input id="marque" type="text" value="MIRABELLE">
+          </div>
+          <div class="champ">
+            <label for="dateDepot">Date de dépôt<span class="aide">Point de départ des 10 ans</span></label>
+            <input id="dateDepot" type="date" value="">
+          </div>
+          <div class="champ">
+            <label for="numero">N° de dépôt<span class="aide">Facultatif, repris dans le calendrier</span></label>
+            <input id="numero" type="text" value="">
+          </div>
+          <input id="classes" type="hidden" value="29, 30, 43">
+          <input id="libelles" type="hidden" value="">
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">03 — Offices</p>
+          <div class="champ">
+            <label for="inpi">Marque française<span class="aide">INPI, dépôt en ligne</span></label>
+            <input id="inpi" type="checkbox" class="bascule" role="switch" checked>
+          </div>
+          <div class="champ">
+            <label for="euipo">Marque de l'Union européenne<span class="aide">EUIPO, dépôt en ligne</span></label>
+            <input id="euipo" type="checkbox" class="bascule" role="switch">
+          </div>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">04 — Honoraires</p>
+          <div class="champ">
+            <label for="marge">Marge par dépôt<span class="aide">En € HT, facultatif. Facturée en honoraires, soumise à la TVA</span></label>
+            <input id="marge" class="droite" type="text" inputmode="decimal" placeholder="0" value="">
+          </div>
+          <div class="champ">
+            <label for="tauxTva">Taux de TVA sur la marge<span class="aide">En %</span></label>
+            <input id="tauxTva" class="droite" type="text" inputmode="decimal" value="20">
+          </div>
+        </section>
+      </div>
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">02 — Classes de Nice</p>
+          <label class="sous-titre" for="activite">Activité du client<span class="aide">Quelques mots suffisent</span></label>
+          <textarea id="activite" class="zone-activite" rows="3" placeholder="Ex. : restaurant avec service traiteur et pâtisseries à emporter">Restaurant avec service traiteur, plats cuisinés et pâtisseries à emporter</textarea>
+
+          <div class="encadre">
+          <p class="sous-titre"><span>Classes proposées</span><button class="btn ghost" id="toutAjouter" type="button">Tout ajouter</button></p>
+          <ul class="liste-classes" id="proposees"></ul>
+          </div>
+
+          <div class="encadre bloc-ajout">
+          <label class="sous-titre" for="filtreClasse">Ajouter une classe, un produit ou un service<span class="aide">Numéro ou mots : « 35 », « traiteur », « logiciel jeux »</span></label>
+          <div class="ajout-classe">
+            <input id="filtreClasse" class="saisie-champ filtre-classe" type="text" autocomplete="off" placeholder="Rechercher parmi les 45 classes et les 10 000 produits et services"
+                   role="combobox" aria-expanded="false" aria-controls="menuClasses" aria-autocomplete="list">
+            <ul class="choix-liste menu-classes" id="menuClasses" role="listbox" hidden></ul>
+          </div>
+          </div>
+
+          <div class="encadre">
+          <p class="sous-titre"><span id="titreRetenues">Classes retenues</span><span class="actions"><button class="btn ghost" id="viderClasses" type="button">Vider la liste</button><button class="btn ghost" id="copierLibelle" type="button" title="Copier le libellé du dépôt : une ligne par classe, avec ses produits et services">Copier le libellé</button></span></p>
+          <p class="etat-liste" id="etatLibelle" role="status"></p>
+          <ul class="liste-classes" id="retenues"></ul>
+          </div>
+          <p class="aide-bloc" id="sourceNice"></p>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">05 — Taxes</p>
+          <p class="resultat" id="resultat" role="status"></p>
+          <p class="aide-bloc" id="note"></p>
+          <ul class="alertes" id="alertes"></ul>
+          <div class="cadre-table">
+            <table>
+              <thead>
+                <tr><th>Taxe</th><th class="montant">Nombre</th><th class="montant">Unitaire</th><th class="montant">Montant</th></tr>
+              </thead>
+              <tbody id="detail"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="barre">
+            <p class="eyebrow">06 — Facture</p>
+            <div class="actions">
+              <span class="etat" id="etat" role="status"></span>
+              <button class="btn ghost" id="pdf" type="button">Télécharger le justificatif PDF</button>
+              <button class="btn" id="copier" type="button">Copier la ligne de débours</button>
+            </div>
+          </div>
+          <p class="ligne-facture" id="ligneFacture"></p>
+          <div class="champ"><span class="etiquette">Débours, taxes de dépôt<span class="aide">Payées au nom du client, hors TVA</span></span><span class="valeur droite" id="vDebours"></span></div>
+          <div class="champ"><span class="etiquette">Honoraires (marge) HT</span><span class="valeur droite" id="vMarge"></span></div>
+          <div class="champ"><span class="etiquette">TVA sur honoraires</span><span class="valeur droite" id="vTva"></span></div>
+          <div class="champ"><span class="etiquette">Total à facturer TTC</span><span class="valeur droite" id="vTotal"></span></div>
+          <p class="aide-bloc">Les taxes restent des débours hors TVA si elles sont payées au nom et pour le compte du client, en vertu d'un mandat, refacturées pour leur montant exact et justifiées (CGI, art. 267, II-2°). La marge, elle, rémunère le service : elle s'ajoute aux honoraires et porte la TVA.</p>
+        </section>
+
+        <section class="panel">
+          <div class="barre">
+            <p class="eyebrow">07 — Calendrier</p>
+            <div class="actions">
+              <span class="etat" id="etatCalendrier" role="status"></span>
+              <button class="btn ghost" id="copierCalendrier" type="button" title="Copier les échéances en texte, à coller dans des notes ou un mail">Copier le calendrier</button>
+              <button class="btn" id="ics" type="button">Télécharger le calendrier (.ics)</button>
+            </div>
+          </div>
+          <div class="champ">
+            <label for="priorite">Délai de priorité<span class="aide">Ajoute la fin des 6 mois pour étendre la marque à l'étranger</span></label>
+            <input id="priorite" type="checkbox" class="bascule" role="switch">
+          </div>
+          <div class="cadre-table">
+            <table>
+              <thead>
+                <tr><th>Événement</th><th>Office</th><th class="montant">Date</th></tr>
+              </thead>
+              <tbody id="dates"></tbody>
+            </table>
+          </div>
+          <p class="aide-bloc">Le fichier s'importe dans Outlook, Google Agenda ou Calendrier (Apple) ; chaque événement rappelle la période de renouvellement, la taxe au barème actuel et le délai de grâce. INPI : fin de validité au jour anniversaire du dépôt, renouvellement dans l'année qui précède. EUIPO : fin de validité au dernier jour du mois anniversaire, renouvellement dans les 6 mois qui précèdent. Les deux offices accordent ensuite un délai de grâce de 6 mois, avec un supplément.</p>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">Barèmes</p>
+          <ul class="sources" id="sources"></ul>
+        </section>
+      </div>
+    </div>
+    </div>
+    <div class="verrou-pro" hidden></div>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Taxes de dépôt de marque, INPI et EUIPO</span>
+    <span>Calcul effectué dans votre navigateur : vos saisies ne sont jamais envoyées.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script src="compte.js"></script>
+<script src="nice-donnees.js"></script>
+<script src="nice-liste.js"></script>
+<script src="marques-moteur.js"></script>
+<script src="pdf.js"></script>
+<script src="pdf-tarifs-inpi.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, $ = M.$, T = window.MoteurMarques;
+  var OFFICES = ["inpi", "euipo"];
+  var dernier = null;   // dernier calcul, pour la copie et le calendrier
+
+  function euros(c) { return M.affiche(c) + " €"; }
+  function cellule(tr, texte, classe) {
+    var td = document.createElement("td");
+    td.textContent = texte;
+    if (classe) td.className = classe;
+    tr.appendChild(td);
+    return td;
+  }
+  function choisis() { return OFFICES.filter(function (o) { return $(o).checked; }); }
+
+  // ---------- Classes de Nice ----------
+  // Les classes retenues sont gardées dans le champ caché #classes (« 29, 30, 43 ») et les
+  // produits et services choisis dans la liste alphabétique dans #libelles (numéros de base,
+  // « 430010, 430102 ») : ils sont enregistrés avec le dossier comme les autres champs.
+  var NICE = window.NICE, LISTE = window.NICE_LISTE, PAR_NUMERO = {};
+  NICE.classes.forEach(function (c) { PAR_NUMERO[c.numero] = c; });
+  function retenues() { return T.lireClasses($("classes").value).classes; }
+  function libelles() {
+    return ($("libelles").value.match(/\d{6}/g) || []).map(function (b) { return T.indication(b, LISTE); }).filter(Boolean);
+  }
+  // Les classes affichées à l'ouverture (29, 30, 43) illustrent l'exemple de la page : dès que
+  // l'on rédige une autre activité, elles disparaissent. Celles que l'on a choisies soi-même, ou
+  // rouvertes avec un dossier enregistré, restent.
+  var classesExemple = true;
+  function ecrit(classes, choisis) {
+    classesExemple = false;
+    $("classes").value = classes.slice().sort(function (x, y) { return x - y; }).join(", ");
+    $("libelles").value = choisis.map(function (x) { return x.base; }).join(", ");
+    calcule();
+  }
+  function ajoute(n) { var l = retenues(); if (l.indexOf(n) < 0) { l.push(n); ecrit(l, libelles()); } }
+  // Retirer une classe retire aussi ses produits et services.
+  function retire(n) {
+    ecrit(retenues().filter(function (k) { return k !== n; }), libelles().filter(function (x) { return x.classe !== n; }));
+  }
+  // Choisir un produit ou un service retient sa classe.
+  function ajouteLibelle(x) {
+    var l = retenues(), c = libelles();
+    if (l.indexOf(x.classe) < 0) l.push(x.classe);
+    if (!c.some(function (y) { return y.base === x.base; })) c.push(x);
+    ecrit(l, c);
+  }
+  function retireLibelle(x) { ecrit(retenues(), libelles().filter(function (y) { return y.base !== x.base; })); }
+  function estChoisi(x) { return libelles().some(function (y) { return y.base === x.base; }); }
+
+  // Intitulé abrégé : les premiers membres, jusqu'à 150 caractères environ.
+  function court(c) {
+    var t = "", parts = c.intitule.replace(/\.$/, "").split(";");
+    for (var i = 0; i < parts.length; i++) {
+      var suite = (t ? t + ";" : "") + parts[i];
+      if (t && suite.length > 150) return t + "…";
+      t = suite;
+    }
+    return t + ".";
+  }
+  function el(balise, classe, texte) {
+    var e = document.createElement(balise);
+    if (classe) e.className = classe;
+    if (texte !== undefined) e.textContent = texte;
+    return e;
+  }
+  // Petit bouton d'une ligne de classe, précédé d'une icône du dictionnaire si nomIcone est donné.
+  function bouton(texte, aria, action, nomIcone) {
+    var b = el("button", "btn ghost petit", texte);
+    b.type = "button";
+    if (nomIcone) b.insertAdjacentHTML("afterbegin", M.icone(nomIcone, 16));
+    b.setAttribute("aria-label", aria);
+    b.addEventListener("click", action);
+    return b;
+  }
+  // Pastille d'un produit ou service : icône Ajouter pour l'ajouter, Valide s'il l'est, Supprimer
+  // (après le texte) dans la liste des classes retenues.
+  function pastille(x, retirable) {
+    var choisi = estChoisi(x), b = el("button", "pastille" + (choisi ? " choisie" : ""), x.texte);
+    b.type = "button";
+    if (retirable) b.insertAdjacentHTML("beforeend", M.icone("supprimer", 14));
+    else b.insertAdjacentHTML("afterbegin", M.icone(choisi ? "valide" : "ajouter", 14));
+    b.title = (retirable ? "Retirer « " : choisi ? "Déjà retenu : « " : "Ajouter « ") + x.texte + " » (n° de base " + x.base + ")";
+    b.addEventListener("click", function () { if (retirable || choisi) retireLibelle(x); else ajouteLibelle(x); });
+    return b;
+  }
+  function ligneClasse(c, classe, pourquoi, action, pastilles) {
+    var li = el("li", classe);
+    var num = el("span", "num-classe", c.numero);
+    var txt = el("span", "intitule", court(c));
+    txt.title = c.intitule;
+    if (pourquoi) txt.appendChild(el("span", "pourquoi", pourquoi));
+    if (pastilles && pastilles.length) {
+      var zone = el("span", "pastilles");
+      pastilles.forEach(function (p) { zone.appendChild(p); });
+      txt.appendChild(zone);
+    }
+    li.append(num, txt, action || el("span"));
+    return li;
+  }
+  function vide(ul, texte) { var li = el("li", "ligne-vide"); li.appendChild(el("span", "vide", texte)); ul.appendChild(li); }
+
+  var propositions = [];
+  function afficheClasses() {
+    var l = retenues(), choisis = libelles();
+    // Proposées, d'après la description de l'activité, avec les indications les plus proches.
+    propositions = T.suggere($("activite").value, NICE, 6, LISTE);
+    var ul = $("proposees");
+    ul.textContent = "";
+    propositions.forEach(function (s) {
+      var deja = l.indexOf(s.numero) >= 0;
+      var b = deja ? bouton("Retenue", "Classe " + s.numero + " déjà retenue", function () {}, "valide")
+                   : bouton("Ajouter", "Ajouter la classe " + s.numero, function () { ajoute(s.numero); });
+      if (deja) b.disabled = true;
+      ul.appendChild(ligneClasse(PAR_NUMERO[s.numero], "proposee", "Mots reconnus : " + s.mots.join(", "), b,
+                                 (s.indications || []).map(function (x) { return pastille(x); })));
+    });
+    if (!propositions.length) vide(ul, $("activite").value.trim() ? "Aucune classe reconnue : cherchez-les ci-dessous." :
+                                                                   "Décrivez l'activité pour obtenir des propositions.");
+    $("toutAjouter").disabled = !propositions.some(function (s) { return l.indexOf(s.numero) < 0; });
+    // Retenues, chacune avec ses produits et services choisis.
+    var r = $("retenues");
+    r.textContent = "";
+    l.forEach(function (n) {
+      var siens = choisis.filter(function (x) { return x.classe === n; });
+      r.appendChild(ligneClasse(PAR_NUMERO[n], "", siens.length ? "" : "Aucun produit ou service choisi : le libellé reprendra l'intitulé de la classe.",
+                                supprimer(n),
+                                siens.map(function (x) { return pastille(x, true); })));
+    });
+    if (!l.length) vide(r, "Aucune classe retenue.");
+    $("titreRetenues").textContent = "Classes retenues (" + l.length + ")" + (choisis.length ? ", " + choisis.length + " produit" + (choisis.length > 1 ? "s et services" : " ou service") : "");
+    $("copierLibelle").disabled = !l.length;
+    $("viderClasses").disabled = !l.length;
+    if (!$("menuClasses").hidden) montreMenu();
+  }
+
+  // Libellé du dépôt : une ligne par classe, ses produits et services séparés par « ; », ou
+  // l'intitulé de la classe si aucun n'est choisi.
+  function libelleDepot() {
+    var choisis = libelles();
+    return retenues().map(function (n) {
+      var siens = choisis.filter(function (x) { return x.classe === n; }).map(function (x) { return x.texte; });
+      return "Classe " + n + " : " + (siens.length ? siens.join(" ; ") + "." : PAR_NUMERO[n].intitule);
+    }).join("\n");
+  }
+  $("copierLibelle").addEventListener("click", function () {
+    var etat = $("etatLibelle"), b = $("copierLibelle");
+    M.pressePapiers(libelleDepot(), function () { etat.textContent = "Liste copiée"; M.fete(b); },
+                    function () { etat.textContent = "Copie impossible dans ce navigateur"; });
+  });
+
+  // Menu de recherche : les classes, puis les produits et services de la liste alphabétique.
+  var actif = 0, choix = [];
+  function montreMenu() {
+    var ul = $("menuClasses"), l = retenues(), saisie = $("filtreClasse").value;
+    var classes = T.filtreClasses(saisie, NICE), indications = saisie.trim() && !/^\d+$/.test(saisie.trim()) ? T.chercheIndications(saisie, LISTE, 40) : [];
+    if (saisie.trim()) classes = classes.slice(0, 6);
+    choix = classes.map(function (c) { return { classe: c }; }).concat(indications.map(function (x) { return { indication: x }; }));
+    actif = Math.min(actif, Math.max(choix.length - 1, 0));
+    ul.textContent = "";
+    choix.forEach(function (o, k) {
+      if (k === 0 && o.classe) ul.appendChild(el("li", "groupe", "Classes"));
+      if (o.indication && (k === 0 || choix[k - 1].classe)) ul.appendChild(el("li", "groupe", "Produits et services (liste alphabétique)"));
+      var li = el("li"), deja;
+      li.setAttribute("role", "option");
+      li.setAttribute("aria-selected", String(k === actif));
+      if (o.classe) {
+        deja = l.indexOf(o.classe.numero) >= 0;
+        li.append(el("strong", "", o.classe.numero), el("span", "", court(o.classe) + (deja ? " — retenue" : "")));
+      } else {
+        deja = estChoisi(o.indication);
+        li.append(el("strong", "", o.indication.classe), el("span", "", o.indication.texte + (deja ? " — retenu" : "")));
+      }
+      li.className = (k === actif ? "active " : "") + (deja ? "deja" : "");
+      li.addEventListener("mousedown", function (e) { e.preventDefault(); choisit(o); });
+      ul.appendChild(li);
+    });
+    if (!choix.length) ul.appendChild(el("li", "aucune", "Aucune classe ni aucun produit ou service ne contient ces mots."));
+    ul.hidden = false;
+    $("filtreClasse").setAttribute("aria-expanded", "true");
+    var sel = ul.querySelector(".active");
+    if (sel && sel.scrollIntoView) sel.scrollIntoView({ block: "nearest" });
+  }
+  function fermeMenu() { $("menuClasses").hidden = true; $("filtreClasse").setAttribute("aria-expanded", "false"); }
+  // Un choix déjà retenu se retire ; le menu reste ouvert pour en choisir d'autres.
+  function choisit(o) {
+    if (o.classe) { if (retenues().indexOf(o.classe.numero) >= 0) retire(o.classe.numero); else ajoute(o.classe.numero); }
+    else if (estChoisi(o.indication)) retireLibelle(o.indication); else ajouteLibelle(o.indication);
+  }
+  // Le menu s'ouvre quand on tape (ou avec la flèche bas pour parcourir les 45 classes), pas au
+  // simple clic dans le champ ; il se referme quand la saisie est effacée.
+  $("filtreClasse").addEventListener("input", function () {
+    actif = 0;
+    if ($("filtreClasse").value.trim()) montreMenu(); else fermeMenu();
+  });
+  $("filtreClasse").addEventListener("blur", fermeMenu);
+  $("filtreClasse").addEventListener("keydown", function (e) {
+    if (e.key === "ArrowDown") {
+      e.preventDefault();
+      if ($("menuClasses").hidden) { actif = 0; montreMenu(); } else { actif = Math.min(actif + 1, choix.length - 1); montreMenu(); }
+    }
+    else if (e.key === "ArrowUp") { e.preventDefault(); if (!$("menuClasses").hidden) { actif = Math.max(actif - 1, 0); montreMenu(); } }
+    else if (e.key === "Enter") { e.preventDefault(); if (!$("menuClasses").hidden && choix[actif]) choisit(choix[actif]); }
+    else if (e.key === "Escape") { fermeMenu(); }
+  });
+  // Supprimer une classe retenue (et ses produits et services) : icône Supprimer du dictionnaire.
+  var ICONE_SUPPRIMER = M.icone("supprimer", 18);
+  function supprimer(n) {
+    var b = el("button", "btn-icone-seule danger");
+    b.type = "button";
+    b.setAttribute("aria-label", "Supprimer la classe " + n);
+    b.innerHTML = ICONE_SUPPRIMER;
+    b.addEventListener("click", function () { retire(n); $("etatLibelle").textContent = "Classe " + n + " supprimée"; });
+    b.title = "Supprimer la classe " + n + " et ses produits et services";
+    return b;
+  }
+  // Vider la liste : toutes les classes et tous les produits et services, avec « Annuler ».
+  $("viderClasses").addEventListener("click", function () {
+    var avant = { classes: $("classes").value, libelles: $("libelles").value }, etat = $("etatLibelle");
+    ecrit([], []);
+    etat.textContent = "Liste vidée";
+    var annuler = el("button", "", "Annuler");
+    annuler.type = "button";
+    annuler.addEventListener("click", function () {
+      $("classes").value = avant.classes; $("libelles").value = avant.libelles; calcule();
+      etat.textContent = "Liste rétablie";
+    });
+    etat.appendChild(annuler);
+  });
+  $("toutAjouter").addEventListener("click", function () {
+    var l = retenues();
+    propositions.forEach(function (s) { if (l.indexOf(s.numero) < 0) l.push(s.numero); });
+    ecrit(l, libelles());
+  });
+  (function () {
+    var s = $("sourceNice"), a = el("a", "", "liste des classes avec notes explicatives (INPI)"), b = el("a", "", "liste alphabétique des produits et services (OMPI)");
+    a.href = NICE.source; a.target = "_blank"; a.rel = "noopener";
+    b.href = LISTE.source; b.target = "_blank"; b.rel = "noopener";
+    s.append("Classification de Nice " + NICE.edition + " : ", a, " et ", b, " (" + LISTE.indications.length.toLocaleString("fr-FR") +
+             " indications). Les propositions rapprochent la description de ces textes : elles se vérifient avant le dépôt.");
+  })();
+
+  function calcule() {
+    afficheClasses();
+    var alertes = [], lu = T.lireClasses($("classes").value), n = lu.classes.length;
+    var date = M.lireDate($("dateDepot").value), offices = choisis();
+    var marge = M.centimes($("marge").value), taux = parseFloat(String($("tauxTva").value).replace(",", "."));
+    if (!n) alertes.push("Retenez au moins une classe de Nice.");
+    if (!offices.length) alertes.push("Choisissez au moins un office.");
+    if (!date) alertes.push("Indiquez la date de dépôt pour le calendrier.");
+    if (isNaN(marge) || marge < 0) { alertes.push("Marge illisible : elle est comptée à zéro."); marge = 0; }
+    if (isNaN(taux) || taux < 0) taux = 0;
+
+    // Détail des taxes, office par office.
+    var corps = $("detail"), debours = 0;
+    corps.textContent = "";
+    offices.forEach(function (o) {
+      var b = T.BAREMES[o], dep = T.depot(o, n);
+      var tr = document.createElement("tr");
+      tr.className = "office";
+      var td = cellule(tr, b.nom);
+      if (!b.confirme) { var s = document.createElement("span"); s.className = "pastille-etat a-confirmer"; s.textContent = "à confirmer"; td.appendChild(s); }
+      cellule(tr, ""); cellule(tr, ""); cellule(tr, "");
+      corps.appendChild(tr);
+      dep.lignes.forEach(function (l) {
+        var r = document.createElement("tr");
+        cellule(r, l.libelle); cellule(r, String(l.nombre), "montant"); cellule(r, euros(l.unitaire), "montant"); cellule(r, euros(l.montant), "montant");
+        corps.appendChild(r);
+      });
+      var st = document.createElement("tr");
+      cellule(st, "Taxes " + b.office); cellule(st, ""); cellule(st, ""); cellule(st, euros(dep.total), "montant");
+      corps.appendChild(st);
+      debours += dep.total;
+    });
+    if (offices.length) {
+      var tot = document.createElement("tr");
+      tot.className = "total";
+      cellule(tot, "Total des taxes"); cellule(tot, n + " classe" + (n > 1 ? "s" : ""), "montant"); cellule(tot, ""); cellule(tot, euros(debours), "montant");
+      corps.appendChild(tot);
+    }
+
+    // Facture.
+    var margeTotale = marge * offices.length, tva = Math.round(margeTotale * taux / 100);
+    $("vDebours").textContent = euros(debours);
+    $("vMarge").textContent = euros(margeTotale) + (offices.length > 1 && marge ? " (" + offices.length + " dépôts)" : "");
+    $("vTva").textContent = euros(tva);
+    $("vTotal").textContent = euros(debours + margeTotale + tva);
+    $("ligneFacture").textContent = "Débours, taxes de dépôt : " + euros(debours);
+    $("copier").disabled = !debours;
+
+    $("resultat").textContent = debours ? euros(debours) : "";
+    $("note").textContent = !debours ? "" :
+      "Taxes de dépôt pour " + n + " classe" + (n > 1 ? "s" : "") + (offices.length > 1 ? ", INPI et EUIPO." : ", " + T.BAREMES[offices[0]].office + ".") +
+      (offices.indexOf("euipo") >= 0 ? " La taxe EUIPO est à payer dans le mois du dépôt, sinon la date de dépôt est perdue." : "");
+
+    // Échéances.
+    var dates = $("dates"), priorite = $("priorite").checked, depots = [], echeances = [];
+    dates.textContent = "";
+    if (date && n) {
+      offices.forEach(function (o) {
+        var dep = { office: o, marque: $("marque").value.trim() || "sans nom", client: $("client").value.trim(), numero: $("numero").value.trim(),
+                    dateDepot: date, classes: lu.classes, priorite: priorite && !depots.length };   // un seul délai de priorité
+        depots.push(dep);
+        var e = T.echeances(o, date);
+        var lignes = [["Ouverture du renouvellement", e.ouverture], ["Relance à 6 mois", e.relance6], ["Relance à 3 mois", e.relance3], ["Fin de validité", e.expiration], ["Fin du délai de grâce", e.grace]];
+        if (dep.priorite) lignes.unshift(["Fin du délai de priorité", e.priorite]);
+        // Tri par date ; à date égale, l'ordre ci-dessus (l'ouverture avant la relance).
+        lignes.sort(function (x, y) { var a = T.iso(x[1]), b = T.iso(y[1]); return a < b ? -1 : (a > b ? 1 : 0); });
+        lignes.forEach(function (l) {
+          var tr = document.createElement("tr");
+          cellule(tr, l[0]); cellule(tr, T.BAREMES[o].office); cellule(tr, M.dateFr(l[1]), "montant");
+          echeances.push([l[0], T.BAREMES[o].office, M.dateFr(l[1])]);
+          dates.appendChild(tr);
+        });
+      });
+    }
+    $("ics").disabled = !depots.length;
+    $("copierCalendrier").disabled = !depots.length;
+    $("pdf").disabled = !debours;
+
+    var ul = $("alertes");
+    ul.textContent = "";
+    alertes.forEach(function (a) { var li = document.createElement("li"); li.textContent = a; ul.appendChild(li); });
+
+    dernier = { debours: debours, depots: depots, echeances: echeances, offices: offices, n: n, date: date,
+                marge: marge, margeTotale: margeTotale, tva: tva, taux: taux };
+  }
+
+  function telecharge() {
+    if (!dernier || !dernier.depots.length) return;
+    var d = dernier.depots[0];
+    var nom = ("Marque " + d.marque + " " + T.iso(d.dateDepot)).replace(/[\\\/:*?"<>|]/g, "-") + ".ics";
+    var url = URL.createObjectURL(new Blob([T.calendrier(dernier.depots)], { type: "text/calendar;charset=utf-8" }));
+    var a = document.createElement("a");
+    a.href = url; a.download = nom;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  // ---------- Justificatif PDF ----------
+  // Dossier, classes et libellé, taxes office par office, ligne de facture, échéances et barèmes :
+  // de quoi justifier les débours refacturés au client.
+  function justificatif(d) {
+    var marque = $("marque").value.trim(), client = $("client").value.trim(), numero = $("numero").value.trim();
+    var f = window.MiniPdf.fiche("Taxes de dépôt de marque" + (marque ? " — " + marque : ""));
+    f.section("Dépôt");
+    f.ligne("Client", client).ligne("Marque", marque).ligne("Date de dépôt", d.date ? M.dateFr(d.date) : "")
+     .ligne("Numéro de dépôt", numero)
+     .ligne("Office" + (d.offices.length > 1 ? "s" : ""), d.offices.map(function (o) { return T.BAREMES[o].nom; }).join(" et "))
+     .ligne("Classes de Nice", d.n + " (" + retenues().join(", ") + ")");
+    f.section("Produits et services désignés");
+    libelleDepot().split("\n").forEach(function (l) { f.texte(l); });
+    f.section("Taxes");
+    var lignes = [];
+    d.offices.forEach(function (o) {
+      var b = T.BAREMES[o], dep = T.depot(o, d.n);
+      lignes.push(Object.assign([b.nom, "", "", ""], { gras: true }));
+      dep.lignes.forEach(function (l) { lignes.push([l.libelle, String(l.nombre), euros(l.unitaire), euros(l.montant)]); });
+      lignes.push(["Taxes " + b.office, "", "", euros(dep.total)]);
+    });
+    lignes.push(Object.assign(["Total des taxes", d.n + " classe" + (d.n > 1 ? "s" : ""), "", euros(d.debours)], { gras: true }));
+    f.tableau([{ nom: "Taxe", largeur: 289 }, { nom: "Nombre", largeur: 60, droite: true }, { nom: "Unitaire", largeur: 75, droite: true },
+               { nom: "Montant", largeur: 75, droite: true }], lignes);
+    f.total("Débours, taxes de dépôt", euros(d.debours));
+    f.section("Facture");
+    f.ligne("Débours, taxes de dépôt (hors TVA)", euros(d.debours));
+    if (d.margeTotale) {
+      f.ligne("Honoraires (marge) HT", euros(d.margeTotale) + (d.offices.length > 1 ? " (" + d.offices.length + " dépôts)" : ""))
+       .ligne("TVA sur honoraires (" + String(d.taux).replace(".", ",") + " %)", euros(d.tva));
+    }
+    f.ligne("Total à facturer TTC", euros(d.debours + d.margeTotale + d.tva), { gras: true });
+    f.texte("Les taxes restent des débours hors TVA si elles sont payées au nom et pour le compte du client, en vertu d'un mandat, " +
+            "refacturées pour leur montant exact et justifiées (CGI, art. 267, II-2°). La marge rémunère le service : elle s'ajoute aux honoraires et porte la TVA." +
+            (d.offices.indexOf("euipo") >= 0 ? " La taxe EUIPO est à payer dans le mois du dépôt, sinon la date de dépôt est perdue." : ""));
+    if (d.echeances.length) {
+      f.section("Échéances");
+      f.tableau([{ nom: "Événement", largeur: 299 }, { nom: "Office", largeur: 100 }, { nom: "Date", largeur: 100, droite: true }], d.echeances);
+      f.texte("INPI : fin de validité au jour anniversaire du dépôt, renouvellement dans l'année qui précède. EUIPO : fin de validité au dernier jour " +
+              "du mois anniversaire, renouvellement dans les 6 mois qui précèdent. Les deux offices accordent ensuite un délai de grâce de 6 mois, avec un supplément.");
+    }
+    f.section("Barèmes appliqués");
+    f.texte(d.offices.map(function (o) {
+      var b = T.BAREMES[o];
+      return b.nom + " : " + b.source + ", vérifié le " + M.dateFr(M.lireDate(b.verifieLe)) + (b.confirme ? "." : " (à confirmer).");
+    }).join("\n") + "\nClassification de Nice " + NICE.edition + ".");
+    // Tableau des tarifs des prestations de l'INPI, joint en dernières pages (pdf-tarifs-inpi.js).
+    var tarifs = window.MiniPdfAnnexes && window.MiniPdfAnnexes.tarifsInpi;
+    if (tarifs) {
+      f.texte("Le tableau des tarifs des prestations de l'INPI est joint en annexe, en dernières pages.");
+      tarifs.forEach(function (page) { f.annexe(page.titre, page); });
+    }
+    return f;
+  }
+  $("pdf").addEventListener("click", function () {
+    if (!dernier || !dernier.debours) return;
+    var marque = $("marque").value.trim();
+    justificatif(dernier).telecharger(window.MiniPdf.nomFichier(["Taxes marque", marque, dernier.date ? T.iso(dernier.date) : ""].filter(Boolean).join(" ")) + ".pdf");
+    $("etat").textContent = "Justificatif téléchargé";
+  });
+  window.justificatifPdf = function () { return dernier && dernier.debours ? justificatif(dernier) : null; };   // pour les contrôles
+
+  $("activite").addEventListener("input", function (e) {
+    if (!e.isTrusted || !classesExemple) return;   // les champs remis par un dossier rouvert ne comptent pas
+    if ($("classes").value === $("classes").defaultValue && $("libelles").value === $("libelles").defaultValue) {
+      ecrit([], []);
+      $("etatLibelle").textContent = "Classes de l'exemple retirées : ajoutez celles de cette activité.";
+    }
+    classesExemple = false;
+  });
+  document.addEventListener("mini-outils-reinitialise", function () { classesExemple = false; });
+
+  // Sources des barèmes.
+  OFFICES.forEach(function (o) {
+    var b = T.BAREMES[o], li = document.createElement("li"), a = document.createElement("a");
+    a.href = b.lien; a.target = "_blank"; a.rel = "noopener"; a.textContent = b.source;
+    li.append(b.nom + " : ", a, ", vérifié le " + M.dateFr(M.lireDate(b.verifieLe)) +
+              (b.confirme ? "." : ". Montants repris des pages de l'EUIPO sans lecture directe de la page officielle : à confirmer."));
+    $("sources").appendChild(li);
+  });
+
+  var t = new Date();
+  $("dateDepot").value = t.getFullYear() + "-" + M.deux(t.getMonth() + 1) + "-" + M.deux(t.getDate());
+  ["client", "marque", "dateDepot", "numero", "classes", "libelles", "activite", "inpi", "euipo", "marge", "tauxTva", "priorite"].forEach(function (id) {
+    $(id).addEventListener("input", calcule);
+    $(id).addEventListener("change", calcule);
+  });
+  $("copier").addEventListener("click", function () {
+    if (dernier && dernier.debours) M.copierTexte("Débours, taxes de dépôt : " + euros(dernier.debours), "Ligne copiée");
+  });
+  $("ics").addEventListener("click", telecharge);
+
+  // Calendrier en texte, à coller dans des notes ou un mail : la marque et son dépôt, puis une
+  // ligne par échéance, dans l'ordre des dates, avec l'office.
+  function texteCalendrier() {
+    if (!dernier || !dernier.depots.length) return "";
+    var d = dernier.depots[0], cle = function (fr) { return fr.split("/").reverse().join(""); };
+    var tete = "Marque " + d.marque + (d.client ? " (" + d.client + ")" : "") + " — dépôt" + (d.numero ? " n° " + d.numero : "") + " du " + M.dateFr(d.dateDepot) +
+               " — " + dernier.depots.map(function (x) { return T.BAREMES[x.office].office; }).join(" et ");
+    var lignes = dernier.echeances.slice().sort(function (a, b) { return cle(a[2]) < cle(b[2]) ? -1 : cle(a[2]) > cle(b[2]) ? 1 : 0; })
+      .map(function (e) { return e[2] + " — " + e[0] + (dernier.depots.length > 1 ? " (" + e[1] + ")" : ""); });
+    return [tete, ""].concat(lignes).join("\n");
+  }
+  $("copierCalendrier").addEventListener("click", function () {
+    var etat = $("etatCalendrier"), b = $("copierCalendrier");
+    M.pressePapiers(texteCalendrier(), function () { etat.textContent = "Calendrier copié"; M.fete(b); },
+                    function () { etat.textContent = "Copie impossible dans ce navigateur"; });
+  });
+  calcule();
+  // Outil PRO : réservé aux comptes qui y ont accès (compte.js), clé « taxes-marque ».
+  window.MiniCompte.verrouPro("taxes-marque", $("zonePro"), function () { $("client").focus({ preventScroll: true }); });
+})();
+</script>
+</body>
+</html>

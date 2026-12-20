@@ -1,0 +1,580 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="robots" content="noindex">
+<meta name="description" content="Supervision de la tenue : contrôle de la tenue comptable sur un FEC provisoire, réservé au cabinet. Saisie des ventes, doublons, lettrage, caisse, comptes d'attente, TVA, OD de paie et de TVA.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Supervision de la tenue — Le Fil d’Ariane</title>
+<link rel="stylesheet" href="commun.css">
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+.champ .valeur.fichier, .lecteur-etat { overflow-wrap: anywhere; }
+.exemple { font-size: 13px; color: var(--muted); margin: 10px 0 0; }
+/* Revue en pleine largeur sous la grille : même écart que entre les panneaux (32 px). */
+#panneauRevue { margin-top: 32px; }
+.legende { font-size: 13px; color: var(--muted); margin: 10px 0 0; }
+.reserve { text-align: center; padding: 40px 24px; }
+.reserve p { max-width: 520px; margin: 10px auto 0; color: var(--muted); }
+.compteurs { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 0; }
+.compteur { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: var(--rayon-pilule, 999px);
+  border: 1px solid var(--line); font-size: 13px; background: var(--paper, #fff); }
+.compteur strong { font-size: 15px; }
+.point-imp { display: inline-block; width: 11px; height: 11px; border-radius: 50%; flex: none; }
+.imp-rouge { background: #C62828; }
+.imp-jaune { background: #E8A200; }
+.imp-vert { background: #2E7D32; }
+/* Barre de filtres : libellés et menus au style des champs du site, case en bascule. */
+.filtres { display: flex; flex-wrap: wrap; gap: 14px 20px; align-items: flex-end; margin: 18px 0 6px; padding: 14px 16px;
+  background: var(--chip); border-radius: 12px; }
+.filtre { display: flex; flex-direction: column; gap: 6px; min-width: 200px; flex: 0 1 240px; }
+.filtre > label { font-family: var(--mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--ink); line-height: 1.4; }
+.filtre .menu-liste { position: relative; }
+.filtre .menu-liste input, .filtre select {
+  width: 100%; height: 38px; padding: 0 30px 0 12px; font-family: var(--mono); font-size: 13px; color: var(--ink);
+  background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: 8px; }
+.filtre .menu-liste input:focus, .filtre select:focus { outline: 2px solid var(--blue-texte); outline-offset: 1px; border-color: var(--blue-texte); box-shadow: 0 0 0 4px var(--voile-bleu); }
+.filtre-bascule { display: inline-flex; align-items: center; gap: 10px; height: 38px; margin-left: auto; font-size: 13px; color: var(--ink); cursor: pointer; }
+.filtre-bascule input.bascule { margin: 0; }
+@media (max-width: 820px) { .filtre { flex: 1 1 100%; } .filtre-bascule { margin-left: 0; } }
+table.revue { width: 100%; border-collapse: collapse; table-layout: fixed; }
+table.revue th, table.revue td { vertical-align: top; text-align: left; padding: 10px 8px; border-bottom: 1px solid var(--line); font-size: 13px; line-height: 1.45; }
+table.revue td { white-space: normal; overflow-wrap: anywhere; font-family: var(--sans); }
+table.revue { min-width: 760px; }
+table.revue th { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; }
+table.revue col.c-imp { width: 64px; } table.revue col.c-montant { width: 120px; } table.revue col.c-traite { width: 74px; }
+table.revue td.imp { white-space: nowrap; }
+table.revue td.imp .num { font-family: var(--mono, monospace); font-size: 12px; color: var(--muted); margin-left: 6px; }
+table.revue .compte-point { font-weight: 600; }
+table.revue .justif { color: var(--muted); }
+table.revue td.montant { text-align: right; font-family: var(--mono, monospace); white-space: nowrap; }
+table.revue td.traite { text-align: center; }
+table.revue tr.est-traite td:not(.traite) { opacity: .5; }
+table.revue tr.ligne-rouge td.imp { box-shadow: inset 3px 0 0 #C62828; }
+table.revue tr.ligne-jaune td.imp { box-shadow: inset 3px 0 0 #E8A200; }
+table.revue tr.ligne-vert td.imp { box-shadow: inset 3px 0 0 #2E7D32; }
+.note-point { width: 100%; margin-top: 8px; font: inherit; font-size: 12px; padding: 5px 8px; border: 1px solid var(--line); border-radius: 6px; background: transparent; color: inherit; }
+details.lignes { margin-top: 6px; font-size: 12px; }
+details.lignes summary { cursor: pointer; color: var(--blue-texte); }
+details.lignes table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+details.lignes td, details.lignes th { padding: 3px 6px; border-bottom: 1px solid var(--line); font-size: 12px; text-align: left; }
+details.lignes td.droite, details.lignes th.droite { text-align: right; font-family: var(--mono, monospace); }
+.vide-revue { padding: 24px 8px; text-align: center; color: var(--muted); }
+/* Téléphone : chaque point en carte, la justification sous la correction, montant et case en bas. */
+@media (max-width: 820px) {
+  table.revue { min-width: 0; }
+  table.revue thead, table.revue colgroup { display: none; }
+  table.revue, table.revue > tbody { display: block; }
+  table.revue > tbody > tr { display: grid; grid-template-columns: 26px 1fr auto; border-bottom: 1px solid var(--line); padding: 6px 0; }
+  table.revue > tbody > tr > td { border: 0; padding: 4px 6px; }
+  table.revue td.imp { grid-row: 1 / span 3; }
+  table.revue td.imp .num { display: none; }
+  table.revue > tbody > tr > td:nth-child(2), table.revue td.justif { grid-column: 2 / 4; }
+  table.revue td.montant { grid-column: 2; text-align: left; }
+  table.revue td.traite { grid-column: 3; }
+  table.revue td.vide-revue { grid-column: 1 / 4; }
+}
+</style>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur">
+    <p class="eyebrow">Tenue comptable — supervision sur FEC provisoire</p>
+    <h1>Supervision de la <em>tenue.</em></h1>
+    <p class="lead">Déposez le FEC provisoire exporté du logiciel, depuis le début de l'exercice. L'outil contrôle la saisie des ventes, les doublons, le lettrage, la caisse, les comptes d'attente, la TVA et les OD de paie et de TVA.</p>
+    <p class="lead">Chaque point se lit en deux colonnes : le compte et la correction à apporter, puis la justification de la méthode. Le fichier est lu dans votre navigateur : il n'est jamais envoyé.</p>
+    <p class="lead"><a href="supervision-tenue-aide.html">Fonctionnement de l'outil</a> : les deux méthodes (engagement, trésorerie), chaque contrôle, ses règles et ses seuils.</p>
+
+    <section class="panel reserve" id="reserve" hidden>
+      <p class="eyebrow">Outil réservé</p>
+      <h2>Réservé au cabinet</h2>
+      <p>Cet outil est ouvert aux comptes du cabinet. Connectez-vous avec votre adresse du cabinet pour l'utiliser.</p>
+      <p><a class="btn" href="connexion.html">Connexion</a></p>
+    </section>
+
+    <div id="outil" hidden>
+    <div class="grille">
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">01 — FEC provisoire</p>
+          <div class="champ">
+            <label for="dossier">Dossier<span class="aide">Repris en référence du PDF</span></label>
+            <input id="dossier" type="text" value="">
+          </div>
+          <label class="lecteur-depot" id="depot">
+            <input id="fichier" class="lecteur-fichier" type="file" accept=".txt,.csv,.tsv,text/plain">
+            <span class="lecteur-titre">Glisser le FEC provisoire ici</span>
+            <span class="lecteur-sous">ou cliquer pour choisir — fichier texte à tabulations ou à barres verticales, lu dans votre navigateur</span>
+          </label>
+          <div class="lecteur-suivi">
+            <p class="lecteur-etat" id="etatLecture" role="status"></p>
+          </div>
+          <p class="exemple" id="exemple"></p>
+          <ul class="alertes" id="alertes"></ul>
+        </section>
+      </div>
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">02 — Réglages</p>
+          <div class="champ pleine">
+            <label for="methode">Comptabilité<span class="aide" id="aideMethode">Détectée d'après les comptes de tiers (401, 411)</span></label>
+            <select id="methode" class="segments">
+              <option value="auto">Détectée</option>
+              <option value="engagement">Engagement</option>
+              <option value="tresorerie">Trésorerie</option>
+            </select>
+          </div>
+          <div class="champ">
+            <label for="regimeTva">Régime de TVA<span class="aide" id="aideRegime">Détecté d'après les OD de TVA</span></label>
+            <select id="regimeTva">
+              <option value="auto">Détecté</option>
+              <option value="mensuel">Mensuel (CA3)</option>
+              <option value="trimestriel">Trimestriel (CA3)</option>
+              <option value="ca12">Simplifié (CA12)</option>
+              <option value="aucun">Non assujetti</option>
+            </select>
+          </div>
+          <div class="champ">
+            <label for="salaries">Salariés<span class="aide" id="aideSalaries">Détectés d'après les comptes 641, 421 et 431</span></label>
+            <select id="salaries">
+              <option value="auto">Détectés</option>
+              <option value="oui">Oui</option>
+              <option value="non">Non</option>
+            </select>
+          </div>
+          <div class="champ">
+            <label for="plafondCaisse">Plafond de caisse<span class="aide">Solde au-delà duquel la caisse est signalée</span></label>
+            <input id="plafondCaisse" type="text" inputmode="decimal" value="5 000">
+          </div>
+          <div class="champ">
+            <label for="delaiLettrage">Délai de lettrage (jours)<span class="aide">Ligne de tiers non lettrée au-delà de ce délai</span></label>
+            <input id="delaiLettrage" type="text" inputmode="numeric" value="60">
+          </div>
+          <div class="synthese">
+            <div class="champ"><span class="etiquette">Fichier</span><span class="valeur droite fichier" id="nomFichier"></span></div>
+            <div class="champ"><span class="etiquette">Exercice</span><span class="valeur droite" id="exercice"></span></div>
+            <div class="champ"><span class="etiquette">Écritures jusqu'au</span><span class="valeur droite" id="arrete"></span></div>
+            <div class="champ"><span class="etiquette">Écritures</span><span class="valeur droite" id="nbEcritures"></span></div>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <section class="panel" id="panneauRevue">
+      <div class="barre">
+        <p class="eyebrow">03 — Revue de la tenue</p>
+        <div class="actions">
+          <span class="etat" id="etatRevue" role="status"></span>
+          <button class="btn ghost" id="exportExcel" type="button" disabled>Excel</button>
+          <button class="btn" id="exportPdf" type="button" disabled>PDF de supervision</button>
+        </div>
+      </div>
+      <div class="compteurs" id="compteurs"></div>
+      <div class="filtres">
+        <div class="filtre">
+          <label for="filtreImportance">Importance</label>
+          <select id="filtreImportance">
+            <option value="">Toutes</option>
+            <option value="rouge">Rouge : à corriger</option>
+            <option value="jaune">Jaune : à vérifier</option>
+            <option value="vert">Vert : à améliorer</option>
+          </select>
+        </div>
+        <div class="filtre">
+          <label for="filtreCategorie">Thème</label>
+          <select id="filtreCategorie"><option value="">Tous</option></select>
+        </div>
+        <label class="filtre-bascule"><input type="checkbox" class="bascule" role="switch" id="masquerTraites"> Masquer les points traités</label>
+      </div>
+      <div class="cadre-table">
+        <table class="revue">
+          <colgroup><col class="c-imp"><col><col><col class="c-montant"><col class="c-traite"></colgroup>
+          <thead>
+            <tr><th>Imp.</th><th>Point à corriger</th><th>Justification (méthode, pédagogie)</th><th class="droite">Montant</th><th>Traité</th></tr>
+          </thead>
+          <tbody id="revue"></tbody>
+        </table>
+      </div>
+      <p class="legende">Rouge : erreur à corriger avant la clôture. Jaune : point à vérifier sur pièce. Vert : amélioration ou piste de lettrage. Les cases « traité » et les notes sont gardées avec le dossier ; à la réouverture, déposez de nouveau le FEC.</p>
+    </section>
+    </div>
+  </div>
+</main>
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Références : PCG (règlement ANC n° 2014-03, version au 1er janvier 2026), CGI et son annexe II, code de commerce</span>
+    <span>Calcul effectué dans votre navigateur : vos fichiers ne sont jamais envoyés.</span>
+  </div>
+</footer>
+</div>
+<script src="commun.js"></script>
+<script src="fec-moteur.js"></script>
+<script src="supervision-tenue-moteur.js"></script>
+<script src="supervision-tenue-demo.js"></script>
+<script src="pdf.js"></script>
+<script src="docx.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, $ = M.$, F = window.MoteurFec, S = window.MoteurSupervision, D = window.DemoSupervisionTenue;
+  var lecture = null, nomLu = "", resultat = null;
+  var IMPORTANCE = { rouge: "À corriger", jaune: "À vérifier", vert: "À améliorer" };
+
+  // ---------- Accès : comptes du cabinet et administrateurs ----------
+  function autorise() {
+    var c = M.compteConnecte();
+    return document.documentElement.classList.contains("categorie-cabinet") || !!(c && c.admin === true);
+  }
+  function majAcces() {
+    var ok = autorise();
+    $("reserve").hidden = ok;
+    $("outil").hidden = !ok;
+  }
+  new MutationObserver(majAcces).observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+  window.addEventListener("storage", majAcces);
+  majAcces();
+
+  // ---------- État gardé avec le dossier : points traités et notes ----------
+  var suivi = { traites: {}, notes: {} };
+  M.etatDossier({
+    lit: function () { return suivi; },
+    ecrit: function (e) { suivi = { traites: (e && e.traites) || {}, notes: (e && e.notes) || {} }; if (resultat) affiche(); }
+  });
+  document.addEventListener("mini-outils-reinitialise", function () { suivi = { traites: {}, notes: {} }; if (resultat) affiche(); });
+
+  // ---------- Lecture ----------
+  function decode(tampon) {
+    try { return new TextDecoder("utf-8", { fatal: true }).decode(tampon); }
+    catch (e) { return new TextDecoder("windows-1252").decode(tampon); }
+  }
+  function charge(nom, texte, estExemple) {
+    lecture = F.lire(texte, nom);
+    nomLu = nom;
+    var alertes = $("alertes");
+    alertes.innerHTML = "";
+    var alerte = function (t) { var li = document.createElement("li"); li.textContent = t; alertes.appendChild(li); };
+    if (lecture.manquantes.length) { alerte("Colonnes absentes : " + lecture.manquantes.join(", ") + ". Le fichier n'est pas un FEC complet."); lecture = null; }
+    else if (lecture.rejets.length) alerte(lecture.rejets.length + " ligne(s) illisible(s) écartée(s) (première : ligne " + lecture.rejets[0].ligne + ", " + lecture.rejets[0].motif + ").");
+    $("exemple").textContent = estExemple ? "Exemple fictif : une société de démonstration, avec une anomalie posée pour chaque contrôle. Déposez votre FEC pour le remplacer." : "";
+    $("etatLecture").textContent = lecture ? (estExemple ? "Exemple chargé." : "Fichier lu : " + nom + ".") : "";
+    analyse();
+  }
+  function lisFichier(f) {
+    if (!f) return;
+    $("depot").classList.add("occupe");
+    $("etatLecture").textContent = "Lecture en cours…";
+    f.arrayBuffer().then(function (t) { charge(f.name, decode(t), false); }, function () {
+      $("etatLecture").textContent = "Lecture impossible : le fichier n'a pas pu être ouvert.";
+    }).then(function () { $("depot").classList.remove("occupe"); });
+  }
+  $("fichier").addEventListener("change", function () { lisFichier(this.files && this.files[0]); });
+  // Glisser-déposer : sans ces écouteurs, le navigateur ouvre le fichier au lieu de le lire.
+  ["dragenter", "dragover"].forEach(function (t) { $("depot").addEventListener(t, function (e) { e.preventDefault(); $("depot").classList.add("survol"); }); });
+  ["dragleave", "drop"].forEach(function (t) { $("depot").addEventListener(t, function () { $("depot").classList.remove("survol"); }); });
+  $("depot").addEventListener("drop", function (e) { e.preventDefault(); lisFichier(e.dataTransfer.files && e.dataTransfer.files[0]); });
+  window.addEventListener("dragover", function (e) { e.preventDefault(); });
+  window.addEventListener("drop", function (e) { e.preventDefault(); });
+
+  // ---------- Analyse ----------
+  function nombre(id, defaut) {
+    var v = parseFloat(String($(id).value).replace(/\s/g, "").replace(",", "."));
+    return isFinite(v) && v >= 0 ? v : defaut;
+  }
+  function analyse() {
+    if (!lecture) { resultat = null; affiche(); return; }
+    resultat = S.analyser(lecture, {
+      regimeTva: $("regimeTva").value, salaries: $("salaries").value, methode: $("methode").value,
+      plafondCaisse: Math.round(nombre("plafondCaisse", 5000) * 100), delaiLettrage: Math.round(nombre("delaiLettrage", 60))
+    });
+    var ex = resultat.exercice || {};
+    $("nomFichier").textContent = nomLu;
+    $("exercice").textContent = ex.debut ? ex.debut + " au " + ex.fin : "";
+    $("arrete").textContent = ex.arrete || "";
+    $("nbEcritures").textContent = String(resultat.nbEcritures);
+    var REG = { mensuel: "mensuel", trimestriel: "trimestriel", ca12: "simplifié (CA12)", aucun: "aucune OD de TVA" };
+    $("aideRegime").textContent = "Détecté : " + REG[resultat.regimeDetecte];
+    var MET = { engagement: "engagement (factures et comptes de tiers)", tresorerie: "trésorerie (recettes et dépenses au relevé)" };
+    $("aideMethode").textContent = "Détectée : " + MET[resultat.methodeDetectee] + (resultat.methode !== resultat.methodeDetectee ? " — vous avez choisi " + MET[resultat.methode].split(" (")[0] : "");
+    $("aideSalaries").textContent = "Détectés : " + (resultat.salariesDetectes ? "oui" : "non");
+    var cats = {};
+    resultat.constats.forEach(function (c) { cats[c.categorie] = 1; });
+    var sel = $("filtreCategorie"), choisi = sel.value;
+    sel.innerHTML = '<option value="">Tous</option>' + Object.keys(cats).map(function (c) { return '<option>' + xml(c) + '</option>'; }).join("");
+    sel.value = cats[choisi] ? choisi : "";
+    affiche();
+  }
+  // Les réglages et les filtres sont des champs du dossier : relus à l'ouverture d'un enregistrement.
+  ["methode", "regimeTva", "salaries", "plafondCaisse", "delaiLettrage"].forEach(function (id) {
+    $(id).addEventListener("change", analyse);
+    $(id).addEventListener("input", function () { if ($(id).tagName === "SELECT") analyse(); });
+  });
+  ["filtreImportance", "filtreCategorie", "masquerTraites"].forEach(function (id) { $(id).addEventListener("change", affiche); $(id).addEventListener("input", affiche); });
+  document.addEventListener("mini-outils-reinitialise", function () { setTimeout(analyse, 0); });
+
+  // ---------- Affichage ----------
+  function euros(c) { return S.euros(c); }
+  function compteurs() {
+    var box = $("compteurs");
+    box.innerHTML = "";
+    if (!resultat) return;
+    var traites = resultat.constats.filter(function (c) { return suivi.traites[c.id]; }).length;
+    ["rouge", "jaune", "vert"].forEach(function (k) {
+      var s = document.createElement("span");
+      s.className = "compteur";
+      s.innerHTML = '<span class="point-imp imp-' + k + '"></span><strong>' + resultat.resume[k] + '</strong> ' + IMPORTANCE[k].toLowerCase();
+      box.appendChild(s);
+    });
+    var t = document.createElement("span");
+    t.className = "compteur";
+    t.innerHTML = '<strong>' + traites + '</strong> / ' + resultat.constats.length + ' traité' + (traites > 1 ? 's' : '');
+    box.appendChild(t);
+  }
+  function tableLignes(c) {
+    if (!c.details.length) return null;
+    var d = document.createElement("details");
+    d.className = "lignes";
+    var s = document.createElement("summary");
+    s.textContent = "Voir les lignes (" + c.nbDetails + ")" + (c.nbDetails > c.details.length ? ", " + c.details.length + " premières" : "");
+    d.appendChild(s);
+    var t = document.createElement("table");
+    t.innerHTML = '<thead><tr><th>Date</th><th>Jnl</th><th>Pièce</th><th>Compte</th><th>Libellé</th><th class="droite">Débit</th><th class="droite">Crédit</th></tr></thead>';
+    var b = document.createElement("tbody");
+    c.details.forEach(function (l) {
+      var tr = document.createElement("tr");
+      [l.date, l.journal, l.piece, [l.compte, l.aux].filter(Boolean).join(" "), l.libelle, l.debit ? euros(l.debit) : "", l.credit ? euros(l.credit) : ""].forEach(function (v, k) {
+        var td = document.createElement("td");
+        td.textContent = v == null ? "" : v;
+        if (k >= 5) td.className = "droite";
+        tr.appendChild(td);
+      });
+      b.appendChild(tr);
+    });
+    t.appendChild(b);
+    d.appendChild(t);
+    return d;
+  }
+  function visibles() {
+    if (!resultat) return [];
+    var imp = $("filtreImportance").value, cat = $("filtreCategorie").value, masque = $("masquerTraites").checked;
+    return resultat.constats.filter(function (c) {
+      return (!imp || c.importance === imp) && (!cat || c.categorie === cat) && !(masque && suivi.traites[c.id]);
+    });
+  }
+  function affiche() {
+    var corps = $("revue");
+    corps.innerHTML = "";
+    compteurs();
+    $("exportExcel").disabled = $("exportPdf").disabled = !resultat;
+    if (!resultat) { $("etatRevue").textContent = ""; return; }
+    var liste = visibles();
+    $("etatRevue").textContent = liste.length === resultat.constats.length ? resultat.constats.length + " point(s)" : liste.length + " point(s) affiché(s) sur " + resultat.constats.length;
+    if (!resultat.constats.length) {
+      corps.innerHTML = '<tr><td colspan="5" class="vide-revue">Aucun point relevé : la tenue est conforme sur les contrôles menés.</td></tr>';
+      return;
+    }
+    liste.forEach(function (c) {
+      var tr = document.createElement("tr");
+      tr.className = "ligne-" + c.importance + (suivi.traites[c.id] ? " est-traite" : "");
+      var tdImp = document.createElement("td");
+      tdImp.className = "imp";
+      tdImp.innerHTML = '<span class="point-imp imp-' + c.importance + '" title="' + IMPORTANCE[c.importance] + '"></span><span class="num">' + c.controle + '</span>';
+      tdImp.setAttribute("aria-label", IMPORTANCE[c.importance] + ", contrôle " + c.controle);
+      var tdPoint = document.createElement("td");
+      var strong = document.createElement("span");
+      strong.className = "compte-point";
+      strong.textContent = c.compte + " : ";
+      tdPoint.appendChild(strong);
+      tdPoint.appendChild(document.createTextNode(c.correction));
+      var lignes = tableLignes(c);
+      if (lignes) tdPoint.appendChild(lignes);
+      var note = document.createElement("input");
+      note.type = "text";
+      note.className = "note-point";
+      note.placeholder = "Note de supervision";
+      note.setAttribute("aria-label", "Note sur le point " + c.compte);
+      note.value = suivi.notes[c.id] || "";
+      note.addEventListener("change", function () {
+        if (note.value.trim()) suivi.notes[c.id] = note.value.trim(); else delete suivi.notes[c.id];
+      });
+      tdPoint.appendChild(note);
+      var tdJ = document.createElement("td");
+      tdJ.className = "justif";
+      tdJ.textContent = c.justification;
+      var tdM = document.createElement("td");
+      tdM.className = "montant";
+      if (c.montant != null) {
+        var span = document.createElement("span");
+        span.textContent = euros(c.montant);
+        tdM.appendChild(span);
+        if (c.piste) M.pisteCalcul(span, { titre: c.piste.titre, lignes: c.piste.lignes, note: c.piste.note, contexte: c.compte });
+      }
+      var tdT = document.createElement("td");
+      tdT.className = "traite";
+      var box = document.createElement("input");
+      box.type = "checkbox";
+      box.setAttribute("aria-label", "Point traité : " + c.compte);
+      box.checked = !!suivi.traites[c.id];
+      box.addEventListener("change", function () {
+        if (box.checked) suivi.traites[c.id] = new Date().toISOString().slice(0, 10); else delete suivi.traites[c.id];
+        affiche();
+      });
+      tdT.appendChild(box);
+      [tdImp, tdPoint, tdJ, tdM, tdT].forEach(function (td) { tr.appendChild(td); });
+      corps.appendChild(tr);
+    });
+    M.navigationFleches(corps, ".a-piste");
+  }
+
+  // ---------- Export Excel (.xlsx) ----------
+  function xml(t) { return String(t == null ? "" : t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function colonne(n) { var s = ""; n++; while (n > 0) { var r = (n - 1) % 26; s = String.fromCharCode(65 + r) + s; n = Math.floor((n - 1) / 26); } return s; }
+  function classeur(titre, entetes, lignes, largeurs) {
+    // Styles : 0 normal, 1 en-tête, 2 rouge, 3 jaune, 4 vert, 5 montant, 6 texte renvoyé à la ligne, 7 titre.
+    var styles = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+      '<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00\\ &quot;€&quot;;[Red]\\-#,##0.00\\ &quot;€&quot;"/></numFmts>' +
+      '<fonts count="3"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="10"/><name val="Arial"/></font><font><b/><sz val="13"/><name val="Arial"/></font></fonts>' +
+      '<fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' +
+      '<fill><patternFill patternType="solid"><fgColor rgb="FFF4CCCC"/></patternFill></fill>' +
+      '<fill><patternFill patternType="solid"><fgColor rgb="FFFFF2CC"/></patternFill></fill>' +
+      '<fill><patternFill patternType="solid"><fgColor rgb="FFD9EAD3"/></patternFill></fill>' +
+      '<fill><patternFill patternType="solid"><fgColor rgb="FFE7E6E6"/></patternFill></fill></fills>' +
+      '<borders count="2"><border/><border><bottom style="thin"><color rgb="FFBFBFBF"/></bottom></border></borders>' +
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="8">' +
+      '<xf fontId="0" applyFont="1"><alignment vertical="top" wrapText="1"/></xf>' +
+      '<xf fontId="1" fillId="5" borderId="1" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="top" wrapText="1"/></xf>' +
+      '<xf fontId="1" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="top" horizontal="center"/></xf>' +
+      '<xf fontId="1" fillId="3" borderId="1" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="top" horizontal="center"/></xf>' +
+      '<xf fontId="1" fillId="4" borderId="1" applyFont="1" applyFill="1" applyBorder="1"><alignment vertical="top" horizontal="center"/></xf>' +
+      '<xf fontId="0" numFmtId="164" borderId="1" applyNumberFormat="1" applyBorder="1"><alignment vertical="top"/></xf>' +
+      '<xf fontId="0" borderId="1" applyBorder="1"><alignment vertical="top" wrapText="1"/></xf>' +
+      '<xf fontId="2" applyFont="1"/></cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+    var cellule = function (ref, v) {
+      if (v && typeof v === "object") {
+        if (v.nombre != null) return '<c r="' + ref + '" s="' + (v.style || 5) + '"><v>' + v.nombre + '</v></c>';
+        return '<c r="' + ref + '" s="' + (v.style || 6) + '" t="inlineStr"><is><t xml:space="preserve">' + xml(v.texte) + '</t></is></c>';
+      }
+      return '<c r="' + ref + '" s="6" t="inlineStr"><is><t xml:space="preserve">' + xml(v) + '</t></is></c>';
+    };
+    var rangs = ['<row r="1"><c r="A1" s="7" t="inlineStr"><is><t>' + xml(titre) + '</t></is></c></row>',
+      '<row r="3">' + entetes.map(function (e, k) { return '<c r="' + colonne(k) + '3" s="1" t="inlineStr"><is><t>' + xml(e) + '</t></is></c>'; }).join("") + '</row>'];
+    lignes.forEach(function (l, i) {
+      var r = i + 4;
+      rangs.push('<row r="' + r + '">' + l.map(function (v, k) { return cellule(colonne(k) + r, v); }).join("") + '</row>');
+    });
+    var der = lignes.length + 3;
+    var colTraite = colonne(entetes.indexOf("Traité"));
+    var feuille = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
+      '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+      '<sheetViews><sheetView workbookViewId="0"><pane ySplit="3" topLeftCell="A4" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>' +
+      '<cols>' + largeurs.map(function (w, k) { return '<col min="' + (k + 1) + '" max="' + (k + 1) + '" width="' + w + '" customWidth="1"/>'; }).join("") + '</cols>' +
+      '<sheetData>' + rangs.join("") + '</sheetData>' +
+      (lignes.length ? '<autoFilter ref="A3:' + colonne(entetes.length - 1) + der + '"/>' : '') +
+      (lignes.length ? '<dataValidations count="1"><dataValidation type="list" allowBlank="1" showDropDown="0" sqref="' + colTraite + '4:' + colTraite + der + '"><formula1>"☐,☑"</formula1></dataValidation></dataValidations>' : '') +
+      '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/>' +
+      '<pageSetup orientation="landscape" paperSize="9" fitToHeight="0"/></worksheet>';
+    var zip = window.MiniZip.creer()
+      .ajoute("[Content_Types].xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
+        '<Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>' +
+        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>' +
+        '<Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>' +
+        '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>')
+      .ajoute("_rels/.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>')
+      .ajoute("xl/workbook.xml", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+        '<sheets><sheet name="Supervision" sheetId="1" r:id="rId1"/></sheets>' +
+        (lignes.length ? '<definedNames><definedName name="_xlnm._FilterDatabase" localSheetId="0" hidden="1">Supervision!$A$3:$' + colonne(entetes.length - 1) + '$' + der + '</definedName></definedNames>' : '') + '</workbook>')
+      .ajoute("xl/_rels/workbook.xml.rels", '<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">' +
+        '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>' +
+        '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>')
+      .ajoute("xl/styles.xml", styles)
+      .ajoute("xl/worksheets/sheet1.xml", feuille);
+    return zip.octets();
+  }
+  function nomExport(ext) {
+    var dossier = $("dossier").value.trim().replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ") || "dossier";
+    return "Supervision de la tenue - " + dossier + "." + ext;
+  }
+  function telecharge(octets, type, nom) {
+    var url = URL.createObjectURL(new Blob([octets], { type: type }));
+    var a = document.createElement("a");
+    a.href = url; a.download = nom;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+  }
+  function lignesExport() {
+    var STYLE = { rouge: 2, jaune: 3, vert: 4 };
+    return resultat.constats.map(function (c) {
+      return [{ texte: IMPORTANCE[c.importance], style: STYLE[c.importance] }, c.point, c.justification,
+        c.montant == null ? "" : { nombre: (c.montant / 100).toFixed(2) }, suivi.traites[c.id] ? "☑" : "☐", suivi.notes[c.id] || "", c.categorie + " (" + c.controle + ")"];
+    });
+  }
+  $("exportExcel").addEventListener("click", function () {
+    if (!resultat) return;
+    var titre = "Supervision de la tenue — " + ($("dossier").value.trim() || nomLu) + " — écritures jusqu'au " + (resultat.exercice.arrete || "");
+    var octets = classeur(titre, ["Importance", "Point à corriger", "Justification (méthode, pédagogie)", "Montant", "Traité", "Note", "Thème"], lignesExport(), [13, 60, 60, 14, 8, 30, 22]);
+    telecharge(octets, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", nomExport("xlsx"));
+  });
+
+  // ---------- PDF de supervision (document interne) ----------
+  function sansSymbole(t) { return String(t).replace(/→/g, "vers"); }
+  // Hauteur d'un sujet du PDF (en points), pour qu'il ne se coupe pas d'une page à l'autre.
+  function hauteurSujet(c, k) {
+    var P = window.MiniPdf, l = 499, n = function (t, taille, gras) { return P.couper(t, l, taille, gras).length * taille * 1.45; };
+    var tete = sansSymbole(c.compte) + (c.montant != null ? " — " + S.euros(c.montant) : "") + (suivi.traites[c.id] ? "[Traité] " : "");
+    var h = (k ? 26 : 14) + 24 + n(tete, 9, true) + n(sansSymbole(c.correction), 9) + n("Justification : " + c.justification, 8.5);
+    if (suivi.notes[c.id]) h += 12 + n("Note : " + suivi.notes[c.id], 8.5);
+    return h;
+  }
+  $("exportPdf").addEventListener("click", function () {
+    if (!resultat) return;
+    var P = window.MiniPdf, f = P.fiche("Supervision de la tenue");
+    var ex = resultat.exercice;
+    f.section("Dossier");
+    f.ligne("Dossier", $("dossier").value.trim());
+    f.ligne("Fichier", nomLu);
+    f.ligne("Exercice", ex.debut ? ex.debut + " au " + ex.fin : "");
+    f.ligne("Écritures jusqu'au", ex.arrete);
+    var traites = resultat.constats.filter(function (c) { return suivi.traites[c.id]; }).length;
+    f.ligne("Points relevés", resultat.resume.rouge + " à corriger, " + resultat.resume.jaune + " à vérifier, " + resultat.resume.vert + " à améliorer");
+    f.ligne("Points traités", traites + " sur " + resultat.constats.length);
+    ["rouge", "jaune", "vert"].forEach(function (imp) {
+      var liste = resultat.constats.filter(function (c) { return c.importance === imp; });
+      if (!liste.length) return;
+      f.garde(hauteurSujet(liste[0], 0) + 50);   // le titre de section ne reste pas seul en bas de page
+      f.section(IMPORTANCE[imp] + " (" + liste.length + ")");
+      liste.forEach(function (c, k) {
+        var tete = (suivi.traites[c.id] ? "[Traité] " : "") + sansSymbole(c.compte) + (c.montant != null ? " — " + S.euros(c.montant) : "");
+        f.garde(hauteurSujet(c, k));
+        if (k) f.filet(10);
+        f.paragraphe(tete, { gras: true, taille: 9, avant: k ? 16 : 14, couleur: imp === "rouge" ? "rouge" : (imp === "vert" ? "vert" : null) });
+        f.paragraphe(sansSymbole(c.correction), { taille: 9, avant: 12 });
+        f.paragraphe("Justification : " + c.justification, { taille: 8.5, avant: 12, couleur: "gris" });
+        if (suivi.notes[c.id]) f.paragraphe("Note : " + suivi.notes[c.id], { taille: 8.5, avant: 12 });
+      });
+    });
+    f.texte("Document interne de supervision. Contrôles automatiques sur le FEC provisoire : chaque point est à vérifier sur pièce avant correction.");
+    f.telecharger(nomExport("pdf"));
+  });
+
+  // ---------- Démarrage : exemple fictif ----------
+  charge(D.nom, D.texte(), true);
+})();
+</script>
+</body>
+</html>

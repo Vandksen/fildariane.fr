@@ -1,0 +1,3611 @@
+/* Le Fil d’Ariane — fonctions communes : montants, dates, tableau d'écritures, copie pour ACDCompta ou Sage Génération Experts.
+   Chaque page attend les éléments d'id : lignes, vide, copier, etat, alertes ; et, si elle
+   affiche le bloc de contrôle, totDebit, totCredit, equilibre, nbLignes. */
+window.MiniOutils = (function () {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var ecritures = [];
+
+  // Numéro de version affiché en bas du menu. À augmenter à CHAQUE publication :
+  // dernier chiffre pour une retouche, chiffre du milieu pour un nouvel outil.
+  // C'est ce numéro qui déclenche la mise à jour automatique des pages déjà ouvertes
+  // (voir verifieVersion) : sans changement de numéro, pas de mise à jour.
+  // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
+  // consultent pour savoir si une nouvelle version est publiée.
+  // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
+  var VERSION = "1.148.5";
+
+  // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
+  // sa page et sur sa carte de l'accueil (voir etiquettesType).
+  //   calcul  : des paramètres saisis (taux, montants, dates) ;
+  //   balance : une balance collée ;
+  //   detail  : le détail collé d'un compte (grand livre, relevé, écritures) ;
+  //   document : un document déposé (PDF, scan ou photo).
+  var TYPES = {
+    calcul: { nom: "Calcul", aide: "Outil de calcul : il travaille sur les paramètres que vous saisissez." },
+    balance: { nom: "Balance", aide: "Il travaille sur une balance collée." },
+    detail: { nom: "Détail d'un compte", aide: "Il travaille sur le détail collé d'un compte : grand livre, relevé ou écritures." },
+    document: { nom: "Document", aide: "Il lit un document déposé : PDF, scan ou photo." }
+  };
+
+  // Catégorie « Outils de production » du menu : écritures courantes de la tenue.
+  // Catégorie « Onboarding » : arrivée d'un nouveau client (courrier de résiliation de la mission du
+  // confrère, puis reprise du dossier auprès de lui), dans l'ordre où le cabinet les envoie.
+  var ONBOARDING = [
+    { fichier: "resiliation-mission.html", nom: "Résiliation de mission", type: "calcul", nouveau: "2026-12-15", mots: "resiliation resilier mission lettre de mission expert comptable courrier recommande preavis fin tva paie dsn changement cabinet" },
+    { fichier: "reprise-dossier.html", nom: "Reprise de dossier", type: "calcul", nouveau: "2026-12-15", mots: "reprise dossier nouveau client confrere precedent expert comptable lettre de mission mail fec deontologie 163 relance ics" }
+  ];
+  // Pour ajouter un outil : une ligne ici, à sa place dans l'ordre d'affichage.
+  // « sous » : sous-menu de la catégorie (titre dans le menu et sur l'accueil), dans toutes les
+  // catégories sauf Onboarding ; les outils d'un même sous-menu se suivent.
+  var PRODUCTION = [
+    { fichier: "extournes.html", nom: "Extournes", sous: "Écritures courantes", type: "detail", mots: "contre-passation ouverture inventaire reprise extourne 4081 4181 4686 4687" },
+    { fichier: "abo-mensuel.html", nom: "Abonnement mensuel", sous: "Écritures courantes", type: "calcul", mots: "abonnement charges constatees avance cca 486 etalement loyer 613 pca 487" },
+    { fichier: "loyer-bureau.html", nom: "Loyer du bureau à domicile", sous: "Dirigeant", type: "calcul", mots: "domicile loyer quote-part bureau" },
+    { fichier: "rem-gerance.html", nom: "Rémunération gérance", sous: "Dirigeant", type: "calcul", mots: "gerant remuneration 644 108 compte courant 455" },
+    { fichier: "indemnites-km.html", nom: "Indemnités kilométriques", sous: "Dirigeant", type: "calcul", mots: "ik kilometres kilometriques bareme frais vehicule deplacement 6251" },
+    { fichier: "cotisations-urssaf.html", nom: "Cotisations Urssaf", sous: "Dirigeant", type: "document", nouveau: "2026-12-14", mots: "urssaf cotisations sociales regularisation provisionnelles definitives artiste auteur tns csg crds cfp 431 646 6378" },
+    { fichier: "import-banque.html", nom: "Import banque", sous: "Banque", type: "detail", mots: "releve banque 512 csv import rapprochement bancaire" },
+    { fichier: "releve-carte.html", nom: "Relevé de carte différée", sous: "Banque", type: "document", nouveau: "2026-12-15", mots: "releve carte bancaire cb debit differe 467 467cb 467relcb paiements carte regroupement banque" }
+  ];
+  // Catégorie « Clôture » du menu : calculs et écritures d'inventaire, révision des comptes.
+  var CLOTURE = [
+    { fichier: "fnp.html", nom: "Calcul de FNP", sous: "Écritures d'inventaire", type: "calcul", mots: "factures non parvenues 408 4081 charges a payer provision prorata" },
+    { fichier: "interets-courus.html", horsCabinet: true, nom: "Intérêts courus", sous: "Écritures d'inventaire", type: "detail", mots: "icne emprunt 1688 interets courus 66116 echeancier" },
+    { fichier: "decomposition-immeuble.html", nom: "Décomposition immeuble", sous: "Écritures d'inventaire", type: "calcul", mots: "composants terrain amortissement batiment immeuble 2131 2135" },
+    { fichier: "subventions.html", nom: "Reprise des subventions", sous: "Écritures d'inventaire", type: "calcul", mots: "subvention investissement 131 139 777 reprise" },
+    { fichier: "revalorisation-loyer.html", nom: "Revalorisation de loyer", sous: "Écritures d'inventaire", type: "detail", mots: "irl ilc ilat indice loyer bail" },
+    { fichier: "combinaisons.html", nom: "Chercheur de combinaisons", sous: "Révision", type: "detail", mots: "lettrage somme montants rapprochement pointage" },
+    { fichier: "revue-tiers.html", nom: "Revue assistée des tiers", sous: "Révision", type: "detail", pro: true, mots: "401 411 lettrage fournisseurs clients balance agee" },
+    { fichier: "points-suspens.html", nom: "Points en suspens", sous: "Révision", type: "calcul", nouveau: "2026-12-13", mots: "lps points en suspens pieces manquantes liste client bilan tenue cycles relance pdf mail" },
+    { fichier: "reunion-synthese.html", nom: "Réunion de synthèse", sous: "Révision", type: "calcul", pro: true, nouveau: "2026-12-18", mots: "reunion synthese revue dossier actions todo decisions client recap mail equipe bilan" },
+    { fichier: "note-synthese.html", nom: "Note de synthèse", sous: "Révision", type: "calcul", nouveau: "2026-12-18", mots: "note synthese revue dossier bilan points saillants associe visa enjeux bibliotheque sujets" }
+  ];
+  // Catégorie « Fiscalité » : TVA, avantages, véhicules et taxes annuelles (ancienne catégorie « Taxes » comprise).
+  var FISCALITE = [
+    { fichier: "tva-annee.html", nom: "TVA de l'année", sous: "TVA", type: "detail", mots: "tva 4457 4456 44571 44566 ca3 rapprochement controle" },
+    { fichier: "recap-ca3.html", nom: "Récapitulatif des CA3", sous: "TVA", type: "document", mots: "ca3 tva declarations" },
+    { fichier: "tva-avantages-nature.html", nom: "TVA avantages en nature", sous: "TVA", type: "calcul", mots: "aen tva collectee vehicule" },
+    { fichier: "marchand-de-biens.html", nom: "Marchand de biens", sous: "TVA", type: "calcul", pro: true, nouveau: "2026-12-12", mots: "mdb tva sur marge immobilier achat revente 268 1115 droits mutation lots immeuble neuf" },
+    { fichier: "avantage-nature.html", nom: "Avantage en nature véhicule", sous: "Véhicules et avantages", type: "calcul", mots: "aen voiture vehicule logement" },
+    { fichier: "plafond-vehicule.html", horsCabinet: true, nom: "Plafond véhicule", sous: "Véhicules et avantages", type: "calcul", mots: "tvs amortissement non deductible vehicule voiture" },
+    { fichier: "tvs.html", nom: "Taxes véhicules (ex-TVS)", sous: "Véhicules et avantages", type: "document", mots: "tvs taxe vehicules societes co2" },
+    { fichier: "cfe-plafonnement.html", horsCabinet: true, nom: "Plafonnement de la CFE", sous: "Impôts et taxes", type: "document", mots: "cfe 1327 valeur ajoutee 63511 cotisation fonciere" },
+    { fichier: "medecins-secteur1.html", nom: "Médecins secteur 1", sous: "Impôts et taxes", type: "calcul", mots: "medecin 2035 bnc csg" },
+    { fichier: "taxes-marque.html", nom: "Taxes de dépôt de marque", sous: "Impôts et taxes", type: "calcul", pro: true, mots: "inpi marque depot" }
+  ];
+  // Catégorie « Conseil » : aide à la décision du dirigeant et recouvrement.
+  var CONSEIL = [
+    { fichier: "remuneration-dirigeant.html", nom: "Rémunération du dirigeant", sous: "Dirigeant", type: "calcul", mots: "dividendes salaire tns sas sarl is ir", nouveau: "2026-12-09" },
+    { fichier: "recommandations.html", nom: "Recommandations", sous: "Dirigeant", pro: true, mots: "recommandations conseil mail cartes cheques vacances cesu prefinance prevoyance dirigeant", nouveau: "2026-12-10" },
+    { fichier: "transmission.html", nom: "Valorisation et transmission", sous: "Dirigeant", type: "calcul", pro: true, mots: "evaluation cession valorisation titres" },
+    { fichier: "penalites-retard.html", nom: "Pénalités de retard", sous: "Recouvrement", type: "calcul", mots: "interets moratoires retard paiement 40 indemnite forfaitaire recouvrement" }
+  ];
+  var OUTILS = ONBOARDING.concat(PRODUCTION, CLOTURE, FISCALITE, CONSEIL);
+  // Outils retirés du site mais gardés pour un usage en local : absents du menu et de l'accueil,
+  // ils gardent l'encadré « Menu » des dossiers (outilPage).
+  // Pour en retirer un : sa ligne de OUTILS vient ici. Vide pour l'instant.
+  var HORS_MENU = [];
+  // horsCabinet: true : outil masqué en mode cabinet (html.categorie-cabinet, comptes du domaine
+  // du cabinet) : absent du menu, de l'accueil, des recherches et des « Étape suivante ».
+  // Le masquage passe par la classe « hors-cabinet » (commun.css), posée par marqueHorsCabinet sur
+  // chaque lien vers ces outils : il suit la connexion et la déconnexion sans recharger la page.
+  // La page de l'outil reste ouverte à qui en a l'adresse.
+  function estCabinet() { return document.documentElement.classList.contains("categorie-cabinet"); }
+  function marqueHorsCabinet(racine) {
+    ONBOARDING.concat(PRODUCTION, CLOTURE, FISCALITE, CONSEIL).forEach(function (o) {
+      if (!o.horsCabinet) return;
+      Array.prototype.forEach.call((racine || document).querySelectorAll('a[href="' + o.fichier + '"]'), function (a) { a.classList.add("hors-cabinet"); });
+    });
+  }
+  // Catégorie « Analyse » du menu : contrôles et revues à partir de données collées.
+  // Pour y ajouter une page : une ligne ici, de la même forme que dans OUTILS.
+  var ANALYSE = [
+    { fichier: "controle-coherence.html", nom: "Contrôle de cohérence", sous: "Contrôles", type: "balance", mots: "balance controle anomalies" },
+    { fichier: "supervision-tenue.html", nom: "Supervision de la tenue", sous: "Contrôles", type: "detail", nouveau: "2026-12-14", mots: "supervision tenue fec provisoire doublons lettrage caisse attente 471 tva od paie numerotation factures cabinet" },
+    { fichier: "dates-week-end.html", nom: "Dates de week-end", sous: "Contrôles", type: "detail", mots: "dimanche ferie dates" },
+    { fichier: "lecteur-fec.html", nom: "Lecteur de FEC", sous: "Lecture des données", type: "detail", mots: "fec fichier ecritures" },
+    { fichier: "analyse-achats.html", nom: "Analyse des achats et ventes", sous: "Lecture des données", type: "detail", mots: "achats ventes fournisseurs clients" }
+  ];
+  // Catégorie « Dashboard » du menu : outils qui s'appuient sur les comptes 4886 et 4887
+  // tenus par cycle. Pour y ajouter une page :
+  // une ligne ici, de la même forme que dans OUTILS.
+  // Vide depuis le retrait de « Cutter » (rangé dans anciens-outils, à reprendre plus tard) :
+  // la catégorie n'est alors affichée ni dans le menu ni sur l'accueil. Pour le remettre :
+  //   { fichier: "etalement.html", nom: "Cutter", type: "calcul" }
+  var DASHBOARD = [];
+  // Catégorie « Référentiel » du menu : pages de consultation, lisibles aussi sur téléphone.
+  // Pour y ajouter une page : une ligne ici, de la même forme que dans OUTILS.
+  // pro: true (dans n'importe quelle catégorie) : outil PRO, réservé aux comptes qui y ont accès
+  // (compte.js) ; il porte une pastille « PRO » dans le menu, sur l'accueil et sur sa page.
+  // « sous » : sous-catégorie du menu ; les pages d'une même sous-catégorie se suivent dans la liste.
+  var REFERENTIEL = [
+    { fichier: "pcg.html", nom: "Plan de comptes", sous: "Comptabilité", mots: "pcg comptes plan" },
+    { fichier: "reglement-pcg.html", nom: "Règlement du PCG", sous: "Comptabilité", mots: "anc 2014-03 pcg reglement" },
+    { fichier: "guide-bnc.html", nom: "Guide fiscal BNC", sous: "Fiscalité", pro: true, nouveau: "2026-12-10", mots: "2035 bnc liberal guide fiscal declaration controlee" },
+    { fichier: "taux-interets.html", nom: "Taux d'intérêts déductibles", sous: "Fiscalité", mots: "cca taux maximal deductible 39-1 455 compte courant associe" },
+    { fichier: "taux-interet-legal.html", nom: "Taux de l'intérêt légal", sous: "Fiscalité", mots: "taux legal" },
+    { fichier: "veille.html", nom: "Veille comptable et fiscale", sous: "Veille et données", mots: "actualite fiscale" },
+    { fichier: "ventes-immobilieres.html", nom: "Ventes immobilières", sous: "Veille et données", pro: true, mots: "dvf prix immobilier" },
+    { fichier: "questions-clients.html", nom: "Questions aux clients", sous: "Relation client", mots: "questionnaire client" }
+  ];
+  // Icône du site : le « M » du logo, agrandi deux fois, avec son ombre dure, sur une
+  // grille de 24 × 24 cases. "1" = couleur principale, "3" = ombre, "." = vide.
+  // Le même dessin est recopié dans icones/generer.py pour les icônes de l'application,
+  // et dans pdf.js (ICONE_M) pour l'en-tête des justificatifs.
+  var PIXELS = [
+    "........................",
+    "........................",
+    "........................",
+    "........................",
+    "...1111........1111.....",
+    "...1111........1111.....",
+    "...111111....11111133...",
+    "...111111....11111133...",
+    "...111111111111111133...",
+    "...111111111111111133...",
+    "...111133111133111133...",
+    "...111133111133111133...",
+    "...111133..3333111133...",
+    "...111133..3333111133...",
+    "...111133......111133...",
+    "...111133......111133...",
+    "...111133......111133...",
+    "...111133......111133...",
+    ".....3333........3333...",
+    ".....3333........3333...",
+    "........................",
+    "........................",
+    "........................",
+    "........................"
+  ];
+  function iconeM(couleur, ombre) {
+    // Deux tracés superposés plutôt qu'un carré par case : toute la forme dans la
+    // couleur d'ombre, puis les cases principales par-dessus. Le dessin reste ainsi
+    // sans liseré entre les cases quand il est affiché à une taille non multiple de 24.
+    var forme = "", principal = "";
+    PIXELS.forEach(function (ligne, y) {
+      for (var x = 0; x < ligne.length; x++) {
+        if (ligne[x] === ".") continue;
+        var caseSvg = "M" + x + " " + y + "h1v1h-1z";
+        forme += caseSvg;
+        if (ligne[x] !== "3") principal += caseSvg;
+      }
+    });
+    // Cadré au plus près du dessin, dans un carré de 20 cases. Sert à l'icône d'onglet ;
+    // le logo du menu est le nom du site seul.
+    return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="2 2 20 20" shape-rendering="crispEdges" aria-hidden="true">' +
+      '<path fill="' + ombre + '" d="' + forme + '"/><path fill="' + couleur + '" d="' + principal + '"/></svg>';
+  }
+
+  // Le nom du site en lettres de 7 cases de haut, dessinées case par case comme la clé.
+  // « OUTILS » est penché (les lignes du haut décalées vers la droite) pour garder
+  // l'italique de l'ancien logo. Une ombre dure bleu foncé, décalée d'une case, donne le relief
+  // sans boucher les jours d'une case (M, N, S) ; le tiret fait 2 cases pour aérer LE FIL D’ARIANE.
+  var LETTRES = {
+    M: ["11....11", "111..111", "11111111", "11.11.11", "11....11", "11....11", "11....11"],
+    I: ["11", "11", "11", "11", "11", "11", "11"],
+    N: ["11...11", "111..11", "1111.11", "11.1111", "11..111", "11...11", "11...11"],
+    "-": ["..", "..", "..", "11", "..", "..", ".."],
+    O: [".1111.", "11..11", "11..11", "11..11", "11..11", "11..11", ".1111."],
+    U: ["11..11", "11..11", "11..11", "11..11", "11..11", "11..11", ".1111."],
+    T: ["111111", "..11..", "..11..", "..11..", "..11..", "..11..", "..11.."],
+    L: ["11...", "11...", "11...", "11...", "11...", "11...", "11111"],
+    S: [".1111.", "11..11", "11....", ".1111.", "....11", "11..11", ".1111."],
+    // Lettres et chiffres de « ERREUR 471 », affiché quand la recherche du menu ne trouve rien.
+    E: ["11111", "11...", "11...", "1111.", "11...", "11...", "11111"],
+    R: ["11111.", "11..11", "11..11", "11111.", "11.11.", "11..11", "11..11"],
+    // 4 et 7 portent une colonne vide à droite : les chiffres sont espacés de deux cases au lieu d'une.
+    "4": ["...11..", "..111..", ".1111..", "11.11..", "111111.", "...11..", "...11.."],
+    "7": ["111111.", "....11.", "...11..", "..11...", "..11...", "..11...", "..11..."],
+    "1": ["..11", ".111", "1111", "..11", "..11", "..11", "..11"],   // arête en escalier, bien visible
+    " ": ["..", "..", "..", "..", "..", "..", ".."]
+  };
+  var PENTE = [2, 2, 1, 1, 1, 0, 0];
+  function motPixel(droit, penche, couleur, ombre) {
+    var trace = "", x0 = 0;
+    (droit + penche).split("").forEach(function (lettre, i) {
+      var dessin = LETTRES[lettre], incline = i >= droit.length;
+      dessin.forEach(function (ligne, y) {
+        for (var x = 0; x < ligne.length; x++) {
+          if (ligne[x] === "1") trace += "M" + (x0 + x + (incline ? PENTE[y] : 0)) + " " + y + "h1v1h-1z";
+        }
+      });
+      x0 += dessin[0].length + 1;
+    });
+    var l = x0 + 2, h = 8;
+    return '<svg class="mot" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + l + ' ' + h + '" width="' + l * 2 + '" height="' + h * 2 +
+      '" shape-rendering="crispEdges" aria-hidden="true"><path fill="' + ombre + '" transform="translate(1 1)" d="' + trace + '"/>' +
+      '<path fill="' + couleur + '" d="' + trace + '"/></svg>';
+  }
+  // Logo du site : Ariane tenant le fil (images/fil-ariane-logo.svg), posée en masque CSS pour prendre
+  // la couleur du texte (blanc sur le bleu du menu), suivie du nom « Le Fil d’Ariane », « Ariane » en italique.
+  var MOT_LOGO = '<span class="mot marque" aria-hidden="true"><span class="silhouette"></span>' +
+    '<span class="nom">Le Fil d’<em>Ariane</em></span></span>';
+  // Recherche du menu sans résultat : « ERREUR 471 » en blanc, dessiné comme le logo (« 471 » penché comme « OUTILS »).
+  var MOT_ERREUR = motPixel("ERREUR ", "471", "#ffffff", "#0A1F8C").replace('class="mot"', 'class="mot erreur-471"');
+  // Le « M » seul, pour le menu réduit en bandeau quand la fenêtre est étroite (voir replieMenu). Affiché plus grand que dans le nom,
+  // il est dessiné sur une trame deux fois plus fine (demi-cases) : son centre est un vrai « V »,
+  // deux diagonales qui descendent des montants et se rejoignent à mi-hauteur.
+  // Bandeau étroit : la silhouette d’Ariane seule, sans le nom.
+  var LETTRE_LOGO = '<span class="mot marque lettre-m" aria-hidden="true"><span class="silhouette"></span></span>';
+  // Mode cabinet (html.categorie-cabinet) : le logo du cabinet ARIANE EXPERTS remplace celui du site.
+  // Tracés repris du fichier du cabinet ; deux teintes réglées dans commun.css (--logo-texte, --logo-accent) :
+  // « texte » pour les lettres grises d'origine, « accent » pour le « a » et les soulignés orange.
+  // Version complète dans le menu ; version courte (sans « EXPERTISE COMPTABLE_AUDIT_CONSEIL_ ») dans la barre et le bandeau.
+  var LOGO_CABINET = '<svg class="logo-cabinet" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1696 400" aria-hidden="true"><path class="texte" d="M861.7 231.5C857.6 231.5 854.4 228.3 854.4 224.2V78.9C854.4 74.8 857.6 71.6 861.7 71.6H928.1C930.6 71.6 932.4 73.4 932.4 75.9C932.4 78.4 930.6 80.2 928.1 80.2H863.5V144.3H925.1C927.7 144.3 929.7 146.2 929.7 148.7C929.7 151 927.7 153 925.1 153H863.5V222.8H929.7C932 222.8 934 224.7 934 227.2C934 229.5 932 231.5 929.7 231.5H861.7ZM996.6 159.4L952.8 231.5C951.8 233.1 950.5 233.8 948.7 233.8C946.4 233.8 944.3 231.7 944.3 229.2C944.3 228.3 944.5 227.6 945 226.9L991.5 151L945.7 76.1C945.2 75.2 945 74.5 945 73.6C945 71.3 947.1 69.3 949.6 69.3C951.6 69.3 952.5 70 953.4 71.3L996.6 142.5L1039.9 71.3C1040.8 70 1042 69.3 1043.8 69.3C1046.1 69.3 1048.1 71.3 1048.1 73.8C1048.1 74.5 1048.1 75.2 1047.7 76.1L1001.8 151L1048.4 226.9C1048.8 227.6 1049 228.3 1049 229.2C1049 231.5 1047.2 233.8 1044.5 233.8C1042.7 233.8 1041.5 232.9 1040.6 231.5L996.6 159.4ZM1111.1 152.1C1122.5 152.1 1131.4 148.7 1137.8 142.3C1143.8 136.4 1146.9 127.5 1146.9 117C1146.9 105.8 1143.5 96.4 1137.4 90C1131.2 83.7 1122.1 80.2 1111.1 80.2H1078.5V152.1H1111.1ZM1069.4 78.9C1069.4 74.8 1072.6 71.6 1076.7 71.6H1111.1C1124.6 71.6 1135.8 75.9 1143.8 84.1C1151.7 92.1 1156.1 103.5 1156.1 117C1156.1 130 1152 140.9 1144.2 148.7C1136.2 156.4 1124.8 160.8 1111.1 160.8H1078.5V229.2C1078.5 231.7 1076.4 233.8 1073.9 233.8C1071.6 233.8 1069.4 231.7 1069.4 229.2V78.9ZM1189.8 231.5C1185.7 231.5 1182.5 228.3 1182.5 224.2V78.9C1182.5 74.8 1185.7 71.6 1189.8 71.6H1256.2C1258.8 71.6 1260.6 73.4 1260.6 75.9C1260.6 78.4 1258.8 80.2 1256.2 80.2H1191.7V144.3H1253.3C1255.8 144.3 1257.8 146.2 1257.8 148.7C1257.8 151 1255.8 153 1253.3 153H1191.7V222.8H1257.8C1260.1 222.8 1262.2 224.7 1262.2 227.2C1262.2 229.5 1260.1 231.5 1257.8 231.5H1189.8ZM1297.8 148.5H1335C1345.5 148.5 1354.1 145.5 1360.1 139.8C1365.8 134.1 1369 125.4 1369 115.1C1369 104.4 1365.8 95.5 1359.6 89.4C1353.7 83.2 1345 80.2 1335 80.2H1297.8V148.5ZM1330.2 157.1H1297.8V229.2C1297.8 231.7 1295.7 233.8 1293.2 233.8C1290.9 233.8 1288.7 231.7 1288.7 229.2V78.9C1288.7 74.8 1291.8 71.6 1296 71.6H1335C1347.5 71.6 1358.2 75.7 1365.8 83.2C1373.8 91.2 1377.9 102.1 1377.9 115.1C1377.9 127.7 1373.8 138.2 1366 145.7C1359.6 152.1 1350.7 156 1340.2 156.9L1378.1 227.2C1378.3 227.9 1378.5 228.5 1378.5 229.2C1378.5 231.3 1376.7 233.8 1374.2 233.8C1372.6 233.8 1371 232.9 1370.3 231.5L1330.2 157.1ZM1429.2 80.2H1388.2C1385.9 80.2 1383.8 78.4 1383.8 75.9C1383.8 73.4 1385.9 71.6 1388.2 71.6H1479.6C1482.2 71.6 1484 73.4 1484 75.9C1484 78.4 1482.2 80.2 1479.6 80.2H1438.3V229.2C1438.3 231.7 1436.1 233.8 1433.8 233.8C1431.3 233.8 1429.2 231.7 1429.2 229.2V80.2ZM1519.3 145.3C1502 136.6 1492.9 123.8 1492.9 106.2C1492.9 85.9 1510.9 69.3 1535.5 69.3C1549.5 69.3 1561.1 72 1573 76.6C1574.8 77.3 1575.7 79.1 1575.7 80.9C1575.7 83.2 1574.1 85 1571.4 85C1570.9 85 1570.5 85 1569.8 84.8C1558.6 80.7 1547.4 77.7 1535.5 77.7C1513.2 77.7 1502 92.1 1502 106.2C1502 121.5 1510 130.2 1523.2 137L1548.1 149.8C1564.3 158.3 1578.9 168.8 1578.9 192C1578.9 219.4 1556.8 233.8 1534.4 233.8C1520.5 233.8 1508.2 230.8 1495.4 225.1C1493.8 224.4 1492.9 222.8 1492.9 221.2C1492.9 219.2 1494.7 216.7 1497.2 216.7C1497.9 216.7 1498.4 216.9 1499 217.1C1510.9 221.7 1521.9 225.4 1534.4 225.4C1552.4 225.4 1569.8 213.5 1569.8 192C1569.8 174.7 1557.9 164.6 1544.2 157.8L1519.3 145.3ZM3.8 377.8C2 377.8 0.5 376.4 0.5 374.6V309.7C0.5 307.9 2 306.4 3.8 306.4H33.4C34.6 306.4 35.4 307.2 35.4 308.4C35.4 309.5 34.6 310.3 33.4 310.3H4.6V338.9H32.1C33.2 338.9 34.2 339.7 34.2 340.8C34.2 341.9 33.2 342.8 32.1 342.8H4.6V373.9H34.2C35.2 373.9 36.1 374.8 36.1 375.9C36.1 376.9 35.2 377.8 34.2 377.8H3.8ZM64.9 345.6L45.4 377.8C45 378.5 44.3 378.8 43.5 378.8C42.5 378.8 41.6 377.9 41.6 376.8C41.6 376.4 41.7 376.1 41.9 375.8L62.7 341.9L42.2 308.4C42 308 41.9 307.7 41.9 307.3C41.9 306.3 42.8 305.4 43.9 305.4C44.9 305.4 45.3 305.7 45.7 306.3L64.9 338.1L84.3 306.3C84.7 305.7 85.2 305.4 86 305.4C87 305.4 87.9 306.3 87.9 307.4C87.9 307.7 87.9 308 87.7 308.4L67.3 341.9L88 375.8C88.2 376.1 88.3 376.4 88.3 376.8C88.3 377.8 87.5 378.8 86.3 378.8C85.5 378.8 85 378.4 84.6 377.8L64.9 345.6ZM117 342.4C122.1 342.4 126 340.8 128.9 338C131.5 335.4 133 331.4 133 326.7C133 321.7 131.4 317.5 128.7 314.7C125.9 311.8 121.9 310.3 117 310.3H102.4V342.4H117ZM98.3 309.7C98.3 307.9 99.8 306.4 101.6 306.4H117C123 306.4 128 308.4 131.5 312C135.1 315.6 137 320.7 137 326.7C137 332.5 135.2 337.4 131.7 340.8C128.2 344.3 123.1 346.2 117 346.2H102.4V376.8C102.4 377.9 101.5 378.8 100.4 378.8C99.4 378.8 98.3 377.9 98.3 376.8V309.7ZM153 377.8C151.2 377.8 149.8 376.4 149.8 374.6V309.7C149.8 307.9 151.2 306.4 153 306.4H182.7C183.8 306.4 184.6 307.2 184.6 308.4C184.6 309.5 183.8 310.3 182.7 310.3H153.9V338.9H181.4C182.5 338.9 183.4 339.7 183.4 340.8C183.4 341.9 182.5 342.8 181.4 342.8H153.9V373.9H183.4C184.4 373.9 185.3 374.8 185.3 375.9C185.3 376.9 184.4 377.8 183.4 377.8H153ZM202.1 340.7H218.7C223.4 340.7 227.3 339.4 229.9 336.9C232.5 334.3 233.9 330.5 233.9 325.9C233.9 321.1 232.5 317.1 229.7 314.4C227.1 311.6 223.2 310.3 218.7 310.3H202.1V340.7ZM216.6 344.6H202.1V376.8C202.1 377.9 201.2 378.8 200.1 378.8C199.1 378.8 198.1 377.9 198.1 376.8V309.7C198.1 307.9 199.5 306.4 201.3 306.4H218.7C224.3 306.4 229.1 308.3 232.5 311.6C236.1 315.2 237.9 320.1 237.9 325.9C237.9 331.5 236.1 336.2 232.6 339.5C229.7 342.4 225.8 344.1 221.1 344.5L238 375.9C238.1 376.2 238.2 376.5 238.2 376.8C238.2 377.7 237.4 378.8 236.3 378.8C235.6 378.8 234.8 378.4 234.5 377.8L216.6 344.6ZM261.7 310.3H243.4C242.4 310.3 241.5 309.5 241.5 308.4C241.5 307.2 242.4 306.4 243.4 306.4H284.2C285.4 306.4 286.2 307.2 286.2 308.4C286.2 309.5 285.4 310.3 284.2 310.3H265.8V376.8C265.8 377.9 264.8 378.8 263.8 378.8C262.7 378.8 261.7 377.9 261.7 376.8V310.3ZM295.6 307.4C295.6 306.3 296.6 305.4 297.6 305.4C298.7 305.4 299.6 306.3 299.6 307.4V376.8C299.6 377.9 298.7 378.8 297.6 378.8C296.6 378.8 295.6 377.9 295.6 376.8V307.4ZM324.2 339.3C316.4 335.4 312.4 329.7 312.4 321.9C312.4 312.8 320.4 305.4 331.4 305.4C337.6 305.4 342.8 306.6 348.1 308.7C348.9 309 349.3 309.8 349.3 310.6C349.3 311.6 348.6 312.4 347.4 312.4C347.2 312.4 347 312.4 346.7 312.3C341.7 310.5 336.7 309.2 331.4 309.2C321.4 309.2 316.4 315.6 316.4 321.9C316.4 328.7 320 332.6 325.9 335.7L337 341.4C344.2 345.1 350.8 349.8 350.8 360.2C350.8 372.4 340.9 378.8 330.9 378.8C324.7 378.8 319.2 377.5 313.5 375C312.8 374.7 312.4 373.9 312.4 373.2C312.4 372.3 313.2 371.2 314.3 371.2C314.6 371.2 314.8 371.3 315.1 371.4C320.4 373.4 325.3 375.1 330.9 375.1C338.9 375.1 346.7 369.8 346.7 360.2C346.7 352.5 341.4 348 335.3 344.9L324.2 339.3ZM366.6 377.8C364.7 377.8 363.3 376.4 363.3 374.6V309.7C363.3 307.9 364.7 306.4 366.6 306.4H396.2C397.3 306.4 398.1 307.2 398.1 308.4C398.1 309.5 397.3 310.3 396.2 310.3H367.4V338.9H394.9C396 338.9 396.9 339.7 396.9 340.8C396.9 341.9 396 342.8 394.9 342.8H367.4V373.9H396.9C397.9 373.9 398.8 374.8 398.8 375.9C398.8 376.9 397.9 377.8 396.9 377.8H366.6ZM435.3 328.4C435.3 321.6 437.5 315.9 441.6 311.7C445.7 307.6 451.5 305.4 458.3 305.4C463.2 305.4 467.8 306.8 472.3 309.7C472.9 310.1 473.2 310.8 473.2 311.4C473.2 312.4 472.4 313.2 471.3 313.2C470.9 313.2 470.5 313.1 470.2 312.9C466.4 310.5 462.4 309.2 458.3 309.2C446.6 309.2 439.4 316.7 439.4 328.4V355.8C439.4 367.5 446.6 375.1 458.3 375.1C462.4 375.1 466.4 373.6 470.2 371.2C470.5 371 470.8 370.9 471.2 370.9C472.1 370.9 473.2 371.6 473.2 372.8C473.2 373.4 472.9 374.2 472.3 374.6C467.8 377.4 463.2 378.8 458.3 378.8C451.5 378.8 445.7 376.6 441.6 372.5C437.5 368.3 435.3 362.6 435.3 355.8V328.4ZM522.6 327C522.6 316.1 515.9 309.2 504.9 309.2C494 309.2 487.3 316.1 487.3 327V357.1C487.3 368.1 494 375.1 504.9 375.1C515.9 375.1 522.6 368.1 522.6 357.1V327ZM526.7 357C526.7 363.6 524.6 369 520.7 372.8C516.8 376.8 511.3 378.8 504.9 378.8C498.5 378.8 493.1 376.8 489.1 372.8C485.2 369 483.2 363.6 483.2 357V327.1C483.2 320.7 485.1 315.3 489.1 311.3C493.1 307.3 498.5 305.4 504.9 305.4C511.3 305.4 516.8 307.4 520.7 311.3C524.6 315.3 526.7 320.7 526.7 327.1V357ZM593.5 314.3L572 358.3C571.6 359.2 570.7 359.7 569.7 359.7C568.7 359.7 567.6 359.2 567.2 358.3L545.8 314.3V376.8C545.8 377.9 544.8 378.8 543.7 378.8C542.7 378.8 541.7 377.9 541.7 376.8V308C541.7 306.6 542.9 305.4 544.3 305.4C545.3 305.4 546.2 306 546.7 306.9L569.7 354.3L592.6 306.9C593 306 593.9 305.4 594.9 305.4C596.5 305.4 597.6 306.6 597.6 308V376.8C597.6 377.9 596.7 378.8 595.6 378.8C594.4 378.8 593.5 377.9 593.5 376.8V314.3ZM633.5 342.4C638.5 342.4 642.5 340.8 645.4 338C648 335.4 649.4 331.4 649.4 326.7C649.4 321.7 647.9 317.5 645.2 314.7C642.4 311.8 638.3 310.3 633.5 310.3H618.9V342.4H633.5ZM614.8 309.7C614.8 307.9 616.2 306.4 618.1 306.4H633.5C639.5 306.4 644.5 308.4 648 312C651.6 315.6 653.5 320.7 653.5 326.7C653.5 332.5 651.7 337.4 648.2 340.8C644.7 344.3 639.6 346.2 633.5 346.2H618.9V376.8C618.9 377.9 618 378.8 616.9 378.8C615.8 378.8 614.8 377.9 614.8 376.8V309.7ZM678.7 310.3H660.4C659.3 310.3 658.4 309.5 658.4 308.4C658.4 307.2 659.3 306.4 660.4 306.4H701.2C702.3 306.4 703.1 307.2 703.1 308.4C703.1 309.5 702.3 310.3 701.2 310.3H682.8V376.8C682.8 377.9 681.7 378.8 680.7 378.8C679.6 378.8 678.7 377.9 678.7 376.8V310.3ZM720.8 312.3L707.6 352.8H733.8L720.8 312.3ZM706.3 356.6L699.6 377.4C699.3 378.3 698.4 378.8 697.6 378.8C696.6 378.8 695.7 377.9 695.7 376.8C695.7 376.7 695.7 376.5 695.8 376.2L718.2 307.2C718.5 306.2 719.6 305.4 720.8 305.4C721.9 305.4 722.8 306.1 723.2 307.2L745.6 376.2C745.7 376.5 745.7 376.7 745.7 376.9C745.7 377.8 744.9 378.8 743.8 378.8C743 378.8 742.1 378.3 741.8 377.4C741.8 377.4 738.9 368.1 735.1 356.6H706.3ZM775.2 373.9C780 373.9 783.9 372.5 786.7 369.8C789.4 367.1 790.8 363 790.8 358.4C790.8 354.2 789 350.1 785.9 347.3C782.5 344.3 778.2 342.7 773.4 342.7H760.3V373.9H775.2ZM772.8 338.8C781.8 338.8 788.8 332.6 788.8 324.6C788.8 315.7 783.5 310.3 774.5 310.3H760.3V338.8H772.8ZM759.5 377.8C757.6 377.8 756.2 376.4 756.2 374.6V309.7C756.2 307.9 757.6 306.4 759.5 306.4H774.5C785.6 306.4 792.9 313.5 792.9 324.6C792.9 329.5 790.8 334.2 787 337.6C785.5 338.8 784 339.7 782.1 340.5C784.6 341.5 786.8 342.8 788.6 344.4C792.7 348.1 794.9 353.1 794.9 358.4C794.9 370.2 787.2 377.8 775.2 377.8H759.5ZM812.6 377.8C810.8 377.8 809.4 376.4 809.4 374.6V307.4C809.4 306.3 810.4 305.4 811.4 305.4C812.6 305.4 813.5 306.3 813.5 307.4V373.9H843C844 373.9 844.9 374.8 844.9 375.9C844.9 376.9 844 377.8 843 377.8H812.6ZM858.7 377.8C856.9 377.8 855.4 376.4 855.4 374.6V309.7C855.4 307.9 856.9 306.4 858.7 306.4H888.3C889.5 306.4 890.3 307.2 890.3 308.4C890.3 309.5 889.5 310.3 888.3 310.3H859.5V338.9H887C888.1 338.9 889 339.7 889 340.8C889 341.9 888.1 342.8 887 342.8H859.5V373.9H889C890.1 373.9 891 374.8 891 375.9C891 376.9 890.1 377.8 889 377.8H858.7ZM1004.6 312.3L991.5 352.8H1017.7L1004.6 312.3ZM990.2 356.6L983.4 377.4C983.1 378.3 982.3 378.8 981.5 378.8C980.5 378.8 979.6 377.9 979.6 376.8C979.6 376.7 979.6 376.5 979.7 376.2L1002.1 307.2C1002.4 306.2 1003.5 305.4 1004.6 305.4C1005.8 305.4 1006.7 306.1 1007.1 307.2L1029.5 376.2C1029.6 376.5 1029.6 376.7 1029.6 376.9C1029.6 377.8 1028.8 378.8 1027.7 378.8C1026.8 378.8 1026 378.3 1025.7 377.4C1025.7 377.4 1022.8 368.1 1019 356.6H990.2ZM1076.8 307.4C1076.8 306.3 1077.7 305.4 1078.8 305.4C1079.8 305.4 1080.8 306.3 1080.8 307.4V356.7C1080.8 363.3 1078.7 368.9 1074.8 372.7C1070.8 376.7 1065.3 378.8 1058.7 378.8C1052.2 378.8 1046.7 376.7 1042.7 372.7C1038.8 368.9 1036.7 363.3 1036.7 356.7V307.4C1036.7 306.3 1037.8 305.4 1038.8 305.4C1039.9 305.4 1040.8 306.3 1040.8 307.4V356.8C1040.8 368 1047.6 375.1 1058.7 375.1C1069.9 375.1 1076.8 368 1076.8 356.8V307.4ZM1134.3 330.9C1134.3 324.6 1132.5 319.5 1128.9 315.9C1125.2 312.2 1120 310.3 1113.8 310.3H1101V373.9H1113.8C1120 373.9 1125.2 371.9 1128.8 368.3C1132.5 364.7 1134.3 359.6 1134.3 353.4V330.9ZM1100.2 377.8C1098.4 377.8 1096.9 376.4 1096.9 374.6V309.7C1096.9 307.9 1098.4 306.4 1100.2 306.4H1113.8C1121.1 306.4 1127.2 308.7 1131.7 313C1136 317.4 1138.4 323.6 1138.4 330.9V353.4C1138.4 360.6 1136 366.8 1131.7 371.1C1127.2 375.5 1121.1 377.8 1113.8 377.8H1100.2ZM1153.4 307.4C1153.4 306.3 1154.4 305.4 1155.4 305.4C1156.5 305.4 1157.5 306.3 1157.5 307.4V376.8C1157.5 377.9 1156.5 378.8 1155.4 378.8C1154.4 378.8 1153.4 377.9 1153.4 376.8V307.4ZM1187.1 310.3H1168.8C1167.7 310.3 1166.8 309.5 1166.8 308.4C1166.8 307.2 1167.7 306.4 1168.8 306.4H1209.6C1210.7 306.4 1211.5 307.2 1211.5 308.4C1211.5 309.5 1210.7 310.3 1209.6 310.3H1191.2V376.8C1191.2 377.9 1190.1 378.8 1189.1 378.8C1188 378.8 1187.1 377.9 1187.1 376.8V310.3ZM1300.6 328.4C1300.6 321.6 1302.7 315.9 1306.9 311.7C1311 307.6 1316.8 305.4 1323.6 305.4C1328.5 305.4 1333.1 306.8 1337.5 309.7C1338.2 310.1 1338.5 310.8 1338.5 311.4C1338.5 312.4 1337.6 313.2 1336.5 313.2C1336.1 313.2 1335.7 313.1 1335.4 312.9C1331.6 310.5 1327.7 309.2 1323.6 309.2C1311.9 309.2 1304.7 316.7 1304.7 328.4V355.8C1304.7 367.5 1311.9 375.1 1323.6 375.1C1327.7 375.1 1331.6 373.6 1335.4 371.2C1335.7 371 1336 370.9 1336.4 370.9C1337.3 370.9 1338.5 371.6 1338.5 372.8C1338.5 373.4 1338.2 374.2 1337.5 374.6C1333.1 377.4 1328.5 378.8 1323.6 378.8C1316.8 378.8 1311 376.6 1306.9 372.5C1302.7 368.3 1300.6 362.6 1300.6 355.8V328.4ZM1387.9 327C1387.9 316.1 1381.1 309.2 1370.1 309.2C1359.2 309.2 1352.5 316.1 1352.5 327V357.1C1352.5 368.1 1359.2 375.1 1370.1 375.1C1381.1 375.1 1387.9 368.1 1387.9 357.1V327ZM1391.9 357C1391.9 363.6 1389.8 369 1385.9 372.8C1382.1 376.8 1376.6 378.8 1370.1 378.8C1363.7 378.8 1358.3 376.8 1354.3 372.8C1350.5 369 1348.4 363.6 1348.4 357V327.1C1348.4 320.7 1350.4 315.3 1354.3 311.3C1358.3 307.3 1363.7 305.4 1370.1 305.4C1376.6 305.4 1382.1 307.4 1385.9 311.3C1389.8 315.3 1391.9 320.7 1391.9 327.1V357ZM1411 313.9V376.8C1411 378.1 1410.1 378.8 1409 378.8C1407.9 378.8 1406.9 378.1 1406.9 376.8V308C1406.9 306.6 1408.1 305.4 1409.6 305.4C1410.6 305.4 1411.5 306 1411.9 306.8L1445 370.4V307.5C1445 306.3 1445.7 305.4 1447 305.4C1448.2 305.4 1449.1 306.3 1449.1 307.5V376.2C1449.1 377.6 1447.9 378.8 1446.4 378.8C1445.4 378.8 1444.6 378.3 1444.1 377.4L1411 313.9ZM1473.6 339.3C1465.9 335.4 1461.8 329.7 1461.8 321.9C1461.8 312.8 1469.9 305.4 1480.9 305.4C1487.1 305.4 1492.3 306.6 1497.6 308.7C1498.4 309 1498.8 309.8 1498.8 310.6C1498.8 311.6 1498.1 312.4 1496.9 312.4C1496.7 312.4 1496.5 312.4 1496.1 312.3C1491.1 310.5 1486.2 309.2 1480.9 309.2C1470.9 309.2 1465.9 315.6 1465.9 321.9C1465.9 328.7 1469.5 332.6 1475.4 335.7L1486.5 341.4C1493.7 345.1 1500.2 349.8 1500.2 360.2C1500.2 372.4 1490.3 378.8 1480.3 378.8C1474.1 378.8 1468.6 377.5 1462.9 375C1462.2 374.7 1461.8 373.9 1461.8 373.2C1461.8 372.3 1462.6 371.2 1463.8 371.2C1464.1 371.2 1464.3 371.3 1464.6 371.4C1469.9 373.4 1474.8 375.1 1480.3 375.1C1488.4 375.1 1496.1 369.8 1496.1 360.2C1496.1 352.5 1490.8 348 1484.7 344.9L1473.6 339.3ZM1516 377.8C1514.2 377.8 1512.8 376.4 1512.8 374.6V309.7C1512.8 307.9 1514.2 306.4 1516 306.4H1545.7C1546.8 306.4 1547.6 307.2 1547.6 308.4C1547.6 309.5 1546.8 310.3 1545.7 310.3H1516.8V338.9H1544.3C1545.5 338.9 1546.4 339.7 1546.4 340.8C1546.4 341.9 1545.5 342.8 1544.3 342.8H1516.8V373.9H1546.4C1547.4 373.9 1548.3 374.8 1548.3 375.9C1548.3 376.9 1547.4 377.8 1546.4 377.8H1516ZM1561 307.4C1561 306.3 1562.1 305.4 1563.1 305.4C1564.2 305.4 1565.1 306.3 1565.1 307.4V376.8C1565.1 377.9 1564.2 378.8 1563.1 378.8C1562.1 378.8 1561 377.9 1561 376.8V307.4ZM1585.6 377.8C1583.8 377.8 1582.3 376.4 1582.3 374.6V307.4C1582.3 306.3 1583.4 305.4 1584.4 305.4C1585.5 305.4 1586.4 306.3 1586.4 307.4V373.9H1616C1617 373.9 1617.9 374.8 1617.9 375.9C1617.9 376.9 1617 377.8 1616 377.8H1585.6ZM172.6 110.9C172.6 83.4 193.3 62.7 220.8 62.7C228.8 62.7 236.9 63.7 245 65.3C252.8 66.9 258.3 73.4 258.3 81.1C258.3 89.9 251.8 96.7 242.4 96.7C240.5 96.7 239.5 96.7 236.9 96C231.7 94.7 225.9 93.4 220.8 93.4C212.7 93.4 205.9 100.2 205.9 108.3V216.3C205.9 225.7 198.4 233.1 189.4 233.1C180 233.1 172.6 225.7 172.6 216.3V110.9ZM284.8 79.5C284.8 70.2 292.5 62.7 301.6 62.7C310.9 62.7 318.1 70.2 318.1 79.5V216.3C318.1 225.7 310.9 233.1 301.6 233.1C292.5 233.1 284.8 225.7 284.8 216.3V79.5ZM301.6 37.5C291.2 37.5 282.8 29.1 282.8 18.7C282.8 8.4 291.2 0 301.6 0C311.9 0 320.3 8.4 320.3 18.7C320.3 29.1 311.9 37.5 301.6 37.5ZM448.3 159.7H415C386.9 159.7 385.3 174.9 385.3 180.4C385.3 186.2 386.9 202.4 415 202.4C426 202.4 438 200.8 448.3 198.2V159.7ZM481.6 205C481.6 214 475.8 221.8 467.4 224.7C451.6 230.2 433.1 233.1 415 233.1C395.3 233.1 379.8 228.2 368.8 218.9C357.8 209.5 352 196.2 352 180.4C352 164.6 357.8 152.3 368.8 143.2C379.8 133.8 395.3 129 415 129H448.3V117.7C448.3 104.1 438.3 93.4 421.5 93.4C406.3 93.4 397.9 95.4 386.6 102.2C384 103.8 380.4 105.1 377.5 105.1C368.8 105.1 361.7 98.6 361.7 90.5C361.7 84.7 364.3 78.9 369.8 75.7C387.2 65.6 402.4 62.7 425.7 62.7C461.9 62.7 481.6 88.9 481.6 117.7V205ZM617.1 124.8C617.1 105.1 605.4 93.4 585.4 93.4C574.7 93.4 564.1 95.1 554 97.6V216.3C554 225.7 546.6 233.1 537.5 233.1C528.2 233.1 520.7 225.7 520.7 216.3V90.8C520.7 81.8 526.2 74 535 71.1C550.8 65.6 567.9 62.7 585.4 62.7C604.5 62.7 620.6 68.9 632.3 80.8C643.9 92.5 650.4 108.6 650.4 127.4V216.3C650.4 225.7 642.9 233.1 633.6 233.1C624.2 233.1 617.1 225.7 617.1 216.3V124.8ZM780 132.9C780 106 769 93.4 748.3 93.4C728 93.4 717 105.7 717 132.9H780ZM717 163.6C717 176.8 719.2 185.6 723.4 191.4C728.9 198.5 737.3 202.4 748.3 202.4C760.6 202.4 772.2 198.8 783.2 194C785.5 193 787.8 192.4 790 192.4C798.1 192.4 805.9 199.2 805.9 207.6C805.9 213.7 803.3 219.2 797.5 222.1C781.9 229.5 765.5 233.1 748.3 233.1C729.6 233.1 713.4 226.9 701.4 215C689.8 203.4 683.7 187.2 683.7 168.1V127.4C683.7 108.6 689.8 92.5 701.4 80.8C713.4 68.9 729.6 62.7 748.3 62.7C767.4 62.7 783.6 68.9 795.2 80.8C806.8 92.5 813.3 108.6 813.3 127.4V142.6C813.3 154.2 803.9 163.6 792.3 163.6H717Z"/><path class="accent" d="M100.2 159.7H66.9C38.7 159.7 37.1 174.9 37.1 180.4C37.1 186.2 38.7 202.4 66.9 202.4C77.9 202.4 89.8 200.8 100.2 198.2V159.7ZM133.5 205C133.5 214 127.6 221.8 119.2 224.7C103.4 230.2 85 233.1 66.9 233.1C47.2 233.1 31.6 228.2 20.6 218.9C9.6 209.5 3.8 196.2 3.8 180.4C3.8 164.6 9.6 152.3 20.6 143.2C31.6 133.8 47.2 129 66.9 129H100.2V117.7C100.2 104.1 90.1 93.4 73.3 93.4C58.1 93.4 49.7 95.4 38.4 102.2C35.8 103.8 32.3 105.1 29.4 105.1C20.6 105.1 13.5 98.6 13.5 90.5C13.5 84.7 16.1 78.9 21.6 75.7C39.1 65.6 54.3 62.7 77.5 62.7C113.7 62.7 133.5 88.9 133.5 117.7V205ZM904.3 400C900.6 400 897.8 397.2 897.8 393.5C897.8 390.1 900.5 386.8 904.3 386.8H964.2C967.9 386.8 970.8 389.9 970.8 393.5C970.8 397.2 967.9 400 964.2 400H904.3ZM1221.4 400C1217.8 400 1215 397.2 1215 393.5C1215 390.1 1217.7 386.8 1221.4 386.8H1281.4C1285 386.8 1288 389.9 1288 393.5C1288 397.2 1285 400 1281.4 400H1221.4ZM1628.9 400C1625.3 400 1622.5 397.2 1622.5 393.5C1622.5 390.1 1625.1 386.8 1628.9 386.8H1688.9C1692.5 386.8 1695.5 389.9 1695.5 393.5C1695.5 397.2 1692.5 400 1688.9 400H1628.9Z"/></svg>';
+  var LOGO_CABINET_COURT = '<svg class="logo-cabinet court" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1580 234" aria-hidden="true"><path class="texte" d="M861.7 231.5C857.6 231.5 854.4 228.3 854.4 224.2V78.9C854.4 74.8 857.6 71.6 861.7 71.6H928.1C930.6 71.6 932.4 73.4 932.4 75.9C932.4 78.4 930.6 80.2 928.1 80.2H863.5V144.3H925.1C927.7 144.3 929.7 146.2 929.7 148.7C929.7 151 927.7 153 925.1 153H863.5V222.8H929.7C932 222.8 934 224.7 934 227.2C934 229.5 932 231.5 929.7 231.5H861.7ZM996.6 159.4L952.8 231.5C951.8 233.1 950.5 233.8 948.7 233.8C946.4 233.8 944.3 231.7 944.3 229.2C944.3 228.3 944.5 227.6 945 226.9L991.5 151L945.7 76.1C945.2 75.2 945 74.5 945 73.6C945 71.3 947.1 69.3 949.6 69.3C951.6 69.3 952.5 70 953.4 71.3L996.6 142.5L1039.9 71.3C1040.8 70 1042 69.3 1043.8 69.3C1046.1 69.3 1048.1 71.3 1048.1 73.8C1048.1 74.5 1048.1 75.2 1047.7 76.1L1001.8 151L1048.4 226.9C1048.8 227.6 1049 228.3 1049 229.2C1049 231.5 1047.2 233.8 1044.5 233.8C1042.7 233.8 1041.5 232.9 1040.6 231.5L996.6 159.4ZM1111.1 152.1C1122.5 152.1 1131.4 148.7 1137.8 142.3C1143.8 136.4 1146.9 127.5 1146.9 117C1146.9 105.8 1143.5 96.4 1137.4 90C1131.2 83.7 1122.1 80.2 1111.1 80.2H1078.5V152.1H1111.1ZM1069.4 78.9C1069.4 74.8 1072.6 71.6 1076.7 71.6H1111.1C1124.6 71.6 1135.8 75.9 1143.8 84.1C1151.7 92.1 1156.1 103.5 1156.1 117C1156.1 130 1152 140.9 1144.2 148.7C1136.2 156.4 1124.8 160.8 1111.1 160.8H1078.5V229.2C1078.5 231.7 1076.4 233.8 1073.9 233.8C1071.6 233.8 1069.4 231.7 1069.4 229.2V78.9ZM1189.8 231.5C1185.7 231.5 1182.5 228.3 1182.5 224.2V78.9C1182.5 74.8 1185.7 71.6 1189.8 71.6H1256.2C1258.8 71.6 1260.6 73.4 1260.6 75.9C1260.6 78.4 1258.8 80.2 1256.2 80.2H1191.7V144.3H1253.3C1255.8 144.3 1257.8 146.2 1257.8 148.7C1257.8 151 1255.8 153 1253.3 153H1191.7V222.8H1257.8C1260.1 222.8 1262.2 224.7 1262.2 227.2C1262.2 229.5 1260.1 231.5 1257.8 231.5H1189.8ZM1297.8 148.5H1335C1345.5 148.5 1354.1 145.5 1360.1 139.8C1365.8 134.1 1369 125.4 1369 115.1C1369 104.4 1365.8 95.5 1359.6 89.4C1353.7 83.2 1345 80.2 1335 80.2H1297.8V148.5ZM1330.2 157.1H1297.8V229.2C1297.8 231.7 1295.7 233.8 1293.2 233.8C1290.9 233.8 1288.7 231.7 1288.7 229.2V78.9C1288.7 74.8 1291.8 71.6 1296 71.6H1335C1347.5 71.6 1358.2 75.7 1365.8 83.2C1373.8 91.2 1377.9 102.1 1377.9 115.1C1377.9 127.7 1373.8 138.2 1366 145.7C1359.6 152.1 1350.7 156 1340.2 156.9L1378.1 227.2C1378.3 227.9 1378.5 228.5 1378.5 229.2C1378.5 231.3 1376.7 233.8 1374.2 233.8C1372.6 233.8 1371 232.9 1370.3 231.5L1330.2 157.1ZM1429.2 80.2H1388.2C1385.9 80.2 1383.8 78.4 1383.8 75.9C1383.8 73.4 1385.9 71.6 1388.2 71.6H1479.6C1482.2 71.6 1484 73.4 1484 75.9C1484 78.4 1482.2 80.2 1479.6 80.2H1438.3V229.2C1438.3 231.7 1436.1 233.8 1433.8 233.8C1431.3 233.8 1429.2 231.7 1429.2 229.2V80.2ZM1519.3 145.3C1502 136.6 1492.9 123.8 1492.9 106.2C1492.9 85.9 1510.9 69.3 1535.5 69.3C1549.5 69.3 1561.1 72 1573 76.6C1574.8 77.3 1575.7 79.1 1575.7 80.9C1575.7 83.2 1574.1 85 1571.4 85C1570.9 85 1570.5 85 1569.8 84.8C1558.6 80.7 1547.4 77.7 1535.5 77.7C1513.2 77.7 1502 92.1 1502 106.2C1502 121.5 1510 130.2 1523.2 137L1548.1 149.8C1564.3 158.3 1578.9 168.8 1578.9 192C1578.9 219.4 1556.8 233.8 1534.4 233.8C1520.5 233.8 1508.2 230.8 1495.4 225.1C1493.8 224.4 1492.9 222.8 1492.9 221.2C1492.9 219.2 1494.7 216.7 1497.2 216.7C1497.9 216.7 1498.4 216.9 1499 217.1C1510.9 221.7 1521.9 225.4 1534.4 225.4C1552.4 225.4 1569.8 213.5 1569.8 192C1569.8 174.7 1557.9 164.6 1544.2 157.8L1519.3 145.3ZM172.6 110.9C172.6 83.4 193.3 62.7 220.8 62.7C228.8 62.7 236.9 63.7 245 65.3C252.8 66.9 258.3 73.4 258.3 81.1C258.3 89.9 251.8 96.7 242.4 96.7C240.5 96.7 239.5 96.7 236.9 96C231.7 94.7 225.9 93.4 220.8 93.4C212.7 93.4 205.9 100.2 205.9 108.3V216.3C205.9 225.7 198.4 233.1 189.4 233.1C180 233.1 172.6 225.7 172.6 216.3V110.9ZM284.8 79.5C284.8 70.2 292.5 62.7 301.6 62.7C310.9 62.7 318.1 70.2 318.1 79.5V216.3C318.1 225.7 310.9 233.1 301.6 233.1C292.5 233.1 284.8 225.7 284.8 216.3V79.5ZM301.6 37.5C291.2 37.5 282.8 29.1 282.8 18.7C282.8 8.4 291.2 0 301.6 0C311.9 0 320.3 8.4 320.3 18.7C320.3 29.1 311.9 37.5 301.6 37.5ZM448.3 159.7H415C386.9 159.7 385.3 174.9 385.3 180.4C385.3 186.2 386.9 202.4 415 202.4C426 202.4 438 200.8 448.3 198.2V159.7ZM481.6 205C481.6 214 475.8 221.8 467.4 224.7C451.6 230.2 433.1 233.1 415 233.1C395.3 233.1 379.8 228.2 368.8 218.9C357.8 209.5 352 196.2 352 180.4C352 164.6 357.8 152.3 368.8 143.2C379.8 133.8 395.3 129 415 129H448.3V117.7C448.3 104.1 438.3 93.4 421.5 93.4C406.3 93.4 397.9 95.4 386.6 102.2C384 103.8 380.4 105.1 377.5 105.1C368.8 105.1 361.7 98.6 361.7 90.5C361.7 84.7 364.3 78.9 369.8 75.7C387.2 65.6 402.4 62.7 425.7 62.7C461.9 62.7 481.6 88.9 481.6 117.7V205ZM617.1 124.8C617.1 105.1 605.4 93.4 585.4 93.4C574.7 93.4 564.1 95.1 554 97.6V216.3C554 225.7 546.6 233.1 537.5 233.1C528.2 233.1 520.7 225.7 520.7 216.3V90.8C520.7 81.8 526.2 74 535 71.1C550.8 65.6 567.9 62.7 585.4 62.7C604.5 62.7 620.6 68.9 632.3 80.8C643.9 92.5 650.4 108.6 650.4 127.4V216.3C650.4 225.7 642.9 233.1 633.6 233.1C624.2 233.1 617.1 225.7 617.1 216.3V124.8ZM780 132.9C780 106 769 93.4 748.3 93.4C728 93.4 717 105.7 717 132.9H780ZM717 163.6C717 176.8 719.2 185.6 723.4 191.4C728.9 198.5 737.3 202.4 748.3 202.4C760.6 202.4 772.2 198.8 783.2 194C785.5 193 787.8 192.4 790 192.4C798.1 192.4 805.9 199.2 805.9 207.6C805.9 213.7 803.3 219.2 797.5 222.1C781.9 229.5 765.5 233.1 748.3 233.1C729.6 233.1 713.4 226.9 701.4 215C689.8 203.4 683.7 187.2 683.7 168.1V127.4C683.7 108.6 689.8 92.5 701.4 80.8C713.4 68.9 729.6 62.7 748.3 62.7C767.4 62.7 783.6 68.9 795.2 80.8C806.8 92.5 813.3 108.6 813.3 127.4V142.6C813.3 154.2 803.9 163.6 792.3 163.6H717Z"/><path class="accent" d="M100.2 159.7H66.9C38.7 159.7 37.1 174.9 37.1 180.4C37.1 186.2 38.7 202.4 66.9 202.4C77.9 202.4 89.8 200.8 100.2 198.2V159.7ZM133.5 205C133.5 214 127.6 221.8 119.2 224.7C103.4 230.2 85 233.1 66.9 233.1C47.2 233.1 31.6 228.2 20.6 218.9C9.6 209.5 3.8 196.2 3.8 180.4C3.8 164.6 9.6 152.3 20.6 143.2C31.6 133.8 47.2 129 66.9 129H100.2V117.7C100.2 104.1 90.1 93.4 73.3 93.4C58.1 93.4 49.7 95.4 38.4 102.2C35.8 103.8 32.3 105.1 29.4 105.1C20.6 105.1 13.5 98.6 13.5 90.5C13.5 84.7 16.1 78.9 21.6 75.7C39.1 65.6 54.3 62.7 77.5 62.7C113.7 62.7 133.5 88.9 133.5 117.7V205Z"/></svg>';
+  // Dictionnaire des icônes du site : bibliothèque Phosphor (viewBox 256), graisse Fill, sauf
+  // « menu » et « rond » en Regular (un trait seul, faute d'équivalent plein lisible).
+  // Une signification = une icône : valider se dit toujours « valide » (check-circle), fermer ou
+  // effacer « fermer » (x-circle), retirer un élément « supprimer » (trash), etc. On ne recopie
+  // jamais un tracé dans une page : M.icone("valide", 16) rend le SVG, en couleur du texte.
+  var TRACES = {
+    // Flag Banner Fold (Phosphor, graisse Fill) : pastille « Nouveau ».
+    nouveau: "M131.79,69.65l-43.63,96A4,4,0,0,1,84.52,168H28.23a8.2,8.2,0,0,1-6.58-3.13,8,8,0,0,1,.43-10.25L57.19,116,22.08,77.38a8,8,0,0,1-.43-10.26A8.22,8.22,0,0,1,28.23,64h99.92A4,4,0,0,1,131.79,69.65ZM237.56,42.24A8.3,8.3,0,0,0,231.77,40H168a8,8,0,0,0-7.28,4.69l-42.57,93.65a4,4,0,0,0,3.64,5.66h57.79l-34.86,76.69a8,8,0,1,0,14.56,6.62l80-176A8,8,0,0,0,237.56,42.24Z",
+    // Text Superscript (Phosphor, graisse Fill) : étiquette « Calcul ».
+    exposant: "M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM126.55,179.41a8,8,0,1,1-13.1,9.18L92,158,70.55,188.59a8,8,0,1,1-13.1-9.18L82.23,144,57.45,108.59a8,8,0,1,1,13.1-9.18L92,130.05l21.45-30.64a8,8,0,0,1,13.1,9.18L101.77,144ZM192,160H152a8,8,0,0,1-6.4-12.8l36-48a12,12,0,1,0-19.15-14.46,13.06,13.06,0,0,0-2.58,4.81,8,8,0,1,1-15.68-3.18,28.17,28.17,0,1,1,50.2,22.44L168,144h24a8,8,0,0,1,0,16Z",
+    calculatrice: "M200,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V40A16,16,0,0,0,200,24ZM88,200a12,12,0,1,1,12-12A12,12,0,0,1,88,200Zm0-40a12,12,0,1,1,12-12A12,12,0,0,1,88,160Zm40,40a12,12,0,1,1,12-12A12,12,0,0,1,128,200Zm0-40a12,12,0,1,1,12-12A12,12,0,0,1,128,160Zm40,40a12,12,0,1,1,12-12A12,12,0,0,1,168,200Zm0-40a12,12,0,1,1,12-12A12,12,0,0,1,168,160Zm16-56a8,8,0,0,1-8,8H80a8,8,0,0,1-8-8V64a8,8,0,0,1,8-8h96a8,8,0,0,1,8,8Z",
+    valide: "M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z",
+    fermer: "M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm37.66,130.34a8,8,0,0,1-11.32,11.32L128,139.31l-26.34,26.35a8,8,0,0,1-11.32-11.32L116.69,128,90.34,101.66a8,8,0,0,1,11.32-11.32L128,116.69l26.34-26.35a8,8,0,0,1,11.32,11.32L139.31,128Z",
+    supprimer: "M216,48H176V40a24,24,0,0,0-24-24H104A24,24,0,0,0,80,40v8H40a8,8,0,0,0,0,16h8V208a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V64h8a8,8,0,0,0,0-16ZM112,168a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm48,0a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm0-120H96V40a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8Z",
+    info: "M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm-4,48a12,12,0,1,1-12,12A12,12,0,0,1,124,72Zm12,112a16,16,0,0,1-16-16V128a8,8,0,0,1,0-16,16,16,0,0,1,16,16v40a8,8,0,0,1,0,16Z",
+    alerte: "M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM120,104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm8,88a12,12,0,1,1,12-12A12,12,0,0,1,128,192Z",
+    erreur: "M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm-8,56a8,8,0,0,1,16,0v56a8,8,0,0,1-16,0Zm8,104a12,12,0,1,1,12-12A12,12,0,0,1,128,184Z",
+    copier: "M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32Zm-8,128H176V88a8,8,0,0,0-8-8H96V48H208Z",
+    telecharger: "M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34Zm-56,83.32-24,24a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L120,164.69V120a8,8,0,0,1,16,0v44.69l10.34-10.35a8,8,0,0,1,11.32,11.32ZM152,88V44l44,44Z",
+    importer: "M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34Zm-56,67.32a8,8,0,0,1-11.32,0L136,139.31V184a8,8,0,0,1-16,0V139.31l-10.34,10.35a8,8,0,0,1-11.32-11.32l24-24a8,8,0,0,1,11.32,0l24,24A8,8,0,0,1,157.66,149.66ZM152,88V44l44,44Z",
+    ajouter: "M128,24A104,104,0,1,0,232,128,104.13,104.13,0,0,0,128,24Zm40,112H136v32a8,8,0,0,1-16,0V136H88a8,8,0,0,1,0-16h32V88a8,8,0,0,1,16,0v32h32a8,8,0,0,1,0,16Z",
+    modifier: "M227.31,73.37,182.63,28.68a16,16,0,0,0-22.63,0L36.69,152A15.86,15.86,0,0,0,32,163.31V208a16,16,0,0,0,16,16H92.69A15.86,15.86,0,0,0,104,219.31L227.31,96a16,16,0,0,0,0-22.63ZM192,108.68,147.31,64l24-24L216,84.68Z",
+    caret: "M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,48,88H208a8,8,0,0,1,5.66,13.66Z",
+    caretGauche: "M168,48V208a8,8,0,0,1-13.66,5.66l-80-80a8,8,0,0,1,0-11.32l80-80A8,8,0,0,1,168,48Z",
+    caretDroite: "M181.66,133.66l-80,80A8,8,0,0,1,88,208V48a8,8,0,0,1,13.66-5.66l80,80A8,8,0,0,1,181.66,133.66Z",
+    caretDoubleGauche: "M208,48V208a8,8,0,0,1-13.66,5.66L128,147.31V208a8,8,0,0,1-13.66,5.66l-80-80a8,8,0,0,1,0-11.32l80-80A8,8,0,0,1,128,48v60.69l66.34-66.35A8,8,0,0,1,208,48Z",
+    caretDoubleDroite: "M221.66,133.66l-80,80A8,8,0,0,1,128,208V147.31L61.66,213.66A8,8,0,0,1,48,208V48a8,8,0,0,1,13.66-5.66L128,108.69V48a8,8,0,0,1,13.66-5.66l80,80A8,8,0,0,1,221.66,133.66Z",
+    pleinEcran: "M93.66,202.34A8,8,0,0,1,88,216H48a8,8,0,0,1-8-8V168a8,8,0,0,1,13.66-5.66ZM88,40H48a8,8,0,0,0-8,8V88a8,8,0,0,0,13.66,5.66l40-40A8,8,0,0,0,88,40ZM211.06,160.61a8,8,0,0,0-8.72,1.73l-40,40A8,8,0,0,0,168,216h40a8,8,0,0,0,8-8V168A8,8,0,0,0,211.06,160.61ZM208,40H168a8,8,0,0,0-5.66,13.66l40,40A8,8,0,0,0,216,88V48A8,8,0,0,0,208,40Z",
+    quitterPleinEcran: "M152,96V48a8,8,0,0,1,13.66-5.66l48,48A8,8,0,0,1,208,104H160A8,8,0,0,1,152,96ZM96,152H48a8,8,0,0,0-5.66,13.66l48,48A8,8,0,0,0,104,208V160A8,8,0,0,0,96,152ZM99.06,40.61a8,8,0,0,0-8.72,1.73l-48,48A8,8,0,0,0,48,104H96a8,8,0,0,0,8-8V48A8,8,0,0,0,99.06,40.61ZM208,152H160a8,8,0,0,0-8,8v48a8,8,0,0,0,13.66,5.66l48-48A8,8,0,0,0,208,152Z",
+    // « lien » : le maillon d'origine du bouton « Copier le lien pour le partager », dessiné sur 32 (voir VUES).
+    // « youtube » (Phosphor YouTube Logo, graisse Regular) : bouton « Voir la démo », en haut à droite des outils qui ont un GIF.
+    youtube: "M164.44,121.34l-48-32A8,8,0,0,0,104,96v64a8,8,0,0,0,12.44,6.66l48-32a8,8,0,0,0,0-13.32ZM120,145.05V111l25.58,17ZM234.33,69.52a24,24,0,0,0-14.49-16.4C185.56,39.88,131,40,128,40s-57.56-.12-91.84,13.12a24,24,0,0,0-14.49,16.4C19.08,79.5,16,97.74,16,128s3.08,48.5,5.67,58.48a24,24,0,0,0,14.49,16.41C69,215.56,120.4,216,127.34,216h1.32c6.94,0,58.37-.44,91.18-13.11a24,24,0,0,0,14.49-16.41c2.59-10,5.67-28.22,5.67-58.48S236.92,79.5,234.33,69.52Zm-15.49,113a8,8,0,0,1-4.77,5.49c-31.65,12.22-85.48,12-86,12H128c-.54,0-54.33.2-86-12a8,8,0,0,1-4.77-5.49C34.8,173.39,32,156.57,32,128s2.8-45.39,5.16-54.47A8,8,0,0,1,41.93,68c30.52-11.79,81.66-12,85.85-12h.27c.54,0,54.38-.18,86,12a8,8,0,0,1,4.77,5.49C221.2,82.61,224,99.43,224,128S221.2,173.39,218.84,182.47Z",
+    lien: "M30.0002 11.0287C29.9501 12.7695 29.2342 14.4248 28.0002 15.6537L23.6565 19.9999C23.0238 20.636 22.2713 21.1403 21.4424 21.4837C20.6136 21.827 19.7249 22.0024 18.8277 21.9999H18.8215C17.909 21.9993 17.0059 21.8158 16.1656 21.4603C15.3253 21.1048 14.5647 20.5844 13.9288 19.93C13.2929 19.2756 12.7947 18.5004 12.4634 17.6502C12.1322 16.8 11.9747 15.892 12.0002 14.9799C12.0077 14.7147 12.1202 14.4633 12.313 14.2811C12.5058 14.0988 12.7631 14.0006 13.0283 14.0081C13.2936 14.0155 13.545 14.128 13.7272 14.3209C13.9095 14.5137 14.0077 14.771 14.0002 15.0362C13.982 15.6811 14.0933 16.3231 14.3274 16.9243C14.5615 17.5255 14.9138 18.0736 15.3633 18.5364C15.8129 18.9991 16.3507 19.367 16.9448 19.6184C17.539 19.8698 18.1776 19.9995 18.8227 19.9999C19.4569 20.0016 20.0852 19.8775 20.6711 19.6348C21.2571 19.3921 21.7891 19.0357 22.2365 18.5862L26.5802 14.2424C27.4764 13.335 27.9772 12.1098 27.9732 10.8343C27.9692 9.55891 27.4608 8.33686 26.5589 7.435C25.6571 6.53313 24.435 6.0247 23.1596 6.02071C21.8842 6.01672 20.659 6.51749 19.7515 7.41369L18.3765 8.78869C18.1874 8.96831 17.9357 9.06697 17.6749 9.06363C17.4141 9.0603 17.165 8.95522 16.9806 8.77082C16.7962 8.58642 16.6911 8.33728 16.6878 8.07652C16.6844 7.81576 16.7831 7.56401 16.9627 7.37494L18.3377 5.99994C18.9721 5.36536 19.7253 4.86196 20.5542 4.51851C21.3832 4.17506 22.2717 3.99829 23.169 3.99829C24.0663 3.99829 24.9548 4.17506 25.7837 4.51851C26.6127 4.86196 27.3659 5.36536 28.0002 5.99994C28.6573 6.65864 29.1735 7.44416 29.5173 8.30868C29.8611 9.1732 30.0254 10.0986 30.0002 11.0287ZM13.6252 23.2074L12.2502 24.5824C11.8018 25.0339 11.268 25.3917 10.68 25.635C10.0921 25.8784 9.46157 26.0024 8.82522 25.9999C7.8706 25.9992 6.93763 25.7155 6.14418 25.1847C5.35073 24.6539 4.73242 23.8998 4.36737 23.0177C4.00232 22.1357 3.9069 21.1652 4.09319 20.2289C4.27947 19.2926 4.73909 18.4326 5.41398 17.7574L9.75023 13.4137C10.4332 12.7271 11.3069 12.2617 12.2577 12.0781C13.2086 11.8944 14.1927 12.0008 15.0823 12.3836C15.9718 12.7664 16.7258 13.4078 17.2461 14.2246C17.7665 15.0413 18.0292 15.9957 18.0002 16.9637C17.9928 17.2289 18.091 17.4862 18.2732 17.679C18.4555 17.8719 18.7069 17.9844 18.9721 17.9918C19.2373 17.9993 19.4946 17.9011 19.6874 17.7188C19.8803 17.5366 19.9928 17.2852 20.0002 17.0199C20.0242 16.0914 19.8593 15.1676 19.5155 14.3046C19.1717 13.4417 18.6562 12.6576 18.0002 11.9999C16.7192 10.7195 14.9821 10.0002 13.1708 10.0002C11.3596 10.0002 9.6225 10.7195 8.34148 11.9999L4.00023 16.3437C3.04551 17.298 2.39512 18.5139 2.13124 19.8378C1.86736 21.1616 2.00183 22.534 2.51766 23.7814C3.0335 25.0289 3.90754 26.0954 5.02934 26.8463C6.15113 27.5971 7.47033 27.9986 8.82022 27.9999C9.71756 28.0025 10.6065 27.8271 11.4356 27.4838C12.2647 27.1405 13.0174 26.6361 13.6502 25.9999L15.0252 24.6249C15.1871 24.4343 15.2716 24.19 15.2622 23.9401C15.2528 23.6902 15.1501 23.453 14.9744 23.275C14.7987 23.0971 14.5627 22.9915 14.3129 22.979C14.0632 22.9665 13.8178 23.048 13.6252 23.2074Z",
+    installer: "M247.93,124.52C246.11,77.54,207.07,40,160.06,40A88.1,88.1,0,0,0,81.29,88.67h0A87.48,87.48,0,0,0,72,127.73,8.18,8.18,0,0,1,64.57,136,8,8,0,0,1,56,128a103.66,103.66,0,0,1,5.34-32.92,4,4,0,0,0-4.75-5.18A64.09,64.09,0,0,0,8,152c0,35.19,29.75,64,65,64H160A88.09,88.09,0,0,0,247.93,124.52Zm-50.27,25.14-32,32a8,8,0,0,1-11.32,0l-32-32a8,8,0,0,1,11.32-11.32L152,156.69V96a8,8,0,0,1,16,0v60.69l18.34-18.35a8,8,0,0,1,11.32,11.32Z",
+    enregistrerSous: "M208,32H83.31A15.86,15.86,0,0,0,72,36.69L36.69,72A15.86,15.86,0,0,0,32,83.31V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM128,184a32,32,0,1,1,32-32A32,32,0,0,1,128,184ZM172,80a4,4,0,0,1-4,4H88a4,4,0,0,1-4-4V48h88Z",
+    calendrier: "M208,32H184V24a8,8,0,0,0-16,0v8H88V24a8,8,0,0,0-16,0v8H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32Zm0,48H48V48H72v8a8,8,0,0,0,16,0V48h80v8a8,8,0,0,0,16,0V48h24Z",
+    // Liste numérotée (Phosphor List Numbers) : icône « Plan de comptes » à gauche de la recherche du menu.
+    disquette: "M208,32H83.31A15.86,15.86,0,0,0,72,36.69L36.69,72A15.86,15.86,0,0,0,32,83.31V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM128,184a32,32,0,1,1,32-32A32,32,0,0,1,128,184ZM172,80a4,4,0,0,1-4,4H88a4,4,0,0,1-4-4V48h88Z",
+    listeNumeros: "M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM56.84,75.58a8,8,0,0,1,3.58-10.74l16-8A8,8,0,0,1,88,64v48a8,8,0,0,1-16,0V76.94l-4.42,2.22A8,8,0,0,1,56.84,75.58ZM92,180a8,8,0,0,1,0,16H68a8,8,0,0,1-6.4-12.8l21.67-28.89A3.92,3.92,0,0,0,84,152a4,4,0,0,0-7.77-1.33,8,8,0,0,1-15.09-5.34,20,20,0,1,1,35,18.53L84,180Zm100,4H120a8,8,0,0,1,0-16h72a8,8,0,0,1,0,16Zm0-48H120a8,8,0,0,1,0-16h72a8,8,0,0,1,0,16Zm0-48H120a8,8,0,0,1,0-16h72a8,8,0,0,1,0,16Z",
+    robot: "M200,48H136V16a8,8,0,0,0-16,0V48H56A32,32,0,0,0,24,80V192a32,32,0,0,0,32,32H200a32,32,0,0,0,32-32V80A32,32,0,0,0,200,48ZM172,96a12,12,0,1,1-12,12A12,12,0,0,1,172,96ZM96,184H80a16,16,0,0,1,0-32H96ZM84,120a12,12,0,1,1,12-12A12,12,0,0,1,84,120Zm60,64H112V152h32Zm32,0H160V152h16a16,16,0,0,1,0,32Z",
+    commande: "M180,140H164V116h16a40,40,0,1,0-40-40V92H116V76a40,40,0,1,0-40,40H92v24H76a40,40,0,1,0,40,40V164h24v16a40,40,0,1,0,40-40ZM164,76a16,16,0,1,1,16,16H164ZM60,76a16,16,0,0,1,32,0V92H76A16,16,0,0,1,60,76ZM92,180a16,16,0,1,1-16-16H92Zm24-64h24v24H116Zm64,80a16,16,0,0,1-16-16V164h16a16,16,0,0,1,0,32Z",
+    securite: "M208,40H48A16,16,0,0,0,32,56v56c0,52.72,25.52,84.67,46.93,102.19,23.06,18.86,46,25.26,47,25.53a8,8,0,0,0,4.2,0c1-.27,23.91-6.67,47-25.53C198.48,196.67,224,164.72,224,112V56A16,16,0,0,0,208,40Zm-34.32,69.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z",
+    aide: "M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,168a12,12,0,1,1,12-12A12,12,0,0,1,128,192Zm8-48.72V144a8,8,0,0,1-16,0v-8a8,8,0,0,1,8-8c13.23,0,24-9,24-20s-10.77-20-24-20-24,9-24,20v4a8,8,0,0,1-16,0v-4c0-19.85,17.94-36,40-36s40,16.15,40,36C168,125.38,154.24,139.93,136,143.28Z",
+    message: "M128,24A104,104,0,0,0,36.18,176.88L24.83,210.93a16,16,0,0,0,20.24,20.24l34.05-11.35A104,104,0,1,0,128,24Zm32,128H96a8,8,0,0,1,0-16h64a8,8,0,0,1,0,16Zm0-32H96a8,8,0,0,1,0-16h64a8,8,0,0,1,0,16Z",
+    menu: "M224,128a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,128ZM40,72H216a8,8,0,0,0,0-16H40a8,8,0,0,0,0,16ZM216,184H40a8,8,0,0,0,0,16H216a8,8,0,0,0,0-16Z",
+    // Apparence (Sun, Moon, Phosphor, graisse Regular).
+    soleil: "M120,40V16a8,8,0,0,1,16,0V40a8,8,0,0,1-16,0Zm72,88a64,64,0,1,1-64-64A64.07,64.07,0,0,1,192,128Zm-16,0a48,48,0,1,0-48,48A48.05,48.05,0,0,0,176,128ZM58.34,69.66A8,8,0,0,0,69.66,58.34l-16-16A8,8,0,0,0,42.34,53.66Zm0,116.68-16,16a8,8,0,0,0,11.32,11.32l16-16a8,8,0,0,0-11.32-11.32ZM192,72a8,8,0,0,0,5.66-2.34l16-16a8,8,0,0,0-11.32-11.32l-16,16A8,8,0,0,0,192,72Zm5.66,114.34a8,8,0,0,0-11.32,11.32l16,16a8,8,0,0,0,11.32-11.32ZM48,128a8,8,0,0,0-8-8H16a8,8,0,0,0,0,16H40A8,8,0,0,0,48,128Zm80,80a8,8,0,0,0-8,8v24a8,8,0,0,0,16,0V216A8,8,0,0,0,128,208Zm112-88H216a8,8,0,0,0,0,16h24a8,8,0,0,0,0-16Z",
+    lune: "M233.54,142.23a8,8,0,0,0-8-2,88.08,88.08,0,0,1-109.8-109.8,8,8,0,0,0-10-10,104.84,104.84,0,0,0-52.91,37A104,104,0,0,0,136,224a103.09,103.09,0,0,0,62.52-20.88,104.84,104.84,0,0,0,37-52.91A8,8,0,0,0,233.54,142.23ZM188.9,190.36A88,88,0,0,1,65.64,67.11a89,89,0,0,1,31.4-26A106,106,0,0,0,96,56,104.11,104.11,0,0,0,200,160a106,106,0,0,0,14.92-1.06A89,89,0,0,1,188.9,190.36Z",
+    rond: "M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Z",
+    // Choix à icône des sélecteurs (attribut « data-icone ») : biens immobiliers et types de locaux.
+    tous: "M120,56v48a16,16,0,0,1-16,16H56a16,16,0,0,1-16-16V56A16,16,0,0,1,56,40h48A16,16,0,0,1,120,56Zm80-16H152a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V56A16,16,0,0,0,200,40Zm-96,96H56a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V152A16,16,0,0,0,104,136Zm96,0H152a16,16,0,0,0-16,16v48a16,16,0,0,0,16,16h48a16,16,0,0,0,16-16V152A16,16,0,0,0,200,136Z",
+    maison: "M224,120v96a8,8,0,0,1-8,8H160a8,8,0,0,1-8-8V164a4,4,0,0,0-4-4H108a4,4,0,0,0-4,4v52a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V120a16,16,0,0,1,4.69-11.31l80-80a16,16,0,0,1,22.62,0l80,80A16,16,0,0,1,224,120Z",
+    appartement: "M240,208h-8V72a8,8,0,0,0-8-8H184V40a8,8,0,0,0-8-8H80a8,8,0,0,0-8,8V96H32a8,8,0,0,0-8,8V208H16a8,8,0,0,0,0,16H240a8,8,0,0,0,0-16ZM80,176H64a8,8,0,0,1,0-16H80a8,8,0,0,1,0,16Zm0-32H64a8,8,0,0,1,0-16H80a8,8,0,0,1,0,16Zm64,64H112V168h32Zm-8-64H120a8,8,0,0,1,0-16h16a8,8,0,0,1,0,16Zm0-32H120a8,8,0,0,1,0-16h16a8,8,0,0,1,0,16Zm0-32H120a8,8,0,0,1,0-16h16a8,8,0,0,1,0,16Zm56,96H176a8,8,0,0,1,0-16h16a8,8,0,0,1,0,16Zm0-32H176a8,8,0,0,1,0-16h16a8,8,0,0,1,0,16Zm0-32H176a8,8,0,0,1,0-16h16a8,8,0,0,1,0,16Z",
+    commerce: "M231.69,93.81,217.35,43.6A16.07,16.07,0,0,0,202,32H54A16.07,16.07,0,0,0,38.65,43.6L24.31,93.81A7.94,7.94,0,0,0,24,96v16a40,40,0,0,0,16,32v72a8,8,0,0,0,8,8H208a8,8,0,0,0,8-8V144a40,40,0,0,0,16-32V96A7.94,7.94,0,0,0,231.69,93.81ZM88,112a24,24,0,0,1-35.12,21.26,7.88,7.88,0,0,0-1.82-1.06A24,24,0,0,1,40,112v-8H88Zm64,0a24,24,0,0,1-48,0v-8h48Zm64,0a24,24,0,0,1-11.07,20.2,8.08,8.08,0,0,0-1.8,1.05A24,24,0,0,1,168,112v-8h48Z",
+    terrain: "M227.81,52.19a28,28,0,0,0-39.6,0h0a28.14,28.14,0,0,0-4,5L148,47.33A28,28,0,0,0,100.2,28.19h0A28,28,0,0,0,94.7,60L54.58,96.1a28,28,0,0,0-34.39,4.1h0a28,28,0,0,0,36.7,42.12l76.75,56.28a28,28,0,1,0,46.17-10.39,27.66,27.66,0,0,0-3.33-2.84L206.63,100q.69,0,1.38,0a28,28,0,0,0,19.8-47.79ZM161.39,180.05a28,28,0,0,0-18.29,5.64L66.36,129.41A28.15,28.15,0,0,0,65.29,108l40.12-36.11a28,28,0,0,0,38.37-9.12L180,72.66a27.88,27.88,0,0,0,8.17,19.13,28.61,28.61,0,0,0,3.32,2.85Z",
+    activite: "M232,208h-8V136c0-.05,0-.09,0-.14s0-.29,0-.43,0-.28,0-.41a.76.76,0,0,0,0-.15l-15-105.13A16.08,16.08,0,0,0,193.06,16H174.94A16.08,16.08,0,0,0,159.1,29.74l-11.56,80.91L108.8,81.6A8,8,0,0,0,96,88v32L44.8,81.6A8,8,0,0,0,32,88V208H24a8,8,0,0,0,0,16H232a8,8,0,0,0,0-16ZM108,184H80a8,8,0,0,1,0-16h28a8,8,0,0,1,0,16Zm68,0H148a8,8,0,0,1,0-16h28a8,8,0,0,1,0,16Zm-5.33-56-8.53-6.4L174.94,32h18.12l13.72,96Z",
+    bureaux: "M248,208H232V96a8,8,0,0,0,0-16H184V48a8,8,0,0,0,0-16H40a8,8,0,0,0,0,16V208H24a8,8,0,0,0,0,16H248a8,8,0,0,0,0-16ZM80,72H96a8,8,0,0,1,0,16H80a8,8,0,0,1,0-16Zm-8,48a8,8,0,0,1,8-8H96a8,8,0,0,1,0,16H80A8,8,0,0,1,72,120Zm64,88H88V160h48Zm8-80H128a8,8,0,0,1,0-16h16a8,8,0,0,1,0,16Zm0-40H128a8,8,0,0,1,0-16h16a8,8,0,0,1,0,16Zm72,120H184V96h32Z",
+    libre: "M32,80a8,8,0,0,1,8-8H77.17a28,28,0,0,1,53.66,0H216a8,8,0,0,1,0,16H130.83a28,28,0,0,1-53.66,0H40A8,8,0,0,1,32,80Zm184,88H194.83a28,28,0,0,0-53.66,0H40a8,8,0,0,0,0,16H141.17a28,28,0,0,0,53.66,0H216a8,8,0,0,0,0-16Z"
+  };
+  // Tracés dessinés sur une autre grille que 256 : leur taille de viewBox.
+  var VUES = { lien: 32 };
+  function icone(nom, taille, classe) {
+    taille = taille || 16;
+    var vue = VUES[nom] || 256;
+    return '<svg class="icone' + (classe ? ' ' + classe : '') + '" width="' + taille + '" height="' + taille +
+      '" viewBox="0 0 ' + vue + ' ' + vue + '" fill="currentColor" aria-hidden="true" focusable="false"><path d="' + TRACES[nom] + '"/></svg>';
+  }
+
+  // Barre du haut et volet du menu sur petit écran : trois traits pour ouvrir, une croix pour fermer.
+  var ICONE_MENU = icone("menu", 20);
+  var ICONE_FERMER = icone("fermer", 20);
+
+  // Entrées « Nouveautés » (Robot) et « Logiciels compatibles » (Command) du menu.
+  var ICONE_VERSIONS = icone("robot", 14);
+  var ICONE_LOGICIELS = icone("commande", 14);
+  // Icône de l'entrée « Manifeste » du menu : Chat Teardrop Text (Phosphor, graisse Fill).
+  var ICONE_MANIFESTE = '<svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M132,24A100.11,100.11,0,0,0,32,124v84a16,16,0,0,0,16,16h84a100,100,0,0,0,0-200Zm32,128H96a8,8,0,0,1,0-16h68a8,8,0,0,1,0,16Zm0-32H96a8,8,0,0,1,0-16h68a8,8,0,0,1,0,16Z"/></svg>';
+  // Icônes du menu : bibliothèque Phosphor, graisse Fill comme le reste du site (fichier Figma de Simon :
+  // https://www.figma.com/design/nO8Hxc4PzMOU5bTxXDJFJW). « Kit de communication » : Images.
+  var ICONE_GOODIES = '<svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216,40H72A16,16,0,0,0,56,56V72H40A16,16,0,0,0,24,88V200a16,16,0,0,0,16,16H184a16,16,0,0,0,16-16V184h16a16,16,0,0,0,16-16V56A16,16,0,0,0,216,40ZM172,72a12,12,0,1,1-12,12A12,12,0,0,1,172,72Zm12,128H40V88H56v80a16,16,0,0,0,16,16H184Zm32-32H72V120.69l30.34-30.35a8,8,0,0,1,11.32,0L163.31,140,189,114.34a8,8,0,0,1,11.31,0L216,130.07V168Z"/></svg>';
+  // Pages « À propos » (Info), « Sécurité et confidentialité » (Shield Check) et « Aide » (Question).
+  var ICONE_APROPOS = icone("info", 14);
+  var ICONE_SECURITE = icone("securite", 14);
+  var ICONE_AIDE = icone("aide", 14);
+  // Croix dans un rond plein (Phosphor X Circle) : la même pour effacer une recherche et pour fermer
+  // une fenêtre, un volet ou une bulle.
+  var ICONE_EFFACER = icone("fermer", 18);
+  // Catégories du menu : Caret Down, tourné d'un quart de tour quand la catégorie est repliée.
+  var CHEVRON = icone("caret", 10, "chevron");
+  var ICONE_INSTALLER = icone("installer", 16, "icone-installer");
+  var ICONE_LIEN = icone("lien", 18);
+  // Pastille des outils PRO : au bout de leur entrée du menu, sur leur carte et sur leur page.
+  var PASTILLE_PRO = '<span class="pastille-pro" title="Outil PRO : réservé aux comptes qui y ont accès">PRO</span>';
+  // Outil en bêta (beta: true) : gratuit pendant la bêta, il passera ensuite dans l'offre PRO.
+  // Pastille « Nouveau » : pendant 30 jours après la date « nouveau » d'un outil (ajouté ou refait).
+  // Même dessin que le repère « Local » : pilule claire, icône puis mot.
+  var PASTILLE_NOUVEAU = '<span class="pastille-nouveau" title="Outil ajouté ou refait récemment">' + icone("nouveau", 12) + '<span>Nouveau</span></span>';
+  function estNouveau(o) { return !!o.nouveau && (Date.now() - new Date(o.nouveau).getTime()) < 30 * 864e5; }
+  var PASTILLE_BETA = '<span class="pastille-pro pastille-beta" title="Outil en bêta : gratuit pendant la bêta, il passera ensuite dans l\u2019offre PRO">BÊTA</span>';
+  // Compte (Phosphor User Circle, graisse Fill) : entrée « Connexion » du menu, page de connexion, verrou des outils PRO.
+  var TRACE_COMPTE = "M172,120a44,44,0,1,1-44-44A44.05,44.05,0,0,1,172,120Zm60,8A104,104,0,1,1,128,24,104.11,104.11,0,0,1,232,128Zm-16,0a88.09,88.09,0,0,0-91.47-87.93C77.43,41.89,39.87,81.12,40,128.25a87.65,87.65,0,0,0,22.24,58.16A79.71,79.71,0,0,1,84,165.1a4,4,0,0,1,4.83.32,59.83,59.83,0,0,0,78.28,0,4,4,0,0,1,4.83-.32,79.71,79.71,0,0,1,21.79,21.31A87.62,87.62,0,0,0,216,128Z";
+  var ICONE_COMPTE = '<svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="' + TRACE_COMPTE + '"/></svg>';
+  // Retour d'un lien de connexion arrivé sur une autre page que connexion.html (Supabase renvoie
+  // vers l'accueil quand l'adresse de retour demandée n'est pas dans sa liste) : on y passe la
+  // main, jetons compris, pour que la session s'ouvre quand même.
+  if (/(^|[#&])(access_token|error_description)=/.test(location.hash) && !/\/connexion\.html$/.test(location.pathname)) {
+    location.replace("connexion.html" + location.hash);
+  }
+  // Administration (Phosphor Gear, graisse Fill) : entrée « Administration » du menu, vers admin.html,
+  // affichée pour un compte administrateur seulement.
+  var ICONE_ADMIN = '<svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216,130.16q.06-2.16,0-4.32l14.92-18.64a8,8,0,0,0,1.48-7.06,107.6,107.6,0,0,0-10.88-26.25,8,8,0,0,0-6-3.93l-23.72-2.64q-1.48-1.56-3-3L186,40.54a8,8,0,0,0-3.94-6,107.29,107.29,0,0,0-26.25-10.86,8,8,0,0,0-7.06,1.48L130.16,40Q128,40,125.84,40L107.2,25.11a8,8,0,0,0-7.06-1.48A107.6,107.6,0,0,0,73.89,34.51a8,8,0,0,0-3.93,6L67.32,64.27q-1.56,1.49-3,3L40.54,70a8,8,0,0,0-6,3.94,107.71,107.71,0,0,0-10.87,26.25,8,8,0,0,0,1.49,7.06L40,125.84Q40,128,40,130.16L25.11,148.8a8,8,0,0,0-1.48,7.06,107.6,107.6,0,0,0,10.88,26.25,8,8,0,0,0,6,3.93l23.72,2.64q1.49,1.56,3,3L70,215.46a8,8,0,0,0,3.94,6,107.71,107.71,0,0,0,26.25,10.87,8,8,0,0,0,7.06-1.49L125.84,216q2.16.06,4.32,0l18.64,14.92a8,8,0,0,0,7.06,1.48,107.21,107.21,0,0,0,26.25-10.88,8,8,0,0,0,3.93-6l2.64-23.72q1.56-1.48,3-3L215.46,186a8,8,0,0,0,6-3.94,107.71,107.71,0,0,0,10.87-26.25,8,8,0,0,0-1.49-7.06ZM128,168a40,40,0,1,1,40-40A40,40,0,0,1,128,168Z"/></svg>';
+  // Dossiers (Phosphor Folder, graisse Fill) : entrée « Mes dossiers » du menu.
+  var ICONE_DOSSIERS = '<svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216,72H131.31L104,44.69A15.86,15.86,0,0,0,92.69,40H40A16,16,0,0,0,24,56V200.62A15.4,15.4,0,0,0,39.38,216H216.89A15.13,15.13,0,0,0,232,200.89V88A16,16,0,0,0,216,72Z"/></svg>';
+  // Compte connecté sur ce poste, d'après la session gardée par compte.js (même clé), ou null.
+  function compteConnecte() {
+    try { var s = JSON.parse(localStorage.getItem("mini-outils-compte")); return s && s.email ? s : null; } catch (e) { return null; }
+  }
+  // Pile d'écritures : Cards Three (Phosphor, graisse Fill) identifie la fonction ; Broom la vide.
+  var ICONE_PILE = '<svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,104v96a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V104A16,16,0,0,1,48,88H208A16,16,0,0,1,224,104ZM56,72H200a8,8,0,0,0,0-16H56a8,8,0,0,0,0,16ZM72,40H184a8,8,0,0,0,0-16H72a8,8,0,0,0,0,16Z"/></svg>';
+  var ICONE_BALAI = '<svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M235.29,216.7C212.86,205.69,200,182.12,200,152V134.69a15.94,15.94,0,0,0-10.09-14.87l-28.65-11.46A8,8,0,0,1,156.79,98l22.32-56.67C184,28.79,178,14.21,165.34,9.51a24,24,0,0,0-30.7,13.71L112.25,80.08a8,8,0,0,1-10.41,4.5L73.11,73.08a15.91,15.91,0,0,0-17.38,3.66C34.68,98.4,24,123.71,24,152a111.53,111.53,0,0,0,31.15,77.53A8.06,8.06,0,0,0,61,232H232a8,8,0,0,0,8-7.51A8.21,8.21,0,0,0,235.29,216.7ZM115.11,216a87.52,87.52,0,0,1-24.26-41.71,8.21,8.21,0,0,0-9.25-6.18A8,8,0,0,0,75.28,178a105.33,105.33,0,0,0,18.36,38H64.44A95.62,95.62,0,0,1,40,152a85.92,85.92,0,0,1,7.73-36.3l137.8,55.13c3,18.06,10.55,33.5,21.89,45.19Z"/></svg>';
+  // Bouton « Réinitialiser » des outils : Arrow Counter Clockwise (Phosphor, graisse Fill).
+  var ICONE_REINIT = '<svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,128a96,96,0,0,1-94.71,96H128A95.38,95.38,0,0,1,62.1,197.8a8,8,0,0,1,11-11.63A80,80,0,1,0,71.43,71.39a3.07,3.07,0,0,1-.26.25L60.63,81.29l17,17A8,8,0,0,1,72,112H24a8,8,0,0,1-8-8V56A8,8,0,0,1,29.66,50.3L49.31,70,60.25,60A96,96,0,0,1,224,128Z"/></svg>';
+  // Icône de l'entrée « Accueil » du menu : House (Phosphor, graisse Fill).
+  var ICONE_ACCUEIL = '<svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,120v96a8,8,0,0,1-8,8H160a8,8,0,0,1-8-8V164a4,4,0,0,0-4-4H108a4,4,0,0,0-4,4v52a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V120a16,16,0,0,1,4.69-11.31l80-80a16,16,0,0,1,22.62,0l80,80A16,16,0,0,1,224,120Z"/></svg>';
+
+  // Bouton « i » (Info) à côté d'un libellé et sa bulle d'explication, sur fond bleu comme le
+  // bandeau « Menu ». Elle s'ouvre au survol, au clavier ou au toucher, et reste affichée tant
+  // que la souris est sur l'icône ou sur la bulle (la fermeture attend un court instant).
+  //   libelle.appendChild(M.boutonInfo("Titre", "Explication…"));
+  var bulleInfo = null, fermetureBulle = null, surBulleInfo = false;
+  var bulleCible = null, ouvertureBulle = null, bulleOuverteLe = 0, pisteEpinglee = false;
+  function eteintSources() {
+    Array.prototype.forEach.call(document.querySelectorAll(".piste-source, .piste-active"), function (e) { e.classList.remove("piste-source", "piste-active"); });
+  }
+  function cacheBulleInfo() {
+    clearTimeout(fermetureBulle); clearTimeout(ouvertureBulle);
+    surBulleInfo = false; pisteEpinglee = false; bulleCible = null;
+    eteintSources();
+    if (bulleInfo) { bulleInfo.hidden = true; bulleInfo.setAttribute("role", "tooltip"); }
+  }
+  function cacheBulleBientot() {
+    clearTimeout(fermetureBulle);
+    fermetureBulle = setTimeout(function () { if (!surBulleInfo && !pisteEpinglee) cacheBulleInfo(); }, 200);
+  }
+  // Place la bulle près de son élément. Piste de calcul : sur grand écran, à gauche du montant et à
+  // sa hauteur, pour ne cacher aucun autre montant de la colonne ; sur téléphone, en panneau en bas
+  // de l'écran, pour laisser le tableau visible. Sinon, dessous, ou dessus en bas d'écran.
+  function placeBulle(el) {
+    var b = bulleInfo, r = el.getBoundingClientRect(), piste = el.pisteCalcul;
+    b.style.right = b.style.bottom = b.style.maxWidth = "";
+    if (piste && window.innerWidth < 820) {
+      b.style.left = b.style.right = "8px";
+      b.style.top = "auto";
+      b.style.bottom = "calc(8px + env(safe-area-inset-bottom, 0px))";
+      b.style.maxWidth = "none";
+      return;
+    }
+    var l = b.offsetWidth, h = b.offsetHeight;
+    if (piste && r.left - l - 12 >= 8) {
+      b.style.left = (r.left - l - 12) + "px";
+      b.style.top = Math.max(8, Math.min(r.top + r.height / 2 - h / 2, window.innerHeight - h - 8)) + "px";
+      return;
+    }
+    b.style.left = Math.max(8, Math.min(r.left, window.innerWidth - l - 8)) + "px";
+    b.style.top = (r.bottom + 8 + h > window.innerHeight ? Math.max(8, r.top - h - 8) : r.bottom + 8) + "px";
+  }
+  function montreBulleInfo(bouton, suit) {
+    clearTimeout(fermetureBulle);
+    if (!bulleInfo) {
+      bulleInfo = document.createElement("div");
+      bulleInfo.id = "bulle-info";
+      bulleInfo.className = "bulle-aide";
+      bulleInfo.setAttribute("role", "tooltip");
+      bulleInfo.addEventListener("mouseenter", function () { surBulleInfo = true; clearTimeout(fermetureBulle); });
+      bulleInfo.addEventListener("mouseleave", function () { surBulleInfo = false; cacheBulleBientot(); });
+      // Au toucher, toucher la bulle (ailleurs que sur un bouton) la referme : elle peut recouvrir le montant.
+      bulleInfo.addEventListener("click", function (e) { if (dernierPointeur !== "mouse" && dernierPointeur !== "clavier" && !e.target.closest("button")) cacheBulleInfo(); });
+      // Défilement : une bulle épinglée, ou ouverte à l'instant (le focus clavier fait défiler jusqu'au
+      // montant), suit son montant ; les autres se ferment. Le montant sorti de l'écran la ferme.
+      window.addEventListener("scroll", function () {
+        if (!bulleCible || bulleInfo.hidden) return;
+        var r = bulleCible.getBoundingClientRect();
+        if (!bulleCible.isConnected || r.bottom < 0 || r.top > window.innerHeight) { cacheBulleInfo(); return; }
+        if (pisteEpinglee || Date.now() - bulleOuverteLe < 500) placeBulle(bulleCible);
+        else cacheBulleInfo();
+      }, true);
+      // Échap ferme ; si le focus était dans la bulle, il revient au montant.
+      document.addEventListener("keydown", function (e) {
+        if (e.key !== "Escape" || bulleInfo.hidden) return;
+        var cible = bulleCible, dedans = bulleInfo.contains(document.activeElement);
+        cacheBulleInfo();
+        if (dedans && cible && cible.isConnected) rendFocus(cible);
+      });
+      // Clic ou toucher ailleurs : une piste épinglée se referme.
+      document.addEventListener("pointerdown", function (e) {
+        if (!pisteEpinglee || bulleInfo.hidden || bulleInfo.contains(e.target) || (bulleCible && bulleCible.contains(e.target))) return;
+        cacheBulleInfo();
+      }, true);
+      document.body.appendChild(bulleInfo);
+    }
+    if (suit && bulleCible === bouton && !bulleInfo.hidden) { placeBulle(bouton); return; }
+    bulleOuverteLe = Date.now();
+    var b = bulleInfo, piste = bouton.pisteCalcul;
+    if (!piste) pisteEpinglee = false;
+    bulleCible = bouton;
+    b.className = "bulle-aide" + (piste ? " piste-calcul" + (pisteEpinglee ? " epinglee" : "") : "");
+    b.setAttribute("role", piste && pisteEpinglee ? "dialog" : "tooltip");
+    if (piste && pisteEpinglee) b.setAttribute("aria-label", "Calcul : " + (piste.titre || "")); else b.removeAttribute("aria-label");
+    b.innerHTML = '<span class="bulle-icone">' + icone(piste ? "calculatrice" : "info", 18) + '</span>';
+    eteintSources();
+    if (piste) {
+      b.appendChild(corpsPiste(piste));
+      if (pisteEpinglee) b.appendChild(piedPiste(bouton, piste));
+      // Les montants qui entrent dans le calcul s'éclairent dans le tableau.
+      bouton.classList.add("piste-active");
+      var cadre = bouton.closest("table") || document;
+      (piste.sources || []).forEach(function (cle) {
+        Array.prototype.forEach.call(cadre.querySelectorAll('[data-piste-cle="' + cle + '"]'), function (e) { if (e !== bouton) e.classList.add("piste-source"); });
+      });
+    } else {
+      var titre = document.createElement("span"), texte = document.createElement("span");
+      titre.className = "bulle-titre";
+      titre.textContent = bouton.getAttribute("data-titre");
+      texte.className = "bulle-texte";
+      texte.textContent = bouton.getAttribute("data-info");
+      b.appendChild(titre); b.appendChild(texte);
+    }
+    b.hidden = false;
+    placeBulle(bouton);
+  }
+  // Contenu d'une piste de calcul : contexte, titre, puis le calcul posé, une opération par ligne
+  // (signe, libellé, montant), le résultat en gras sous un filet, et une réserve éventuelle.
+  function corpsPiste(p) {
+    var corps = document.createElement("span");
+    corps.className = "piste-corps";
+    var ajoute = function (parent, classe, texte) {
+      var e = document.createElement("span");
+      e.className = classe;
+      if (texte !== undefined) e.textContent = texte;
+      parent.appendChild(e);
+      return e;
+    };
+    if (p.contexte || p.numero) ajoute(corps, "piste-contexte", [p.numero, p.contexte].filter(Boolean).join(" · "));
+    if (p.titre) ajoute(corps, "bulle-titre", p.titre);
+    if (p.texte) ajoute(corps, "bulle-texte", p.texte);
+    if (p.lignes && p.lignes.length) {
+      var grille = ajoute(corps, "piste-lignes");
+      p.lignes.forEach(function (lg, k) {
+        var fin = k === p.lignes.length - 1 && lg[0] === "=" ? " piste-fin" : "";
+        ajoute(grille, "piste-op" + fin, lg[0] || "");
+        ajoute(grille, "piste-lib" + fin, lg[1] || "");
+        ajoute(grille, "piste-mt" + fin, typeof lg[2] === "number" ? affiche(lg[2]) : (lg[2] || ""));
+        if (lg[3]) ajoute(grille, "piste-dont", lg[3]);
+      });
+    }
+    if (p.note) ajoute(corps, "piste-note", p.note);
+    return corps;
+  }
+  // Texte brut d'une piste, pour « Copier le calcul » : prêt à coller dans une note ou un mail.
+  function texteDePiste(el, p) {
+    var t = [[p.numero, p.contexte, p.titre].filter(Boolean).join(" — ") + " : " + el.textContent.trim()];
+    if (p.texte) t.push(p.texte);
+    (p.lignes || []).forEach(function (lg) {
+      t.push(((lg[0] || " ") + " " + (lg[1] || "")).trim() + (lg[2] !== undefined && lg[2] !== "" ? " : " + (typeof lg[2] === "number" ? affiche(lg[2]) : lg[2]) : ""));
+      if (lg[3]) t.push("    " + lg[3]);
+    });
+    if (p.note) t.push(p.note);
+    return t.join("\n");
+  }
+  // Pied d'une piste épinglée : « Copier le calcul » et « Fermer ».
+  function piedPiste(el, p) {
+    var pied = document.createElement("span");
+    pied.className = "piste-pied";
+    var copie = document.createElement("button");
+    copie.type = "button";
+    copie.className = "piste-bouton";
+    copie.innerHTML = icone("copier", 14) + "<span>Copier le calcul</span>";
+    copie.addEventListener("click", function () {
+      pressePapiers(texteDePiste(el, p),
+        function () { copie.innerHTML = icone("valide", 14) + "<span>Copié</span>"; },
+        function () { copie.innerHTML = icone("erreur", 14) + "<span>Copie impossible</span>"; });
+    });
+    var fermer = document.createElement("button");
+    fermer.type = "button";
+    fermer.className = "piste-bouton";
+    fermer.textContent = "Fermer";
+    fermer.addEventListener("click", function () { cacheBulleInfo(); if (el.isConnected) rendFocus(el); });
+    pied.appendChild(copie);
+    pied.appendChild(fermer);
+    return pied;
+  }
+  // Piste de calcul : sur un montant, la bulle donne son calcul posé, avec les vrais chiffres.
+  //   M.pisteCalcul(cellule, { contexte: "TVA sur marge", titre: "TVA collectée sur la vente",
+  //     lignes: [["", "Prix de vente", 42500000], ["−", "Prix d'achat retenu", 20142996, "dont acte …"],
+  //              ["=", "Marge TTC", 22357004], ["÷", "1,20"], ["=", "Marge HT", 18630837],
+  //              ["×", "20 %"], ["=", "TVA collectée", 3726167]],
+  //     cle: "marge.collectee", sources: ["marge.prix"], note: "Réserve éventuelle" });
+  // Montants en centimes. Une ligne : [signe, libellé, montant, sous-détail « dont … »]. Un cas sans
+  // calcul : { titre, texte }. « cle » nomme le montant ; « sources » liste les clés des montants qui
+  // entrent dans son calcul : ils s'éclairent quand la piste est ouverte. Règles d'écriture : une
+  // opération par ligne, signes du tableau, libellés exacts des lignes, la dernière ligne « = » égale
+  // au centime le montant affiché.
+  // Souris : aperçu après 350 ms ; un clic épingle la piste (« Copier le calcul », « Fermer »).
+  // Clavier : aperçu au focus, Entrée ou Espace épingle, flèches pour passer d'un montant à l'autre
+  // (M.navigationFleches). Toucher : un toucher épingle, un second toucher ou un toucher ailleurs ferme.
+  var dernierPointeur = "mouse";
+  document.addEventListener("pointerdown", function (e) { dernierPointeur = e.pointerType || "mouse"; }, true);
+  document.addEventListener("keydown", function (e) { if (e.key === "Tab" || e.key.indexOf("Arrow") === 0) dernierPointeur = "clavier"; }, true);
+  // Rend le focus au montant après fermeture, sans rouvrir son aperçu.
+  var sansApercu = false;
+  function rendFocus(el) { sansApercu = true; el.focus(); sansApercu = false; }
+  function epinglePiste(el) { clearTimeout(ouvertureBulle); pisteEpinglee = true; montreBulleInfo(el); }
+  function pisteCalcul(el, piste) {
+    if (typeof piste === "string") piste = { texte: piste };
+    el.pisteCalcul = piste;
+    el.classList.add("a-piste");
+    if (!el.hasAttribute("tabindex")) el.setAttribute("tabindex", "0");
+    if (piste.cle) el.setAttribute("data-piste-cle", piste.cle);
+    el.setAttribute("aria-describedby", "bulle-info");
+    el.setAttribute("aria-label", [el.textContent.trim(), piste.contexte, piste.titre].filter(Boolean).join(", ") + " ; calcul disponible, Entrée pour l'épingler");
+    if (el.pisteBranchee) return el;
+    el.pisteBranchee = true;
+    el.addEventListener("pointerenter", function (e) {
+      if (e.pointerType !== "mouse" || pisteEpinglee) return;
+      clearTimeout(ouvertureBulle); clearTimeout(fermetureBulle);
+      if (bulleCible === el && bulleInfo && !bulleInfo.hidden) return;
+      ouvertureBulle = setTimeout(function () { montreBulleInfo(el); }, 350);
+    });
+    el.addEventListener("pointerleave", function (e) {
+      if (e.pointerType !== "mouse") return;
+      clearTimeout(ouvertureBulle);
+      if (!pisteEpinglee && document.activeElement !== el) cacheBulleBientot();
+    });
+    el.addEventListener("focus", function () {
+      if (dernierPointeur !== "clavier" || sansApercu) return;
+      if (pisteEpinglee && bulleCible !== el) pisteEpinglee = false;
+      montreBulleInfo(el);
+    });
+    el.addEventListener("blur", function (e) {
+      if (bulleCible !== el || pisteEpinglee) return;
+      if (e.relatedTarget && bulleInfo && bulleInfo.contains(e.relatedTarget)) return;
+      cacheBulleBientot();
+    });
+    el.addEventListener("click", function () {
+      if (pisteEpinglee && bulleCible === el && bulleInfo && !bulleInfo.hidden) { cacheBulleInfo(); return; }
+      epinglePiste(el);
+    });
+    el.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter" && e.key !== " ") return;
+      e.preventDefault();
+      epinglePiste(el);
+      var b = bulleInfo && bulleInfo.querySelector(".piste-bouton");
+      if (b) b.focus();
+    });
+    return el;
+  }
+  // Flèches du clavier dans un tableau de montants : un seul arrêt de tabulation pour tout le
+  // tableau, puis ← → ↑ ↓ d'un montant à l'autre (même ligne, ou même colonne). À rappeler après
+  // chaque nouveau rendu du tableau.
+  //   M.navigationFleches(corpsDuTableau, ".a-piste");
+  function navigationFleches(conteneur, selecteur) {
+    selecteur = selecteur || ".a-piste";
+    Array.prototype.forEach.call(conteneur.querySelectorAll(selecteur), function (c, k) { c.setAttribute("tabindex", k ? "-1" : "0"); });
+    if (conteneur.flechesBranchees) return;
+    conteneur.flechesBranchees = true;
+    conteneur.addEventListener("focusin", function (e) {
+      var c = e.target.closest && e.target.closest(selecteur);
+      if (!c) return;
+      Array.prototype.forEach.call(conteneur.querySelectorAll(selecteur), function (x) { x.setAttribute("tabindex", x === c ? "0" : "-1"); });
+    });
+    var position = function (x) {
+      var td = x.closest("td, th") || x, tr = td.parentNode;
+      return [tr.rowIndex === undefined ? 0 : tr.rowIndex, td.cellIndex === undefined ? 0 : td.cellIndex];
+    };
+    conteneur.addEventListener("keydown", function (e) {
+      var sens = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
+      var c = sens && e.target.closest && e.target.closest(selecteur);
+      if (!c) return;
+      var p = position(c), choisi = null, meilleur = Infinity;
+      Array.prototype.forEach.call(conteneur.querySelectorAll(selecteur), function (x) {
+        if (x === c || !x.offsetParent) return;
+        var q = position(x), dl = q[0] - p[0], dc = q[1] - p[1];
+        var ok = sens[0] ? dc === 0 && dl * sens[0] > 0 : dl === 0 && dc * sens[1] > 0;
+        var d = Math.abs(dl) + Math.abs(dc);
+        if (ok && d < meilleur) { meilleur = d; choisi = x; }
+      });
+      e.preventDefault();
+      if (choisi) choisi.focus();
+    });
+  }
+  // Piste de calcul hors de la bulle. Toutes les pistes d'un tableau, dépliées sous leurs montants
+  // (mode « tout afficher », pour la revue d'un dossier), ou en annexe numérotée pour l'impression.
+  //   M.detailPistes(tableau, true);  M.annexePistes(tableau, cadre, "Annexe — calculs du tableau 06");
+  function detailPistes(table, actif) {
+    Array.prototype.forEach.call(table.querySelectorAll("tr.piste-detail"), function (tr) { tr.parentNode.removeChild(tr); });
+    if (!actif) return;
+    Array.prototype.forEach.call(table.querySelectorAll("tbody tr"), function (tr) {
+      if (!tr.querySelector(".a-piste")) return;
+      var detail = document.createElement("tr");
+      detail.className = "piste-detail";
+      Array.prototype.forEach.call(tr.children, function (td) {
+        var c = document.createElement("td");
+        if (td.colSpan > 1) c.colSpan = td.colSpan;
+        var e = td.classList.contains("a-piste") ? td : td.querySelector(".a-piste"), p = e && e.pisteCalcul;
+        if (p) {
+          var corps = corpsPiste({ texte: p.texte, lignes: p.lignes, note: p.note });
+          corps.classList.add("piste-compacte");
+          c.appendChild(corps);
+        }
+        detail.appendChild(c);
+      });
+      tr.parentNode.insertBefore(detail, tr.nextSibling);
+    });
+  }
+  function annexePistes(table, cadre, titre) {
+    cadre.textContent = "";
+    var cellules = Array.prototype.slice.call(table.querySelectorAll(".a-piste")).filter(function (e) { return e.pisteCalcul; });
+    cellules.sort(function (x, y) { return (x.pisteCalcul.numero || 0) - (y.pisteCalcul.numero || 0); });
+    var h = document.createElement("p");
+    h.className = "eyebrow";
+    h.textContent = titre || "Annexe — détail des calculs";
+    cadre.appendChild(h);
+    cellules.forEach(function (el) {
+      var p = el.pisteCalcul, bloc = document.createElement("div");
+      bloc.className = "annexe-piste";
+      var t = document.createElement("p");
+      t.className = "annexe-titre";
+      t.textContent = [p.numero, p.contexte, p.titre].filter(Boolean).join(" — ") + " : " + el.textContent.trim();
+      bloc.appendChild(t);
+      var corps = corpsPiste({ texte: p.texte, lignes: p.lignes, note: p.note });
+      corps.classList.add("piste-compacte");
+      bloc.appendChild(corps);
+      cadre.appendChild(bloc);
+    });
+  }
+  // Ancien nom (texte simple), gardé le temps de la migration.
+  function bulleSur(el, titre, texte) { return pisteCalcul(el, { titre: titre, texte: texte }); }
+  function boutonInfo(titre, texte) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "info";
+    b.innerHTML = icone("info", 16);
+    b.setAttribute("data-titre", titre);
+    b.setAttribute("data-info", texte);
+    b.setAttribute("aria-label", "Explication : " + titre);
+    b.setAttribute("aria-describedby", "bulle-info");
+    b.addEventListener("mouseenter", function () { montreBulleInfo(b); });
+    b.addEventListener("focus", function () { montreBulleInfo(b); });
+    // Le bouton est souvent dans un libellé : un clic ne doit pas cocher la case ni ouvrir la liste.
+    b.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); montreBulleInfo(b); });
+    b.addEventListener("mouseleave", cacheBulleBientot);
+    b.addEventListener("blur", cacheBulleBientot);
+    return b;
+  }
+
+  // Accueil : nombre d'outils calculé depuis les listes du menu (jamais écrit en dur), et champ
+  // « Que voulez-vous préparer ? » qui cherche dans les noms et les mots-clés des outils.
+  // Les flèches parcourent les résultats, Entrée ouvre le premier (ou celui mis en avant), Échap vide.
+  // Annonce discrète pour les lecteurs d'écran, sur l'accueil (résultats de recherche, filtre).
+  var zoneAnnonceAccueil = null;
+  function annonceAccueil(t) {
+    if (!zoneAnnonceAccueil) {
+      zoneAnnonceAccueil = document.createElement("span");
+      zoneAnnonceAccueil.className = "sr-only";
+      zoneAnnonceAccueil.setAttribute("role", "status");
+      document.body.appendChild(zoneAnnonceAccueil);
+    }
+    zoneAnnonceAccueil.textContent = t;
+  }
+  // Apparence claire, sombre ou automatique (réglage de l'ordinateur) : choix gardé sur le poste.
+  // avant.js pose la classe avant l'affichage ; ici, l'interrupteur du menu et le suivi du réglage.
+  function apparence() {
+    var CLE = "mini-outils-apparence", media = window.matchMedia ? matchMedia("(prefers-color-scheme: dark)") : null;
+    var choix = function () { try { return localStorage.getItem(CLE) || ""; } catch (e) { return ""; } };
+    var applique = function () {
+      var c = choix(), sombre = c === "sombre" || (c !== "clair" && !!(media && media.matches));
+      document.documentElement.classList.toggle("theme-sombre", sombre);
+      Array.prototype.forEach.call(document.querySelectorAll(".choix-apparence button"), function (b) {
+        b.setAttribute("aria-pressed", String(b.getAttribute("data-apparence") === c));
+      });
+    };
+    document.addEventListener("click", function (e) {
+      var b = e.target.closest && e.target.closest(".choix-apparence button");
+      if (!b) return;
+      try { var v = b.getAttribute("data-apparence"); if (v) localStorage.setItem(CLE, v); else localStorage.removeItem(CLE); } catch (er) {}
+      applique();
+    });
+    if (media && media.addEventListener) media.addEventListener("change", applique);
+    // Le papier est blanc : on imprime toujours en clair, puis on revient au thème choisi.
+    window.addEventListener("beforeprint", function () { document.documentElement.classList.remove("theme-sombre"); });
+    window.addEventListener("afterprint", applique);
+    applique();
+  }
+  // Lien d'évitement, premier arrêt de la tabulation : « Aller au contenu » saute le menu.
+  function lienEvitement() {
+    var main = document.querySelector("main");
+    if (!main || document.querySelector(".evitement")) return;
+    if (!main.id) main.id = "contenu-principal";
+    if (!main.hasAttribute("tabindex")) main.tabIndex = -1;
+    var a = document.createElement("a");
+    a.className = "evitement";
+    a.href = "#" + main.id;
+    a.textContent = "Aller au contenu";
+    a.addEventListener("click", function (e) { e.preventDefault(); main.focus(); main.scrollIntoView(); });
+    document.body.insertBefore(a, document.body.firstChild);
+  }
+  function rechercheAccueil() {
+    var nombre = OUTILS.concat(ANALYSE, DASHBOARD).filter(function (o) { return !(o.horsCabinet && estCabinet()); }).length;
+    if ($("outils")) marqueHorsCabinet($("outils"));
+    Array.prototype.forEach.call(document.querySelectorAll("[data-nombre-outils]"), function (n) { n.textContent = nombre; });
+    var champ = $("recherche-accueil"), liste = $("resultats-accueil");
+    if (!champ || !liste) return;
+    var simple = function (t) { return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); };
+    var tous = OUTILS.concat(ANALYSE, DASHBOARD, REFERENTIEL);
+    var trouves = [], active = 0;
+    var dessine = function () {
+      liste.textContent = "";
+      trouves.forEach(function (o, k) {
+        var li = document.createElement("li"), a = document.createElement("a");
+        li.setAttribute("role", "option");
+        li.id = "resultat-accueil-" + k;
+        li.setAttribute("aria-selected", String(k === active));
+        a.href = o.fichier;
+        a.tabIndex = -1;
+        a.textContent = o.nom;
+        if (o.pro) { var p = document.createElement("span"); p.className = "pastille-pro"; p.textContent = "PRO"; a.appendChild(p); }
+        li.appendChild(a);
+        liste.appendChild(li);
+      });
+      if (!trouves.length && champ.value.trim()) {
+        var rien = document.createElement("li");
+        rien.className = "aucun";
+        rien.textContent = "Aucun outil pour cette recherche. Essayez « TVA », « loyer » ou un numéro de compte.";
+        liste.appendChild(rien);
+      }
+      liste.hidden = !champ.value.trim();
+      champ.setAttribute("aria-expanded", String(!liste.hidden));
+      annonceAccueil(liste.hidden ? "" : trouves.length ? trouves.length + (trouves.length > 1 ? " outils trouvés" : " outil trouvé") : "Aucun outil trouvé");
+      if (trouves.length && !liste.hidden) champ.setAttribute("aria-activedescendant", "resultat-accueil-" + active);
+      else champ.removeAttribute("aria-activedescendant");
+    };
+    var cherche = function () {
+      var mots = simple(champ.value).split(/\s+/).filter(Boolean);
+      trouves = !mots.length ? [] : tous.filter(function (o) {
+        if (o.horsCabinet && estCabinet()) return false;
+        var t = simple(o.nom + " " + (o.mots || ""));
+        return mots.every(function (m) { return t.indexOf(m) !== -1; });
+      }).slice(0, 8);
+      active = 0;
+      dessine();
+    };
+    champ.setAttribute("role", "combobox");
+    champ.setAttribute("aria-expanded", "false");
+    champ.addEventListener("input", cherche);
+    champ.addEventListener("keydown", function (e) {
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        if (!trouves.length) return;
+        e.preventDefault();
+        active = (active + (e.key === "ArrowDown" ? 1 : trouves.length - 1)) % trouves.length;
+        dessine();
+      } else if (e.key === "Enter") {
+        if (trouves[active]) location.href = trouves[active].fichier;
+      } else if (e.key === "Escape") {
+        champ.value = ""; cherche();
+      }
+    });
+    // Le clic sur un résultat ne fait pas perdre le focus au champ : la liste reste ouverte jusqu'au lien.
+    liste.addEventListener("mousedown", function (e) { e.preventDefault(); });
+    champ.addEventListener("blur", function () { liste.hidden = true; champ.setAttribute("aria-expanded", "false"); });
+    champ.addEventListener("focus", function () { if (champ.value.trim()) cherche(); });
+  }
+
+  // En-tête court : sur un outil, le titre et une phrase. Les paragraphes d'introduction suivants
+  // (mode d'emploi) passent dans un bloc « Comment ça marche », replié, juste dessous.
+  function enteteCourt() {
+    if (!outilPage()) return;
+    var h1 = document.querySelector("main > .conteneur > h1");
+    if (!h1) return;
+    var premier = h1.nextElementSibling;
+    if (!premier || premier.tagName !== "P") return;
+    var suite = [], el = premier.nextElementSibling;
+    while (el && el.tagName === "P" && !el.classList.contains("eyebrow")) { suite.push(el); el = el.nextElementSibling; }
+    if (!suite.length) return;
+    var bloc = document.createElement("details");
+    bloc.className = "mode-emploi";
+    bloc.innerHTML = "<summary>Comment ça marche</summary>";
+    premier.parentNode.insertBefore(bloc, premier.nextSibling);
+    suite.forEach(function (p) { bloc.appendChild(p); });
+  }
+
+  // Ligne de confiance en bas de chaque outil : le texte de référence quand l'outil en applique un
+  // (cité tel qu'il figure déjà sur la page), la version du site et un lien « Signaler une erreur ».
+  var REFERENCES = {
+    "cfe-plafonnement.html": "CGI, art. 1647 B sexies ; BOI-IF-CFE-40-30-20-30",
+    "decomposition-immeuble.html": "BOFiP, BOI-ANNX-000115-20141013",
+    "indemnites-km.html": "Barème kilométrique fiscal de l'année",
+    "interets-courus.html": "CGI, art. 39-1-3°",
+    "marchand-de-biens.html": "CGI, art. 257, 261-5 et 268 ; BOI-TVA-IMM-10-20-10",
+    "medecins-secteur1.html": "Barème du groupe III, BOI-BAREME-000025",
+    "plafond-vehicule.html": "CGI, art. 39-4 ; BOI-BIC-AMT-20-40-50",
+    "rem-gerance.html": "Barème des travailleurs non salariés de l'année",
+    "remuneration-dirigeant.html": "Barème 2026",
+    "recommandations.html": "Plafonds 2026",
+    "revalorisation-loyer.html": "Indices publiés par l'Insee",
+    "penalites-retard.html": "Taux publiés sur service-public.gouv.fr",
+    "taxes-marque.html": "Tarifs de l'INPI ; CGI, art. 267, II-2°",
+    "transmission.html": "CGI, art. 787 B",
+    "tvs.html": "BOFiP, BOI-AIS-MOB-10-30-20"
+  };
+  function ligneConfiance() {
+    var o = outilPage(), main = document.querySelector("main > .conteneur");
+    if (!o || !main || $("ligne-confiance")) return;
+    var p = document.createElement("p");
+    p.id = "ligne-confiance";
+    p.className = "ligne-confiance";
+    var ref = REFERENCES[o.fichier];
+    p.innerHTML = '<span class="regles">Règles fixes, sans intelligence artificielle : même saisie, même résultat</span> · ' +
+      (ref ? "<span>Référence : </span>" : "") + '<span class="version"></span> · <a></a>';
+    if (ref) p.children[1].textContent = "Référence : " + ref + " · ";
+    p.querySelector(".version").textContent = "Le Fil d’Ariane " + VERSION;
+    var a = p.querySelector("a");
+    a.textContent = "Signaler une erreur";
+    a.href = "mailto:simon@structurre.fr?subject=" + encodeURIComponent("Erreur sur « " + o.nom + " » (version " + VERSION + ")") +
+      "&body=" + encodeURIComponent("Bonjour,\n\nSur l'outil « " + o.nom + " », j'ai relevé : \n\n(décrivez la saisie, le résultat obtenu et le résultat attendu)\n\nMerci.");
+    // « Recommander l'outil » : un courriel prérempli avec le lien de l'outil, rien d'autre.
+    var reco = document.createElement("a");
+    reco.textContent = "Recommander l'outil";
+    reco.href = "mailto:?subject=" + encodeURIComponent("Un outil pour le cabinet : " + o.nom) +
+      "&body=" + encodeURIComponent("Bonjour,\n\nJe te recommande « " + o.nom + " », un outil gratuit du Fil d’Ariane : les calculs se font dans le navigateur et les saisies ne sont jamais envoyées.\n\nhttps://fildariane.fr/" + o.fichier + "\n");
+    p.appendChild(document.createTextNode(" · "));
+    p.appendChild(reco);
+    main.appendChild(p);
+  }
+
+  // Étape suivante : en bas d'un outil, l'outil qui vient d'habitude juste après, avec la raison.
+  // Pour en ajouter une : une ligne ici, page de départ → [page d'arrivée, phrase].
+  var SUITES = {
+    "fnp.html": ["extournes.html", "À l'ouverture de l'exercice suivant, contre-passez la provision."],
+    "abo-mensuel.html": ["extournes.html", "À l'ouverture, contre-passez les charges constatées d'avance."],
+    "interets-courus.html": ["extournes.html", "À l'ouverture, contre-passez les intérêts courus."],
+    "revalorisation-loyer.html": ["fnp.html", "Loyer revalorisé pas encore facturé à la clôture : provisionnez l'écart."],
+    "avantage-nature.html": ["tva-avantages-nature.html", "Calculez la TVA collectée sur ces avantages."],
+    "plafond-vehicule.html": ["tvs.html", "Préparez aussi les taxes annuelles du véhicule."],
+    "tva-annee.html": ["recap-ca3.html", "Rapprochez avec les déclarations CA3 déposées."],
+    "lecteur-fec.html": ["controle-coherence.html", "Contrôlez la balance comparative."],
+    "rem-gerance.html": ["remuneration-dirigeant.html", "Pour choisir entre salaire et dividendes, comparez les scénarios."],
+    "remuneration-dirigeant.html": ["rem-gerance.html", "Rémunération décidée : préparez ses écritures."],
+    "recommandations.html": ["remuneration-dirigeant.html", "Pour chiffrer la rémunération elle-même, comparez salaire et dividendes."]
+  };
+  function etapeSuivante() {
+    var page = location.pathname.split("/").pop() || "index.html", suite = SUITES[page];
+    var main = document.querySelector("main > .conteneur");
+    if (!suite || !main) return;
+    var cible = OUTILS.concat(ANALYSE, DASHBOARD, REFERENTIEL).filter(function (o) { return o.fichier === suite[0]; })[0];
+    if (!cible || (cible.horsCabinet && estCabinet())) return;
+    var a = document.createElement("a");
+    a.className = "etape-suivante" + (cible.horsCabinet ? " hors-cabinet" : "");
+    a.href = cible.fichier;
+    a.innerHTML = '<span class="eyebrow">Étape suivante</span><strong></strong><span class="raison"></span><span class="fleche" aria-hidden="true">→</span>';
+    a.querySelector("strong").textContent = cible.nom;
+    a.querySelector(".raison").textContent = suite[1];
+    main.appendChild(a);
+  }
+
+  // Titres des cadres (« 01 — Configuration ») : des <p class="eyebrow"> dans le HTML, annoncés comme
+  // titres de niveau 2 pour qu'un lecteur d'écran puisse passer d'un cadre à l'autre. Le dessin ne change pas.
+  function titresDesCadres() {
+    Array.prototype.forEach.call(document.querySelectorAll(".panel p.eyebrow"), function (p) {
+      if (p.hasAttribute("role")) return;
+      p.setAttribute("role", "heading");
+      p.setAttribute("aria-level", "2");
+    });
+  }
+
+  // Icônes écrites dans le HTML des pages : <span class="icone-texte" data-icone="info"></span>
+  // reçoit le SVG du dictionnaire, à la taille du texte (les choix « option » des sélecteurs à
+  // segments, qui portent aussi data-icone, sont traités par menusRecherche).
+  function iconesDuTexte() {
+    Array.prototype.forEach.call(document.querySelectorAll("span[data-icone]"), function (s) {
+      var nom = s.getAttribute("data-icone");
+      if (TRACES[nom] && !s.firstChild) s.innerHTML = icone(nom, 16);
+    });
+  }
+
+  // Remplit <nav id="menu"> et branche l'ouverture du menu sur petit écran.
+  // Raccourci de la recherche du menu, écrit comme sur le clavier du poste : ⌘K sur Mac, Ctrl+K ailleurs.
+  var RACCOURCI = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "⌘K" : "Ctrl+K";
+  // Bouton qui réduit ou rouvre le menu de gauche sur ordinateur : Square Half (Phosphor, graisse Fill).
+  var ICONE_REPLIER = '<svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M200,40H56A16,16,0,0,0,40,56V200a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V56A16,16,0,0,0,200,40ZM56,56h72V200H56Z"/></svg>';
+  var replieMenu = function () {};
+  function menu() {
+    var nav = $("menu");
+    if (!nav) return;
+    var barre = document.querySelector("#barre-mobile > span");
+    // Barre du haut sur petit écran : le nom du site dessiné comme dans le menu, lien vers l'accueil.
+    if (barre && !barre.querySelector(".logo-barre")) {
+      barre.innerHTML = '<a class="logo-barre" href="index.html" title="Accueil" aria-label="Le Fil d’Ariane, accueil">' + MOT_LOGO + LOGO_CABINET_COURT + '</a>';
+    }
+    var page = location.pathname.split("/").pop() || "index.html";
+    // Chaque catégorie du menu est un accordéon : son titre est un bouton qui déplie ses
+    // entrées. À chaque chargement, seule la catégorie de la page affichée est dépliée ;
+    // toutes les autres sont repliées (toutes, si la page n'appartient à aucune catégorie).
+    // Un clic sur un titre déplie sa catégorie et replie les autres (une seule ouverte à la
+    // fois), ou la replie si elle était ouverte. Pendant une recherche, les autres catégories
+    // restent comme la recherche les a mises, pour ne pas masquer ses résultats.
+    // Menu réduit en bandeau (replieMenu) : les mêmes titres y sont côte à côte, et les entrées de
+    // chacun s'ouvrent en liste dessous ; « ici » y marque la catégorie de la page affichée.
+    // Entrées d'une catégorie d'outils ; « sous » : un titre avant le premier outil du groupe,
+    // le groupe fermé après le dernier (les outils d'un même sous-menu se suivent).
+    var entreesOutils = function (liste, classe) {
+      return liste.map(function (o, i) {
+        var entree = '<a class="' + (classe || 'entree outil') + (o.sous ? ' entree-sous' : '') + '" href="' + o.fichier + '"' + (o.fichier === page ? ' aria-current="page"' : '') +
+               ' title="' + o.nom + '"' + (o.mots ? ' data-mots="' + o.mots + (o.sous ? ' ' + o.sous.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "") : '') + '"' : '') + '><span class="lib">' + o.nom + '</span></a>';
+        var avant = liste[i - 1], apres = liste[i + 1];
+        if (o.sous && (!avant || avant.sous !== o.sous)) entree = '<div class="sous-menu" role="group" aria-label="' + o.sous + '"><span class="sous-menu-titre" aria-hidden="true">' + o.sous + '</span>' + entree;
+        if (o.sous && (!apres || apres.sous !== o.sous)) entree += '</div>';
+        return entree;
+      }).join("");
+    };
+    var rubrique = function (cle, titre, contenu, classe) {
+      var ouverte = contenu.indexOf('aria-current="page"') !== -1;
+      return '<h2' + (classe ? ' class="' + classe + '"' : '') + '><button type="button" class="rubrique' + (ouverte ? ' ici' : '') + '" data-cle="' + cle +
+             '" aria-expanded="' + ouverte + '" aria-controls="rubrique-' + cle + '"><span>' + titre + '</span>' + CHEVRON + '</button></h2>' +
+             '<div class="groupe' + (classe ? ' ' + classe : '') + '" id="rubrique-' + cle + '"' + (ouverte ? '' : ' hidden') + '>' + contenu + '</div>';
+    };
+    nav.innerHTML =
+      // Petit écran : croix qui referme le volet (le bouton de la barre du haut est dessous).
+      '<button type="button" id="fermer-menu" aria-label="Fermer le menu" title="Fermer le menu">' + ICONE_FERMER + '</button>' +
+      // Ordinateur : bouton qui réduit le menu à un bandeau en haut de la page, ou le remet à gauche.
+      '<button type="button" id="replier-menu" aria-controls="menu">' + ICONE_REPLIER + '</button>' +
+      '<a class="logo" href="index.html" title="Accueil" aria-label="Le Fil d’Ariane, accueil"><span class="logo-mot">' + MOT_LOGO + LETTRE_LOGO + LOGO_CABINET + LOGO_CABINET_COURT + '</span></a>' +
+      // Plan de comptes en fenêtre à part (petite icône à gauche de la recherche), à garder à côté
+      // de l'outil pour lire les libellés des comptes.
+      '<div class="recherche-menu"><button type="button" id="ouvrir-pcg" class="ouvrir-pcg" aria-label="Plan de comptes" ' +
+      'title="Plan de comptes : ouvrir dans une fenêtre à part, pour lire les libellés des comptes">' + icone("listeNumeros", 16) + '</button>' +
+      '<input id="recherche-menu" type="search" autocomplete="off" spellcheck="false" ' +
+      'placeholder="Chercher un outil ' + RACCOURCI + '" aria-label="Rechercher un outil dans le menu" aria-keyshortcuts="Control+K Meta+K" title="Ctrl+K ou ⌘K">' +
+      '<button type="button" id="effacer-recherche" class="effacer-recherche" aria-label="Annuler la recherche" title="Annuler la recherche" hidden>' +
+      ICONE_EFFACER + '</button></div>' +
+      '<div class="defile">' +
+      // Accueil, manifeste, compte et dossiers : toujours affichés dans le menu de gauche, sans titre ;
+      // dans le bandeau, une liste comme les autres, sous une icône de maison.
+      '<h2 class="titre-site"><button type="button" class="rubrique' + (/^(index|manifeste|connexion|dossiers|admin)\.html$/.test(page) ? ' ici' : '') +
+      '" data-cle="site" aria-expanded="false" aria-controls="rubrique-site" aria-label="Accueil, compte et dossiers" title="Accueil, compte et dossiers">' + ICONE_ACCUEIL + '</button></h2>' +
+      // Trois sous-menus, comme dans les catégories d'outils : Site, Mon espace, Réglages.
+      '<div class="groupe libres" id="rubrique-site" hidden>' +
+      '<div class="sous-menu" role="group" aria-label="Site"><span class="sous-menu-titre" aria-hidden="true">Site</span>' +
+      '<a class="entree" href="index.html"' + (page === "index.html" ? ' aria-current="page"' : '') +
+      ' title="Accueil"><span class="num">' + ICONE_ACCUEIL + '</span><span class="lib">Accueil</span></a>' +
+      '<a class="entree" href="manifeste.html"' + (page === "manifeste.html" ? ' aria-current="page"' : '') +
+      ' title="Manifeste"><span class="num">' + ICONE_MANIFESTE + '</span><span class="lib">Manifeste</span></a></div>' +
+      '<div class="sous-menu" role="group" aria-label="Mon espace"><span class="sous-menu-titre" aria-hidden="true">Mon espace</span>' +
+      '<a class="entree" id="entree-compte" href="connexion.html"' + (page === "connexion.html" ? ' aria-current="page"' : '') +
+      '><span class="num">' + ICONE_COMPTE + '</span><span class="lib"></span></a>' +
+      '<a class="entree" href="dossiers.html"' + (page === "dossiers.html" ? ' aria-current="page"' : '') +
+      ' title="Mes dossiers : enregistrements gardés sur ce poste"><span class="num">' + ICONE_DOSSIERS + '</span><span class="lib">Mes dossiers</span></a></div>' +
+      // Réglages : toujours affiché, même sans le bouton d'installation (masqué dans l'application), pour l'apparence.
+      '<div class="sous-menu sous-menu-reglages" role="group" aria-label="Réglages"><span class="sous-menu-titre" aria-hidden="true">Réglages</span>' +
+      // Installer l'application : même fonctionnement que le bouton du pied du menu (voir installation).
+      '<button type="button" class="entree" id="entree-installer" title="Installer le Fil d’Ariane comme une application sur ce poste"><span class="num">' + icone("installer", 14) +
+      '</span><span class="lib">Installer l’application</span></button>' +
+      '<span class="entree-info" id="entree-installer-info" role="status" hidden></span>' +
+      '<div class="choix-apparence" role="group" aria-label="Apparence"><span>Apparence</span><span class="apparence-boutons">' +
+      '<button type="button" data-apparence="clair" aria-label="Clair" title="Clair">' + icone("soleil", 16) + '</button>' +
+      '<button type="button" data-apparence="sombre" aria-label="Sombre" title="Sombre">' + icone("lune", 16) + '</button>' +
+      '<button type="button" data-apparence="" aria-label="Auto : comme l\u2019ordinateur" title="Auto : comme l\u2019ordinateur"><span class="mot-auto">AUTO</span></button></span></div></div></div>' +
+      rubrique("onboarding", "Onboarding", entreesOutils(ONBOARDING), "outil") +
+      rubrique("production", '<span class="long">Outils de </span><span class="court">production</span>', entreesOutils(PRODUCTION), "outil") +
+      rubrique("cloture", "Clôture", entreesOutils(CLOTURE), "outil") +
+      rubrique("fiscalite", "Fiscalité", entreesOutils(FISCALITE), "outil") +
+      rubrique("conseil", "Conseil", entreesOutils(CONSEIL), "outil") +
+      rubrique("analyse", "Analyse", entreesOutils(ANALYSE), "outil") +
+      (!DASHBOARD.length ? "" : rubrique("dashboard", "Dashboard", DASHBOARD.map(function (o, i) {
+        return '<a class="entree outil" href="' + o.fichier + '"' + (o.fichier === page ? ' aria-current="page"' : '') +
+               ' title="' + o.nom + '"' + (o.mots ? ' data-mots="' + o.mots + '"' : '') + '><span class="lib">' + o.nom + '</span></a>';
+      }).join(""), "outil")) +
+      // Référentiel : entrées rangées par sous-catégorie (champ « sous »), comme les catégories d'outils.
+      rubrique("referentiel", "Référentiel", entreesOutils(REFERENTIEL, "entree")) +
+      rubrique("a-propos", "À propos", [
+        ["a-propos.html", "Qui sommes-nous", ICONE_APROPOS],
+        ["logiciels-compatibles.html", "Logiciels compatibles", ICONE_LOGICIELS],
+        ["securite.html", "Sécurité et confidentialité", ICONE_SECURITE],
+        ["aide.html", "Aide", ICONE_AIDE],
+        ["versions.html", "Nouveautés", ICONE_VERSIONS]
+      ].map(function (e) {
+        return '<a class="entree" href="' + e[0] + '"' + (page === e[0] ? ' aria-current="page"' : '') +
+               ' title="' + e[1] + '"><span class="num">' + e[2] + '</span><span class="lib">' + e[1] + '</span></a>';
+      }).join("") +
+      '<a class="entree" href="ressources.html"' + (page === "ressources.html" ? ' aria-current="page"' : '') +
+      ' title="Kit de communication"><span class="num">' + ICONE_GOODIES + '</span>' +
+      '<span class="lib">Kit de communication</span></a>') +
+      '<span class="entree-vide" id="menu-aucun" hidden>' + MOT_ERREUR + 'Aucun outil pour cette recherche. Essayez « TVA », « loyer » ou un numéro de compte.</span>' +
+      // Sous les résultats d'une recherche : ce que la touche Entrée ouvre.
+      '<p class="astuce-entree" id="menu-entree" role="status" hidden></p>' +
+      '</div>' +
+      // Encart slogan vers l'accueil, au-dessus du trait qui sépare le bas du menu ;
+      // inutile sur l'accueil lui-même, qui porte déjà ce bandeau.
+      (page === "index.html" ? '' :
+        '<div class="encart-zone"><a class="encart" href="index.html"><strong>Quand la période fiscale se déchaîne, <em>gardez le cap.</em></strong>' +
+        '<small>Laissez les écritures répétitives à fildariane.fr</small></a></div>') +
+      // Écritures empilées depuis les outils : bloc au-dessus du bouton d'installation (voir majPile).
+      // Dans le bandeau, ce bloc s'ouvre sous un bouton qui porte le nombre de lignes empilées.
+      '<button type="button" class="pile-bandeau" id="pile-bandeau" aria-expanded="false" aria-controls="pile-zone" hidden></button>' +
+      '<div class="pile-zone" id="pile-zone" hidden></div>' +
+      // Bandeau : résultats de la recherche, sous le champ.
+      '<div class="resultats-bandeau" id="resultats-bandeau" hidden></div>' +
+      '<div class="pied">' +
+      '<button id="installer" type="button">Installer l’application</button>' +
+      '<span id="installer-info" role="status" hidden></span>' +
+      // Deux lignes pour gagner de la place.
+      // Compte connecté sur ce poste (voir majCompte) : la première ligne dit tout en plus court et
+      // la seconde commence par « Connecté », qui mène à la page du compte et donne l'adresse au survol.
+      '<span id="pied-calcul"></span>' +
+      '<span><a class="compte-email" id="compte-email" href="connexion.html" hidden>Connecté</a>' +
+      '<span id="pied-envoi">Saisies jamais envoyées</span> — <a class="version" href="versions.html" title="Version ' + VERSION + ' : nouveautés">v' + VERSION + '</a></span></div>';
+    // Pastille PRO au bout de l'entrée de chaque outil PRO, et libellé de l'entrée du compte.
+    OUTILS.concat(ANALYSE, DASHBOARD, REFERENTIEL).forEach(function (o) {
+      var a = (o.pro || o.beta) && nav.querySelector('a.entree[href="' + o.fichier + '"]');
+      if (a) a.insertAdjacentHTML("beforeend", o.pro ? PASTILLE_PRO : PASTILLE_BETA);
+      var n = estNouveau(o) && nav.querySelector('a.entree[href="' + o.fichier + '"]');
+      if (n) n.insertAdjacentHTML("beforeend", PASTILLE_NOUVEAU);
+    });
+    marqueHorsCabinet(nav);
+    var majCompte = function () {
+      var c = compteConnecte(), a = $("entree-compte");
+      a.querySelector(".lib").textContent = c ? "Mon compte" : "Connexion";
+      a.title = c ? "Mon compte : " + c.email : "Connexion";
+      // Entrée « Administration » : présente dans le menu pour un administrateur seulement, et
+      // absente (pas seulement masquée) sinon, pour que la recherche du menu ne la fasse jamais
+      // apparaître. Barrière d'affichage : la base refuse de toute façon à un autre compte de lire
+      // ou de modifier les comptes et les accès (scripts/supabase.sql, est_admin).
+      var admin = $("entree-admin");
+      if (c && c.admin === true && !admin) {
+        a.insertAdjacentHTML("afterend", '<a class="entree" id="entree-admin" href="admin.html"' + (page === "admin.html" ? ' aria-current="page"' : '') +
+          ' title="Administration : comptes, accès aux outils PRO, administrateurs et journal"><span class="num">' + ICONE_ADMIN +
+          '</span><span class="lib">Administration</span></a>');
+        var r = $("recherche-menu");   // recherche en cours : le résultat tient compte de la nouvelle entrée
+        if (r && r.value.trim()) r.dispatchEvent(new Event("input"));
+      } else if (!(c && c.admin === true) && admin) {
+        admin.remove();
+      }
+      // Couleurs selon la catégorie du domaine du compte connecté (relue par compte.js, voir
+      // « domaines » dans scripts/supabase.sql) : orange pour le cabinet, bleu d'origine sinon.
+      document.documentElement.classList.toggle("categorie-cabinet", !!(c && c.categorie === "cabinet"));
+      favicon();
+      $("pied-calcul").textContent = c ? "Calcul local — saisies jamais envoyées" : "Calcul dans votre navigateur";
+      $("pied-envoi").hidden = !!c;
+      $("compte-email").hidden = !c;
+      $("compte-email").title = c ? c.email : "";
+    };
+    majCompte();
+    window.addEventListener("storage", function (e) { if (e.key === "mini-outils-compte") majCompte(); });
+    window.addEventListener("mini-outils-compte", majCompte);
+    majPile(false);
+    // Page posée en calques sur le menu (voir #feuilles dans commun.css) : décor seul.
+    // Sur téléphone, le même décor est porté par la barre du haut, pour bouger avec elle.
+    var feuilles = document.createElement("div");
+    feuilles.id = "feuilles";
+    feuilles.setAttribute("aria-hidden", "true");
+    feuilles.innerHTML = '<div class="pile-feuilles"><i></i><i></i></div><div class="bord-page"></div>';
+    document.body.appendChild(feuilles);
+    if (barre) {
+      var feuillesBarre = document.createElement("div");
+      feuillesBarre.className = "feuilles-barre";
+      feuillesBarre.setAttribute("aria-hidden", "true");
+      feuillesBarre.innerHTML = feuilles.innerHTML;
+      barre.parentNode.appendChild(feuillesBarre);
+    }
+    // Menu réduit sur ordinateur (classe « menu-replie ») : le CSS en fait un bandeau en haut de la
+    // page, où chaque catégorie ouvre sa liste au survol ou au clic. C'est l'affichage par défaut depuis
+    // la 1.82.3 ; le menu à gauche n'est repris que si on l'a choisi sur ce poste (valeur « 0 »), et ce
+    // choix vaut pour toutes les pages. Sur petit écran, le menu reste un volet dans les deux cas.
+    var CLE_REPLIE = "mini-outils-menu-replie", boutonReplier = $("replier-menu"), boutonPile = $("pile-bandeau");
+    var petit = window.matchMedia("(max-width: 820px)");
+    var enBandeau = function () { return document.body.classList.contains("menu-replie") && !petit.matches; };
+    var rubriques = function () { return Array.prototype.slice.call(nav.querySelectorAll(".rubrique")); };
+    // Déplie une seule catégorie (aucune sans « cle ») et replie les autres.
+    var deplie = function (cle) {
+      rubriques().forEach(function (b) {
+        var oui = b.getAttribute("data-cle") === cle;
+        b.setAttribute("aria-expanded", String(oui));
+        $("rubrique-" + b.getAttribute("data-cle")).hidden = !oui;
+      });
+    };
+    // Pile ouverte : ancrée sous son bouton. Elle reste ouverte quand on clique dans la page, ouvre
+    // une catégorie ou change d'outil (mémorisé dans l'onglet), et ne se referme que par son bouton.
+    var CLE_PILE_ANCREE = "mini-outils-pile-ancree";
+    var montrePile = function (etat) {
+      nav.classList.toggle("pile-ouverte", etat);
+      boutonPile.setAttribute("aria-expanded", String(etat));
+      boutonPile.title = etat ? "Refermer la pile" : boutonPile.title.replace(/^Refermer la pile$/, "Écritures empilées");
+      try { if (etat) sessionStorage.setItem(CLE_PILE_ANCREE, "1"); else sessionStorage.removeItem(CLE_PILE_ANCREE); } catch (e) {}
+    };
+    // Bandeau : liste ouverte sous son titre, sans dépasser du bord droit de la fenêtre.
+    var ouverteA = 0, minuteur = 0;
+    var ouvreListe = function (b) {
+      var cle = b.getAttribute("data-cle"), liste = $("rubrique-" + cle);
+      $("resultats-bandeau").hidden = true;
+      if (b.getAttribute("aria-expanded") === "true") return;
+      deplie(cle);
+      liste.style.setProperty("--x", Math.max(8, Math.min(b.getBoundingClientRect().left, nav.clientWidth - liste.offsetWidth - 8)) + "px");
+      ouverteA = Date.now();
+    };
+    var fermeListes = function () {
+      clearTimeout(minuteur);
+      if (!enBandeau()) return;
+      deplie();
+      $("resultats-bandeau").hidden = true;
+    };
+    // Catégories dans leur état de départ : fermées dans le bandeau ; à gauche, celle de la page dépliée.
+    var remetRubriques = function () {
+      var ici = nav.querySelector(".rubrique.ici:not([data-cle='site'])");
+      deplie(!enBandeau() && ici ? ici.getAttribute("data-cle") : undefined);
+      $("resultats-bandeau").hidden = true;
+      // Téléphone : Référentiel et À propos restent dépliés (commun.css) ; leurs titres le disent.
+      Array.prototype.forEach.call(nav.querySelectorAll("h2:not(.outil) .rubrique"), function (b) {
+        if (petit.matches) { b.setAttribute("aria-expanded", "true"); b.setAttribute("aria-disabled", "true"); }
+        else b.removeAttribute("aria-disabled");
+      });
+    };
+    replieMenu = function (etat, memorise) {
+      document.body.classList.toggle("menu-replie", etat);
+      boutonReplier.setAttribute("aria-expanded", String(!etat));
+      boutonReplier.title = etat ? "Remettre le menu à gauche" : "Réduire le menu en bandeau";
+      boutonReplier.setAttribute("aria-label", boutonReplier.title);
+      remetRubriques();
+      if (memorise) try { if (etat) localStorage.removeItem(CLE_REPLIE); else localStorage.setItem(CLE_REPLIE, "0"); } catch (e) {}
+    };
+    var replieAuDepart = true;
+    try { replieAuDepart = localStorage.getItem(CLE_REPLIE) !== "0"; } catch (e) {}
+    replieMenu(replieAuDepart, false);
+    boutonReplier.addEventListener("click", function () {
+      vide();   // une recherche en cours n'a pas le même affichage des deux côtés
+      replieMenu(!document.body.classList.contains("menu-replie"), true);
+      majRecherche();
+      window.dispatchEvent(new Event("resize"));   // la page change de largeur : ce qui s'y mesure se recale
+    });
+    // Les accordéons ne mémorisent plus rien non plus.
+    try { localStorage.removeItem("mini-outils-rubriques-repliees"); } catch (e) {}
+
+    nav.addEventListener("click", function (e) {
+      var b = e.target.closest(".rubrique");
+      if (!b || b.getAttribute("aria-disabled") === "true") return;
+      var ouvrir = b.getAttribute("aria-expanded") !== "true";
+      if (enBandeau()) {
+        // Le survol vient d'ouvrir la liste : le clic qui suit ne la referme pas.
+        if (ouvrir) ouvreListe(b); else if (Date.now() - ouverteA > 500) fermeListes();
+        return;
+      }
+      if (ouvrir && !$("recherche-menu").value.trim()) { deplie(b.getAttribute("data-cle")); return; }
+      b.setAttribute("aria-expanded", String(ouvrir));
+      $("rubrique-" + b.getAttribute("data-cle")).hidden = !ouvrir;
+    });
+    // Bandeau : la souris ouvre les listes au survol et les referme peu après en être sortie. Une
+    // recherche en cours garde ses résultats affichés : seul un clic ouvre alors une autre liste.
+    var survole = function (e) { return e.pointerType === "mouse" && enBandeau(); };
+    nav.addEventListener("pointerover", function (e) {
+      if (!survole(e)) return;
+      clearTimeout(minuteur);
+      var b = e.target.closest(".rubrique");
+      if (b && $("resultats-bandeau").hidden) ouvreListe(b);
+    });
+    nav.addEventListener("pointerleave", function (e) {
+      if (!survole(e)) return;
+      clearTimeout(minuteur);
+      minuteur = setTimeout(function () {
+        if ($("resultats-bandeau").hidden) fermeListes();
+      }, 280);
+    });
+    boutonPile.addEventListener("click", function () {
+      var etat = !nav.classList.contains("pile-ouverte");
+      fermeListes();
+      montrePile(etat);
+    });
+    // Pile ancrée sur la page précédente : elle reste ouverte sur celle-ci.
+    try { if (sessionStorage.getItem(CLE_PILE_ANCREE) && !boutonPile.hidden) montrePile(true); } catch (e) {}
+    // Un clic ailleurs, le focus parti dans la page ou Échap referment la liste ouverte.
+    document.addEventListener("pointerdown", function (e) { if (!nav.contains(e.target) && !e.target.closest("dialog")) fermeListes(); });
+    nav.addEventListener("focusout", function (e) { if (e.relatedTarget && !nav.contains(e.relatedTarget) && !e.relatedTarget.closest("dialog")) fermeListes(); });
+    nav.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && nav.classList.contains("pile-ouverte") && !nav.querySelector(".rubrique[aria-expanded='true']")) {
+        var bp = $("pile-bandeau"); if (bp) bp.click(); if (bp) bp.focus(); return;
+      }
+      if (e.key !== "Escape" || !enBandeau() || e.target === champ) return;
+      var b = nav.querySelector(".rubrique[aria-expanded='true']");
+      fermeListes();
+      if (b) b.focus();
+    });
+
+    // Recherche du menu : elle filtre les entrées à la frappe, toutes catégories confondues.
+    // Chaque mot saisi doit se retrouver dans le nom de la page, dans celui de sa catégorie
+    // ou dans ses mots-clés (sigles, comptes : « IK », « 408 »), sans tenir compte des accents ni des majuscules. Les catégories qui ont
+    // un résultat se déplient, les autres disparaissent ; vider le champ remet le menu
+    // comme il était. Entrée ouvre le premier résultat, Échap vide le champ.
+    var champ = $("recherche-menu"), avant = null;
+    var simple = function (t) { return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); };
+    var correspond = function (mots, texte) { return mots.every(function (m) { return texte.indexOf(m) !== -1; }); };
+    // Outil masqué en mode cabinet : jamais dans les résultats.
+    var cachee = function (a) { return estCabinet() && a.classList.contains("hors-cabinet"); };
+    // Bandeau : les catégories ne bougent pas, les entrées trouvées sont recopiées sous le champ.
+    // Annonce discrète pour les lecteurs d'écran (nombre de résultats).
+    var zoneAnnonce = document.createElement("span");
+    zoneAnnonce.className = "sr-only";
+    zoneAnnonce.setAttribute("role", "status");
+    nav.appendChild(zoneAnnonce);
+    var annonce = function (t) { zoneAnnonce.textContent = t; };
+    var resultats = function (mots) {
+      var zone = $("resultats-bandeau");
+      fermeListes();
+      zone.textContent = "";
+      if (!mots.length) return;
+      rubriques().forEach(function (b) {
+        var titre = simple(b.textContent);
+        Array.prototype.forEach.call($("rubrique-" + b.getAttribute("data-cle")).querySelectorAll(".entree"), function (a) {
+          if (cachee(a) || !correspond(mots, titre + " " + simple(a.querySelector(".lib").textContent + " " + (a.getAttribute("data-mots") || "")))) return;
+          var copie = a.cloneNode(true);
+          copie.removeAttribute("id");
+          zone.appendChild(copie);
+        });
+      });
+      if (!zone.firstChild) {
+        var rien = $("menu-aucun").cloneNode(true);
+        rien.removeAttribute("id");
+        rien.hidden = false;
+        zone.appendChild(rien);
+      }
+      zone.hidden = false;
+      annonce(zone.querySelector(".entree") ? zone.querySelectorAll(".entree").length + (zone.querySelectorAll(".entree").length > 1 ? " outils trouvés" : " outil trouvé") : "Aucun outil trouvé");
+      // Sous le champ, comme les listes des catégories sous leur titre : bord gauche aligné sur le
+      // champ, au moins aussi large que lui, sans sortir du bandeau à droite.
+      var r = champ.getBoundingClientRect(), n = nav.getBoundingClientRect();
+      zone.style.setProperty("--l", Math.max(290, r.width) + "px");
+      zone.style.setProperty("--x", Math.max(8, Math.min(r.left - n.left, nav.clientWidth - zone.offsetWidth - 8)) + "px");
+    };
+    var premierResultat = function () { return nav.querySelector((enBandeau() ? "#resultats-bandeau" : ".defile") + " .entree:not([hidden])"); };
+    var filtre = function () {
+      var mots = simple(champ.value).split(/\s+/).filter(Boolean);
+      var titres = nav.querySelectorAll(".rubrique");
+      if (enBandeau()) { resultats(mots); return; }
+      if (!mots.length) {
+        if (!avant) return;
+        Array.prototype.forEach.call(nav.querySelectorAll(".defile .entree"), function (a) { a.hidden = false; });
+        Array.prototype.forEach.call(titres, function (b) {
+          b.parentNode.hidden = false;
+          b.setAttribute("aria-expanded", String(avant[b.getAttribute("data-cle")]));
+          $("rubrique-" + b.getAttribute("data-cle")).hidden = !avant[b.getAttribute("data-cle")];
+        });
+        $("menu-aucun").hidden = true;
+        astuce();
+        avant = null;
+        return;
+      }
+      if (!avant) {
+        avant = {};
+        Array.prototype.forEach.call(titres, function (b) { avant[b.getAttribute("data-cle")] = b.getAttribute("aria-expanded") === "true"; });
+      }
+      var trouves = 0;
+      Array.prototype.forEach.call(titres, function (b) {
+        var groupe = $("rubrique-" + b.getAttribute("data-cle")), titre = simple(b.textContent), nombre = 0;
+        Array.prototype.forEach.call(groupe.querySelectorAll(".entree"), function (a) {
+          a.hidden = cachee(a) || !correspond(mots, titre + " " + simple(a.querySelector(".lib").textContent + " " + (a.getAttribute("data-mots") || "")));
+          if (!a.hidden) nombre++;
+        });
+        b.parentNode.hidden = !nombre;
+        b.setAttribute("aria-expanded", String(nombre > 0));
+        groupe.hidden = !nombre;
+        trouves += nombre;
+      });
+      $("menu-aucun").hidden = trouves > 0;
+      astuce();
+    };
+    // Note sous les résultats : la touche Entrée ouvre le premier, dont le nom est rappelé.
+    var astuce = function () {
+      var note = $("menu-entree"), premier = champ.value.trim() && nav.querySelector(".defile .entree:not([hidden])");
+      note.hidden = !premier;
+      note.textContent = "";
+      if (!premier) return;
+      var touche = document.createElement("kbd"), nom = document.createElement("strong");
+      touche.textContent = "Entrée ↵";
+      nom.textContent = (premier.querySelector(".lib") || premier).textContent.trim();
+      note.append("Appuyez sur ", touche, " pour ouvrir « ", nom, " », le premier résultat.");
+    };
+    // La croix crème au bout du champ n'apparaît que s'il y a du texte ; elle vide le champ
+    // comme Échap et y laisse le curseur.
+    var effacer = $("effacer-recherche");
+    var croix = function () { effacer.hidden = !champ.value; };
+    var vide = function () { champ.value = ""; filtre(); croix(); };
+    champ.addEventListener("input", function () { filtre(); croix(); });
+    champ.addEventListener("focus", function () { if (enBandeau()) filtre(); });   // bandeau : retrouve les résultats refermés
+    effacer.addEventListener("click", function () { vide(); champ.focus(); });
+    champ.addEventListener("keydown", function (e) {
+      // Échap vide d'abord le champ ; champ déjà vide, il le quitte (le curseur en sort).
+      if (e.key === "Escape") {
+        if (champ.value) { vide(); e.stopPropagation(); }
+        else champ.blur();
+      }
+      if (e.key === "Enter") {
+        var premier = premierResultat();
+        if (premier && champ.value.trim()) location.href = premier.getAttribute("href");
+      }
+      // Bandeau : Tab ou flèche bas mène droit aux résultats, sans traverser les catégories et la pile.
+      if (enBandeau() && !$("resultats-bandeau").hidden && ((e.key === "Tab" && !e.shiftKey) || e.key === "ArrowDown")) {
+        var p1 = premierResultat();
+        if (p1) { e.preventDefault(); p1.focus(); }
+      }
+    });
+    // Dans les résultats du bandeau : flèches haut et bas ; au-dessus du premier, retour au champ.
+    $("resultats-bandeau").addEventListener("keydown", function (e) {
+      var liens = Array.prototype.slice.call(this.querySelectorAll(".entree")), i = liens.indexOf(document.activeElement);
+      if (i < 0) return;
+      if (e.key === "ArrowDown" && liens[i + 1]) { e.preventDefault(); liens[i + 1].focus(); }
+      else if (e.key === "ArrowUp" || (e.key === "Tab" && e.shiftKey && i === 0)) {
+        e.preventDefault();
+        (liens[i - 1] && e.key === "ArrowUp" ? liens[i - 1] : champ).focus();
+      } else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); champ.focus(); vide(); }
+    });
+
+    var ouvrir = $("ouvrir"), fond = $("fond"), fermer = $("fermer-menu");
+    if (ouvrir) ouvrir.innerHTML = ICONE_MENU;
+    // Le volet ouvert, la croix prend le focus ; refermé, le focus revient au bouton de la barre.
+    // Petit écran : le volet fermé sort de la tabulation ; ouvert, c'est la page dessous qui en sort.
+    var inertes = function () {
+      var ouvert = document.body.classList.contains("menu-ouvert");
+      nav.inert = petit.matches && !ouvert;
+      if ($("contenu")) $("contenu").inert = petit.matches && ouvert;
+    };
+    var bascule = function (etat) {
+      var etait = document.body.classList.contains("menu-ouvert");
+      document.body.classList.toggle("menu-ouvert", etat);
+      inertes();
+      if (ouvrir) ouvrir.setAttribute("aria-expanded", String(etat));
+      if (etat === etait || !ouvrir || !ouvrir.offsetParent) return;
+      if (etat) fermer.focus(); else ouvrir.focus();
+    };
+    fermer.addEventListener("click", function () { bascule(false); });
+    // Petit écran : pas de raccourci clavier.
+    var majRecherche = function () {
+      champ.placeholder = petit.matches ? "Chercher un outil" : enBandeau() ? "Chercher un outil " + RACCOURCI : "Chercher un outil " + RACCOURCI;
+    };
+    majRecherche();
+    inertes();
+    if (petit.addEventListener) petit.addEventListener("change", function () { vide(); remetRubriques(); majRecherche(); inertes(); });
+    if (ouvrir) ouvrir.addEventListener("click", function () { bascule(!document.body.classList.contains("menu-ouvert")); });
+    if (fond) fond.addEventListener("click", function () { bascule(false); });
+    document.addEventListener("keydown", function (e) { if (e.key === "Escape") bascule(false); });
+    // Ctrl+K (Cmd+K sur Mac) place le curseur dans la recherche du menu, en ouvrant le
+    // menu sur petit écran ; le texte déjà tapé est sélectionné pour être remplacé. Ctrl+F
+    // reste la recherche dans la page du navigateur, utile sur les pages longues.
+    document.addEventListener("keydown", function (e) {
+      var touche = (e.key || "").toLowerCase();
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (touche === "k" || e.code === "KeyK")) {
+        e.preventDefault();
+        bascule(true);
+        champ.focus();
+        champ.select();
+      }
+    }, true);
+  }
+
+  // Montant saisi "1 234,56" -> centimes (entier). Vide -> 0. Invalide -> NaN.
+  function centimes(txt) {
+    var s = String(txt).replace(/[\s  €%]/g, "").replace(",", ".");
+    if (s === "") return 0;
+    if (!/^-?\d*\.?\d*$/.test(s) || s === "." || s === "-") return NaN;
+    return Math.round(parseFloat(s) * 100);
+  }
+  function deux(n) { return (n < 10 ? "0" : "") + n; }
+  // Motifs précis d'une ligne collée refusée : on cite la valeur fautive et, si on la devine,
+  // la correction (« Ligne 12 ignorée : le crédit « 1.250,00 » n'est pas un nombre … »).
+  function cite(v) { v = String(v == null ? "" : v).trim(); return "« " + (v.length > 24 ? v.slice(0, 23) + "…" : v) + " »"; }
+  function refusMontant(nom, v) {
+    v = String(v == null ? "" : v).trim();
+    var motif = nom + " " + cite(v) + " n'est pas un nombre";
+    if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(v.replace(/\s/g, ""))) return motif + " (retirez le point des milliers)";
+    if (/^\(.*\)$/.test(v)) return motif + " (écrivez un négatif avec un signe moins)";
+    if (/[a-z]/i.test(v) && /\d/.test(v)) return motif + " (lettre mêlée aux chiffres)";
+    return motif;
+  }
+  function refusMontants(debit, credit) {
+    var d = isNaN(centimes(debit == null ? "" : debit)), c = isNaN(centimes(credit == null ? "" : credit));
+    if (d && c) return "le débit " + cite(debit) + " et le crédit " + cite(credit) + " ne sont pas des nombres";
+    return d ? refusMontant("le débit", debit) : c ? refusMontant("le crédit", credit) : "";
+  }
+  function refusDate(v) {
+    v = String(v == null ? "" : v).trim();
+    if (!v) return "date vide";
+    var m = /^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{2,4})$/.exec(v) || /^(\d{4})-(\d{2})-(\d{2})$/.exec(v);
+    if (m) {
+      var j = +(m[1].length === 4 ? m[3] : m[1]), mo = +m[2];
+      if (mo < 1 || mo > 12) return "la date " + cite(v) + " n'existe pas (mois " + mo + ")";
+      if (m[1].length !== 4 && m[3].length !== 4) return "la date " + cite(v) + " doit avoir une année sur quatre chiffres (JJ/MM/AAAA)";
+      return "la date " + cite(v) + " n'existe pas";
+    }
+    return "date illisible " + cite(v) + " (attendue sous la forme JJ/MM/AAAA)";
+  }
+  function refusColonnes(n, attendu) {
+    return n + " colonne" + (n > 1 ? "s" : "") + " au lieu de " + attendu +
+      (n <= 1 ? " : les colonnes doivent être séparées par des tabulations, comme dans une copie depuis un tableur" : "");
+  }
+  // Code de pièce de six caractères, lettres majuscules et chiffres (« 7K2QF9 »), calculé
+  // à partir d'un texte : le même texte redonne toujours le même code.
+  function code6(texte) {
+    var h = 7;
+    for (var i = 0; i < texte.length; i++) h = (h * 131 + texte.charCodeAt(i)) % 2176782336;   // 36 puissance 6
+    return ("00000" + h.toString(36).toUpperCase()).slice(-6);
+  }
+  // Format de collage : "1234,56" sans séparateur de milliers.
+  function brut(c) {
+    var signe = c < 0 ? "-" : "", a = Math.abs(c);
+    return signe + Math.floor(a / 100) + "," + deux(a % 100);
+  }
+  // Format d'affichage : "1 234,56".
+  function affiche(c) {
+    var p = brut(c).split(",");
+    return p[0].replace(/\B(?=(\d{3})+(?!\d))/g, " ") + "," + p[1];
+  }
+  // Date ISO "AAAA-MM-JJ" -> {a, m, j} ou null.
+  function lireDate(txt) {
+    // Accepte aussi la saisie française : JJ/MM/AAAA, JJ.MM.AAAA, JJ-MM-AAAA ou JJMMAAAA.
+    txt = String(txt).trim();
+    var d = /^(\d{4})-(\d{2})-(\d{2})$/.exec(txt), r = null;
+    if (d) r = { a: +d[1], m: +d[2], j: +d[3] };
+    else {
+      d = /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{4})$/.exec(txt) || /^(\d{2})(\d{2})(\d{4})$/.exec(txt);
+      if (d) r = { a: +d[3], m: +d[2], j: +d[1] };
+    }
+    if (!r || r.m < 1 || r.m > 12 || r.j < 1 || r.j > new Date(r.a, r.m, 0).getDate()) return null;
+    return r;
+  }
+  // Décale de k mois : même jour, ramené à la fin du mois si besoin.
+  function decale(d, k) {
+    var t = (d.m - 1) + k, an = d.a + Math.floor(t / 12), mo = ((t % 12) + 12) % 12;
+    var fin = new Date(an, mo + 1, 0).getDate();
+    return { a: an, m: mo + 1, j: Math.min(d.j, fin) };
+  }
+  function dateFr(d) { return deux(d.j) + "/" + deux(d.m) + "/" + d.a; }
+
+  // Affiche les écritures {date, piece, compte, libelle, debit, credit, debut}
+  // (montants en centimes ou null), les totaux, l'équilibre et les alertes.
+  // Tous les outils copient au même format à 6 colonnes : leurs écritures s'empilent ensemble.
+  function rendre(liste, blocage, alertes) {
+    ecritures = liste;
+    alertes = alertes || [];
+    var corps = $("lignes");
+    corps.textContent = "";
+    var totD = 0, totC = 0;
+    ecritures.forEach(function (e, i) {
+      totD += e.debit || 0; totC += e.credit || 0;
+      var tr = document.createElement("tr");
+      if (e.debut) tr.className = "debut";
+      [[deux(i + 1), "num"], [e.date], [e.piece], [e.compte, "compte"], [e.libelle, "lib"],
+       [e.debit === null ? "" : affiche(e.debit), "droite"],
+       [e.credit === null ? "" : affiche(e.credit), "droite"]].forEach(function (c) {
+        var td = document.createElement("td");
+        td.textContent = c[0];
+        if (c[1]) td.className = c[1];
+        tr.appendChild(td);
+      });
+      corps.appendChild(tr);
+    });
+
+    var equilibre = totD === totC, desequilibre = ecritures.length && !equilibre;
+
+    $("vide").hidden = !blocage;
+    $("vide").textContent = blocage || "";
+    // Bloc de contrôle (totaux, équilibre, nombre de lignes) : facultatif, une page peut s'en passer.
+    if ($("totDebit")) $("totDebit").textContent = affiche(totD);
+    if ($("totCredit")) $("totCredit").textContent = affiche(totC);
+    var eq = $("equilibre");
+    if (eq) {
+      eq.className = ecritures.length ? (equilibre ? "ok" : "ecart") : "";
+      if (ecritures.length && equilibre) eq.innerHTML = icone("valide", 14) + "OK";
+      else eq.textContent = ecritures.length ? "Écart de " + affiche(Math.abs(totD - totC)) : "—";
+    }
+    if ($("nbLignes")) $("nbLignes").textContent = ecritures.length;
+    // Écritures déséquilibrées : rien ne part dans la comptabilité. Copier et Empiler sont
+    // bloqués, et le message rouge se place juste sous la barre du bouton de copie.
+    $("copier").disabled = !ecritures.length || desequilibre;
+    if ($("empiler")) $("empiler").disabled = !ecritures.length || desequilibre;
+    $("copier").title = desequilibre ? "Copie impossible : les écritures ne sont pas équilibrées" : "";
+    $("etat").textContent = "";
+    var barre = $("copier").closest(".barre") || $("copier").parentNode, avis = $("alerte-copie");
+    if (!avis) {
+      avis = document.createElement("p");
+      avis.id = "alerte-copie";
+      avis.className = "message erreur";
+      avis.setAttribute("role", "alert");
+      barre.parentNode.insertBefore(avis, barre.nextSibling);
+    }
+    avis.hidden = !desequilibre;
+    avis.innerHTML = desequilibre ? icone("erreur", 16) + "<span>Écritures non équilibrées : écart de " + affiche(Math.abs(totD - totC)) + " €" +
+      " entre le débit et le crédit. La copie est bloquée tant que l'écart n'est pas corrigé.</span>" : "";
+
+    // Alertes de l'outil : messages ambre, annoncés aux lecteurs d'écran.
+    var ul = $("alertes");
+    ul.setAttribute("role", "status");
+    ul.textContent = "";
+    // « Ligne 12 ignorée : … » : le numéro devient un lien qui sélectionne la ligne dans la zone
+    // collée, pour la corriger sur place.
+    var zoneCollee = document.querySelector("#contenu textarea.saisie"), ignorees = 0;
+    alertes.forEach(function (a) {
+      var li = document.createElement("li");
+      li.innerHTML = icone("alerte", 16);
+      var t = document.createElement("span"), m = zoneCollee && /^Ligne (\d+) (ignorée.*)$/.exec(a);
+      if (m) {
+        ignorees++;
+        var b = document.createElement("button");
+        b.type = "button";
+        b.className = "aller-ligne";
+        b.textContent = "Ligne " + m[1];
+        b.title = "Sélectionner cette ligne dans la zone collée";
+        b.addEventListener("click", function () { selectionneLigne(zoneCollee, +m[1]); });
+        t.appendChild(b);
+        t.appendChild(document.createTextNode(" " + m[2]));
+      } else t.textContent = a;
+      li.appendChild(t);
+      ul.appendChild(li);
+    });
+    if (ignorees) {
+      var aide = document.createElement("li");
+      aide.className = "alerte-aide";
+      aide.innerHTML = icone("info", 16) + "<span>Cliquez sur un numéro de ligne pour la retrouver dans la zone collée et la corriger : le calcul se relance aussitôt. Les autres lignes sont déjà prises en compte.</span>";
+      ul.appendChild(aide);
+    }
+  }
+  // Sélectionne la ligne n (comptée à partir de 1) d'une zone de texte et l'amène à l'écran.
+  function selectionneLigne(zone, n) {
+    var lignes = zone.value.split("\n"), debut = 0;
+    for (var i = 0; i < n - 1 && i < lignes.length; i++) debut += lignes[i].length + 1;
+    var fin = debut + (lignes[n - 1] || "").length;
+    zone.focus();
+    zone.setSelectionRange(debut, fin);
+    var hauteur = parseFloat(getComputedStyle(zone).lineHeight) || 20;
+    zone.scrollTop = Math.max(0, (n - 3) * hauteur);
+    zone.scrollIntoView({ block: "center" });
+  }
+
+  // ---------- Logiciel de destination ----------
+  // Colonnes séparées par des tabulations, comme une copie depuis un tableur.
+  // ACDCompta : 6 colonnes (date, pièce, compte, libellé, débit, crédit) ; le journal est choisi au collage.
+  // Sage Génération Experts (anciennement Sage Coala), Utilitaires > « Coller les lignes du presse-papier » :
+  // 8 colonnes (date, journal, compte, pièce, libellé, débit, crédit, devise « E ») ; le journal est
+  // donc porté par chaque ligne, et le numéro de pièce ne doit pas contenir de caractère spécial.
+  // Le choix est gardé sur le poste (localStorage) et vaut pour tous les outils et pour la pile.
+  var LOGICIELS = {
+    acd: { nom: "ACDCompta", court: "ACDCompta" },
+    sage: { nom: "Sage Génération Experts", court: "Sage GE" }
+  };
+  var CLE_LOGICIEL = "mini-outils-logiciel", CLE_JOURNAL = "mini-outils-journaux";
+  function logiciel() {
+    try { var l = localStorage.getItem(CLE_LOGICIEL); return LOGICIELS[l] ? l : "acd"; } catch (e) { return "acd"; }
+  }
+  function pageCourante() { return location.pathname.split("/").pop() || "index.html"; }
+  // Code journal Sage, retenu par outil : « OD » par défaut, ou celui que la page propose
+  // (attribut data-journal du bouton de copie, « BQ » pour l'import de relevé).
+  function codeJournal(txt) { return String(txt || "").toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 3); }
+  function journauxRetenus() { try { return JSON.parse(localStorage.getItem(CLE_JOURNAL)) || {}; } catch (e) { return {}; } }
+  function journal() {
+    var b = $("copier"), retenu = journauxRetenus()[pageCourante()];
+    return codeJournal(retenu) || codeJournal(b && b.getAttribute("data-journal")) || "OD";
+  }
+  // Libellé des boutons de copie des écritures, précédé de l'icône Copy.
+  function libelleCopie() { return icone("copier", 16) + "Copier pour " + LOGICIELS[logiciel()].court; }
+  // Met à jour tout ce qui dépend du logiciel choisi : boutons de copie, sélecteurs, champ du journal.
+  function majLogiciel() {
+    var l = logiciel();
+    Array.prototype.forEach.call(document.querySelectorAll("[data-copie-ecritures]"), function (b) { b.innerHTML = libelleCopie(); });
+    Array.prototype.forEach.call(document.querySelectorAll(".choix-logiciel"), function (z) {
+      Array.prototype.forEach.call(z.querySelectorAll("[data-logiciel]"), function (b) {
+        b.setAttribute("aria-pressed", String(b.getAttribute("data-logiciel") === l));
+      });
+      z.querySelector(".journal-sage").hidden = l !== "sage";
+      var f = z.querySelector(".resume-logiciel .format");
+      if (f) f.textContent = "Format " + LOGICIELS[l].court + (l === "sage" ? ", journal " + journal() : "");
+    });
+  }
+  // Choix placé à gauche du bouton de copie d'un outil d'écritures : deux boutons accolés
+  // (style « segments ») et, pour Sage, le code journal.
+  // Le choix vaut pour tout le site : une fois fait, il est replié en « Format ACDCompta · Modifier ».
+  // Au premier passage (rien de retenu sur le poste), le réglage est ouvert pour être fait.
+  function choixLogiciel() {
+    var zone = document.createElement("span");
+    var dejaChoisi = false;
+    try { dejaChoisi = !!localStorage.getItem(CLE_LOGICIEL); } catch (e) {}
+    zone.className = "choix-logiciel" + (dejaChoisi ? " replie" : "");
+    zone.innerHTML =
+      '<span class="resume-logiciel"><span class="format"></span> · <button type="button" class="lien-modifier" aria-expanded="' + !dejaChoisi + '">Modifier</button></span>' +
+      '<span class="reglage-logiciel">' +
+      '<div class="segments" role="group" aria-label="Logiciel comptable de destination">' +
+      Object.keys(LOGICIELS).map(function (k) {
+        return '<button type="button" data-logiciel="' + k + '" title="Copier au format ' + LOGICIELS[k].nom + '">' + LOGICIELS[k].court + '</button>';
+      }).join("") +
+      '</div>' +
+      '<label class="journal-sage" title="Code du journal Sage dans lequel les écritures seront importées">Journal ' +
+      '<input type="text" maxlength="3" autocomplete="off" spellcheck="false"></label>' +
+      '<button type="button" class="lien-modifier fermer-reglage" title="Enregistrer ce choix" aria-label="Enregistrer ce choix">' + icone("disquette", 16) + '</button></span>';
+    var champ = zone.querySelector("input");
+    var ouvre = function (oui) {
+      zone.classList.toggle("replie", !oui);
+      zone.querySelector(".resume-logiciel .lien-modifier").setAttribute("aria-expanded", String(oui));
+      if (oui) zone.querySelector("[aria-pressed='true'], [data-logiciel]").focus();
+      else zone.querySelector(".resume-logiciel .lien-modifier").focus();
+    };
+    zone.querySelector(".resume-logiciel .lien-modifier").addEventListener("click", function () { ouvre(true); });
+    zone.querySelector(".fermer-reglage").addEventListener("click", function () {
+      try { if (!localStorage.getItem(CLE_LOGICIEL)) localStorage.setItem(CLE_LOGICIEL, logiciel()); } catch (e) {}
+      ouvre(false);
+    });
+    champ.value = journal();
+    Array.prototype.forEach.call(zone.querySelectorAll("[data-logiciel]"), function (b) {
+      b.addEventListener("click", function () {
+        try { localStorage.setItem(CLE_LOGICIEL, b.getAttribute("data-logiciel")); } catch (e) {}
+        $("etat").textContent = "";
+        majLogiciel();
+      });
+    });
+    champ.addEventListener("input", function () {
+      var propre = codeJournal(champ.value);
+      if (champ.value !== propre) champ.value = propre;
+      var j = journauxRetenus();
+      if (propre) j[pageCourante()] = propre; else delete j[pageCourante()];
+      try { localStorage.setItem(CLE_JOURNAL, JSON.stringify(j)); } catch (e) {}
+      majLogiciel();
+    });
+    champ.addEventListener("blur", function () { if (!champ.value) champ.value = journal(); });
+    return zone;
+  }
+  // Un changement fait dans un autre onglet est repris ici.
+  window.addEventListener("storage", function (e) { if (e.key === CLE_LOGICIEL) majLogiciel(); });
+
+  function texteACopier() { return texteLignes(ecritures); }
+  function texteLignes(liste) {
+    var sage = logiciel() === "sage", j = journal();
+    return liste.map(function (e) {
+      var debit = e.debit === null ? "" : brut(e.debit), credit = e.credit === null ? "" : brut(e.credit);
+      var cols = sage
+        ? [e.date, e.journal || j, e.compte, String(e.piece || "").replace(/[^0-9A-Za-z]/g, ""), e.libelle, debit, credit, "E"]
+        : [e.date, e.piece, e.compte, e.libelle, debit, credit];
+      return cols.map(function (c) { return String(c).replace(/[\t\r\n]+/g, " "); }).join("\t");
+    }).join("\r\n");
+  }
+
+  function copie() {
+    copierTexte(texteACopier(), ecritures.length + " lignes copiées", tempsGagne(ecritures.length));
+  }
+
+  // Temps gagné à la copie : on part du principe qu'une ligne d'écriture saisie à la
+  // main prend 25 secondes en moyenne. Renvoie le titre affiché dans le message.
+  var SECONDES_PAR_LIGNE = 25;
+  // La durée est arrondie à la minute inférieure, avec un minimum d'une minute.
+  function duree(secondes) {
+    var minutes = Math.max(1, Math.floor(secondes / 60));
+    var h = Math.floor(minutes / 60), m = minutes % 60;
+    if (h) return h + " h" + (m ? " " + deux(m) + " min" : "");
+    return m + (m > 1 ? " minutes" : " minute");
+  }
+  function tempsGagne(lignes) {
+    if (!lignes) return null;
+    // Seule la durée est affichée, sans le détail du calcul.
+    return { titre: "Bravo ! Vous venez de gagner approximativement " + duree(lignes * SECONDES_PAR_LIGNE) + "." };
+  }
+
+  // Copie réussie : le texte d'état voisin (« 36 lignes copiées ») suffit ; le bouton prend
+  // un instant la teinte foncée pour confirmer le clic. Le second argument (temps gagné,
+  // tempsGagne()) est accepté pour compatibilité mais n'est plus affiché.
+  // Le libellé du bouton devient « Copié » (coche) pendant 1,5 s, puis revient.
+  function fete(bouton) {
+    if (!bouton) return;
+    noteUsage();
+    setTimeout(demandeAvis, 1600);
+    if (!bouton.classList.contains("copie-faite")) bouton.libelleAvant = bouton.innerHTML;
+    bouton.classList.remove("copie-faite");
+    void bouton.offsetWidth;
+    bouton.classList.add("copie-faite");
+    bouton.innerHTML = icone("valide", 16) + "Copié";
+    clearTimeout(bouton.finCopie);
+    bouton.finCopie = setTimeout(function () {
+      bouton.classList.remove("copie-faite");
+      bouton.innerHTML = bouton.hasAttribute("data-copie-ecritures") ? libelleCopie() : bouton.libelleAvant;
+    }, 1500);
+  }
+
+  // Usage sur ce poste (localStorage, jamais envoyé) : nombre de copies réussies par outil. Il
+  // classe « Les plus utilisés » de l'accueil.
+  var CLE_USAGE = "mini-outils-usage", CLE_AVIS = "mini-outils-avis";
+  function litJson(cle) { try { return JSON.parse(localStorage.getItem(cle) || "{}") || {}; } catch (e) { return {}; } }
+  function noteUsage() {
+    var o = outilPage();
+    if (!o) return;
+    var u = litJson(CLE_USAGE);
+    u[o.fichier] = (u[o.fichier] || 0) + 1;
+    try { localStorage.setItem(CLE_USAGE, JSON.stringify(u)); } catch (e) {}
+  }
+  // Après une copie, une fois par outil et à partir de la deuxième : « Cet outil vous a fait gagner
+  // du temps ? Oui · Non ». La réponse reste sur ce poste, rien n'est envoyé.
+  function demandeAvis() {
+    var o = outilPage(), u = litJson(CLE_USAGE), avis = litJson(CLE_AVIS);
+    if (!o || (u[o.fichier] || 0) < 2 || avis[o.fichier] || $("avis-outil")) return;
+    var b = document.createElement("div");
+    b.id = "avis-outil";
+    b.setAttribute("role", "status");
+    b.innerHTML = '<p>Cet outil vous a fait gagner du temps ?</p><button type="button" class="btn">Oui</button><button type="button" class="btn ghost">Non</button>' +
+      '<button type="button" class="btn-icone-seule" aria-label="Fermer sans répondre">' + icone("fermer", 16) + '</button>';
+    var repond = function (r) {
+      var a = litJson(CLE_AVIS);
+      a[o.fichier] = { reponse: r, le: new Date().toISOString().slice(0, 10) };
+      try { localStorage.setItem(CLE_AVIS, JSON.stringify(a)); } catch (e) {}
+      b.innerHTML = "<p>" + (r === "oui" ? "Merci. Pensez à « Recommander l'outil » à un confrère."
+                                         : r === "non" ? "Merci. Un mot sur ce qui manque ? « Signaler une erreur » en bas de page." : "") + "</p>";
+      setTimeout(function () { b.remove(); }, r ? 4000 : 0);
+    };
+    var bs = b.querySelectorAll("button");
+    bs[0].addEventListener("click", function () { repond("oui"); });
+    bs[1].addEventListener("click", function () { repond("non"); });
+    bs[2].addEventListener("click", function () { repond(""); });
+    document.body.appendChild(b);
+  }
+  // Raccourcis clavier des outils : Ctrl+Entrée (⌘+Entrée) copie les écritures ; « ? » (hors d'un
+  // champ) ouvre la liste des raccourcis.
+  var fenetreRaccourcis = null;
+  function raccourcisClavier() {
+    var mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+    var mod = mac ? "⌘" : "Ctrl";
+    document.addEventListener("keydown", function (e) {
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key === "Enter") {
+        var b = $("copier");
+        if (b && !b.disabled && b.offsetParent) { e.preventDefault(); b.click(); }
+        return;
+      }
+      if (e.key !== "?" || e.ctrlKey || e.metaKey || e.altKey) return;
+      var c = e.target;
+      if (c && (c.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(c.tagName))) return;
+      e.preventDefault();
+      if (!fenetreRaccourcis) {
+        fenetreRaccourcis = document.createElement("dialog");
+        fenetreRaccourcis.className = "confirmation raccourcis";
+        fenetreRaccourcis.setAttribute("aria-labelledby", "raccourcis-titre");
+        var lignes = [[mod + " K", "Chercher un outil"], [mod + " Entrée", "Copier les écritures de l'outil"],
+                      ["Échap", "Fermer une fenêtre, une liste ou la pile"], ["Tab", "Passer au champ suivant ; le premier Tab propose « Aller au contenu »"],
+                      ["?", "Afficher cette liste"]];
+        fenetreRaccourcis.innerHTML = '<p class="confirmation-titre" id="raccourcis-titre">Raccourcis clavier</p><dl></dl>' +
+          '<div class="confirmation-actions"><button class="btn" type="button">Fermer</button></div>';
+        var dl = fenetreRaccourcis.querySelector("dl");
+        lignes.forEach(function (l) {
+          var dt = document.createElement("dt"), dd = document.createElement("dd");
+          l[0].split(" ").forEach(function (k) { var kbd = document.createElement("kbd"); kbd.textContent = k; dt.appendChild(kbd); });
+          dd.textContent = l[1];
+          dl.appendChild(dt); dl.appendChild(dd);
+        });
+        fenetreRaccourcis.querySelector("button").addEventListener("click", function () { fenetreRaccourcis.close(); });
+        fenetreRaccourcis.addEventListener("click", function (ev) { if (ev.target === fenetreRaccourcis) fenetreRaccourcis.close(); });
+        document.body.appendChild(fenetreRaccourcis);
+      }
+      if (!fenetreRaccourcis.open) fenetreRaccourcis.showModal();
+    });
+  }
+  // Met un texte dans le presse-papiers et affiche le message dans #etat.
+  function copierTexte(txt, message, gain) {
+    // Le bouton cliqué (« Copier la note », « Copier le tableau »…) affiche « Copié », pas forcément #copier.
+    var clic = document.activeElement && document.activeElement.tagName === "BUTTON" ? document.activeElement : $("copier");
+    pressePapiers(txt, function () { $("etat").textContent = message; fete(clic, gain); },
+      function () { $("etat").textContent = "Copie impossible dans ce navigateur"; });
+  }
+  // Écrit un texte dans le presse-papiers, puis appelle ok() ou echec().
+  function pressePapiers(txt, ok, echec) {
+    var secours = function () {
+      var ta = document.createElement("textarea");
+      ta.value = txt;
+      ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      var reussi = false;
+      try { reussi = document.execCommand("copy"); } catch (e) { reussi = false; }
+      document.body.removeChild(ta);
+      if (reussi) ok(); else echec();
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(txt).then(ok, secours);
+    } else {
+      secours();
+    }
+  }
+
+  // Relance le calcul à chaque saisie et branche le bouton de copie.
+  function brancher(ids, calcule) {
+    ids.forEach(function (id) {
+      $(id).addEventListener("input", calcule);
+      $(id).addEventListener("change", calcule);
+    });
+    $("copier").addEventListener("click", copie);
+    $("copier").setAttribute("data-copie-ecritures", "");
+    // Choix du logiciel de destination (et du journal pour Sage), juste avant le bouton de copie.
+    var choix = choixLogiciel();
+    $("copier").parentNode.insertBefore(choix, $("copier"));
+    // « Empiler les écritures », à gauche du bouton de copie : met les écritures de côté
+    // pour les copier plus tard avec celles d'autres outils, en un seul collage.
+    var empiler = document.createElement("button");
+    empiler.className = "btn ghost bouton-empiler";
+    empiler.id = "empiler";
+    empiler.type = "button";
+    empiler.title = "Garder ces écritures de côté pour les copier avec celles d'autres outils";
+    empiler.innerHTML = ICONE_PILE + "Empiler les écritures";
+    $("copier").parentNode.insertBefore(empiler, choix);
+    empiler.addEventListener("click", empile);
+    // Rappel court sous la barre de copie ; le texte complet est dans les conditions d'utilisation.
+    var barre = $("copier").closest(".barre");
+    if (barre && !$("a-controler")) {
+      var rappel = document.createElement("p");
+      rappel.id = "a-controler";
+      rappel.className = "a-controler";
+      rappel.innerHTML = 'À contrôler avant import : le professionnel reste responsable de ses écritures (<a href="cgu.html">conditions</a>).';
+      barre.parentNode.insertBefore(rappel, barre.nextSibling);
+    }
+    majLogiciel();
+    calcule();
+  }
+
+  // ---------- Pile d'écritures ----------
+  // Les écritures empilées depuis les outils sont gardées le temps de la navigation, dans
+  // l'onglet (sessionStorage) : { lots: [{ nom: outil d'origine, lignes: [écritures] }] }.
+  // Le bloc du menu les regroupe,
+  // les copie en un seul collage pour le logiciel choisi, ou les vide. Chaque ligne garde le
+  // journal Sage de l'outil d'où elle vient.
+  var CLE_PILE = "mini-outils-pile";
+  function litPile() {
+    try {
+      var p = JSON.parse(sessionStorage.getItem(CLE_PILE));
+      if (p && p.lots && p.lots.length) return p;
+    } catch (e) {}
+    return { lots: [] };
+  }
+  function ecritPile(p) {
+    try {
+      if (p.lots.length) sessionStorage.setItem(CLE_PILE, JSON.stringify(p));
+      else sessionStorage.removeItem(CLE_PILE);
+      return true;
+    } catch (e) { return false; }
+  }
+  function lignesPile(p) { return p.lots.reduce(function (t, l) { return t.concat(l.lignes); }, []); }
+  function empile() {
+    if (!ecritures.length) return;
+    var p = litPile();
+    var page = pageCourante(), j = journal();
+    var outil = ONBOARDING.concat(PRODUCTION, CLOTURE, FISCALITE, CONSEIL, ANALYSE, DASHBOARD).filter(function (o) { return o.fichier === page; })[0];
+    p.lots.push({
+      nom: outil ? outil.nom : document.title.split(" — ")[0],
+      lignes: ecritures.map(function (e) {
+        return { date: e.date, journal: j, piece: e.piece, compte: e.compte, libelle: e.libelle, debit: e.debit, credit: e.credit };
+      })
+    });
+    if (!ecritPile(p)) { $("etat").textContent = "Empilage impossible dans ce navigateur"; return; }
+    $("etat").textContent = ecritures.length + " lignes empilées";
+    // Désactivé jusqu'au prochain calcul, pour ne pas empiler deux fois les mêmes lignes.
+    $("empiler").disabled = true;
+    majPile(true);
+    explicationPile();
+  }
+  // Premier empilage : une explication courte sous la barre de copie, une seule fois.
+  function explicationPile() {
+    var CLE = "mini-outils-pile-explique";
+    try { if (localStorage.getItem(CLE)) return; localStorage.setItem(CLE, "1"); } catch (e) { return; }
+    var barre = $("copier") && $("copier").closest(".barre");
+    if (!barre || $("explication-pile")) return;
+    var m = document.createElement("div");
+    m.id = "explication-pile";
+    m.className = "message succes explication-pile";
+    m.setAttribute("role", "status");
+    m.innerHTML = icone("info", 16) + '<p><strong>Écritures mises de côté.</strong> Ouvrez un autre outil et empilez ses écritures de la même façon : ' +
+      'la pile, en haut de l\'écran, les réunit pour les copier en une seule fois dans le logiciel. Elle reste là tant que l\'onglet est ouvert.</p>' +
+      '<button type="button" class="btn-icone-seule" aria-label="Fermer l\'explication">' + icone("fermer", 16) + '</button>';
+    m.querySelector("button").addEventListener("click", function () { m.remove(); });
+    barre.parentNode.insertBefore(m, barre.nextSibling);
+  }
+  function majPile(anime) {
+    var zone = $("pile-zone");
+    if (!zone) return;
+    var p = litPile(), lignes = lignesPile(p), bouton = $("pile-bandeau");
+    zone.hidden = bouton.hidden = !lignes.length;
+    zone.textContent = "";
+    if (!lignes.length) {
+      $("menu").classList.remove("pile-ouverte");
+      try { sessionStorage.removeItem("mini-outils-pile-ancree"); } catch (e) {}
+      bouton.setAttribute("aria-expanded", "false");
+      return;
+    }
+    bouton.title = lignes.length + " lignes empilées";
+    bouton.setAttribute("aria-label", "Pile · " + p.lots.length + (p.lots.length > 1 ? " outils, " : " outil, ") + lignes.length + " lignes empilées");
+    bouton.innerHTML = '<span class="pile-icone' + (anime ? ' anime' : '') + '">' + ICONE_PILE + '<span class="pile-nombre">' + lignes.length + '</span></span>' +
+      '<span class="pile-libelle">Pile · ' + p.lots.length + (p.lots.length > 1 ? ' outils' : ' outil') + '</span>';
+    var totD = 0, totC = 0;
+    lignes.forEach(function (e) { totD += e.debit || 0; totC += e.credit || 0; });
+    var bloc = document.createElement("div");
+    bloc.className = "pile" + (anime ? " anime" : "");
+    bloc.innerHTML =
+      // Le nombre de lignes empilées est une pastille sur l'icône de la pile.
+      '<div class="pile-tete"><span class="pile-icone">' + ICONE_PILE +
+      '<span class="pile-nombre" title="' + lignes.length + ' lignes empilées">' + lignes.length + '</span></span><strong>Écritures empilées</strong>' +
+      '<button type="button" class="pile-vider" title="Vider les écritures empilées" aria-label="Vider les écritures empilées">' + ICONE_BALAI + '</button></div>' +
+      '<ul class="pile-lots"></ul><p class="pile-total"></p>' +
+      '<button type="button" class="pile-voir">Voir les écritures</button>' +
+      '<button type="button" class="pile-copier" data-copie-ecritures>' + libelleCopie() + '</button>' +
+      '<span class="pile-etat" role="status"></span>';
+    var ul = bloc.querySelector(".pile-lots");
+    p.lots.forEach(function (l) {
+      var li = document.createElement("li"), nom = document.createElement("span"), nb = document.createElement("span");
+      nom.textContent = l.nom;
+      nb.textContent = l.lignes.length + " l.";
+      li.append(nom, nb);
+      ul.appendChild(li);
+    });
+    // Pas de ligne de bilan sous les lots : seul un déséquilibre est signalé.
+    bloc.querySelector(".pile-total").textContent = totD === totC ? "" : "Écart de " + affiche(Math.abs(totD - totC));
+    bloc.querySelector(".pile-copier").addEventListener("click", function () {
+      copiePile(this, bloc.querySelector(".pile-etat"));
+    });
+    bloc.querySelector(".pile-voir").addEventListener("click", listePile);
+    bloc.querySelector(".pile-vider").addEventListener("click", function () {
+      confirmer("Vider les écritures empilées ?",
+        "Les " + lignes.length + " lignes empilées seront retirées de la pile. Celles déjà collées dans votre logiciel comptable ne sont pas touchées.",
+        "Vider la pile", function () {
+          ecritPile({ lots: [] });
+          majPile(false);
+          majListePile();
+          // Le bouton « Vider » a disparu avec la pile : le focus va à la recherche du menu.
+          setTimeout(function () { if ($("recherche-menu")) $("recherche-menu").focus(); }, 0);
+        });
+    });
+    zone.appendChild(bloc);
+  }
+
+  // Fenêtre de confirmation au style du site, à la place de celle du navigateur.
+  // « faire » n'est appelé que si l'on confirme ; Échap, « Annuler » ou un clic sur le fond annulent.
+  var fenetreConfirmation = null, confirme = null;
+  function confirmer(titre, texte, action, faire) {
+    if (!fenetreConfirmation) {
+      fenetreConfirmation = document.createElement("dialog");
+      fenetreConfirmation.className = "confirmation";
+      fenetreConfirmation.setAttribute("aria-labelledby", "confirmation-titre");
+      fenetreConfirmation.setAttribute("aria-describedby", "confirmation-texte");
+      fenetreConfirmation.innerHTML =
+        '<span class="confirmation-icone" aria-hidden="true">' + ICONE_BALAI + '</span>' +
+        '<p class="confirmation-titre" id="confirmation-titre"></p>' +
+        '<p class="confirmation-texte" id="confirmation-texte"></p>' +
+        '<div class="confirmation-actions"><button class="btn ghost" type="button" data-choix="non">Annuler</button>' +
+        '<button class="btn" type="button" data-choix="oui"></button></div>';
+      document.body.appendChild(fenetreConfirmation);
+      fenetreConfirmation.addEventListener("click", function (e) {
+        var b = e.target.closest("[data-choix]");
+        if (b || e.target === fenetreConfirmation) {
+          var ok = b && b.getAttribute("data-choix") === "oui";
+          fenetreConfirmation.close();
+          if (ok && confirme) confirme();
+        }
+      });
+    }
+    fenetreConfirmation.querySelector(".confirmation-titre").textContent = titre;
+    fenetreConfirmation.querySelector(".confirmation-texte").textContent = texte;
+    fenetreConfirmation.querySelector('[data-choix="oui"]').textContent = action;
+    confirme = faire;
+    fenetreConfirmation.showModal();
+    // Le choix prudent a le focus : Entrée par réflexe ne vide pas la pile.
+    fenetreConfirmation.querySelector('[data-choix="non"]').focus();
+  }
+  function copiePile(bouton, etat) {
+    var p = litPile(), lignes = lignesPile(p);
+    if (!lignes.length) return;
+    pressePapiers(texteLignes(lignes), function () {
+      etat.textContent = lignes.length + " lignes copiées";
+      fete(bouton, tempsGagne(lignes.length));
+    }, function () { etat.textContent = "Copie impossible dans ce navigateur"; });
+  }
+
+  // Listing des écritures empilées, dans une fenêtre : un groupe par outil d'origine,
+  // numérotation continue, totaux et équilibre de toute la pile ; chaque lot peut être retiré.
+  var dialogue = null;
+  function listePile() {
+    if (!dialogue) {
+      dialogue = document.createElement("dialog");
+      dialogue.className = "pile-dialogue";
+      dialogue.setAttribute("aria-labelledby", "pile-titre");
+      dialogue.innerHTML =
+        '<div class="barre"><p class="eyebrow" id="pile-titre">' + ICONE_PILE + 'Écritures empilées</p>' +
+        '<div class="actions"><span class="etat" id="pile-etat-liste" role="status"></span>' +
+        '<button class="btn" type="button" id="pile-copier-liste" data-copie-ecritures>' + libelleCopie() + '</button>' +
+        '<button class="pile-fermer" type="button" aria-label="Fermer" title="Fermer">' + ICONE_EFFACER + '</button></div></div>' +
+        '<div class="cadre-table"><table><thead><tr><th>N°</th><th>Date</th><th>Pièce</th><th>Compte</th><th>Libellé</th>' +
+        '<th class="droite">Débit</th><th class="droite">Crédit</th></tr></thead><tbody id="pile-lignes"></tbody>' +
+        '<tfoot><tr><td colspan="5" id="pile-bilan"></td><td class="droite" id="pile-debit"></td><td class="droite" id="pile-credit"></td></tr></tfoot>' +
+        '</table></div>';
+      document.body.appendChild(dialogue);
+      dialogue.querySelector(".pile-fermer").addEventListener("click", function () { dialogue.close(); });
+      // Un clic hors du cadre (sur le fond) ferme la fenêtre.
+      dialogue.addEventListener("click", function (e) { if (e.target === dialogue) dialogue.close(); });
+      $("pile-copier-liste").addEventListener("click", function () { copiePile(this, $("pile-etat-liste")); });
+    }
+    $("pile-etat-liste").textContent = "";
+    majListePile();
+    if (!dialogue.open) dialogue.showModal();
+  }
+  function majListePile() {
+    if (!dialogue) return;
+    var p = litPile(), corps = $("pile-lignes"), n = 0, totD = 0, totC = 0;
+    if (!p.lots.length) { if (dialogue.open) dialogue.close(); return; }
+    corps.textContent = "";
+    p.lots.forEach(function (lot, k) {
+      var tete = document.createElement("tr"), td = document.createElement("td");
+      tete.className = "pile-lot";
+      td.colSpan = 7;
+      var nom = document.createElement("span");
+      nom.textContent = lot.nom + " — " + lot.lignes.length + " lignes";
+      var retirer = document.createElement("button");
+      retirer.type = "button";
+      retirer.className = "btn ghost";
+      retirer.textContent = "Retirer";
+      retirer.title = "Retirer ces écritures de la pile";
+      retirer.addEventListener("click", function () {
+        var q = litPile();
+        q.lots.splice(k, 1);
+        ecritPile(q);
+        majPile(false);
+        majListePile();
+      });
+      td.append(nom, retirer);
+      tete.appendChild(td);
+      corps.appendChild(tete);
+      lot.lignes.forEach(function (e, i) {
+        totD += e.debit || 0; totC += e.credit || 0;
+        var tr = document.createElement("tr");
+        if (i === 0) tr.className = "debut";
+        [[deux(++n), "num"], [e.date], [e.piece], [e.compte, "compte"], [e.libelle, "lib"],
+         [e.debit === null ? "" : affiche(e.debit), "droite"],
+         [e.credit === null ? "" : affiche(e.credit), "droite"]].forEach(function (c) {
+          var cel = document.createElement("td");
+          cel.textContent = c[0];
+          if (c[1]) cel.className = c[1];
+          tr.appendChild(cel);
+        });
+        corps.appendChild(tr);
+      });
+    });
+    $("pile-bilan").textContent = n + " lignes — " + (totD === totC ? "équilibre OK" : "écart de " + affiche(Math.abs(totD - totC)));
+    $("pile-debit").textContent = affiche(totD);
+    $("pile-credit").textContent = affiche(totC);
+  }
+
+  // Démos : outils qui ont un GIF de démonstration, rangé dans demos/<page>.gif (réalisé avec le
+  // skill gif-outil). Pour en ajouter un : déposer le GIF et ajouter la page ici.
+  var DEMOS = ["abo-mensuel.html", "analyse-achats.html", "avantage-nature.html", "cfe-plafonnement.html", "combinaisons.html", "controle-coherence.html", "cotisations-urssaf.html", "dates-week-end.html", "decomposition-immeuble.html", "extournes.html", "fnp.html", "import-banque.html", "indemnites-km.html", "interets-courus.html", "lecteur-fec.html", "loyer-bureau.html", "marchand-de-biens.html", "medecins-secteur1.html", "penalites-retard.html", "plafond-vehicule.html", "points-suspens.html", "recap-ca3.html", "recommandations.html", "releve-carte.html", "releve-factor.html", "rem-gerance.html", "remuneration-dirigeant.html", "reprise-dossier.html", "resiliation-mission.html", "revalorisation-loyer.html", "revue-tiers.html", "subventions.html", "supervision-tenue.html", "taxes-marque.html", "transmission.html", "tva-annee.html", "tva-avantages-nature.html", "tvs.html"];
+  // Bouton « Copier le lien pour le partager », en haut à droite de chaque page : copie
+  // l'adresse de la page, sans ses paramètres. Sur téléphone, seule l'icône est affichée.
+  function lienPage() {
+    var contenu = $("contenu");
+    if (!contenu) return;
+    var bouton = document.createElement("button");
+    bouton.type = "button";
+    bouton.id = "copier-lien";
+    bouton.title = "Copier le lien de cette page pour le partager";
+    // Le nom du bouton reste annoncé sur téléphone, où son texte est masqué.
+    bouton.setAttribute("aria-label", "Copier le lien pour le partager");
+    bouton.innerHTML = ICONE_LIEN + '<span class="texte">Copier le lien pour le partager</span>';
+    // Les deux boutons du haut de la page, côte à côte : « Voir la démo » (s'il y a un GIF), puis le lien.
+    var actions = document.createElement("div");
+    actions.id = "actions-page";
+    var page = location.pathname.split("/").pop() || "index.html";
+    if (DEMOS.indexOf(page) !== -1) actions.appendChild(boutonDemo(page));
+    actions.appendChild(bouton);
+    contenu.appendChild(actions);
+    var message = $("message-copie");
+    if (!message) {
+      message = document.createElement("div");
+      message.id = "message-copie";
+      message.setAttribute("role", "status");
+      message.setAttribute("aria-live", "polite");
+      document.body.appendChild(message);
+    }
+    var fin = null;
+    var annonce = function (texte, reussi) {
+      message.textContent = texte;
+      message.classList.add("visible");
+      bouton.classList.toggle("fait", reussi);
+      clearTimeout(fin);
+      fin = setTimeout(function () { message.classList.remove("visible"); bouton.classList.remove("fait"); }, 1600);
+    };
+    bouton.addEventListener("click", function () {
+      var adresse = location.origin + location.pathname.replace(/index\.html$/, "");
+      var ok = function () { annonce("Lien copié : " + adresse.replace(/^https?:\/\//, ""), true); };
+      var secours = function () {
+        var ta = document.createElement("textarea");
+        ta.value = adresse;
+        ta.style.position = "fixed"; ta.style.opacity = "0";
+        document.body.appendChild(ta);
+        ta.select();
+        var reussi = false;
+        try { reussi = document.execCommand("copy"); } catch (e) { reussi = false; }
+        document.body.removeChild(ta);
+        if (reussi) ok(); else annonce("Copie impossible dans ce navigateur", false);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(adresse).then(ok, secours);
+      else secours();
+    });
+  }
+
+  // Bouton « Voir la démo » : ouvre une fenêtre avec le GIF de l'outil, chargé seulement à
+  // l'ouverture (environ 1 Mo). Échap, « Fermer » ou un clic sur le fond la referment.
+  function boutonDemo(page) {
+    var b = document.createElement("button"), fenetre = null;
+    b.type = "button";
+    b.id = "voir-demo";
+    b.title = "Voir la démo : l'outil en animation";
+    b.setAttribute("aria-label", "Voir la démo de l'outil");
+    b.setAttribute("aria-haspopup", "dialog");
+    b.innerHTML = icone("youtube", 20) + '<span class="texte">Démo</span>';
+    b.addEventListener("click", function () {
+      if (!fenetre) {
+        var nom = (document.title || "").split(" — ")[0];
+        fenetre = document.createElement("dialog");
+        fenetre.className = "fenetre fenetre-demo";
+        fenetre.setAttribute("aria-labelledby", "demo-titre");
+        fenetre.innerHTML = '<div class="fenetre-corps"><div class="demo-tete"><p class="eyebrow" id="demo-titre"></p>' +
+          '<button class="fermer" type="button" aria-label="Fermer">' + icone("fermer", 18) + '</button></div>' +
+          '<img class="demo-image" alt="">' +
+          '<div class="demo-pied"><p class="demo-note">Animation d\u2019une vingtaine de secondes, qui repart au début. Les données montrées sont des exemples.</p>' +
+          '<a class="demo-lien" href="" title="Cliquer pour copier le lien de la démo (Ctrl ou ⌘ + clic pour l\u2019ouvrir)">' + ICONE_LIEN + '<span class="texte"></span></a></div></div>';
+        fenetre.querySelector("#demo-titre").textContent = "Démo — " + nom;
+        fenetre.querySelector(".demo-image").alt = "Démonstration animée de l'outil " + nom + ", étape par étape";
+        fenetre.querySelector(".fermer").addEventListener("click", function () { fenetre.close(); });
+        fenetre.addEventListener("click", function (e) { if (e.target === fenetre) fenetre.close(); });
+        // Fermée, l'image est retirée : à la réouverture, l'animation repart du début.
+        fenetre.addEventListener("close", function () { fenetre.querySelector(".demo-image").removeAttribute("src"); });
+        // Lien du GIF : un clic le copie pour le partager ; Ctrl, ⌘ ou clic du milieu l'ouvrent.
+        var lien = fenetre.querySelector(".demo-lien"), fin = null;
+        lien.addEventListener("click", function (e) {
+          if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
+          e.preventDefault();
+          var adresse = lien.href, texte = lien.querySelector(".texte");
+          var annonce = function (t, ok) {
+            texte.textContent = t; lien.classList.toggle("fait", ok);
+            clearTimeout(fin);
+            fin = setTimeout(function () { texte.textContent = adresse.replace(/^https?:\/\//, ""); lien.classList.remove("fait"); }, 1600);
+          };
+          var secours = function () {
+            var ta = document.createElement("textarea");
+            ta.value = adresse; ta.style.position = "fixed"; ta.style.opacity = "0";
+            fenetre.appendChild(ta); ta.select();
+            var reussi = false;
+            try { reussi = document.execCommand("copy"); } catch (x) { reussi = false; }
+            fenetre.removeChild(ta);
+            annonce(reussi ? "Lien de la démo copié" : "Copie impossible dans ce navigateur", reussi);
+          };
+          if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(adresse).then(function () { annonce("Lien de la démo copié", true); }, secours);
+          else secours();
+        });
+        document.body.appendChild(fenetre);
+      }
+      var gif = "demos/" + page.replace(/\.html$/, "") + ".gif", lienGif = fenetre.querySelector(".demo-lien");
+      lienGif.href = new URL(gif, location.href).href;
+      lienGif.querySelector(".texte").textContent = lienGif.href.replace(/^https?:\/\//, "");
+      lienGif.classList.remove("fait");
+      fenetre.querySelector(".demo-image").src = gif;
+      fenetre.showModal();
+    });
+    return b;
+  }
+
+  // Icône d'onglet : le « M » du logo, en bleu ; en mode cabinet, le « a » orange du logo ARIANE EXPERTS
+  // sur un carré anthracite (tracé repris de LOGO_CABINET). Rappelée par majCompte quand la catégorie du compte change.
+  var ICONE_CABINET = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256"><rect width="256" height="256" rx="48" fill="#3D3E40"/>' +
+    '<path fill="#F3971A" transform="translate(57 -32) scale(1.15)" d="M100.2 159.7H66.9C38.7 159.7 37.1 174.9 37.1 180.4C37.1 186.2 38.7 202.4 66.9 202.4C77.9 202.4 89.8 200.8 100.2 198.2V159.7ZM133.5 205C133.5 214 127.6 221.8 119.2 224.7C103.4 230.2 85 233.1 66.9 233.1C47.2 233.1 31.6 228.2 20.6 218.9C9.6 209.5 3.8 196.2 3.8 180.4C3.8 164.6 9.6 152.3 20.6 143.2C31.6 133.8 47.2 129 66.9 129H100.2V117.7C100.2 104.1 90.1 93.4 73.3 93.4C58.1 93.4 49.7 95.4 38.4 102.2C35.8 103.8 32.3 105.1 29.4 105.1C20.6 105.1 13.5 98.6 13.5 90.5C13.5 84.7 16.1 78.9 21.6 75.7C39.1 65.6 54.3 62.7 77.5 62.7C113.7 62.7 133.5 88.9 133.5 117.7V205Z"/></svg>';
+  function favicon() {
+    // Espace client : l'icône de l'application « Espace client » (pages), pas le M bleu du site.
+    if (document.body && document.body.classList.contains("espace-client")) return;
+    var lien = document.getElementById("icone-onglet");
+    if (!lien) {
+      lien = document.createElement("link");
+      lien.id = "icone-onglet";
+      lien.rel = "icon";
+      document.head.appendChild(lien);
+    }
+    var cabinet = document.documentElement.classList.contains("categorie-cabinet");
+    lien.href = cabinet ? "data:image/svg+xml," + encodeURIComponent(ICONE_CABINET) : "images/fil-ariane-icone.svg";
+  }
+
+  // Recherche des pages du référentiel (colonne de filtres) : la même croix ronde que la
+  // recherche du menu, en bleu, au bout du champ. Elle n'apparaît que s'il y a du texte
+  // (règle CSS sur le texte d'invite) ; elle vide le champ, comme Échap, et y laisse le curseur.
+  function croixRecherche() {
+    Array.prototype.forEach.call(document.querySelectorAll("#filtres input[type=search]"), function (champ) {
+      var cadre = document.createElement("div");
+      cadre.className = "recherche-ref";
+      champ.parentNode.insertBefore(cadre, champ);
+      cadre.appendChild(champ);
+      var croix = document.createElement("button");
+      croix.type = "button";
+      croix.className = "effacer-recherche";
+      croix.setAttribute("aria-label", "Annuler la recherche");
+      croix.title = "Annuler la recherche";
+      croix.innerHTML = ICONE_EFFACER;
+      cadre.appendChild(croix);
+      var vide = function () { champ.value = ""; champ.dispatchEvent(new Event("input", { bubbles: true })); };
+      croix.addEventListener("click", function () { vide(); champ.focus(); });
+      champ.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && champ.value) { vide(); e.stopPropagation(); }
+      });
+    });
+  }
+
+  // Note de calcul lisible : une phrase par ligne. Une phrase qui énumère au moins trois
+  // éléments séparés par « ; » devient une liste : son introduction (jusqu'au « : » qui précède
+  // la liste) sur une ligne, puis un élément par ligne précédé de « - ». Une coupure ne se fait
+  // qu'après un point suivi d'une majuscule : « art. 39 » ou « 6,8 / 9,7 » ne sont pas coupés.
+  // La note copiée garde ces retours à la ligne. Dans une note, les milliers sont séparés par un
+  // point (« 7.200,00 ») : l'espace fine insécable que mettent affiche() et les formats des pages
+  // devient « . » ; une espace ordinaire entre deux nombres (« T2 2025 136,81 ») reste.
+  function aLaLigne(texte) {
+    if (!texte) return texte;
+    return String(texte).replace(/(\d)[\u202f\u00a0](?=\d{3}(?!\d))/g, "$1.").split("\n").map(function (bloc) {
+      // Découpe après « . » suivi d'une majuscule, ou après un chiffre suivi de « . » puis d'un
+      // chiffre (« au 26/09/2026. 3 écritures »), sans « lookbehind », que d'anciens Safari ignorent.
+      var phrases = bloc.replace(/\. (?=[A-ZÀ-ÖØ-ÞŒ«(])/g, ".\u0001").replace(/(\d)\. (?=\d)/g, "$1.\u0001").split("\u0001");
+      return phrases.map(function (phrase) {
+        var elements = phrase.split(" ; ");
+        if (elements.length < 2) return phrase;
+        if (elements.length < 3) return elements.join(" ;\n");
+        var deux = elements[0].lastIndexOf(" : "), intro = "";
+        if (deux !== -1) { intro = elements[0].slice(0, deux) + " :\n"; elements[0] = elements[0].slice(deux + 3); }
+        return intro + elements.map(function (e, k) { return "- " + e + (k < elements.length - 1 ? " ;" : ""); }).join("\n");
+      }).join("\n");
+    }).join("\n");
+  }
+
+  // Calculs d'une note (« 7 200,00 Euros x 50 % = 3 600,00 Euros », « (8 000 km x 0,357) + 1 395 »),
+  // affichés en bleu gras. Un calcul : des opérandes (montant avec son unité, code de case suivi
+  // d'un montant comme « BK 15 000,00 », mots suivis d'un montant comme « somme des crédits
+  // 20,00 Euros », ou mot seul comme « solde ») reliés par x, /, +, - ou =, avec au moins un =,
+  // un x ou un / : « compte 445660 - Restaurant » ou « 13/06/2026 » ne sont pas des calculs.
+  var CALCUL = (function () {
+    var nb = "\\(*\\d+(?:[. \\u202f\\u00a0]\\d{3})*(?:,\\d+)?(?: ?(?:Euros|€\\/m2|€|m2|%|km|jours?|lavages?|ans))?\\)*";
+    var mots = "[a-zà-ÿœ']+(?: [a-zà-ÿœ']+){0,3}";
+    // Le premier opérande n'est jamais précédé de mots (« coefficients 6,8 / 9,7 » -> « 6,8 / 9,7 ») ;
+    // les suivants peuvent l'être (« - somme des crédits 20,00 Euros », « - abattement de 26 % … »).
+    var premier = "(?:\\(*[A-Z]{2} " + nb + "|" + nb + "|\\(*[a-zà-ÿœ]+\\)*)";
+    var operande = "(?:\\(*[A-Z]{2} " + nb + "|\\(*" + mots + " " + nb + "(?: " + nb + ")?|" + nb + "|\\(*[a-zà-ÿœ]+\\)*)";
+    return new RegExp(premier + "(?: (?:x|×|/|\\+|-|=) " + operande + ")+", "g");
+  })();
+  // Petits mots qu'un calcul ne garde pas en tête (« soit 48 lavages x 4,00 » -> « 48 lavages… »).
+  var MOTS_VIDES = /^(?:(?:de|du|des|d'|le|la|les|l'|à|au|aux|pour|par|sur|en|et|soit|porté|portée|portés|portées) )+/;
+  function calculs(texte) {
+    var morceaux = [], debut = 0, m;
+    CALCUL.lastIndex = 0;
+    while ((m = CALCUL.exec(texte))) {
+      var i = m.index, t = m[0];
+      // Pas de départ au milieu d'un mot (« omme des… » dans « Somme des… »).
+      if (i > 0 && /[A-Za-zÀ-ÿœ']/.test(texte.charAt(i - 1))) { CALCUL.lastIndex = i + 1; continue; }
+      if (!/ (?:=|x|×|\/) /.test(t) || !/\d/.test(t)) continue;
+      var vide = t.match(MOTS_VIDES);
+      if (vide) { i += vide[0].length; t = t.slice(vide[0].length); }
+      // Un mot suivi de « = » en tête est le nom du résultat (« mensuel = 14,50… »), pas un opérande.
+      var nomResultat = t.match(/^[a-zà-ÿœ']+ = (?=\S)/);
+      if (nomResultat && /\d/.test(t.charAt(nomResultat[0].length)) ) { i += nomResultat[0].length; t = t.slice(nomResultat[0].length); }
+      morceaux.push({ texte: texte.slice(debut, i) }, { texte: t, calcul: true });
+      debut = i + t.length;
+    }
+    morceaux.push({ texte: texte.slice(debut) });
+    return morceaux;
+  }
+  // Affiche une note dans son cadre : texte brut (retours à la ligne compris), calculs en
+  // <strong class="calcul">. Rien n'est interprété comme du HTML.
+  function afficheNote(cadre, texte) {
+    cadre.textContent = "";
+    calculs(String(texte || "")).forEach(function (m) {
+      if (!m.texte) return;
+      if (m.calcul) { var s = document.createElement("strong"); s.className = "calcul"; s.textContent = m.texte; cadre.appendChild(s); }
+      else cadre.appendChild(document.createTextNode(m.texte));
+    });
+  }
+
+  // Étiquette du type d'outil (Calcul, Balance, Détail d'un compte) : sur la page de l'outil, à la
+  // suite du surtitre au-dessus du titre ; sur l'accueil, sur la carte de chaque outil.
+  function etiquettesType() {
+    var tous = OUTILS.concat(ANALYSE, DASHBOARD);
+    var pro = OUTILS.concat(ANALYSE, DASHBOARD, REFERENTIEL).filter(function (o) { return o.pro; });
+    var etiquette = function (outil) {
+      var t = TYPES[outil.type];
+      if (!t) return null;
+      var e = document.createElement("span");
+      e.className = "type-outil type-" + outil.type;
+      e.innerHTML = (outil.type === "calcul" ? icone("exposant", 12) : "") + "<span></span>";
+      e.lastChild.textContent = t.nom;
+      e.title = t.aide;
+      return e;
+    };
+    var page = location.pathname.split("/").pop() || "index.html";
+    var outil = tous.filter(function (o) { return o.fichier === page; })[0];
+    var surtitre = document.querySelector("main .conteneur > .eyebrow");
+    if (outil && surtitre) { var e = etiquette(outil); if (e) surtitre.appendChild(e); }
+    // Repère « Local » : même icône et même mot sur chaque outil ; il mène à la page Sécurité.
+    if (outil && surtitre) {
+      var l = document.createElement("a");
+      l.className = "repere-local";
+      l.href = "securite.html#verifier";
+      l.title = "Calcul sur votre poste : vos saisies et vos fichiers ne sont jamais envoyés. Règles fixes, sans intelligence artificielle.";
+      l.innerHTML = icone("securite", 12) + "<span>Local</span>";
+      surtitre.appendChild(l);
+      brancheLocal(l, true);   // le lien reste pour une ouverture dans un nouvel onglet
+    }
+    Array.prototype.forEach.call(document.querySelectorAll("a.carte[href]"), function (carte) {
+      var o = tous.filter(function (x) { return x.fichier === carte.getAttribute("href"); })[0];
+      var e = o && etiquette(o), suite = carte.querySelector(".suite");
+      if (e) carte.insertBefore(e, suite);
+    });
+    // Pastille PRO : sur la page de l'outil, à la suite du surtitre ; sur l'accueil, à côté du nom.
+    pro.forEach(function (o) {
+      if (o.fichier === page && surtitre) surtitre.insertAdjacentHTML("beforeend", PASTILLE_PRO);
+      Array.prototype.forEach.call(document.querySelectorAll('a.carte[href="' + o.fichier + '"] strong'), function (nom) {
+        nom.insertAdjacentHTML("beforeend", " " + PASTILLE_PRO);
+      });
+    });
+    tous.filter(function (o) { return o.beta && !o.pro; }).forEach(function (o) {
+      if (o.fichier === page && surtitre) surtitre.insertAdjacentHTML("beforeend", PASTILLE_BETA);
+      Array.prototype.forEach.call(document.querySelectorAll('a.carte[href="' + o.fichier + '"] strong'), function (nom) {
+        nom.insertAdjacentHTML("beforeend", " " + PASTILLE_BETA);
+      });
+    });
+    tous.filter(estNouveau).forEach(function (o) {
+      if (o.fichier === page && surtitre) surtitre.insertAdjacentHTML("beforeend", PASTILLE_NOUVEAU);
+      Array.prototype.forEach.call(document.querySelectorAll('a.carte[href="' + o.fichier + '"] strong'), function (nom) {
+        nom.insertAdjacentHTML("beforeend", " " + PASTILLE_NOUVEAU);
+      });
+    });
+  }
+
+  // Après une mise à jour du site, une fois : « Nouveau dans la 1.95 », avec les premières lignes
+  // de la version dans versions.html et un lien vers le journal. Pas à la toute première visite.
+  function nouveautes() {
+    var CLE = "mini-outils-version-vue", vue = null;
+    try { vue = localStorage.getItem(CLE); localStorage.setItem(CLE, VERSION); } catch (e) { return; }
+    if (!vue || vue === VERSION || pageCourante() === "versions.html") return;
+    // Espace client (outils des clients) : les nouveautés du site ne les concernent pas.
+    if (document.body.classList.contains("espace-client")) return;
+    var numero = VERSION.split(".").slice(0, 2).join(".");
+    fetch("versions.html").then(function (r) { return r.ok ? r.text() : ""; }).then(function (html) {
+      var d = new DOMParser().parseFromString(html, "text/html");
+      var bloc = d.querySelector(".version-bloc");
+      var lignes = bloc ? Array.prototype.slice.call(bloc.querySelectorAll("li"), 0, 3) : [];
+      if (!lignes.length) return;
+      var m = document.createElement("div");
+      m.id = "nouveautes";
+      m.setAttribute("role", "status");
+      m.innerHTML = '<div class="nouveautes-tete"><strong></strong><button type="button" class="btn-icone-seule" aria-label="Fermer">' + icone("fermer", 16) + '</button></div>' +
+        '<ul></ul><a href="versions.html">Tout le journal des versions</a>';
+      m.querySelector("strong").textContent = "Nouveau dans la " + numero;
+      var ul = m.querySelector("ul");
+      lignes.forEach(function (li) { var x = document.createElement("li"); x.textContent = li.textContent.trim(); ul.appendChild(x); });
+      m.querySelector("button").addEventListener("click", function () { m.remove(); });
+      document.body.appendChild(m);
+    }).catch(function () {});
+  }
+
+  // Ajoute « Réinitialiser » en tête du premier panneau de saisie : tous les champs
+  // reprennent les données de départ de l'outil (exemple compris), puis le calcul est relancé.
+  // Ces valeurs sont relevées une fois la page chargée, après que son propre script a rempli
+  // ses champs. Une page qui garde un choix en mémoire hors des champs (ligne ou journal
+  // cochés dans un tableau) écoute l'évènement « mini-outils-reinitialise », envoyé quand les
+  // champs ont repris leurs valeurs et avant que le calcul soit relancé.
+  function reinitialisation() {
+    var champs = document.querySelectorAll("#contenu input, #contenu select, #contenu textarea");
+    if (!champs.length) return;
+    var panneau = champs[0].closest(".panel");
+    if (!panneau) return;   // page sans cadre de saisie (référentiel) : pas de bouton
+    var titre = panneau.querySelector(".eyebrow");
+    if (!titre) return;     // cadre sans surtitre (connexion) : pas de bouton
+    var barre = document.createElement("div");
+    barre.className = "barre";
+    titre.parentNode.insertBefore(barre, titre);
+    barre.appendChild(titre);
+    var bouton = document.createElement("button");
+    bouton.type = "button";
+    bouton.id = "reinit";
+    bouton.className = "btn ghost btn-icone";
+    bouton.innerHTML = ICONE_REINIT + "Remettre l'exemple";
+    bouton.title = "Remettre les données d'exemple de l'outil";
+    barre.appendChild(bouton);
+    // « Vider » : efface tout ce qui se tape (textes, nombres, dates, listes collées) ; les choix
+    // (listes, cases, segments) gardent leur valeur. Pour partir d'une page blanche sans risquer
+    // de garder un montant de l'exemple.
+    var vider = document.createElement("button");
+    vider.type = "button";
+    vider.id = "vider";
+    vider.className = "btn ghost btn-icone";
+    vider.innerHTML = icone("fermer", 16) + "Vider";
+    vider.title = "Effacer toutes les saisies de l'outil";
+    barre.appendChild(vider);
+    // Étiquette « Exemple » sur le premier cadre, tant que les champs portent les données de départ.
+    var etiquette = document.createElement("span");
+    etiquette.className = "pastille-exemple";
+    etiquette.textContent = "Exemple";
+    etiquette.title = "Les champs contiennent des données d'exemple : remplacez-les ou cliquez sur « Vider ».";
+    titre.appendChild(etiquette);
+    // Première visite de cet outil sur ce poste : une ligne dit comment s'en servir, une seule fois.
+    var CLE_VU = "mini-outils-outils-vus", vus = {};
+    try { vus = JSON.parse(localStorage.getItem(CLE_VU) || "{}") || {}; } catch (e) {}
+    var ici = outilPage();
+    if (ici && !vus[ici.fichier]) {
+      vus[ici.fichier] = 1;
+      try { localStorage.setItem(CLE_VU, JSON.stringify(vus)); } catch (e) {}
+      var pp = document.createElement("p");
+      pp.className = "message premiers-pas";
+      pp.innerHTML = icone("info", 16) + "<span>Les champs contiennent un exemple. Regardez le résultat, puis remplacez par votre cas : le calcul suit chaque saisie.</span>";
+      var cadre1 = titre.closest(".panel") || titre.parentNode;
+      cadre1.insertBefore(pp, (titre.closest(".barre") || titre).nextSibling);
+    }
+    // Données de départ : relevées au chargement complet de la page. Un champ de fichier ne
+    // peut pas être rempli par le script : il est seulement vidé.
+    var depart = null;
+    var releve = function () {
+      depart = Array.prototype.map.call(champs, function (c) { return c.type === "checkbox" || c.type === "radio" ? c.checked : c.value; });
+    };
+    var valeur = function (c) { return c.type === "checkbox" || c.type === "radio" ? c.checked : c.value; };
+    var majEtiquette = function () {
+      if (!depart) return;
+      etiquette.hidden = Array.prototype.some.call(champs, function (c, k) { return c.type !== "file" && valeur(c) !== depart[k]; });
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", releve);
+    else setTimeout(releve, 0);
+    document.addEventListener("input", majEtiquette);
+    document.addEventListener("change", majEtiquette);
+    vider.addEventListener("click", function () {
+      Array.prototype.forEach.call(champs, function (c) {
+        if (c.tagName === "SELECT" || c.type === "checkbox" || c.type === "radio" || c.type === "hidden" || c.readOnly || c.disabled) return;
+        if (c.closest("#menu, .recherche-liste")) return;
+        c.value = "";
+        c.dispatchEvent(new Event("input", { bubbles: true }));
+        c.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      majEtiquette();
+      var premier = Array.prototype.filter.call(champs, function (c) { return c.offsetParent && !c.readOnly && c.tagName !== "SELECT"; })[0];
+      if (premier) premier.focus();
+    });
+    bouton.addEventListener("click", function () {
+      if (!depart) releve();
+      Array.prototype.forEach.call(champs, function (c, k) {
+        if (c.type === "checkbox" || c.type === "radio") c.checked = depart[k];
+        else if (c.type === "file") c.value = "";
+        else c.value = depart[k];
+      });
+      document.dispatchEvent(new Event("mini-outils-reinitialise"));
+      etiquette.hidden = false;
+      Array.prototype.forEach.call(champs, function (c) {
+        c.dispatchEvent(new Event("input", { bubbles: true }));
+        if (c.tagName === "SELECT" || c.type === "checkbox" || c.type === "radio") c.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      champs[0].focus();
+    });
+  }
+
+  // Calendrier maison : remplace celui du navigateur, qui ne peut pas être mis aux
+  // couleurs de la page. Chaque <input type="date"> devient un champ JJ/MM/AAAA
+  // avec un bouton qui ouvre le calendrier ; la saisie au clavier reste possible.
+  function calendrier() {
+    var MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août",
+                "septembre", "octobre", "novembre", "décembre"];
+    var JOURS = ["lu", "ma", "me", "je", "ve", "sa", "di"];
+    var ouvert = null;
+
+    function fermer() {
+      if (!ouvert) return;
+      ouvert.pop.remove();
+      ouvert.bouton.setAttribute("aria-expanded", "false");
+      ouvert = null;
+    }
+    function el(balise, classe, texte) {
+      var e = document.createElement(balise);
+      if (classe) e.className = classe;
+      if (texte !== undefined) e.textContent = texte;
+      if (balise === "button") e.type = "button";
+      return e;
+    }
+    function choisir(champ, valeur) {
+      champ.value = valeur;
+      champ.dispatchEvent(new Event("input", { bubbles: true }));
+      fermer();
+      champ.focus();
+    }
+
+    function ouvrir(champ, bouton, cadre) {
+      fermer();
+      var auj = new Date();
+      auj = { a: auj.getFullYear(), m: auj.getMonth() + 1, j: auj.getDate() };
+      var choisi = lireDate(champ.value);
+      var vue = choisi ? { a: choisi.a, m: choisi.m } : { a: auj.a, m: auj.m };
+      var pop = el("div", "cal");
+      pop.setAttribute("role", "dialog");
+      pop.setAttribute("aria-label", "Choisir une date");
+
+      // focusNav : libellé du bouton de navigation à refocaliser après le redessin.
+      function dessine(focusNav) {
+        pop.textContent = "";
+        var tete = el("div", "cal-tete");
+        var titre = el("span", "cal-titre");
+        titre.appendChild(document.createTextNode(MOIS[vue.m - 1] + " "));
+        titre.appendChild(el("em", "", String(vue.a)));
+        var nav = el("span", "cal-nav");
+        [["caretDoubleGauche", -12, "Année précédente"], ["caretGauche", -1, "Mois précédent"],
+         ["caretDroite", 1, "Mois suivant"], ["caretDoubleDroite", 12, "Année suivante"]].forEach(function (n) {
+          var b = el("button", "");
+          b.innerHTML = icone(n[0], 12);
+          b.setAttribute("aria-label", n[2]);
+          b.title = n[2];
+          b.addEventListener("click", function () {
+            var d = decale({ a: vue.a, m: vue.m, j: 1 }, n[1]);
+            vue = { a: d.a, m: d.m };
+            dessine(n[2]);
+          });
+          nav.appendChild(b);
+        });
+        tete.appendChild(titre);
+        tete.appendChild(nav);
+        pop.appendChild(tete);
+
+        var grille = el("div", "cal-grille");
+        JOURS.forEach(function (j) { grille.appendChild(el("span", "cal-jour-nom", j)); });
+        // La grille commence au lundi de la semaine du 1er et montre 6 semaines.
+        var premier = new Date(vue.a, vue.m - 1, 1);
+        var depart = 1 - (premier.getDay() + 6) % 7;
+        for (var i = 0; i < 42; i++) {
+          var d = new Date(vue.a, vue.m - 1, depart + i);
+          var j = { a: d.getFullYear(), m: d.getMonth() + 1, j: d.getDate() };
+          var b = el("button", "cal-jour", String(j.j));
+          if (j.m !== vue.m) b.classList.add("hors");
+          if (j.a === auj.a && j.m === auj.m && j.j === auj.j) { b.classList.add("auj"); b.setAttribute("aria-current", "date"); }
+          if (choisi && j.a === choisi.a && j.m === choisi.m && j.j === choisi.j) {
+            b.classList.add("choisi");
+            b.setAttribute("aria-pressed", "true");
+          }
+          b.setAttribute("aria-label", j.j + " " + MOIS[j.m - 1] + " " + j.a);
+          b.addEventListener("click", (function (date) {
+            return function () { choisir(champ, dateFr(date)); };
+          })(j));
+          grille.appendChild(b);
+        }
+        pop.appendChild(grille);
+
+        var pied = el("div", "cal-pied");
+        var effacer = el("button", "", "Effacer");
+        effacer.addEventListener("click", function () { choisir(champ, ""); });
+        var aujourdhui = el("button", "", "Aujourd'hui");
+        aujourdhui.addEventListener("click", function () { choisir(champ, dateFr(auj)); });
+        pied.appendChild(effacer);
+        pied.appendChild(aujourdhui);
+        pop.appendChild(pied);
+        // Le bouton cliqué a été recréé : le focus y revient, au lieu de tomber sur la page.
+        if (focusNav) { var f = pop.querySelector('.cal-nav [aria-label="' + focusNav + '"]'); if (f) f.focus(); }
+      }
+
+      dessine();
+      cadre.appendChild(pop);
+      bouton.setAttribute("aria-expanded", "true");
+      ouvert = { pop: pop, bouton: bouton, cadre: cadre };
+    }
+
+    Array.prototype.forEach.call(document.querySelectorAll('input[type="date"]'), function (champ) {
+      var depart = lireDate(champ.value);
+      champ.type = "text";
+      champ.value = depart ? dateFr(depart) : "";
+      champ.placeholder = "jj/mm/aaaa";
+      champ.inputMode = "numeric";
+      champ.autocomplete = "off";
+      champ.maxLength = 10;
+      var cadre = el("span", "date-champ");
+      champ.parentNode.insertBefore(cadre, champ);
+      cadre.appendChild(champ);
+      var bouton = el("button", "cal-bouton");
+      // Nom propre à chaque champ : « Ouvrir le calendrier : Date de clôture ».
+      var etiquette = champ.id && document.querySelector('label[for="' + champ.id + '"]');
+      var nomChamp = etiquette ? etiquette.textContent.replace(/\s+/g, " ").trim() : "";
+      bouton.setAttribute("aria-label", "Ouvrir le calendrier" + (nomChamp ? " : " + nomChamp : ""));
+      bouton.setAttribute("aria-expanded", "false");
+      bouton.title = "Ouvrir le calendrier";
+      bouton.innerHTML = icone("calendrier", 16);
+      cadre.appendChild(bouton);
+      bouton.addEventListener("click", function () {
+        if (ouvert && ouvert.cadre === cadre) fermer(); else ouvrir(champ, bouton, cadre);
+      });
+      // Sortie du calendrier à la tabulation : il se referme.
+      cadre.addEventListener("focusout", function (e) {
+        if (ouvert && ouvert.cadre === cadre && e.relatedTarget && !cadre.contains(e.relatedTarget)) fermer();
+      });
+      // Une date tapée au clavier est remise au format JJ/MM/AAAA en quittant la case.
+      champ.addEventListener("blur", function () {
+        var d = lireDate(champ.value);
+        if (d) champ.value = dateFr(d);
+      });
+    });
+    document.addEventListener("mousedown", function (e) {
+      if (ouvert && !ouvert.cadre.contains(e.target)) fermer();
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && ouvert) { var b = ouvert.bouton; fermer(); b.focus(); }
+    });
+  }
+
+  // Application installable (PWA) : le service worker met les pages en cache pour un
+  // usage hors ligne. Il ne fonctionne que servi en https ou sur localhost, pas en
+  // ouvrant le fichier par double-clic.
+  var enLigne = /^https?:$/.test(location.protocol);
+  if ("serviceWorker" in navigator && enLigne) {
+    window.addEventListener("load", function () {
+      navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).then(function (reg) {
+        document.addEventListener("visibilitychange", function () {
+          if (document.visibilityState === "visible") reg.update().catch(function () {});
+        });
+      }).catch(function () {});
+    });
+  }
+
+  // Mise à jour automatique : à l'ouverture et à chaque retour sur la page, on compare
+  // la version chargée à celle du serveur. Si elle a changé, la page se recharge seule,
+  // sauf si une saisie est en cours : dans ce cas un bandeau propose la mise à jour.
+  var saisieEnCours = false;
+  document.addEventListener("input", function () { saisieEnCours = true; }, true);
+  function proposeMaj(version) {
+    if (document.querySelector(".maj")) return;
+    var b = document.createElement("div");
+    b.className = "maj";
+    b.setAttribute("role", "status");
+    b.appendChild(document.createTextNode("Version " + version + " disponible"));
+    var bouton = document.createElement("button");
+    bouton.type = "button";
+    bouton.textContent = "Mettre à jour";
+    bouton.addEventListener("click", rechargeFrais);
+    // Sur la page d'un outil : « Sauvegarder et mettre à jour ». Connecté, le contenu est
+    // enregistré dans Mes dossiers (le nom est demandé s'il n'est pas encore enregistré), puis
+    // la page se recharge ; sans compte, il est exporté dans un fichier « .mo » avant le rechargement.
+    var D = window.MiniDossiers;
+    if (D && D.outilPresent && D.outilPresent()) {
+      var sauve = document.createElement("button");
+      sauve.type = "button";
+      sauve.textContent = "Sauvegarder et mettre à jour";
+      sauve.title = D.connecte() ? "Enregistrer dans vos dossiers, puis mettre à jour" : "Exporter le contenu dans un fichier .mo, puis mettre à jour";
+      sauve.addEventListener("click", function () {
+        var apres = function (e) {
+          if (!e.detail || (e.detail.type !== "enregistre" && e.detail.type !== "exporte")) return;
+          document.removeEventListener("mini-outils-enregistre", apres);
+          b.firstChild.textContent = "Sauvegardé, mise à jour…";
+          sauve.disabled = bouton.disabled = true;
+          // Laisse au téléchargement de l'export le temps de partir avant de recharger.
+          setTimeout(rechargeFrais, 800);
+        };
+        document.addEventListener("mini-outils-enregistre", apres);
+        if (D.connecte()) D.sauvegarder(); else D.exporteOutil();
+      });
+      b.appendChild(sauve);
+      bouton.className = "secondaire";
+    }
+    b.appendChild(bouton);
+    document.body.appendChild(b);
+  }
+  // Avant de recharger, on redemande au serveur la page, les styles et le script
+  // (cache: "reload"), pour que le navigateur n'assemble pas un nouveau script avec
+  // d'anciens styles gardés en mémoire : c'est ce qui donnait un bouton sans style.
+  function rechargeFrais() {
+    // La page, le manifeste, puis tous les scripts et feuilles de style que la page charge
+    // depuis le site : une page comme le plan de comptes a aussi son fichier de données.
+    var fichiers = [location.href.split("#")[0], "manifest.webmanifest"];
+    var ajoute = function (adresse) {
+      if (adresse.indexOf(location.origin + "/") === 0 && fichiers.indexOf(adresse) === -1) fichiers.push(adresse);
+    };
+    Array.prototype.forEach.call(document.querySelectorAll('script[src], link[rel="stylesheet"][href]'), function (e) {
+      ajoute(e.src || e.href);
+    });
+    // Le service worker sert styles et scripts depuis son cache d'abord : on y redemande aussi
+    // ceux des autres pages, pour qu'aucune ne s'ouvre ensuite avec un ancien fichier. Restent
+    // à l'écart les gros fichiers (bibliothèques de vendor/, loyers des communes), qui se
+    // mettent à jour seuls en arrière-plan à leur prochain usage.
+    var enCache = window.caches ? caches.keys().then(function (noms) {
+      return Promise.all(noms.map(function (n) { return caches.open(n).then(function (c) { return c.keys(); }); }));
+    }).then(function (listes) {
+      listes.forEach(function (l) {
+        l.forEach(function (r) {
+          if (/\.(css|js)(\?|$)/.test(r.url) && !/\/vendor\/|loyers-communes\.js/.test(r.url)) ajoute(r.url);
+        });
+      });
+    }).catch(function () {}) : Promise.resolve();
+    // Délai maximal : un réseau qui traîne ne doit pas bloquer la mise à jour.
+    var plafond = new Promise(function (ok) { setTimeout(ok, 8000); });
+    enCache.then(function () {
+      return Promise.race([plafond, Promise.all(fichiers.map(function (f) {
+        return fetch(f, { cache: "reload" }).catch(function () {});
+      }))]);
+    }).then(function () { location.reload(); });
+  }
+  var DELAI_MAJ = 60000, majPrevue = null;   // une minute entre la détection et le rechargement
+  function verifieVersion() {
+    if (!enLigne) return;
+    // Le numéro publié est lu dans version.json (quelques octets) plutôt qu'en retéléchargeant
+    // commun.js en entier à chaque page vue.
+    fetch("version.json", { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.json() : {}; })
+      .then(function (publie) {
+        var m = publie && publie.version ? [null, String(publie.version)] : null;
+        if (!m || m[1] === VERSION) return;
+        var deja = null;
+        try { deja = sessionStorage.getItem("mini-outils-maj"); } catch (e) {}
+        // Un seul rechargement automatique par version, pour ne jamais boucler.
+        if (!saisieEnCours && deja !== m[1]) {
+          // On laisse au déploiement le temps d'atteindre tous les fichiers : pendant
+          // quelques secondes, commun.js peut déjà être le nouveau alors qu'un fichier
+          // de données ou de styles est encore l'ancien. Recharger tout de suite
+          // assemblait alors une page à moitié à jour, qui le restait.
+          if (majPrevue) return;
+          majPrevue = setTimeout(function () {
+            majPrevue = null;
+            if (saisieEnCours) { proposeMaj(m[1]); return; }
+            try { sessionStorage.setItem("mini-outils-maj", m[1]); } catch (e) {}
+            rechargeFrais();
+          }, DELAI_MAJ);
+        } else proposeMaj(m[1]);
+      })
+      .catch(function () {});
+  }
+  verifieVersion();
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") verifieVersion();
+  });
+
+  // Bouton « Installer l'application » en bas du menu, masqué quand l'application est installée.
+  // Le navigateur (Chrome, Edge) signale par l'événement beforeinstallprompt que
+  // l'installation est possible : le clic ouvre alors sa fenêtre d'installation.
+  // Sans ce signal (application déjà installée, ou navigateur qui ne le propose pas),
+  // le clic affiche une explication sous le bouton au lieu de ne rien faire.
+  var invite = null;
+  // Application installée : vrai dans la fenêtre de l'application ; dans un onglet, le poste
+  // garde la trace de l'installation (événement appinstalled, ou getInstalledRelatedApps,
+  // grâce à related_applications du manifeste). Une invite d'installation du navigateur
+  // prouve au contraire qu'elle ne l'est pas (ou plus) : la trace est alors effacée.
+  var CLE_INSTALLEE = "mini-outils-installee";
+  function enApplication() {
+    return (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) || navigator.standalone === true;
+  }
+  function notePoste(installee) {
+    try { if (installee) localStorage.setItem(CLE_INSTALLEE, "1"); else localStorage.removeItem(CLE_INSTALLEE); } catch (e) {}
+    majInstaller();
+  }
+  function estInstallee() {
+    if (enApplication()) return true;
+    try { return localStorage.getItem(CLE_INSTALLEE) === "1"; } catch (e) { return false; }
+  }
+  function majInstaller() {
+    var masque = estInstallee();
+    var boutons = Array.prototype.slice.call(document.querySelectorAll("[data-installer]"));
+    if ($("installer")) boutons.push($("installer"));
+    if ($("entree-installer")) boutons.push($("entree-installer"));
+    boutons.forEach(function (b) {
+      b.hidden = masque;
+      var info = $(b.id === "installer" ? "installer-info" : (b.id === "entree-installer" ? "entree-installer-info" : b.getAttribute("data-installer")));
+      if (info && masque) info.hidden = true;
+    });
+  }
+  window.addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault(); // on garde l'invite pour la déclencher au clic
+    invite = e;
+    notePoste(false);
+  });
+  window.addEventListener("appinstalled", function () { invite = null; notePoste(true); });
+  function brancheInstaller(b, info) {
+    if (!b || !info) return;
+    b.addEventListener("click", function () {
+      if (invite) {
+        info.hidden = true;
+        invite.prompt();
+        Promise.resolve(invite.userChoice).then(function () { invite = null; });
+        return;
+      }
+      var enApplication = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
+                          navigator.standalone === true;
+      info.textContent = enApplication
+        ? "L’application est déjà installée : vous l’utilisez en ce moment."
+        : "Déjà installée sur ce poste, ou installation non proposée par ce navigateur. " +
+          "Sinon, ouvrez le menu du navigateur puis « Installer le Fil d’Ariane ».";
+      info.hidden = false;
+    });
+  }
+  // Pages d'outils de l'espace client : « Installer l'application » (Espace client, client.webmanifest)
+  // dans la barre du haut, à gauche du retour. Masqué dans l'application installée ; sans invite du
+  // navigateur, le clic explique la marche à suivre dans une bulle sous le bouton.
+  function installationClient() {
+    var barre = document.querySelector("body.espace-client .entete-client .barre-client");
+    var retour = barre && barre.querySelector("a.retour");
+    if (!retour || document.querySelector(".actions-client")) return;
+    var actions = document.createElement("div");
+    actions.className = "actions-client";
+    barre.insertBefore(actions, retour);
+    actions.appendChild(retour);
+    var version = document.querySelector(".version-entete");
+    if (version) actions.appendChild(version);   // numéro de version à droite, après le retour
+    if (enApplication()) return;
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "installer-client"; b.title = "Installer l'application Espace client sur ce poste";
+    // Même icône que sur l'accueil de l'espace client : flèche vers un plateau.
+    b.innerHTML = '<svg viewBox="0 0 256 256" aria-hidden="true"><path d="M224,144v64a8,8,0,0,1-8,8H40a8,8,0,0,1-8-8V144a8,8,0,0,1,16,0v56H208V144a8,8,0,0,1,16,0Zm-101.66,5.66a8,8,0,0,0,11.32,0l40-40a8,8,0,0,0-11.32-11.32L136,124.69V32a8,8,0,0,0-16,0v92.69L93.66,98.34a8,8,0,0,0-11.32,11.32Z"/></svg><span>Installer l\u2019application</span>';
+    var info = document.createElement("span");
+    info.className = "installer-client-info"; info.setAttribute("role", "status"); info.hidden = true;
+    actions.insertBefore(info, retour); actions.insertBefore(b, info);
+    b.addEventListener("click", function () {
+      if (invite) { info.hidden = true; invite.prompt(); Promise.resolve(invite.userChoice).then(function () { invite = null; }); return; }
+      var ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+      info.textContent = ios ? "Sur iPhone ou iPad : bouton Partager de Safari, puis « Sur l\u2019écran d\u2019accueil »."
+        : "Déjà installée, ou installation non proposée par ce navigateur : menu du navigateur, puis « Installer » ou « Ajouter à l\u2019écran d\u2019accueil ».";
+      info.hidden = !info.hidden;
+    });
+    window.addEventListener("appinstalled", function () { actions.removeChild(b); info.hidden = true; });
+  }
+  // Le bouton du menu, et tout bouton de page portant data-installer="id de sa zone de message".
+  function installation() {
+    installationClient();
+    brancheInstaller($("installer"), $("installer-info"));
+    if ($("installer")) $("installer").insertAdjacentHTML("afterbegin", ICONE_INSTALLER);
+    brancheInstaller($("entree-installer"), $("entree-installer-info"));
+    // Plan de comptes : fenêtre à part, réutilisée si elle est déjà ouverte ; sans fenêtre possible
+    // (bloqueur, téléphone), la page s'ouvre dans un nouvel onglet.
+    document.addEventListener("click", function (e) {
+      if (!e.target.closest || !e.target.closest("#ouvrir-pcg")) return;
+      var l = 560, h = Math.min(900, screen.availHeight - 60), x = Math.max(0, screen.availWidth - l - 20);
+      var f = window.open("pcg.html?fenetre", "plan-de-comptes", "popup=yes,width=" + l + ",height=" + h + ",left=" + x + ",top=30");
+      if (f) f.focus(); else window.open("pcg.html?fenetre", "_blank");
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("[data-installer]"), function (b) {
+      b.insertAdjacentHTML("afterbegin", ICONE_INSTALLER);
+      brancheInstaller(b, $(b.getAttribute("data-installer")));
+    });
+    majInstaller();
+    if (!enApplication() && navigator.getInstalledRelatedApps) {
+      navigator.getInstalledRelatedApps().then(function (apps) { if (apps && apps.length) notePoste(true); }).catch(function () {});
+    }
+  }
+
+  // Pied de page commun : liens légaux et mention « Un projet STRUCTURRE », ajoutés
+  // après les indications propres à chaque page.
+  function pied() {
+    var c = document.querySelector(".site-footer .conteneur");
+    if (!c) return;
+    var bloc = document.createElement("div");
+    bloc.className = "pied-commun";
+    bloc.innerHTML =
+      '<nav class="legal" aria-label="Liens légaux">' +
+      '<a href="mentions-legales.html">Mentions légales</a>' +
+      '<a href="cgu.html">Conditions d\'utilisation</a>' +
+      '<a href="mentions-legales.html#donnees">Données personnelles</a>' +
+      '<button type="button" class="lien-cookies" data-gerer-cookies>Gérer les cookies</button>' +
+      '<a href="securite.html">Sécurité</a>' +
+      '<a href="aide.html">Aide</a>' +
+      '<a href="logiciels-compatibles.html">Logiciels compatibles</a>' +
+      '<a href="versions.html">Nouveautés</a></nav>' +
+      // Pages de l'espace client : pas de mention « Un projet STRUCTURRE » ; l'outil porte la
+      // signature de son fournisseur (outils-client.js), depuis 1.126.1.
+      // Elles n'ont pas de menu : le numéro de version, affiché en bas du menu sur le site, vient ici.
+      (document.body.classList.contains("espace-client") ? '<a class="version-pied" href="versions.html" title="Version ' + VERSION + ' : nouveautés">v' + VERSION + '</a>' :
+      '<span class="projet">Un projet <a href="https://structurre.fr" target="_blank" rel="noopener">' +
+      '<img src="icones/structurre.svg" alt="" width="20" height="20">STRUCTURRE</a></span>');
+    c.appendChild(bloc);
+    // Espace client : le numéro de version aussi dans l'en-tête, à droite (après le retour).
+    var nomSite = document.body.classList.contains("espace-client") && document.querySelector(".entete-client .marques strong");
+    if (nomSite && !document.querySelector(".version-entete")) {
+      var v = document.createElement("a");
+      v.className = "version-entete"; v.href = "versions.html"; v.title = "Version " + VERSION + " : nouveautés"; v.textContent = "v" + VERSION;
+      var droite = document.querySelector(".entete-client .actions-client");
+      if (droite) droite.appendChild(v); else nomSite.insertAdjacentElement("afterend", v);
+    }
+  }
+
+  // Bandeau de consentement à la mesure d'audience : consentement.css et consentement.js,
+  // chargés ici pour toutes les pages. Rien n'est envoyé à Google sans l'accord du visiteur.
+  function consentement() {
+    var css = document.createElement("link");
+    css.rel = "stylesheet";
+    css.href = "consentement.css";
+    // Le script attend la feuille de style : le bandeau est placé d'après sa taille réelle.
+    css.onload = css.onerror = function () {
+      var js = document.createElement("script");
+      js.src = "consentement.js";
+      document.body.appendChild(js);
+    };
+    document.head.appendChild(css);
+  }
+
+  // Sur téléphone, à l'arrivée sur le site : une page bleue en plein écran prévient que le site
+  // s'utilise surtout sur ordinateur ; le bouton blanc la referme et laisse sur la page demandée. Affichée une seule fois
+  // par appareil (localStorage : elle ne revient ni d'une page à l'autre ni aux visites suivantes).
+  // C'est le CSS (écran de 820 px de large au plus) qui l'affiche : rien sur ordinateur.
+  // Téléphone : sur un outil où l'on colle ou dépose des données, un bandeau discret en haut de
+  // l'outil signale qu'il est plus confortable sur ordinateur. On le ferme d'un geste, une fois
+  // pour toutes. Les autres pages s'utilisent sans avertissement.
+  function avisMobile() {
+    var CLE = "mini-outils-avis-mobile";
+    try { if (localStorage.getItem(CLE)) return; } catch (e) { /* stockage indisponible : on affiche */ }
+    var contenu = $("contenu"), h1 = document.querySelector("main > .conteneur > h1");
+    if (!outilPage() || !contenu || !h1 || !contenu.querySelector("textarea, input[type=file]")) return;
+    var avis = document.createElement("div");
+    avis.id = "avis-mobile";
+    avis.setAttribute("role", "note");
+    avis.innerHTML = '<p>Cet outil demande de coller ou de déposer des données : il est plus confortable sur ordinateur.</p>' +
+      '<button type="button" class="btn-icone-seule" aria-label="Fermer ce message">' + icone("fermer", 16) + '</button>';
+    avis.querySelector("button").addEventListener("click", function () {
+      try { localStorage.setItem(CLE, "1"); } catch (e) { /* rien */ }
+      avis.remove();
+    });
+    h1.parentNode.insertBefore(avis, h1);
+  }
+
+  // Accueil : au-dessus des cartes d'outils, les plus utilisés en raccourcis, puis un filtre par
+  // rubrique (Tous, Production, Clôture…) qui n'affiche que le groupe choisi.
+  var PLUS_UTILISES = ["fnp.html", "import-banque.html", "abo-mensuel.html", "indemnites-km.html", "extournes.html"];
+  function filtresAccueil() {
+    var section = $("outils"), titres = section ? section.querySelectorAll("h3.cartes-titre") : [];
+    if (!titres.length) return;
+    var premier = titres[0];
+    var tous = OUTILS.concat(ANALYSE, DASHBOARD, REFERENTIEL);
+    var raccourcis = document.createElement("div");
+    raccourcis.className = "plus-utilises";
+    // Sur ce poste : les outils les plus copiés d'abord (au moins deux copies), complétés par la liste fixe.
+    var usage = litJson(CLE_USAGE), perso = Object.keys(usage).filter(function (f) { return usage[f] >= 2; })
+      .sort(function (a, b) { return usage[b] - usage[a]; });
+    var liste = perso.concat(PLUS_UTILISES.filter(function (f) { return perso.indexOf(f) < 0; })).slice(0, 5);
+    raccourcis.innerHTML = '<span class="plus-utilises-titre">' + (perso.length ? "Vos plus utilisés" : "Les plus utilisés") + '</span>';
+    liste.forEach(function (f) {
+      var o = tous.filter(function (x) { return x.fichier === f; })[0];
+      if (!o) return;
+      var a = document.createElement("a");
+      a.href = o.fichier;
+      a.textContent = o.nom;
+      if (o.horsCabinet) a.className = "hors-cabinet";
+      raccourcis.appendChild(a);
+    });
+    var groupes = Array.prototype.map.call(titres, function (h) {
+      return { titre: h, cartes: h.nextElementSibling, nom: h.textContent.replace(/^Outils de /, "").replace(/ au dirigeant$/, "") };
+    });
+    var filtre = document.createElement("div");
+    filtre.className = "filtres-outils";
+    filtre.setAttribute("role", "group");
+    filtre.setAttribute("aria-label", "Afficher une rubrique");
+    var bouton = function (nom, n, groupe) {
+      var b = document.createElement("button");
+      b.type = "button";
+      b.innerHTML = "<span></span> <span class=\"compte\"></span>";
+      b.firstChild.textContent = nom.charAt(0).toUpperCase() + nom.slice(1);
+      b.lastChild.textContent = n === null ? "" : n;
+      b.setAttribute("aria-pressed", groupe ? "false" : "true");
+      b.addEventListener("click", function () {
+        filtre.querySelectorAll("button").forEach(function (x) { x.setAttribute("aria-pressed", x === b ? "true" : "false"); });
+        groupes.forEach(function (g) { var vu = !groupe || g === groupe; g.titre.hidden = !vu; g.cartes.hidden = !vu; });
+        annonceAccueil(groupe ? b.firstChild.textContent + " : " + n + (n > 1 ? " outils affichés" : " outil affiché") : "Tous les outils affichés");
+      });
+      filtre.appendChild(b);
+    };
+    // « Tous » sans nombre : le titre annonce les outils, Référentiel compris ici, les deux différeraient.
+    bouton("Tous", null, null);
+    groupes.forEach(function (g) { bouton(g.nom, g.cartes.querySelectorAll(estCabinet() ? "a.carte:not(.hors-cabinet)" : "a.carte").length, g); });
+    premier.parentNode.insertBefore(raccourcis, premier);
+    premier.parentNode.insertBefore(filtre, premier);
+  }
+
+  // Calcul local, dit au moment où l'on s'inquiète : sous chaque zone où l'on dépose un fichier
+  // ou colle des données (relevé, grand livre, balance), une ligne rappelle qu'ils restent sur le
+  // poste. Pas pour l'import d'un dossier « .mo », qui est déjà le sien.
+  function rappelLocal() {
+    var contenu = $("contenu");
+    if (!outilPage() || !contenu) return;
+    var ligne = function (texte) {
+      var p = document.createElement("p");
+      p.className = "fichier-local";
+      p.innerHTML = icone("securite", 16) + "<span>" + texte + "</span>";
+      return p;
+    };
+    contenu.querySelectorAll('input[type="file"]').forEach(function (f) {
+      if (/\.mo\b/.test(f.accept || "")) return;
+      var zone = f.closest(".lecteur-depot, .depot, .depot-referentiel, .depot-liasse") || f.parentNode;
+      if (zone.nextElementSibling && zone.nextElementSibling.classList.contains("fichier-local")) return;
+      zone.parentNode.insertBefore(ligne(f.multiple ? "Ces fichiers sont lus sur votre poste. Ils ne sont envoyés nulle part."
+        : "Ce fichier est lu sur votre poste. Il n'est envoyé nulle part."), zone.nextSibling);
+    });
+    contenu.querySelectorAll("textarea.saisie").forEach(function (t) {
+      if (t.hidden || t.readOnly) return;
+      var avant = t.previousElementSibling;
+      if (avant && avant.classList.contains("fichier-local")) return;
+      t.parentNode.insertBefore(ligne("Ce que vous collez reste sur votre poste. Rien n'en est envoyé."), t.nextSibling);
+    });
+  }
+
+  // Téléphone : barre fixée en bas de l'écran qui garde le résultat sous les yeux pendant la
+  // saisie (sur une colonne, le résultat est loin sous les champs). Elle reprend le titre et le
+  // montant du résultat principal (.resultat) et, s'il y en a un, le bouton de copie. Elle
+  // s'efface quand le résultat lui-même est à l'écran. Visible sous 820 px seulement (CSS).
+  function barreResultat() {
+    if (!outilPage()) return;
+    var res = document.querySelector("#contenu .resultat"), copier = $("copier");
+    if (!res && !copier) return;
+    var cadre = (res || copier).closest(".panel") || res || copier;
+    var barre = document.createElement("div");
+    barre.id = "barre-resultat";
+    barre.innerHTML = '<a class="br-voir" href="#"><span class="br-lib"></span><strong class="br-val"></strong></a>' +
+      (copier ? '<button type="button" class="btn br-copier">Copier</button>' : "");
+    document.body.appendChild(barre);
+    var lib = barre.querySelector(".br-lib"), val = barre.querySelector(".br-val"), btn = barre.querySelector(".br-copier");
+    barre.querySelector(".br-voir").addEventListener("click", function (e) {
+      e.preventDefault();
+      cadre.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    if (btn) {
+      // Le libellé du bouton de la page s'il est court (« Copier le tableau »), sinon « Copier ».
+      var nom = copier.textContent.trim();
+      if (nom && nom.length <= 18) btn.textContent = nom;
+      btn.addEventListener("click", function () { copier.click(); });
+    }
+    var visibleCadre = false;
+    var maj = function () {
+      // Libellé : celui posé juste au-dessus du montant s'il y en a un, sinon le titre du cadre.
+      var avant = res && res.previousElementSibling, titre = cadre.querySelector(".eyebrow");
+      lib.textContent = avant && avant.classList.contains("sous-titre") && avant.textContent.trim() ? avant.textContent.trim()
+        : titre ? titre.textContent.replace(/^\s*\d+\s*—\s*/, "") : "Résultat";
+      val.textContent = res ? res.textContent.trim() : "Écritures prêtes";
+      if (btn) btn.disabled = copier.disabled;
+      var vide = !val.textContent || (res && res.offsetParent === null);
+      barre.classList.toggle("visible", !vide && !visibleCadre);
+      document.body.classList.toggle("avec-barre-resultat", !vide && !visibleCadre);
+    };
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(function (l) { visibleCadre = l[0].isIntersecting; maj(); }, { threshold: 0.15 }).observe(cadre);
+    }
+    new MutationObserver(maj).observe(cadre, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["disabled", "hidden"] });
+    maj();
+  }
+
+  // Sélecteur à segments : une liste déroulante de classe « segments » est remplacée à
+  // l'écran par des boutons accolés, un par choix. La liste reste dans la page, masquée :
+  // les calculs lisent toujours sa valeur et « Réinitialiser » agit sur elle comme avant.
+  // Listes déroulantes : chaque <select> (sauf « segments », déjà en boutons) devient un menu à
+  // recherche, comme l'énergie (P.3) des taxes véhicules : un champ où l'on tape pour filtrer, la
+  // liste des choix en dessous. Le <select> reste dans la page, caché : il garde la valeur, que les
+  // outils lisent et posent comme avant (value, selectedIndex, évènements input et change).
+  // Exceptions : un <select> déjà caché par la page (aria-hidden="true"), multiple, ou marqué
+  // data-natif. Les listes ajoutées plus tard par un outil sont transformées à leur arrivée.
+  // Facultatif : data-placeholder sur le <select> (texte gris du champ vide) ; sur une <option>,
+  // data-recherche (mots trouvés par la recherche sans être affichés) et data-detail (seconde
+  // ligne, plus petite, sous le nom du choix).
+  var DESC_VALEUR = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
+  var DESC_INDEX = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "selectedIndex");
+  var nMenus = 0;
+  function simplifie(t) { return String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+  function menuRecherche(sel) {
+    if (sel.menuRecherche || sel.multiple || sel.classList.contains("segments") || sel.hasAttribute("data-natif") ||
+        sel.getAttribute("aria-hidden") === "true") return;
+    sel.menuRecherche = true;
+    var n = ++nMenus;
+    var cadre = document.createElement("div"), champ = document.createElement("input"), ul = document.createElement("ul");
+    cadre.className = "recherche-liste menu-liste";
+    champ.type = "text";
+    champ.autocomplete = "off";
+    champ.spellcheck = false;
+    champ.setAttribute("role", "combobox");
+    champ.setAttribute("aria-autocomplete", "list");
+    champ.setAttribute("aria-expanded", "false");
+    ul.className = "choix-liste";
+    ul.id = "menu-liste-" + n;
+    ul.setAttribute("role", "listbox");
+    ul.hidden = true;
+    champ.setAttribute("aria-controls", ul.id);
+    // Libellé : celui du <select> (aria-label ou <label for>), dont le clic place le curseur dans le champ.
+    if (sel.getAttribute("aria-label")) champ.setAttribute("aria-label", sel.getAttribute("aria-label"));
+    if (sel.getAttribute("data-placeholder")) champ.placeholder = sel.getAttribute("data-placeholder");
+    var libelle = sel.id && document.querySelector('label[for="' + sel.id + '"]');
+    if (libelle) {
+      if (!libelle.id) libelle.id = "menu-libelle-" + n;
+      champ.setAttribute("aria-labelledby", libelle.id);
+      libelle.addEventListener("click", function (e) { e.preventDefault(); champ.focus(); });
+    }
+    sel.parentNode.insertBefore(cadre, sel);
+    cadre.appendChild(champ);
+    cadre.appendChild(ul);
+    cadre.appendChild(sel);
+    sel.classList.add("menu-remplace");
+    sel.tabIndex = -1;
+
+    var proposees = [], active = -1;
+    var texte = function () { var o = sel.options[DESC_INDEX.get.call(sel)]; return o ? o.textContent.trim() : ""; };
+    var tous = function () {
+      return Array.prototype.filter.call(sel.options, function (o) { return !o.disabled && !o.hidden; })
+        .map(function (o) { return { valeur: o.value, nom: o.textContent.trim(), groupe: o.parentNode.tagName === "OPTGROUP" ? o.parentNode.label : "",
+                                     recherche: o.getAttribute("data-recherche") || "", detail: o.getAttribute("data-detail") || "" }; });
+    };
+    var maj = function () {
+      if (document.activeElement !== champ) champ.value = texte();
+      // Classe d'état posée par l'outil sur la liste (champ manquant…), reprise par le champ.
+      champ.className = Array.prototype.filter.call(sel.classList, function (c) { return c !== "menu-remplace"; }).join(" ");
+      champ.disabled = sel.disabled;
+      cadre.hidden = sel.hidden;
+    };
+    var montre = function () {
+      ul.textContent = "";
+      var groupe = "";
+      proposees.forEach(function (c, k) {
+        if (c.groupe && c.groupe !== groupe) {
+          groupe = c.groupe;
+          var g = document.createElement("li");
+          g.className = "groupe";
+          g.textContent = groupe;
+          ul.appendChild(g);
+        }
+        var li = document.createElement("li");
+        li.setAttribute("role", "option");
+        li.id = ul.id + "-" + k;
+        li.setAttribute("aria-selected", String(k === active));
+        li.textContent = c.nom;
+        if (c.detail) { var d = document.createElement("small"); d.className = "detail"; d.textContent = c.detail; li.appendChild(d); }
+        li.addEventListener("mousedown", function (e) { e.preventDefault(); choisit(c); });
+        ul.appendChild(li);
+      });
+      if (!proposees.length && !ul.hidden) {
+        var vide = document.createElement("li");
+        vide.className = "aucun";
+        vide.textContent = "Aucun choix ne correspond.";
+        ul.appendChild(vide);
+      }
+      champ.setAttribute("aria-expanded", String(!ul.hidden));
+      var a = ul.querySelector('[aria-selected="true"]');
+      // Lecteur d'écran : l'option mise en avant par les flèches est annoncée comme active.
+      if (a && !ul.hidden) champ.setAttribute("aria-activedescendant", a.id); else champ.removeAttribute("aria-activedescendant");
+      if (a) a.scrollIntoView({ block: "nearest" });
+    };
+    var ouvre = function () {
+      proposees = tous();
+      active = Math.max(0, proposees.map(function (c) { return c.valeur; }).indexOf(DESC_VALEUR.get.call(sel)));
+      ul.hidden = false;
+      montre();
+    };
+    var filtre = function () {
+      // Tous les mots tapés doivent se retrouver, dans n'importe quel ordre.
+      var mots = simplifie(champ.value.trim()).split(/\s+/).filter(Boolean);
+      proposees = tous().filter(function (c) { var t = simplifie(c.nom + " " + c.valeur + " " + c.groupe + " " + c.recherche); return mots.every(function (m) { return t.indexOf(m) !== -1; }); });
+      active = proposees.length ? 0 : -1;
+      ul.hidden = false;
+      montre();
+    };
+    var ferme = function () { ul.hidden = true; proposees = []; montre(); };
+    var choisit = function (c) {
+      var change = DESC_VALEUR.get.call(sel) !== c.valeur;
+      DESC_VALEUR.set.call(sel, c.valeur);
+      champ.value = texte();
+      ferme();
+      if (change) {
+        sel.dispatchEvent(new Event("input", { bubbles: true }));
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
+      }
+    };
+    champ.addEventListener("focus", function () { champ.select(); ouvre(); });
+    champ.addEventListener("click", function () { if (ul.hidden) ouvre(); });
+    champ.addEventListener("input", filtre);
+    champ.addEventListener("keydown", function (e) {
+      if (ul.hidden) { if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); ouvre(); } return; }
+      if ((e.key === "ArrowDown" || e.key === "ArrowUp") && proposees.length) {
+        e.preventDefault();
+        active = (active + (e.key === "ArrowDown" ? 1 : -1) + proposees.length) % proposees.length;
+        montre();
+      } else if (e.key === "Enter") { e.preventDefault(); if (active >= 0 && proposees[active]) choisit(proposees[active]); }
+      else if (e.key === "Escape") { e.stopPropagation(); champ.value = texte(); ferme(); }
+    });
+    champ.addEventListener("blur", function () { champ.value = texte(); ferme(); });
+    // Valeur posée par l'outil (calcul, dossier rouvert, « Réinitialiser ») : le champ suit.
+    Object.defineProperty(sel, "value", { configurable: true, get: function () { return DESC_VALEUR.get.call(this); },
+      set: function (v) { DESC_VALEUR.set.call(this, v); maj(); } });
+    Object.defineProperty(sel, "selectedIndex", { configurable: true, get: function () { return DESC_INDEX.get.call(this); },
+      set: function (v) { DESC_INDEX.set.call(this, v); maj(); } });
+    sel.addEventListener("change", maj);
+    new MutationObserver(maj).observe(sel, { childList: true, subtree: true, attributes: true, attributeFilter: ["class", "disabled", "hidden", "selected"] });
+    maj();
+  }
+  function menusRecherche() {
+    Array.prototype.forEach.call(document.querySelectorAll("select"), menuRecherche);
+    new MutationObserver(function (l) {
+      l.forEach(function (m) {
+        Array.prototype.forEach.call(m.addedNodes, function (nd) {
+          if (nd.nodeType !== 1) return;
+          if (nd.tagName === "SELECT") menuRecherche(nd);
+          else Array.prototype.forEach.call(nd.querySelectorAll("select"), menuRecherche);
+        });
+      });
+    }).observe(document.body, { childList: true, subtree: true });
+  }
+
+  function segments() {
+    Array.prototype.forEach.call(document.querySelectorAll("select.segments"), function (liste) {
+      var groupe = document.createElement("div");
+      groupe.className = "segments";
+      groupe.setAttribute("role", "group");
+      var libelle = liste.id && document.querySelector('label[for="' + liste.id + '"]');
+      if (libelle) groupe.setAttribute("aria-label", libelle.textContent.trim());
+      var boutons = Array.prototype.map.call(liste.options, function (option) {
+        var b = document.createElement("button");
+        b.type = "button";
+        // Icône facultative : « data-icone » sur le choix donne le nom d'une icône du dictionnaire
+        // (TRACES) ; elle se place devant le libellé et prend la couleur du texte.
+        var nomIcone = option.getAttribute("data-icone");
+        if (nomIcone && TRACES[nomIcone]) {
+          b.className = "avec-icone";
+          b.innerHTML = icone(nomIcone, 18);
+          var texte = document.createElement("span");
+          texte.textContent = option.textContent;
+          b.appendChild(texte);
+        } else {
+          b.textContent = option.textContent;
+        }
+        b.addEventListener("click", function () {
+          if (liste.value === option.value) return;
+          liste.value = option.value;
+          liste.dispatchEvent(new Event("input", { bubbles: true }));
+          liste.dispatchEvent(new Event("change", { bubbles: true }));
+        });
+        groupe.appendChild(b);
+        return b;
+      });
+      var accorde = function () {
+        boutons.forEach(function (b, i) { b.setAttribute("aria-pressed", String(i === liste.selectedIndex)); });
+      };
+      liste.addEventListener("input", accorde);
+      liste.addEventListener("change", accorde);
+      accorde();
+      liste.hidden = true;
+      liste.parentNode.insertBefore(groupe, liste.nextSibling);
+    });
+  }
+
+  // Zones de collage (balance, grand livre, relevé) : à l'entrée dans la zone, tout son
+  // contenu est sélectionné, pour qu'un nouveau collage remplace l'ancien. Un second clic
+  // place le curseur comme d'habitude. data-sans-selection : zone que l'on consulte et fait
+  // défiler (compte collé du Lettrage des encaissements), laissée au comportement du navigateur.
+  function selectionCollage() {
+    Array.prototype.forEach.call(document.querySelectorAll("textarea.saisie:not([data-sans-selection])"), function (zone) {
+      var entree = false;
+      zone.addEventListener("focus", function () {
+        if (!zone.value) return;
+        zone.select();
+        entree = true;
+      });
+      // Le relâchement du clic qui a donné le focus annulerait la sélection.
+      zone.addEventListener("mouseup", function (e) {
+        if (entree) e.preventDefault();
+        entree = false;
+      });
+      zone.addEventListener("blur", function () { entree = false; });
+    });
+  }
+
+  // ---------- Champs envoyés par le Mini-scanner ----------
+  // mini-scanner.html lit une carte grise et range dans
+  // l'onglet (sessionStorage) les champs à remplir d'un outil :
+  // { page, source, champs: [{ id, valeur, libelle }], origine } ; une date est un objet {a, m, j}.
+  // origine : nom de la page d'envoi, « Mini-scanner » si absent (le Lecteur de FEC s'en sert aussi).
+  // La page visée les reprend une fois son propre script branché, les surligne jusqu'à ce
+  // que l'utilisateur les modifie, puis les efface de la mémoire.
+  var CLE_SCANNER = "mini-outils-scanner";
+  function envoieScanner(page, source, champs, origine) {
+    try { sessionStorage.setItem(CLE_SCANNER, JSON.stringify({ page: page, source: source, champs: champs, origine: origine || "" })); return true; }
+    catch (e) { return false; }
+  }
+  function remplitChamp(c) {
+    var champ = $(c.id);
+    if (!champ) return false;
+    var v = c.valeur;
+    if (champ.type === "checkbox") champ.checked = !!v;
+    else if (v && typeof v === "object" && v.a) champ.value = champ.type === "date" || /^\d{4}-\d{2}-\d{2}$/.test(champ.value) ?
+      v.a + "-" + deux(v.m) + "-" + deux(v.j) : dateFr(v);
+    else champ.value = String(v);
+    champ.dispatchEvent(new Event("input", { bubbles: true }));
+    champ.dispatchEvent(new Event("change", { bubbles: true }));
+    (champ.closest(".champ") || champ).classList.add("prerempli");
+    return true;
+  }
+  function recoitScanner() {
+    var d = null;
+    try { d = JSON.parse(sessionStorage.getItem(CLE_SCANNER)); } catch (e) { return; }
+    var page = location.pathname.split("/").pop() || "index.html";
+    if (!d || d.page !== page || !d.champs) return;
+    try { sessionStorage.removeItem(CLE_SCANNER); } catch (e) {}
+    var faits = d.champs.filter(remplitChamp).length;
+    var panneau = document.querySelector("main .panel");
+    if (!faits || !panneau) return;
+    var avis = document.createElement("p");
+    avis.className = "scanner-recu";
+    avis.textContent = faits + " champ" + (faits > 1 ? "s repris" : " repris") + " du " + (d.origine || "Mini-scanner") + (d.source ? " (« " + d.source + " »)" : "") +
+                       " : " + (faits > 1 ? "ils sont surlignés" : "il est surligné") + " ci-dessous." + (d.origine ? "" : " Vérifiez-les avant de copier les écritures.");
+    var titre = panneau.querySelector(".barre") || panneau.querySelector(".eyebrow");
+    panneau.insertBefore(avis, titre ? titre.nextSibling : panneau.firstChild);
+  }
+  // Le surlignage disparaît dès que l'utilisateur touche au champ, ou à la réinitialisation.
+  document.addEventListener("input", function (e) {
+    var cadre = e.isTrusted && e.target.closest && e.target.closest(".prerempli");
+    if (cadre) cadre.classList.remove("prerempli");
+  }, true);
+  document.addEventListener("click", function (e) {
+    var cadre = e.isTrusted && e.target.closest && e.target.closest(".prerempli");
+    if (cadre && (e.target.closest(".segments") || e.target.type === "checkbox")) cadre.classList.remove("prerempli");
+  }, true);
+  document.addEventListener("mini-outils-reinitialise", function () {
+    Array.prototype.forEach.call(document.querySelectorAll(".prerempli, .scanner-recu"), function (c) {
+      if (c.classList.contains("scanner-recu")) c.remove(); else c.classList.remove("prerempli");
+    });
+  });
+
+  // Champ en erreur (classe « erreur » posée par chaque outil) : un court message rouge sous
+  // le champ dit ce qui est attendu, relié au champ (aria-describedby). Pendant la frappe, rien
+  // ne s'affiche : le message vient à la sortie du champ, et s'efface dès que la valeur est bonne.
+  function messagesErreur() {
+    var texte = function (c) {
+      if (c.value.trim() === "") return "Champ à renseigner.";
+      if (c.type === "date" || c.placeholder === "jj/mm/aaaa") return "Date non reconnue : écrivez-la au format jj/mm/aaaa.";
+      if (c.type === "number" && c.min !== "" && c.max !== "") return "Valeur attendue entre " + c.min + " et " + c.max + ".";
+      if (c.inputMode === "decimal") return "Nombre non reconnu : écrivez-le comme 1234,56.";
+      return "Valeur à corriger.";
+    };
+    var n = 0;
+    var maj = function (c, sortie) {
+      var champ = c.closest ? c.closest(".champ") : null;
+      if (!champ || c.type === "checkbox") return;
+      var msg = champ.querySelector(".msg-erreur"), enErreur = c.classList.contains("erreur");
+      if (!enErreur) {
+        if (msg) msg.remove();
+        c.removeAttribute("aria-invalid");
+        c.removeAttribute("aria-describedby");
+        champ.classList.remove("champ-en-erreur");
+        return;
+      }
+      if (document.activeElement === c && !sortie && !msg) return;   // en cours de frappe : pas encore
+      champ.classList.add("champ-en-erreur");
+      if (!msg) {
+        msg = document.createElement("span");
+        msg.className = "msg-erreur";
+        msg.id = "msg-erreur-" + (++n);
+        champ.appendChild(msg);
+      }
+      c.setAttribute("aria-describedby", msg.id);
+      var t = texte(c);
+      if (msg.textContent !== t) msg.textContent = t;
+      c.setAttribute("aria-invalid", "true");
+    };
+    var tous = function () { Array.prototype.forEach.call(document.querySelectorAll(".champ input"), maj); };
+    if (!window.MutationObserver) return;
+    new MutationObserver(function (liste) {
+      liste.forEach(function (m) { if (m.target.tagName === "INPUT") maj(m.target); });
+    }).observe(document.documentElement, { attributes: true, attributeFilter: ["class"], subtree: true });
+    document.addEventListener("input", function (e) { if (e.target.tagName === "INPUT") maj(e.target); });
+    document.addEventListener("focusout", function (e) { if (e.target.tagName === "INPUT") maj(e.target, true); });
+    document.addEventListener("DOMContentLoaded", tous);
+    tous();
+  }
+
+  // Dossiers enregistrés sur le poste (dossiers.js) : sur les outils, les boutons « Ouvrir » et
+  // « Enregistrer ». Le fichier est demandé ici, pour ne pas l'ajouter à chaque page d'outil.
+  // outilPage : l'outil de la page affichée ({ fichier, nom }), ou null hors des outils.
+  function outilPage() {
+    var page = location.pathname.split("/").pop() || "index.html";
+    if (page === "mini-scanner.html") return null;   // un document déposé, aucun champ à garder
+    return OUTILS.concat(ANALYSE, DASHBOARD, HORS_MENU).filter(function (o) { return o.fichier === page; })[0] || null;
+  }
+  // Une page qui garde un choix hors de ses champs le déclare ici : { lit: function () → état,
+  // ecrit: function (état) }. L'état est enregistré avec les champs et remis à l'ouverture.
+  var etatDeLaPage = null;
+  function etatDossier(o) { etatDeLaPage = o; }
+  // Dernière activité d'un compte connecté (colonne de admin.html) : signalée à la base au plus
+  // une fois par jour et par poste, une fois la page chargée. compte.js est demandé s'il n'est
+  // pas déjà dans la page.
+  var CLE_ACTIVITE = "mini-outils-activite";
+  function noteActivite() {
+    var s = compteConnecte();
+    if (!s) return;
+    var jour = new Date().toISOString().slice(0, 10), marque = s.id + "|" + jour;
+    try { if (localStorage.getItem(CLE_ACTIVITE) === marque) return; localStorage.setItem(CLE_ACTIVITE, marque); } catch (e) { return; }
+    var signale = function () { if (window.MiniCompte && window.MiniCompte.noteActivite) window.MiniCompte.noteActivite().catch(function () {}); };
+    if (window.MiniCompte) { signale(); return; }
+    var script = document.createElement("script");
+    script.src = "compte.js";
+    script.onload = signale;
+    document.head.appendChild(script);
+  }
+  window.addEventListener("load", function () { setTimeout(noteActivite, 0); });
+
+  function chargeDossiers() {
+    if (!outilPage()) return;   // dossiers.html demande ce fichier elle-même
+    var s = document.createElement("script");
+    s.src = "dossiers.js";
+    document.head.appendChild(s);
+  }
+
+  segments();
+  selectionCollage();
+  calendrier();
+  menu();
+  avisMobile();
+  nouveautes();
+  rappelLocal();
+  barreResultat();
+  pied();
+  consentement();
+  installation();
+  favicon();
+  iconesDuTexte();
+  titresDesCadres();
+  apparence();
+  lienEvitement();
+  raccourcisClavier();
+  rechercheAccueil();
+  filtresAccueil();
+  enteteCourt();
+  ligneConfiance();
+  etapeSuivante();
+  reinitialisation();
+  menusRecherche();
+  // Fenêtre « Calcul en local », ouverte par le repère « Local » d'un outil. Même style que les
+  // fenêtres de confirmation (et que « pensez aux indésirables » de la connexion) : elle explique
+  // que le calcul se fait sur le poste et invite à le vérifier en coupant internet. Elle reste
+  // ouverte jusqu'au bouton, à Échap ou à un clic sur le fond. avecLien : renvoi vers la page
+  // Sécurité (false dans le portail client, qui reste à part du site public).
+  var fenetreLocalEl = null;
+  function fenetreLocal(avecLien) {
+    if (!fenetreLocalEl) {
+      fenetreLocalEl = document.createElement("dialog");
+      fenetreLocalEl.className = "confirmation fenetre-local";
+      fenetreLocalEl.setAttribute("aria-labelledby", "local-titre");
+      fenetreLocalEl.setAttribute("aria-describedby", "local-texte");
+      fenetreLocalEl.innerHTML =
+        '<span class="confirmation-icone" aria-hidden="true">' + icone("securite", 24) + '</span>' +
+        '<p class="confirmation-titre" id="local-titre">Calcul en local, sur votre poste</p>' +
+        '<div class="confirmation-texte" id="local-texte">' +
+          '<p>Le calcul se fait dans votre navigateur. Vos saisies et vos fichiers ne sont envoyés à aucun serveur. ' +
+          'Les règles sont fixes, sans intelligence artificielle : la même saisie donne toujours le même résultat.</p>' +
+          '<p class="local-test"><strong>Faites le test :</strong> coupez internet (wifi ou câble), puis continuez à saisir. ' +
+          'Le calcul continue, car il ne dépend d\'aucun serveur.</p>' +
+        '</div>' +
+        '<div class="confirmation-actions"><button class="btn" type="button">J\'ai compris</button>' +
+          '<a class="btn ghost" href="securite.html#verifier">En savoir plus</a></div>';
+      document.body.appendChild(fenetreLocalEl);
+      fenetreLocalEl.addEventListener("click", function (e) {
+        if (e.target === fenetreLocalEl || e.target.closest("button")) fenetreLocalEl.close();
+      });
+    }
+    fenetreLocalEl.querySelector("a.btn").hidden = avecLien === false;
+    if (!fenetreLocalEl.open) fenetreLocalEl.showModal();
+    fenetreLocalEl.querySelector("button").focus();
+  }
+  // Repère « Local » : clic, Entrée ou Espace ouvrent la fenêtre (avecLien : voir fenetreLocal).
+  function brancheLocal(el, avecLien) {
+    el.setAttribute("role", "button");
+    el.setAttribute("aria-haspopup", "dialog");
+    el.addEventListener("click", function (e) {
+      if (e.ctrlKey || e.metaKey || e.shiftKey || e.button === 1) return;   // ouverture du lien dans un nouvel onglet
+      e.preventDefault(); fenetreLocal(avecLien);
+    });
+    el.addEventListener("keydown", function (e) {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); fenetreLocal(avecLien); }
+    });
+  }
+
+  croixRecherche();
+  etiquettesType();
+  messagesErreur();
+  // ---------- Annuaire des entreprises (depuis 1.140.0, mis en commun en 1.140.1) ----------
+  // Bouton « Remplir depuis le SIREN » sous un champ SIREN : au clic, et seulement au clic, le SIREN est
+  // envoyé à l'API Recherche d'entreprises de l'État (données publiques Insee et INPI) ; rien d'autre ne part.
+  // options : { siren: champ SIREN, apres: élément après lequel placer le bloc (le champ par défaut),
+  //   remplit: function (entreprise) { remplit les champs de l'outil ; renvoie la liste de ce qui reste à vérifier } }
+  // entreprise : { siren, nom, nomComplet, natureJuridique, naf, creation, adresse, voie, codePostal, commune,
+  //   employeur, cessee, dirigeants: [{ prenom, nom, qualite }] (personnes physiques), brut }.
+  function sirenLuhn(s) {
+    if (!/^\d{9}$/.test(s)) return false;
+    var t = 0;
+    for (var i = 0; i < 9; i++) { var c = +s[8 - i]; if (i % 2) { c *= 2; if (c > 9) c -= 9; } t += c; }
+    return t % 10 === 0;
+  }
+  function entrepriseDe(e) {
+    var si = e.siege || {}, cp = si.code_postal || "", commune = si.libelle_commune || "";
+    var adresse = si.adresse || "", fin = (cp + " " + commune).trim();
+    var voie = fin && adresse.slice(-fin.length) === fin ? adresse.slice(0, -fin.length).trim() : adresse;
+    var employeur = e.caractere_employeur === "O" || si.caractere_employeur === "O" || (!!e.tranche_effectif_salarie && !/^(NN|00)$/.test(e.tranche_effectif_salarie));
+    return {
+      siren: e.siren, nom: e.nom_raison_sociale || e.nom_complet || "", nomComplet: e.nom_complet || e.nom_raison_sociale || "",
+      natureJuridique: String(e.nature_juridique || ""), naf: e.activite_principale || "",
+      creation: e.date_creation ? e.date_creation.split("-").reverse().join("/") : "",
+      adresse: adresse, voie: voie, codePostal: cp, commune: commune, employeur: employeur, cessee: e.etat_administratif === "C",
+      dirigeants: (e.dirigeants || []).filter(function (x) { return x.type_dirigeant === "personne physique"; }).map(function (x) {
+        return { prenom: (x.prenoms || "").split(" ")[0], nom: x.nom || "", qualite: x.qualite || "" };
+      }),
+      brut: e
+    };
+  }
+  function annuaire(options) {
+    var champ = options.siren, apres = options.apres || champ.closest(".champ") || champ;
+    var bloc = document.createElement("div");
+    bloc.className = "annuaire-siren";
+    bloc.innerHTML = '<p class="annuaire-mention">La loupe remplit le dossier depuis l’annuaire : seul le SIREN est envoyé à l’annuaire public des entreprises (État, données Insee et INPI) ; le reste de vos saisies reste sur votre poste.</p>' +
+      '<p class="annuaire-fiche" role="status" hidden></p>';
+    apres.insertAdjacentElement("afterend", bloc);
+    // Loupe à droite, dans le champ SIREN ; Entrée dans le champ fait de même.
+    var cadre = document.createElement("span");
+    cadre.className = "siren-cadre";
+    champ.parentNode.insertBefore(cadre, champ);
+    cadre.appendChild(champ);
+    var bouton = document.createElement("button");
+    bouton.type = "button"; bouton.className = "siren-loupe"; bouton.setAttribute("aria-label", "Remplir depuis le SIREN (annuaire des entreprises)");
+    bouton.innerHTML = '<svg viewBox="0 0 256 256" aria-hidden="true"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"/></svg>';
+    cadre.appendChild(bouton);
+    champ.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); bouton.click(); } });
+    var fiche = bloc.querySelector(".annuaire-fiche"), enCours = false;
+    var chiffres = function () { return champ.value.replace(/\s/g, ""); };
+    var etat = function () {
+      bouton.disabled = enCours || !sirenLuhn(chiffres());
+      bouton.title = enCours ? "Recherche…" : sirenLuhn(chiffres()) ? "Remplir depuis le SIREN (annuaire des entreprises)" : "Saisissez un SIREN valide (9 chiffres) pour remplir depuis l’annuaire";
+      bouton.classList.toggle("en-cours", enCours);
+    };
+    var montre = function (html, erreur) { fiche.innerHTML = html; fiche.classList.toggle("erreur", !!erreur); fiche.hidden = false; };
+    var esc = function (t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
+    champ.addEventListener("input", etat);
+    champ.addEventListener("change", etat);
+    document.addEventListener("mini-outils-reinitialise", function () { fiche.hidden = true; setTimeout(etat, 0); });
+    bouton.addEventListener("click", function () {
+      var s = chiffres();
+      if (!sirenLuhn(s) || enCours) return;
+      enCours = true; etat();
+      fetch("https://recherche-entreprises.api.gouv.fr/search?q=" + s + "&page=1&per_page=1", { headers: { Accept: "application/json" } })
+        .then(function (r) {
+          if (r.status === 429) throw new Error("L’annuaire limite le nombre de demandes : réessayez dans quelques secondes.");
+          if (!r.ok) throw new Error("L’annuaire ne répond pas pour l’instant (erreur " + r.status + ").");
+          return r.json();
+        })
+        .then(function (d) {
+          var e = (d.results || []).filter(function (x) { return x.siren === s; })[0];
+          if (!e) throw new Error("SIREN introuvable dans l’annuaire des entreprises (entreprise non diffusible ou numéro erroné).");
+          var ent = entrepriseDe(e), verifier = (options.remplit && options.remplit(ent)) || [];
+          var l = ["<strong>" + esc(ent.nomComplet) + "</strong>" + (ent.cessee ? " — <strong>entreprise cessée</strong>" : "")];
+          if (ent.adresse) l.push(esc(ent.adresse));
+          var infos = [];
+          if (ent.naf) infos.push("NAF " + esc(ent.naf));
+          if (ent.creation) infos.push("créée le " + esc(ent.creation));
+          infos.push(ent.employeur ? "employeur" : "sans salarié déclaré");
+          l.push(infos.join(" · "));
+          if (ent.dirigeants.length) l.push("Dirigeant" + (ent.dirigeants.length > 1 ? "s" : "") + " : " + ent.dirigeants.slice(0, 3).map(function (x) {
+            return esc((x.prenom + " " + x.nom).trim()) + (x.qualite ? " (" + esc(x.qualite) + ")" : "");
+          }).join(", ") + (ent.dirigeants.length > 3 ? "…" : ""));
+          montre(l.join("<br>") + (verifier.length ? '<span class="annuaire-verifier">À vérifier : ' + esc(verifier.join(" ; ")) + ".</span>" : ""));
+          champ.dispatchEvent(new Event("change", { bubbles: true }));   // l'outil recalcule
+        })
+        .catch(function (err) {
+          var m = err && err.message && !/fetch|network|Load failed/i.test(err.message) ? err.message
+            : "Annuaire injoignable : vérifiez la connexion internet. La saisie manuelle reste possible.";
+          montre(esc(m), true);
+        })
+        .then(function () { enCours = false; etat(); });
+    });
+    etat();
+    return bloc;
+  }
+
+  lienPage();
+  // Après la réinitialisation (qui relève les données de départ au même moment).
+  document.addEventListener("DOMContentLoaded", recoitScanner);
+  chargeDossiers();
+
+  return { VERSION: VERSION, $: $, centimes: centimes, refusMontants: refusMontants, refusDate: refusDate, refusColonnes: refusColonnes, deux: deux, code6: code6, affiche: affiche, lireDate: lireDate,
+           decale: decale, dateFr: dateFr, copierTexte: copierTexte, pressePapiers: pressePapiers, fete: fete, tempsGagne: tempsGagne, verifieVersion: verifieVersion, rendre: rendre, texteACopier: texteACopier, brancher: brancher,
+           annuaire: annuaire, sirenValide: sirenLuhn,
+           envoieScanner: envoieScanner, fenetreLocal: fenetreLocal, brancheLocal: brancheLocal, aLaLigne: aLaLigne, afficheNote: afficheNote, calculs: calculs,
+           TRACE_COMPTE: TRACE_COMPTE, icone: icone, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, etatPage: function () { return etatDeLaPage; },
+           // Outils PRO : { cle (nom de la page sans « .html », utilisé dans la table « acces »), nom, fichier }.
+           outilsPro: OUTILS.concat(ANALYSE, DASHBOARD, REFERENTIEL).filter(function (o) { return o.pro; }).map(function (o) {
+             return { cle: o.fichier.replace(/\.html$/, ""), nom: o.nom, fichier: o.fichier };
+           }) };
+})();

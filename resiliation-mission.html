@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Résiliation de la mission d'expertise comptable : courrier type du client à son expert-comptable, mission par mission avec la date de fin (dernière déclaration de TVA, dernier mois de paie), en PDF au nom du client.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Résiliation de mission — Le Fil d’Ariane</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Le Fil d’Ariane">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Résiliation de mission — Le Fil d’Ariane">
+<meta property="og:description" content="Courrier type de résiliation de la mission d'expertise comptable, mission par mission avec sa date de fin, en PDF au nom du client.">
+<meta property="og:url" content="https://fildariane.fr/resiliation-mission.html">
+<link rel="canonical" href="https://fildariane.fr/resiliation-mission.html">
+<meta name="twitter:card" content="summary">
+<link rel="stylesheet" href="commun.css">
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  /* Objet : même largeur et même cadre que le courrier en dessous. */
+  .rm-objet { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; box-sizing: border-box; max-width: 800px; margin: 12px auto; padding: 10px 14px;
+    border: 1px solid var(--line); border-radius: var(--rayon-m); background: var(--chip); }
+  .rm-objet-lib { font: 12px var(--mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .rm-objet-texte { flex: 1 1 240px; font-weight: 600; }
+  /* Aperçu aux proportions du PDF A4 : marges de 62 pt sur 595, soit 10,4 % de chaque côté, et environ
+     45 caractères de corps par ligne de texte ; au-dessous de 760 px, marges réduites. */
+  .rm-courrier { white-space: pre-wrap; box-sizing: border-box; max-width: 800px; margin: 0 auto; padding: 56px 83px 64px;
+    border: 1px solid var(--line); border-radius: var(--rayon-m); background: var(--surface-elevee);
+    font: 14px/1.6 var(--sans); color: var(--ink); }
+  @media (max-width: 760px) { .rm-courrier { padding: 24px 22px; } }
+  /* Destinataire, date et signature dans la même colonne, alignés à gauche (comme le PDF, à 320 pt :
+     (320 − 62) / (595 − 124) = 55 % de la largeur du texte). */
+  .rm-courrier .rm-dest { display: block; margin-left: 55%; }
+  .rm-envoi { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+  /* Boutons d'envoi de même taille : le bouton principal et les boutons secondaires. */
+  .rm-envoi .btn { height: 40px; padding: 0 18px; font-size: 14px; }
+  .rm-aide { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+  .champ.rm-large { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .rm-large textarea { width: 100%; min-height: 64px; padding: 8px 12px; font: 13px/1.5 var(--sans); color: var(--ink);
+    background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: 8px; resize: vertical; }
+  .rm-mission { padding: 10px 0; border-top: 1px solid var(--line); }
+  .rm-mission:first-of-type { border-top: 0; }
+  .rm-mission .champ { margin: 0; }
+  .rm-fin { padding-left: 14px; margin-top: 6px; border-left: 2px solid var(--line); }
+  /* Mission à une seule date : la date de fin à droite de l'interrupteur. */
+  .rm-ligne { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 18px; align-items: center; }
+  .rm-ligne .rm-fin { margin-top: 0; }
+  .rm-ligne .champ { border-bottom: 0; }
+  .rm-ligne .rm-fin[hidden] { display: none; }
+  .rm-ligne .rm-fin .champ { grid-template-columns: minmax(0, 1fr) 140px; gap: 10px; }
+  @media (max-width: 560px) { .rm-ligne { grid-template-columns: 1fr; gap: 6px; } }
+  .rm-periode { display: flex; gap: 8px; }
+  .rm-periode select { flex: 1 1 0; min-width: 0; }
+</style>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur">
+    <p class="eyebrow">Nouveau client — fin de mission chez le confrère</p>
+    <h1>Résiliation <em>de mission.</em></h1>
+    <p class="lead">Cet outil rédige le courrier par lequel le client résilie la mission confiée à son expert-comptable. Il choisit les missions qui prennent fin et, pour chacune, la date de fin : dernier exercice, dernière déclaration de TVA, dernier mois de paie.</p>
+    <p class="lead">Le courrier se télécharge en PDF au nom du client, prêt à signer et à envoyer en recommandé avec accusé de réception.</p>
+
+    <div class="grille">
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">01 — Le client</p>
+          <div class="champ">
+            <label for="societe">Nom de la société<span class="aide">En tête du courrier</span></label>
+            <input id="societe" type="text" value="SAS MIRABELLE" autocomplete="off">
+          </div>
+          <div class="champ rm-large">
+            <label for="adresse">Adresse de la société</label>
+            <textarea id="adresse" rows="2">12 rue des Lilas
+67000 Strasbourg</textarea>
+          </div>
+          <div class="champ">
+            <label for="siren">SIREN<span class="aide">Facultatif</span></label>
+            <input id="siren" type="text" inputmode="numeric" autocomplete="off" placeholder="123 456 789">
+          </div>
+          <div class="champ">
+            <label for="gerant">Nom du gérant<span class="aide">Signataire du courrier</span></label>
+            <input id="gerant" type="text" value="Claire MARTIN" autocomplete="off">
+          </div>
+          <div class="champ">
+            <label for="qualite">Qualité</label>
+            <select id="qualite">
+              <option value="Gérant">Gérant</option>
+              <option value="Gérante">Gérante</option>
+              <option value="Président">Président</option>
+              <option value="Présidente" selected>Présidente</option>
+              <option value="Dirigeant">Dirigeant</option>
+              <option value="Dirigeante">Dirigeante</option>
+            </select>
+          </div>
+          <div class="champ">
+            <label for="lieu">Fait à</label>
+            <input id="lieu" type="text" value="Strasbourg" autocomplete="off">
+          </div>
+          <div class="champ">
+            <label for="date">Date du courrier</label>
+            <input id="date" type="date">
+          </div>
+          <ul class="alertes" id="alertes"></ul>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">02 — L'expert-comptable</p>
+          <div class="champ">
+            <label for="cabinet">Cabinet<span class="aide">Destinataire du courrier</span></label>
+            <input id="cabinet" type="text" value="CABINET DUPONT EXPERTISE" autocomplete="off">
+          </div>
+          <div class="champ rm-large">
+            <label for="adresseCabinet">Adresse du cabinet</label>
+            <textarea id="adresseCabinet" rows="2">4 place Kléber
+67000 Strasbourg</textarea>
+          </div>
+          <div class="champ">
+            <label for="dateLettre">Date de la lettre de mission<span class="aide">Facultatif</span></label>
+            <input id="dateLettre" type="date">
+          </div>
+          <div class="champ">
+            <label for="recommande">Recommandé avec accusé de réception<span class="aide">Mention en tête du courrier</span></label>
+            <input id="recommande" type="checkbox" class="bascule" role="switch" checked>
+          </div>
+          <div class="champ">
+            <label for="preavis">Rappeler le préavis<span class="aide">Prévu par la lettre de mission</span></label>
+            <input id="preavis" type="checkbox" class="bascule" role="switch" checked>
+          </div>
+          <div class="champ">
+            <label for="successeur">Nouvel expert-comptable<span class="aide">Facultatif : il reprendra contact (art. 163)</span></label>
+            <input id="successeur" type="text" autocomplete="off" placeholder="Cabinet repreneur">
+          </div>
+          <div class="champ">
+            <label for="reprise">Date de reprise<span class="aide">1er jour de l'exercice repris, facultatif</span></label>
+            <input id="reprise" type="date">
+          </div>
+        </section>
+      </div>
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">03 — Les missions résiliées</p>
+          <p class="aide-bloc">Cochez les missions qui prennent fin : le courrier ne cite que celles-ci, chacune avec sa date de fin.</p>
+
+          <div class="rm-mission rm-ligne">
+            <div class="champ">
+              <label for="mCompta">Comptes annuels et liasse fiscale</label>
+              <input id="mCompta" type="checkbox" class="bascule" role="switch" checked>
+            </div>
+            <div class="rm-fin" id="finCompta">
+              <div class="champ">
+                <label for="comptaCloture">Dernier exercice traité<span class="aide">Date de clôture</span></label>
+                <input id="comptaCloture" type="date">
+              </div>
+            </div>
+          </div>
+
+          <div class="rm-mission">
+            <div class="champ">
+              <label for="mTva">Déclarations de TVA</label>
+              <input id="mTva" type="checkbox" class="bascule" role="switch" checked>
+            </div>
+            <div class="rm-fin" id="finTva">
+              <div class="champ">
+                <label for="tvaRegime">Régime</label>
+                <select id="tvaRegime">
+                  <option value="mois">Mensuel (CA3)</option>
+                  <option value="trimestre">Trimestriel (CA3)</option>
+                  <option value="ca12">Annuel (CA12)</option>
+                </select>
+              </div>
+              <div class="champ">
+                <label for="tvaMois" id="tvaLibelle">Dernière déclaration<span class="aide" id="tvaAide">Mois déclaré</span></label>
+                <div class="rm-periode">
+                  <select id="tvaMois" aria-label="Mois"></select>
+                  <select id="tvaTrim" aria-label="Trimestre">
+                    <option value="1">1er trimestre</option>
+                    <option value="2">2e trimestre</option>
+                    <option value="3">3e trimestre</option>
+                    <option value="4">4e trimestre</option>
+                  </select>
+                  <select id="tvaAnnee" aria-label="Année"></select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="rm-mission">
+            <div class="champ">
+              <label for="mPaie">Bulletins de paie et DSN</label>
+              <input id="mPaie" type="checkbox" class="bascule" role="switch" checked>
+            </div>
+            <div class="rm-fin" id="finPaie">
+              <div class="champ">
+                <label for="paieMois">Dernière paie<span class="aide">Mois de paie</span></label>
+                <div class="rm-periode">
+                  <select id="paieMois" aria-label="Mois"></select>
+                  <select id="paieAnnee" aria-label="Année"></select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="rm-mission">
+            <div class="champ">
+              <label for="mJuridique">Secrétariat juridique annuel<span class="aide">Approbation des comptes</span></label>
+              <input id="mJuridique" type="checkbox" class="bascule" role="switch">
+            </div>
+            <div class="rm-fin" id="finJuridique">
+              <div class="champ">
+                <label for="juridiqueCloture">Dernière approbation<span class="aide">Comptes de l'exercice clos le</span></label>
+                <input id="juridiqueCloture" type="date">
+              </div>
+            </div>
+          </div>
+
+          <div class="rm-mission">
+            <div class="champ">
+              <label for="mIr">Déclaration de revenus du dirigeant</label>
+              <input id="mIr" type="checkbox" class="bascule" role="switch">
+            </div>
+            <div class="rm-fin" id="finIr">
+              <div class="champ">
+                <label for="irAnnee">Dernière déclaration<span class="aide">Revenus de l'année</span></label>
+                <select id="irAnnee"></select>
+              </div>
+            </div>
+          </div>
+
+          <div class="rm-mission">
+            <div class="champ">
+              <label for="mAutre">Autre mission</label>
+              <input id="mAutre" type="checkbox" class="bascule" role="switch">
+            </div>
+            <div class="rm-fin" id="finAutre">
+              <div class="champ">
+                <label for="autreNom">Mission</label>
+                <input id="autreNom" type="text" autocomplete="off" placeholder="Prévisionnel, tableau de bord…">
+              </div>
+              <div class="champ">
+                <label for="autreFin">Fin de la mission</label>
+                <input id="autreFin" type="date">
+              </div>
+            </div>
+          </div>
+        </section>
+
+      <section class="panel">
+        <div class="barre">
+          <p class="eyebrow">04 — Le courrier</p>
+          <div class="actions">
+            <span class="etat" id="etat" role="status"></span>
+          </div>
+        </div>
+        <p class="resultat" id="resume"></p>
+        <p class="aide-bloc" id="sousResume"></p>
+        <div class="rm-objet">
+          <span class="rm-objet-lib">Objet</span>
+          <span class="rm-objet-texte" id="objet"></span>
+        </div>
+        <div class="rm-courrier" id="courrier"></div>
+        <div class="rm-envoi">
+          <button class="btn" id="pdf" type="button">Télécharger le courrier PDF</button>
+          <button class="btn ghost" id="word" type="button">Télécharger en Word</button>
+          <button class="btn ghost btn-icone" id="copier" type="button">Copier le courrier</button>
+        </div>
+        <p class="rm-aide">Le PDF porte le nom du client et ne comporte aucune mention du Fil d’Ariane : il est prêt à être signé par le dirigeant. Le fichier Word reprend la même mise en page, pour adapter le texte ou le passer sur papier à en-tête ; « Copier le courrier » donne le texte seul.</p>
+      </section>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Courrier type, à adapter à la lettre de mission</span>
+    <span>Composé dans votre navigateur : rien n'est envoyé, sauf le SIREN si vous demandez à remplir depuis l'annuaire.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script src="pdf.js"></script>
+<script src="docx.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, $ = M.$, deux = M.deux;
+  var MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+  var TRIMESTRES = ["", "1er trimestre", "2e trimestre", "3e trimestre", "4e trimestre"];
+  var MOIS_TRIM = ["", "janvier à mars", "avril à juin", "juillet à septembre", "octobre à décembre"];
+
+  // ---------- Valeurs de départ : l'année en cours ----------
+  var auj = new Date(), an = auj.getFullYear();
+  ["tvaMois", "paieMois"].forEach(function (id) {
+    MOIS.forEach(function (m, k) {
+      var o = document.createElement("option");
+      o.value = String(k + 1);
+      o.textContent = m.charAt(0).toUpperCase() + m.slice(1);
+      $(id).appendChild(o);
+    });
+    $(id).value = "12";
+  });
+  $("tvaTrim").value = "4";
+  // Champs de date du site : déjà passés en JJ/MM/AAAA par commun.js, valeurs données sous cette forme.
+  if (!$("date").value) $("date").value = M.dateFr({ a: an, m: auj.getMonth() + 1, j: auj.getDate() });
+  ["comptaCloture", "juridiqueCloture", "autreFin"].forEach(function (id) { if (!$(id).value) $(id).value = "31/12/" + an; });
+  // Date de reprise : le lendemain du dernier exercice traité (comptes annuels), tant qu'elle n'a pas été saisie à la main.
+  var repriseManuelle = false;
+  function suitCloture() {
+    if (repriseManuelle) return;
+    var c = M.lireDate($("comptaCloture").value);
+    if (!c) { $("reprise").value = ""; return; }
+    var x = new Date(c.a, c.m - 1, c.j + 1);
+    $("reprise").value = M.dateFr({ a: x.getFullYear(), m: x.getMonth() + 1, j: x.getDate() });
+  }
+  $("reprise").addEventListener("input", function () { repriseManuelle = !!this.value.trim(); });
+  $("comptaCloture").addEventListener("input", suitCloture);
+  $("comptaCloture").addEventListener("change", suitCloture);
+  document.addEventListener("mini-outils-reinitialise", function () { repriseManuelle = false; setTimeout(suitCloture, 0); });
+  suitCloture();
+  // Années proposées : de trois ans avant l'année en cours à deux ans après.
+  ["tvaAnnee", "paieAnnee", "irAnnee"].forEach(function (id) {
+    for (var a = an - 3; a <= an + 2; a++) {
+      var o = document.createElement("option");
+      o.value = o.textContent = String(a);
+      $(id).appendChild(o);
+    }
+    $(id).value = String(an);
+  });
+
+  // ---------- Lecture ----------
+  function val(id) { return $(id).value.trim(); }
+  function dateLongue(d) { return d.j + (d.j === 1 ? "er" : "") + " " + MOIS[d.m - 1] + " " + d.a; }
+  function annee(id) { var v = val(id); return /^\d{4}$/.test(v) ? parseInt(v, 10) : null; }
+  function societe() { return val("societe") || "LA SOCIÉTÉ"; }
+  function gerant() { return val("gerant") || "NOM DU DIRIGEANT"; }
+  function lignes(id) { return $(id).value.split("\n").map(function (l) { return l.trim(); }).filter(Boolean); }
+  function moisSuivant(m, a) { return m === 12 ? { m: 1, a: a + 1 } : { m: m + 1, a: a }; }
+  // SIREN : 9 chiffres et clé de Luhn ; affiché par groupes de trois.
+  function chiffresSiren() { return val("siren").replace(/\s/g, ""); }
+  function sirenValide(s) {
+    if (!/^\d{9}$/.test(s)) return false;
+    var t = 0;
+    for (var i = 0; i < 9; i++) { var c = +s[8 - i]; if (i % 2) { c *= 2; if (c > 9) c -= 9; } t += c; }
+    return t % 10 === 0;
+  }
+  function sirenAffiche() { var s = chiffresSiren(); return /^\d{9}$/.test(s) ? s.replace(/(\d{3})(\d{3})(\d{3})/, "$1 $2 $3") : val("siren"); }
+
+  // ---------- Missions : libellé et date de fin, une ligne du courrier par mission ----------
+  var MISSIONS = [
+    { id: "mCompta", fin: "finCompta" }, { id: "mTva", fin: "finTva" }, { id: "mPaie", fin: "finPaie" },
+    { id: "mJuridique", fin: "finJuridique" }, { id: "mIr", fin: "finIr" }, { id: "mAutre", fin: "finAutre" }
+  ];
+  // Renvoie { lignes: [...], erreurs: [...] }.
+  function missions() {
+    var l = [], e = [];
+    if ($("mCompta").checked) {
+      var c = M.lireDate(val("comptaCloture"));
+      if (!c) e.push("Comptes annuels : renseignez la date de clôture du dernier exercice traité.");
+      else l.push("Tenue de la comptabilité, établissement des comptes annuels et des déclarations fiscales : votre cabinet établira encore les comptes annuels et la liasse fiscale de l'exercice clos le " + dateLongue(c) + ", puis la mission prendra fin.");
+    }
+    if ($("mTva").checked) {
+      var r = $("tvaRegime").value, a = annee("tvaAnnee");
+      if (!a) e.push("TVA : l'année de la dernière déclaration doit compter quatre chiffres.");
+      else if (r === "mois") {
+        var m = +$("tvaMois").value, d = moisSuivant(m, a);
+        l.push("Déclarations de TVA : la dernière établie par votre cabinet sera la déclaration CA3 du mois de " + MOIS[m - 1] + " " + a + ", déposée en " + MOIS[d.m - 1] + " " + d.a + ".");
+      } else if (r === "trimestre") {
+        var t = +$("tvaTrim").value, dt = moisSuivant(t * 3, a);
+        l.push("Déclarations de TVA : la dernière établie par votre cabinet sera la déclaration CA3 du " + TRIMESTRES[t] + " " + a + " (" + MOIS_TRIM[t] + "), déposée en " + MOIS[dt.m - 1] + " " + dt.a + ".");
+      } else {
+        var mc = +$("tvaMois").value;
+        l.push("Déclarations de TVA : la dernière établie par votre cabinet sera la déclaration annuelle CA12 de l'exercice clos en " + MOIS[mc - 1] + " " + a + ", avec ses acomptes.");
+      }
+    }
+    if ($("mPaie").checked) {
+      var ap = annee("paieAnnee");
+      if (!ap) e.push("Paie : l'année de la dernière paie doit compter quatre chiffres.");
+      else {
+        var mp = +$("paieMois").value, dp = moisSuivant(mp, ap);
+        l.push("Bulletins de paie et déclarations sociales : les derniers établis par votre cabinet seront les bulletins de paie du mois de " + MOIS[mp - 1] + " " + ap + " et la DSN correspondante, déposée en " + MOIS[dp.m - 1] + " " + dp.a + ".");
+      }
+    }
+    if ($("mJuridique").checked) {
+      var j = M.lireDate(val("juridiqueCloture"));
+      if (!j) e.push("Secrétariat juridique : renseignez la date de clôture de l'exercice de la dernière approbation.");
+      else l.push("Secrétariat juridique annuel : votre cabinet préparera encore l'approbation des comptes de l'exercice clos le " + dateLongue(j) + ", puis la mission prendra fin.");
+    }
+    if ($("mIr").checked) {
+      var ai = annee("irAnnee");
+      if (!ai) e.push("Déclaration de revenus : l'année doit compter quatre chiffres.");
+      else l.push("Déclaration de revenus du dirigeant : la dernière établie par votre cabinet sera celle des revenus de " + ai + ", déposée en " + (ai + 1) + ".");
+    }
+    if ($("mAutre").checked) {
+      var nom = val("autreNom"), f = M.lireDate(val("autreFin"));
+      if (!nom) e.push("Autre mission : indiquez son nom.");
+      else if (!f) e.push("Autre mission : renseignez sa date de fin.");
+      else l.push(nom.charAt(0).toUpperCase() + nom.slice(1) + " : la mission prendra fin le " + dateLongue(f) + ".");
+    }
+    return { lignes: l, erreurs: e };
+  }
+
+  // ---------- Courrier ----------
+  function objet() {
+    var d = M.lireDate(val("dateLettre"));
+    return "Résiliation de la lettre de mission" + (d ? " du " + dateLongue(d) : "");
+  }
+  // Le courrier en blocs : { t } paragraphe, { liste } liste à puces.
+  function corps() {
+    var mi = missions(), d = M.lireDate(val("dateLettre"));
+    var b = [{ t: "Madame, Monsieur," }];
+    b.push({ t: "En ma qualité de " + $("qualite").value.toLowerCase() + " de " + societe() + ", je vous informe de notre décision de mettre fin à la lettre de mission" +
+               (d ? " du " + dateLongue(d) : "") + " qui nous lie à votre cabinet, pour les missions citées ci-dessous" +
+               ". Chaque mission prendra fin à la date indiquée :" });
+    b.push({ liste: mi.lignes.length ? mi.lignes : ["(aucune mission sélectionnée)"] });
+    if ($("preavis").checked) b.push({ t: "Ces dates tiennent compte du délai de préavis prévu par la lettre de mission. Jusqu'à ces dates, je continuerai à vous transmettre les pièces nécessaires à vos travaux." });
+    var succ = val("successeur"), rep = M.lireDate(val("reprise")), aCompter = rep ? " à compter de l'exercice ouvert le " + dateLongue(rep) : "";
+    if (succ) b.push({ t: "La suite du dossier sera assurée par " + succ + aCompter + ". Ce cabinet prendra contact avec vous conformément à l'article 163 du code de déontologie des experts-comptables. Je vous remercie de lui transmettre les éléments nécessaires à la reprise du dossier." });
+    else if (rep) b.push({ t: "Le dossier sera repris par un nouvel expert-comptable" + aCompter + "." });
+    b.push({ t: "Je vous remercie de bien vouloir me restituer, à l'issue de ces missions, les documents et pièces qui vous ont été confiés, ainsi que les fichiers des écritures comptables (FEC), et de m'adresser la facture des travaux réalisés jusqu'à ces dates." });
+    b.push({ t: "Je vous remercie pour le travail accompli et vous prie d'agréer, Madame, Monsieur, l'expression de mes salutations distinguées." });
+    return b;
+  }
+  function expediteur() {
+    var l = [societe()].concat(lignes("adresse"));
+    if (val("siren")) l.push("SIREN " + sirenAffiche());
+    return l;
+  }
+  function destinataire() { return [val("cabinet")].concat(lignes("adresseCabinet")).filter(Boolean); }
+  function dateLieu() {
+    var d = M.lireDate(val("date"));
+    return (val("lieu") ? val("lieu") + ", le " : "Le ") + (d ? dateLongue(d) : "…");
+  }
+  function signature() { return [gerant(), $("qualite").value + " de " + societe()]; }
+
+  function texte() {
+    var t = [expediteur().join("\n"), destinataire().join("\n"), dateLieu()];
+    if ($("recommande").checked) t.push("Lettre recommandée avec accusé de réception");
+    t.push("Objet : " + objet());
+    corps().forEach(function (x) { t.push(x.liste ? x.liste.map(function (e) { return "- " + e; }).join("\n") : x.t); });
+    t.push(signature().join("\n"));
+    return t.join("\n\n");
+  }
+  function dessine() {
+    var cadre = $("courrier");
+    cadre.textContent = "";
+    var ajoute = function (txt, classe, gras) {
+      var e = document.createElement(gras ? "strong" : "span");
+      e.textContent = txt;
+      if (classe) e.className = classe;
+      cadre.appendChild(e);
+    };
+    var saut = function () { cadre.appendChild(document.createTextNode("\n\n")); };
+    ajoute(expediteur().join("\n"));
+    if (destinataire().length) { saut(); ajoute(destinataire().join("\n"), "rm-dest"); }
+    saut(); ajoute(dateLieu(), "rm-dest");
+    if ($("recommande").checked) { saut(); ajoute("Lettre recommandée avec accusé de réception", "", true); }
+    saut(); ajoute("Objet : " + objet(), "", true);
+    corps().forEach(function (x) {
+      saut();
+      ajoute(x.liste ? x.liste.map(function (e) { return "- " + e; }).join("\n") : x.t);
+    });
+    saut(); ajoute(signature().join("\n"), "rm-dest");
+  }
+
+  // ---------- Word : même lettre que le PDF, en noir, Arial 11, destinataire et date en retrait ----------
+  // Document destiné au client : aucune mention du Fil d’Ariane, pas de pied de page.
+  function courrierWord() {
+    var d = window.MiniDocx.creer({ marges: 2.2, charte: { encre: "000000", gris: "000000", justifie: true } });
+    var T = 11, RETRAIT = 9, gauche = { align: "gauche", taille: T, apres: 0 };
+    var bloc = function (lignesTxt, o) {
+      if (!lignesTxt.length) return;
+      var m = [[lignesTxt[0], { gras: true, taille: T }]];
+      if (lignesTxt.length > 1) m.push(["\n" + lignesTxt.slice(1).join("\n"), { taille: T }]);
+      d.morceaux(m, o);
+    };
+    bloc(expediteur(), { align: "gauche", apres: 480 });
+    bloc(destinataire(), { align: "gauche", retrait: RETRAIT, apres: 360 });
+    d.paragraphe(dateLieu(), { align: "gauche", retrait: RETRAIT, taille: T, apres: 480 });
+    if ($("recommande").checked) d.paragraphe("Lettre recommandée avec accusé de réception", { align: "gauche", gras: true, taille: T, apres: 200 });
+    d.paragraphe("Objet : " + objet(), { align: "gauche", gras: true, taille: T, apres: 360 });
+    corps().forEach(function (x) {
+      if (x.liste) x.liste.forEach(function (e, k) { d.puce(e, { taille: T, apres: k === x.liste.length - 1 ? 200 : 80 }); });
+      else d.paragraphe(x.t, { taille: T, apres: 200 });
+    });
+    var sig = signature();
+    d.morceaux([[sig[0], { gras: true, taille: T }], ["\n" + sig.slice(1).join("\n"), { taille: T }]], { align: "gauche", retrait: RETRAIT, avant: 400, apres: 0 });
+    return d;
+  }
+
+  // ---------- PDF : lettre A4 sans en-tête du site (document destiné au client, sans pièce jointe) ----------
+  function courrierPdf() {
+    var doc = window.MiniPdf.creer(), G = 62, L = 595 - 2 * G, T = 10.5, PAS = 15, BAS = 790, y = 64;
+    var place = function (h) { if (y + h > BAS) { doc.nouvellePage(); y = 64; } };
+    var bloc = function (x, lignesTxt, gras) {
+      lignesTxt.forEach(function (l, k) { doc.texte(x, y, l, { taille: T, gras: gras && k === 0, couleur: "noir" }); y += PAS; });
+    };
+    bloc(G, expediteur(), true);
+    var dest = destinataire();
+    y = Math.max(y + 24, 150);
+    if (dest.length) { bloc(320, dest, true); }
+    y += 24;
+    doc.texte(320, y, dateLieu(), { taille: T, couleur: "noir" });          // même colonne que le destinataire
+    y += PAS * 2;
+    if ($("recommande").checked) { doc.texte(G, y, "Lettre recommandée avec accusé de réception", { taille: T, gras: true, couleur: "noir" }); y += PAS * 1.6; }
+    y = doc.paragraphe(G, y, L, "Objet : " + objet(), { taille: T, gras: true, couleur: "noir", interligne: PAS });
+    y += PAS * 0.8;
+    corps().forEach(function (x) {
+      if (x.liste) {
+        x.liste.forEach(function (e) {
+          var n = window.MiniPdf.couper(e, L - 16, T).length;
+          place(n * PAS);
+          doc.texte(G + 4, y, "-", { taille: T, couleur: "noir" });
+          y = doc.paragraphe(G + 16, y, L - 16, e, { taille: T, couleur: "noir", interligne: PAS, justifie: true }) + PAS * 0.35;
+        });
+      } else {
+        var n = window.MiniPdf.couper(x.t, L, T).length;
+        place(n * PAS);
+        y = doc.paragraphe(G, y, L, x.t, { taille: T, couleur: "noir", interligne: PAS, justifie: true });
+      }
+      y += PAS * 0.6;
+    });
+    place(PAS * 6);
+    y += PAS;
+    bloc(320, signature(), true);
+    return doc;
+  }
+
+  // ---------- Mise à jour ----------
+  function maj() {
+    MISSIONS.forEach(function (m) { $(m.fin).hidden = !$(m.id).checked; });
+    var regime = $("tvaRegime").value;
+    $("tvaTrim").hidden = regime !== "trimestre";
+    $("tvaMois").hidden = regime === "trimestre";
+    $("tvaAide").textContent = regime === "mois" ? "Mois déclaré" : regime === "trimestre" ? "Trimestre déclaré" : "Mois de clôture de l'exercice";
+
+    var mi = missions(), alertes = [], s = chiffresSiren();
+    alertes = alertes.concat(mi.erreurs);
+    if (!mi.lignes.length && !mi.erreurs.length) alertes.push("Cochez au moins une mission à résilier.");
+    if (s && !sirenValide(s)) alertes.push("Le SIREN saisi n'est pas valide : 9 chiffres attendus, avec une clé de contrôle.");
+    $("siren").classList.toggle("erreur", !!s && !sirenValide(s));
+    if (!val("gerant")) alertes.push("Renseignez le nom du gérant, signataire du courrier.");
+    if (!val("cabinet")) alertes.push("Renseignez le nom du cabinet destinataire.");
+    alertes.push("Vérifiez dans la lettre de mission le délai de préavis et la forme de la résiliation : le plus souvent, lettre recommandée avec accusé de réception, trois mois avant la clôture de l'exercice.");
+    var ul = $("alertes");
+    ul.textContent = "";
+    alertes.forEach(function (a) { var li = document.createElement("li"); li.textContent = a; ul.appendChild(li); });
+
+    var n = mi.lignes.length;
+    $("resume").textContent = n ? n + " mission" + (n > 1 ? "s" : "") + " résiliée" + (n > 1 ? "s" : "") : "Aucune mission";
+    $("sousResume").textContent = "Courrier de " + societe() + (val("cabinet") ? " à " + val("cabinet") : "") + ", signé par " + gerant() + ".";
+    $("objet").textContent = objet();
+    dessine();
+    var pret = n > 0 && !mi.erreurs.length;
+    $("pdf").disabled = !pret;
+    $("word").disabled = !pret;
+    $("copier").disabled = !pret;
+    $("etat").textContent = "";
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("#contenu input, #contenu select, #contenu textarea"), function (c) {
+    c.addEventListener("input", maj);
+    c.addEventListener("change", maj);
+  });
+  document.addEventListener("mini-outils-reinitialise", function () { setTimeout(maj, 0); });
+
+  // ---------- Annuaire des entreprises (« Remplir depuis le SIREN », commun.js) ----------
+  // Reprend la dénomination, l'adresse du siège, le dirigeant signataire et la ville du siège (lieu de signature).
+  function capitale(t) {
+    return String(t).toLowerCase().replace(/(^|[\s\-'’])([a-zà-ÿ])/g, function (m, a, b) { return a + b.toUpperCase(); });
+  }
+  M.annuaire({
+    siren: $("siren"),
+    remplit: function (e) {
+      var verifier = [];
+      if (e.nom) $("societe").value = e.nom;
+      if (e.voie || e.commune) $("adresse").value = [e.voie, (e.codePostal + " " + e.commune).trim()].filter(Boolean).join("\n");
+      if (e.commune) $("lieu").value = capitale(e.commune);
+      // Signataire : le président ou le gérant d'abord, sinon le premier dirigeant déclaré.
+      var d = e.dirigeants.filter(function (x) { return /présid|gérant/i.test(x.qualite); })[0] || e.dirigeants[0];
+      if (d) {
+        $("gerant").value = (capitale(d.prenom) + " " + d.nom.toUpperCase()).trim();
+        $("qualite").value = /présid/i.test(d.qualite) ? "Président" : /gérant/i.test(d.qualite) ? "Gérant" : "Dirigeant";
+        $("qualite").dispatchEvent(new Event("change", { bubbles: true }));
+        verifier.push("qualité au féminin le cas échéant (Présidente, Gérante)");
+        if (e.dirigeants.length > 1) verifier.push("signataire, parmi " + e.dirigeants.length + " dirigeants déclarés");
+      } else verifier.push("nom du dirigeant signataire (aucune personne physique déclarée)");
+      if (e.cessee) verifier.push("l'entreprise est déclarée cessée");
+      return verifier;
+    }
+  });
+
+  // ---------- Boutons ----------
+  function signale(bouton, message) { $("etat").textContent = message; M.fete(bouton); }
+  $("copier").innerHTML = M.icone("copier", 16) + "Copier le courrier";
+  $("copier").addEventListener("click", function () {
+    var bouton = this;
+    M.pressePapiers(texte(), function () { signale(bouton, "Courrier copié"); }, function () { $("etat").textContent = "Copie impossible dans ce navigateur"; });
+  });
+  $("pdf").insertAdjacentHTML("afterbegin", M.icone("telecharger", 16));
+  $("pdf").addEventListener("click", function () {
+    if (this.disabled) return;
+    var nom = window.MiniPdf.nomFichier("Resiliation mission expertise comptable " + societe());
+    courrierPdf().telecharger(nom + ".pdf");
+    signale(this, "Courrier téléchargé");
+  });
+  $("word").insertAdjacentHTML("afterbegin", M.icone("telecharger", 16));
+  $("word").addEventListener("click", function () {
+    if (this.disabled) return;
+    var nom = window.MiniPdf.nomFichier("Resiliation mission expertise comptable " + societe());
+    courrierWord().telecharger(nom + ".docx");
+    signale(this, "Courrier Word téléchargé");
+  });
+  window.courrierPdf = courrierPdf;   // pour les contrôles
+  window.courrierWord = courrierWord;
+
+  maj();
+})();
+</script>
+</body>
+</html>

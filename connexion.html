@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="robots" content="noindex">
+<meta name="description" content="Connexion à son compte du Fil d’Ariane par lien magique, sans mot de passe, pour utiliser les outils PRO.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Connexion — Le Fil d’Ariane</title>
+<link rel="stylesheet" href="commun.css">
+<!-- Polices de tout écran, demandées dès l'en-tête plutôt qu'après la lecture du style. -->
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* Fenêtre « pensez aux indésirables » : filet qui se vide en 4 secondes avant la fermeture. */
+dialog.confirmation { overflow: hidden; }
+.decompte-fenetre { position: absolute; left: 0; bottom: 0; height: 3px; width: 100%; background: var(--blue); transform-origin: left;
+                    animation: decompte-fenetre 4s linear forwards; }
+@keyframes decompte-fenetre { from { transform: scaleX(1); } to { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) { .decompte-fenetre { animation: none; opacity: .4; } }
+/* Code de connexion : une grande case par chiffre. */
+.cases-code { display: flex; justify-content: center; gap: 8px; }
+.cases-code input { width: 48px; height: 58px; padding: 0; text-align: center; font: 700 26px var(--mono); color: var(--ink);
+                    background: var(--cream); border: 2px solid var(--line); border-radius: 8px; caret-color: var(--blue); }
+/* Case active : la seule bordure passe en bleu, sans contour en plus. */
+.cases-code input:focus, .cases-code input:focus-visible { outline: none; border-color: var(--blue); background: #fff; }
+.cases-code input.rempli { border-color: var(--blue); }
+.cases-code .milieu { margin-right: 10px; }
+@media (max-width: 420px) { .cases-code { gap: 5px; } .cases-code input { width: 40px; height: 50px; font-size: 22px; } .cases-code .milieu { margin-right: 4px; } }
+.page-compte .panel { max-width: 460px; margin: 28px 0 0; }
+.page-compte .carte-compte { max-width: none; text-align: left; justify-items: stretch; }
+.page-compte .logo-compte { justify-self: center; }
+.page-compte .carte-compte .eyebrow, .page-compte .titre-verrou { text-align: center; }
+.message-compte { margin: 0; font-size: 14px; color: var(--muted); }
+.message-compte.erreur { color: var(--rouge); }
+.message-compte:empty { display: none; }
+.liste-pro { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.liste-pro li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: var(--rayon-m); font-size: 14px; }
+.liste-pro .pastille-etat { white-space: nowrap; }
+</style>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur prose page-compte">
+    <p class="eyebrow">Compte</p>
+    <h1 id="titrePage">Connexion <em>sans mot de passe.</em></h1>
+    <p class="lead" id="introPage">Connectez-vous pour utiliser les outils PRO. Saisissez votre adresse mail, puis cliquez sur le lien reçu. Les autres outils restent libres, sans compte.</p>
+
+    <section class="panel carte-compte" id="cadre">
+      <span class="logo-compte" aria-hidden="true"><svg viewBox="0 0 256 256" fill="currentColor"><path id="traceLogo"/></svg></span>
+
+      <!-- Non connecté : demande du lien. -->
+      <form id="formConnexion" hidden>
+        <div class="carte-compte">
+          <p class="titre-verrou">Recevoir mon lien de connexion</p>
+          <label for="email" class="sr-only">Adresse mail</label>
+          <input id="email" class="saisie-champ" type="email" autocomplete="email" inputmode="email" placeholder="prenom.nom@cabinet.fr" required>
+          <button class="btn" id="envoyer" type="submit">Recevoir le lien</button>
+        </div>
+      </form>
+
+      <!-- Code reçu par mail : saisi sur ce poste. Il remplace le clic sur le lien quand la messagerie
+           l'a déjà ouvert (antivirus) ou quand le mail s'ouvre dans un autre navigateur. -->
+      <form id="formCode" hidden>
+        <div class="carte-compte">
+          <p class="titre-verrou">Ou saisissez le code reçu</p>
+          <!-- Une grande case par chiffre ; le code complet est gardé dans le champ caché « code ». -->
+          <div class="cases-code" id="casesCode" role="group" aria-label="Code de connexion à 6 chiffres reçu par mail"></div>
+          <input id="code" type="hidden">
+          <button class="btn ghost" id="valider-code" type="submit">Me connecter avec le code</button>
+        </div>
+      </form>
+
+      <!-- Lien du mail à jeton : la connexion se termine au clic, pas à l'ouverture de la page. -->
+      <div id="blocLien" hidden>
+        <div class="carte-compte">
+          <p class="titre-verrou">Terminer la connexion</p>
+          <button class="btn" id="terminer" type="button">Terminer la connexion</button>
+        </div>
+      </div>
+
+      <!-- Connecté : le compte et ses accès. -->
+      <div id="blocCompte" hidden>
+        <div class="carte-compte">
+          <p class="titre-verrou" id="titreCompte"></p>
+          <ul class="liste-pro" id="listePro"></ul>
+          <a class="btn" id="lienAdmin" href="admin.html" hidden>Administration</a>
+          <button class="btn ghost" id="deconnexion" type="button">Se déconnecter</button>
+        </div>
+      </div>
+
+      <p class="message-compte" id="message" role="status"></p>
+    </section>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Connexion par lien magique, sans mot de passe</span>
+    <span>Votre adresse mail, vos dates de connexion et de dernière activité sont enregistrées.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script src="compte.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, C = window.MiniCompte, $ = M.$;
+  $("traceLogo").setAttribute("d", M.TRACE_COMPTE);
+  var retour = new URLSearchParams(location.search).get("retour") || "";
+  // Titre et introduction : « Connexion » pour un visiteur, « Mon compte » une fois connecté
+  // (l'entrée du menu porte le même nom).
+  var titreConnexion = $("titrePage").innerHTML, introConnexion = $("introPage").innerHTML, titreOnglet = document.title;
+  function entete(connecte) {
+    $("titrePage").innerHTML = connecte ? "Mon <em>compte.</em>" : titreConnexion;
+    $("introPage").innerHTML = connecte ? "Voici le compte connecté sur ce poste et les outils PRO qui vous sont ouverts. Vous pouvez aussi vous déconnecter. Les autres outils restent libres, sans compte."
+                                        : introConnexion;
+    document.title = connecte ? "Mon compte — Le Fil d’Ariane" : titreOnglet;
+  }
+
+  function message(texte, erreur) {
+    $("message").textContent = texte || "";
+    $("message").classList.toggle("erreur", !!erreur);
+  }
+  function previentMenu() { window.dispatchEvent(new Event("mini-outils-compte")); }
+
+  // Affiche le formulaire ou le compte, selon la session du poste.
+  function affiche() {
+    var s = C.session();
+    $("formConnexion").hidden = !!s || !C.configure() || !!C.jetonDuLien();
+    $("formCode").hidden = !!s || !C.configure() || !!C.jetonDuLien();
+    $("blocLien").hidden = !!s || !C.configure() || !C.jetonDuLien();
+    $("blocCompte").hidden = !s;
+    entete(!!s);
+    if (!C.configure()) { message("Les comptes ne sont pas encore ouverts : revenez bientôt."); return; }
+    if (!s) return;
+    $("titreCompte").textContent = s.email;
+    $("lienAdmin").hidden = !s.admin;
+    if (s.bloque) message("Ce compte est bloqué : les outils PRO lui sont fermés. Les autres outils restent libres.", true);
+    var ul = $("listePro");
+    ul.textContent = "";
+    M.outilsPro.forEach(function (o) {
+      var ok = C.aAcces(o.cle), li = document.createElement("li"), a = document.createElement("a"), e = document.createElement("span");
+      li.className = ok ? "ouvert" : "";
+      a.href = o.fichier; a.textContent = o.nom;
+      e.className = ok ? "pastille-etat ok" : "pastille-etat"; e.textContent = ok ? "Accès ouvert" : "Pas d'accès";
+      li.append(a, e);
+      ul.appendChild(li);
+    });
+  }
+
+  // Petite fenêtre après l'envoi du lien : le mail tombe souvent dans les indésirables. Même
+  // style que les fenêtres de confirmation du site. Elle se ferme seule au bout de 4 secondes (un
+  // filet se vide pendant ce temps) ; un bouton, Échap ou un clic sur le fond la ferment avant.
+  var fenetreIndesirables = null, minuteurIndesirables = 0, DUREE_INDESIRABLES = 4000;
+  function rappelIndesirables(email) {
+    if (!fenetreIndesirables) {
+      fenetreIndesirables = document.createElement("dialog");
+      fenetreIndesirables.className = "confirmation";
+      fenetreIndesirables.setAttribute("aria-labelledby", "indesirables-titre");
+      fenetreIndesirables.setAttribute("aria-describedby", "indesirables-texte");
+      fenetreIndesirables.innerHTML =
+        '<span class="confirmation-icone" aria-hidden="true">' + M.icone("message", 24) + '</span>' +
+        '<p class="confirmation-titre" id="indesirables-titre">Lien envoyé : pensez aux indésirables</p>' +
+        '<p class="confirmation-texte" id="indesirables-texte"></p>' +
+        '<div class="confirmation-actions"><button class="btn" type="button">J\'ai compris</button></div>' +
+        '<span class="decompte-fenetre" aria-hidden="true"></span>';
+      document.body.appendChild(fenetreIndesirables);
+      fenetreIndesirables.addEventListener("close", function () { clearTimeout(minuteurIndesirables); });
+      fenetreIndesirables.addEventListener("click", function (e) {
+        if (e.target === fenetreIndesirables || e.target.closest("button")) fenetreIndesirables.close();
+      });
+    }
+    // Texte court : la fenêtre ne reste que 4 secondes.
+    $("indesirables-texte").textContent = "Pas reçu d'ici une minute ? Regardez dans vos indésirables (spam). Vous pouvez aussi saisir le code reçu.";
+    if (!fenetreIndesirables.open) fenetreIndesirables.showModal();
+    fenetreIndesirables.querySelector("button").focus();
+    // Filet relancé à chaque ouverture, puis fermeture automatique.
+    var filet = fenetreIndesirables.querySelector(".decompte-fenetre");
+    filet.style.animation = "none"; void filet.offsetWidth; filet.style.animation = "";
+    clearTimeout(minuteurIndesirables);
+    minuteurIndesirables = setTimeout(function () { if (fenetreIndesirables.open) fenetreIndesirables.close(); }, DUREE_INDESIRABLES);
+  }
+
+  $("formConnexion").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var email = $("email").value.trim();
+    if (!email) return;
+    $("envoyer").disabled = true;
+    message("Envoi du lien…");
+    C.demandeLien(email, retour).then(function () {
+      message("Mail envoyé à " + email + ". Cliquez sur son bouton sur ce poste, ou saisissez ci-dessous le code qu'il contient : valable une heure. Pensez à regarder dans les indésirables.");
+      cases[0].focus();
+      rappelIndesirables(email);
+    }, function (err) {
+      var attente = err.statut === 429;
+      message(attente ? "Trop de demandes : patientez une minute avant de redemander un lien." : "Le lien n'a pas pu être envoyé (" + err.message + ").", true);
+    }).then(function () { $("envoyer").disabled = false; });
+  });
+
+  $("deconnexion").addEventListener("click", function () {
+    C.deconnecte().then(function () { previentMenu(); message("Vous êtes déconnecté."); affiche(); });
+  });
+
+  // Connexion réussie (lien, code ou jeton) : page prévue, sinon le compte.
+  function connecte() {
+    previentMenu();
+    var page = C.retourPrevu();
+    if (page) { location.replace(page); return; }
+    message("Vous êtes connecté.");
+    affiche();
+  }
+  // Six cases, une par chiffre : la saisie passe à la case suivante, Retour arrière revient à la
+  // précédente, un code collé (ou proposé par le téléphone) se répartit ; le dernier chiffre lance
+  // la connexion.
+  var NB_CHIFFRES = 6, cases = [];
+  for (var i = 0; i < NB_CHIFFRES; i++) {
+    var c = document.createElement("input");
+    c.type = "text"; c.inputMode = "numeric"; c.maxLength = NB_CHIFFRES; c.autocomplete = i ? "off" : "one-time-code";
+    c.setAttribute("aria-label", "Chiffre " + (i + 1) + " sur " + NB_CHIFFRES);
+    if (i === NB_CHIFFRES / 2 - 1) c.className = "milieu";
+    $("casesCode").appendChild(c);
+    cases.push(c);
+  }
+  function majCode() {
+    var v = cases.map(function (c) { return c.value; }).join("");
+    $("code").value = v;
+    cases.forEach(function (c) { c.classList.toggle("rempli", !!c.value); });
+    return v;
+  }
+  function remplit(depuis, chiffres) {
+    for (var k = 0; k < chiffres.length && depuis + k < NB_CHIFFRES; k++) cases[depuis + k].value = chiffres[k];
+    var suivante = Math.min(depuis + chiffres.length, NB_CHIFFRES - 1);
+    cases[suivante].focus();
+    if (majCode().length === NB_CHIFFRES) $("formCode").requestSubmit();
+  }
+  cases.forEach(function (c, i) {
+    c.addEventListener("input", function () {
+      var chiffres = c.value.replace(/\D/g, "");
+      c.value = "";
+      if (chiffres) remplit(i, chiffres.split("")); else majCode();
+    });
+    c.addEventListener("keydown", function (e) {
+      if (e.key === "Backspace" && !c.value && i > 0) { e.preventDefault(); cases[i - 1].value = ""; cases[i - 1].focus(); majCode(); }
+      else if (e.key === "ArrowLeft" && i > 0) { e.preventDefault(); cases[i - 1].focus(); }
+      else if (e.key === "ArrowRight" && i < NB_CHIFFRES - 1) { e.preventDefault(); cases[i + 1].focus(); }
+    });
+    c.addEventListener("paste", function (e) {
+      var t = ((e.clipboardData || window.clipboardData).getData("text") || "").replace(/\D/g, "");
+      if (!t) return;
+      e.preventDefault();
+      remplit(t.length >= NB_CHIFFRES ? 0 : i, t.split(""));
+    });
+    c.addEventListener("focus", function () { c.select(); });
+  });
+  function videCode() { cases.forEach(function (c) { c.value = ""; }); majCode(); }
+
+  $("formCode").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var email = $("email").value.trim(), code = majCode();
+    if (!email) { message("Saisissez d'abord votre adresse mail, au-dessus, puis le code reçu.", true); $("email").focus(); return; }
+    if (code.length < NB_CHIFFRES) { message("Le code compte " + NB_CHIFFRES + " chiffres.", true); cases[code.length].focus(); return; }
+    $("valider-code").disabled = true;
+    message("Vérification du code…");
+    C.verifieCode(email, code).then(connecte, function (err) { message(err.message, true); videCode(); cases[0].focus(); }).then(function () { $("valider-code").disabled = false; });
+  });
+  $("terminer").addEventListener("click", function () {
+    var l = C.jetonDuLien();
+    if (!l) return;
+    $("terminer").disabled = true;
+    message("Connexion…");
+    C.valideLien(l).then(connecte, function (err) {
+      message(err.message, true);
+      history.replaceState(null, "", location.pathname);
+      affiche();
+    }).then(function () { $("terminer").disabled = false; });
+  });
+
+  // Retour du lien magique, sinon session déjà ouverte : on relit les accès.
+  affiche();
+  C.retourLien().then(function (s) {
+    if (s) connecte();
+    else if (C.session() && C.configure()) {
+      return C.profil().then(affiche, function () { previentMenu(); affiche(); });
+    }
+  }, function (err) { message(err.message, true); affiche(); });
+})();
+</script>
+</body>
+</html>

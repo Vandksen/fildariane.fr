@@ -1,0 +1,458 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Lit le courrier Urssaf des cotisations définitives et provisionnelles (travailleurs indépendants et artistes-auteurs), ventile la régularisation et le provisionnel par nature (retraite, CSG déductible, CSG-CRDS non déductible, formation professionnelle) et prépare l'écriture.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Cotisations Urssaf — Le Fil d’Ariane</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Le Fil d’Ariane">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Cotisations Urssaf — Le Fil d’Ariane">
+<meta property="og:description" content="Lit le courrier Urssaf des cotisations définitives et provisionnelles et prépare l'écriture ventilée par nature.">
+<meta property="og:url" content="https://fildariane.fr/cotisations-urssaf.html">
+<link rel="canonical" href="https://fildariane.fr/cotisations-urssaf.html">
+<meta name="twitter:card" content="summary">
+<link rel="stylesheet" href="commun.css">
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  /* Montants lus, modifiables dans le tableau. */
+  .table-saisie input[type="text"] { width: 100%; min-width: 84px; text-align: right; font: inherit; font-variant-numeric: tabular-nums; padding: 4px 6px; border: 1px solid var(--line, #d8dbe6); border-radius: 4px; background: transparent; color: inherit; }
+  .table-saisie input[type="text"]:focus { outline: 2px solid var(--blue-texte); outline-offset: -1px; }
+  .table-saisie td, .table-saisie th { vertical-align: middle; }
+  .table-saisie input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--blue); }
+  .table-saisie tr.exclue td { opacity: .55; }
+  .table-saisie tfoot td { font-weight: 600; }
+  .annee-courte { width: 72px !important; min-width: 0 !important; text-align: center !important; }
+  #ventilation tfoot td { font-weight: 600; }
+  .table-saisie th:last-child, .table-saisie td:last-child { padding-left: 16px; }
+</style>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur">
+    <p class="eyebrow">Courrier Urssaf — définitif N-1 et provisionnel N</p>
+    <h1>Cotisations <em>Urssaf.</em></h1>
+    <p class="lead">Déposez le courrier Urssaf « calendrier de paiement de vos cotisations définitives et provisionnelles » : l'outil lit les montants par nature, calcule la régularisation de l'année précédente et prépare l'écriture, charges ventilées au débit et compte Urssaf crédité échéance par échéance, prêt pour le lettrage avec la banque.</p>
+    <p class="lead">Deux présentations sont lues : celle des travailleurs indépendants (TNS) et celle des artistes-auteurs. La CSG est coupée entre sa part déductible et sa part non déductible, ajoutée à la CRDS. Pour un autre courrier, saisissez ou corrigez les montants dans le tableau 03.</p>
+
+    <div class="grille">
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">01 — Courrier</p>
+          <label class="lecteur-depot" id="depot">
+            <input id="fichier" class="lecteur-fichier" type="file" accept="application/pdf,.pdf,image/*">
+            <span class="lecteur-titre">Glisser le PDF du courrier ici</span>
+            <span class="lecteur-sous">ou cliquer pour choisir</span>
+          </label>
+          <div class="lecteur-suivi">
+            <p class="lecteur-etat" id="etatLecture" role="status"></p>
+          </div>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">02 — Écriture</p>
+          <div class="champ">
+            <label for="date">Date de l'écriture<span class="aide">Date du courrier, lue</span></label>
+            <input id="date" type="date" value="2026-09-15">
+          </div>
+          <div class="champ">
+            <label for="piece">Pièce<span class="aide">Facultatif</span></label>
+            <input id="piece" type="text" placeholder="URSSAF2026" value="URSSAF2026">
+          </div>
+          <div class="champ">
+            <label for="prefixe">Début du libellé</label>
+            <input id="prefixe" type="text" value="Urssaf - ">
+          </div>
+          <div class="champ">
+            <label for="tiers">Compte Urssaf</label>
+            <input id="tiers" type="text" value="431600">
+          </div>
+          <div class="champ">
+            <label for="tauxDed">Taux de CSG déductible<span class="aide">En points, 6,8 en 2026</span></label>
+            <input id="tauxDed" type="text" inputmode="decimal" value="6,8">
+          </div>
+          <details>
+            <summary>Comptes de charges</summary>
+            <div id="comptes"></div>
+          </details>
+          <ul class="alertes" id="alertes"></ul>
+        </section>
+      </div>
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">03 — Cotisations par nature, lues sur le courrier</p>
+          <p class="aide-bloc">Montants après déductions et prise en charge par l'État. « Déjà appelé » : provisionnels de l'année précédente déjà appelés, lus nature par nature (TNS) ou répartis au prorata quand le courrier n'en donne que le total (artistes-auteurs). Chaque case se corrige ; un montant vide vaut zéro.</p>
+          <div class="cadre-table">
+            <table class="table-saisie">
+              <thead>
+                <tr><th>Nature</th>
+                  <th class="droite">Définitif <input type="text" id="anneeDef" class="annee-courte" aria-label="Année des cotisations définitives"></th>
+                  <th class="droite">Déjà appelé</th>
+                  <th class="droite">Régularisation</th>
+                  <th class="droite">Provisionnel <input type="text" id="anneeProv" class="annee-courte" aria-label="Année des cotisations provisionnelles"></th></tr>
+              </thead>
+              <tbody id="natures"></tbody>
+              <tfoot>
+                <tr><td>Total</td><td class="droite" id="totDef"></td><td class="droite" id="totAppele"></td><td class="droite" id="totRegul"></td><td class="droite" id="totProv"></td></tr>
+              </tfoot>
+            </table>
+          </div>
+          <p class="eyebrow" style="margin-top:24px">Calendrier des échéances</p>
+          <p class="aide-bloc">Échéances déjà appelées (un seul montant) et échéances à venir (provisionnel et régularisation). Une échéance globale porte d'abord le provisionnel de l'année ; le reste relève de l'année précédente. Cochez une échéance déjà passée en charges par la banque : elle est retirée de l'écriture, et sa part est déduite des charges au prorata des natures.</p>
+          <div class="cadre-table">
+            <table class="table-saisie">
+              <thead><tr><th>Échéance</th><th class="droite">Montant global</th><th class="droite">Provisionnel</th><th class="droite">Année précédente</th><th class="droite">Total</th><th>Déjà en charges</th></tr></thead>
+              <tbody id="echeances"></tbody>
+              <tfoot><tr><td>Total</td><td></td><td class="droite" id="totEchProv"></td><td class="droite" id="totEchN1"></td><td class="droite" id="totEch"></td><td></td></tr></tfoot>
+            </table>
+          </div>
+          <p><button class="btn ghost" id="ajoutEcheance" type="button">Ajouter une échéance</button></p>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">04 — Ventilation par compte</p>
+          <div class="cadre-table">
+            <table id="ventilation">
+              <thead><tr><th>Ligne</th><th>Compte</th><th class="droite" id="titreRegul">Année précédente</th><th class="droite" id="titreProv">Provisionnel</th><th class="droite">Total</th></tr></thead>
+              <tbody id="corpsVentilation"></tbody>
+              <tfoot><tr><td>Total</td><td></td><td class="droite" id="vTotRegul"></td><td class="droite" id="vTotProv"></td><td class="droite" id="vTot"></td></tr></tfoot>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="barre">
+            <p class="eyebrow">05 — Écriture</p>
+            <div class="actions">
+              <span class="etat" id="etat" role="status"></span>
+              <button class="btn" id="copier" type="button">Copier pour ACDCompta</button>
+            </div>
+          </div>
+          <div class="cadre-table">
+            <table>
+              <thead>
+                <tr><th>N°</th><th>Date</th><th>Pièce</th><th>Compte</th><th>Libellé</th><th class="droite">Débit</th><th class="droite">Crédit</th></tr>
+              </thead>
+              <tbody id="lignes"></tbody>
+            </table>
+          </div>
+          <div class="vide" id="vide" hidden></div>
+        </section>
+      </div>
+
+    </div>
+  </div>
+  <!-- Montants du courrier, échéances et cases cochées, recopiés à chaque calcul : le menu des
+       dossiers les enregistre et les rouvre comme un champ, et l'étiquette « Exemple » les compare
+       à l'exemple de départ. -->
+  <input type="hidden" id="donneesCourrier">
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Charges par nature au débit, compte Urssaf au crédit par échéance</span>
+    <span>Lecture et calcul dans votre navigateur : le courrier n'est jamais envoyé.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script src="lecteur.js"></script>
+<script src="urssaf-moteur.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, $ = M.$, U = window.MoteurUrssaf, L = window.MiniLecteur;
+  var MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+  var NATURES_TNS = ["vieillesse", "complementaire", "invalidite", "maladie", "ij", "famille", "csg", "cfp"];
+  var NATURES_AA = ["vieillesse", "vieillesseDeplaf", "maladie", "csg", "crds", "cfp"];
+
+  // Données de travail : celles du courrier lu, corrigées à la main. Au départ, les natures d'un
+  // courrier TNS, vides.
+  // Exemple de départ : courrier TNS fictif (septembre 2026), en centimes. Régularisation 2025 de
+  // 1 340 € sur trois échéances, provisionnel 2026 de 18 310 € dont 4 500 € déjà appelés.
+  function e(n) { return n * 100; }
+  function dt(j, m) { return { a: 2026, m: m, j: j }; }
+  var EXEMPLE = {
+    modele: "tns", anneeDef: 2025, anneeProv: 2026, tauxCsg: { def: 9.7, prov: 9.7 }, csgDeductible: { prov: e(2804) },
+    def: { vieillesse: e(6100), complementaire: e(2900), invalidite: e(410), maladie: e(2900), ij: e(160), famille: e(1240), csg: e(3880), cfp: e(118) },
+    appele: { vieillesse: e(5800), complementaire: e(2700), invalidite: e(400), maladie: e(2600), ij: e(150), famille: e(1100), csg: e(3500), cfp: e(118) },
+    prov: { vieillesse: e(6300), complementaire: e(3000), invalidite: e(420), maladie: e(3000), ij: e(170), famille: e(1300), csg: e(4000), cfp: e(120) },
+    echeances: [
+      { date: dt(5, 2), montant: e(1500), global: true }, { date: dt(5, 5), montant: e(1500), global: true }, { date: dt(5, 8), montant: e(1500), global: true },
+      { date: dt(5, 10), prov: e(4600), regul: e(447) }, { date: dt(5, 11), prov: e(4600), regul: e(447) }, { date: dt(5, 12), prov: e(4610), regul: e(446) }
+    ]
+  };
+  function copie(o) { return JSON.parse(JSON.stringify(o)); }
+  function vide() { return { modele: "tns", anneeDef: null, anneeProv: null, def: {}, appele: {}, prov: {}, tauxCsg: {}, csgDeductible: {}, echeances: [] }; }
+  function naturesDe(x) {
+    var base = x.modele === "artistes" ? NATURES_AA : NATURES_TNS;
+    var lues = Object.keys(x.def || {}).concat(Object.keys(x.prov || {}));
+    var r = U.NATURES.map(function (n) { return n.code; }).filter(function (c) { return lues.indexOf(c) >= 0 || (x.modele !== "tns" && base.indexOf(c) >= 0); });
+    return r.length ? r : base.slice();
+  }
+  var d = copie(EXEMPLE), exclues = [], natures = naturesDe(d);
+
+  // État complet de l'outil dans le champ caché : écrit à chaque calcul, relu quand le menu des
+  // dossiers rouvre un enregistrement ou quand « Remettre l'exemple » remet la valeur de départ.
+  function ecritEtat() { $("donneesCourrier").value = JSON.stringify({ d: d, exclues: exclues }); }
+  // Relu à l'évènement « mini-outils-reinitialise » : les champs viennent de reprendre leurs
+  // valeurs, et le calcul relancé ensuite par les autres champs réécrirait l'ancien état.
+  function chargeEtat() {
+    var x;
+    try { x = JSON.parse($("donneesCourrier").value); } catch (err) { return; }
+    if (!x || !x.d) return;
+    d = x.d; exclues = x.exclues || []; natures = naturesDe(d);
+    dessineNatures(); dessineEcheances(); calcule();
+  }
+  document.addEventListener("mini-outils-reinitialise", chargeEtat);
+  $("donneesCourrier").addEventListener("input", chargeEtat);
+  // « Vider » (bouton commun) efface les champs saisis ; les tableaux du courrier repartent à blanc.
+  document.addEventListener("click", function (ev) {
+    if (!ev.target.closest || !ev.target.closest("#vider")) return;
+    d = vide(); exclues = []; natures = naturesDe(d);
+    dessineNatures(); dessineEcheances(); calcule();
+  });
+
+  function montant(c) { return c ? M.affiche(c).replace(/,00$/, "") : ""; }
+  function lu(txt) { var c = M.centimes(txt); return isNaN(c) ? null : c; }
+  function iso(dt) { return dt.a + "-" + M.deux(dt.m) + "-" + M.deux(dt.j); }
+  function somme(o) { return Object.keys(o).reduce(function (t, k) { return t + (o[k] || 0); }, 0); }
+  function nonNuls(o) { var r = {}; Object.keys(o).forEach(function (k) { if (o[k]) r[k] = o[k]; }); return r; }
+
+  // ---------- Comptes de charges ----------
+  U.GROUPES.forEach(function (g) {
+    var div = document.createElement("div");
+    div.className = "champ";
+    div.innerHTML = '<label for="compte-' + g.code + '"></label><input type="text" id="compte-' + g.code + '">';
+    div.querySelector("label").textContent = g.nom;
+    div.querySelector("input").value = g.compte;
+    div.querySelector("input").addEventListener("input", calcule);
+    $("comptes").appendChild(div);
+  });
+
+  // ---------- Tableau 03 ----------
+  function champ(valeur, surSaisie, nom) {
+    var i = document.createElement("input");
+    i.type = "text"; i.inputMode = "decimal"; i.value = montant(valeur); i.setAttribute("aria-label", nom);
+    i.addEventListener("input", function () {
+      var c = lu(i.value);
+      i.classList.toggle("erreur", c === null);
+      if (c !== null) { surSaisie(c); calcule(); }
+    });
+    return i;
+  }
+  function cellule(tr, contenu, classe) {
+    var td = document.createElement("td");
+    if (classe) td.className = classe;
+    if (contenu && contenu.nodeType) td.appendChild(contenu); else if (contenu != null) td.textContent = contenu;
+    tr.appendChild(td);
+    return td;
+  }
+  function dessineNatures() {
+    var corps = $("natures");
+    corps.textContent = "";
+    natures.forEach(function (code) {
+      var tr = document.createElement("tr"), nom = U.nomNature(code);
+      cellule(tr, nom === "CSG" && d.tauxCsg.def > 9.5 ? "CSG/CRDS" : nom);
+      cellule(tr, champ(d.def[code] || 0, function (v) { d.def[code] = v; }, nom + " définitif"));
+      cellule(tr, champ(d.appele[code] || 0, function (v) { d.appele[code] = v; }, nom + " déjà appelé"));
+      cellule(tr, "", "droite regul-nature").setAttribute("data-nature", code);
+      cellule(tr, champ(d.prov[code] || 0, function (v) { d.prov[code] = v; }, nom + " provisionnel"));
+      corps.appendChild(tr);
+    });
+    $("anneeDef").value = d.anneeDef || "";
+    $("anneeProv").value = d.anneeProv || "";
+  }
+  function dessineEcheances() {
+    var corps = $("echeances");
+    corps.textContent = "";
+    d.echeances.forEach(function (e, i) {
+      var tr = document.createElement("tr");
+      if (exclues.indexOf(i) >= 0) tr.className = "exclue";
+      var date = document.createElement("input");
+      date.type = "date"; date.value = iso(e.date); date.setAttribute("aria-label", "Date de l'échéance " + (i + 1));
+      date.addEventListener("change", function () { var x = M.lireDate(date.value); if (x) { e.date = x; calcule(); } });
+      cellule(tr, date);
+      if (e.global) {
+        cellule(tr, champ(e.montant, function (v) { e.montant = v; }, "Montant global de l'échéance " + (i + 1)));
+        cellule(tr, "", "droite part-prov");
+        cellule(tr, "", "droite part-n1");
+      } else {
+        cellule(tr, "");
+        cellule(tr, champ(e.prov, function (v) { e.prov = v; }, "Provisionnel de l'échéance " + (i + 1)));
+        cellule(tr, champ(e.regul, function (v) { e.regul = v; }, "Régularisation de l'échéance " + (i + 1)));
+      }
+      cellule(tr, "", "droite total-echeance");
+      var c = document.createElement("input");
+      c.type = "checkbox"; c.checked = exclues.indexOf(i) >= 0; c.setAttribute("aria-label", "Échéance " + (i + 1) + " déjà passée en charges");
+      c.addEventListener("change", function () {
+        exclues = exclues.filter(function (x) { return x !== i; });
+        if (c.checked) exclues.push(i);
+        tr.classList.toggle("exclue", c.checked);
+        calcule();
+      });
+      cellule(tr, c);
+      corps.appendChild(tr);
+    });
+  }
+  ["anneeDef", "anneeProv"].forEach(function (id) {
+    $(id).addEventListener("input", function () { var a = parseInt(this.value, 10); d[id] = a > 1900 ? a : null; calcule(); });
+  });
+  $("ajoutEcheance").addEventListener("click", function () {
+    var der = d.echeances[d.echeances.length - 1];
+    d.echeances.push({ date: der ? M.decale(der.date, 1) : { a: d.anneeProv || new Date().getFullYear(), m: 1, j: 15 }, prov: 0, regul: 0 });
+    dessineEcheances();
+    calcule();
+  });
+
+  // ---------- Calcul ----------
+  function calcule() {
+    ecritEtat();
+    var alertes = (d.alertesLecture || []).slice();
+    var totDef = somme(d.def), totApp = somme(d.appele), totProv = somme(d.prov);
+    $("totDef").textContent = M.affiche(totDef);
+    $("totAppele").textContent = M.affiche(totApp);
+    $("totRegul").textContent = M.affiche(totDef - totApp);
+    $("totProv").textContent = M.affiche(totProv);
+    Array.prototype.forEach.call($("natures").querySelectorAll(".regul-nature"), function (td) {
+      var k = td.getAttribute("data-nature");
+      td.textContent = (d.def[k] || d.appele[k]) ? M.affiche((d.def[k] || 0) - (d.appele[k] || 0)) : "";
+    });
+    $("titreRegul").textContent = (d.anneeDef || "N-1") + "";
+    $("titreProv").textContent = "Prov " + (d.anneeProv || "N");
+
+    var tauxDed = parseFloat(String($("tauxDed").value).replace(",", "."));
+    $("tauxDed").classList.toggle("erreur", !(tauxDed > 0 && tauxDed < 10));
+    if (!(tauxDed > 0 && tauxDed < 10)) tauxDed = 6.8;
+
+    var donnees = { anneeDef: d.anneeDef, anneeProv: d.anneeProv, def: nonNuls(d.def), appele: nonNuls(d.appele), prov: nonNuls(d.prov), tauxCsg: d.tauxCsg, echeances: d.echeances };
+    var v = U.ventiler(donnees, { tauxCsgDed: tauxDed, exclues: exclues });
+
+    // Calendrier : part de provisionnel et d'année précédente de chaque échéance.
+    var lignesEch = $("echeances").querySelectorAll("tr"), tP = 0, tN = 0;
+    v.credits.forEach(function (c, i) {
+      var tr = lignesEch[i];
+      if (!tr) return;
+      tP += c.prov; tN += c.n1;
+      tr.querySelector(".total-echeance").textContent = M.affiche(c.montant);
+      if (c.global) {
+        tr.querySelector(".part-prov").textContent = M.affiche(c.prov);
+        tr.querySelector(".part-n1").textContent = M.affiche(c.n1);
+      }
+    });
+    $("totEchProv").textContent = M.affiche(tP);
+    $("totEchN1").textContent = M.affiche(tN);
+    $("totEch").textContent = M.affiche(tP + tN);
+
+    alertes = alertes.concat(v.alertes);
+    if (v.supplement > 0) alertes.push("Le calendrier " + d.anneeProv + " porte " + M.affiche(v.supplement) + " € de provisionnels " + d.anneeDef + " en plus de la régularisation (" + M.affiche(v.regulTotal) + " €) : ils sont ajoutés aux charges " + d.anneeDef + ", au prorata des provisionnels déjà appelés de chaque nature.");
+    if (!d.echeances.length && (totDef || totProv)) alertes.push("Aucune échéance : le compte Urssaf est crédité en une seule ligne. Ajoutez le calendrier pour un crédit par échéance.");
+    // CSG déductible annoncée par l'Urssaf (courrier TNS) : contrôle du calcul.
+    if (d.csgDeductible.prov && d.prov.csg && d.tauxCsg.prov) {
+      var calc = Math.round(d.prov.csg * tauxDed / d.tauxCsg.prov / 100) * 100;
+      if (Math.abs(calc - d.csgDeductible.prov) > 100) alertes.push("CSG déductible " + d.anneeProv + " calculée (" + M.affiche(calc) + " €) différente de celle du courrier (" + M.affiche(d.csgDeductible.prov) + " €) : vérifiez le taux de CSG déductible.");
+    }
+
+    dessineVentilation(v);
+
+    var comptes = {};
+    U.GROUPES.forEach(function (g) { comptes[g.code] = $("compte-" + g.code).value.trim() || g.compte; });
+    var dt = M.lireDate($("date").value);
+    var ecr = U.ecritures(v, { date: dt, piece: $("piece").value.trim(), tiers: $("tiers").value.trim() || "431600", prefixe: $("prefixe").value || "Urssaf - ", comptes: comptes });
+    var blocage = "";
+    if (!totDef && !totProv) { blocage = "Déposez le courrier Urssaf, ou saisissez les montants dans le tableau 03."; ecr = []; }
+    else if (!dt) { blocage = "Renseignez la date de l'écriture."; ecr = []; }
+    M.rendre(ecr, blocage, alertes);
+  }
+
+  // Tableau 04, chaque montant avec sa piste de calcul.
+  function dessineVentilation(v) {
+    var corps = $("corpsVentilation");
+    corps.textContent = "";
+    var parGroupe = {};
+    v.lignes.forEach(function (l) { (parGroupe[l.groupe] = parGroupe[l.groupe] || {})[l.periode] = l; });
+    var tR = 0, tP = 0, n = 0;
+    U.GROUPES.forEach(function (g) {
+      var x = parGroupe[g.code];
+      if (!x) return;
+      n++;
+      var tr = document.createElement("tr");
+      cellule(tr, g.nom);
+      cellule(tr, $("compte-" + g.code).value.trim() || g.compte, "compte");
+      var r = x.n1 ? x.n1.montant : 0, p = x.prov ? x.prov.montant : 0;
+      tR += r; tP += p;
+      [["n1", r], ["prov", p]].forEach(function (c) {
+        var td = cellule(tr, c[1] ? M.affiche(c[1]) : "", "droite"), l = x[c[0]];
+        if (l) M.pisteCalcul(td, { contexte: "Ventilation par compte", titre: l.libelle, lignes: l.piste, cle: g.code + "." + c[0] });
+      });
+      var tot = cellule(tr, M.affiche(r + p), "droite");
+      if (x.n1 && x.prov) M.pisteCalcul(tot, { contexte: "Ventilation par compte", titre: g.nom + " total", lignes: [["", x.n1.libelle, r], ["+", x.prov.libelle, p], ["=", g.nom + " total", r + p]], cle: g.code + ".total", sources: [g.code + ".n1", g.code + ".prov"] });
+      corps.appendChild(tr);
+    });
+    $("vTotRegul").textContent = M.affiche(tR);
+    $("vTotProv").textContent = M.affiche(tP);
+    $("vTot").textContent = M.affiche(tR + tP);
+    if (n) M.navigationFleches(corps, ".a-piste");
+  }
+
+  // ---------- Lecture du courrier ----------
+  function lisFichier(f) {
+    if (!f) return;
+    $("depot").classList.add("occupe");
+    L.lireDocument(f, { pagesMax: 10, pagesOcrMax: 6, etat: function (t) { $("etatLecture").textContent = t; } }).then(function (doc) {
+      var r = U.lire(doc.lignes);
+      if (!r.reconnu) {
+        $("etatLecture").textContent = "Courrier non reconnu : aucun tableau « Montant détaillé de vos cotisations » trouvé. Saisissez les montants dans le tableau 03.";
+        return;
+      }
+      d = { modele: r.modele, anneeDef: r.anneeDef, anneeProv: r.anneeProv, def: r.def, appele: r.appele, prov: r.prov, tauxCsg: r.tauxCsg, csgDeductible: r.csgDeductible, echeances: r.echeances, alertesLecture: r.alertes.slice() };
+      if (doc.ocr) d.alertesLecture.unshift("Courrier scanné, lu par reconnaissance de caractères : vérifiez chaque montant.");
+      if (r.appeleReparti) d.alertesLecture.push("Le courrier ne donne que le total des provisionnels " + r.anneeDef + " déjà appelés (" + M.affiche(r.appeleTotal) + " €) : il est réparti entre les natures au prorata des cotisations définitives.");
+      natures = naturesDe(d);
+      exclues = [];
+      if (r.dateCourrier) $("date").value = iso(r.dateCourrier);
+      if (!$("piece").value && r.anneeProv) $("piece").value = "URSSAF" + r.anneeProv;
+      dessineNatures();
+      dessineEcheances();
+      $("etatLecture").textContent = "Courrier " + (r.modele === "tns" ? "travailleur indépendant" : r.modele === "artistes" ? "artiste-auteur" : "") + " lu" +
+        (r.dateCourrier ? " (" + r.dateCourrier.j + " " + MOIS[r.dateCourrier.m - 1] + " " + r.dateCourrier.a + ")" : "") +
+        " : définitif " + (r.anneeDef || "?") + " et provisionnel " + (r.anneeProv || "?") + ", " + r.echeances.length + " échéance" + (r.echeances.length > 1 ? "s" : "") + ".";
+      // Comme une saisie : le calcul repart et l'étiquette « Exemple » disparaît.
+      $("date").dispatchEvent(new Event("input", { bubbles: true }));
+    }, function (e) {
+      $("etatLecture").textContent = "Lecture impossible : " + (e && e.message || "erreur") + ".";
+    }).then(function () { $("depot").classList.remove("occupe"); });
+  }
+  $("fichier").addEventListener("change", function () { lisFichier(this.files[0]); this.value = ""; });
+  ["dragenter", "dragover"].forEach(function (t) { $("depot").addEventListener(t, function (e) { e.preventDefault(); $("depot").classList.add("survol"); }); });
+  ["dragleave", "drop"].forEach(function (t) { $("depot").addEventListener(t, function () { $("depot").classList.remove("survol"); }); });
+  $("depot").addEventListener("drop", function (e) { e.preventDefault(); lisFichier(e.dataTransfer.files[0]); });
+  window.addEventListener("dragover", function (e) { e.preventDefault(); });
+  window.addEventListener("drop", function (e) { if (!$("depot").contains(e.target)) e.preventDefault(); });
+
+  dessineNatures();
+  dessineEcheances();
+  M.brancher(["date", "piece", "prefixe", "tiers", "tauxDed"], calcule);
+})();
+</script>
+</body>
+</html>

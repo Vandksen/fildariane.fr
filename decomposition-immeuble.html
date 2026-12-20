@@ -1,0 +1,588 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Décomposition d'un bien immobilier par composants (terrain, gros œuvre, façades, installations, agencements), avec les durées d'amortissement et l'écriture d'acquisition à coller dans ACDCompta ou Sage Génération Experts. Gratuit, sans envoi de données.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Décomposition d'un immeuble — Le Fil d’Ariane</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Le Fil d’Ariane">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Décomposition d'un immeuble — Le Fil d’Ariane">
+<meta property="og:description" content="Décomposition d'un bien immobilier par composants (terrain, gros œuvre, façades, installations, agencements), avec les durées d'amortissement et l'écriture d'acquisition à coller dans ACDCompta ou Sage Génération Experts. Gratuit, sans envoi de données.">
+<meta property="og:url" content="https://fildariane.fr/decomposition-immeuble.html">
+<link rel="canonical" href="https://fildariane.fr/decomposition-immeuble.html">
+<meta property="og:image" content="https://fildariane.fr/images/og/decomposition-immeuble.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="« Décomposition immeuble », un outil du Fil d’Ariane, sur un navire dans la tempête, avec le slogan « Quand la période fiscale se déchaîne, gardez le cap. »">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="commun.css">
+<!-- Polices de tout écran, demandées dès l'en-tête plutôt qu'après la lecture du style. -->
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* Tableau de saisie des composants : un composant par ligne. */
+.composants { display: grid; grid-template-columns: 82px minmax(0, 1fr) 56px 56px; gap: 8px; align-items: end; }
+.composants .tete { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.composants { margin-top: 0; }
+.composants input { min-width: 0; }
+.composants input.droite { text-align: right; }
+/* Ligne du terrain : libellé et durée fixes, à la place des champs. */
+.composants .fixe { display: flex; align-items: center; height: 38px; padding: 0 10px; font-family: var(--mono); font-size: 13px; color: var(--muted); border: 1px dashed var(--line); border-radius: var(--rayon-m); }
+.composants .fixe.droite { justify-content: flex-end; }
+.composants .separateur { grid-column: 1 / -1; height: 1px; margin: 4px 0; background: var(--line); }
+/* Contrôle des 100 % sous le tableau : message de réussite quand le compte est bon, d'erreur sinon
+   (.message de commun.css) ; libellé à gauche, somme à droite. */
+.controle-pct { font-family: var(--mono); font-size: 12px; }
+.controle-pct .libelle { flex: 1; }
+.controle-pct strong { font-weight: 700; text-align: right; }
+/* Type de bien : cinq choix dans une colonne étroite, sur deux rangées, icône au-dessus du libellé. */
+.type-bien div.segments { flex-wrap: wrap; border-radius: var(--rayon-bouton); }
+.type-bien div.segments button.avec-icone { flex: 1 1 30%; flex-direction: column; gap: 2px; padding: 6px 4px; border-radius: var(--rayon-bouton-int); font-size: 11px; }
+/* Repères du BOFiP pour le type de bien choisi : fourchettes et valeurs retenues. */
+.reperes-bofip { margin: 0 0 16px; }
+.reperes-bofip table { width: 100%; font-size: 12px; }
+.reperes-bofip td { white-space: normal; vertical-align: top; }
+.reperes-bofip td small { display: block; margin-top: 2px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.reperes-bofip td.retenu { color: var(--blue-texte); font-weight: 700; white-space: nowrap; }
+.reperes-bofip .source { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
+.reperes-bofip .source.adapte { color: var(--rouge); }
+</style>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur">
+    <p class="eyebrow">Immobilisations — approche par composants</p>
+    <h1>Décomposition d'un <em>immeuble.</em></h1>
+    <p class="lead">Cet outil répartit le prix d'un bien entre le terrain, non amortissable, et les composants de la construction, chacun avec sa durée d'amortissement. Il prépare aussi l'écriture d'acquisition.</p>
+    <p class="lead">Renseignez le bien et son prix. Choisissez le type de bien pour appliquer la décomposition moyenne du BOFiP, ou gardez « Personnalisé » et saisissez vos propres pourcentages et durées, à adapter au bien.</p>
+
+    <div class="grille">
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">01 — Bien immobilier</p>
+          <div class="champ">
+            <label for="dossier">Dossier<span class="aide">Facultatif, pour le justificatif PDF</span></label>
+            <input id="dossier" type="text" value="MIRABELLE ENTREPRISE">
+          </div>
+          <div class="champ">
+            <label for="date">Date d'acquisition</label>
+            <input id="date" type="date" value="2026-04-24">
+          </div>
+          <div class="champ">
+            <label for="rue">Rue du bien</label>
+            <input id="rue" type="text" value="6 rue de l'Église">
+          </div>
+          <div class="champ">
+            <label for="ville">Ville du bien</label>
+            <input id="ville" type="text" value="RAMBERVILLERS">
+          </div>
+          <div class="champ">
+            <label for="valeur">Valeur d'origine</label>
+            <input id="valeur" class="droite" type="text" inputmode="decimal" value="200000,00">
+          </div>
+          <div class="champ">
+            <label for="droits">Droits d'enregistrement</label>
+            <input id="droits" class="droite" type="text" inputmode="decimal">
+          </div>
+          <div class="champ">
+            <label for="honoraires">Honoraires<span class="aide">Notaire ou agent immobilier</span></label>
+            <input id="honoraires" class="droite" type="text" inputmode="decimal">
+          </div>
+          <div class="champ">
+            <span class="etiquette">Compte vendeur automatique</span>
+            <span class="valeur code" id="tiersAuto"></span>
+          </div>
+          <div class="champ">
+            <label for="tiersForce">Compte vendeur forcé<span class="aide">Facultatif</span></label>
+            <input id="tiersForce" type="text">
+          </div>
+          <div class="champ">
+            <label for="piece">Pièce<span class="aide">Vide : code automatique de 6 caractères</span></label>
+            <input id="piece" type="text">
+          </div>
+          <div class="champ total">
+            <span class="etiquette">Valeur totale du bien</span>
+            <span class="valeur" id="totalBien"></span>
+          </div>
+          <ul class="alertes" id="alertes"></ul>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">02 — Composants</p>
+          <div class="champ pleine type-bien">
+            <label for="typeBien">Type de bien<span class="aide">Décomposition moyenne du BOFiP</span></label>
+            <select id="typeBien" class="segments">
+              <option value="" data-icone="libre">Personnalisé</option>
+              <option value="activite" data-icone="activite">Locaux d'activité</option>
+              <option value="commerce" data-icone="commerce">Centres commerciaux</option>
+              <option value="logement" data-icone="maison">Logements</option>
+              <option value="bureaux" data-icone="bureaux">Bureaux</option>
+            </select>
+          </div>
+          <div class="reperes-bofip" id="reperes" hidden></div>
+          <p class="aide-bloc">Le terrain, non amortissable, et les composants se partagent la valeur totale du bien : leurs pourcentages, terrain compris, doivent faire 100. Durées d'amortissement en années.</p>
+          <div class="composants">
+            <span class="tete">Compte</span><span class="tete">Composant</span><span class="tete">%</span><span class="tete">Durée</span>
+            <input id="cptTerrain" class="saisie-champ" type="text" inputmode="numeric" aria-label="Compte du terrain" placeholder="211000" value="211000">
+            <span class="fixe">Terrain</span>
+            <input id="tauxTerrain" class="saisie-champ droite" type="text" inputmode="decimal" aria-label="Part du terrain, en % de la valeur totale" placeholder="10" value="10">
+            <span class="fixe droite" title="Non amortissable">—</span>
+            <span class="separateur" aria-hidden="true"></span>
+            <input id="cpt1" class="saisie-champ" type="text" inputmode="numeric" aria-label="Compte, composant 1" value="213110">
+            <input id="nom1" class="saisie-champ" type="text" aria-label="Composant 1" value="Gros œuvre">
+            <input id="pct1" class="saisie-champ droite" type="text" inputmode="decimal" aria-label="Pourcentage, composant 1" value="41">
+            <input id="dur1" class="saisie-champ droite" type="text" inputmode="numeric" aria-label="Durée, composant 1" value="50">
+            <input id="cpt2" class="saisie-champ" type="text" inputmode="numeric" aria-label="Compte, composant 2" value="213120">
+            <input id="nom2" class="saisie-champ" type="text" aria-label="Composant 2" value="Façades et étanchéité">
+            <input id="pct2" class="saisie-champ droite" type="text" inputmode="decimal" aria-label="Pourcentage, composant 2" value="13">
+            <input id="dur2" class="saisie-champ droite" type="text" inputmode="numeric" aria-label="Durée, composant 2" value="30">
+            <input id="cpt3" class="saisie-champ" type="text" inputmode="numeric" aria-label="Compte, composant 3" value="213500">
+            <input id="nom3" class="saisie-champ" type="text" aria-label="Composant 3" value="Installation générale et technique">
+            <input id="pct3" class="saisie-champ droite" type="text" inputmode="decimal" aria-label="Pourcentage, composant 3" value="18">
+            <input id="dur3" class="saisie-champ droite" type="text" inputmode="numeric" aria-label="Durée, composant 3" value="20">
+            <input id="cpt4" class="saisie-champ" type="text" inputmode="numeric" aria-label="Compte, composant 4" value="213510">
+            <input id="nom4" class="saisie-champ" type="text" aria-label="Composant 4" value="Agencements">
+            <input id="pct4" class="saisie-champ droite" type="text" inputmode="decimal" aria-label="Pourcentage, composant 4" value="18">
+            <input id="dur4" class="saisie-champ droite" type="text" inputmode="numeric" aria-label="Durée, composant 4" value="10">
+            <input id="cpt5" class="saisie-champ" type="text" inputmode="numeric" aria-label="Compte, composant 5">
+            <input id="nom5" class="saisie-champ" type="text" aria-label="Composant 5">
+            <input id="pct5" class="saisie-champ droite" type="text" inputmode="decimal" aria-label="Pourcentage, composant 5">
+            <input id="dur5" class="saisie-champ droite" type="text" inputmode="numeric" aria-label="Durée, composant 5">
+          </div>
+          <!-- Contrôle des 100 % : la somme du terrain et des composants, recalculée à chaque saisie. -->
+          <p class="message controle-pct" id="controlePct" role="status"></p>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">03 — Vérification</p>
+          <div class="champ"><span class="etiquette">Somme des pourcentages</span><span class="valeur droite" id="sommePct"></span></div>
+          <div class="champ"><span class="etiquette">Total débit</span><span class="valeur droite" id="totDebit"></span></div>
+          <div class="champ"><span class="etiquette">Total crédit</span><span class="valeur droite" id="totCredit"></span></div>
+          <div class="champ"><span class="etiquette">Équilibre</span><span class="valeur droite"><span id="equilibre"></span></span></div>
+          <div class="champ"><span class="etiquette">Lignes générées</span><span class="valeur droite" id="nbLignes"></span></div>
+        </section>
+      </div>
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">04 — Décomposition</p>
+          <div class="cadre-table">
+            <table>
+              <thead>
+                <tr><th>Compte</th><th>Composant</th><th class="droite">%</th><th class="droite">Valeur</th><th class="droite">Durée</th><th class="droite">Dotation par an</th></tr>
+              </thead>
+              <tbody id="detail"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="barre">
+            <p class="eyebrow">05 — Note de calcul</p>
+            <div class="actions">
+              <span class="etat" id="etatNote" role="status"></span>
+              <button class="btn ghost" id="copierNote" type="button">Copier la note</button>
+              <button class="btn ghost" id="pdf" type="button">Télécharger le justificatif PDF</button>
+            </div>
+          </div>
+          <p class="note" id="note"></p>
+        </section>
+
+        <section class="panel">
+          <div class="barre">
+            <p class="eyebrow">06 — Écriture d'acquisition</p>
+            <div class="actions">
+              <span class="etat" id="etat" role="status"></span>
+              <button class="btn" id="copier" type="button">Copier pour ACDCompta</button>
+            </div>
+          </div>
+          <div class="cadre-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>N°</th><th>Date</th><th>Pièce</th><th>Compte</th><th>Libellé</th>
+                  <th class="droite">Débit</th><th class="droite">Crédit</th>
+                </tr>
+              </thead>
+              <tbody id="lignes"></tbody>
+            </table>
+          </div>
+          <div class="vide" id="vide" hidden></div>
+        </section>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Colonnes copiées : date — pièce — compte — libellé — débit — crédit</span>
+    <span>Calcul effectué dans votre navigateur : vos saisies ne sont jamais envoyées.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script src="pdf.js"></script>
+<script src="pdf-bofip.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, $ = M.$;
+  var RANGS = [1, 2, 3, 4, 5];
+  var ids = ["typeBien", "dossier", "date", "rue", "ville", "valeur", "droits", "honoraires", "tauxTerrain", "cptTerrain", "tiersForce", "piece"];
+  RANGS.forEach(function (i) { ids.push("cpt" + i, "nom" + i, "pct" + i, "dur" + i); });
+  var note = "";
+  var dernier = null;   // dernier calcul valide, repris par le justificatif PDF
+
+  // Décomposition moyenne par type de bien : BOFiP, BOI-ANNX-000115-20141013 (méthode par
+  // composants). Pour chaque composant, la fourchette de durée en années et celle de la
+  // quote-part en % du prix de revient d'une construction neuve. « Sup à » et « Inf à » n'ont
+  // qu'une borne, retenue telle quelle. Le terrain n'y a pas de valeur.
+  var BOFIP = {
+    source: "BOFiP, BOI-ANNX-000115-20141013 — Évaluation des actifs immobilisés, méthode par composants",
+    composants: [
+      { nom: "Gros œuvre", compte: "213110" }, { nom: "Façades et étanchéité", compte: "213120" },
+      { nom: "Installation générale et technique", compte: "213500" }, { nom: "Agencements", compte: "213510" }
+    ],
+    types: {
+      activite: { nom: "Locaux d'activité", duree: [[25, 50], [20, 40], [15, 30], [7, 15]], part: [[60, 90], [5, 10], [5, 15], [5, 15]] },
+      commerce: { nom: "Centres commerciaux", duree: [[40, null, "Sup à 40"], [20, 30], [10, 25], [5, 15]], part: [[40, 60], [10, 25], [15, 30], [10, 20]] },
+      logement: { nom: "Logements", duree: [[50, null, "Sup à 50"], [20, 50], [15, 30], [5, 15]], part: [[40, 50], [5, 20], [20, 30], [20, 25]] },
+      bureaux: { nom: "Bureaux", duree: [[null, 40, "Inf à 40"], [20, 40], [15, 30], [7, 15]], part: [[40, 60], [10, 25], [15, 30], [10, 20]] }
+    }
+  };
+  function fourchette(f) { return f[2] || f[0] + " à " + f[1]; }
+  function milieu(f) { return f[0] === null ? f[1] : f[1] === null ? f[0] : (f[0] + f[1]) / 2; }
+  // Valeurs moyennes d'un type : milieu de chaque fourchette. Les quotes-parts du BOFiP sont
+  // ramenées à proportion à la part hors terrain (100 % moins le terrain), en pourcentages
+  // entiers (le reste de l'arrondi va aux plus fortes décimales ; si le terrain a des
+  // décimales, le dernier reliquat va au plus gros composant). Durées arrondies à l'année.
+  // pct est en centièmes de pour cent, comme les saisies : 38 % -> 3800.
+  function moyennes(cle, taux) {
+    var T = BOFIP.types[cle], milieux = T.part.map(milieu), somme = milieux.reduce(function (a, b) { return a + b; }, 0);
+    var cible = 10000 - taux;
+    var bruts = milieux.map(function (m) { return m * cible / somme; }), pcts = bruts.map(function (b) { return Math.floor(b / 100) * 100; });
+    var manque = cible - pcts.reduce(function (a, b) { return a + b; }, 0);
+    var ordre = bruts.map(function (b, k) { return k; }).sort(function (a, b) { return (bruts[b] - pcts[b]) - (bruts[a] - pcts[a]); });
+    ordre.slice(0, Math.floor(manque / 100)).forEach(function (k) { pcts[k] += 100; });
+    if (manque % 100) pcts[milieux.indexOf(Math.max.apply(null, milieux))] += manque % 100;
+    return BOFIP.composants.map(function (c, k) {
+      return { nom: c.nom, compte: c.compte, duree: Math.round(milieu(T.duree[k])), pct: pcts[k],
+               fDuree: fourchette(T.duree[k]), fPart: fourchette(T.part[k]), milieuPart: milieux[k] };
+    });
+  }
+  // Part du terrain saisie, en centièmes de pour cent (10 % par défaut) ; null si elle n'est pas valide.
+  function tauxSaisi() {
+    var t = M.centimes($("tauxTerrain").value.trim() || "10");
+    return isNaN(t) || t < 0 || t > 10000 ? null : t;
+  }
+  function saisiePct(c) { return String(c / 100).replace(".", ","); }
+  // Applique la décomposition moyenne du type choisi aux quatre premiers composants ; le
+  // cinquième est vidé. Les comptes déjà saisis sont gardés.
+  function appliqueType() {
+    var cle = $("typeBien").value, taux = tauxSaisi();
+    if (!BOFIP.types[cle] || taux === null) return;
+    moyennes(cle, taux).forEach(function (m, k) {
+      var i = k + 1;
+      if (!$("cpt" + i).value.trim()) $("cpt" + i).value = m.compte;
+      $("nom" + i).value = m.nom;
+      $("pct" + i).value = saisiePct(m.pct);
+      $("dur" + i).value = String(m.duree);
+    });
+    ["cpt5", "nom5", "pct5", "dur5"].forEach(function (id) { $(id).value = ""; });
+  }
+  // Repères du type choisi, et si les composants saisis s'en écartent.
+  function reperesType(composants, taux) {
+    var cle = $("typeBien").value;
+    if (!BOFIP.types[cle]) return null;
+    var m = moyennes(cle, taux === null ? 1000 : taux);
+    var conforme = taux !== null && composants.length === m.length && composants.every(function (c, k) {
+      return c.nom === m[k].nom && c.pct === m[k].pct && c.duree === m[k].duree;
+    });
+    return { cle: cle, nom: BOFIP.types[cle].nom, lignes: m, conforme: conforme };
+  }
+  function afficheReperes(r) {
+    var zone = $("reperes");
+    zone.hidden = !r;
+    zone.textContent = "";
+    if (!r) return;
+    var cadre = document.createElement("div"), table = document.createElement("table"), tete = document.createElement("thead"), corps = document.createElement("tbody");
+    cadre.className = "cadre-table";
+    var ligne = function (parent, cellules, balise) {
+      var tr = document.createElement("tr");
+      cellules.forEach(function (c) {
+        var td = document.createElement(balise);
+        td.textContent = c[0];
+        if (c[1]) td.className = c[1];
+        tr.appendChild(td);
+      });
+      parent.appendChild(tr);
+    };
+    ligne(tete, [["Composant — fourchettes du BOFiP"], ["Retenu", "droite"]], "th");
+    r.lignes.forEach(function (l) {
+      ligne(corps, [[l.nom], [pourcent(l.pct) + " · " + l.duree + " ans", "droite retenu"]], "td");
+      var bofip = document.createElement("small");
+      bofip.textContent = l.fPart + " % · " + l.fDuree.toLowerCase() + " ans";
+      corps.lastChild.firstChild.appendChild(bofip);
+    });
+    table.append(tete, corps);
+    cadre.appendChild(table);
+    var source = document.createElement("p");
+    source.className = "source" + (r.conforme ? "" : " adapte");
+    source.textContent = r.conforme
+      ? "Milieu de chaque fourchette, quotes-parts ramenées à la part hors terrain, pour faire 100 % avec le terrain. Le BOFiP ne donne pas de part pour le terrain. Source : " + BOFIP.source + "."
+      : "Les composants saisis ne reprennent plus exactement la décomposition moyenne : ils ont été adaptés au bien.";
+    zone.append(cadre, source);
+  }
+
+  function pourcent(c) { return M.affiche(c).replace(/,00$/, "") + " %"; }
+  // Compte du vendeur : 467 suivi des trois premières lettres de la ville, comme dans le classeur.
+  // Un code postal devant la ville est ignoré : « 88700 RAMBERVILLERS » donne 467RAM.
+  function compteAuto(ville) {
+    var n = ville.replace(/^[\d\s]+/, "").toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Z0-9]/g, "");
+    return n ? "467" + n.slice(0, 3) : "";
+  }
+
+  var tauxPrecedent = null;   // dernière part du terrain valide, pour suivre ses changements
+  function calcule() {
+    var v = {};
+    ids.forEach(function (id) { v[id] = $(id).value.trim(); });
+    v.tauxTerrain = v.tauxTerrain || "10";
+    v.cptTerrain = v.cptTerrain || "211000";
+    var alertes = [], ecritures = [], blocage = "";
+
+    var d = M.lireDate(v.date);
+    var valeur = M.centimes(v.valeur), droits = M.centimes(v.droits), honoraires = M.centimes(v.honoraires);
+    var taux = M.centimes(v.tauxTerrain);   // en centièmes de pour cent : 10 % -> 1000
+    var tauxValide = !isNaN(taux) && taux >= 0 && taux <= 10000;
+    $("date").classList.toggle("erreur", !d);
+    [["valeur", valeur], ["droits", droits], ["honoraires", honoraires]].forEach(function (p) {
+      $(p[0]).classList.toggle("erreur", isNaN(p[1]) || p[1] < 0);
+    });
+    $("tauxTerrain").classList.toggle("erreur", !tauxValide);
+    var montantsValides = [valeur, droits, honoraires].every(function (m) { return !isNaN(m) && m >= 0; });
+
+    var auto = compteAuto(v.ville);
+    $("tiersAuto").textContent = auto || "—";
+    var cptTiers = v.tiersForce || auto;
+
+    // Composants saisis : une ligne entièrement vide est ignorée.
+    var composants = [], somme = 0, invalide = false;
+    RANGS.forEach(function (i) {
+      var pct = M.centimes(v["pct" + i]);
+      var duree = v["dur" + i] === "" ? 0 : (/^\d+$/.test(v["dur" + i]) ? parseInt(v["dur" + i], 10) : NaN);
+      var pctFaux = isNaN(pct) || pct < 0, dureeFausse = isNaN(duree);
+      $("pct" + i).classList.toggle("erreur", pctFaux);
+      $("dur" + i).classList.toggle("erreur", dureeFausse);
+      if (pctFaux || dureeFausse) { invalide = true; return; }
+      if (!v["cpt" + i] && !v["nom" + i] && !pct && !duree) return;
+      if (!pct) return;
+      somme += pct;
+      composants.push({ rang: i, cpt: v["cpt" + i], nom: v["nom" + i] || "Composant " + i, pct: pct, duree: duree });
+    });
+    var reperes = reperesType(composants, tauxValide ? taux : null);
+    if (tauxValide) somme += taux;   // le terrain compte dans les 100 %
+    tauxPrecedent = tauxValide ? taux : tauxPrecedent;
+    afficheReperes(reperes);
+    $("sommePct").textContent = invalide || !tauxValide ? "—" : pourcent(somme);
+    // Contrôle des 100 % sous le tableau des composants, à chaque saisie.
+    var ctl = $("controlePct"), ecart = 10000 - somme;
+    var juste = !invalide && tauxValide && composants.length > 0 && ecart === 0;
+    ctl.classList.toggle("succes", juste);
+    ctl.classList.toggle("erreur", !juste);
+    ctl.innerHTML = M.icone(juste ? "valide" : "erreur", 18);
+    var lib = document.createElement("span"), val = document.createElement("strong");
+    lib.className = "libelle";
+    lib.textContent = "Total terrain et composants";
+    val.textContent = invalide || !tauxValide ? "un pourcentage n'est pas un nombre"
+      : !composants.length ? "aucun composant"
+      : ecart === 0 ? "100 %"
+      : pourcent(somme) + (ecart > 0 ? " — il manque " + pourcent(ecart) : " — dépasse de " + pourcent(-ecart));
+    ctl.append(lib, val);
+
+    if (!montantsValides) blocage = "Un montant n'est pas un nombre valide.";
+    else if (valeur === 0) blocage = "Renseignez la valeur d'origine du bien.";
+    else if (!tauxValide) blocage = "La part du terrain doit être comprise entre 0 et 100.";
+    else if (invalide) blocage = "Un pourcentage ou une durée de composant n'est pas un nombre valide.";
+    else if (!composants.length) blocage = "Renseignez au moins un composant.";
+    else if (somme !== 10000) blocage = "La somme des pourcentages, terrain compris, fait " + pourcent(somme) + " : elle doit faire 100 %.";
+
+    var corps = $("detail");
+    corps.textContent = "";
+    note = "";
+    dernier = null;
+    if (!blocage) {
+      // Le terrain et les composants sont des pourcentages de la valeur totale (frais compris),
+      // qui font 100 % ensemble. Le dernier composant reçoit l'écart d'arrondi, pour que
+      // l'écriture soit équilibrée.
+      var total = valeur + droits + honoraires;
+      var terrain = Math.round(total * taux / 10000), reste = total - terrain, pose = 0;
+      composants.forEach(function (c, k) {
+        c.valeur = k === composants.length - 1 ? reste - pose : Math.round(total * c.pct / 10000);
+        pose += c.valeur;
+        c.dotation = c.duree ? Math.round(c.valeur / c.duree) : null;
+        if (!c.duree) alertes.push("Composant « " + c.nom + " » : renseignez la durée d'amortissement.");
+        if (!c.cpt) alertes.push("Composant « " + c.nom + " » : renseignez le compte, la ligne n'est pas générée.");
+      });
+      $("totalBien").textContent = M.affiche(total) + " €";
+
+      var dotations = 0;
+      var lignes = [{ cpt: v.cptTerrain, nom: "Terrain", pct: pourcent(taux), valeur: terrain, duree: "Non amortissable", dotation: "" }]
+        .concat(composants.map(function (c) {
+          dotations += c.dotation || 0;
+          return { cpt: c.cpt, nom: c.nom, pct: pourcent(c.pct), valeur: c.valeur,
+                   duree: c.duree ? c.duree + " ans" : "—", dotation: c.dotation === null ? "—" : M.affiche(c.dotation) };
+        }))
+        .concat([{ cpt: "", nom: "Total", pct: "", valeur: total, duree: "", dotation: M.affiche(dotations), total: true }]);
+      lignes.forEach(function (l) {
+        var tr = document.createElement("tr");
+        if (l.total) tr.className = "debut";
+        [[l.cpt, "compte"], [l.nom, "lib"], [l.pct, "droite"], [M.affiche(l.valeur), "droite"], [l.duree, "droite"], [l.dotation, "droite"]].forEach(function (c) {
+          var td = document.createElement("td");
+          td.textContent = c[0];
+          td.className = c[1];
+          tr.appendChild(td);
+        });
+        corps.appendChild(tr);
+      });
+
+      var adresse = [v.rue, v.ville].filter(Boolean).join(" à ");
+      note = "Décomposition de l'immeuble" + (adresse ? " " + adresse : "") + (d ? ", acquis le " + M.dateFr(d) : "") +
+             " : valeur d'origine " + M.affiche(valeur) + " Euros" +
+             (droits ? ", droits d'enregistrement " + M.affiche(droits) + " Euros" : "") +
+             (honoraires ? ", honoraires " + M.affiche(honoraires) + " Euros" : "") +
+             (droits || honoraires ? ", soit une valeur totale de " + M.affiche(total) + " Euros" : "") +
+             ". Terrain retenu pour " + pourcent(taux) + " de la valeur totale, soit " + M.affiche(terrain) +
+             " Euros, non amortissable. Reste " + M.affiche(reste) + " Euros répartis par composants, en pourcentage de la valeur totale : " +
+             composants.map(function (c) {
+               return c.nom + " " + pourcent(c.pct) + " soit " + M.affiche(c.valeur) + " Euros" + (c.duree ? " sur " + c.duree + " ans" : "");
+             }).join(" ; ") + "." +
+             (reperes ? " Type de bien : " + reperes.nom.toLowerCase() + ". " +
+                        (reperes.conforme ? "Pourcentages et durées repris de la décomposition moyenne du BOFiP (BOI-ANNX-000115-20141013), au milieu de chaque fourchette, quotes-parts ramenées à la part hors terrain."
+                                          : "Pourcentages et durées adaptés au bien, à partir de la décomposition moyenne du BOFiP (BOI-ANNX-000115-20141013).") : "");
+
+      dernier = { dossier: v.dossier, adresse: adresse, ville: v.ville, date: d, valeur: valeur, droits: droits, honoraires: honoraires,
+                  total: total, terrain: terrain, taux: taux, reste: reste, lignes: lignes, ecritures: ecritures, reperes: reperes };
+      if (!d) blocage = "Renseignez la date d'acquisition.";
+      else if (!cptTiers) blocage = "Renseignez la ville du bien ou le compte vendeur forcé.";
+      else if (composants.some(function (c) { return !c.cpt; })) blocage = "Renseignez le compte de chaque composant.";
+      else {
+        var piece = v.piece || M.code6(["immeuble", v.date, v.rue, v.ville, total, taux, somme, cptTiers].join("|"));
+        var date = M.dateFr(d), lieu = v.ville ? " à " + v.ville : "";
+        // Ordre du classeur : vendeur au crédit, puis terrain et composants au débit.
+        ecritures.push({ date: date, piece: piece, compte: cptTiers, libelle: "Acquisition " + adresse, debit: null, credit: total, debut: true });
+        if (terrain) ecritures.push({ date: date, piece: piece, compte: v.cptTerrain, libelle: "Terrains" + lieu, debit: terrain, credit: null });
+        composants.forEach(function (c) {
+          if (c.valeur) ecritures.push({ date: date, piece: piece, compte: c.cpt, libelle: c.nom + lieu, debit: c.valeur, credit: null });
+        });
+      }
+    } else {
+      $("totalBien").textContent = montantsValides && valeur ? M.affiche(valeur + droits + honoraires) + " €" : "—";
+    }
+
+    note = M.aLaLigne(note);   // une phrase par ligne, à l'écran comme dans la copie
+    M.afficheNote($("note"), note || "La note s'affichera une fois la configuration complète.");
+    $("copierNote").disabled = !note;
+    $("pdf").disabled = !dernier;
+    $("etatNote").textContent = "";
+    M.rendre(ecritures, blocage, alertes);
+  }
+
+  $("copierNote").addEventListener("click", function () {
+    var fait = function () { $("etatNote").textContent = "Note copiée"; };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(note).then(fait, function () { $("etatNote").textContent = "Copie impossible dans ce navigateur"; });
+    } else $("etatNote").textContent = "Copie impossible dans ce navigateur";
+  });
+  // Justificatif PDF d'une page : identification du bien, décomposition, méthode, écriture.
+  function nomPdf(d) { return ["Decomposition immeuble", d.ville, d.dossier].filter(Boolean).join(" "); }
+  function justificatif(d) {
+    var f = window.MiniPdf.fiche("Décomposition d'un immeuble");
+    f.section("Bien immobilier");
+    f.ligne("Dossier", d.dossier).ligne("Adresse du bien", d.adresse).ligne("Date d'acquisition", d.date ? M.dateFr(d.date) : "");
+    f.ligne("Valeur d'origine", M.affiche(d.valeur) + " €");
+    if (d.droits) f.ligne("Droits d'enregistrement", M.affiche(d.droits) + " €");
+    if (d.honoraires) f.ligne("Honoraires de notaire ou d'agent immobilier", M.affiche(d.honoraires) + " €");
+    f.total("Valeur totale du bien", M.affiche(d.total) + " €");
+    f.section("Décomposition par composants");
+    f.tableau([{ nom: "Compte", largeur: 55 }, { nom: "Composant", largeur: 164 }, { nom: "%", largeur: 45, droite: true },
+               { nom: "Valeur", largeur: 80, droite: true }, { nom: "Durée", largeur: 80, droite: true },
+               { nom: "Dotation par an", largeur: 75, droite: true }],
+              d.lignes.map(function (l) {
+                var c = [l.cpt, l.nom, l.pct, M.affiche(l.valeur), l.duree, l.dotation];
+                c.gras = !!l.total;
+                return c;
+              }));
+    f.texte("Le terrain est retenu pour " + pourcent(d.taux) + " de la valeur totale du bien, soit " + M.affiche(d.terrain) +
+            " €, et n'est pas amortissable. Le reste, soit " + M.affiche(d.reste) +
+            " €, est réparti entre les composants selon les pourcentages indiqués, qui font 100 % avec celui du terrain ; chaque composant est amorti sur sa propre durée. " +
+            "La dotation par an est donnée pour une année entière, en amortissement linéaire." +
+            (d.reperes ? "" : " Pour repère, l'extrait du BOFiP sur la méthode par composants (BOI-ANNX-000115-20141013) est joint en dernière page."));
+    if (d.reperes) {
+      var r = d.reperes;
+      f.section("Décomposition moyenne du BOFiP — " + r.nom);
+      f.tableau([{ nom: "Composant", largeur: 179 }, { nom: "Durée BOFiP", largeur: 80, droite: true }, { nom: "Quote-part BOFiP", largeur: 90, droite: true },
+                 { nom: "Retenu", largeur: 150, droite: true }],
+                r.lignes.map(function (l) { return [l.nom, l.fDuree + " ans", l.fPart + " %", pourcent(l.pct) + " sur " + l.duree + " ans"]; }));
+      f.texte("Source : " + BOFIP.source + ". Fourchettes de durée selon la localisation ; quotes-parts déterminées sur la base du prix de revient actuel " +
+              "d'une opération de construction neuve. Valeurs retenues : milieu de chaque fourchette (la borne quand une seule est donnée), durées arrondies à l'année, " +
+              "quotes-parts ramenées à proportion à la part hors terrain. Le BOFiP ne donne pas de part pour le terrain, retenue ici pour " + pourcent(d.taux) + " de la valeur totale. " +
+              (r.conforme ? "La décomposition ci-dessus reprend ces valeurs." : "La décomposition ci-dessus a été adaptée au bien à partir de ces valeurs.") +
+              " L'extrait du BOFiP est joint en dernière page.");
+    }
+    f.ecritures(d.ecritures, M.affiche);
+    // La page du BOFiP qui donne les fourchettes par type de bien est jointe en dernière page,
+    // quel que soit le choix (type de bien ou « Personnalisé »).
+    var page = window.MiniPdfAnnexes && window.MiniPdfAnnexes.bofipComposants;
+    if (page) f.annexe("extrait du BOFiP BOI-ANNX-000115-20141013", page);
+    return f;
+  }
+
+  $("pdf").addEventListener("click", function () {
+    if (!dernier) return;
+    justificatif(dernier).telecharger(window.MiniPdf.nomFichier(nomPdf(dernier)) + ".pdf");
+    $("etatNote").textContent = "Justificatif téléchargé";
+  });
+  window.justificatifPdf = function () { return dernier ? justificatif(dernier) : null; };   // pour les contrôles
+  $("typeBien").addEventListener("change", appliqueType);   // avant le calcul, branché ensuite
+  // Nouvelle part du terrain : si les composants reprenaient la décomposition moyenne avec
+  // l'ancienne part, ils sont recalculés avec la nouvelle (avant le calcul, branché ensuite).
+  $("tauxTerrain").addEventListener("input", function () {
+    var cle = $("typeBien").value;
+    if (!BOFIP.types[cle] || tauxPrecedent === null || tauxSaisi() === null) return;
+    var m = moyennes(cle, tauxPrecedent);
+    var suit = m.every(function (l, k) { var i = k + 1; return $("nom" + i).value.trim() === l.nom && M.centimes($("pct" + i).value.trim()) === l.pct; });
+    if (suit) appliqueType();
+  });
+  // Valeurs remises par le navigateur au retour sur la page, selon l'ancienne règle (composants
+  // à 100 % sans le terrain) : la décomposition moyenne est recalculée avec le terrain.
+  (function () {
+    var cle = $("typeBien").value, taux = tauxSaisi();
+    if (!BOFIP.types[cle] || !taux) return;
+    var anciens = moyennes(cle, 0);
+    if (anciens.every(function (l, k) { var i = k + 1; return $("nom" + i).value.trim() === l.nom && M.centimes($("pct" + i).value.trim()) === l.pct; })) appliqueType();
+  })();
+  M.brancher(ids, calcule);
+})();
+</script>
+</body>
+</html>

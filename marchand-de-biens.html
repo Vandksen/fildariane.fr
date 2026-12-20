@@ -1,0 +1,1018 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Marchand de biens : qualification de la revente (exonération, TVA sur marge, TVA sur le prix total), comparaison chiffrée des trois régimes avec impôt sur les sociétés, TVA sur marge par lot, note de calcul, message au client et écriture de vente. Gratuit, sans envoi de données.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Marchand de biens — Le Fil d’Ariane</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Le Fil d’Ariane">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Marchand de biens — Le Fil d’Ariane">
+<meta property="og:description" content="Qualification de la revente, comparaison chiffrée exonération, TVA sur marge et TVA sur le prix total, TVA sur marge par lot, note de calcul et écriture de vente.">
+<meta property="og:url" content="https://fildariane.fr/marchand-de-biens.html">
+<link rel="canonical" href="https://fildariane.fr/marchand-de-biens.html">
+<meta name="twitter:card" content="summary">
+<link rel="stylesheet" href="commun.css">
+<!-- Polices de tout écran, demandées dès l'en-tête plutôt qu'après la lecture du style. -->
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* Points de contrôle des travaux : une case par point, sur toute la largeur du cadre. */
+.controles { margin: 4px 0 0; padding: 0; list-style: none; }
+.controles li { display: flex; gap: 10px; align-items: flex-start; padding: 6px 0; font-size: 14px; line-height: 1.4; }
+.controles input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--blue); }
+/* Lots vendus : un lot par ligne (nom, prix de vente, quote-part du prix d'achat). */
+.lots { display: grid; grid-template-columns: minmax(0, 1fr) 120px 64px; gap: 8px; align-items: end; }
+.lots .tete { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
+.lots input { min-width: 0; }
+.lots input.droite { text-align: right; }
+/* % d'achat proposé automatiquement (au prorata des prix de vente) : en bleu tant qu'il n'est pas saisi. */
+.lots input.auto { color: var(--blue-texte); }
+/* Verdict de la qualification : le régime de la revente en une phrase, puis le détail. */
+.verdict { margin: 0 0 6px; font-size: 22px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.25; color: var(--blue-texte); }
+.verdict-detail { margin: 0; font-size: 15px; color: var(--ink); }
+/* Comparaison des trois régimes : une colonne par régime, le statut en tête de colonne. */
+.comparaison td, .comparaison th { white-space: nowrap; }
+.comparaison td.lib { white-space: normal; }
+.comparaison .statut { display: inline-block; padding: 2px 10px; border-radius: 9999px; font-family: var(--sans); font-size: 12px; font-weight: 500; text-transform: none; letter-spacing: 0; }
+.comparaison .statut.droit { background: var(--blue); color: var(--on-blue); }
+.comparaison .statut.option { background: var(--voile-bleu); color: var(--blue-texte); }
+.comparaison .statut.reserve { background: var(--voile-attention); color: var(--ink); }
+.comparaison .statut.exclu { background: var(--chip); color: var(--muted); }
+.comparaison td.exclu { color: var(--muted); opacity: .55; }
+.comparaison tr.fort td { font-weight: 700; }
+.comparaison td.meilleur { color: var(--blue-texte); }
+/* Piste de calcul : le montant survolé s'éclaire. */
+.comparaison td.a-piste:hover { background: var(--voile-bleu); }
+.comparaison .op { display: inline-block; width: 20px; font-family: var(--mono); font-weight: 700; color: var(--blue-texte); }
+.comparaison .sous { padding-left: 20px; }
+.comparaison tr.titre td { padding-top: 18px; font-family: var(--mono); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--blue-texte); }
+.comparaison .sous { display: block; font-size: 11px; font-weight: 400; color: var(--muted); white-space: normal; }
+.precision { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+</style>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur">
+    <p class="eyebrow">TVA immobilière — achat-revente</p>
+    <h1>Marchand <em>de biens.</em></h1>
+    <p class="lead">Cet outil qualifie la revente d'un bien acheté par un marchand de biens, compare en chiffres l'exonération, la TVA sur marge et la TVA sur le prix total, puis calcule la TVA sur marge lot par lot.</p>
+    <p class="lead">Décrivez d'abord le bien acquis, le vendeur et les travaux : l'outil dit quels régimes restent ouverts. Renseignez ensuite les montants de l'acte d'acquisition, des frais, des travaux et des lots vendus. À prix payé par l'acquéreur identique, le tableau donne pour chaque régime la TVA à reverser, l'impôt sur les sociétés et le résultat net de l'opération.</p>
+    <p class="lead">La TVA sur marge est un régime dérogatoire, qui ne se choisit pas librement : le calcul ne vaut qu'une fois la qualification validée, en particulier l'absence de travaux ayant rendu l'immeuble neuf, et doit rester cohérent avec l'acte notarié.</p>
+
+    <div class="zone-pro" id="zonePro">
+    <div class="contenu-pro">
+    <div class="grille">
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">01 — Opération</p>
+          <div class="champ">
+            <label for="dossier">Dossier<span class="aide">Facultatif, pour la note</span></label>
+            <input id="dossier" type="text" value="MARCHAL GLOBAL">
+          </div>
+          <div class="champ">
+            <label for="bien">Bien<span class="aide">Adresse ou désignation</span></label>
+            <input id="bien" type="text" value="Maison, 6 rue de l'Église à RAMBERVILLERS">
+          </div>
+          <div class="champ">
+            <label for="dateAchat">Date d'acquisition</label>
+            <input id="dateAchat" type="date" value="2025-03-14">
+          </div>
+          <div class="champ">
+            <label for="dateVente">Date de revente<span class="aide">Prévue ou réelle</span></label>
+            <input id="dateVente" type="date" value="2026-11-30">
+          </div>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">02 — Qualification</p>
+          <div class="champ pleine">
+            <label for="nature">Bien acquis</label>
+            <select id="nature" class="segments">
+              <option value="ancien" selected>Immeuble de plus de 5 ans</option>
+              <option value="neuf">Immeuble de moins de 5 ans</option>
+              <option value="tab">Terrain à bâtir</option>
+              <option value="tnab">Terrain non à bâtir</option>
+            </select>
+          </div>
+          <div class="champ" id="ligneNeufAge" hidden>
+            <label for="neufAge">Achevé depuis plus de 5 ans à la revente</label>
+            <input id="neufAge" type="checkbox" class="bascule" role="switch">
+          </div>
+          <div class="champ pleine">
+            <label for="vendeur">Vendeur du bien</label>
+            <select id="vendeur" class="segments">
+              <option value="assujetti" selected>Assujetti à la TVA</option>
+              <option value="particulier">Non assujetti (particulier)</option>
+            </select>
+          </div>
+          <div class="champ">
+            <label for="deduction">L'acquisition a ouvert droit à déduction<span class="aide">TVA mentionnée dans l'acte et récupérable</span></label>
+            <input id="deduction" type="checkbox" class="bascule" role="switch">
+          </div>
+          <div class="champ">
+            <label for="identique">Bien revendu identique au bien acquis<span class="aide">Même qualification juridique : un terrain bâti revendu en terrain à bâtir ne l'est pas</span></label>
+            <input id="identique" type="checkbox" class="bascule" role="switch" checked>
+          </div>
+        </section>
+
+        <section class="panel" id="blocTravaux">
+            <p class="eyebrow">02 bis — Les travaux ont-ils rendu l'immeuble neuf ?</p>
+            <p class="aide-bloc">Cochez chaque point constaté au vu des plans, devis et factures par corps d'état. Les proportions s'apprécient sur l'immeuble entier, après travaux (BOI-TVA-IMM-10-10-10-20, § 130 à 250).</p>
+            <p class="sous-titre">Gros œuvre — un seul point suffit</p>
+            <ul class="controles">
+              <li><input id="go1" type="checkbox"><label for="go1">Surélévation de l'immeuble</label></li>
+              <li><input id="go2" type="checkbox"><label for="go2">Majorité des fondations rendue à l'état neuf</label></li>
+              <li><input id="go3" type="checkbox"><label for="go3">Majorité des éléments hors fondations qui déterminent la résistance et la rigidité de l'ouvrage (murs porteurs, planchers porteurs, poteaux, charpente)</label></li>
+              <li><input id="go4" type="checkbox"><label for="go4">Majorité de la consistance des façades, hors ravalement</label></li>
+            </ul>
+            <p class="sous-titre">Second œuvre — les six éléments, chacun aux deux tiers au moins</p>
+            <ul class="controles">
+              <li><input id="so1" type="checkbox"><label for="so1">Planchers non porteurs, hors revêtements</label></li>
+              <li><input id="so2" type="checkbox"><label for="so2">Huisseries extérieures</label></li>
+              <li><input id="so3" type="checkbox"><label for="so3">Cloisons intérieures</label></li>
+              <li><input id="so4" type="checkbox"><label for="so4">Installations sanitaires et de plomberie</label></li>
+              <li><input id="so5" type="checkbox"><label for="so5">Installations électriques</label></li>
+              <li><input id="so6" type="checkbox"><label for="so6">Système de chauffage (en métropole)</label></li>
+            </ul>
+            <p class="message" id="grilleTravaux" role="status"></p>
+            <div class="champ pleine">
+              <label for="redevenu">Conclusion retenue<span class="aide">Proposée par la grille, modifiable</span></label>
+              <select id="redevenu" class="segments">
+                <option value="non" selected>Immeuble resté ancien</option>
+                <option value="analyse">Analyse en cours</option>
+                <option value="oui">Immeuble redevenu neuf</option>
+              </select>
+            </div>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">03 — Coûts de l'opération</p>
+          <div class="champ">
+            <label for="prixAchat">Prix d'acquisition<span class="aide">Prix stipulé dans l'acte</span></label>
+            <input id="prixAchat" class="droite" type="text" inputmode="decimal" value="200000,00">
+          </div>
+          <div class="champ" id="ligneTvaAchat" hidden>
+            <label for="tvaAchat">TVA sur l'acquisition<span class="aide">Récupérable, hors du coût</span></label>
+            <input id="tvaAchat" class="droite" type="text" inputmode="decimal">
+          </div>
+          <div class="champ">
+            <label for="dmtoMode">Droits de mutation à l'achat</label>
+            <select id="dmtoMode" data-natif>
+              <option value="revendre" selected>Engagement de revendre (CGI, art. 1115) — 0,71498 %</option>
+              <option value="construire">Engagement de construire (CGI, art. 1594-0 G) — 125 €</option>
+              <option value="commun">Droit commun du département</option>
+              <option value="saisi">Montant de l'acte, saisi</option>
+            </select>
+          </div>
+          <div class="champ" id="ligneDepartement" hidden>
+            <label for="departement">Département du bien<span class="aide" id="aideDepartement"></span></label>
+            <select id="departement" data-placeholder="Tapez le nom ou le numéro"></select>
+          </div>
+          <div class="champ">
+            <label for="dmto">Montant des droits<span class="aide" id="aideDmto"></span></label>
+            <input id="dmto" class="droite" type="text" inputmode="decimal">
+          </div>
+          <div class="champ">
+            <label for="fraisSansTva">Autres frais sans TVA<span class="aide">Débours et taxes sans TVA déductible : comptés dans le prix d'achat de la marge</span></label>
+            <input id="fraisSansTva" class="droite" type="text" inputmode="decimal" value="0,00">
+          </div>
+          <div class="champ">
+            <label for="honorairesHT">Honoraires HT<span class="aide">Notaire, agence, architecte : TVA à 20 % déductible, hors marge</span></label>
+            <input id="honorairesHT" class="droite" type="text" inputmode="decimal" value="0,00">
+          </div>
+          <div class="champ">
+            <label for="travauxHT">Travaux HT</label>
+            <input id="travauxHT" class="droite" type="text" inputmode="decimal" value="60000,00">
+          </div>
+          <div class="champ">
+            <label for="tauxTravaux">Taux moyen de TVA des travaux<span class="aide">En %, pondéré entre 5,5, 10 et 20</span></label>
+            <input id="tauxTravaux" class="droite" type="text" inputmode="decimal" value="20">
+          </div>
+          <div class="champ">
+            <label for="autresHT">Autres charges<span class="aide">Frais financiers, assurances, taxe foncière : sans TVA</span></label>
+            <input id="autresHT" class="droite" type="text" inputmode="decimal" value="0,00">
+          </div>
+          <div class="champ">
+            <label for="pctRegul">TVA déduite à reverser si la vente est exonérée<span class="aide">En % : 100 pour un bien en stock (BOI-TVA-DED-60-30)</span></label>
+            <input id="pctRegul" class="droite" type="text" inputmode="decimal" value="100">
+          </div>
+          <div class="champ">
+            <label for="isReduit">Taux réduit d'IS de 15 %<span class="aide">Jusqu'à 42 500 € de bénéfice, PME éligible</span></label>
+            <input id="isReduit" type="checkbox" class="bascule" role="switch" checked>
+          </div>
+          <div class="champ total">
+            <span class="etiquette">Coût de revient HT</span>
+            <span class="valeur" id="totalCout"></span>
+          </div>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">04 — Vente et lots</p>
+          <div class="champ pleine">
+            <label for="taux">Taux de TVA de la vente</label>
+            <select id="taux" class="segments">
+              <option value="2000" selected>20 %</option>
+              <option value="1000">10 %</option>
+              <option value="550">5,5 %</option>
+            </select>
+          </div>
+          <div class="champ">
+            <label for="charges">Charges augmentatives du prix<span class="aide">Charges du vendeur reportées sur l'acquéreur</span></label>
+            <input id="charges" class="droite" type="text" inputmode="decimal" value="0,00">
+          </div>
+          <p class="aide-bloc">Un lot par ligne : prix payé par l'acquéreur, TVA comprise s'il y en a, et quote-part du prix d'achat affectée au lot, en %. Un bien vendu d'un seul tenant tient sur une ligne à 100 %. Le % d'achat est proposé en bleu au prorata des prix de vente (valeurs relatives) : saisissez-le pour le changer, videz-le pour revenir à la proposition.</p>
+          <div class="lots">
+            <span class="tete">Lot</span><span class="tete">Prix de vente</span><span class="tete">% achat</span>
+            <input id="lot1" class="saisie-champ" type="text" aria-label="Lot 1" value="Bien entier">
+            <input id="prix1" class="saisie-champ droite" type="text" inputmode="decimal" aria-label="Prix de vente, lot 1" value="425000,00">
+            <input id="qp1" class="saisie-champ droite" type="text" inputmode="decimal" aria-label="Quote-part du prix d'achat, lot 1" value="100">
+            <input id="lot2" class="saisie-champ" type="text" aria-label="Lot 2">
+            <input id="prix2" class="saisie-champ droite" type="text" inputmode="decimal" aria-label="Prix de vente, lot 2">
+            <input id="qp2" class="saisie-champ droite" type="text" inputmode="decimal" aria-label="Quote-part du prix d'achat, lot 2">
+            <input id="lot3" class="saisie-champ" type="text" aria-label="Lot 3">
+            <input id="prix3" class="saisie-champ droite" type="text" inputmode="decimal" aria-label="Prix de vente, lot 3">
+            <input id="qp3" class="saisie-champ droite" type="text" inputmode="decimal" aria-label="Quote-part du prix d'achat, lot 3">
+            <input id="lot4" class="saisie-champ" type="text" aria-label="Lot 4">
+            <input id="prix4" class="saisie-champ droite" type="text" inputmode="decimal" aria-label="Prix de vente, lot 4">
+            <input id="qp4" class="saisie-champ droite" type="text" inputmode="decimal" aria-label="Quote-part du prix d'achat, lot 4">
+            <input id="lot5" class="saisie-champ" type="text" aria-label="Lot 5">
+            <input id="prix5" class="saisie-champ droite" type="text" inputmode="decimal" aria-label="Prix de vente, lot 5">
+            <input id="qp5" class="saisie-champ droite" type="text" inputmode="decimal" aria-label="Quote-part du prix d'achat, lot 5">
+            <input id="lot6" class="saisie-champ" type="text" aria-label="Lot 6">
+            <input id="prix6" class="saisie-champ droite" type="text" inputmode="decimal" aria-label="Prix de vente, lot 6">
+            <input id="qp6" class="saisie-champ droite" type="text" inputmode="decimal" aria-label="Quote-part du prix d'achat, lot 6">
+          </div>
+          <p class="message controle-pct" id="controleQp" role="status"></p>
+          <div class="champ">
+            <label for="cle">Clé de répartition du prix d'achat</label>
+            <select id="cle" data-natif>
+              <option value="surfaces">Surfaces des lots</option>
+              <option value="valeurs" selected>Valeurs relatives des lots</option>
+              <option value="evaluation">Évaluation établie lors de l'acquisition</option>
+              <option value="acte">Ventilation de l'acte d'acquisition</option>
+            </select>
+          </div>
+          <div class="champ total">
+            <span class="etiquette">Prix de vente total</span>
+            <span class="valeur" id="totalVente"></span>
+          </div>
+        </section>
+      </div>
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">05 — Régime de la revente</p>
+          <p class="verdict" id="verdict"></p>
+          <p class="verdict-detail" id="verdictDetail"></p>
+          <ul class="alertes" id="alertes"></ul>
+        </section>
+
+        <section class="panel">
+          <div class="barre">
+            <p class="eyebrow">06 — Comparaison des trois régimes</p>
+            <div class="actions">
+              <button class="btn ghost" id="toutAfficher" type="button" aria-pressed="false">Afficher tous les calculs</button>
+            </div>
+          </div>
+          <div class="cadre-table">
+            <table class="comparaison">
+              <thead>
+                <tr><th></th><th class="droite">Exonération</th><th class="droite">TVA sur marge</th><th class="droite">TVA sur le prix total</th></tr>
+              </thead>
+              <tbody id="comparaison"></tbody>
+            </table>
+          </div>
+          <p class="precision">Survolez ou touchez un montant pour voir son calcul ; un clic le garde ouvert, avec « Copier le calcul ». Même prix payé par l'acquéreur dans les trois régimes. Résultat de la seule opération, avant les autres charges de la société ; l'impôt est celui qu'elle supporterait seule. Si l'acquéreur récupère la TVA, le prix pourrait être négocié hors taxe et l'écart entre régimes se réduit.</p>
+          <div class="champ">
+            <label for="imprimerCalculs">Imprimer avec le détail des calculs<span class="aide">Annexe numérotée en fin d'impression ; la note (08) y renvoie</span></label>
+            <input id="imprimerCalculs" type="checkbox" class="bascule" role="switch">
+          </div>
+          <div class="annexe-pistes" id="annexePistes"></div>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">07 — TVA sur marge, lot par lot</p>
+          <div class="cadre-table">
+            <table>
+              <thead>
+                <tr><th>Lot</th><th class="droite">Prix de vente</th><th class="droite">Prix d'achat retenu</th><th class="droite">Marge TTC</th><th class="droite">TVA sur marge</th><th class="droite">Marge HT</th></tr>
+              </thead>
+              <tbody id="detailLots"></tbody>
+            </table>
+          </div>
+          <p class="precision" id="formule"></p>
+        </section>
+
+        <section class="panel">
+          <div class="barre">
+            <p class="eyebrow">08 — Note de calcul</p>
+            <div class="actions">
+              <span class="etat" id="etatNote" role="status"></span>
+              <button class="btn ghost" id="copierNote" type="button">Copier la note</button>
+            </div>
+          </div>
+          <p class="note" id="note"></p>
+        </section>
+
+        <section class="panel">
+          <div class="barre">
+            <p class="eyebrow">09 — Message au client</p>
+            <div class="actions">
+              <span class="etat" id="etatMessage" role="status"></span>
+              <button class="btn ghost" id="copierMessage" type="button">Copier le message</button>
+            </div>
+          </div>
+          <p class="note" id="message"></p>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">10 — Écriture de vente</p>
+          <div class="champ pleine">
+            <label for="regimeEcriture">Régime retenu dans l'acte<span class="aide">Par défaut, le plus rentable de la comparaison (06)</span></label>
+            <select id="regimeEcriture" class="segments">
+              <option value="exo" selected>Exonération</option>
+              <option value="marge">TVA sur marge</option>
+              <option value="total">TVA sur le prix total</option>
+            </select>
+          </div>
+          <div class="champ">
+            <label for="cptTiers">Compte du notaire</label>
+            <input id="cptTiers" type="text" value="467000">
+          </div>
+          <div class="champ">
+            <label for="cptVente">Compte de vente</label>
+            <input id="cptVente" type="text" value="707000">
+          </div>
+          <div class="champ">
+            <label for="cptTva">Compte de TVA collectée</label>
+            <input id="cptTva" type="text" value="445710">
+          </div>
+          <div class="champ">
+            <label for="piece">Pièce<span class="aide">Vide : code automatique de 6 caractères</span></label>
+            <input id="piece" type="text">
+          </div>
+          <div class="barre">
+            <p class="eyebrow">Écriture</p>
+            <div class="actions">
+              <span class="etat" id="etat" role="status"></span>
+              <button class="btn" id="copier" type="button">Copier pour ACDCompta</button>
+            </div>
+          </div>
+          <div class="cadre-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>N°</th><th>Date</th><th>Pièce</th><th>Compte</th><th>Libellé</th>
+                  <th class="droite">Débit</th><th class="droite">Crédit</th>
+                </tr>
+              </thead>
+              <tbody id="lignes"></tbody>
+            </table>
+          </div>
+          <div class="vide" id="vide" hidden></div>
+        </section>
+      </div>
+
+    </div>
+    </div>
+    <div class="verrou-pro" hidden></div>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Colonnes copiées : date — pièce — compte — libellé — débit — crédit</span>
+    <span>Calcul effectué dans votre navigateur : vos saisies ne sont jamais envoyées.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script src="compte.js"></script>
+<script src="donnees-mensuelles.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, $ = M.$;
+  var LOTS = [1, 2, 3, 4, 5, 6], GROS_OEUVRE = [1, 2, 3, 4], SECOND_OEUVRE = [1, 2, 3, 4, 5, 6];
+  var ids = ["dossier", "bien", "dateAchat", "dateVente", "nature", "neufAge", "vendeur", "deduction", "identique", "redevenu",
+             "prixAchat", "tvaAchat", "dmtoMode", "dmto", "fraisSansTva", "honorairesHT", "travauxHT", "tauxTravaux",
+             "autresHT", "pctRegul", "isReduit", "departement", "taux", "charges", "cle", "regimeEcriture", "cptTiers", "cptVente", "cptTva", "piece"];
+  LOTS.forEach(function (i) { ids.push("lot" + i, "prix" + i, "qp" + i); });
+  GROS_OEUVRE.forEach(function (i) { ids.push("go" + i); });
+  SECOND_OEUVRE.forEach(function (i) { ids.push("so" + i); });
+  // Grille des travaux (CGI, art. 257, I-2-2° ; BOI-TVA-IMM-10-10-10-20, § 130 à 250) : l'immeuble
+  // est rendu neuf par une surélévation ou un seul critère de gros œuvre atteint, ou par les six
+  // éléments de second œuvre refaits chacun aux deux tiers au moins.
+  function grille() {
+    var go = GROS_OEUVRE.filter(function (i) { return $("go" + i).checked; }).length;
+    var so = SECOND_OEUVRE.filter(function (i) { return $("so" + i).checked; }).length;
+    return { go: go, so: so, neuf: go > 0 || so === SECOND_OEUVRE.length };
+  }
+  // Une case cochée ou décochée : la conclusion suit la grille (elle reste modifiable ensuite).
+  GROS_OEUVRE.map(function (i) { return "go" + i; }).concat(SECOND_OEUVRE.map(function (i) { return "so" + i; })).forEach(function (id) {
+    $(id).addEventListener("change", function () {
+      var cible = grille().neuf ? "oui" : "non";
+      if ($("redevenu").value !== cible) { $("redevenu").value = cible; $("redevenu").dispatchEvent(new Event("change")); }
+    });
+  });
+  var note = "", message = "";
+
+  // Régime de l'écriture : choisi par l'utilisateur (clic sur un segment), ou à défaut le plus
+  // rentable. « Remettre l'exemple » rend la main au choix automatique.
+  var regimeChoisi = false;
+  function groupeRegime() { var g = $("regimeEcriture").nextElementSibling; return g && g.classList.contains("segments") ? g : null; }
+  function accordeRegime() {
+    var g = groupeRegime(), k = $("regimeEcriture").selectedIndex;
+    if (g) Array.prototype.forEach.call(g.querySelectorAll("button"), function (b, i) { b.setAttribute("aria-pressed", String(i === k)); });
+  }
+  document.addEventListener("click", function (e) {   // les segments sont créés après ce script
+    var g = e.target.closest(".segments");
+    if (g && g === groupeRegime() && e.target.closest("button")) regimeChoisi = true;
+  }, true);
+  document.addEventListener("mini-outils-reinitialise", function () { regimeChoisi = false; });
+
+  // Droits de mutation à l'achat, en cent-millièmes de pour cent du prix (0,71498 % -> 71498),
+  // ou montant fixe en centimes. Droit commun : taux global du département = taux départemental
+  // × 1,0237 (frais d'assiette) + 1,20 % (taxe communale). Taux départementaux : bloc « dmto » de
+  // donnees-mensuelles.js, tiré du barème mensuel de la DGFiP par scripts/maj-dmto.py.
+  var BAREME = (window.DONNEES_MENSUELLES || {}).dmto || { lignes: [] };
+  var DMTO = {
+    revendre: { taux: 71498, nom: "engagement de revendre dans les cinq ans (CGI, art. 1115), 0,71498 %" },
+    construire: { fixe: 12500, nom: "engagement de construire dans les quatre ans (CGI, art. 1594-0 G), droit fixe de 125 €" },
+    commun: { nom: "droit commun" },
+    saisi: { nom: "montant de l'acte" }
+  };
+  // Taux global du département choisi, en cent-millièmes de pour cent (5 % -> 631850).
+  function tauxGlobal(k) {
+    var l = BAREME.lignes[k];
+    return l ? Math.round(l[2] * 102370) + 120000 : NaN;
+  }
+  function tauxGlobalTexte(t) { return (t / 100000).toFixed(5).replace(/0+$/, "").replace(".", ","); }
+  (function () {
+    var sel = $("departement");
+    BAREME.lignes.forEach(function (l, k) {
+      var o = document.createElement("option");
+      o.value = String(k);
+      o.textContent = l[0] + " " + l[1];
+      o.setAttribute("data-detail", "Droit départemental " + String(l[2].toFixed(2)).replace(".", ",") + " %, taux global " + tauxGlobalTexte(tauxGlobal(k)) + " %");
+      if (l[0] === "88") o.selected = true;   // département de l'exemple (Vosges)
+      sel.appendChild(o);
+    });
+  })();
+  var REGIMES = [
+    { cle: "exo", nom: "Exonération" },
+    { cle: "marge", nom: "TVA sur marge" },
+    { cle: "total", nom: "TVA sur le prix total" }
+  ];
+  var STATUTS = { droit: "De plein droit", option: "Sur option", reserve: "Sous réserve", exclu: "Non applicable" };
+  var CLES = { surfaces: "les surfaces des lots", valeurs: "les valeurs relatives des lots", evaluation: "l'évaluation établie lors de l'acquisition", acte: "la ventilation de l'acte d'acquisition" };
+
+  function euros(c) { return M.affiche(c) + " €"; }
+  function pourcent(c) { return M.affiche(c).replace(/,00$/, "") + " %"; }
+  function tauxTexte(t) { return String(t / 100).replace(".", ","); }
+
+  // Qualification : pour chaque régime, son statut (droit, option, reserve, exclu), et le
+  // verdict en une phrase. Sources : CGI, art. 257, 260-5° bis, 261-5, 268 ; analyse
+  // sectorielle « Marchand de biens » du CNOEC (2025), tableau de synthèse et cas d'application.
+  function qualifie(q) {
+    var r = { exo: "exclu", marge: "exclu", total: "exclu", verdict: "", detail: "", alertes: [] };
+    var immeuble = q.nature === "ancien" || q.nature === "neuf";
+    var neuf = immeuble && ((q.nature === "neuf" && !q.neufAge) || q.redevenu === "oui");
+    var margeOuTotal = function (statut) {
+      if (q.deduction) r.total = statut; else r.marge = statut;
+    };
+    if (q.nature === "tab") {
+      if (!q.identique) {
+        r.total = "droit";
+        r.verdict = "TVA sur le prix total.";
+        r.detail = "Le bien revendu n'a plus la qualification de terrain à bâtir : la revente d'un immeuble neuf ou d'un bien d'une autre nature est taxée sur le prix total.";
+      } else {
+        margeOuTotal("droit");
+        r.verdict = q.deduction ? "TVA sur le prix total." : "TVA sur marge.";
+        r.detail = "La revente d'un terrain à bâtir par un assujetti est toujours soumise à la TVA. " +
+          (q.deduction ? "L'acquisition ayant ouvert droit à déduction, la base est le prix total."
+                       : "L'acquisition n'ayant pas ouvert droit à déduction, la base est la marge (CGI, art. 268). Les frais de lotissement ne s'ajoutent pas au prix d'achat ; leur TVA se déduit normalement.");
+      }
+    } else if (q.nature === "tnab") {
+      if (!q.identique) {
+        r.total = "droit";
+        if (!q.deduction && q.vendeur === "particulier") r.marge = "reserve";
+        r.verdict = "TVA sur le prix total.";
+        r.detail = "Le terrain non à bâtir revendu comme terrain à bâtir n'est pas identique au bien acquis : le Conseil d'État exige la même qualification juridique pour appliquer la marge (CE, 27 mars 2020, n° 428234).";
+        if (r.marge === "reserve") r.alertes.push("Acquisition auprès d'un non-assujetti : l'analyse sectorielle du CNOEC évoque la marge, sous réserve de l'arrêt du Conseil d'État du 27 mars 2020. Régime à sécuriser avant de le retenir.");
+      } else {
+        r.exo = "droit";
+        margeOuTotal("option");
+        r.verdict = "Exonération, sauf option.";
+        r.detail = "La cession d'un terrain qui n'est pas à bâtir est exonérée. L'option, exprimée dans l'acte, la soumet à la TVA " + (q.deduction ? "sur le prix total, l'acquisition ayant ouvert droit à déduction." : "sur la marge, l'acquisition n'ayant pas ouvert droit à déduction.");
+      }
+    } else if (neuf) {
+      r.total = "droit";
+      r.verdict = "TVA sur le prix total.";
+      r.detail = q.nature === "neuf" && !q.neufAge
+        ? "Immeuble achevé depuis moins de cinq ans : la revente est soumise de plein droit à la TVA sur le prix total, quel que soit le vendeur d'origine."
+        : "Les travaux ont rendu l'immeuble neuf : la revente dans les cinq ans de leur achèvement est soumise de plein droit à la TVA sur le prix total. La TVA sur marge et l'exonération ne sont plus possibles.";
+    } else if (!q.identique) {
+      r.total = "droit";
+      r.verdict = "TVA sur le prix total.";
+      r.detail = "Le bien revendu n'est pas identique au bien acquis (par exemple un terrain à bâtir après démolition) : la marge ne s'applique pas (CE, 27 mars 2020, n° 428234).";
+    } else {
+      r.exo = q.redevenu === "analyse" ? "reserve" : "droit";
+      margeOuTotal(q.redevenu === "analyse" ? "reserve" : "option");
+      if (q.redevenu === "analyse") r.total = "reserve";
+      r.verdict = q.redevenu === "analyse" ? "À confirmer : dépend des travaux." : "Exonération, sauf option.";
+      r.detail = "L'immeuble achevé depuis plus de cinq ans et resté ancien se revend en exonération. L'option, exprimée dans l'acte, le soumet à la TVA " +
+        (q.deduction ? "sur le prix total, l'acquisition ayant ouvert droit à déduction." : "sur la marge, l'acquisition n'ayant pas ouvert droit à déduction (CGI, art. 268).") +
+        (q.redevenu === "analyse" ? " Tant que l'analyse des travaux n'est pas terminée, la TVA sur le prix total reste possible : ne finalisez pas le calcul." : "");
+    }
+    if (r.marge !== "exclu" && q.vendeur === "particulier" && q.nature !== "tnab") {
+      if (r.marge === "droit" || r.marge === "option") r.marge = "reserve";
+      r.alertes.push("Bien acheté à un non-assujetti : pour la CJUE, la marge ne s'applique pas quand l'achat était hors champ de la TVA (CJUE, 30 septembre 2021, Icade Promotion, C-299/20). L'administration l'admet tant que le BOFiP n'est pas mis à jour (BOI-TVA-IMM-10-20-10, n° 30) : vérifiez la doctrine à la date de la vente.");
+    }
+    if (immeuble && q.grille.neuf && q.redevenu !== "oui") {
+      r.alertes.push("La grille des travaux conclut à un immeuble redevenu neuf, mais la conclusion retenue est différente : en cas d'erreur, la TVA sur le prix total serait rappelée, avec intérêts et pénalités. Documentez l'écart.");
+    } else if (immeuble && !q.grille.neuf && q.redevenu === "oui") {
+      r.alertes.push("Conclusion « redevenu neuf » retenue alors qu'aucun critère de la grille n'est coché : vérifiez la grille des travaux.");
+    } else if (immeuble && !q.grille.neuf && q.grille.so >= 4 && q.redevenu !== "oui") {
+      r.alertes.push(q.grille.so + " éléments de second œuvre sur 6 refaits aux deux tiers : l'immeuble est proche du seuil. " +
+        (q.grille.so === 5 ? "Un élément de plus suffirait à le rendre neuf." : "Deux éléments de plus suffiraient à le rendre neuf."));
+    }
+    return r;
+  }
+
+  function lireMontant(id) {
+    var c = M.centimes($(id).value.trim());
+    var faux = isNaN(c) || c < 0;
+    $(id).classList.toggle("erreur", faux);
+    return faux ? NaN : c;
+  }
+  function lirePct(id, defaut) {
+    var c = M.centimes($(id).value.trim() || defaut);
+    var faux = isNaN(c) || c < 0 || c > 10000;
+    $(id).classList.toggle("erreur", faux);
+    return faux ? NaN : c;
+  }
+  function impot(resultat, reduit) {
+    if (resultat <= 0) return 0;
+    var tranche = reduit ? Math.min(resultat, 4250000) : 0;
+    return Math.round(tranche * 0.15) + Math.round((resultat - tranche) * 0.25);
+  }
+  // Répartit total au prorata des poids ; le dernier poids non nul reçoit l'écart d'arrondi.
+  function repartit(total, poids) {
+    var somme = poids.reduce(function (a, b) { return a + b; }, 0), pose = 0, dernier = -1;
+    poids.forEach(function (p, k) { if (p) dernier = k; });
+    return poids.map(function (p, k) {
+      if (!somme || !p) return 0;
+      var v = k === dernier ? total - pose : Math.round(total * p / somme);
+      pose += v;
+      return v;
+    });
+  }
+
+  // % d'achat des lots : proposé au prorata des prix de vente (valeurs relatives), sauf pour les
+  // lots où l'utilisateur l'a saisi lui-même ; les lots proposés se partagent le reste jusqu'à 100 %.
+  // Un champ vidé revient à la proposition ; « Remettre l'exemple » remet tout en proposition.
+  var qpSaisi = {};
+  LOTS.forEach(function (i) {
+    $("qp" + i).addEventListener("input", function (e) { if (e.isTrusted) qpSaisi[i] = this.value.trim() !== ""; });
+  });
+  document.addEventListener("mini-outils-reinitialise", function () { qpSaisi = {}; });
+  function proposeQp() {
+    var reste = 10000, auto = [];
+    LOTS.forEach(function (i) {
+      if (qpSaisi[i]) { var q = M.centimes($("qp" + i).value); if (!isNaN(q)) reste -= q; return; }
+      var p = M.centimes($("prix" + i).value);
+      auto.push({ i: i, prix: isNaN(p) || p < 0 ? 0 : p });
+    });
+    var parts = repartit(Math.max(reste, 0), auto.map(function (a) { return a.prix; }));
+    auto.forEach(function (a, k) {
+      var el = $("qp" + a.i);
+      el.value = a.prix ? M.affiche(parts[k]).replace(/,00$/, "") : "";
+      el.classList.add("auto");
+    });
+    LOTS.forEach(function (i) { if (qpSaisi[i]) $("qp" + i).classList.remove("auto"); });
+  }
+
+  function calcule() {
+    proposeQp();
+    var v = {};
+    ids.forEach(function (id) { var el = $(id); v[id] = el.type === "checkbox" ? el.checked : el.value.trim(); });
+    var blocage = "", alertes = [], ecritures = [];
+
+    // Champs qui dépendent d'autres choix.
+    var immeuble = v.nature === "ancien" || v.nature === "neuf";
+    $("ligneNeufAge").hidden = v.nature !== "neuf";
+    $("blocTravaux").hidden = !immeuble;
+    if (v.vendeur === "particulier" && $("deduction").checked) { $("deduction").checked = false; v.deduction = false; }
+    $("deduction").disabled = v.vendeur === "particulier";
+    $("ligneTvaAchat").hidden = !v.deduction;
+    var g = grille();
+    var gt = $("grilleTravaux");
+    gt.className = "message " + (g.neuf ? "erreur" : "succes");
+    gt.innerHTML = M.icone(g.neuf ? "alerte" : "valide", 18);
+    gt.appendChild(document.createTextNode(g.neuf
+      ? "Grille : immeuble redevenu neuf (" + (g.go ? g.go + " critère" + (g.go > 1 ? "s" : "") + " de gros œuvre" : "six éléments de second œuvre") + ")."
+      : "Grille : immeuble resté ancien (gros œuvre 0 sur 4, second œuvre " + g.so + " sur 6)."));
+
+    var q = qualifie({ nature: v.nature, neufAge: v.neufAge, vendeur: v.vendeur, deduction: v.deduction, identique: v.identique,
+                       redevenu: immeuble ? v.redevenu : "non", grille: g });
+    $("verdict").textContent = q.verdict;
+    $("verdictDetail").textContent = q.detail;
+    alertes = alertes.concat(q.alertes);
+
+    // Montants.
+    var prixAchat = lireMontant("prixAchat"), tvaAchat = v.deduction ? lireMontant("tvaAchat") : 0;
+    var fraisSansTva = lireMontant("fraisSansTva"), honorairesHT = lireMontant("honorairesHT"), travauxHT = lireMontant("travauxHT");
+    var autresHT = lireMontant("autresHT"), charges = lireMontant("charges");
+    var tauxTravaux = lirePct("tauxTravaux", "20"), pctRegul = lirePct("pctRegul", "100");
+    var taux = parseInt(v.taux, 10);
+    var mode = DMTO[v.dmtoMode], dmto;
+    $("dmto").disabled = v.dmtoMode !== "saisi";
+    if (v.dmtoMode === "saisi") dmto = lireMontant("dmto");
+    else {
+      var tauxDmto = v.dmtoMode === "commun" ? tauxGlobal(parseInt(v.departement, 10)) : mode.taux;
+      dmto = isNaN(prixAchat) ? NaN : mode.fixe !== undefined ? mode.fixe : isNaN(tauxDmto) ? NaN : Math.round(prixAchat * tauxDmto / 10000000);
+      $("dmto").value = isNaN(dmto) ? "" : M.affiche(dmto).replace(/\s/g, "");
+      $("dmto").classList.remove("erreur");
+    }
+    $("ligneDepartement").hidden = v.dmtoMode !== "commun";
+    var ligneDep = BAREME.lignes[parseInt(v.departement, 10)];
+    var nomDmto = v.dmtoMode === "commun" && ligneDep ? "droit commun du département " + ligneDep[0] + " " + ligneDep[1] + ", taux global " + tauxGlobalTexte(tauxGlobal(parseInt(v.departement, 10))) + " %" : mode.nom;
+    $("aideDepartement").textContent = BAREME.bareme ? "Barème DGFiP au " + M.dateFr(M.lireDate(BAREME.bareme)) : "Barème indisponible";
+    $("aideDmto").textContent = v.dmtoMode === "saisi" ? "Droits figurant dans l'acte" : "Calculés : " + nomDmto.replace(/^./, function (c) { return c.toUpperCase(); });
+
+    // Lots.
+    var lots = [], sommeQp = 0, lotFaux = false;
+    LOTS.forEach(function (i) {
+      var prix = M.centimes(v["prix" + i]), qp = M.centimes(v["qp" + i]);
+      var prixFaux = isNaN(prix) || prix < 0, qpFaux = isNaN(qp) || qp < 0 || qp > 10000;
+      $("prix" + i).classList.toggle("erreur", prixFaux);
+      $("qp" + i).classList.toggle("erreur", qpFaux);
+      if (prixFaux || qpFaux) { lotFaux = true; return; }
+      if (!prix && !qp && !v["lot" + i]) return;
+      sommeQp += qp;
+      lots.push({ nom: v["lot" + i] || "Lot " + i, prix: prix, qp: qp });
+    });
+    var ctl = $("controleQp"), qpJuste = !lotFaux && lots.length > 0 && sommeQp === 10000;
+    ctl.classList.toggle("succes", qpJuste);
+    ctl.classList.toggle("erreur", !qpJuste);
+    ctl.innerHTML = M.icone(qpJuste ? "valide" : "erreur", 18);
+    var lib = document.createElement("span"), val = document.createElement("strong");
+    lib.className = "libelle"; lib.style.flex = "1";
+    lib.textContent = "Quotes-parts du prix d'achat";
+    val.textContent = lotFaux ? "un montant n'est pas un nombre" : !lots.length ? "aucun lot" : sommeQp === 10000 ? "100 %"
+      : pourcent(sommeQp) + (sommeQp < 10000 ? " — il manque " + pourcent(10000 - sommeQp) : " — dépasse de " + pourcent(sommeQp - 10000));
+    ctl.append(lib, val);
+
+    var montants = [prixAchat, tvaAchat, dmto, fraisSansTva, honorairesHT, travauxHT, autresHT, charges];
+    if (montants.some(isNaN) || isNaN(tauxTravaux) || isNaN(pctRegul)) blocage = "Un montant ou un pourcentage n'est pas un nombre valide.";
+    else if (!prixAchat) blocage = "Renseignez le prix d'acquisition.";
+    else if (lotFaux) blocage = "Le prix ou la quote-part d'un lot n'est pas un nombre valide.";
+    else if (!lots.length) blocage = "Renseignez au moins un lot vendu.";
+    else if (sommeQp !== 10000) blocage = "Les quotes-parts du prix d'achat font " + pourcent(sommeQp) + " : elles doivent faire 100 %.";
+    else if (lots.some(function (l) { return !l.prix; })) blocage = "Renseignez le prix de vente de chaque lot.";
+
+    var corpsCmp = $("comparaison"), corpsLots = $("detailLots");
+    corpsCmp.textContent = ""; corpsLots.textContent = "";
+    note = ""; message = "";
+    var coutHT = blocage ? NaN : prixAchat + dmto + fraisSansTva + honorairesHT + travauxHT + autresHT;
+    $("totalCout").textContent = isNaN(coutHT) ? "—" : euros(coutHT);
+    var prixTotal = lots.reduce(function (a, l) { return a + (l.prix || 0); }, 0);
+    $("totalVente").textContent = lotFaux ? "—" : euros(prixTotal);
+    $("formule").textContent = "";
+
+    if (!blocage) {
+      var tvaHon = Math.round(honorairesHT * 0.2), tvaTrav = Math.round(travauxHT * tauxTravaux / 10000);
+      var deductible = tvaHon + tvaTrav + tvaAchat;
+      // Prix d'achat de la marge : sommes versées pour l'acquisition, droits de mutation et frais
+      // sans TVA déductible compris (CGI, art. 268 ; analyse sectorielle du CNOEC, 2025). Les
+      // honoraires grevés d'une TVA déductible en sont exclus : leur TVA se déduit à part.
+      var baseAchat = prixAchat + dmto + fraisSansTva;
+      var chargesLots = repartit(charges, lots.map(function (l) { return l.prix; }));
+      var achatLots = repartit(baseAchat, lots.map(function (l) { return l.qp; }));
+      var tvaMarge = 0, margeTTC = 0;
+      lots.forEach(function (l, k) {
+        l.charges = chargesLots[k];
+        l.achat = achatLots[k];
+        l.marge = l.prix + l.charges - l.achat;
+        l.tvaMarge = l.marge > 0 ? Math.round(l.marge * taux / (10000 + taux)) : 0;
+        l.tvaTotal = Math.round((l.prix + l.charges) * taux / (10000 + taux));
+        tvaMarge += l.tvaMarge;
+        margeTTC += l.marge;
+        if (l.marge < 0) alertes.push("Lot « " + l.nom + " » : marge négative de " + euros(-l.marge) + ". Pas de TVA sur ce lot, et la perte ne s'impute pas sur la marge des autres lots.");
+      });
+
+      // Les trois régimes, au même prix payé par l'acquéreur.
+      var scen = {};
+      REGIMES.forEach(function (R) {
+        var s = { cle: R.cle, statut: q[R.cle] };
+        s.collectee = R.cle === "exo" ? 0 : R.cle === "marge" ? tvaMarge : lots.reduce(function (a, l) { return a + l.tvaTotal; }, 0);
+        s.deductible = deductible;
+        s.regul = R.cle === "exo" ? Math.round(deductible * pctRegul / 10000) : 0;
+        s.nette = s.collectee - s.deductible + s.regul;
+        s.caHT = prixTotal + charges - s.collectee;
+        s.resultat = s.caHT - coutHT - s.regul;
+        s.is = impot(s.resultat, v.isReduit);
+        s.net = s.resultat - s.is;
+        scen[R.cle] = s;
+      });
+      var ouverts = REGIMES.filter(function (R) { return q[R.cle] !== "exclu"; });
+      var meilleur = ouverts.reduce(function (m, R) { return !m || scen[R.cle].net > scen[m].net ? R.cle : m; }, null);
+
+      var rangCmp = 0;   // numéro de ligne des pistes : colonne (1 à 3) puis ligne sur deux chiffres (101, 213…)
+      var ligneCmp = function (libelle, cle, opts) {
+        opts = opts || {};
+        if (opts.calcul) rangCmp++;
+        var tr = document.createElement("tr");
+        if (opts.fort) tr.className = "fort" + (opts.debut ? " debut" : "");
+        else if (opts.debut) tr.className = "debut";
+        var th = document.createElement("td");
+        th.className = "lib";
+        // Signe de l'opération devant le libellé : + ajoute, − retranche, = donne le sous-total.
+        var op = document.createElement("span");
+        op.className = "op";
+        op.textContent = opts.op || "";
+        if (opts.op) op.title = { "+": "S'ajoute", "−": "Se retranche", "=": "Résultat du calcul" }[opts.op];
+        th.appendChild(op);
+        th.appendChild(document.createTextNode(libelle));
+        if (opts.sous) { var s = document.createElement("span"); s.className = "sous"; s.textContent = opts.sous; th.appendChild(s); }
+        tr.appendChild(th);
+        REGIMES.forEach(function (R) {
+          var td = document.createElement("td"), s = scen[R.cle];
+          td.className = "droite" + (s.statut === "exclu" ? " exclu" : "") + (opts.fort && R.cle === meilleur && ouverts.length > 1 ? " meilleur" : "");
+          if (cle === "statut") {
+            var b = document.createElement("span");
+            b.className = "statut " + s.statut;
+            b.textContent = STATUTS[s.statut];
+            td.appendChild(b);
+          } else {
+            var x = typeof cle === "function" ? cle(s) : s[cle];
+            td.textContent = M.affiche(x);
+            if (opts.calcul) {
+              var piste = opts.calcul(s, R);
+              piste.contexte = R.nom;
+              piste.titre = libelle;
+              piste.cle = R.cle + "." + opts.id;
+              piste.numero = (REGIMES.indexOf(R) + 1) * 100 + rangCmp;
+              piste.sources = (piste.sources || []).map(function (id) { return R.cle + "." + id; });
+              if (s.statut === "exclu") piste.note = (piste.note ? piste.note + " " : "") + "Régime non applicable à cette opération : chiffres donnés pour comparaison.";
+              M.pisteCalcul(td, piste);
+            }
+          }
+          tr.appendChild(td);
+        });
+        corpsCmp.appendChild(tr);
+      };
+      var titreCmp = function (texte) {
+        var tr = document.createElement("tr"), td = document.createElement("td");
+        tr.className = "titre";
+        td.colSpan = 4;
+        td.textContent = texte;
+        tr.appendChild(td);
+        corpsCmp.appendChild(tr);
+      };
+      // Piste de calcul de chaque montant (M.pisteCalcul) : une opération par ligne, montants en centimes.
+      // TVA comprise dans un montant TTC : TTC ÷ 1,20 = HT, puis HT × 20 % (le HT est TTC − TVA, au centime).
+      var tx = tauxTexte(taux) + " %", diviseur = ((10000 + taux) / 10000).toFixed(taux % 100 ? 3 : 2).replace(".", ",");
+      var versHT = function (ttc, tva, nomTTC, nomHT) {
+        return [["÷", diviseur], ["=", nomHT, ttc - tva], ["×", tx]];
+      };
+      var plusieurs = lots.length > 1;
+      var dontAchat = dmto || fraisSansTva ? "dont acte " + M.affiche(prixAchat) + (dmto ? " · droits " + M.affiche(dmto) : "") +
+        (fraisSansTva ? " · frais sans TVA " + M.affiche(fraisSansTva) : "") : "";
+      var suite = function (liste, titre, total) {   // postes additionnés, puis le total
+        var l = liste.filter(function (x) { return x[1]; }).map(function (x, k) { return [k ? "+" : "", x[0], x[1], x[2]]; });
+        l.push(["=", titre, total]);
+        return l;
+      };
+      var calc = {
+        collectee: function (s) {
+          if (s.cle === "exo") return { texte: "Vente exonérée : aucune TVA collectée." };
+          if (s.cle === "total") {
+            if (!plusieurs) return { lignes: (charges ? [["", "Prix payé par l'acquéreur", prixTotal], ["+", "Charges augmentatives du prix", charges], ["=", "Prix TTC", prixTotal + charges]]
+              : [["", "Prix payé par l'acquéreur", prixTotal]]).concat(versHT(prixTotal + charges, s.collectee, "Prix TTC", "Prix HT"), [["=", "TVA collectée sur la vente", s.collectee]]) };
+            return { lignes: suite(lots.map(function (l) { return [l.nom, l.tvaTotal, "prix HT " + M.affiche(l.prix + l.charges - l.tvaTotal) + " × " + tx]; }), "TVA collectée sur la vente", s.collectee) };
+          }
+          if (!plusieurs) {
+            var l0 = lots[0];
+            return { lignes: [["", "Prix de vente", l0.prix + l0.charges], ["−", "Prix d'achat retenu", baseAchat, dontAchat], ["=", "Marge TTC", l0.marge]]
+                              .concat(l0.marge > 0 ? versHT(l0.marge, l0.tvaMarge, "Marge TTC", "Marge HT") : [], [["=", "TVA collectée sur la vente", s.collectee]]),
+                     note: l0.marge < 0 ? "Marge négative : pas de TVA." : "" };
+          }
+          return { lignes: suite(lots.map(function (l) { return [l.nom, l.tvaMarge, l.marge > 0 ? "marge HT " + M.affiche(l.marge - l.tvaMarge) + " × " + tx : "marge négative : pas de TVA"]; }), "TVA collectée sur la vente", s.collectee),
+                   note: "Marge lot par lot : prix d'achat retenu " + M.affiche(baseAchat) + " réparti selon " + CLES[v.cle] + "." };
+        },
+        deductible: function (s) {
+          if (!s.deductible) return { texte: "Aucune dépense grevée de TVA." };
+          return { lignes: suite([["TVA sur honoraires", tvaHon, "honoraires HT " + M.affiche(honorairesHT) + " × 20 %"],
+                                  ["TVA sur travaux", tvaTrav, "travaux HT " + M.affiche(travauxHT) + " × " + pourcent(tauxTravaux)],
+                                  ["TVA de l'acquisition", tvaAchat]], "TVA déductible sur les dépenses", s.deductible) };
+        },
+        regul: function (s) {
+          if (s.cle !== "exo") return { texte: "Vente taxée : la TVA déduite reste acquise, rien à reverser." };
+          return { lignes: [["", "TVA déductible sur les dépenses", s.deductible], ["×", pourcent(pctRegul)], ["=", "TVA déduite à reverser", s.regul]],
+                   note: "La vente exonérée ne permet pas de garder la TVA déduite sur les dépenses." };
+        },
+        nette: function (s) {
+          return { lignes: [["", "TVA collectée sur la vente", s.collectee], ["−", "TVA déductible sur les dépenses", s.deductible],
+                            ["+", "TVA déduite à reverser", s.regul], ["=", "TVA nette à verser", s.nette]], sources: ["collectee", "deductible", "regul"] };
+        },
+        prix: function () {
+          return plusieurs ? { lignes: suite(lots.map(function (l) { return [l.nom, l.prix]; }), "Prix payé par l'acquéreur", prixTotal) }
+            : { texte: "Prix de vente du lot « " + lots[0].nom + " »." };
+        },
+        charges: function () { return { texte: "Charges du vendeur reportées sur l'acquéreur." }; },
+        caHT: function (s) {
+          return { lignes: [["", "Prix payé par l'acquéreur", prixTotal]].concat(charges ? [["+", "Charges augmentatives du prix", charges]] : [])
+            .concat([["−", "TVA collectée sur la vente", s.collectee], ["=", "Chiffre d'affaires HT", s.caHT]]), sources: ["prix", "charges", "collectee"] };
+        },
+        cout: function () {
+          return { lignes: suite([["Prix de l'acte", prixAchat], ["Droits de mutation", dmto], ["Frais sans TVA", fraisSansTva], ["Honoraires HT", honorairesHT],
+                                  ["Travaux HT", travauxHT], ["Autres charges HT", autresHT]], "Coût de revient HT", coutHT) };
+        },
+        regulCharge: function (s) {
+          return { texte: s.cle === "exo" ? "La TVA déduite à reverser n'est pas récupérée : elle s'ajoute au coût de l'opération." : "Vente taxée : aucun reversement." };
+        },
+        resultat: function (s) {
+          return { lignes: [["", "Chiffre d'affaires HT", s.caHT], ["−", "Coût de revient HT", coutHT], ["−", "TVA déduite à reverser", s.regul],
+                            ["=", "Résultat de l'opération", s.resultat]], sources: ["caHT", "cout", "regul"] };
+        },
+        is: function (s) {
+          if (s.resultat <= 0) return { texte: "Résultat nul ou négatif : pas d'impôt." };
+          if (!v.isReduit) return { lignes: [["", "Résultat de l'opération", s.resultat], ["×", "25 %"], ["=", "Impôt sur les sociétés", s.is]], sources: ["resultat"] };
+          var tr = Math.min(s.resultat, 4250000), l = [["", "Résultat de l'opération", s.resultat], ["", "15 % jusqu'à " + M.affiche(tr), Math.round(tr * 0.15)]];
+          if (s.resultat > tr) l.push(["+", "25 % au-delà, sur " + M.affiche(s.resultat - tr), Math.round((s.resultat - tr) * 0.25)]);
+          l.push(["=", "Impôt sur les sociétés", s.is]);
+          return { lignes: l, sources: ["resultat"] };
+        },
+        net: function (s) {
+          return { lignes: [["", "Résultat de l'opération", s.resultat], ["−", "Impôt sur les sociétés", s.is], ["=", "Résultat net", s.net]], sources: ["resultat", "is"] };
+        }
+      };
+      ligneCmp("Régime", "statut");
+      titreCmp("10. TVA à verser au Trésor");
+      ligneCmp("TVA collectée sur la vente", "collectee", { id: "collectee", op: "+", calcul: calc.collectee, sous: "Exonération : aucune. Marge : marge HT × " + tx + ". Prix total : prix HT × " + tx });
+      ligneCmp("TVA déductible sur les dépenses", "deductible", { id: "deductible", op: "−", calcul: calc.deductible, sous: "Honoraires, travaux" + (tvaAchat ? ", acquisition" : "") + " : récupérée sur les déclarations" });
+      ligneCmp("TVA déduite à reverser", "regul", { id: "regul", op: "+", calcul: calc.regul, sous: "Vente exonérée seulement : la TVA déduite sur les dépenses est rendue" });
+      ligneCmp("TVA nette à verser", "nette", { id: "nette", op: "=", calcul: calc.nette, fort: true });
+      titreCmp("20. Résultat de l'opération");
+      ligneCmp("Prix payé par l'acquéreur", function () { return prixTotal; }, { id: "prix", calcul: calc.prix, sous: "Identique dans les trois régimes" });
+      if (!charges) rangCmp++;   // la ligne masquée garde son numéro : la numérotation ne bouge pas
+      if (charges) ligneCmp("Charges augmentatives du prix", function () { return charges; }, { id: "charges", op: "+", calcul: calc.charges });
+      ligneCmp("TVA collectée sur la vente", "collectee", { id: "collectee", op: "−", calcul: calc.collectee, sous: "Reversée au Trésor, elle n'appartient pas à la société" });
+      ligneCmp("Chiffre d'affaires HT", "caHT", { id: "caHT", op: "=", calcul: calc.caHT, fort: true });
+      ligneCmp("Coût de revient HT", function () { return coutHT; }, { id: "cout", op: "−", calcul: calc.cout, sous: "Achat, droits, frais, honoraires, travaux, autres charges" });
+      ligneCmp("TVA déduite à reverser", "regul", { id: "regul", op: "−", calcul: calc.regulCharge, sous: "Devient une charge : elle n'est pas récupérée" });
+      ligneCmp("Résultat de l'opération", "resultat", { id: "resultat", op: "=", calcul: calc.resultat, fort: true });
+      ligneCmp("Impôt sur les sociétés", "is", { id: "is", op: "−", calcul: calc.is, sous: v.isReduit ? "15 % jusqu'à 42 500 €, 25 % au-delà" : "25 %" });
+      ligneCmp("Résultat net", "net", { id: "net", op: "=", calcul: calc.net, fort: true, debut: true });
+      M.navigationFleches(corpsCmp);   // un seul arrêt de tabulation, puis les flèches
+      M.detailPistes(corpsCmp.closest("table"), $("toutAfficher").getAttribute("aria-pressed") === "true");
+      M.annexePistes(corpsCmp.closest("table"), $("annexePistes"), "Annexe — détail des calculs du tableau 06");
+
+      // Détail de la TVA sur marge par lot.
+      lots.concat(lots.length > 1 ? [{ nom: "Total", prix: prixTotal + charges, achat: baseAchat, marge: margeTTC, tvaMarge: tvaMarge, total: true }] : []).forEach(function (l) {
+        var tr = document.createElement("tr");
+        if (l.total) tr.className = "debut";
+        var mht = l.total ? lots.reduce(function (a, x) { return a + Math.max(x.marge, 0) - x.tvaMarge; }, 0) : Math.max(l.marge, 0) - l.tvaMarge;
+        [[l.nom, "lib"], [M.affiche(l.total ? l.prix : l.prix + l.charges), "droite"], [M.affiche(l.achat), "droite"], [M.affiche(l.marge), "droite"],
+         [M.affiche(l.tvaMarge), "droite"], [M.affiche(mht), "droite"]].forEach(function (c) {
+          var td = document.createElement("td");
+          td.textContent = c[0];
+          td.className = c[1];
+          tr.appendChild(td);
+        });
+        corpsLots.appendChild(tr);
+      });
+      $("formule").textContent = "TVA sur marge = marge HT (marge TTC ÷ " + ((10000 + taux) / 10000).toFixed(taux % 100 ? 3 : 2).replace(".", ",") + ") × " + tauxTexte(taux) + " %" +
+        ". Prix d'achat retenu : prix de l'acte" + (dmto || fraisSansTva ? ", droits de mutation et frais sans TVA" : "") +
+        (lots.length > 1 ? ", réparti selon " + CLES[v.cle] : "") + ". Travaux, honoraires et frais financiers ne réduisent pas la marge : leur TVA se déduit à part.";
+
+      // Alertes sur les droits de mutation et la régularisation.
+      var dA = M.lireDate(v.dateAchat), dV = M.lireDate(v.dateVente);
+      if (dA && dV && v.dmtoMode === "revendre") {
+        var limite = new Date(dA.a + 5, dA.m - 1, dA.j), vente = new Date(dV.a, dV.m - 1, dV.j);
+        if (vente > limite) alertes.push("Revente plus de cinq ans après l'acquisition : l'engagement de revendre n'est pas tenu. Les droits au taux de droit commun deviennent exigibles, avec l'intérêt de retard et un droit supplémentaire de 1 % (CGI, art. 1840 G ter).");
+      }
+      if (v.dmtoMode === "construire" && !(v.redevenu === "oui" && immeuble) && v.nature !== "tab")
+        alertes.push("Engagement de construire : il suppose des travaux qui produisent un immeuble neuf dans les quatre ans. La qualification retenue ne le prévoit pas.");
+      if (q.exo !== "exclu" && deductible && scen.exo.regul)
+        alertes.push("Vente exonérée : " + euros(scen.exo.regul) + " de TVA déduite sur les dépenses serait à reverser. L'exonération n'est pas forcément la solution la moins coûteuse.");
+      if (charges) alertes.push("Les charges augmentatives entrent dans la base de TVA mais pas dans l'écriture de vente : ajoutez-les à la main si elles transitent par la comptabilité.");
+      if (v.nature === "neuf" && !v.neufAge && v.dmtoMode !== "revendre" && v.dmtoMode !== "saisi" && v.vendeur === "assujetti")
+        alertes.push("Immeuble neuf acheté à un assujetti avec TVA sur le prix total : les droits sont en principe au taux réduit de 0,71498 % (CGI, art. 1594 F quinquies).");
+
+      // Note de calcul.
+      var regimesTexte = REGIMES.map(function (R) {
+        var s = scen[R.cle];
+        var col = (REGIMES.indexOf(R) + 1) * 100;   // renvois aux pistes de calcul du tableau 06 (annexe imprimée)
+        return R.nom.replace(/^Exo/, "exo") + ", " + STATUTS[s.statut].toLowerCase() + ", TVA nette à verser " + M.affiche(s.nette) + " Euros (calcul " + (col + 4) +
+          "), résultat net " + M.affiche(s.net) + " Euros (calcul " + (col + 13) + ")";
+      });
+      note = (v.dossier ? v.dossier + ". " : "") + "Opération de marchand de biens" + (v.bien ? " : " + v.bien : "") +
+        (dA ? ", acquis le " + M.dateFr(dA) : "") + (dV ? ", revente au " + M.dateFr(dV) : "") + ".\n" +
+        "Qualification : " + q.verdict.replace(/\.$/, "") + ". " + q.detail + "\n" +
+        (immeuble ? "Grille des travaux (BOI-TVA-IMM-10-10-10-20) : gros œuvre " + g.go + " critère" + (g.go > 1 ? "s" : "") + " sur 4, second œuvre " + g.so + " élément" + (g.so > 1 ? "s" : "") + " sur 6 ; conclusion retenue : " +
+          { non: "immeuble resté ancien", analyse: "analyse en cours", oui: "immeuble redevenu neuf" }[v.redevenu] + ".\n" : "") +
+        "Prix d'acquisition " + M.affiche(prixAchat) + " Euros, droits de mutation " + M.affiche(dmto) + " Euros (" + nomDmto + ")" +
+        (fraisSansTva ? ", autres frais sans TVA " + M.affiche(fraisSansTva) + " Euros" : "") +
+        ", honoraires " + M.affiche(honorairesHT) + " Euros HT, travaux " + M.affiche(travauxHT) + " Euros HT avec une TVA de " + M.affiche(tvaTrav) + " Euros" +
+        (autresHT ? ", autres charges " + M.affiche(autresHT) + " Euros" : "") + ", soit un coût de revient de " + M.affiche(coutHT) + " Euros HT.\n" +
+        "TVA sur marge : prix de vente " + M.affiche(prixTotal + charges) + " Euros moins prix d'achat retenu " + M.affiche(baseAchat) +
+        " Euros = marge TTC de " + M.affiche(margeTTC) + " Euros" + (lots.length > 1 ? ", calculée lot par lot selon " + CLES[v.cle] : "") +
+        " ; TVA comprise dans la marge, au taux de " + tauxTexte(taux) + " % : " + M.affiche(tvaMarge) + " Euros (calcul 201).\n" +
+        "Comparaison au même prix payé par l'acquéreur : " + regimesTexte.join(" ; ") + "." +
+        (meilleur && ouverts.length > 1 ? " Régime le plus favorable parmi ceux ouverts : " + REGIMES.filter(function (R) { return R.cle === meilleur; })[0].nom.replace(/^Exo/, "exo") + "." : "");
+
+      // Message au client (rédaction de la fiche « Marchand de biens »), avec les chiffres de l'opération.
+      var chiffres = REGIMES.filter(function (R) { return q[R.cle] !== "exclu"; }).map(function (R) {
+        return "- " + R.nom + " : TVA nette à verser " + euros(scen[R.cle].nette) + ", résultat net estimé " + euros(scen[R.cle].net) + " ;";
+      });
+      message = "Bonjour,\n\n" +
+        "Le traitement de la TVA doit être étudié dès le début de votre projet immobilier, avant même l'engagement des travaux. Il peut modifier sensiblement le montant de TVA à reverser, la trésorerie nécessaire et la rentabilité finale de l'opération.\n\n" +
+        "Le régime applicable dépend principalement de l'état de l'immeuble lors de son acquisition et de la nature et de l'importance des travaux réalisés avant sa revente. Trois situations sont possibles :\n" +
+        "10. L'immeuble est fiscalement redevenu neuf : la vente est soumise à la TVA sur la totalité du prix.\n" +
+        "20. L'immeuble reste ancien et les conditions sont réunies : la TVA peut être calculée sur la seule marge. Ce régime est dérogatoire et doit être repris dans l'acte notarié.\n" +
+        "30. L'immeuble reste ancien : la vente est exonérée, mais une partie de la TVA déduite sur les travaux peut devoir être reversée.\n\n" +
+        "Pour " + (v.bien || "votre opération") + ", au vu des éléments transmis, notre première analyse est la suivante : " + q.verdict.charAt(0).toLowerCase() + q.verdict.slice(1) + "\n" +
+        "À titre indicatif, pour un prix de vente de " + euros(prixTotal) + " :\n" + chiffres.join("\n").replace(/ ;$/, ".") + "\n\n" +
+        "Afin de confirmer ce traitement, merci de nous transmettre l'acte complet d'acquisition, les devis détaillés par corps d'état, les factures et situations de travaux, la date d'achèvement et les procès-verbaux de réception, puis le projet de compromis et le projet d'acte de vente.\n\n" +
+        "Nous vous recommandons de nous consulter avant le démarrage des travaux, puis à chaque modification importante du projet.";
+
+      // Écriture de vente, selon le régime retenu dans l'acte.
+      // Par défaut, le régime au meilleur résultat net de la comparaison (06), tant que
+      // l'utilisateur n'a pas choisi lui-même un régime pour l'écriture.
+      if (!regimeChoisi && meilleur && v.regimeEcriture !== meilleur) {
+        $("regimeEcriture").value = v.regimeEcriture = meilleur;
+        accordeRegime();
+      }
+      var re = v.regimeEcriture;
+      if (q[re] === "exclu") blocage = "Le régime choisi pour l'écriture n'est pas applicable à cette opération : choisissez " +
+        ouverts.map(function (R) { return "« " + R.nom + " »"; }).join(" ou ") + ".";
+      else if (!dV) blocage = "Renseignez la date de revente.";
+      else if (!v.cptTiers || !v.cptVente || (re !== "exo" && !v.cptTva)) blocage = "Renseignez les comptes de l'écriture.";
+      else {
+        var date = M.dateFr(dV), piece = v.piece || M.code6(["mdb", v.dateVente, v.bien, prixTotal, re].join("|"));
+        var libVente = "Vente " + (v.bien || "immeuble"), tvaEcr = 0;
+        ecritures.push({ date: date, piece: piece, compte: v.cptTiers, libelle: libVente, debit: prixTotal, credit: null, debut: true });
+        lots.forEach(function (l) {
+          var t = re === "exo" ? 0 : re === "marge" ? l.tvaMarge : l.tvaTotal;
+          tvaEcr += t;
+          ecritures.push({ date: date, piece: piece, compte: v.cptVente, libelle: (lots.length > 1 ? l.nom + " — " : "") + libVente, debit: null, credit: l.prix - t });
+        });
+        if (tvaEcr) ecritures.push({ date: date, piece: piece, compte: v.cptTva, libelle: (re === "marge" ? "TVA sur marge " : "TVA ") + (v.bien || ""), debit: null, credit: tvaEcr });
+      }
+    }
+
+    note = M.aLaLigne(note);
+    M.afficheNote($("note"), note || "La note s'affichera une fois les montants complets.");
+    $("message").textContent = message || "Le message s'affichera une fois les montants complets.";
+    $("copierNote").disabled = !note;
+    $("copierMessage").disabled = !message;
+    $("etatNote").textContent = "";
+    $("etatMessage").textContent = "";
+    M.rendre(ecritures, blocage, alertes);   // les alertes s'affichent sous le verdict (#alertes)
+  }
+
+  function boutonCopie(bouton, etat, texte, ok) {
+    $(bouton).addEventListener("click", function () {
+      M.pressePapiers(texte(), function () { $(etat).textContent = ok; }, function () { $(etat).textContent = "Copie impossible dans ce navigateur"; });
+    });
+  }
+  boutonCopie("copierNote", "etatNote", function () { return note; }, "Note copiée");
+  boutonCopie("copierMessage", "etatMessage", function () { return message; }, "Message copié");
+  M.brancher(ids, calcule);
+  // Mode « tout afficher » : chaque piste de calcul dépliée sous son montant, pour la revue du dossier.
+  $("toutAfficher").addEventListener("click", function () {
+    var actif = this.getAttribute("aria-pressed") !== "true";
+    this.setAttribute("aria-pressed", String(actif));
+    this.textContent = actif ? "Masquer les calculs" : "Afficher tous les calculs";
+    M.detailPistes($("comparaison").closest("table"), actif);
+  });
+  // Impression avec l'annexe numérotée des calculs du tableau 06.
+  $("imprimerCalculs").addEventListener("change", function () { $("annexePistes").classList.toggle("a-imprimer", this.checked); });
+  // Outil PRO : réservé aux comptes qui y ont accès (compte.js), clé « marchand-de-biens ».
+  window.MiniCompte.verrouPro("marchand-de-biens", $("zonePro"), function () { $("prixAchat").focus({ preventScroll: true }); });
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,421 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Reprise d'une subvention d'investissement au résultat (PCG, art. 312-1) : plan de reprise au rythme de l'amortissement du bien, ou sur la durée d'inaliénabilité, et écritures 441 / 131, 139 / 747 à coller dans ACDCompta ou Sage Génération Experts. Gratuit, sans envoi de données.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Reprise des subventions d'investissement — Le Fil d’Ariane</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Le Fil d’Ariane">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Reprise des subventions d'investissement — Le Fil d’Ariane">
+<meta property="og:description" content="Plan de reprise d'une subvention d'investissement au rythme de l'amortissement du bien financé, et écritures de l'exercice.">
+<meta property="og:url" content="https://fildariane.fr/subventions.html">
+<link rel="canonical" href="https://fildariane.fr/subventions.html">
+<meta property="og:image" content="https://fildariane.fr/images/og/subventions.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="« Reprise des subventions », un outil du Fil d’Ariane, sur un navire dans la tempête, avec le slogan « Quand la période fiscale se déchaîne, gardez le cap. »">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="commun.css">
+<!-- Polices de tout écran, demandées dès l'en-tête plutôt qu'après la lecture du style. -->
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* Ligne de l'exercice choisi dans le plan de reprise. */
+#plan tr.courant td { color: var(--blue-texte); font-weight: 700; }
+#plan tr.avant td { color: var(--muted); }
+</style>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur">
+    <p class="eyebrow">Capitaux propres — subventions d'investissement</p>
+    <h1>Reprise des <em>subventions.</em></h1>
+    <p class="lead">Cet outil établit le plan de reprise d'une subvention d'investissement au résultat et prépare les écritures de l'exercice : constatation de la subvention à recevoir, quote-part virée au résultat, puis solde des comptes 131 et 139 en fin de plan.</p>
+    <p class="lead">Pour un bien amortissable, la subvention est reprise au même rythme que l'amortissement du bien. Pour un bien non amortissable, elle l'est sur la durée d'inaliénabilité du contrat, ou par dixièmes sans clause (PCG, art. 312-1). Depuis la réforme du PCG, la reprise va au compte 747, et non plus au compte 777.</p>
+
+    <div class="grille">
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">01 — Subvention</p>
+          <div class="champ">
+            <label for="dossier">Dossier<span class="aide">Facultatif, pour le justificatif PDF</span></label>
+            <input id="dossier" type="text" value="MIRABELLE ENTREPRISE">
+          </div>
+          <div class="champ">
+            <label for="organisme">Organisme</label>
+            <input id="organisme" type="text" value="Région Grand Est">
+          </div>
+          <div class="champ">
+            <label for="montant">Montant de la subvention</label>
+            <input id="montant" class="droite" type="text" inputmode="decimal" value="24000,00">
+          </div>
+          <div class="champ">
+            <label for="attribution">Date d'attribution</label>
+            <input id="attribution" type="date" value="2026-03-15">
+          </div>
+          <div class="champ pleine">
+            <label for="statut">À la clôture de l'exercice d'attribution</label>
+            <select id="statut" class="segments">
+              <option value="recevoir">À recevoir : constater la subvention</option>
+              <option value="passee">Déjà comptabilisée</option>
+            </select>
+          </div>
+          <div class="champ" id="champTiers">
+            <label for="cptTiers">Compte de l'État ou de l'organisme<span class="aide">Débité à la clôture</span></label>
+            <input id="cptTiers" type="text" inputmode="numeric" value="441000">
+          </div>
+          <ul class="alertes" id="alertes"></ul>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">02 — Bien financé</p>
+          <div class="champ pleine">
+            <label for="type">Type de bien</label>
+            <select id="type" class="segments">
+              <option value="amortissable">Amortissable</option>
+              <option value="non">Non amortissable</option>
+            </select>
+          </div>
+          <div class="champ pleine">
+            <label for="bien">Bien</label>
+            <input id="bien" type="text" value="Four et hotte de cuisine">
+          </div>
+          <div class="champ">
+            <label for="debut" id="libDebut">Date de mise en service</label>
+            <input id="debut" type="date" value="2026-04-01">
+          </div>
+          <div class="champ amort">
+            <label for="cout">Coût d'entrée HT<span class="aide">Sans déduire la subvention</span></label>
+            <input id="cout" class="droite" type="text" inputmode="decimal" value="60000,00">
+          </div>
+          <div class="champ amort">
+            <label for="duree">Durée d'amortissement<span class="aide">En années, linéaire</span></label>
+            <input id="duree" type="text" inputmode="numeric" value="10">
+          </div>
+          <div class="champ non" hidden>
+            <label for="inalien">Durée d'inaliénabilité<span class="aide">En années ; vide : pas de clause</span></label>
+            <input id="inalien" type="text" inputmode="numeric">
+          </div>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">03 — Exercice et comptes</p>
+          <div class="champ">
+            <label for="cloture">Date de clôture de l'exercice<span class="aide">Exercices de 12 mois</span></label>
+            <input id="cloture" type="date" value="2026-12-31">
+          </div>
+          <div class="champ">
+            <label for="piece">Pièce<span class="aide">Vide : code automatique de 6 caractères</span></label>
+            <input id="piece" type="text">
+          </div>
+          <div class="champ">
+            <label for="cpt131">Subventions octroyées</label>
+            <input id="cpt131" type="text" inputmode="numeric" value="131000">
+          </div>
+          <div class="champ">
+            <label for="cpt139">Subventions inscrites au résultat</label>
+            <input id="cpt139" type="text" inputmode="numeric" value="139000">
+          </div>
+          <div class="champ">
+            <label for="cpt747">Quote-part virée au résultat</label>
+            <input id="cpt747" type="text" inputmode="numeric" value="747000">
+          </div>
+          <div class="champ total">
+            <span class="etiquette">Reprise de l'exercice</span>
+            <span class="valeur" id="repriseExo"></span>
+          </div>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">04 — Vérification</p>
+          <div class="champ"><span class="etiquette">Somme des reprises</span><span class="valeur droite" id="sommeReprises"></span></div>
+          <div class="champ"><span class="etiquette">Total débit</span><span class="valeur droite" id="totDebit"></span></div>
+          <div class="champ"><span class="etiquette">Total crédit</span><span class="valeur droite" id="totCredit"></span></div>
+          <div class="champ"><span class="etiquette">Équilibre</span><span class="valeur droite"><span id="equilibre"></span></span></div>
+          <div class="champ"><span class="etiquette">Lignes générées</span><span class="valeur droite" id="nbLignes"></span></div>
+        </section>
+      </div>
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">05 — Plan de reprise</p>
+          <div class="cadre-table">
+            <table>
+              <thead>
+                <tr><th>Clôture</th><th class="droite">Dotation du bien</th><th class="droite">Reprise</th><th class="droite">Cumul en 139</th><th class="droite">Subvention nette</th></tr>
+              </thead>
+              <tbody id="plan"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="barre">
+            <p class="eyebrow">06 — Note de calcul</p>
+            <div class="actions">
+              <span class="etat" id="etatNote" role="status"></span>
+              <button class="btn ghost" id="copierNote" type="button">Copier la note</button>
+              <button class="btn ghost" id="pdf" type="button">Télécharger le justificatif PDF</button>
+            </div>
+          </div>
+          <p class="note" id="note"></p>
+        </section>
+
+        <section class="panel">
+          <div class="barre">
+            <p class="eyebrow">07 — Écritures de l'exercice</p>
+            <div class="actions">
+              <span class="etat" id="etat" role="status"></span>
+              <button class="btn" id="copier" type="button">Copier pour ACDCompta</button>
+            </div>
+          </div>
+          <div class="cadre-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>N°</th><th>Date</th><th>Pièce</th><th>Compte</th><th>Libellé</th>
+                  <th class="droite">Débit</th><th class="droite">Crédit</th>
+                </tr>
+              </thead>
+              <tbody id="lignes"></tbody>
+            </table>
+          </div>
+          <div class="vide" id="vide" hidden></div>
+        </section>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Colonnes copiées : date — pièce — compte — libellé — débit — crédit</span>
+    <span>Calcul effectué dans votre navigateur : vos saisies ne sont jamais envoyées.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script src="pdf.js"></script>
+<script src="subventions-moteur.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, $ = M.$, S = window.MoteurSubventions;
+  var ids = ["dossier", "organisme", "montant", "attribution", "statut", "cptTiers", "type", "bien", "debut",
+             "cout", "duree", "inalien", "cloture", "piece", "cpt131", "cpt139", "cpt747"];
+  var note = "";
+  var dernier = null;   // dernier calcul valide, repris par le justificatif PDF
+
+  function entier(txt) { return txt === "" ? 0 : (/^\d+$/.test(txt) ? parseInt(txt, 10) : NaN); }
+  function euros(c) { return M.affiche(c) + " €"; }
+
+  function calcule() {
+    var v = {};
+    ids.forEach(function (id) { v[id] = $(id).value.trim(); });
+    var non = v.type === "non", recevoir = v.statut === "recevoir";
+    var alertes = [], ecritures = [], blocage = "";
+
+    // Champs propres au type de bien et au statut.
+    Array.prototype.forEach.call(document.querySelectorAll(".champ.amort"), function (c) { c.hidden = non; });
+    Array.prototype.forEach.call(document.querySelectorAll(".champ.non"), function (c) { c.hidden = !non; });
+    $("libDebut").firstChild.textContent = non ? "Date d'acquisition" : "Date de mise en service";
+    $("champTiers").hidden = !recevoir;
+
+    var montant = M.centimes(v.montant), cout = non ? 0 : M.centimes(v.cout);
+    var duree = entier(v.duree), inalien = entier(v.inalien);
+    var dAttr = M.lireDate(v.attribution), dDebut = M.lireDate(v.debut), dClot = M.lireDate(v.cloture);
+    $("montant").classList.toggle("erreur", isNaN(montant) || montant < 0);
+    $("cout").classList.toggle("erreur", isNaN(cout) || cout < 0);
+    $("duree").classList.toggle("erreur", isNaN(duree));
+    $("inalien").classList.toggle("erreur", isNaN(inalien));
+    $("debut").classList.toggle("erreur", !dDebut);
+    $("cloture").classList.toggle("erreur", !dClot);
+
+    var r = null;
+    if (isNaN(montant) || isNaN(cout) || isNaN(duree) || isNaN(inalien)) blocage = "Un montant ou une durée n'est pas un nombre valide.";
+    else {
+      r = S.calcule({ subvention: montant, type: non ? "non" : "amortissable", cout: cout, duree: duree,
+                      inalienabilite: inalien, debut: dDebut, cloture: dClot, attribution: dAttr });
+      if (r.erreur) { blocage = r.erreur; r = null; }
+    }
+
+    var corps = $("plan");
+    corps.textContent = "";
+    note = "";
+    dernier = null;
+    $("repriseExo").textContent = "—";
+    $("sommeReprises").textContent = "—";
+
+    if (r) {
+      if (!non && montant > cout) alertes.push("La subvention dépasse le coût du bien : vérifiez les montants, ou la part de la subvention qui finance ce bien.");
+      if (non && !inalien) alertes.push("Pas de clause d'inaliénabilité : la subvention est reprise par dixièmes, un dixième par exercice, sans prorata la première année (PCG, art. 312-1, 2°).");
+      if (r.rattrapage) alertes.push("Subvention attribuée après la mise en service : les reprises de " + r.rattrapage.nb +
+        (r.rattrapage.nb > 1 ? " exercices passés" : " exercice passé") + ", soit " + euros(r.rattrapage.montant) +
+        ", sont reprises sur l'exercice d'attribution. Le PCG ne tranche pas ce cas : à vérifier.");
+      if (!dAttr) alertes.push("Renseignez la date d'attribution pour placer l'écriture de constatation de la subvention.");
+
+      // Ligne de l'exercice choisi.
+      var courant = null;
+      r.lignes.forEach(function (l) { if (S.compare(l.cloture, dClot) === 0) courant = l; });
+      var somme = 0;
+      r.lignes.forEach(function (l) {
+        somme += l.reprise;
+        var tr = document.createElement("tr");
+        tr.className = (l === courant ? "courant" : "") + (l.avant ? " avant" : "");
+        [[M.dateFr(l.cloture), ""], [l.dotation === null ? "—" : M.affiche(l.dotation), "droite"],
+         [M.affiche(l.reprise), "droite"], [l.avant ? "—" : M.affiche(l.cumul), "droite"],
+         [l.nette === null ? "—" : M.affiche(l.nette), "droite"]].forEach(function (c) {
+          var td = document.createElement("td");
+          td.textContent = c[0];
+          td.className = c[1];
+          tr.appendChild(td);
+        });
+        if (l.avant) tr.title = "Subvention pas encore attribuée à cette clôture";
+        corps.appendChild(tr);
+      });
+      var tot = document.createElement("tr");
+      tot.className = "debut";
+      [["Total", ""], [non ? "—" : M.affiche(cout), "droite"], [M.affiche(somme), "droite"], ["", ""], ["", ""]].forEach(function (c) {
+        var td = document.createElement("td");
+        td.textContent = c[0];
+        td.className = c[1];
+        tot.appendChild(td);
+      });
+      corps.appendChild(tot);
+      $("sommeReprises").textContent = euros(somme);
+      $("repriseExo").textContent = courant ? euros(courant.reprise) : "—";
+
+      // Écritures de l'exercice choisi, datées de la clôture.
+      var debutExo = { a: dClot.a - 1, m: dClot.m, j: dClot.j };
+      var attribueDansExo = dAttr && S.compare(dAttr, dClot) <= 0 && S.compare(dAttr, debutExo) > 0;
+      var date = M.dateFr(dClot), organisme = v.organisme ? " " + v.organisme : "";
+      var piece = v.piece || M.code6(["subvention", v.montant, v.attribution, v.debut, v.cout, v.duree, v.inalien, v.cloture].join("|"));
+      var exo = dClot.a;
+      if (recevoir && attribueDansExo) {
+        if (!v.cptTiers) alertes.push("Renseignez le compte de l'organisme : la subvention à recevoir n'est pas constatée.");
+        else {
+          ecritures.push({ date: date, piece: piece, compte: v.cptTiers, libelle: "Subvention" + organisme + " à recevoir", debit: montant, credit: null, debut: true });
+          ecritures.push({ date: date, piece: piece, compte: v.cpt131, libelle: "Subvention" + organisme + " attribuée", debit: null, credit: montant });
+        }
+      }
+      if (courant && courant.reprise) {
+        var lib = "Reprise subvention" + organisme + " " + exo + (courant.rattrapage ? " (dont rattrapage)" : "");
+        ecritures.push({ date: date, piece: piece, compte: v.cpt139, libelle: lib, debit: courant.reprise, credit: null, debut: !ecritures.length });
+        ecritures.push({ date: date, piece: piece, compte: v.cpt747, libelle: lib, debit: null, credit: courant.reprise });
+      }
+      if (courant && courant.derniere) {
+        ecritures.push({ date: date, piece: piece, compte: v.cpt131, libelle: "Solde subvention" + organisme + " entièrement reprise", debit: montant, credit: null, debut: true });
+        ecritures.push({ date: date, piece: piece, compte: v.cpt139, libelle: "Solde subvention" + organisme + " entièrement reprise", debit: null, credit: montant });
+      }
+      if (!courant) {
+        var premier = r.lignes[0].cloture, fin = r.lignes[r.lignes.length - 1].cloture;
+        if (S.compare(dClot, premier) < 0) alertes.push("La reprise commence à la clôture du " + M.dateFr(premier) + ", premier exercice où le bien est " + (non ? "détenu" : "en service") + ".");
+        else if (S.compare(dClot, fin) > 0) alertes.push("La subvention est entièrement reprise depuis la clôture du " + M.dateFr(fin) + ".");
+        else alertes.push("La date de clôture ne tombe pas sur une clôture du plan : vérifiez le jour et le mois.");
+      }
+      if (!ecritures.length) blocage = "Aucune écriture pour l'exercice clos le " + date + ".";
+
+      // Note de calcul.
+      var p0 = r.lignes[0];
+      note = "Subvention d'investissement" + organisme + " de " + M.affiche(montant) + " Euros" +
+             (dAttr ? ", attribuée le " + M.dateFr(dAttr) : "") + (v.bien ? ", finançant : " + v.bien : "") + ". " +
+             (non
+               ? "Bien non amortissable acquis le " + M.dateFr(dDebut) + ". " +
+                 (inalien ? "Reprise étalée sur la durée d'inaliénabilité prévue au contrat, " + inalien + " ans, soit " + M.affiche(Math.round(montant / inalien)) + " Euros par exercice"
+                          : "Pas de clause d'inaliénabilité : reprise d'un dixième de la subvention par exercice, soit " + M.affiche(Math.round(montant / 10)) + " Euros, sur dix exercices") +
+                 " (PCG, art. 312-1, 2°). "
+               : "Bien amortissable d'un coût d'entrée de " + M.affiche(cout) + " Euros HT, mis en service le " + M.dateFr(dDebut) +
+                 ", amorti en linéaire sur " + duree + " ans. La subvention est reprise au même rythme que l'amortissement (PCG, art. 312-1, 1°) : " +
+                 "reprise de l'exercice = " + M.affiche(montant) + " × dotation de l'exercice / " + M.affiche(cout) + ". " +
+                 "Premier exercice clos le " + M.dateFr(p0.cloture) + " : " + r.joursPremier + " jours sur 360, dotation " + M.affiche(p0.dotation) +
+                 " Euros, reprise " + M.affiche(p0.reprise) + " Euros" + (r.joursPremier < 360 ? " ; le plan compte un exercice de plus que la durée, pour le reliquat" : "") + ". ") +
+             "Plan sur " + r.nbExercices + " exercices, jusqu'à la clôture du " + M.dateFr(r.lignes[r.lignes.length - 1].cloture) + ". " +
+             (courant ? "Exercice clos le " + date + " : reprise de " + M.affiche(courant.reprise) + " Euros au crédit du compte " + v.cpt747 +
+                        " par le débit du compte " + v.cpt139 + (courant.avant ? "" : ", subvention nette restant en capitaux propres " + M.affiche(courant.nette) + " Euros") + ". " : "") +
+             (courant && courant.derniere ? "Dernier exercice du plan : les comptes " + v.cpt131 + " et " + v.cpt139 + " sont soldés l'un par l'autre. " : "") +
+             "La subvention ne réduit pas le coût du bien (PCG, art. 213-6).";
+
+      dernier = { dossier: v.dossier, organisme: v.organisme, bien: v.bien, montant: montant, cout: cout, non: non, duree: duree,
+                  inalien: inalien, attribution: dAttr, debut: dDebut, cloture: dClot, r: r, courant: courant, somme: somme, ecritures: ecritures };
+    }
+
+    note = M.aLaLigne(note);
+    M.afficheNote($("note"), note || "La note s'affichera une fois la configuration complète.");
+    $("copierNote").disabled = !note;
+    $("pdf").disabled = !dernier;
+    $("etatNote").textContent = "";
+    M.rendre(ecritures, blocage, alertes);
+  }
+
+  $("copierNote").addEventListener("click", function () {
+    var fait = function () { $("etatNote").textContent = "Note copiée"; };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(note).then(fait, function () { $("etatNote").textContent = "Copie impossible dans ce navigateur"; });
+    } else $("etatNote").textContent = "Copie impossible dans ce navigateur";
+  });
+
+  // Justificatif PDF : subvention et bien, plan de reprise, méthode, écritures de l'exercice.
+  function nomPdf(d) { return ["Reprise subvention", d.organisme, d.cloture.a, d.dossier].filter(Boolean).join(" "); }
+  function justificatif(d) {
+    var f = window.MiniPdf.fiche("Reprise d'une subvention d'investissement");
+    f.section("Subvention et bien financé");
+    f.ligne("Dossier", d.dossier).ligne("Organisme", d.organisme).ligne("Date d'attribution", d.attribution ? M.dateFr(d.attribution) : "");
+    f.ligne("Bien financé", d.bien);
+    if (d.non) {
+      f.ligne("Type de bien", "Non amortissable").ligne("Date d'acquisition", M.dateFr(d.debut));
+      f.ligne("Durée d'inaliénabilité", d.inalien ? d.inalien + " ans" : "Pas de clause : dixième par exercice");
+    } else {
+      f.ligne("Type de bien", "Amortissable, linéaire").ligne("Date de mise en service", M.dateFr(d.debut));
+      f.ligne("Coût d'entrée HT", euros(d.cout)).ligne("Durée d'amortissement", d.duree + " ans");
+    }
+    f.total("Subvention", euros(d.montant));
+    f.section("Plan de reprise");
+    f.tableau([{ nom: "Clôture", largeur: 80 }, { nom: "Dotation du bien", largeur: 105, droite: true }, { nom: "Reprise", largeur: 100, droite: true },
+               { nom: "Cumul en 139", largeur: 105, droite: true }, { nom: "Subvention nette", largeur: 109, droite: true }],
+              d.r.lignes.map(function (l) {
+                var c = [M.dateFr(l.cloture), l.dotation === null ? "—" : M.affiche(l.dotation), M.affiche(l.reprise),
+                         l.avant ? "—" : M.affiche(l.cumul), l.nette === null ? "—" : M.affiche(l.nette)];
+                c.gras = l === d.courant;
+                return c;
+              }).concat([(function () { var c = ["Total", d.non ? "—" : M.affiche(d.cout), M.affiche(d.somme), "", ""]; c.gras = true; return c; })()]));
+    f.texte(d.non
+      ? "Bien non amortissable : la subvention est reprise sur la durée d'inaliénabilité prévue au contrat ; à défaut de clause, un dixième de la subvention par exercice (PCG, art. 312-1, 2°)."
+      : "Bien amortissable : la subvention est reprise sur la même durée et au même rythme que l'amortissement du bien (PCG, art. 312-1, 1°). " +
+        "Reprise de l'exercice = subvention × dotation de l'exercice / coût d'entrée. Amortissement linéaire, premier exercice au prorata des jours sur une année de 360 jours. " +
+        "Les arrondis portent sur les cumuls, pour que la somme des reprises égale la subvention au centime.");
+    f.texte("Comptes : la subvention est créditée au compte 131 ; chaque reprise débite le compte 139 par le crédit du compte 747 ; en fin de plan, les comptes 131 et 139 sont soldés l'un par l'autre. " +
+            "La subvention ne réduit pas le coût du bien (PCG, art. 213-6). Ligne en gras : exercice clos le " + M.dateFr(d.cloture) + ".");
+    if (d.ecritures.length) f.ecritures(d.ecritures, M.affiche);
+    return f;
+  }
+  $("pdf").addEventListener("click", function () {
+    if (!dernier) return;
+    justificatif(dernier).telecharger(window.MiniPdf.nomFichier(nomPdf(dernier)) + ".pdf");
+    $("etatNote").textContent = "Justificatif téléchargé";
+  });
+  window.justificatifPdf = function () { return dernier ? justificatif(dernier) : null; };   // pour les contrôles
+
+  M.brancher(ids, calcule);
+})();
+</script>
+</body>
+</html>

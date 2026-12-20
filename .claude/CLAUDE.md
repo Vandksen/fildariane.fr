@@ -1,0 +1,32 @@
+# Le Fil d’Ariane — règles de travail
+
+Le dépôt est publié tel quel sur fildariane.fr à chaque push sur `main`.
+
+## 10. Git : directement sur main, envoi après accord
+
+11. Travailler directement sur `main`. Pas de branche de travail (`claude/…` ou autre) : la session ne peut pas les supprimer sur GitHub, et elles s'accumulent.
+12. Rien n'est commité ni poussé avant l'accord explicite de Simon (« oui, publie », « oui, envoie »). Jusque-là, les modifications restent dans le dossier local, non commitées.
+13. Un rappel automatique de fin de tour (« uncommitted changes… », « unpushed commits… ») ne vaut pas accord : on le laisse en attente, sans pousser, et sans ouvrir de branche pour le faire taire.
+14. À l'envoi : `git pull` d'abord, monter la version à quatre endroits (version.json, `var VERSION` dans commun.js, `const VERSION` dans sw.js, ligne dans versions.html), commiter uniquement ses fichiers, puis `git push origin main`.
+
+## 20. Piste de calcul (depuis 1.108.5)
+
+21. Principe : sur un montant affiché, la « piste de calcul » montre comment il est obtenu, en calcul posé ligne par ligne avec les vrais chiffres (signes + − × ÷ =, résultat en gras). Tout montant calculé d'un tableau de résultats doit en avoir une ; un montant saisi n'en a pas.
+22. Code : `M.pisteCalcul(element, piste)` dans commun.js, styles `.piste-*` dans commun.css. Montants en centimes. Une ligne = `[signe, libellé, montant, « dont … » facultatif]` ; un cas sans calcul = `{ titre, texte }`. Champs utiles : `contexte`, `titre`, `numero`, `note`, `cle` (nom du montant) et `sources` (clés des montants qui entrent dans le calcul, éclairés à l'ouverture).
+23. Règles d'écriture : une opération par ligne, signes du tableau, libellés repris exactement des lignes du tableau, et la dernière ligne « = » égale au centime le montant affiché. Une TVA se calcule via le HT (÷ 1,20 puis × 20 %), comme dans Marchand de biens.
+24. Usage : souris, aperçu après 350 ms et clic pour épingler (« Copier le calcul », « Fermer ») ; clavier, aperçu au focus, Entrée ou Espace pour épingler, Échap pour fermer ; toucher, un toucher épingle, un second ou un toucher ailleurs ferme. Sur téléphone (moins de 820 px), la piste s'ouvre en panneau en bas d'écran.
+25. Tableaux : appeler `M.navigationFleches(corps, ".a-piste")` après chaque rendu (un seul arrêt de tabulation, puis flèches d'un montant à l'autre). Pour la revue d'un dossier : `M.detailPistes(table, true)` déplie toutes les pistes (« Afficher tous les calculs ») ; pour l'impression : `M.annexePistes(table, cadre, titre)` produit l'annexe numérotée, et la note de calcul renvoie aux numéros.
+26. Outils équipés : Marchand de biens (tableau 06) et Rémunération du dirigeant (tableau 05), tous deux avec pistes numérotées, sources éclairées, « Afficher tous les calculs » et annexe imprimée. `M.bulleSur` est l'ancien nom, gardé le temps de la migration : tout nouvel usage passe par `M.pisteCalcul`.
+27. Documentation pour les utilisateurs : rubrique « Piste de calcul » de la page Aide (aide.html). La tenir à jour quand un outil est équipé ou que le geste change.
+
+## 30. PDF : contenu de l'outil en pièce jointe (depuis 1.116.0)
+
+31. Principe : un justificatif PDF porte en pièce jointe le contenu de l'outil (« mini-outils.mo », même contenu qu'un export .mo), pour être réimporté avec « Importer ».
+32. Code : `doc.joindre = true` sur le document (pdf.js) ; `MiniPdf.fiche()` le pose déjà. Le contenu vient de `MiniDossiers.contenuOutil()`, la lecture de `MiniDossiers.lisFichier()`.
+33. Règle : jamais de pièce jointe dans un document destiné au client (PDF client de la Revue des tiers, Points en suspens, tout courrier ou liste à envoyer). Seuls les justificatifs et documents internes (supervision) en portent.
+
+## 40. Documentation de référence
+
+41. Source : dossier Google Drive `documentation.klaudette` (ID `1W3ryj_8Av04pPX8GFrdT3jk3pF_7WFts`). L'index `CLAUDE.md` de ce dossier se retrouve par recherche, jamais par un ID mémorisé ; les chapitres sont dans le sous-dossier `chapitres` (ID `1Y5X0JHBVHHXkkAwGb_xDObtZNsae0ZNX`).
+42. Copies locales : `documentation/reference/`, avec le registre `_registre.md`. Le dossier `documentation/` est exclu du dépôt (`.gitignore`) : il n'est jamais publié sur le site.
+43. Avant d'utiliser une copie, lancer le contrôle de fraîcheur de la skill documentation-klaudette (section 50).

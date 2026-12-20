@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Taxes sur l'affectation des véhicules de tourisme (ex-TVS) : lecture de la carte grise en PDF ou en photo, taxe annuelle CO₂ (WLTP, NEDC ou puissance administrative) et taxe polluants, parc de véhicules, déclaration, note de calcul, justificatif PDF et écriture. Chaque rubrique expliquée. Sans envoi du document.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Taxes véhicules de tourisme (ex-TVS) — Le Fil d’Ariane</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Le Fil d’Ariane">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Taxes véhicules de tourisme (ex-TVS) — Le Fil d’Ariane">
+<meta property="og:description" content="Taxes sur l'affectation des véhicules de tourisme (ex-TVS) calculées à partir de la carte grise, avec chaque rubrique expliquée, la note de calcul, le justificatif PDF et l'écriture.">
+<meta property="og:url" content="https://fildariane.fr/tvs.html">
+<link rel="canonical" href="https://fildariane.fr/tvs.html">
+<meta property="og:image" content="https://fildariane.fr/images/og/tvs.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="« Taxes véhicules (ex-TVS) », un outil du Fil d’Ariane, sur un navire dans la tempête, avec le slogan « Quand la période fiscale se déchaîne, gardez le cap. »">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="commun.css">
+<!-- Polices de tout écran, demandées dès l'en-tête plutôt qu'après la lecture du style. -->
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* Code de la rubrique de la carte grise devant le libellé d'un champ (« A », « V.7 »). */
+.code-cg { display: inline-block; min-width: 30px; margin-right: 4px; padding: 0 5px; border-radius: 4px; background: var(--chip); color: var(--blue-texte); text-align: center; font-weight: 700; }
+.periodes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.periodes .entete { font-family: var(--mono); font-size: 10px; text-transform: uppercase; color: var(--muted); }
+.actions-parc { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+#detail td .pourquoi, #tParc td .pourquoi { display: block; font-size: 12px; color: var(--muted); white-space: normal; margin-top: 2px; }
+#detail tr.calcul td .pourquoi { color: var(--blue-texte); }   /* lignes de calcul (tarif, taxes dues), en bleu */
+#detail td.lib { white-space: normal; }
+#detail tr.titre td { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--blue-texte); font-weight: 700; padding-top: 14px; }
+#tParc tr.courant td { background: color-mix(in srgb, var(--blue) 6%, transparent); }
+#tParc td.actions-ligne { white-space: nowrap; text-align: right; }
+#tParc td.actions-ligne .btn + .btn { margin-left: 6px; }
+/* La carte grise (02) est en haut de la colonne de droite, à côté de la configuration ; sur une
+   seule colonne, elle reste entre la configuration (01) et la fiche du véhicule (03). */
+@media (max-width: 1100px) {
+  .grille > .colonne { display: contents; }
+  #fiche { order: 1; }
+  .grille > .colonne:last-child > section:not(#encartCarte) { order: 2; }
+}
+/* Énergie (P.3) : menu à recherche, styles communs dans commun.css (.recherche-liste, .choix-liste). */
+/* Champ de la fiche nécessaire au calcul et resté vide : fond rouge, et note en tête du calcul (05). */
+.champ input.manquant, .champ select.manquant { border-color: var(--rouge); background: var(--voile-rouge); }
+#manqueVehicule { margin: 0 0 14px; }
+.lien-titulaire { grid-column: 1 / -1; justify-self: start; margin-top: 6px; padding: 4px 10px; font-size: 12px; white-space: normal; text-align: left; }
+.declaration { margin: 14px 0 0; padding: 14px 18px; border-radius: var(--rayon-m); background: var(--cream); font-size: 14px; line-height: 1.55; }
+.declaration p { margin: 0 0 8px; }
+.declaration p:last-child { margin: 0; }
+/* Lexique : un tableau par thème, terme à gauche. */
+.lexique { margin-top: 32px; }
+.lexique details { border-top: 1px solid var(--line); padding: 10px 0; }
+.lexique details:first-of-type { border-top: 0; }
+/* Thème du lexique : caret commun à la place du triangle natif, tourné quand le thème est replié. */
+.lexique summary { display: flex; align-items: center; gap: 6px; list-style: none; cursor: pointer; font-weight: 700; color: var(--blue-texte); }
+.lexique summary::-webkit-details-marker { display: none; }
+.lexique summary svg.chevron { transform: rotate(-90deg); transition: transform .15s; }
+.lexique details[open] > summary svg.chevron { transform: none; }
+.lexique table { table-layout: fixed; width: 100%; margin-top: 10px; }
+.lexique th:first-child { width: 26%; }
+.lexique td { white-space: normal; vertical-align: top; font-size: 14px; line-height: 1.5; }
+.lexique td:first-child { font-weight: 500; }
+.lexique td .code-cg { margin-bottom: 2px; }
+.lexique .usage { display: block; margin-top: 4px; color: var(--blue-texte); font-size: 13px; }
+.recherche-lexique { max-width: 420px; margin: 4px 0 8px; }
+</style>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur">
+    <p class="eyebrow">Taxes annuelles CO₂ et polluants — à partir de la carte grise</p>
+    <h1>Taxes véhicules <em>de tourisme.</em></h1>
+    <p class="lead">Cet outil calcule les deux taxes qui ont remplacé la TVS, sur le CO₂ et sur les polluants atmosphériques. Déposez la carte grise : il choisit le barème, applique la proportion d'affectation, additionne le parc et prépare la déclaration, la note et l'écriture.</p>
+    <p class="lead">Chaque rubrique de la carte grise et chaque notion des taxes est expliquée : survolez l'icône <span class="icone-texte" data-icone="info" aria-hidden="true"></span> à côté d'un champ, ou consultez le lexique en bas de page.</p>
+
+    <div class="grille">
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">01 — Configuration</p>
+          <div class="champ">
+            <label for="dossier">Dossier<span class="aide">Facultatif, pour le justificatif PDF</span></label>
+            <input id="dossier" type="text" value="SAS ATELIER MARCHAL">
+            <button type="button" class="btn lien-titulaire" id="titulaire" hidden></button>
+          </div>
+          <div class="champ">
+            <label for="annee" data-terme="periode">Année d'affectation</label>
+            <select id="annee">
+              <option value="2025">2025 (déclarée en 2026)</option>
+              <option value="2026" selected>2026 (déclarée en 2027)</option>
+              <option value="2027">2027 (déclarée en 2028)</option>
+            </select>
+          </div>
+          <div class="champ pleine">
+            <label for="regime" data-terme="declaration">Déclaration</label>
+            <select id="regime" class="segments">
+              <option value="ca3" selected>CA3 (réel)</option>
+              <option value="ca12">CA12 (simplifié)</option>
+              <option value="aucune">Non redevable TVA</option>
+            </select>
+          </div>
+          <div class="champ">
+            <label for="ei" data-terme="ei">Entreprise individuelle<span class="aide">Exonérée des deux taxes</span></label>
+            <input id="ei" type="checkbox" class="bascule" role="switch">
+          </div>
+          <div class="champ">
+            <label for="cptCharge" data-terme="ecriture">Compte de charge</label>
+            <input id="cptCharge" type="text" inputmode="numeric" placeholder="635140" value="635140">
+          </div>
+          <div class="champ">
+            <label for="cptEtat">Compte de l'État</label>
+            <input id="cptEtat" type="text" inputmode="numeric" placeholder="448600" value="448600">
+          </div>
+          <div class="champ">
+            <label for="piece">Pièce<span class="aide">Vide : code automatique de 6 caractères</span></label>
+            <input id="piece" type="text">
+          </div>
+          <div class="champ total">
+            <span class="etiquette">Taxes à déclarer</span>
+            <span class="valeur" id="montantTotal"></span>
+          </div>
+          <ul class="alertes" id="alertes"></ul>
+        </section>
+
+        <section class="panel" id="fiche">
+          <p class="eyebrow" id="titreFiche">03 — Fiche du véhicule</p>
+
+          <p class="sous-titre">Identification</p>
+          <div class="champ"><label for="immat" data-terme="A"><span class="code-cg">A</span>Immatriculation</label><input id="immat" type="text" value="GH-624-EZ"></div>
+          <div class="champ"><label for="marque" data-terme="D.1"><span class="code-cg">D.1</span>Marque</label><input id="marque" type="text" value="PEUGEOT"></div>
+          <div class="champ"><label for="modele" data-terme="D.3"><span class="code-cg">D.3</span>Modèle</label><input id="modele" type="text" value="308"></div>
+          <div class="champ"><label for="b" data-terme="B"><span class="code-cg">B</span>1re immatriculation</label><input id="b" type="date" value="2022-06-28"></div>
+
+          <p class="sous-titre">Nature du véhicule</p>
+          <div class="champ"><label for="categorie" data-terme="J"><span class="code-cg">J</span>Catégorie CE</label>
+            <select id="categorie">
+              <option value="">Non lue</option>
+              <option value="M1" selected>M1 — voiture particulière</option>
+              <option value="N1">N1 — camionnette (≤ 3,5 t)</option>
+              <option value="autre">Autre (L, M2, N2…)</option>
+            </select></div>
+          <div class="champ"><label for="genre" data-terme="J.1"><span class="code-cg">J.1</span>Genre national</label><input id="genre" type="text" value="VP"></div>
+          <div class="champ"><label for="carrosserie" data-terme="J.3"><span class="code-cg">J.3</span>Carrosserie</label><input id="carrosserie" type="text" value="CI"></div>
+          <div class="champ"><label for="places" data-terme="S.1"><span class="code-cg">S.1</span>Places assises</label><input id="places" type="number" min="1" max="99" step="1" value="5"></div>
+          <div class="champ"><label for="soumis" data-terme="tourisme">Soumis aux taxes</label>
+            <select id="soumis">
+              <option value="" selected>Automatique</option>
+              <option value="oui">Oui</option>
+              <option value="non">Non</option>
+            </select></div>
+
+          <p class="sous-titre">Émissions et énergie</p>
+          <div class="champ"><label for="energieRecherche" data-terme="P.3"><span class="code-cg">P.3</span>Énergie<span class="aide">Tapez le code ou le nom, puis choisissez</span></label>
+            <div class="recherche-liste">
+              <input id="energieRecherche" type="text" autocomplete="off" spellcheck="false" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="choixEnergies">
+              <ul class="choix-liste" id="choixEnergies" role="listbox" hidden></ul>
+              <select id="energie" hidden tabindex="-1" aria-hidden="true"></select>
+            </div></div>
+          <div class="champ"><label for="co2" data-terme="V.7"><span class="code-cg">V.7</span>CO₂ (g/km)</label><input id="co2" type="text" inputmode="numeric" value="134"></div>
+          <div class="champ"><label for="cv" data-terme="P.6"><span class="code-cg">P.6</span>Puissance fiscale (CV)</label><input id="cv" type="text" inputmode="numeric" value="7"></div>
+          <div class="champ"><label for="euro" data-terme="V.9"><span class="code-cg">V.9</span>Norme Euro</label>
+            <select id="euro">
+              <option value="" selected>Non lue</option>
+              <option value="6">Euro 6</option>
+              <option value="5">Euro 5</option>
+              <option value="4">Euro 4</option>
+              <option value="3">Euro 3 ou avant</option>
+            </select></div>
+          <div class="champ"><label for="reception" data-terme="K"><span class="code-cg">K</span>Réception européenne</label><input id="reception" type="checkbox" class="bascule" role="switch" checked></div>
+          <div class="champ"><label for="avant2006" data-terme="bareme">Affecté avant 2006<span class="aide">Véhicule déjà utilisé par l'entreprise avant le 1er janvier 2006</span></label><input id="avant2006" type="checkbox" class="bascule" role="switch"></div>
+          <div class="champ"><label for="e85" data-terme="e85">Superéthanol E85<span class="aide">Abattement de 40 % du CO₂ ou de 2 CV</span></label><input id="e85" type="checkbox" class="bascule" role="switch"></div>
+          <div class="champ"><label for="methode" data-terme="bareme">Barème CO₂</label>
+            <select id="methode">
+              <option value="" selected>Automatique</option>
+              <option value="wltp">WLTP</option>
+              <option value="nedc">NEDC</option>
+              <option value="pa">Puissance administrative</option>
+            </select></div>
+          <div class="champ"><label for="classe" data-terme="polluants">Catégorie polluants</label>
+            <select id="classe">
+              <option value="" selected>Automatique</option>
+              <option value="E">E — électrique, hydrogène</option>
+              <option value="1">1 — essence, gaz Euro 5 ou 6</option>
+              <option value="autre">Les plus polluants</option>
+            </select></div>
+
+          <p class="sous-titre">Détention et affectation</p>
+          <div class="champ pleine">
+            <label for="detention" data-terme="redevable">Mode de détention</label>
+            <select id="detention" class="segments">
+              <option value="propriete">Propriété, crédit-bail</option>
+              <option value="location" selected>Location</option>
+              <option value="salarie">Véhicule du salarié</option>
+            </select>
+          </div>
+          <div class="champ location"><label for="loueur">Organisme de location<span class="aide">Facultatif</span></label><input id="loueur" type="text" value="CREDIPAR"></div>
+          <div class="champ salarie"><label for="km" data-terme="salarie">Kilomètres remboursés<span class="aide">Indemnités kilométriques de l'année</span></label><input id="km" type="text" inputmode="numeric" value="0"></div>
+          <div class="champ pleine periode-bloc">
+            <label data-terme="proportion">Périodes d'affectation dans l'année<span class="aide">Vide : du 1er janvier au 31 décembre. Une ligne par période, pour un véhicule rendu puis repris.</span></label>
+            <div class="periodes">
+              <span class="entete">Début</span><span class="entete">Fin</span>
+              <input id="d1" type="date" aria-label="Début de la période 1"><input id="f1" type="date" aria-label="Fin de la période 1">
+              <input id="d2" type="date" aria-label="Début de la période 2"><input id="f2" type="date" aria-label="Fin de la période 2">
+              <input id="d3" type="date" aria-label="Début de la période 3"><input id="f3" type="date" aria-label="Fin de la période 3">
+            </div>
+          </div>
+          <div class="champ"><label for="exoneration" data-terme="exonerations">Exonération</label><select id="exoneration"></select></div>
+          <div class="champ"><label for="affectataire">Affecté à<span class="aide">Nom, qualité ou service. Facultatif</span></label><input id="affectataire" type="text" value="Direction commerciale"></div>
+          <div class="champ"><label for="dirigeant" data-terme="dirigeant">Affecté à un dirigeant ou un cadre</label><input id="dirigeant" type="checkbox" class="bascule" role="switch"></div>
+
+          <div class="actions-parc">
+            <button class="btn" id="ajouter" type="button">Ajouter au parc</button>
+            <button class="btn ghost" id="nouveau" type="button">Nouveau véhicule</button>
+          </div>
+        </section>
+      </div>
+
+      <div class="colonne">
+        <section class="panel" id="encartCarte">
+          <p class="eyebrow">02 — Carte grise</p>
+          <p class="aide-bloc">Déposez le certificat d'immatriculation en PDF, scan ou photo : ses rubriques remplissent la fiche du véhicule ci-dessous. <strong>Les dates de location, le mode de détention et les exonérations n'y figurent pas</strong> : ils restent à saisir.</p>
+          <label class="lecteur-depot" id="depot">
+            <input id="fichier" class="lecteur-fichier" type="file" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp">
+            <span class="lecteur-titre">Glisser un PDF ou une photo ici</span>
+            <span class="lecteur-sous">ou cliquer pour choisir un fichier</span>
+          </label>
+          <div class="lecteur-suivi">
+            <p class="lecteur-etat" id="etatLecture" role="status"></p>
+            <button class="btn ghost" id="arreter" type="button" hidden>Arrêter la lecture</button>
+          </div>
+          <ul class="alertes" id="alertesLecture"></ul>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow" id="titreLu">04 — Données lues sur la carte grise</p>
+          <div class="cadre-table lecteur-resultat" id="cadreLu" hidden>
+            <table>
+              <thead><tr><th>Rubrique</th><th>Valeur lue</th></tr></thead>
+              <tbody id="lu"></tbody>
+            </table>
+          </div>
+          <p class="vide" id="videLu">Déposez une carte grise pour voir les rubriques reconnues. Vous pouvez aussi remplir la fiche à la main.</p>
+          <details class="lecteur-texte" id="texteLu" hidden>
+            <summary id="resumeTexte">Texte lu</summary>
+            <pre id="texte"></pre>
+          </details>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow" id="titreDetail">05 — Calcul du véhicule</p>
+          <p class="message erreur" id="manqueVehicule" role="alert" hidden></p>
+          <div class="cadre-table">
+            <table>
+              <thead><tr><th>Élément</th><th class="droite">Montant</th></tr></thead>
+              <tbody id="detail"></tbody>
+            </table>
+          </div>
+          <ul class="alertes" id="alertesVehicule"></ul>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">06 — Parc et déclaration</p>
+          <div class="cadre-table">
+            <table id="tParc">
+              <thead>
+                <tr><th>Véhicule</th><th>Barème</th><th class="droite">Affectation</th><th class="droite">Taxe CO₂</th><th class="droite">Taxe polluants</th><th></th></tr>
+              </thead>
+              <tbody id="parc"></tbody>
+            </table>
+          </div>
+          <div class="declaration" id="declaration"></div>
+        </section>
+
+        <section class="panel">
+          <div class="barre">
+            <p class="eyebrow">07 — Note de calcul</p>
+            <div class="actions">
+              <span class="etat" id="etatNote" role="status"></span>
+              <button class="btn ghost" id="copierNote" type="button">Copier la note</button>
+              <button class="btn ghost" id="pdf" type="button">Télécharger le justificatif PDF</button>
+            </div>
+          </div>
+          <p class="note" id="note"></p>
+        </section>
+
+        <section class="panel">
+          <div class="barre">
+            <p class="eyebrow">08 — Écriture</p>
+            <div class="actions">
+              <span class="etat" id="etat" role="status"></span>
+              <button class="btn" id="copier" type="button">Copier pour ACDCompta</button>
+            </div>
+          </div>
+          <div class="cadre-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>N°</th><th>Date</th><th>Pièce</th><th>Compte</th><th>Libellé</th>
+                  <th class="droite">Débit</th><th class="droite">Crédit</th>
+                </tr>
+              </thead>
+              <tbody id="lignes"></tbody>
+            </table>
+          </div>
+          <div class="vide" id="vide" hidden></div>
+        </section>
+      </div>
+
+    </div>
+
+    <section class="panel lexique" id="lexique">
+      <p class="eyebrow">09 — Lexique</p>
+      <p class="aide-bloc">Toutes les rubriques de la carte grise, puis toutes les notions des taxes et de leur déclaration. La ligne bleue sous une explication dit à quoi elle sert dans le calcul.</p>
+      <input id="chercheLexique" class="saisie-champ recherche-lexique" type="search" placeholder="Chercher un terme (CO₂, J.1, prorata…)" aria-label="Chercher dans le lexique" autocomplete="off">
+      <div id="lexiques"></div>
+    </section>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Colonnes copiées : date — pièce — compte — libellé — débit — crédit</span>
+    <span>Carte grise lue et calcul effectué dans votre navigateur : ni la carte grise ni vos saisies ne sont envoyées.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script src="lecteur.js"></script>
+<script src="tvs-moteur.js"></script>
+<script src="pdf.js"></script>
+<script src="pdf-bofip-tvs.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, L = window.MiniLecteur, T = window.MoteurTVS, $ = M.$;
+
+  // ---------- Lexique : rubriques de la carte grise et notions des taxes ----------
+  // [clé, terme, explication, usage dans le calcul (facultatif)]. Les champs de la page portent
+  // data-terme="clé" : leur icône d'information affiche la même explication.
+  var CARTE_GRISE = [
+    ["A", "A — Numéro d'immatriculation", "Plaque du véhicule, au format AA-123-AA depuis 2009 (123 AAA 45 pour les anciens numéros).", "Identifie le véhicule dans le parc, la note et le justificatif."],
+    ["B", "B — Date de première immatriculation", "Date à laquelle le véhicule a été immatriculé pour la première fois, en France ou à l'étranger. Elle ne change pas quand le véhicule est revendu.", "Choisit le barème CO₂ : WLTP depuis le 1er mars 2020, NEDC depuis le 1er juin 2004, puissance administrative avant. Sert aussi à présumer la norme Euro 5 d'un véhicule essence immatriculé depuis 2011."],
+    ["C.1", "C.1 — Titulaire du certificat", "Nom, prénom ou raison sociale de la personne au nom de laquelle le véhicule est immatriculé. En location longue durée, c'est souvent le loueur.", "Le titulaire n'est pas forcément le redevable : la taxe est due par l'entreprise qui affecte le véhicule à son activité."],
+    ["C.3", "C.3 — Adresse du titulaire", "Adresse du titulaire du certificat."],
+    ["C.4.1", "C.4.1 — Cotitulaires", "Nombre de cotitulaires du certificat, s'il y en a."],
+    ["C.4a", "C.4a — Propriétaire ou non", "Mention « EST LE PROPRIÉTAIRE DU VÉHICULE » ou « N'EST PAS LE PROPRIÉTAIRE DU VÉHICULE » (location, crédit-bail).", "Indique si le véhicule est détenu en propriété ou loué, pour le mode de détention."],
+    ["C.4.1/C.4c", "C.4c — Locataire", "Sur certains certificats, nom du locataire du véhicule en location longue durée ou en crédit-bail.", "Le locataire de plus d'un mois est le redevable des taxes."],
+    ["D.1", "D.1 — Marque", "Constructeur du véhicule (PEUGEOT, RENAULT…).", "Désignation du véhicule dans la note."],
+    ["D.2", "D.2 — Type, variante, version", "Code du constructeur qui identifie précisément le modèle homologué (le « type mines » des anciennes cartes grises)."],
+    ["D.2.1", "D.2.1 — Code national d'identification du type (CNIT)", "Code français du type de véhicule, utilisé par l'administration."],
+    ["D.3", "D.3 — Dénomination commerciale", "Nom commercial du modèle (308, CLIO…).", "Désignation du véhicule dans la note."],
+    ["E", "E — Numéro d'identification du véhicule (VIN)", "Numéro de série unique de 17 caractères, gravé sur le châssis."],
+    ["F.1", "F.1 — Masse maximale techniquement admissible", "Poids total maximal que le véhicule peut supporter selon le constructeur, en kilogrammes."],
+    ["F.2", "F.2 — Masse maximale admissible en service (PTAC)", "Poids total autorisé en charge dans l'État d'immatriculation, en kilogrammes. Au-delà de 3,5 tonnes, le véhicule n'est plus une camionnette N1."],
+    ["F.3", "F.3 — Masse maximale de l'ensemble (PTRA)", "Poids total roulant autorisé, véhicule et remorque attelée."],
+    ["G", "G — Masse en service", "Poids du véhicule carrossé avec son conducteur (75 kg), en kilogrammes."],
+    ["G.1", "G.1 — Poids à vide national", "Poids du véhicule à vide, en kilogrammes."],
+    ["H", "H — Période de validité", "Durée de validité du certificat quand elle est limitée (certificat provisoire, W garage)."],
+    ["I", "I — Date de l'immatriculation actuelle", "Date à laquelle le certificat présenté a été établi (changement de titulaire, d'adresse…). À ne pas confondre avec la date B.", "Sans effet sur le calcul : seule la date B compte pour le barème."],
+    ["J", "J — Catégorie du véhicule (CE)", "Catégorie européenne : M1 pour une voiture particulière (8 places assises au plus en plus du conducteur), N1 pour un véhicule de transport de marchandises de 3,5 tonnes au plus, L pour les deux-roues…", "M1 : véhicule de tourisme, taxé selon le CO₂. N1 : taxé seulement s'il transporte des personnes (pick-up de 5 places et plus, camionnette à deux rangs de places), selon la puissance administrative."],
+    ["J.1", "J.1 — Genre national", "Genre du véhicule selon la classification française : VP (voiture particulière), CTTE (camionnette), VASP (véhicule automoteur spécialisé : ambulance, camping-car…), CAM (camion), MTL (motocyclette)…", "Sert quand la catégorie J n'est pas lue : VP est un véhicule de tourisme, CTTE une camionnette."],
+    ["J.2", "J.2 — Carrosserie (CE)", "Code européen de la carrosserie : AA berline, AB bicorps, AC break, AF multi-usages, BB fourgon, BE camion pick-up…", "BE (pick-up) avec au moins 5 places assises : véhicule de tourisme."],
+    ["J.3", "J.3 — Carrosserie (désignation nationale)", "Carrosserie selon la classification française : CI (conduite intérieure), BREAK, CABRIOLET, COUPE, PICK UP, FOURGON, DERIV VP (dérivé de voiture particulière)…", "Repère les pick-up et les camionnettes qui transportent des personnes."],
+    ["K", "K — Numéro de réception par type", "Numéro d'homologation du modèle. Une réception européenne commence par « e » suivi du numéro du pays qui l'a délivrée (e2 France, e1 Allemagne…), par exemple e2*2007/46*0001*00.", "Une réception européenne est la condition des barèmes WLTP et NEDC ; sans elle, le barème de la puissance administrative s'applique."],
+    ["P.1", "P.1 — Cylindrée", "Volume du moteur, en cm³."],
+    ["P.2", "P.2 — Puissance nette maximale", "Puissance réelle du moteur, en kilowatts (1 kW = 1,36 ch)."],
+    ["P.3", "P.3 — Type de carburant ou source d'énergie", "Code de l'énergie : ES essence, GO gazole, EL électricité, H2 hydrogène, EE essence-électricité hybride rechargeable, EH essence-électricité non rechargeable, GE et GH gazole-électricité, GP ou GL GPL, GN gaz naturel, FE superéthanol E85…", "Détermine la catégorie de la taxe polluants (E, 1 ou les plus polluants), l'exonération des véhicules électriques et l'abattement E85."],
+    ["P.5", "P.5 — Numéro d'identification du moteur", "Code du moteur, quand il est indiqué."],
+    ["P.6", "P.6 — Puissance administrative nationale", "Puissance fiscale en chevaux fiscaux (CV), calculée d'après les émissions de CO₂ et la puissance du moteur. C'est elle qui sert au prix de la carte grise.", "Assiette du barème de la puissance administrative : véhicules immatriculés avant juin 2004, sans réception européenne, ou camionnettes N1 taxables."],
+    ["Q", "Q — Rapport puissance / masse", "Puissance divisée par la masse, en kW/kg ; renseigné pour les motocyclettes."],
+    ["S.1", "S.1 — Nombre de places assises", "Places assises, conducteur compris.", "Un pick-up (N1) d'au moins 5 places assises est un véhicule de tourisme."],
+    ["S.2", "S.2 — Nombre de places debout", "Places debout (autobus, autocars)."],
+    ["U.1", "U.1 — Niveau sonore à l'arrêt", "Bruit du véhicule à l'arrêt, en décibels dB(A)."],
+    ["U.2", "U.2 — Régime moteur de la mesure du bruit", "Vitesse du moteur, en tours par minute, à laquelle le bruit U.1 est mesuré."],
+    ["V.7", "V.7 — Émissions de CO₂", "Émissions de dioxyde de carbone en grammes par kilomètre, mesurées lors de l'homologation : selon la norme WLTP pour les véhicules récents, NEDC pour les plus anciens.", "Assiette de la taxe CO₂ avec les barèmes WLTP et NEDC."],
+    ["V.9", "V.9 — Classe environnementale de réception CE", "Norme antipollution respectée par le véhicule, par exemple « 715/2007*2018/1832EURO6 » pour Euro 6.", "Un véhicule essence ou gaz Euro 5 ou 6 relève de la catégorie 1 de la taxe polluants ; avant Euro 5, des plus polluants."],
+    ["X.1", "X.1 — Contrôle technique", "Date de visite du contrôle technique, quand elle est portée sur le certificat."],
+    ["Y.1", "Y.1 à Y.6 — Taxes payées à l'immatriculation", "Y.1 taxe régionale, Y.2 taxe pour la formation professionnelle dans les transports, Y.3 malus CO₂, Y.4 taxe de gestion, Y.5 redevance d'acheminement, Y.6 total payé.", "Ces taxes sont payées une fois, à l'immatriculation ; elles n'ont rien à voir avec les taxes annuelles calculées ici."],
+    ["Z.1", "Z.1 à Z.4 — Mentions spécifiques", "Mentions particulières : véhicule de collection, gage, véhicule de démonstration, véhicule adapté au handicap…", "Une mention de véhicule accessible en fauteuil roulant ouvre droit à l'exonération."]
+  ];
+  var TAXES = [
+    ["taxes", "Taxes sur l'affectation des véhicules de tourisme", "Depuis le 1er janvier 2022, elles remplacent la taxe sur les véhicules de société (TVS, parfois écrite TVTS). Elles sont deux : la taxe annuelle sur les émissions de dioxyde de carbone et la taxe annuelle sur les polluants atmosphériques (code des impositions sur les biens et services, art. L. 421-93 et suivants)."],
+    ["tvs", "TVS, TVTS", "Taxe sur les véhicules de société, ou taxe sur les véhicules de tourisme des sociétés : ancien nom de ces taxes, toujours employé dans les cabinets et les logiciels comptables."],
+    ["tourisme", "Véhicule de tourisme", "Voiture particulière de catégorie M1 (hors véhicules accessibles en fauteuil roulant), et véhicule N1 qui transporte des personnes : camion pick-up d'au moins 5 places assises, camionnette d'au moins deux rangs de places affectée au transport de personnes.", "« Soumis aux taxes » le détermine d'après J, J.1, J.3 et S.1 ; choisissez Oui ou Non pour forcer."],
+    ["affectation", "Affectation à des fins économiques", "Un véhicule est affecté à l'entreprise quand elle le possède, le loue, ou rembourse à un salarié ou un dirigeant les frais de son véhicule personnel (indemnités kilométriques). Peu importe l'usage réel ou le kilométrage."],
+    ["redevable", "Redevable", "L'entreprise qui affecte le véhicule : son propriétaire (achat, crédit-bail), son locataire pour une location de plus d'un mois, ou l'entreprise qui rembourse les frais du véhicule d'un salarié. Ce n'est pas forcément le titulaire de la carte grise.", "Le mode de détention choisit la proportion appliquée : jours d'affectation, ou coefficient des kilomètres pour un véhicule de salarié."],
+    ["periode", "Période d'imposition", "L'année civile (1er janvier au 31 décembre), quelle que soit la date de clôture de l'exercice. Les taxes de l'année N sont déclarées et payées en N+1."],
+    ["proportion", "Proportion annuelle d'affectation", "Nombre de jours pendant lesquels le véhicule est affecté à l'entreprise dans l'année, divisé par le nombre de jours de l'année (365 ou 366). Un véhicule affecté toute l'année a une proportion de 100 %.", "Taxe due = tarif annuel × jours d'affectation / jours de l'année. Les périodes qui se chevauchent ne sont comptées qu'une fois."],
+    ["tarif", "Tarif annuel", "Montant de la taxe pour une année complète d'affectation, lu sur le barème. Il est ensuite multiplié par la proportion d'affectation."],
+    ["bareme", "Barème de la taxe CO₂", "Trois barèmes existent : WLTP et NEDC, selon les grammes de CO₂ par kilomètre, et la puissance administrative, selon les chevaux fiscaux. Le barème dépend du véhicule, pas du choix de l'entreprise.", "Automatique : WLTP pour un véhicule de réception européenne immatriculé pour la première fois en France depuis le 1er mars 2020 ; NEDC pour un véhicule de réception européenne immatriculé depuis le 1er juin 2004 que l'entreprise n'utilisait pas déjà avant le 1er janvier 2006 ; puissance administrative sinon (CIBS, art. L. 421-119-1)."],
+    ["wltp", "WLTP", "Worldwide harmonised Light vehicles Test Procedure : méthode de mesure des émissions en vigueur depuis 2018-2020, plus proche de la conduite réelle. Elle donne des valeurs plus élevées que NEDC, d'où un barème aux tranches plus hautes."],
+    ["nedc", "NEDC", "New European Driving Cycle : ancienne méthode de mesure des émissions, utilisée pour les véhicules immatriculés jusqu'au 29 février 2020."],
+    ["pa", "Puissance administrative", "Barème en chevaux fiscaux (rubrique P.6), pour les véhicules sans mesure de CO₂ utilisable : première immatriculation avant le 1er juin 2004, pas de réception européenne, ou camionnette N1 taxable. Ses tarifs sont très élevés."],
+    ["marginal", "Tarif marginal, tranche", "Le barème se lit comme celui de l'impôt sur le revenu : chaque gramme (ou chaque cheval) est taxé au tarif de sa tranche. Pour 100 g/km WLTP en 2026 : 4 g à 0 €, 41 g à 1 €, 8 g à 2 €, 32 g à 3 € et 15 g à 4 €, soit 213 €.", "Le détail tranche par tranche est affiché dans le calcul du véhicule."],
+    ["polluants", "Taxe sur les polluants atmosphériques", "Taxe annuelle fixe selon la catégorie du véhicule. Catégorie E : véhicule électrique, à hydrogène ou combinant les deux. Catégorie 1 : moteur à allumage commandé (essence, GPL, gaz naturel, superéthanol, et leurs hybrides) aux normes Euro 5 ou 6. Véhicules les plus polluants : tous les autres, dont tous les moteurs gazole.", "Tarifs : 0 €, 100 € et 500 € en 2025 ; 130 € et 650 € à compter du 1er mars 2026 (loi de finances pour 2026, art. 58), les jours de 2026 étant répartis entre les deux tarifs ; 160 € et 800 € en 2027."],
+    ["euro", "Norme Euro", "Norme européenne de dépollution, de Euro 1 (1993) à Euro 6. Un véhicule essence immatriculé depuis le 1er janvier 2011 est en principe Euro 5 ou 6.", "Sans norme lue en V.9, un véhicule essence ou gaz immatriculé depuis 2011 est classé en catégorie 1."],
+    ["critair", "Crit'Air", "Vignette de qualité de l'air. Elle suit les mêmes critères : la catégorie E correspond à la vignette verte, la catégorie 1 à la vignette Crit'Air 1."],
+    ["exonerations", "Exonérations", "Sont exonérés des deux taxes : les véhicules des entreprises individuelles ; ceux pris en location pour un mois civil ou 30 jours consécutifs au plus ; ceux accessibles en fauteuil roulant ; ceux des organismes d'intérêt général affectés à leurs opérations exonérées de TVA ; ceux affectés exclusivement à la location, au transport public de personnes (taxi, VTC), à l'enseignement de la conduite, aux compétitions sportives ou à une activité agricole ou forestière. Les véhicules électriques ou à hydrogène ne paient aucune des deux taxes.", "Une exonération met les deux taxes du véhicule à zéro ; le montant exonéré reste affiché pour mémoire."],
+    ["ei", "Entreprise individuelle", "Les véhicules affectés par une entreprise individuelle (entrepreneur, micro-entrepreneur, EIRL) sont exonérés des deux taxes. Une société, même unipersonnelle (EURL, SASU), est taxable."],
+    ["hybrides", "Véhicules hybrides", "L'exonération temporaire des hybrides (essence-électricité peu émetteurs) a pris fin le 31 décembre 2024 : depuis 2025, ils sont taxés comme les autres, selon leur CO₂ et leur catégorie."],
+    ["e85", "Superéthanol E85", "Pour un véhicule qui fonctionne au superéthanol E85, les émissions de CO₂ retenues sont réduites de 40 %, sauf si elles dépassent 250 g/km ; au barème de la puissance administrative, la puissance retenue est réduite de 2 CV, sauf si elle dépasse 12 CV (CIBS, art. L. 421-125). Codes énergie concernés (P.3) : FE, FG, FN, FL, FH, FR, FQ, FM et FP.", "Les grammes retenus après abattement sont arrondis au gramme le plus proche."],
+    ["salarie", "Véhicule du salarié ou du dirigeant", "Quand l'entreprise rembourse les frais du véhicule personnel d'un salarié ou d'un dirigeant (indemnités kilométriques), elle est redevable des taxes. La proportion d'affectation (jours de prise en charge dans l'année) est multipliée par un coefficient selon les kilomètres remboursés dans l'année : 0 % jusqu'à 15 000 km, 25 % de 15 001 à 25 000 km, 50 % de 25 001 à 35 000 km, 75 % de 35 001 à 45 000 km, 100 % au-delà. Un abattement de 15 000 € s'applique ensuite au montant total des deux taxes dû pour ces seuls véhicules ; il ne réduit pas la taxe des véhicules de l'entreprise.", "En pratique, l'abattement de 15 000 € annule la taxe dans la plupart des entreprises."],
+    ["dirigeant", "Véhicule affecté à un dirigeant ou un cadre", "Information demandée par la fiche d'aide au calcul : elle n'a pas d'effet sur le montant des taxes, mais signale un probable avantage en nature à évaluer (outil « Avantage en nature véhicule »)."],
+    ["declaration", "Déclaration et paiement", "Régime réel normal de TVA : annexe 3310-A de la déclaration CA3 déposée en janvier N+1 (au titre de décembre ou du 4e trimestre). Régime simplifié : déclaration annuelle CA12 (formulaire 3517-S) déposée au plus tard le 2e jour ouvré suivant le 1er mai N+1 pour un exercice civil. Entreprise non redevable de la TVA : annexe 3310-A seule, déposée en janvier N+1. La taxe est payée avec la déclaration.", "Les deux taxes sont déclarées sur deux lignes distinctes. Chaque taxe de chaque véhicule est arrondie à l'euro le plus proche (CIBS, art. L. 131-1), si bien que les totaux sont en euros entiers : lignes 117 (CO₂, case 4323) et 118 (polluants, case 4313) de l'annexe 3310-A ; lignes 70B et 70C (mêmes cases) de la CA12 (3517-S). Sous la ligne CO₂ se portent aussi les nombres de véhicules par barème et de véhicules exonérés."],
+    ["fiche", "Fiche d'aide au calcul (2857-FC-SD)", "Tableau, véhicule par véhicule, des éléments du calcul : immatriculation, dates, barème, émissions, jours d'affectation, tarifs. Il n'est pas déposé : il se conserve pour le présenter en cas de contrôle. Le justificatif PDF de cette page en reprend le contenu."],
+    ["arrondi", "Arrondi", "Les montants sont calculés au centime véhicule par véhicule, puis chaque taxe est arrondie à l'euro le plus proche sur la déclaration."],
+    ["ecriture", "Écriture comptable", "La taxe de l'année N est payée en N+1 : à la clôture, elle est une charge à payer. Débit 635140 (taxes sur les véhicules), crédit 448600 (État, charges fiscales à payer).", "Dans une société à l'impôt sur les sociétés, ces taxes ne sont pas déductibles : elles sont réintégrées sur le tableau 2058-A."]
+  ];
+  var EXPLICATIONS = {};
+  CARTE_GRISE.concat(TAXES).forEach(function (t) { EXPLICATIONS[t[0]] = t; });
+
+  // ---------- Bulles d'information (M.boutonInfo, commun.js) ----------
+  function boutonInfo(t) { return M.boutonInfo(t[1], t[2] + (t[3] ? "\n→ " + t[3] : "")); }
+  function el(balise, classe, texte) {
+    var e = document.createElement(balise);
+    if (classe) e.className = classe;
+    if (texte !== undefined) e.textContent = texte;
+    return e;
+  }
+  Array.prototype.forEach.call(document.querySelectorAll("[data-terme]"), function (lib) {
+    var t = EXPLICATIONS[lib.getAttribute("data-terme")];
+    if (!t) return;
+    var aide = lib.querySelector(".aide");
+    lib.insertBefore(boutonInfo(t), aide || null);
+  });
+
+  // ---------- Lexique en bas de page ----------
+  function lexique() {
+    var zone = $("lexiques"), q = L.simple($("chercheLexique").value.trim());
+    zone.textContent = "";
+    [["Rubriques de la carte grise", CARTE_GRISE, true], ["Notions des taxes et de leur déclaration", TAXES, false]].forEach(function (g) {
+      var lignes = g[1].filter(function (t) { return !q || L.simple(t.join(" ")).indexOf(q) !== -1; });
+      if (!lignes.length) return;
+      var d = el("details");
+      d.open = !!q || g[2];
+      var resume = el("summary");
+      resume.innerHTML = M.icone("caret", 16, "chevron");
+      resume.appendChild(document.createTextNode(g[0] + " (" + lignes.length + ")"));
+      d.appendChild(resume);
+      var cadre = el("div", "cadre-table"), table = el("table"), corps = el("tbody");
+      var tete = el("thead"), tr = el("tr");
+      tr.appendChild(el("th", "", g[2] ? "Rubrique" : "Terme"));
+      tr.appendChild(el("th", "", "Explication"));
+      tete.appendChild(tr);
+      table.appendChild(tete);
+      lignes.forEach(function (t) {
+        var l = el("tr"), a = el("td"), b = el("td", "", t[2]);
+        if (g[2]) { var p = t[1].split(" — "); a.appendChild(el("span", "code-cg", p[0])); a.appendChild(document.createTextNode(" " + (p[1] || ""))); }
+        else a.textContent = t[1];
+        if (t[3]) b.appendChild(el("span", "usage", "→ " + t[3]));
+        l.appendChild(a); l.appendChild(b);
+        corps.appendChild(l);
+      });
+      table.appendChild(corps);
+      cadre.appendChild(table);
+      d.appendChild(cadre);
+      zone.appendChild(d);
+    });
+    if (!zone.childNodes.length) zone.appendChild(el("p", "vide", "Aucun terme ne correspond à la recherche."));
+  }
+  $("chercheLexique").addEventListener("input", lexique);
+  lexique();
+
+  // Recherche de l'énergie (P.3) : le champ filtre la liste par code ou par nom (« gaz », « hybride
+  // gazole », « GL ») ; le choix est porté par le menu caché #energie, que lisent la fiche et le calcul.
+  function rechercheEnergie() {
+    var sel = $("energie"), champ = $("energieRecherche"), ul = $("choixEnergies"), proposees = [], active = -1;
+    var tous = Array.prototype.map.call(sel.options, function (o) { return { code: o.value, nom: o.value ? T.ENERGIES[o.value] : "Non lue" }; });
+    var libelle = function () { return sel.value ? sel.value + " — " + T.ENERGIES[sel.value] : ""; };
+    var montre = function () {
+      ul.textContent = "";
+      proposees.forEach(function (c, k) {
+        var li = el("li");
+        li.setAttribute("role", "option");
+        li.setAttribute("aria-selected", String(k === active));
+        if (c.code) li.appendChild(el("b", "", c.code));
+        li.appendChild(document.createTextNode(c.nom));
+        li.addEventListener("mousedown", function (e) { e.preventDefault(); choisit(c); });
+        ul.appendChild(li);
+      });
+      if (!proposees.length && !ul.hidden) ul.appendChild(el("li", "aucun", "Aucune énergie ne correspond."));
+      champ.setAttribute("aria-expanded", String(!ul.hidden));
+      var a = ul.querySelector('[aria-selected="true"]');
+      if (a) a.scrollIntoView({ block: "nearest" });
+    };
+    var filtre = function () {
+      var q = L.simple(champ.value.trim()), mots = q.split(/\s+/).filter(Boolean);
+      // Tous les mots tapés doivent se retrouver, dans n'importe quel ordre (« hybride gaz »).
+      proposees = tous.filter(function (c) { var t = L.simple(c.code + " " + c.nom); return mots.every(function (m) { return t.indexOf(m) !== -1; }); });
+      // Un code exact (« GO ») passe en tête.
+      proposees.sort(function (a, b) { return (L.simple(b.code) === q) - (L.simple(a.code) === q); });
+      active = proposees.length ? 0 : -1;
+      ul.hidden = false;
+      montre();
+    };
+    var ferme = function () { ul.hidden = true; proposees = []; montre(); };
+    var choisit = function (c) {
+      sel.value = c.code;
+      sel.dispatchEvent(new Event("input", { bubbles: true }));
+      sel.dispatchEvent(new Event("change", { bubbles: true }));
+      champ.value = libelle();
+      ferme();
+    };
+    champ.addEventListener("focus", function () { champ.select(); proposees = tous.slice(); active = Math.max(0, tous.map(function (c) { return c.code; }).indexOf(sel.value)); ul.hidden = false; montre(); });
+    champ.addEventListener("input", filtre);
+    champ.addEventListener("keydown", function (e) {
+      if (ul.hidden || !proposees.length) return;
+      if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+        e.preventDefault();
+        active = (active + (e.key === "ArrowDown" ? 1 : -1) + proposees.length) % proposees.length;
+        montre();
+      } else if (e.key === "Enter" && active >= 0) { e.preventDefault(); choisit(proposees[active]); }
+      else if (e.key === "Escape") { e.stopPropagation(); champ.value = libelle(); ferme(); }
+    });
+    champ.addEventListener("blur", function () { champ.value = libelle(); ferme(); });
+    // Valeur posée par la lecture de la carte grise ou par la reprise d'un véhicule du parc.
+    sel.addEventListener("change", function () { if (document.activeElement !== champ) champ.value = libelle(); });
+    champ.value = libelle();
+    majEnergie = function () { if (document.activeElement !== champ) champ.value = libelle(); };
+  }
+  var majEnergie = function () {};
+
+  // ---------- Listes de la fiche ----------
+  (function () {
+    var e = $("energie");
+    e.appendChild(new Option("Non lue", ""));
+    Object.keys(T.ENERGIES).forEach(function (c) { e.appendChild(new Option(c + " — " + T.ENERGIES[c], c)); });
+    e.value = "GO";
+    rechercheEnergie();
+    var x = $("exoneration");
+    Object.keys(T.EXONERATIONS).forEach(function (c) { x.appendChild(new Option(c ? T.EXONERATIONS[c] : "Aucune", c)); });
+  })();
+
+  // ---------- Fiche du véhicule ----------
+  var CONFIG = ["dossier", "annee", "regime", "ei", "cptCharge", "cptEtat", "piece"];
+  var FICHE = ["immat", "marque", "modele", "b", "categorie", "genre", "carrosserie", "places", "soumis", "energie", "co2", "cv", "euro",
+               "reception", "avant2006", "e85", "methode", "classe", "detention", "loueur", "km", "d1", "f1", "d2", "f2", "d3", "f3", "exoneration",
+               "affectataire", "dirigeant"];
+  var VIDE = { immat: "", marque: "", modele: "", b: "", categorie: "M1", genre: "VP", carrosserie: "", places: "", soumis: "", energie: "",
+               co2: "", cv: "", euro: "", reception: true, avant2006: false, e85: false, methode: "", classe: "", detention: "propriete", loueur: "", km: "0",
+               d1: "", f1: "", d2: "", f2: "", d3: "", f3: "", exoneration: "", affectataire: "", dirigeant: false };
+  var parc = [];        // véhicules du parc : { champs: { id: valeur } }
+  var edition = -1;     // rang du véhicule du parc affiché dans la fiche, -1 pour un nouveau
+  var lu = null;        // dernière carte grise lue
+  var note = "", dernier = null;
+
+  function litFiche() {
+    var c = {};
+    FICHE.forEach(function (id) { var x = $(id); c[id] = x.type === "checkbox" ? x.checked : x.value; });
+    return c;
+  }
+  function poseFiche(c) {
+    FICHE.forEach(function (id) {
+      var x = $(id), v = c[id] === undefined ? VIDE[id] : c[id];
+      if (x.type === "checkbox") x.checked = !!v; else x.value = v;
+      x.dispatchEvent(new Event("input", { bubbles: true }));
+      x.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    Array.prototype.forEach.call(document.querySelectorAll("#fiche .prerempli"), function (x) { x.classList.remove("prerempli"); });
+  }
+  // Champs de la fiche -> données du moteur. Rend aussi les champs en erreur.
+  function vehicule(c, annee) {
+    var erreurs = [], date = function (id) {
+      var t = String(c[id] || "").trim();
+      if (!t) return null;
+      var d = M.lireDate(t);
+      if (!d) erreurs.push(id);
+      return d;
+    };
+    var periodes = [];
+    [1, 2, 3].forEach(function (k) {
+      var d = date("d" + k), f = date("f" + k);
+      if (d || f || k === 1) periodes.push({ debut: d, fin: f });
+    });
+    // Une première période vide alors que d'autres sont remplies ne vaut pas « toute l'année ».
+    if (periodes.length > 1 && !periodes[0].debut && !periodes[0].fin) periodes.shift();
+    var entier = function (id) { var t = String(c[id] || "").replace(/\s/g, ""); if (t === "") return ""; if (!/^\d+$/.test(t)) erreurs.push(id); return t; };
+    return { v: { annee: annee, b: date("b"), categorie: c.categorie === "autre" ? "AUTRE" : c.categorie, genre: c.genre, carrosserie: c.carrosserie,
+                  places: c.places, soumis: c.soumis, energie: c.energie, co2: entier("co2"), cv: entier("cv"), euro: c.euro, reception: c.reception,
+                  avant2006: c.avant2006, e85: c.e85, methode: c.methode, classe: c.classe, detention: c.detention, km: entier("km"), periodes: periodes,
+                  exoneration: c.exoneration, ei: $("ei").checked }, erreurs: erreurs };
+  }
+  function nom(c) { return [c.immat, [c.marque, c.modele].filter(Boolean).join(" ")].filter(Boolean).join(" — ") || "Véhicule sans immatriculation"; }
+  function euros(c) { return M.affiche(c) + " €"; }
+  // Montant en centimes déjà arrondi à l'euro (taxe d'un véhicule, totaux du parc) : sans centimes.
+  function eurosArrondis(c) { return eurosEntiers(c / 100); }
+  function sansCentimes(c) { return M.affiche(c).replace(/,00$/, ""); }   // texte de la note et du PDF
+  function nombreArrondi(c) { return eurosArrondis(c).slice(0, -2); }
+  function eurosEntiers(e) { return e.toLocaleString("fr-FR").replace(/ /g, " ") + " €"; }
+  function dateCourte(d) { return M.deux(d.j) + "/" + M.deux(d.m); }
+  var NOMS_METHODE = { wltp: "WLTP", nedc: "NEDC", pa: "Puissance administrative" };
+  var NOMS_CATEGORIE = { E: "catégorie E", 1: "catégorie 1", autre: "véhicules les plus polluants" };
+
+  // ---------- Carte grise lue ----------
+  function lignesLues(d) {
+    var l = [];
+    var ajoute = function (code, x, texte) { if (x) l.push([code, texte || x.valeur, x.ligne]); };
+    ajoute("A", d.immat);
+    ajoute("C.1", d.titulaire);
+    if (d.b) ajoute("B", d.b, M.dateFr(d.b.valeur));
+    ajoute("D.1", d.marque); ajoute("D.3", d.modele);
+    ajoute("J", d.categorie); ajoute("J.1", d.genre); ajoute("J.2", d.carrosserieCE); ajoute("J.3", d.carrosserie);
+    if (d.reception) ajoute("K", d.reception, d.reception.valeur + (d.reception.europeenne ? " (réception européenne)" : ""));
+    if (d.energie) ajoute("P.3", d.energie, d.energie.valeur + (T.ENERGIES[d.energie.valeur] ? " — " + T.ENERGIES[d.energie.valeur] : ""));
+    if (d.cv) ajoute("P.6", d.cv, d.cv.valeur + " CV");
+    ajoute("S.1", d.places);
+    if (d.co2) ajoute("V.7", d.co2, d.co2.valeur + " g/km");
+    if (d.euro) ajoute("V.9", d.euro, d.euro.texte + (d.euro.valeur ? " (Euro " + d.euro.valeur + ")" : ""));
+    if (d.i) ajoute("I", d.i, M.dateFr(d.i.valeur));
+    return l;
+  }
+  // Titulaire de la carte grise (C.1) proposé comme nom du dossier : repris d'office si le champ
+  // est vide ou garde l'exemple, sinon proposé par un bouton.
+  function proposeTitulaire(nomTitulaire) {
+    var dossier = $("dossier"), bouton = $("titulaire"), actuel = dossier.value.trim();
+    bouton.hidden = true;
+    if (!nomTitulaire || actuel === nomTitulaire) return;
+    if (!actuel || actuel === dossier.defaultValue) {
+      dossier.value = nomTitulaire;
+      dossier.dispatchEvent(new Event("input", { bubbles: true }));
+      dossier.closest(".champ").classList.add("prerempli");
+      return;
+    }
+    bouton.textContent = "Utiliser le titulaire de la carte grise : " + nomTitulaire;
+    bouton.dataset.nom = nomTitulaire;
+    bouton.hidden = false;
+  }
+  $("titulaire").addEventListener("click", function () {
+    var dossier = $("dossier");
+    dossier.value = this.dataset.nom;
+    dossier.dispatchEvent(new Event("input", { bubbles: true }));
+    this.hidden = true;
+  });
+  // Report des rubriques lues dans une fiche neuve ; les champs remplis sont surlignés.
+  function reporte(d) {
+    edition = -1;
+    poseFiche({});
+    var pose = function (id, valeur) {
+      if (valeur === undefined || valeur === null || valeur === "") return;
+      var x = $(id);
+      if (x.tagName === "SELECT" && !Array.prototype.some.call(x.options, function (o) { return o.value === String(valeur); })) return;
+      if (x.type === "checkbox") x.checked = !!valeur; else x.value = String(valeur);
+      x.dispatchEvent(new Event("input", { bubbles: true }));
+      x.dispatchEvent(new Event("change", { bubbles: true }));
+      (x.closest(".champ") || x).classList.add("prerempli");
+    };
+    if (d.immat) pose("immat", d.immat.valeur);
+    proposeTitulaire(d.titulaire ? d.titulaire.valeur : "");
+    if (d.marque) pose("marque", d.marque.valeur);
+    if (d.modele) pose("modele", d.modele.valeur);
+    if (d.b) pose("b", M.dateFr(d.b.valeur));
+    if (d.categorie) { var cat = d.categorie.valeur.slice(0, 2).toUpperCase(); pose("categorie", cat === "M1" || cat === "N1" ? cat : "autre"); }
+    if (d.genre) pose("genre", d.genre.valeur);
+    if (d.carrosserie) pose("carrosserie", d.carrosserie.valeur);
+    else if (d.carrosserieCE) pose("carrosserie", d.carrosserieCE.valeur);
+    if (d.places) pose("places", d.places.valeur);
+    if (d.energie) pose("energie", d.energie.valeur);
+    if (d.co2) pose("co2", d.co2.valeur);
+    if (d.cv) pose("cv", d.cv.valeur);
+    if (d.euro && d.euro.valeur) pose("euro", +d.euro.valeur <= 3 ? "3" : d.euro.valeur);
+    if (d.reception) pose("reception", d.reception.europeenne);
+    if (d.energie && T.E85.codes.indexOf(d.energie.valeur) !== -1) pose("e85", true);
+  }
+  function afficheLu() {
+    var corps = $("lu"), liste = $("alertesLecture");
+    corps.textContent = ""; liste.textContent = "";
+    var d = lu ? L.carteGrise(lu) : null, l = d && d.reconnue ? lignesLues(d) : [];
+    var messages = [];
+    if (lu && lu.ocr) messages.push("Texte reconnu sur une image : relisez chaque valeur surlignée dans la fiche.");
+    if (d && !d.reconnue) messages.push("Ce document ne ressemble pas à une carte grise : aucune rubrique utile n'a été trouvée.");
+    if (d && d.reconnue) {
+      if (!d.co2 && !d.cv) messages.push("Ni le CO₂ (V.7) ni la puissance fiscale (P.6) n'ont été trouvés : renseignez-les dans la fiche.");
+      if (!d.b) messages.push("Date de première immatriculation (B) non trouvée : elle choisit le barème, renseignez-la.");
+      if (!d.reception) messages.push("Numéro de réception (K) non lu : la réception européenne est supposée, vérifiez-la.");
+      messages.push("Rubriques reportées dans la fiche du véhicule (champs surlignés). Complétez la détention et les périodes, puis « Ajouter au parc ».");
+    }
+    messages.forEach(function (m) { liste.appendChild(el("li", "", m)); });
+    l.forEach(function (x) {
+      var tr = el("tr"), a = el("td");
+      a.appendChild(el("span", "code-cg", x[0]));
+      a.appendChild(document.createTextNode(" " + (EXPLICATIONS[x[0]] ? EXPLICATIONS[x[0]][1].split(" — ")[1] : "")));
+      tr.appendChild(a);
+      tr.appendChild(el("td", "", x[1]));
+      corps.appendChild(tr);
+    });
+    $("cadreLu").hidden = !l.length;
+    $("videLu").hidden = !!l.length;
+    $("texteLu").hidden = !lu;
+    if (lu) {
+      $("resumeTexte").textContent = "Texte lu (" + lu.lignes.length + " lignes" + (lu.ocr ? ", reconnaissance de caractères" : "") + ")";
+      $("texte").textContent = lu.texte;
+    }
+    $("titreLu").textContent = "04 — Données lues sur la carte grise" + (lu ? " « " + lu.nom + " »" : "");
+  }
+  var occupe = false, lecture = null;
+  // Image de la carte grise chargée pour le véhicule de la fiche, jointe en dernière page du
+  // justificatif. Elle suit le véhicule dans le parc, sans être enregistrée avec le dossier.
+  var apercuFiche = null;
+  function traite(fichier) {
+    if (!fichier || occupe) return;
+    occupe = true;
+    apercuFiche = null;
+    L.apercu(fichier).then(function (a) { apercuFiche = a; calcule(); }, function () { apercuFiche = null; });
+    $("depot").classList.add("occupe");
+    lecture = L.lireDocument(fichier, {
+      etat: function (e) { $("etatLecture").textContent = e; },
+      assez: function (partiel) { var d = L.carteGrise(partiel); return d.reconnue && d.immat && d.b && (d.co2 || d.cv) && d.energie; }
+    });
+    $("arreter").hidden = false;
+    $("arreter").disabled = false;
+    lecture.then(function (d) {
+      lu = d;
+      $("etatLecture").textContent = "« " + d.nom + " » lu.";
+      var cg = L.carteGrise(d);
+      if (cg.reconnue) reporte(cg);
+    }).catch(function (e) {
+      lu = null;
+      $("etatLecture").textContent = e && e.message ? e.message : "Lecture impossible.";
+    }).then(function () {
+      occupe = false;
+      lecture = null;
+      $("arreter").hidden = true;
+      $("depot").classList.remove("occupe");
+      $("fichier").value = "";
+      afficheLu();
+      calcule();
+    });
+  }
+  $("arreter").addEventListener("click", function () {
+    if (!lecture) return;
+    lecture.arreter();
+    $("arreter").disabled = true;
+    $("etatLecture").textContent = "Arrêt de la lecture…";
+  });
+  $("fichier").addEventListener("change", function () { traite($("fichier").files[0]); });
+  ["dragenter", "dragover"].forEach(function (t) { $("depot").addEventListener(t, function (e) { e.preventDefault(); $("depot").classList.add("survol"); }); });
+  ["dragleave", "drop"].forEach(function (t) { $("depot").addEventListener(t, function () { $("depot").classList.remove("survol"); }); });
+  $("depot").addEventListener("drop", function (e) { e.preventDefault(); traite(e.dataTransfer.files[0]); });
+  window.addEventListener("dragover", function (e) { e.preventDefault(); });
+  window.addEventListener("drop", function (e) { if (!$("depot").contains(e.target)) e.preventDefault(); });
+
+  // ---------- Détail du calcul d'un véhicule ----------
+  function ligneDetail(corps, libelle, valeur, pourquoi, classe) {
+    var tr = el("tr", classe || ""), a = el("td", "lib", libelle);
+    if (pourquoi) a.appendChild(el("span", "pourquoi", pourquoi));
+    tr.appendChild(a);
+    tr.appendChild(el("td", "droite", valeur === undefined ? "" : valeur));
+    corps.appendChild(tr);
+  }
+  function quantite(t, unite) {
+    var borne = t.a === Infinity ? "au-delà de " + (t.de - 1) : (t.de === t.a ? String(t.a) : "de " + t.de + " à " + t.a);
+    return "Tranche " + borne + " " + unite + " : " + t.quantite + " " + unite + " × " + eurosEntiers(t.taux);
+  }
+  function afficheDetail(r, c) {
+    var corps = $("detail");
+    corps.textContent = "";
+    if (!r) return;
+    ligneDetail(corps, "Véhicule de tourisme", r.soumis ? (r.soumis.oui ? "Oui" : "Non") : "", r.soumis && r.soumis.pourquoi);
+    if (r.exoneration) ligneDetail(corps, "Exonération", "Oui", r.exoneration);
+    ligneDetail(corps, "Taxe sur les émissions de CO₂", "", "", "titre");
+    ligneDetail(corps, "Barème", r.methode.cle ? NOMS_METHODE[r.methode.cle] : "—", r.methode.pourquoi);
+    var co2 = r.co2 || {};
+    if (co2.assiette !== null && co2.assiette !== undefined) {
+      ligneDetail(corps, r.methode.cle === "pa" ? "Puissance administrative (P.6)" : "Émissions de CO₂ (V.7)", co2.assiette + " " + co2.unite);
+      if (co2.abattementE85) ligneDetail(corps, co2.unite === "CV" ? "Puissance retenue après l'abattement E85 de 2 CV" : "Émissions retenues après l'abattement E85 de 40 %", co2.retenu + " " + co2.unite,
+        co2.unite === "CV" ? co2.assiette + " − 2 = " + co2.retenu + " CV." : co2.assiette + " × 60 % = " + co2.retenu + " g/km, arrondi au gramme.", "calcul");
+      if (co2.electrique) ligneDetail(corps, "Véhicule électrique ou à hydrogène", "0 €", "Aucune taxe CO₂.");
+      else co2.tranches.forEach(function (t) { ligneDetail(corps, quantite(t, co2.unite === "CV" ? "CV" : "g"), eurosEntiers(t.montant)); });
+      // Calcul du tarif sous le montant : somme des tranches (quantité × tarif marginal).
+      var calculTarif = co2.electrique ? "Véhicule électrique ou à hydrogène : exonéré." :
+        co2.tranches.length ? co2.tranches.map(function (t) { return t.quantite + " × " + eurosEntiers(t.taux); }).join(" + ") + " = " + eurosEntiers(co2.tarif) + "." : "";
+      ligneDetail(corps, "Tarif annuel de la taxe CO₂ " + r.annee, eurosEntiers(co2.tarif), calculTarif, "debut calcul");
+    }
+    ligneDetail(corps, "Proportion d'affectation", r.jours + " / " + r.joursAnnee + " jours", r.intervalles && r.intervalles.length ? periodesTexte(r) : "");
+    if (r.salarie) ligneDetail(corps, "Coefficient des kilomètres remboursés", r.coefficient + " %", (r.km || 0).toLocaleString("fr-FR") + " km remboursés dans l'année. Il multiplie la proportion d'affectation.");
+    if (!r.blocage) {
+      var exactCO2 = r.exactCO2;   // montant avant exonération éventuelle
+      var calculCO2 = eurosEntiers(co2.tarif) + " × " + r.jours + " j / " + r.joursAnnee + " j" + (r.salarie ? " × " + r.coefficient + " %" : "") + " = " + euros(exactCO2) +
+        ", arrondi à l'euro : " + eurosArrondis(r.exoneration ? r.exonereCO2 : r.taxeCO2) + "." + (r.exoneration ? " Montant exonéré : rien à payer." : "");
+      ligneDetail(corps, "Taxe CO₂ due", eurosArrondis(r.taxeCO2), calculCO2, "debut calcul");
+    }
+
+    ligneDetail(corps, "Taxe sur les polluants atmosphériques", "", "", "titre");
+    ligneDetail(corps, "Catégorie", r.categorie.cle ? NOMS_CATEGORIE[r.categorie.cle] : "—", r.categorie.pourquoi);
+    if (r.polluants && r.polluants.periodes.length) {
+      r.polluants.periodes.forEach(function (p, k) {
+        var plusieurs = r.polluants.periodes.length > 1;
+        var lib = plusieurs ? "Tarif " + (k === 0 ? "jusqu'au 28/02" : "à compter du " + dateCourte(p.du)) : "Tarif annuel " + r.annee;
+        ligneDetail(corps, lib, eurosEntiers(p.tarif), plusieurs ? p.jours + " jours d'affectation sur cette période." : "");
+      });
+    }
+    if (!r.blocage) {
+      // Calcul sous le montant : chaque tarif × ses jours d'affectation, sur les jours de l'année,
+      // puis le coefficient des kilomètres pour un véhicule de salarié.
+      var termes = r.polluants.periodes.filter(function (p) { return p.jours > 0; }).map(function (p) { return eurosEntiers(p.tarif) + " × " + p.jours + " j"; });
+      var calculPol = termes.length ? (termes.length > 1 ? "(" + termes.join(" + ") + ")" : termes[0]) + " / " + r.joursAnnee + " j" +
+        (r.salarie ? " × " + r.coefficient + " %" : "") + " = " + euros(r.exactPolluants) +
+        ", arrondi à l'euro : " + eurosArrondis(r.exoneration ? r.exonerePolluants : r.taxePolluants) + "." : "Aucun jour d'affectation dans l'année.";
+      if (r.exoneration) calculPol += " Montant exonéré : rien à payer.";
+      ligneDetail(corps, "Taxe polluants due", eurosArrondis(r.taxePolluants), calculPol, "debut calcul");
+    }
+    if (!r.blocage) ligneDetail(corps, "Total du véhicule", eurosArrondis(r.total), r.salarie ? "Avant l'abattement de 15 000 € des véhicules des salariés, appliqué au parc." : "", "debut");
+  }
+  function periodesTexte(r) {
+    return "Périodes retenues : " + r.intervalles.map(function (x) {
+      var d = new Date(x[0] * 86400000), f = new Date(x[1] * 86400000);
+      var t = function (z) { return M.deux(z.getUTCDate()) + "/" + M.deux(z.getUTCMonth() + 1); };
+      return "du " + t(d) + " au " + t(f);
+    }).join(", ") + ".";
+  }
+
+  // ---------- Calcul complet ----------
+  function calcule() {
+    var annee = +$("annee").value, cptCharge = $("cptCharge").value.trim() || "635140", cptEtat = $("cptEtat").value.trim() || "448600";
+    var regime = $("regime").value, alertes = [], blocage = "", ecritures = [];
+    var detention = $("detention").value;
+    majEnergie();   // valeur posée sans événement (dossier rouvert, par exemple)
+    Array.prototype.forEach.call(document.querySelectorAll("#fiche .champ.location"), function (x) { x.hidden = detention !== "location"; });
+    Array.prototype.forEach.call(document.querySelectorAll("#fiche .champ.salarie"), function (x) { x.hidden = detention !== "salarie"; });
+
+    // Véhicule de la fiche.
+    var c = litFiche(), f = vehicule(c, annee), r = T.calcule(f.v);
+    FICHE.forEach(function (id) { var x = $(id); if (x.tagName === "INPUT" && x.type !== "checkbox") x.classList.toggle("erreur", f.erreurs.indexOf(id) !== -1); });
+    if (f.erreurs.length) r.blocage = r.blocage || "Une date ou un nombre de la fiche n'est pas reconnu.";
+    // Champs nécessaires au calcul et non renseignés : fond rouge dans la fiche (03), note en tête du calcul (05).
+    var manquants = r.manquants || [], CHAMPS_MANQUANTS = { b: ["b", "Première immatriculation (B)"], co2: ["co2", "CO₂ en g/km (V.7)"],
+      cv: ["cv", "Puissance fiscale (P.6)"], energie: ["energieRecherche", "Énergie (P.3)"] };
+    Object.keys(CHAMPS_MANQUANTS).forEach(function (k) { $(CHAMPS_MANQUANTS[k][0]).classList.toggle("manquant", manquants.indexOf(k) !== -1); });
+    var manque = $("manqueVehicule");
+    manque.textContent = "";
+    manque.hidden = !manquants.length;
+    if (manquants.length) {
+      // Message d'erreur commun : icône, puis le texte dans un seul bloc (le cadre est en flex).
+      var texteManque = el("span");
+      manque.innerHTML = M.icone("erreur", 18);
+      manque.appendChild(texteManque);
+      texteManque.appendChild(el("strong", "", "Calcul incomplet. "));
+      texteManque.appendChild(document.createTextNode("Renseignez dans la fiche du véhicule (03) " + (manquants.length > 1 ? "les champs surlignés en rouge" : "le champ surligné en rouge") + " : " +
+        manquants.map(function (k) { return CHAMPS_MANQUANTS[k][1]; }).join(", ") + "."));
+    }
+    afficheDetail(r, c);
+    $("titreDetail").textContent = "05 — Calcul du véhicule" + (edition >= 0 ? " (n° " + (edition + 1) + " du parc)" : "") + (c.immat ? " — " + c.immat : "");
+    var av = $("alertesVehicule");
+    av.textContent = "";
+    (r.blocage && !manquants.length ? [r.blocage] : []).concat(r.alertes || []).concat(r.soumis && r.soumis.aVerifier ? [r.soumis.pourquoi] : [])
+      .concat(c.dirigeant ? ["Véhicule affecté à un dirigeant ou un cadre : pensez à l'avantage en nature (outil « Avantage en nature véhicule »)."] : [])
+      .forEach(function (m) { av.appendChild(el("li", "", m)); });
+    $("ajouter").textContent = edition >= 0 ? "Enregistrer les modifications" : "Ajouter au parc";
+
+    // Parc : les véhicules ajoutés, ou à défaut le véhicule de la fiche.
+    var liste = parc.length ? parc.map(function (p) { var x = vehicule(p.champs, annee); var rr = T.calcule(x.v); if (x.erreurs.length) rr.blocage = rr.blocage || "Date ou nombre non reconnu."; return { champs: p.champs, r: rr, apercu: p.apercu }; })
+                            : [{ champs: c, r: r, fiche: true, apercu: apercuFiche }];
+    if (!parc.length) alertes.push("Le parc est vide : la déclaration reprend le véhicule de la fiche. « Ajouter au parc » pour en déclarer plusieurs.");
+    else if (edition < 0 && (c.immat || c.co2 || c.cv) && !parc.some(function (p) { return p.champs.immat === c.immat; }))
+      alertes.push("Le véhicule de la fiche (" + nom(c) + ") n'est pas encore dans le parc : il n'est pas compté.");
+    var corps = $("parc");
+    corps.textContent = "";
+    liste.forEach(function (p, k) {
+      var x = p.r, tr = el("tr", edition === k && !p.fiche ? "courant" : "");
+      var a = el("td", "", nom(p.champs));
+      if (x.blocage) a.appendChild(el("span", "pourquoi", x.blocage));
+      else if (x.exoneration) a.appendChild(el("span", "pourquoi", "Exonéré"));
+      tr.appendChild(a);
+      tr.appendChild(el("td", "", x.methode && x.methode.cle ? NOMS_METHODE[x.methode.cle] + (x.co2 && x.co2.retenu !== null ? " — " + x.co2.retenu + " " + x.co2.unite : "") : "—"));
+      tr.appendChild(el("td", "droite", x.salarie ? "coef. " + x.coefficient + " %" : x.jours + " j"));
+      tr.appendChild(el("td", "droite", x.blocage ? "—" : nombreArrondi(x.taxeCO2)));
+      tr.appendChild(el("td", "droite", x.blocage ? "—" : nombreArrondi(x.taxePolluants)));
+      var act = el("td", "actions-ligne");
+      if (!p.fiche) {
+        var m = el("button", "btn ghost petit", "Modifier"), s = el("button", "btn ghost petit danger", "Retirer");
+        m.type = s.type = "button";
+        m.insertAdjacentHTML("afterbegin", M.icone("modifier", 16));
+        s.insertAdjacentHTML("afterbegin", M.icone("supprimer", 16));
+        m.addEventListener("click", function () { edition = k; apercuFiche = parc[k].apercu || null; poseFiche(parc[k].champs); calcule(); $("fiche").scrollIntoView({ behavior: "smooth" }); });
+        s.addEventListener("click", function () {
+          M.confirmer("Retirer le véhicule ?", nom(parc[k].champs) + " sera retiré du parc.", "Retirer", function () {
+            parc.splice(k, 1);
+            if (edition === k) edition = -1; else if (edition > k) edition--;
+            calcule();
+          });
+        });
+        act.appendChild(m); act.appendChild(s);
+      } else act.appendChild(el("span", "pourquoi", "fiche"));
+      tr.appendChild(act);
+      corps.appendChild(tr);
+    });
+    var bloques = liste.filter(function (p) { return p.r.blocage; });
+    if (bloques.length) alertes.push(bloques.length + " véhicule" + (bloques.length > 1 ? "s ne sont pas comptés" : " n'est pas compté") + " : calcul incomplet (" + bloques.map(function (p) { return nom(p.champs); }).join(", ") + ").");
+    var t = T.parc(liste.map(function (p) { return p.r; }));
+    [["Total", t.co2, t.polluants, "debut"]].concat(t.abattement ? [["Abattement de 15 000 € (véhicules des salariés)", t.co2Net - t.co2, t.polluantsNet - t.polluants]] : [])
+      .concat([["À déclarer, arrondi à l'euro", t.co2Declare, t.polluantsDeclare, "debut"]]).forEach(function (l) {
+        var tr = el("tr", l[3] || "");
+        var a = el("td", "", l[0]); a.colSpan = 3;
+        tr.appendChild(a);
+        tr.appendChild(el("td", "droite", nombreArrondi(l[1])));
+        tr.appendChild(el("td", "droite", nombreArrondi(l[2])));
+        tr.appendChild(el("td"));
+        corps.appendChild(tr);
+      });
+    $("montantTotal").textContent = eurosEntiers(t.total / 100);
+
+    // Déclaration.
+    var n1 = annee + 1, dec = $("declaration");
+    dec.textContent = "";
+    var DECL = {
+      ca3: "Annexe 3310-A de la déclaration de TVA CA3 déposée en janvier " + n1 + " (au titre de décembre " + annee + " ou du 4e trimestre " + annee + ").",
+      ca12: "Déclaration annuelle CA12 (formulaire 3517-S), déposée au plus tard le 2e jour ouvré suivant le 1er mai " + n1 + " pour un exercice civil.",
+      aucune: "Annexe 3310-A seule (entreprise non redevable de la TVA), déposée en janvier " + n1 + "."
+    };
+    // Lignes des formulaires 2026 (notices 3310-NOT-CA3-SD et 3517-S-NOT-SD, formulaires 3310-A-SD
+    // et 3517-S-SD) : mêmes codes 4323 (CO₂) et 4313 (polluants) sur les deux déclarations.
+    var LIGNES = regime === "ca12" ? { co2: "ligne 70B (case 4323) de la 3517-S", pol: "ligne 70C (case 4313) de la 3517-S" }
+                                   : { co2: "ligne 117 (case 4323) de l'annexe 3310-A", pol: "ligne 118 (case 4313) de l'annexe 3310-A" };
+    var compte = { wltp: 0, nedc: 0, pa: 0, electrique: 0, exoneres: 0, exoPol: 0 };
+    liste.forEach(function (p) {
+      var x = p.r;
+      if (x.blocage || !x.soumis || !x.soumis.oui) return;
+      if (x.co2 && x.co2.electrique) { compte.electrique++; compte.exoPol++; }
+      else if (x.exoneration) { compte.exoneres++; compte.exoPol++; }
+      else compte[x.methode.cle]++;
+    });
+    [["Où déclarer : ", DECL[regime]],
+     ["Taxe annuelle sur les émissions de CO₂ : ", eurosEntiers(t.co2Declare / 100) + ", " + LIGNES.co2 + ". Nombres de véhicules à reporter sous la ligne : " +
+       compte.wltp + " relevant du dispositif d'immatriculation depuis le 1er mars 2020 (WLTP), " + compte.nedc + " ne relevant pas de ce dispositif (NEDC), " +
+       compte.pa + " autre" + (compte.pa > 1 ? "s" : "") + " (puissance administrative), " + compte.electrique + " exonéré" + (compte.electrique > 1 ? "s" : "") +
+       " (électricité, hydrogène), " + compte.exoneres + " autre" + (compte.exoneres > 1 ? "s" : "") + " exonéré" + (compte.exoneres > 1 ? "s" : "") + "."],
+     ["Taxe annuelle sur les polluants atmosphériques : ", eurosEntiers(t.polluantsDeclare / 100) + ", " + LIGNES.pol + ". Nombre de véhicules exonérés : " + compte.exoPol + "."],
+     ["Total à payer avec la déclaration : ", eurosEntiers(t.total / 100)],
+     ["À conserver : ", "la fiche d'aide au calcul 2857-FC-SD, dont le justificatif PDF reprend le contenu véhicule par véhicule. Elle n'est pas déposée."],
+     ["Impôt sur les sociétés : ", "ces taxes ne sont pas déductibles, à réintégrer sur le tableau 2058-A."]].forEach(function (l) {
+      var p = el("p"); p.appendChild(el("strong", "", l[0])); p.appendChild(document.createTextNode(l[1])); dec.appendChild(p);
+    });
+
+    // Note de calcul.
+    var valides = liste.filter(function (p) { return !p.r.blocage; });
+    note = "";
+    dernier = null;
+    if (valides.length) {
+      var phrases = ["Taxes sur l'affectation des véhicules de tourisme " + annee + ($("dossier").value.trim() ? " - " + $("dossier").value.trim() : "") + " : " +
+                     valides.length + " véhicule" + (valides.length > 1 ? "s" : "") + "."];
+      valides.forEach(function (p) {
+        var x = p.r, ch = p.champs, s = nom(ch) + " : ";
+        if (x.exoneration) { phrases.push(s + x.exoneration.replace(/ :.*$/, "") + ", exonéré des deux taxes."); return; }
+        var prop = x.jours + " jours / " + x.joursAnnee + " jours" + (x.salarie ? " x coefficient de " + x.coefficient + " % pour " + (x.km || 0) + " km remboursés" : "");
+        s += "barème " + NOMS_METHODE[x.methode.cle] + " (" + x.co2.retenu + " " + x.co2.unite + "), tarif annuel " + M.affiche(x.co2.tarif * 100) + " Euros x " + prop +
+             " = " + M.affiche(x.exactCO2) + " Euros, soit " + sansCentimes(x.taxeCO2) + " Euros de taxe CO2 arrondie à l'euro ; " + NOMS_CATEGORIE[x.categorie.cle] + " pour la taxe polluants" +
+             (x.polluants.periodes.length > 1 ? " (" + x.polluants.periodes.filter(function (pp) { return pp.jours > 0; }).map(function (pp) { return M.affiche(pp.tarif * 100) + " Euros x " + pp.jours + " jours"; }).join(" + ") + ") / " + x.joursAnnee + " jours" +
+                                                (x.salarie ? " x coefficient de " + x.coefficient + " %" : "")
+                                              : ", tarif " + M.affiche(x.polluants.periodes[0].tarif * 100) + " Euros x " + prop) +
+             " = " + M.affiche(x.exactPolluants) + " Euros, soit " + sansCentimes(x.taxePolluants) + " Euros arrondis à l'euro.";
+        phrases.push(s);
+      });
+      if (t.abattement) phrases.push("Abattement de 15 000 Euros sur les véhicules des salariés : " + sansCentimes(t.abattement) + " Euros.");
+      phrases.push("Montants déclarés : taxe CO2 " + sansCentimes(t.co2Declare) + " Euros, taxe polluants " + sansCentimes(t.polluantsDeclare) + " Euros, soit " +
+                   sansCentimes(t.total) + " Euros, " + DECL[regime].charAt(0).toLowerCase() + DECL[regime].slice(1, -1) + ".");
+      if (t.total) phrases.push("Charge à payer au 31/12/" + annee + " portée au débit du compte " + cptCharge + " par le crédit du compte " + cptEtat + ".");
+      note = phrases.join("\n");
+      dernier = { annee: annee, dossier: $("dossier").value.trim(), regime: regime, decl: DECL[regime], liste: valides, t: t, ecritures: ecritures };
+    }
+    note = M.aLaLigne(note);
+    M.afficheNote($("note"), note || "La note s'affichera une fois un véhicule calculé.");
+    $("copierNote").disabled = !note;
+    $("pdf").disabled = !dernier;
+    $("etatNote").textContent = "";
+
+    // Écriture : charge à payer au 31 décembre.
+    if (!valides.length) blocage = "Aucun véhicule calculé : complétez la fiche.";
+    else if (!t.total) blocage = "Aucune taxe due : pas d'écriture à passer.";
+    else {
+      var piece = $("piece").value.trim() || M.code6(["tvs", annee, t.co2Declare, t.polluantsDeclare, cptCharge, cptEtat].join("|"));
+      var date = "31/12/" + annee;
+      if (t.co2Declare) ecritures.push({ date: date, piece: piece, compte: cptCharge, libelle: "Taxe CO2 véhicules de tourisme " + annee, debit: t.co2Declare, credit: null, debut: true });
+      if (t.polluantsDeclare) ecritures.push({ date: date, piece: piece, compte: cptCharge, libelle: "Taxe polluants véhicules de tourisme " + annee, debit: t.polluantsDeclare, credit: null, debut: !t.co2Declare });
+      ecritures.push({ date: date, piece: piece, compte: cptEtat, libelle: "Taxes véhicules de tourisme " + annee + " à payer", debit: null, credit: t.total });
+    }
+    if ($("ei").checked) alertes.push("Entreprise individuelle : tous ses véhicules sont exonérés.");
+    M.rendre(ecritures, blocage, alertes);
+  }
+
+  // ---------- Parc : ajout, modification, nouveau véhicule ----------
+  $("ajouter").addEventListener("click", function () {
+    var c = litFiche();
+    if (edition >= 0 && parc[edition]) parc[edition] = { champs: c, apercu: apercuFiche };
+    else { parc.push({ champs: c, apercu: apercuFiche }); edition = parc.length - 1; }
+    calcule();
+  });
+  $("nouveau").addEventListener("click", function () { edition = -1; apercuFiche = null; poseFiche({}); calcule(); $("immat").focus(); });
+  // Le parc est gardé avec le dossier enregistré.
+  M.etatDossier({
+    lit: function () { return { parc: parc.map(function (p) { return { champs: p.champs }; }) }; },
+    ecrit: function (e) { parc = e && e.parc ? e.parc : []; edition = -1; calcule(); }
+  });
+  document.addEventListener("mini-outils-reinitialise", function () { parc = []; edition = -1; lu = null; apercuFiche = null; $("etatLecture").textContent = ""; afficheLu(); });
+
+  // ---------- Note et justificatif ----------
+  $("copierNote").addEventListener("click", function () {
+    var fait = function () { $("etatNote").textContent = "Note copiée"; };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(note).then(fait, function () { $("etatNote").textContent = "Copie impossible dans ce navigateur"; });
+    else $("etatNote").textContent = "Copie impossible dans ce navigateur";
+  });
+  // Justificatif : identification, un bloc par véhicule (comme la fiche 2857-FC-SD), totaux,
+  // déclaration, règles appliquées et écriture.
+  function justificatif(d) {
+    var f = window.MiniPdf.fiche("Taxes véhicules de tourisme " + d.annee);
+    f.section("Identification");
+    f.ligne("Dossier", d.dossier).ligne("Année d'affectation", String(d.annee));
+    f.texte("Déclaration : " + d.decl);
+    f.section("Récapitulatif du parc");
+    f.tableau([{ nom: "Véhicule", largeur: 170 }, { nom: "Barème", largeur: 110 }, { nom: "Affectation", largeur: 65, droite: true },
+               { nom: "Taxe CO2", largeur: 77, droite: true }, { nom: "Taxe polluants", largeur: 77, droite: true }],
+      d.liste.map(function (p) {
+        var x = p.r;
+        return [nom(p.champs), x.exoneration ? "Exonéré" : NOMS_METHODE[x.methode.cle] + " " + x.co2.retenu + " " + x.co2.unite,
+                x.salarie ? x.coefficient + " %" : x.jours + " j", sansCentimes(x.taxeCO2), sansCentimes(x.taxePolluants)];
+      }).concat(d.t.abattement ? [["Abattement 15 000 € (salariés)", "", "", "", "- " + sansCentimes(d.t.abattement)]] : [])
+        .concat([Object.assign(["À déclarer, arrondi à l'euro", "", "", sansCentimes(d.t.co2Declare), sansCentimes(d.t.polluantsDeclare)], { gras: true })]));
+    f.total("Total à payer", sansCentimes(d.t.total) + " €");
+    d.liste.forEach(function (p) {
+      var x = p.r, ch = p.champs;
+      f.section(nom(ch));
+      f.ligne("Première immatriculation (B)", ch.b).ligne("Catégorie (J) / genre (J.1)", [ch.categorie, ch.genre].filter(Boolean).join(" / "));
+      f.ligne("Énergie (P.3)", ch.energie ? ch.energie + " — " + (T.ENERGIES[ch.energie] || "") : "");
+      f.ligne("Mode de détention", { propriete: "Propriété ou crédit-bail", location: "Location" + (ch.loueur ? " (" + ch.loueur + ")" : ""), salarie: "Véhicule personnel remboursé" }[ch.detention]);
+      f.ligne("Affecté à", ch.affectataire + (ch.dirigeant ? " (dirigeant ou cadre)" : ""));
+      if (x.exoneration) { f.ligne("Exonération", x.exoneration.replace(/ :.*$/, "")); return; }
+      f.ligne("Barème CO2", NOMS_METHODE[x.methode.cle] + " — " + x.co2.assiette + " " + x.co2.unite + (x.co2.abattementE85 ? " (retenu " + x.co2.retenu + " après E85)" : ""));
+      f.ligne("Tarif annuel CO2", eurosEntiers(x.co2.tarif));
+      f.ligne(x.salarie ? "Coefficient (km remboursés)" : "Jours d'affectation", x.salarie ? x.coefficient + " % (" + (x.km || 0) + " km)" : x.jours + " / " + x.joursAnnee);
+      f.ligne("Taxe CO2", euros(x.exactCO2) + ", arrondie à " + sansCentimes(x.taxeCO2) + " €", { gras: true });
+      f.ligne("Catégorie polluants", NOMS_CATEGORIE[x.categorie.cle]);
+      f.ligne("Tarif polluants", x.polluants.periodes.map(function (pp) { return eurosEntiers(pp.tarif) + (x.polluants.periodes.length > 1 ? " (" + pp.jours + " j)" : ""); }).join(" puis "));
+      f.ligne("Taxe polluants", euros(x.exactPolluants) + ", arrondie à " + sansCentimes(x.taxePolluants) + " €", { gras: true });
+    });
+    f.texte("Taxe CO2 : tarif annuel lu sur le barème WLTP ou NEDC (tarif marginal par gramme de CO2) ou sur le barème de la puissance administrative " +
+            "(tarif marginal par cheval fiscal), multiplié par la proportion d'affectation (jours d'affectation / jours de l'année). Taxe polluants : " +
+            "tarif fixe selon la catégorie (E, 1 ou véhicules les plus polluants), au prorata des jours d'affectation ; en 2026, tarifs relevés au 1er mars. " +
+            "Véhicules personnels des salariés : proportion d'affectation multipliée par un coefficient selon les kilomètres remboursés, puis abattement de 15 000 € " +
+            "sur le total des deux taxes de ces seuls véhicules. Chaque taxe de chaque véhicule est arrondie à l'euro le plus proche, 0,50 € comptant pour 1 (CIBS, art. L. 131-1 ; BOI-AIS-MOB-10-30-10 § 150). " +
+            "Code des impositions sur les biens et services, art. L. 421-93 et suivants ; BOFiP BOI-AIS-MOB-10-30-20, dont les pages qui portent les barèmes sont jointes en annexe." +
+            (d.annee >= 2026 ? " Les tarifs de la taxe polluants qui y figurent (100 € et 500 €) sont ceux en vigueur jusqu'au 28 février 2026 : ils sont portés à 130 € et 650 € " +
+                               "à compter du 1er mars 2026, puis à 160 € et 800 € en 2027 (CIBS, art. L. 421-135)." : ""));
+    f.ecritures(d.ecritures, M.affiche);
+    // Pages du BOFiP qui portent les barèmes CO2 (dont ceux de l'année choisie), l'abattement E85 et les
+    // tarifs de la taxe polluants, jointes en dernières pages.
+    var pages = window.MiniPdfAnnexes && window.MiniPdfAnnexes.bofipTVS;
+    if (pages) pages.forEach(function (page) { f.annexe(page.titre.replace(/^BOFiP /, "extrait du BOFiP "), page); });
+    // Cartes grises chargées, une page par véhicule, en dernier.
+    d.liste.forEach(function (p) { if (p.apercu) f.annexe("carte grise — " + nom(p.champs), p.apercu); });
+    return f;
+  }
+  $("pdf").addEventListener("click", function () {
+    if (!dernier) return;
+    justificatif(dernier).telecharger(window.MiniPdf.nomFichier(["Taxes vehicules", dernier.annee, dernier.dossier].filter(Boolean).join(" ")) + ".pdf");
+    $("etatNote").textContent = "Justificatif téléchargé";
+  });
+  window.justificatifPdf = function () { return dernier ? justificatif(dernier) : null; };   // pour les contrôles
+
+  M.brancher(CONFIG.concat(FICHE), calcule);
+  afficheLu();
+})();
+</script>
+</body>
+</html>

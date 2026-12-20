@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="robots" content="noindex">
+<meta name="description" content="Dossiers enregistrés sur ce poste depuis les outils du Fil d’Ariane : rouvrir, renommer, supprimer, exporter et importer.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Mes dossiers — Le Fil d’Ariane</title>
+<link rel="stylesheet" href="commun.css">
+<link rel="stylesheet" href="dossiers.css">
+<!-- Polices de tout écran, demandées dès l'en-tête plutôt qu'après la lecture du style. -->
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur prose">
+    <p class="eyebrow">Sur ce poste</p>
+    <h1>Mes <em>dossiers.</em></h1>
+    <p class="lead">Retrouvez ici, dossier par dossier, ce que vous avez enregistré depuis les outils. Vous pouvez le rouvrir, le renommer, le supprimer ou l'emporter sur un autre poste.</p>
+    <p class="avis-dossiers">Vos dossiers sont gardés <strong>dans ce navigateur, sur ce poste</strong> : ils ne sont jamais envoyés. Effacer les données de navigation les supprime. Pour les conserver ou les retrouver ailleurs, <strong>exportez-les</strong> dans un fichier « .mo », puis importez ce fichier sur l'autre poste.</p>
+
+    <div class="connexion-dossiers" id="connexionDossiers" hidden>
+      <p><strong>Les dossiers sont réservés aux comptes connectés.</strong> La connexion se fait par un lien reçu par mail, sans mot de passe. Vos enregistrements restent dans ce navigateur : ceux déjà faits sur ce poste sont conservés et réapparaissent une fois connecté.</p>
+      <a class="btn" href="connexion.html?retour=dossiers.html">Se connecter</a>
+    </div>
+
+    <div id="zoneDossiers">
+    <div class="outils-dossiers">
+      <input id="recherche" class="recherche-dossier" type="search" placeholder="Chercher un dossier ou un outil" aria-label="Chercher un dossier ou un outil" autocomplete="off" spellcheck="false">
+      <span class="compteur" id="compteur" role="status"></span>
+      <button class="btn ghost" id="exporter" type="button">Tout exporter</button>
+      <button class="btn ghost" id="importer" type="button">Importer un fichier</button>
+      <input id="fichier" type="file" accept=".mo,.json,.pdf,application/json,application/pdf" hidden>
+    </div>
+    <p class="message-dossier" id="message" role="status"></p>
+    <div id="liste"></div>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Dossiers gardés dans votre navigateur, sur ce poste</span>
+    <span>Vos dossiers ne sont jamais envoyés.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script src="dossiers.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, D = window.MiniDossiers, $ = M.$;
+  var fiches = [], ouverts = {}, fenetreNom = null, aRenommer = "";
+
+  function message(texte, erreur) {
+    $("message").textContent = texte || "";
+    $("message").classList.toggle("erreur", !!erreur);
+  }
+  function echec(e) { message("L'opération a échoué (" + (e && e.message || "erreur") + ").", true); }
+  function pluriel(n, mot) { return n + " " + mot + (n > 1 ? "s" : ""); }
+  // Bouton fantôme d'une ligne ; « danger » (supprimer) porte l'icône Trash devant le texte.
+  function bouton(texte, titre, faire, classe) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "btn ghost" + (classe ? " " + classe : ""); b.textContent = texte; b.title = titre;
+    if (classe === "danger") b.insertAdjacentHTML("afterbegin", M.icone("supprimer", 16));
+    b.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); faire(); });
+    return b;
+  }
+  function cellule(tr, texte, classe) {
+    var td = document.createElement("td");
+    if (classe) td.className = classe;
+    if (typeof texte === "string") td.textContent = texte; else td.appendChild(texte);
+    tr.appendChild(td);
+    return td;
+  }
+
+  // Sans compte connecté : l'invitation à se connecter remplace la liste.
+  function acces() {
+    var ok = D.connecte();
+    $("connexionDossiers").hidden = ok;
+    $("zoneDossiers").hidden = !ok;
+    return ok;
+  }
+
+  function charge() {
+    if (!acces()) { fiches = []; $("liste").textContent = ""; return Promise.resolve(); }
+    return D.toutes().then(function (l) { fiches = l; affiche(); }, function () {
+      message("Ce navigateur ne permet pas d'enregistrer des dossiers (stockage indisponible, par exemple en navigation privée).", true);
+    });
+  }
+
+  // Un cadre dépliable par dossier, du plus récemment modifié au plus ancien.
+  function affiche() {
+    var q = $("recherche").value.trim().toLowerCase(), zone = $("liste"), groupes = {}, ordre = [];
+    fiches.forEach(function (f) {
+      if (q && (f.dossier + " " + (f.libelle || "") + " " + f.nomOutil).toLowerCase().indexOf(q) === -1) return;
+      if (!groupes[f.dossier]) { groupes[f.dossier] = []; ordre.push(f.dossier); }
+      groupes[f.dossier].push(f);
+    });
+    zone.textContent = "";
+    ordre.forEach(function (nom) {
+      var d = document.createElement("details"), s = document.createElement("summary");
+      d.className = "un-dossier";
+      d.open = !!ouverts[nom] || !!q || ordre.length === 1;
+      d.addEventListener("toggle", function () { ouverts[nom] = d.open; });
+      var titre = document.createElement("span"), nb = document.createElement("span"), actions = document.createElement("span");
+      titre.className = "nom-dossier"; titre.textContent = nom || "Sans dossier";
+      nb.className = "nb-fiches"; nb.textContent = pluriel(groupes[nom].length, "enregistrement");
+      actions.className = "actions-dossier";
+      actions.append(
+        bouton("Renommer", "Renommer ce dossier", function () { renomme(nom); }),
+        bouton("Exporter", "Exporter ce dossier dans un fichier", function () {
+          D.exporte(nom).then(function (c) { D.telecharge(c, D.nomExport(nom || "sans-dossier")); message("Dossier « " + (nom || "Sans dossier") + " » exporté."); }, echec);
+        }),
+        bouton("Supprimer", "Supprimer ce dossier et ses enregistrements", function () {
+          M.confirmer("Supprimer ce dossier ?", "« " + (nom || "Sans dossier") + " » et ses " + pluriel(groupes[nom].length, "enregistrement") + " seront effacés de ce poste. Sans export, ils ne pourront pas être retrouvés.",
+            "Supprimer", function () { D.supprimeDossier(nom).then(function () { message("Dossier supprimé."); return charge(); }, echec); });
+        }, "danger"));
+      s.insertAdjacentHTML("afterbegin", M.icone("caret", 16, "caret-dossier"));
+      s.append(titre, nb, actions);
+      d.appendChild(s);
+      var cadre = document.createElement("div"), table = document.createElement("table"), corps = document.createElement("tbody");
+      cadre.className = "cadre-table";
+      table.innerHTML = "<thead><tr><th>Outil</th><th>Libellé</th><th>Modifié le</th><th></th></tr></thead>";
+      groupes[nom].forEach(function (f) {
+        var tr = document.createElement("tr"), lien = document.createElement("a");
+        lien.href = f.outil + "?fiche=" + encodeURIComponent(f.id);
+        lien.textContent = f.nomOutil || f.outil;
+        cellule(tr, lien);
+        cellule(tr, f.libelle || "—");
+        cellule(tr, D.jourFr(f.modifieLe), "date");
+        var a = cellule(tr, "", "action"), ouvrir = document.createElement("a");
+        ouvrir.className = "btn ghost"; ouvrir.href = lien.href; ouvrir.textContent = "Ouvrir";
+        a.append(ouvrir, bouton("Supprimer", "Supprimer cet enregistrement", function () {
+          M.confirmer("Supprimer cet enregistrement ?", "« " + D.titreFiche(f) + " » (" + (f.nomOutil || f.outil) + ") sera effacé de ce poste.",
+            "Supprimer", function () { D.supprime(f.id).then(function () { message("Enregistrement supprimé."); return charge(); }, echec); });
+        }, "danger"));
+        corps.appendChild(tr);
+      });
+      table.appendChild(corps);
+      cadre.appendChild(table);
+      d.appendChild(cadre);
+      zone.appendChild(d);
+    });
+    $("compteur").textContent = fiches.length ? pluriel(ordre.length, "dossier") + (q ? " trouvé" + (ordre.length > 1 ? "s" : "") : "") : "";
+    $("exporter").disabled = !fiches.length;
+    if (!fiches.length) {
+      var vide = document.createElement("p");
+      vide.className = "aide-bloc";
+      vide.textContent = "Aucun dossier pour l'instant. Ouvrez un outil, renseignez-le, puis cliquez sur « Enregistrer » en tête de son premier cadre.";
+      zone.appendChild(vide);
+    } else if (!ordre.length) {
+      var rien = document.createElement("p");
+      rien.className = "aide-bloc";
+      rien.textContent = "Aucun dossier ne correspond à cette recherche.";
+      zone.appendChild(rien);
+    }
+  }
+
+  function renomme(nom) {
+    if (!fenetreNom) {
+      fenetreNom = D.fenetre("fenetre-renommer", "Renommer le dossier",
+        '<form class="form-dossier" autocomplete="off"><label for="nouveau-nom">Nouveau nom</label>' +
+        '<input id="nouveau-nom" type="text" maxlength="120" required>' +
+        '<p class="aide-dossier">Si un dossier porte déjà ce nom, les deux sont réunis.</p>' +
+        '<div class="actions-fenetre"><button class="btn" type="submit">Renommer</button></div></form>');
+      fenetreNom.querySelector("form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var nouveau = $("nouveau-nom").value.trim();
+        fenetreNom.close();
+        if (!nouveau || nouveau === aRenommer) return;
+        D.renommeDossier(aRenommer, nouveau).then(function () {
+          ouverts[nouveau] = ouverts[aRenommer];
+          message("Dossier renommé en « " + nouveau + " ».");
+          return charge();
+        }, echec);
+      });
+    }
+    aRenommer = nom;
+    $("nouveau-nom").value = nom;
+    fenetreNom.showModal();
+    $("nouveau-nom").select();
+  }
+
+  $("recherche").addEventListener("input", affiche);
+  $("exporter").addEventListener("click", function () {
+    D.exporte().then(function (c) { D.telecharge(c, D.nomExport()); message(pluriel(c.fiches.length, "enregistrement") + " exporté" + (c.fiches.length > 1 ? "s" : "") + "."); }, echec);
+  });
+  $("importer").insertAdjacentHTML("afterbegin", M.icone("importer", 16));
+  $("importer").addEventListener("click", function () { $("fichier").click(); });
+  function importeFichier(f) {
+    return D.lisFichier(f).then(function (t) {
+      var contenu;
+      try { contenu = JSON.parse(t); } catch (e) { throw new Error("fichier illisible"); }
+      return D.importe(contenu);
+    }).then(function (b) {
+      message("Import terminé : " + pluriel(b.ajoutees, "enregistrement") + " ajouté" + (b.ajoutees > 1 ? "s" : "") + ", " + b.remplacees + " mis à jour, " + b.ignorees + " déjà à jour ou ignoré" + (b.ignorees > 1 ? "s" : "") + ".");
+      return charge();
+    }).catch(function (e) { message("Import impossible : " + (e && e.message || "erreur") + ".", true); });
+  }
+  $("fichier").addEventListener("change", function () {
+    var f = this.files && this.files[0];
+    this.value = "";
+    if (f) importeFichier(f);
+  });
+  // Application installée (Chrome ou Edge, sur ordinateur) : un double-clic sur un fichier « .mo »
+  // ouvre cette page (file_handlers du manifeste) et remet le fichier ici. L'import est proposé,
+  // pas lancé d'office.
+  if (window.launchQueue) {
+    window.launchQueue.setConsumer(function (lancement) {
+      var poignee = lancement.files && lancement.files[0];
+      if (!poignee) return;
+      if (!D.connecte()) return;
+      poignee.getFile().then(function (f) {
+        M.confirmer("Importer ce fichier ?", "« " + f.name + " » : ses enregistrements seront ajoutés à vos dossiers. Un enregistrement déjà présent n'est remplacé que si celui du fichier est plus récent.",
+          "Importer", function () { importeFichier(f); });
+        // La fenêtre de confirmation porte un balai, fait pour les suppressions : il est masqué le temps de celle-ci.
+        var fenetre = document.querySelector("dialog.confirmation"), balai = fenetre && fenetre.querySelector(".confirmation-icone");
+        if (balai) { balai.style.display = "none"; fenetre.addEventListener("close", function () { balai.style.display = ""; }, { once: true }); }
+      }, function () { message("Import impossible : fichier illisible.", true); });
+    });
+  }
+  D.surCompte(charge);
+  charge();
+})();
+</script>
+</body>
+</html>

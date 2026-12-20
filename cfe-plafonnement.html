@@ -1,0 +1,702 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Contrôle de l'avis de CFE et plafonnement de la contribution économique territoriale en fonction de la valeur ajoutée (CGI, art. 1647 B sexies) : lecture de l'avis déposé, calcul ligne par ligne du formulaire 1327-CET-SD, dégrèvement à demander et écriture. Gratuit, sans envoi de données.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Plafonnement de la CFE en fonction de la valeur ajoutée — Le Fil d’Ariane</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Le Fil d’Ariane">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Plafonnement de la CFE en fonction de la valeur ajoutée — Le Fil d’Ariane">
+<meta property="og:description" content="Déposez l'avis de CFE : l'outil le contrôle, calcule le plafonnement en fonction de la valeur ajoutée et le dégrèvement à demander sur le 1327-CET-SD.">
+<meta property="og:url" content="https://fildariane.fr/cfe-plafonnement.html">
+<link rel="canonical" href="https://fildariane.fr/cfe-plafonnement.html">
+<meta property="og:image" content="https://fildariane.fr/images/og/cfe-plafonnement.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="« Plafonnement de la CFE », un outil du Fil d’Ariane, sur un navire dans la tempête, avec le slogan « Quand la période fiscale se déchaîne, gardez le cap. »">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="commun.css">
+<!-- Polices de tout écran, demandées dès l'en-tête plutôt qu'après la lecture du style. -->
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* Établissements du cadre B : une ligne de champs par avis. */
+#etabs input { width: 100%; min-width: 0; }
+#etabs td { padding: 4px 6px; }
+#etabs th:first-child { width: 46%; }
+/* Lignes du calcul : numéro du formulaire, libellé, montant. */
+#calcul td.num { font-family: var(--mono); color: var(--muted); width: 48px; }
+#calcul tr.cle td { color: var(--blue-texte); font-weight: 700; }
+#calcul tr.titre td { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; padding-top: 14px; }
+.postes .champ label .num { font-family: var(--mono); color: var(--muted); margin-right: 6px; }
+</style>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur">
+    <p class="eyebrow">Impôts locaux — cotisation foncière des entreprises</p>
+    <h1>Plafonnement de la <em>CFE.</em></h1>
+    <p class="lead">Déposez l'avis de CFE : l'outil en relève les montants et les contrôle, puis calcule le plafonnement de la contribution économique territoriale en fonction de la valeur ajoutée, ligne par ligne comme le formulaire 1327-CET-SD, et le dégrèvement à demander.</p>
+    <p class="lead">La CET (CFE et CVAE) est plafonnée à 1,438 % de la valeur ajoutée pour 2025 et à 1,531 % pour 2026 (CGI, art. 1647 B sexies). Le dégrèvement ne porte pas sur la cotisation minimum, et ne peut ramener la CET en dessous. La demande vaut réclamation : elle se dépose au plus tard le 31 décembre de l'année qui suit celle de l'avis, soit le 31 décembre 2026 pour la CET 2025.</p>
+
+    <div class="grille">
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">01 — Avis de CFE</p>
+          <p class="aide-bloc">Déposez l'avis de chaque établissement, en PDF tel qu'il se télécharge de l'espace professionnel, ou en scan. Chaque avis remplit une ligne du tableau des établissements. L'avis de l'établissement principal donne aussi la cotisation minimum.</p>
+          <label class="lecteur-depot" id="depot">
+            <input id="fichier" class="lecteur-fichier" type="file" multiple accept="application/pdf,.pdf,image/jpeg,image/png,image/webp">
+            <span class="lecteur-titre">Glisser un ou plusieurs avis de CFE ici</span>
+            <span class="lecteur-sous">ou cliquer pour choisir les fichiers</span>
+          </label>
+          <div class="lecteur-suivi">
+            <p class="lecteur-etat" id="etatLecture" role="status"></p>
+            <button class="btn ghost" id="arreter" type="button" hidden>Arrêter la lecture</button>
+          </div>
+          <div class="champ">
+            <label for="dossier">Dossier<span class="aide">Facultatif, pour le justificatif PDF</span></label>
+            <input id="dossier" type="text" value="MIRABELLE ENTREPRISE">
+          </div>
+          <div class="champ pleine">
+            <label for="annee">Année d'imposition<span class="aide">Celle de l'avis de CFE</span></label>
+            <select id="annee" class="segments">
+              <option value="2025">CET 2025 — 1,438 %</option>
+              <option value="2026">CET 2026 — 1,531 %</option>
+            </select>
+          </div>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">02 — Établissements et cotisations</p>
+          <div class="cadre-table">
+            <table id="etabs">
+              <thead>
+                <tr><th>Établissement</th><th class="droite" id="thTotal">Total CFE (ligne 25)</th><th class="droite">Dégrèvements obtenus</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><input id="e1lib" type="text" value="Établissement principal" aria-label="Établissement 1"></td>
+                    <td><input id="e1mt" class="droite" type="text" inputmode="decimal" value="4820" aria-label="Total de la CFE de l'établissement 1"></td>
+                    <td><input id="e1d6" class="droite" type="text" inputmode="decimal" aria-label="Dégrèvements obtenus pour l'établissement 1"></td></tr>
+                <tr><td><input id="e2lib" type="text" aria-label="Établissement 2"></td>
+                    <td><input id="e2mt" class="droite" type="text" inputmode="decimal" aria-label="Total de la CFE de l'établissement 2"></td>
+                    <td><input id="e2d6" class="droite" type="text" inputmode="decimal" aria-label="Dégrèvements obtenus pour l'établissement 2"></td></tr>
+                <tr><td><input id="e3lib" type="text" aria-label="Établissement 3"></td>
+                    <td><input id="e3mt" class="droite" type="text" inputmode="decimal" aria-label="Total de la CFE de l'établissement 3"></td>
+                    <td><input id="e3d6" class="droite" type="text" inputmode="decimal" aria-label="Dégrèvements obtenus pour l'établissement 3"></td></tr>
+              </tbody>
+            </table>
+          </div>
+          <p class="aide-bloc">Total CFE : « Total de cotisation foncière des entreprises » de l'avis, frais de gestion compris, sans les taxes pour frais de chambres. Dégrèvements obtenus : erreur de base, réduction d'activité ou remise gracieuse (colonnes 6 et 7 du 1327), pour la seule part qui porte sur la CFE.</p>
+          <div class="champ pleine">
+            <label for="baseMin">Établissement principal imposé sur la base minimum<span class="aide">Ligne 9 de son avis</span></label>
+            <select id="baseMin" class="segments">
+              <option value="non">Non</option>
+              <option value="oui">Oui</option>
+            </select>
+          </div>
+          <div class="champ">
+            <label for="minimum" id="libMinimum">Cotisation minimum<span class="aide" id="aideMinimum">Ligne 189 de l'avis du principal</span></label>
+            <input id="minimum" class="droite" type="text" inputmode="decimal" value="1050">
+          </div>
+          <div class="champ" id="champCvae">
+            <label for="cvae">CVAE due pour l'année<span class="aide">Hors contribution additionnelle (1329-DEF)</span></label>
+            <input id="cvae" class="droite" type="text" inputmode="decimal" value="0">
+          </div>
+          <div class="champ">
+            <label for="caBaseMin">Chiffre d'affaires de référence de la base minimum<span class="aide">Facultatif : celui de l'avant-dernière année, pour contrôler la tranche</span></label>
+            <input id="caBaseMin" class="droite" type="text" inputmode="decimal">
+          </div>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">03 — Valeur ajoutée</p>
+          <div class="champ pleine">
+            <label for="regime">Régime</label>
+            <select id="regime" class="segments">
+              <option value="reel">Réel BIC ou IS</option>
+              <option value="bnc">BNC recettes</option>
+              <option value="micro">Micro ou spécial BNC</option>
+              <option value="directe">Valeur ajoutée connue</option>
+            </select>
+          </div>
+          <p class="aide-bloc" id="aideRegime"></p>
+          <div class="postes" id="postes"></div>
+          <div class="champ directe" hidden>
+            <label for="vaDirecte">Valeur ajoutée<span class="aide">Tableau 2059-E, 2033-E, 2035-E ou 2072-E d'un exercice de 12 mois</span></label>
+            <input id="vaDirecte" class="droite" type="text" inputmode="decimal">
+          </div>
+          <div class="champ micro" hidden>
+            <label for="recettesMicro">Recettes totales</label>
+            <input id="recettesMicro" class="droite" type="text" inputmode="decimal">
+          </div>
+          <div class="champ micro" hidden>
+            <label for="achatsMicro">Achats</label>
+            <input id="achatsMicro" class="droite" type="text" inputmode="decimal">
+          </div>
+          <div class="champ micro" hidden>
+            <label for="retroMicro">Rétrocessions d'honoraires à des confrères</label>
+            <input id="retroMicro" class="droite" type="text" inputmode="decimal">
+          </div>
+          <div class="champ periode">
+            <label for="mois">Durée de la période de référence<span class="aide">En mois ; tout mois commencé compte</span></label>
+            <input id="mois" type="text" inputmode="numeric" value="12">
+          </div>
+          <div class="champ pleine periode">
+            <label for="cession">Cession ou cessation dans l'année</label>
+            <select id="cession" class="segments">
+              <option value="non">Non</option>
+              <option value="oui">Oui : pas de correction pour une année pleine</option>
+            </select>
+          </div>
+          <div class="champ total">
+            <span class="etiquette">Valeur ajoutée retenue</span>
+            <span class="valeur" id="vaRetenue"></span>
+          </div>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">04 — Écriture du dégrèvement attendu</p>
+          <div class="champ">
+            <label for="dateEcriture">Date de l'écriture<span class="aide">Clôture de l'exercice qui constate le produit</span></label>
+            <input id="dateEcriture" type="date" value="2026-12-31">
+          </div>
+          <div class="champ">
+            <label for="piece">Pièce<span class="aide">Vide : code automatique de 6 caractères</span></label>
+            <input id="piece" type="text">
+          </div>
+          <div class="champ">
+            <label for="cptEtat">État, produits à recevoir</label>
+            <input id="cptEtat" type="text" inputmode="numeric" value="448700">
+          </div>
+          <div class="champ">
+            <label for="cptCfe">Cotisation foncière des entreprises</label>
+            <input id="cptCfe" type="text" inputmode="numeric" value="635110">
+          </div>
+          <div class="champ total">
+            <span class="etiquette">Dégrèvement à demander</span>
+            <span class="valeur" id="demande"></span>
+          </div>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">05 — Vérification</p>
+          <div class="champ"><span class="etiquette">Total débit</span><span class="valeur droite" id="totDebit"></span></div>
+          <div class="champ"><span class="etiquette">Total crédit</span><span class="valeur droite" id="totCredit"></span></div>
+          <div class="champ"><span class="etiquette">Équilibre</span><span class="valeur droite"><span id="equilibre"></span></span></div>
+          <div class="champ"><span class="etiquette">Lignes générées</span><span class="valeur droite" id="nbLignes"></span></div>
+        </section>
+      </div>
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow" id="titreLu">06 — Contrôle de l'avis</p>
+          <ul class="alertes" id="alertesAvis"></ul>
+          <div class="cadre-table lecteur-resultat" id="cadreLu" hidden>
+            <table>
+              <thead><tr><th>Rubrique</th><th>Valeur lue</th><th>Ligne de l'avis</th></tr></thead>
+              <tbody id="lu"></tbody>
+            </table>
+          </div>
+          <p class="vide" id="videLu">Déposez un avis de CFE pour voir les montants relevés et leurs contrôles. Vous pouvez aussi saisir les montants à la main.</p>
+          <details class="lecteur-texte" id="texteLu" hidden>
+            <summary id="resumeTexte">Texte lu</summary>
+            <pre id="texte"></pre>
+          </details>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow" id="titreCalcul">07 — Calcul du plafonnement</p>
+          <div class="cadre-table">
+            <table>
+              <thead><tr><th>Ligne</th><th>Libellé</th><th class="droite">Montant</th></tr></thead>
+              <tbody id="calcul"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="barre">
+            <p class="eyebrow">08 — Note de calcul</p>
+            <div class="actions">
+              <span class="etat" id="etatNote" role="status"></span>
+              <button class="btn ghost" id="copierNote" type="button">Copier la note</button>
+              <button class="btn ghost" id="pdf" type="button">Télécharger le justificatif PDF</button>
+            </div>
+          </div>
+          <p class="note" id="note"></p>
+        </section>
+
+        <section class="panel">
+          <div class="barre">
+            <p class="eyebrow">09 — Écriture</p>
+            <div class="actions">
+              <span class="etat" id="etat" role="status"></span>
+              <button class="btn" id="copier" type="button">Copier pour ACDCompta</button>
+            </div>
+          </div>
+          <ul class="alertes" id="alertes"></ul>
+          <div class="cadre-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>N°</th><th>Date</th><th>Pièce</th><th>Compte</th><th>Libellé</th>
+                  <th class="droite">Débit</th><th class="droite">Crédit</th>
+                </tr>
+              </thead>
+              <tbody id="lignes"></tbody>
+            </table>
+          </div>
+          <div class="vide" id="vide" hidden></div>
+        </section>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Colonnes copiées : date — pièce — compte — libellé — débit — crédit</span>
+    <span>Calcul effectué dans votre navigateur : vos saisies ne sont jamais envoyées.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script src="pdf.js"></script>
+<script src="lecteur.js"></script>
+<script src="cfe-moteur.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, $ = M.$, C = window.MoteurCFE, L = window.MiniLecteur;
+
+  // Champs des postes de la valeur ajoutée (cadres D-I et D-II du 1327-CET-SD), créés ici
+  // une fois pour toutes ; seuls ceux du régime et de l'année choisis sont affichés.
+  var EXEMPLE = { ventes: "380000", achats: "140000", services: "45000", taxes: "6000", autresCharges: "2000" };
+  var postes = [];
+  C.REEL.forEach(function (p) { postes.push({ id: p.id, regime: "reel", p: p }); });
+  C.BNC.forEach(function (p) { postes.push({ id: p.id, regime: "bnc", p: p }); });
+  postes.forEach(function (x) {
+    var champ = document.createElement("div");
+    champ.className = "champ";
+    champ.setAttribute("data-regime", x.regime);
+    champ.setAttribute("data-poste", x.id);
+    var label = document.createElement("label");
+    label.htmlFor = "p_" + x.id;
+    var num = document.createElement("span");
+    num.className = "num";
+    label.appendChild(num);
+    label.appendChild(document.createTextNode(x.p.libelle));
+    var aide = document.createElement("span");
+    aide.className = "aide";
+    aide.textContent = x.p.sens > 0 ? "Produit" : "Charge déduite";
+    label.appendChild(aide);
+    var input = document.createElement("input");
+    input.id = "p_" + x.id;
+    input.className = "droite";
+    input.type = "text";
+    input.inputMode = "decimal";
+    if (EXEMPLE[x.id]) input.value = EXEMPLE[x.id];
+    champ.appendChild(label);
+    champ.appendChild(input);
+    $("postes").appendChild(champ);
+  });
+
+  var ids = ["dossier", "annee", "e1lib", "e1mt", "e1d6", "e2lib", "e2mt", "e2d6", "e3lib", "e3mt", "e3d6",
+             "baseMin", "minimum", "cvae", "caBaseMin", "regime", "vaDirecte", "recettesMicro", "achatsMicro", "retroMicro", "mois", "cession",
+             "dateEcriture", "piece", "cptEtat", "cptCfe"].concat(postes.map(function (x) { return "p_" + x.id; }));
+  var note = "";
+  var dernier = null;   // dernier calcul valide, repris par le justificatif PDF
+  var avisLus = [];     // avis déposés : { nom, avis (lisAvis), doc }
+
+  function euros(n) { return M.affiche(Math.round(n) * 100) + " €"; }
+  function eurosTxt(n) { return M.affiche(Math.round(n) * 100) + " Euros"; }
+  // Montant saisi en euros (« 4 820 », « 4820,00 ») ; vide : 0 ; illisible : NaN.
+  function montant(id) {
+    var t = $(id).value.trim();
+    if (t === "") return 0;
+    var c = M.centimes(t);
+    $(id).classList.toggle("erreur", isNaN(c));
+    return isNaN(c) ? NaN : c / 100;
+  }
+  function el(tag, classe, texte) {
+    var e = document.createElement(tag);
+    if (classe) e.className = classe;
+    if (texte !== undefined) e.textContent = texte;
+    return e;
+  }
+
+  // ---------- Contrôle de l'avis ----------
+  function afficheAvis(annee) {
+    var corps = $("lu"), liste = $("alertesAvis");
+    corps.textContent = "";
+    liste.textContent = "";
+    var messages = [];
+    avisLus.forEach(function (x, i) {
+      var a = x.avis;
+      if (avisLus.length > 1) {
+        var tr0 = el("tr", "debut");
+        var td0 = el("td", "", "Avis " + (i + 1) + " — " + x.nom);
+        td0.colSpan = 3;
+        tr0.appendChild(td0);
+        corps.appendChild(tr0);
+      }
+      if (!a.reconnu) {
+        messages.push("« " + x.nom + " » n'a pas été reconnu comme un avis de CFE : saisissez les montants à la main.");
+        return;
+      }
+      a.rubriques.forEach(function (r) {
+        var v = r.valeur;
+        if (typeof v === "boolean") v = v ? "Oui" : "Non";
+        else if (v && typeof v === "object") v = M.dateFr(v);
+        else if (typeof v === "number" && r.cle !== "annee") v = euros(v);
+        var tr = el("tr");
+        tr.appendChild(el("td", "", r.libelle));
+        tr.appendChild(el("td", "", String(v)));
+        tr.appendChild(el("td", "", L.extrait(r.ligne)));
+        corps.appendChild(tr);
+      });
+      var nom = avisLus.length > 1 ? "Avis « " + x.nom + " » : " : "";
+      if (a.annee !== annee) messages.push(nom + "avis de " + a.annee + ", alors que le calcul porte sur la CET " + annee + ".");
+      if (a.totalCfe === undefined) messages.push(nom + "total de la CFE non lu : saisissez-le dans le tableau des établissements.");
+      if (a.ecartTotal !== undefined) {
+        if (a.ecartTotal) messages.push(nom + "le total de la CFE (" + euros(a.totalCfe) + ") ne correspond pas aux cotisations lissées plus les frais de gestion (" + euros(a.cotisationsLissees + a.frais) + ") : relisez l'avis.");
+        else messages.push(nom + "total de la CFE cohérent : cotisations " + euros(a.cotisationsLissees) + " + frais de gestion " + euros(a.frais) + ".");
+      }
+      if (a.baseMinimum) {
+        messages.push(nom + "imposition sur la base minimum" + (a.baseMinimumMontant ? " de " + euros(a.baseMinimumMontant) : "") +
+          (a.trancheCa ? ", tranche de chiffre d'affaires « " + a.trancheCa + " »" : "") + ". Vérifiez la tranche avec le chiffre d'affaires de l'avant-dernière année.");
+        var ca = montant("caBaseMin"), t = C.tranche(a.trancheCa);
+        if (ca > 0 && t) {
+          if (t.min !== null && ca <= t.min) messages.push(nom + "le chiffre d'affaires de référence saisi (" + euros(ca) + ") relève d'une tranche inférieure à celle de l'avis : la base minimum est peut-être trop élevée. À réclamer.");
+          else if (t.max !== null && ca > t.max) messages.push(nom + "le chiffre d'affaires de référence saisi (" + euros(ca) + ") relève d'une tranche supérieure à celle de l'avis : vérifiez le chiffre d'affaires déclaré, la base minimum pourrait être rehaussée.");
+          else messages.push(nom + "le chiffre d'affaires de référence saisi est bien dans la tranche de l'avis.");
+        }
+        if (ca > 0 && ca <= 5000) messages.push(nom + "chiffre d'affaires de référence d'au plus 5 000 € : l'entreprise n'est pas redevable de la cotisation minimum (CGI, art. 1647 D). À réclamer.");
+      }
+      if (a.montantImpot !== undefined && a.totalCfe !== undefined && a.montantImpot > a.totalCfe) {
+        messages.push(nom + "montant de l'impôt " + euros(a.montantImpot) + " : la différence avec la CFE (" + euros(a.montantImpot - a.totalCfe) + ") correspond aux taxes pour frais de chambres ou à l'IFER, exclues du plafonnement.");
+      }
+    });
+    messages.forEach(function (m) { liste.appendChild(el("li", "", m)); });
+    var n = avisLus.length;
+    $("cadreLu").hidden = !n;
+    $("videLu").hidden = !!n;
+    var dernierDoc = n ? avisLus[n - 1].doc : null;
+    $("texteLu").hidden = !dernierDoc;
+    if (dernierDoc) {
+      $("resumeTexte").textContent = "Texte lu de « " + dernierDoc.nom + " » (" + dernierDoc.lignes.length + " lignes" + (dernierDoc.ocr ? ", reconnaissance de caractères" : "") + ")";
+      $("texte").textContent = dernierDoc.texte;
+    }
+  }
+
+  // ---------- Calcul ----------
+  function calcule() {
+    var annee = parseInt($("annee").value, 10), regime = $("regime").value, micro = regime === "micro";
+    var lignesAvis = C.LIGNES_AVIS[annee];
+    $("thTotal").textContent = "Total CFE (ligne " + lignesAvis.total + ")";
+    $("aideMinimum").textContent = $("baseMin").value === "oui" ? "Cotisation de l'établissement principal" : "Ligne " + lignesAvis.minimum + " de l'avis du principal";
+    $("champCvae").hidden = micro;
+
+    // Postes affichés : ceux du régime et de l'année.
+    Array.prototype.forEach.call($("postes").children, function (c) {
+      var x = postes.filter(function (p) { return p.id === c.getAttribute("data-poste"); })[0];
+      var ligne = x.regime === "bnc" ? x.p.ligne : x.p.lignes[annee];
+      c.hidden = x.regime !== regime || !ligne;
+      c.querySelector(".num").textContent = ligne ? String(ligne) : "";
+    });
+    Array.prototype.forEach.call(document.querySelectorAll(".champ.micro"), function (c) { c.hidden = !micro; });
+    Array.prototype.forEach.call(document.querySelectorAll(".champ.directe"), function (c) { c.hidden = regime !== "directe"; });
+    Array.prototype.forEach.call(document.querySelectorAll(".champ.periode"), function (c) { c.hidden = micro || regime === "directe"; });
+    $("aideRegime").textContent = {
+      reel: "Cadre D-I du 1327-CET-SD, à partir des tableaux de la liasse 2031 ou 2065. Seuls les postes de la CET " + annee + " sont affichés.",
+      bnc: "Cadre D-II du 1327-CET-SD : BNC sans option pour la comptabilité d'engagement, à partir de la 2035. Déduisez des charges la part personnelle et les frais forfaitaires.",
+      micro: "Formulaire 1327-S-CET-SD : la valeur ajoutée retenue est 80 % de la différence entre les recettes et les achats et rétrocessions. La CVAE n'y figure pas.",
+      directe: "Valeur ajoutée déjà calculée sur la liasse (2059-E, 2033-E, 2035-E ou 2072-E) pour un exercice de 12 mois clos dans l'année, activité entièrement dans le champ de la CET : elle se reporte telle quelle (renvoi 7 du formulaire)."
+    }[regime];
+
+    var v = { postes: {} }, invalide = false;
+    ["e1mt", "e1d6", "e2mt", "e2d6", "e3mt", "e3d6", "minimum", "cvae", "vaDirecte", "recettesMicro", "achatsMicro", "retroMicro", "caBaseMin"].forEach(function (id) {
+      v[id] = montant(id);
+      if (isNaN(v[id])) invalide = true;
+    });
+    postes.forEach(function (x) {
+      var m = montant("p_" + x.id);
+      if (isNaN(m)) invalide = true;
+      if (x.regime === regime) v.postes[x.id] = m;
+    });
+    var mois = $("mois").value.trim() === "" ? 12 : Number($("mois").value.trim().replace(",", "."));
+    $("mois").classList.toggle("erreur", !(mois >= 1 && mois <= 36));
+
+    var alertes = [], ecritures = [], blocage = "", r = null;
+    if (invalide) blocage = "Un montant n'est pas un nombre valide.";
+    else if (!(mois >= 1 && mois <= 36)) blocage = "La durée de la période de référence doit être comprise entre 1 et 36 mois.";
+    else {
+      r = C.calcule({
+        annee: annee, regime: regime, postes: v.postes, vaDirecte: v.vaDirecte, mois: mois, cession: $("cession").value === "oui",
+        recettesMicro: v.recettesMicro, achatsMicro: v.achatsMicro, retroMicro: v.retroMicro,
+        etablissements: [1, 2, 3].map(function (i) { return { libelle: $("e" + i + "lib").value.trim(), montant: v["e" + i + "mt"], degrevBase: v["e" + i + "d6"], degrevAutres: 0 }; }),
+        assujettiMinimum: $("baseMin").value === "oui", cotisationMinimum: v.minimum, cvae: v.cvae
+      });
+      if (r.erreur) { blocage = r.erreur; r = null; }
+    }
+
+    afficheAvis(annee);
+    var corps = $("calcul");
+    corps.textContent = "";
+    note = "";
+    dernier = null;
+    $("vaRetenue").textContent = "—";
+    $("demande").textContent = "—";
+    $("titreCalcul").textContent = "07 — Calcul du plafonnement" + (r ? " (" + r.formulaire + ")" : "");
+
+    if (r) {
+      var va = r.va, lignes = [];
+      var t = function (texte) { lignes.push({ titre: texte }); };
+      var l = function (num, lib, val, cle) { lignes.push({ num: num, lib: lib, val: val, cle: cle }); };
+      t("Cadre B — Cotisations de CFE " + annee);
+      l("1", "Total des cotisations de CFE (colonne 5)", r.l1.montant);
+      if (r.l1.degrevBase || r.l1.degrevAutres) l("1", "Dégrèvements obtenus (colonnes 6 et 7)", -(r.l1.degrevBase + r.l1.degrevAutres));
+      if (r.l2) l("2", "Cotisation minimum due par l'entreprise", -r.l2);
+      l("3", "Cotisations à plafonner", r.l3, true);
+      if (!micro) { t("Cadre C — CVAE"); l("4", "CVAE due au titre de " + annee, r.l4); }
+      t(micro ? "Cadre C — Valeur ajoutée" : "Cadre D — Valeur ajoutée");
+      if (micro) {
+        l("7", "Valeur ajoutée produite (recettes – achats – rétrocessions)", va.produite);
+        l("8", "Retenue : 80 % de la ligne 7", va.retenue, true);
+      } else if (regime === "directe") {
+        l("28e", "Valeur ajoutée retenue (liasse)", va.retenue, true);
+      } else {
+        l("", "1er total (produits)", va.total1);
+        l("", "2e total (charges déduites)", -va.total2);
+        l(va.l + "a", "Valeur ajoutée produite", va.produite);
+        l(va.l + "b", "Chiffre d'affaires de la période de référence", va.ca);
+        if (va.corrigee !== null) l(va.l + "c", "Limitée à " + va.pctCa + " % du chiffre d'affaires", va.corrigee);
+        if (va.anneePleine !== null) l(va.l + "d", "Corrigée pour une année pleine (× 12 / " + va.mois + ")", va.anneePleine);
+        l(va.l + "e", "Valeur ajoutée retenue", va.retenue, true);
+      }
+      var lp = micro ? { plaf: "8", deg: "9", l62: "10", l63: "11", l64: "12", l65: "13" } : { plaf: "60", deg: "61", l62: "62", l63: "63", l64: "64", l65: "65" };
+      t(micro ? "Cadres D à F — Plafonnement" : "Cadres E à G — Plafonnement");
+      l(lp.plaf, "Plafond : valeur ajoutée × " + String(r.taux).replace(".", ",") + " %", r.plafond);
+      l(lp.deg, "CET (ligne 3" + (micro ? "" : " + ligne 4") + ") – plafond", r.degrevement);
+      if (r.assujettiMinimum) l(lp.l65, "Dégrèvement demandé (entreprise assujettie à la cotisation minimum)", r.demande, true);
+      else {
+        l(lp.l62, "Cotisation minimum de l'établissement principal", r.l62);
+        l(lp.l63, "Dégrèvement maximum (CET – cotisation minimum)", r.l63);
+        l(lp.l64, "Dégrèvement demandé après limitation", r.demande, true);
+      }
+      lignes.forEach(function (x) {
+        var tr;
+        if (x.titre) {
+          tr = el("tr", "titre");
+          var td = el("td", "", x.titre);
+          td.colSpan = 3;
+          tr.appendChild(td);
+        } else {
+          tr = el("tr", x.cle ? "cle" : "");
+          tr.appendChild(el("td", "num", x.num));
+          tr.appendChild(el("td", "", x.lib));
+          tr.appendChild(el("td", "droite", M.affiche(x.val * 100)));
+        }
+        corps.appendChild(tr);
+      });
+      $("vaRetenue").textContent = euros(va.retenue);
+      $("demande").textContent = euros(r.demande);
+
+      // Alertes du calcul.
+      if (r.limiteMinimum) alertes.push("Dégrèvement limité : la CET ne peut descendre sous la cotisation minimum de " + euros(r.l62) + " (CGI, art. 1647 B sexies, IV).");
+      if (r.limiteCfe) alertes.push("Dégrèvement limité aux cotisations de CFE de la ligne 3 (" + euros(r.l3) + ") : la CVAE n'est pas dégrevée (renvoi 15 du formulaire).");
+      if (!r.assujettiMinimum && !v.minimum) alertes.push("Cotisation minimum non renseignée : la limitation du cadre G n'est pas appliquée. Reprenez-la de l'avis de l'établissement principal (ligne " + lignesAvis.minimum + ").");
+      if (va.corrigee !== null) alertes.push("Valeur ajoutée limitée à " + va.pctCa + " % du chiffre d'affaires (renvoi 9 du formulaire).");
+      if (va.anneePleine !== null) alertes.push("Période de référence de " + va.mois + " mois : valeur ajoutée ramenée à une année pleine (BOFiP, BOI-IF-CFE-40-30-20-30, § 160).");
+      if (r.demande > 0) {
+        alertes.push("À déposer au plus tard le " + M.dateFr(r.delai) + " : formulaire " + r.formulaire + " au service des impôts des entreprises de l'établissement principal, une fois les comptes " + annee + " clos.");
+        alertes.push("Le solde de la CFE " + annee + " peut être réduit du dégrèvement attendu, sous la responsabilité de l'entreprise, par une déclaration datée et signée remise au comptable public ; l'acompte de CFE " + (annee + 1) + " peut l'être de la moitié, soit " + euros(r.reductionAcompte) + " (BOFiP, § 240 et 260).");
+      }
+
+      // Écriture : produit à recevoir sur l'État, en diminution de la charge de CFE.
+      var dEcr = M.lireDate($("dateEcriture").value);
+      $("dateEcriture").classList.toggle("erreur", !dEcr);
+      var cptEtat = $("cptEtat").value.trim(), cptCfe = $("cptCfe").value.trim();
+      if (!r.demande) blocage = "Aucun dégrèvement : la CET (" + euros(r.cet) + ") ne dépasse pas le plafond de " + euros(r.plafond) + ".";
+      else if (!dEcr) blocage = "Renseignez la date de l'écriture.";
+      else if (!cptEtat || !cptCfe) blocage = "Renseignez les deux comptes de l'écriture.";
+      else {
+        var piece = $("piece").value.trim() || M.code6(["cfe", annee, r.demande, r.plafond, $("dateEcriture").value].join("|"));
+        var lib = "Dégrèvement CET " + annee + " plafonnement VA";
+        ecritures.push({ date: M.dateFr(dEcr), piece: piece, compte: cptEtat, libelle: lib, debit: r.demande * 100, credit: null, debut: true });
+        ecritures.push({ date: M.dateFr(dEcr), piece: piece, compte: cptCfe, libelle: lib, debit: null, credit: r.demande * 100 });
+      }
+
+      // Note de calcul.
+      var etabs = [1, 2, 3].filter(function (i) { return v["e" + i + "mt"] > 0; });
+      note = "Plafonnement de la contribution économique territoriale " + annee + " en fonction de la valeur ajoutée (CGI, art. 1647 B sexies), formulaire " + r.formulaire + ". " +
+        "Cotisations de CFE " + annee + " : " + eurosTxt(r.l1.montant) + " pour " + etabs.length + (etabs.length > 1 ? " établissements" : " établissement") +
+        (r.l1.degrevBase + r.l1.degrevAutres ? ", dégrèvements obtenus " + eurosTxt(r.l1.degrevBase + r.l1.degrevAutres) : "") +
+        (r.l2 ? ", cotisation minimum de l'établissement principal imposé sur la base minimum " + eurosTxt(r.l2) + " exclue du plafonnement" : "") +
+        ", soit " + eurosTxt(r.l3) + " à plafonner" + (micro ? "" : " ; CVAE due " + eurosTxt(r.l4)) + ". " +
+        (micro ? "Valeur ajoutée : 80 % de " + eurosTxt(va.produite) + " (recettes moins achats et rétrocessions), soit " + eurosTxt(va.retenue) + ". "
+               : regime === "directe" ? "Valeur ajoutée reprise de la liasse : " + eurosTxt(va.retenue) + ". "
+               : "Valeur ajoutée produite " + eurosTxt(va.produite) + " (produits " + eurosTxt(va.total1) + ", charges déduites " + eurosTxt(va.total2) + "), chiffre d'affaires " + eurosTxt(va.ca) +
+                 (va.corrigee !== null ? ", limitée à " + va.pctCa + " % du chiffre d'affaires, soit " + eurosTxt(va.corrigee) : "") +
+                 (va.anneePleine !== null ? ", ramenée à une année pleine (× 12 / " + va.mois + "), soit " + eurosTxt(va.anneePleine) : "") +
+                 " ; valeur ajoutée retenue " + eurosTxt(va.retenue) + ". ") +
+        "Plafond : " + eurosTxt(va.retenue) + " × " + String(r.taux).replace(".", ",") + " % = " + eurosTxt(r.plafond) + ". " +
+        "CET à plafonner " + eurosTxt(r.cet) + ", excédent " + eurosTxt(r.degrevement) + ". " +
+        (r.assujettiMinimum ? "Entreprise assujettie à la cotisation minimum : la cotisation minimum est déjà hors du calcul. "
+                            : "Limitation : la CET ne descend pas sous la cotisation minimum de " + eurosTxt(r.l62) + ", dégrèvement maximum " + eurosTxt(r.l63) + ". ") +
+        (r.limiteCfe ? "Dégrèvement limité à la CFE laissée à la charge de l'entreprise. " : "") +
+        "Dégrèvement à demander : " + eurosTxt(r.demande) + ", au plus tard le " + M.dateFr(r.delai) + ".";
+
+      dernier = { dossier: $("dossier").value.trim(), annee: annee, r: r, lignes: lignes, ecritures: ecritures,
+                  etabs: etabs.map(function (i) { return { libelle: $("e" + i + "lib").value.trim() || "Établissement " + i, montant: v["e" + i + "mt"], degrev: v["e" + i + "d6"] }; }) };
+    }
+
+    note = M.aLaLigne(note);
+    M.afficheNote($("note"), note || "La note s'affichera une fois la configuration complète.");
+    $("copierNote").disabled = !note;
+    $("pdf").disabled = !dernier;
+    $("etatNote").textContent = "";
+    M.rendre(ecritures, blocage, alertes);
+  }
+
+  $("copierNote").addEventListener("click", function () {
+    var fait = function () { $("etatNote").textContent = "Note copiée"; };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(note).then(fait, function () { $("etatNote").textContent = "Copie impossible dans ce navigateur"; });
+    } else $("etatNote").textContent = "Copie impossible dans ce navigateur";
+  });
+
+  // ---------- Justificatif PDF ----------
+  function nomPdf(d) { return ["Plafonnement CET", d.annee, d.dossier].filter(Boolean).join(" "); }
+  function justificatif(d) {
+    var f = window.MiniPdf.fiche("Plafonnement de la CET en fonction de la valeur ajoutée");
+    f.section("Dossier");
+    f.ligne("Dossier", d.dossier).ligne("Année d'imposition", String(d.annee)).ligne("Formulaire", d.r.formulaire);
+    f.ligne("Taux de plafonnement", String(d.r.taux).replace(".", ",") + " % de la valeur ajoutée");
+    f.section("Établissements");
+    f.tableau([{ nom: "Établissement", largeur: 290 }, { nom: "Total CFE", largeur: 105, droite: true }, { nom: "Dégrèvements", largeur: 104, droite: true }],
+              d.etabs.map(function (e) { return [e.libelle, M.affiche(e.montant * 100), e.degrev ? M.affiche(e.degrev * 100) : "—"]; }));
+    f.section("Calcul ligne par ligne");
+    f.tableau([{ nom: "Ligne", largeur: 50 }, { nom: "Libellé", largeur: 344 }, { nom: "Montant", largeur: 105, droite: true }],
+              d.lignes.filter(function (x) { return !x.titre; }).map(function (x) { var c = [x.num, x.lib, M.affiche(x.val * 100)]; c.gras = !!x.cle; return c; }));
+    f.total("Dégrèvement à demander", euros(d.r.demande));
+    f.texte("CGI, art. 1647 B sexies : la contribution économique territoriale est plafonnée à " + String(d.r.taux).replace(".", ",") + " % de la valeur ajoutée pour " + d.annee +
+            " (BOI-IF-CFE-40-30-20-30, § 190). La cotisation minimum de l'article 1647 D n'est pas plafonnée, et le dégrèvement ne peut ramener la CET en dessous. " +
+            "La valeur ajoutée est limitée à 80 % du chiffre d'affaires (85 % au-delà de 7,6 millions d'euros) et ramenée à une année pleine si la période de référence n'est pas de 12 mois, sauf cession ou cessation.");
+    f.texte("La demande vaut réclamation : formulaire " + d.r.formulaire + " à déposer au service des impôts des entreprises de l'établissement principal au plus tard le " + M.dateFr(d.r.delai) + ".");
+    if (d.ecritures.length) f.ecritures(d.ecritures, M.affiche);
+    return f;
+  }
+  $("pdf").addEventListener("click", function () {
+    if (!dernier) return;
+    justificatif(dernier).telecharger(window.MiniPdf.nomFichier(nomPdf(dernier)) + ".pdf");
+    $("etatNote").textContent = "Justificatif téléchargé";
+  });
+  window.justificatifPdf = function () { return dernier ? justificatif(dernier) : null; };   // pour les contrôles
+
+  // ---------- Dépôt des avis ----------
+  function pose(id, valeur) {
+    if (valeur === undefined || valeur === null || valeur === "") return;
+    var x = $(id);
+    x.value = String(valeur);
+    (x.closest(".champ") || x.closest("td") || x).classList.add("prerempli");
+  }
+  // Un avis remplit la première ligne d'établissement libre ; le premier avis déposé remplace
+  // l'exemple.
+  function reporte(a, nom) {
+    if (!a.reconnu) return;
+    var annee = String(a.annee);
+    if (Array.prototype.some.call($("annee").options, function (o) { return o.value === annee; })) $("annee").value = annee;
+    var i = [1, 2, 3].filter(function (k) { return !$("e" + k + "mt").value.trim(); })[0];
+    if (avisLus.filter(function (x) { return x.avis.reconnu; }).length === 1) {
+      // Premier avis : on efface l'exemple.
+      [1, 2, 3].forEach(function (k) { ["lib", "mt", "d6"].forEach(function (c) { $("e" + k + c).value = ""; }); });
+      $("dossier").value = "";
+      $("minimum").value = "";
+      $("baseMin").value = "non";
+      i = 1;
+    }
+    if (!i) {
+      $("etatLecture").textContent = "Trois établissements au plus : « " + nom + " » n'est pas reporté.";
+      return;
+    }
+    pose("e" + i + "lib", nom.replace(/\.(pdf|jpe?g|png|webp)$/i, ""));
+    if (a.totalCfe !== undefined) pose("e" + i + "mt", M.affiche(a.totalCfe * 100));
+    // La cotisation minimum n'est affichée que sur l'avis de l'établissement principal.
+    if (a.cotisationMinimum !== undefined) pose("minimum", M.affiche(a.cotisationMinimum * 100));
+    if (a.baseMinimum) pose("baseMin", "oui");
+    M.majSegments && M.majSegments();
+  }
+  var occupe = false, lecture = null;
+  function traite(fichiers) {
+    fichiers = Array.prototype.slice.call(fichiers || []);
+    if (!fichiers.length || occupe) return;
+    occupe = true;
+    $("depot").classList.add("occupe");
+    $("arreter").hidden = false;
+    $("arreter").disabled = false;
+    var suite = Promise.resolve();
+    fichiers.forEach(function (fichier) {
+      suite = suite.then(function () {
+        lecture = L.lireDocument(fichier, {
+          etat: function (e) { $("etatLecture").textContent = e; },
+          assez: function (partiel) { var a = C.lisAvis(partiel.lignes); return a.reconnu && a.totalCfe !== undefined && a.baseMinimum !== undefined; }
+        });
+        return lecture.then(function (doc) {
+          var a = C.lisAvis(doc.lignes);
+          avisLus.push({ nom: doc.nom, avis: a, doc: doc });
+          reporte(a, doc.nom);
+          $("etatLecture").textContent = "« " + doc.nom + " » " + (a.reconnu ? "lu." : "lu, mais ce n'est pas un avis de CFE reconnu.");
+        }, function (e) {
+          $("etatLecture").textContent = "« " + fichier.name + " » : " + (e && e.message ? e.message : "lecture impossible.");
+        });
+      });
+    });
+    suite.then(function () {
+      occupe = false;
+      lecture = null;
+      $("arreter").hidden = true;
+      $("depot").classList.remove("occupe");
+      $("fichier").value = "";
+      ids.forEach(function (id) { $(id).dispatchEvent(new Event("change", { bubbles: true })); });
+      calcule();
+    });
+  }
+  $("arreter").addEventListener("click", function () {
+    if (!lecture) return;
+    lecture.arreter();
+    $("arreter").disabled = true;
+    $("etatLecture").textContent = "Arrêt de la lecture…";
+  });
+  $("fichier").addEventListener("change", function () { traite($("fichier").files); });
+  ["dragenter", "dragover"].forEach(function (t) { $("depot").addEventListener(t, function (e) { e.preventDefault(); $("depot").classList.add("survol"); }); });
+  ["dragleave", "drop"].forEach(function (t) { $("depot").addEventListener(t, function () { $("depot").classList.remove("survol"); }); });
+  $("depot").addEventListener("drop", function (e) { e.preventDefault(); traite(e.dataTransfer.files); });
+  window.addEventListener("dragover", function (e) { e.preventDefault(); });
+  window.addEventListener("drop", function (e) { if (!$("depot").contains(e.target)) e.preventDefault(); });
+  window.deposeAvis = traite;   // pour les contrôles
+
+  M.brancher(ids, calcule);
+})();
+</script>
+</body>
+</html>

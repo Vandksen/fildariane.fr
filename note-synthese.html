@@ -1,0 +1,1015 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Note de synthèse d'un dossier de bilan : points saillants rangés par catégorie, ajoutés depuis une bibliothèque de sujets avec recherche, variations calculées, contrôles de cohérence, points à voir en synthèse et informations à l'associé. Gratuit, sans envoi de vos saisies.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Note de synthèse — Le Fil d’Ariane</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Le Fil d’Ariane">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Note de synthèse — Le Fil d’Ariane">
+<meta property="og:description" content="Note de synthèse d'un dossier de bilan : points saillants par catégorie, bibliothèque de sujets avec recherche, variations calculées et contrôles de cohérence.">
+<meta property="og:url" content="https://fildariane.fr/note-synthese.html">
+<link rel="canonical" href="https://fildariane.fr/note-synthese.html">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="commun.css">
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+main section.panel + section.panel { margin-top: 32px; }
+
+/* ---------- 01 — Dossier : circuit de visa ---------- */
+.visas { display: grid; gap: 6px; margin: 8px 0 4px; }
+.visa { display: grid; grid-template-columns: 70px 90px 130px auto; gap: 8px; align-items: center; }
+.visa .role { font-family: var(--mono); font-weight: 700; font-size: 13px; }
+.visa label { display: flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
+.visa input[type="text"] { height: 34px; padding: 0 10px; font-family: var(--mono); font-size: 13px; color: var(--ink); background: var(--fond-champ);
+  border: 1px solid var(--trait-champ); border-radius: 8px; min-width: 0; }
+.visa input[type="checkbox"], .ns-item input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--blue); margin: 0; }
+
+/* ---------- 02 — Points de la note : sujets à cocher à gauche, note à droite ---------- */
+.biblio-recherche { display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 8px; margin-bottom: 6px; }
+.biblio-recherche :is(input, select) { height: 38px; padding: 0 10px; font-family: var(--mono); font-size: 13px; color: var(--ink);
+  background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: 8px; min-width: 0; }
+.biblio-recherche input:focus { outline: 2px solid var(--blue-texte); outline-offset: 1px; border-color: var(--blue-texte); }
+.ns-grille { display: grid; grid-template-columns: minmax(0, 42fr) minmax(0, 58fr); gap: 24px; align-items: start; }
+@media (max-width: 980px) { .ns-grille { grid-template-columns: minmax(0, 1fr); } }
+
+.ns-cycle { border-bottom: 1px solid var(--line); }
+.ns-cycle:last-child { border-bottom: 0; }
+.ns-cycle-titre { display: flex; align-items: center; gap: 10px; margin: 0; padding: 14px 4px 6px; font: 600 15px/1.3 var(--sans); color: var(--ink); }
+.ns-cycle-titre .ns-nb { margin-left: auto; font: 12px var(--mono); color: var(--muted); }
+.ns-cycle-titre .ns-nb.actif { color: var(--blue-texte); font-weight: 700; }
+.ns-points { list-style: none; margin: 0 0 8px; padding: 0; }
+.ns-ligne { display: flex; align-items: flex-start; gap: 10px; width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid transparent;
+  border-radius: var(--rayon-m); background: none; font: 14px/1.45 var(--sans); color: var(--ink); text-align: left; cursor: pointer; }
+.ns-ligne:hover, .ns-ligne.premier { background: var(--voile-bleu); }
+.ns-ligne[aria-pressed="true"] { background: var(--voile-bleu); border-color: var(--trait-bleu); }
+.ns-coche { flex: none; width: 18px; height: 18px; margin-top: 1px; border: 1.5px solid var(--trait-champ); border-radius: 4px;
+  display: grid; place-items: center; background: var(--fond-champ); color: var(--on-blue); }
+.ns-ligne[aria-pressed="true"] .ns-coche { background: var(--blue); border-color: var(--blue); }
+.ns-ligne[aria-pressed="true"] .ns-coche::after { content: ""; width: 5px; height: 10px; margin-top: -2px; border: solid var(--on-blue);
+  border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.ns-profil { display: inline-block; margin-left: 6px; padding: 0 6px; border-radius: var(--rayon-pilule); background: var(--chip);
+  font: 600 11px/18px var(--mono); color: var(--muted); vertical-align: 1px; }
+.ns-ajout-libre { margin: 2px 0 10px 10px; padding: 6px 8px; border: 0; background: none; font: 600 13px var(--sans); color: var(--blue-texte); cursor: pointer; }
+.ns-ajout-libre:hover { text-decoration: underline; }
+.ns-aucun { padding: 14px 4px; color: var(--muted); font-size: 14px; }
+@media (max-width: 820px) { .ns-ligne { min-height: 52px; } }
+
+/* La note, lue comme le document final ; chaque point se complète sur place. Elle reste en vue au défilement. */
+.ns-doc { position: sticky; top: calc(var(--barre-page, 0px) + 12px);
+  max-height: calc(100vh / var(--zoom) - var(--barre-page, 0px) - 28px); overflow: auto; overscroll-behavior: contain;
+  padding: 22px 24px; border: 1px solid var(--line); border-radius: var(--rayon-l); background: var(--surface-elevee);
+  font: 14px/1.55 var(--sans); color: var(--ink); }
+@media (max-width: 980px) { .ns-doc { position: static; max-height: none; } }
+.ns-doc-tete { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap;
+  padding-bottom: 10px; margin-bottom: 12px; border-bottom: 1px solid var(--line); }
+.ns-doc-tete strong { font-size: 16px; }
+.ns-doc-tete span { font: 12px var(--mono); color: var(--muted); }
+.ns-doc-tete span.attention { color: var(--attention-texte); font-weight: 700; }
+.ns-doc h3 { margin: 18px 0 6px; font: 700 12px var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--blue-texte); }
+.ns-doc ol { list-style: none; margin: 0; padding: 0; }
+.ns-doc ol + h3 { margin-top: 14px; padding-top: 16px; border-top: 1px solid var(--line); }
+.ns-item { display: grid; grid-template-columns: 26px minmax(0, 1fr) 32px; gap: 4px; padding: 8px 0; border-radius: var(--rayon-s); }
+.ns-item.vient { animation: ns-eclaire 0.6s ease-out; }
+@keyframes ns-eclaire { from { background: var(--voile-bleu); } to { background: transparent; } }
+.ns-num { font: 700 13px/1.55 var(--mono); color: var(--blue-texte); padding-top: 6px; }
+.ns-corps { display: grid; gap: 6px; min-width: 0; }
+.ns-tete-point { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.ns-titre { flex: 1 1 220px; min-width: 0; font: 600 14px var(--sans); color: var(--ink); padding: 4px 0; }
+.ns-statut { height: 30px; padding: 0 8px; font: 12px var(--mono); color: var(--ink); background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: 6px; }
+.ns-statut.surveiller { border-color: var(--attention); color: var(--attention-texte); }
+.ns-statut.bloquant { border-color: var(--rouge); color: var(--rouge); font-weight: 700; }
+.ns-associe { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+.ns-libelle { font: 12px var(--mono); color: var(--muted); }
+.ns-texte { display: block; width: 100%; padding: 6px 10px; font: 13.5px/1.5 var(--sans); color: var(--ink);
+  background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: 6px; resize: vertical; min-height: 44px; }
+.ns-texte.vide-a-remplir { border-style: dashed; border-color: var(--attention); background: var(--voile-attention); }
+.ns-texte:focus { outline: 2px solid var(--blue-texte); outline-offset: 1px; }
+.ns-montants { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
+.ns-montant { display: grid; gap: 2px; font: 11.5px var(--sans); color: var(--muted); }
+.ns-montant input { width: 120px; height: 32px; padding: 0 8px; text-align: right; font: 13px var(--mono); color: var(--ink); background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: 6px; }
+.ns-montant input.erreur { border-color: var(--rouge); background: var(--voile-rouge); }
+/* Variation en couleur neutre : une hausse ou une baisse n'est ni bonne ni mauvaise en soi ; le rouge et l'orange restent au statut et aux incohérences. */
+.ns-variation { font: 12.5px var(--mono); color: var(--muted); padding: 0 0 8px 4px; }
+.ns-lien { justify-self: start; padding: 0; border: 0; background: none; font: 600 12.5px var(--sans); color: var(--blue-texte); cursor: pointer; }
+.ns-lien:hover { text-decoration: underline; }
+.ns-controles { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.ns-controles li { font-size: 12.5px; padding: 4px 8px; border-radius: 6px; background: var(--voile-attention); color: var(--attention-texte); }
+.ns-controles li.info { background: var(--voile-bleu); color: var(--blue-texte); }
+.ns-retirer { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: var(--rayon-s); background: none; color: var(--muted); cursor: pointer; font-size: 18px; }
+.ns-retirer:hover, .ns-retirer:focus-visible { background: var(--voile-rouge); color: var(--rouge); }
+.ns-recap li { padding: 3px 0; }
+.ns-recap-aide { margin: -4px 0 6px; font-size: 12.5px; color: var(--muted); }
+.ns-renvoi { display: block; width: 100%; padding: 2px 4px; margin: 0 -4px; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-radius: 6px; cursor: pointer; }
+.ns-renvoi:hover { background: color-mix(in srgb, var(--blue) 7%, transparent); }
+.ns-renvoi:hover::after { content: "  ✎ modifier dans le point"; font-size: 12px; color: var(--blue-texte); }
+.ns-renvoi:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 1px; }
+.ns-vide { padding: 22px 6px; color: var(--muted); text-align: center; }
+.ns-ma-biblio { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 8px; }
+.ns-ma-biblio summary { cursor: pointer; font-size: 14px; font-weight: 600; color: var(--blue-texte); padding: 6px 0; }
+.ns-ma-biblio ul { list-style: none; margin: 8px 0; padding: 0; display: grid; gap: 4px; }
+.ns-ma-biblio li { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.ns-ma-biblio li span { flex: 1; }
+.ns-ma-biblio .btn-retirer { width: 28px; height: 28px; border: 0; background: none; color: var(--muted); cursor: pointer; font-size: 16px; border-radius: 6px; }
+
+/* ---------- 03 — Note rédigée ---------- */
+.apercu { white-space: pre-wrap; font-family: var(--mono); font-size: 13px; line-height: 1.55; background: var(--surface-elevee);
+  border: 1px solid var(--line); border-radius: var(--rayon-m); padding: 16px 18px; max-height: 520px; overflow: auto; }
+#etat:empty { display: none; }
+.bilan-controles { margin: 0 0 10px; font-size: 14px; }
+
+/* Pas d'exemple automatique : la note commence vide. « Remettre l'exemple » devient « Nouvelle note ». */
+#contenu .pastille-exemple, #contenu .premiers-pas, #vider { display: none; }
+@media (max-width: 820px) {
+    .visa { grid-template-columns: 50px 1fr 1fr; }
+  .visa label { grid-column: 1 / -1; }
+}
+/* Raccourcis flottants en bas à droite, comme la Revue des tiers : Ouvrir, Télécharger le PDF, Sauvegarder. */
+.raccourcis { position: fixed; right: 28px; bottom: 28px; z-index: 45; display: flex; align-items: center; gap: 10px; }
+.raccourcis .non-sauve { font-family: var(--mono); font-size: 12px; color: var(--attention-texte); background: var(--paper); border: 1px solid var(--line); padding: 6px 10px; border-radius: var(--rayon-pilule); }
+.raccourcis .non-sauve[hidden] { display: none; }
+.raccourcis .non-sauve.fait { color: var(--succes); max-width: min(520px, 50vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.raccourcis .bulle-sauvegarde { position: absolute; right: 0; bottom: calc(100% + 10px); width: min(360px, calc(100vw - 56px)); padding: 12px 34px 12px 14px;
+  font-size: 13px; line-height: 1.45; color: var(--ink); background: var(--paper); border: 1px solid color-mix(in srgb, var(--trait-champ) 65%, var(--paper)); border-radius: var(--rayon-l); box-shadow: var(--ombre-bulle); }
+.raccourcis .bulle-sauvegarde[hidden] { display: none; }
+.raccourcis .bulle-sauvegarde a { color: var(--blue-texte); font-weight: 700; }
+.raccourcis .fermer-bulle { position: absolute; top: 6px; right: 6px; display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--rayon-bouton); background: none; color: var(--muted); cursor: pointer; }
+.raccourcis .fermer-bulle:hover { color: var(--ink); }
+.raccourcis .bouton-flottant { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; padding: 0; background: var(--blue); color: var(--on-blue);
+  border: 0; border-radius: var(--rayon-l); box-shadow: var(--ombre-flottant); cursor: pointer; }
+.raccourcis .bouton-flottant:hover { filter: brightness(1.08); }
+.raccourcis .bouton-flottant.secondaire { background: var(--paper); color: var(--blue-texte); box-shadow: 0 0 0 1.5px var(--blue), var(--ombre-flottant); }
+.raccourcis .bouton-flottant.secondaire:hover { filter: none; background: color-mix(in srgb, var(--blue) 7%, var(--surface-elevee)); }
+.raccourcis .bouton-flottant:disabled { opacity: .5; cursor: default; filter: none; }
+.raccourcis .bouton-flottant:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+main { padding-bottom: 110px; }
+@media print { .raccourcis { display: none; } }
+@media print {
+  body * { visibility: hidden; }
+  #cadreNote, #cadreNote * { visibility: visible; }
+  #cadreNote { position: absolute; left: 0; top: 0; width: 100%; }
+  #cadreNote .actions, #cadreNote .bilan-controles { display: none !important; }
+  .apercu { max-height: none; overflow: visible; background: none; border: 0; font-size: 11px; }
+}
+</style>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur">
+    <p class="eyebrow">Revue de dossier — note de synthèse</p>
+    <h1>Note <em>de synthèse.</em></h1>
+    <p class="lead">Cet outil sert à rédiger la note de synthèse d'un dossier de bilan. Elle ne répète pas les comptes annuels : elle retient les sujets importants, ceux qui se lisent mal dans les comptes (jugements, estimations, risques, engagements hors bilan) et ceux qui décident de la suite du dossier. La bibliothèque propose ces sujets avec la suite à donner ; un point sans constat est signalé. La note sort ensuite numérotée, avec les points à voir en synthèse et les informations à destination de l'associé.</p>
+    <p class="note-regles">Enregistrez la note dans « Mes dossiers » pour la reprendre. Les sujets que vous créez sont gardés sur ce poste, dans « Ma bibliothèque ». Rien n'est envoyé.</p>
+
+    <section class="panel" id="cadreDossier">
+        <p class="eyebrow">01 — Dossier</p>
+        <div class="champ">
+          <label for="dossier">Nom du client</label>
+          <input id="dossier" type="text" placeholder="MARTIN SARL" autocomplete="off">
+        </div>
+        <div class="champ">
+          <label for="cloture">Date de clôture</label>
+          <input id="cloture" type="text" inputmode="numeric" maxlength="10" placeholder="jj/mm/aaaa" autocomplete="off">
+        </div>
+        <div class="champ">
+          <label for="unite">Montants dans la note</label>
+          <select id="unite">
+            <option value="k">En milliers d'euros (k€)</option>
+            <option value="e">En euros</option>
+          </select>
+        </div>
+        <div class="champ pleine">
+          <span class="etiquette">Circuit de visa<span class="aide">Initiales, date et visa de chaque niveau ; la note est signalée « non visée » tant qu'un visa manque</span></span>
+        </div>
+        <div class="visas" id="visas">
+          <div class="visa"><span class="role">COLL</span><input id="visaCollIni" type="text" maxlength="4" placeholder="Initiales" aria-label="Initiales du collaborateur"><input id="visaCollDate" type="text" inputmode="numeric" maxlength="10" placeholder="jj/mm/aaaa" aria-label="Date du collaborateur"><label><input id="visaColl" type="checkbox"> Visé</label></div>
+          <div class="visa"><span class="role">CM</span><input id="visaCmIni" type="text" maxlength="4" placeholder="Initiales" aria-label="Initiales du chef de mission"><input id="visaCmDate" type="text" inputmode="numeric" maxlength="10" placeholder="jj/mm/aaaa" aria-label="Date du chef de mission"><label><input id="visaCm" type="checkbox"> Visé</label></div>
+          <div class="visa"><span class="role">RT</span><input id="visaRtIni" type="text" maxlength="4" placeholder="Initiales" aria-label="Initiales du responsable technique"><input id="visaRtDate" type="text" inputmode="numeric" maxlength="10" placeholder="jj/mm/aaaa" aria-label="Date du responsable technique"><label><input id="visaRt" type="checkbox"> Visé</label></div>
+        </div>
+      </section>
+
+    <section class="panel" id="cadrePoints">
+      <div class="barre">
+        <p class="eyebrow">02 — Points de la note</p>
+        <div class="actions"><button class="btn ghost" id="exemple" type="button">Charger un exemple</button></div>
+      </div>
+      <p class="aide-bloc">Cochez à gauche les sujets qui comptent dans ce dossier : la note s'écrit à droite, où chaque point se complète (constat, montants s'ils l'appuient, suite à donner). La recherche filtre la liste ; Entrée ajoute le premier sujet trouvé. Un sujet absent s'ajoute avec « + Point libre ».</p>
+      <div class="ns-grille">
+        <div>
+          <div class="biblio-recherche">
+            <input id="recherche" type="search" placeholder="Rechercher un sujet…" autocomplete="off" aria-label="Rechercher un sujet">
+            <select id="secteur" aria-label="Secteur"></select>
+          </div>
+          <div class="ns-biblio" id="biblio" aria-label="Bibliothèque des sujets"></div>
+          <details class="ns-ma-biblio" id="maBiblio">
+            <summary>Ma bibliothèque</summary>
+            <ul id="listePerso"></ul>
+            <div class="actions">
+              <button class="btn ghost" id="exporterBiblio" type="button">Exporter</button>
+              <button class="btn ghost" id="importerBiblio" type="button">Importer</button>
+              <input id="fichierBiblio" type="file" accept=".json,application/json" hidden>
+            </div>
+            <p class="aide-bloc" id="etatBiblio" role="status"></p>
+          </details>
+        </div>
+        <div class="ns-doc" id="doc" aria-label="La note de synthèse"></div>
+      </div>
+    </section>
+
+    <section class="panel" id="cadreNote">
+      <div class="barre">
+        <p class="eyebrow">03 — Note rédigée</p>
+        <div class="actions">
+          <span class="etat" id="etat" role="status"></span>
+          <button class="btn ghost" id="imprimer" type="button">Imprimer</button>
+          <button class="btn ghost" id="pdf" type="button">Télécharger le PDF</button>
+          <button class="btn ghost" id="word" type="button">Télécharger en Word</button>
+          <button class="btn" id="copier" type="button">Copier la note</button>
+        </div>
+      </div>
+      <p class="bilan-controles" id="bilanControles"></p>
+      <div class="apercu" id="apercu"></div>
+    </section>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Note gardée dans « Mes dossiers » ; sujets créés gardés sur ce poste.</span>
+    <span>Calcul effectué dans votre navigateur : vos saisies ne sont jamais envoyées.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script src="pdf.js"></script>
+<script src="docx.js"></script>
+<script src="note-synthese-donnees.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, $ = M.$;
+  var CATS = window.NOTE_CATEGORIES;
+  var CLE_PERSO = "mini-outils-note-synthese-sujets";
+  var STATUTS = [["valide", "Validé"], ["surveiller", "À surveiller"], ["bloquant", "Bloquant"]];
+
+  // ---------- Petits outils ----------
+  function el(balise, classe, texte) { var e = document.createElement(balise); if (classe) e.className = classe; if (texte != null) e.textContent = texte; return e; }
+  function option(s, v, t) { var o = document.createElement("option"); o.value = v; o.textContent = t; s.appendChild(o); }
+  function sansAccent(t) { return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+  function nomCat(cle) { for (var i = 0; i < CATS.length; i++) if (CATS[i][0] === cle) return CATS[i][1]; return cle; }
+  function rangCat(cle) { for (var i = 0; i < CATS.length; i++) if (CATS[i][0] === cle) return i; return CATS.length; }
+  var compteur = 0;
+  function nouvelId() { compteur += 1; return "p" + Date.now().toString(36) + compteur; }
+  // Montant saisi -> centimes (null si vide, NaN si illisible).
+  // Nombre saisi (virgule ou point, espaces, signe moins typographique admis) ; null si vide.
+  function nb(t) {
+    t = String(t == null ? "" : t).replace(/[\s\u00a0\u202f€]/g, "").replace(/\u2212/g, "-").replace(",", ".");
+    if (!t) return null;
+    return /^-?\d*\.?\d*$/.test(t) && t !== "." && t !== "-" ? parseFloat(t) : NaN;
+  }
+  function lit(t) { var x = nb(t); return x == null || isNaN(x) ? x : Math.round(x * 100); }
+  // Montant d'un point, en centimes d'euro : il se saisit dans l'unité de la note (k€ ou €).
+  function enK() { return $("unite").value === "k"; }
+  function val(t) { var x = nb(t); return x == null || isNaN(x) ? x : Math.round(x * (enK() ? 1000 : 1) * 100); }
+  function uniteSaisie() { return enK() ? " (k€)" : " (€)"; }
+  function nombre(c, dec) {
+    var v = (c / 100).toFixed(dec).split(".");
+    var e = v[0].replace("-", "").replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+    return (c < 0 ? "−" : "") + e + (v[1] && +v[1] ? "," + v[1].replace(/0+$/, "") : "");
+  }
+  // Montant affiché dans la note, selon l'unité choisie.
+  // Nombre réécrit dans un champ : espaces des milliers, virgule, jusqu'à 3 décimales.
+  function ecrit(x) {
+    var v = (Math.round(x * 1000) / 1000).toString().split(".");
+    return (x < 0 ? "-" : "") + v[0].replace("-", "").replace(/\B(?=(\d{3})+(?!\d))/g, " ") + (v[1] ? "," + v[1] : "");
+  }
+  function montant(c) {
+    if ($("unite").value === "e") return nombre(c, 0) + " €";
+    return kilo(c);
+  }
+  function kilo(c) {
+    var k = Math.round(c / 10000) / 10;
+    // Écart trop petit pour le k€ (moins de 50 €) : affiché en euros plutôt qu'en « 0 k€ ».
+    if (k === 0 && c !== 0) return nombre(c, 2).replace(/,00$/, "") + " €";
+    var s = Math.abs(k).toFixed(1).replace(/\.0$/, "").replace(".", ",");
+    s = s.replace(/^(\d+)/, function (m) { return m.replace(/\B(?=(\d{3})+(?!\d))/g, " "); });
+    return (k < 0 ? "−" : "") + s + " k€";
+  }
+  function signe(c) { return c > 0 ? "+" + montant(c) : montant(c); }
+  function pct(a, b) { return b ? Math.round((a / Math.abs(b)) * 1000) / 10 : null; }
+  function pctTexte(p) { return (p > 0 ? "+" : p < 0 ? "−" : "") + Math.abs(p).toFixed(1).replace(".", ",") + " %"; }
+  function dateLue(t) { var d = t ? M.lireDate(t) : null; return d; }
+  function dateTexte(t) { var d = dateLue(t); return d ? M.dateFr(d) : ""; }
+
+  // ---------- Bibliothèque (commune + personnelle) ----------
+  function perso() { try { var l = JSON.parse(localStorage.getItem(CLE_PERSO)); return Array.isArray(l) ? l : []; } catch (e) { return []; } }
+  function gardePerso(l) { try { localStorage.setItem(CLE_PERSO, JSON.stringify(l)); } catch (e) { /* stockage refusé */ } }
+  function sujets() { return window.NOTE_SUJETS.concat(perso()); }
+  function sujetDe(cle) { var l = sujets(); for (var i = 0; i < l.length; i++) if (l[i].cle === cle) return l[i]; return null; }
+
+
+  // ---------- État ----------
+  var etat = { points: [] };
+  var dernierAjout = null;
+
+  function nouveauPoint(s) {
+    return { id: nouvelId(), cle: s.cle || "", cat: s.cat, titre: s.titre, n: "", n1: "", details: {}, commentaire: s.modele || "",
+             suite: s.suite || "", statut: s.statut || "valide", associe: !!s.associe, libre: !!s.libre, voirMontants: !!s.montants };
+  }
+  function pointDe(cle) { return cle ? etat.points.filter(function (p) { return p.cle === cle; })[0] : null; }
+  function aDuContenu(p) {
+    var s = sujetDe(p.cle) || {};
+    return !!(p.n || p.n1 || (p.commentaire && p.commentaire !== (s.modele || "")) || (p.suite && p.suite !== (s.suite || "")));
+  }
+  function ajoute(s) {
+    var p = nouveauPoint(s);
+    etat.points.push(p);
+    dernierAjout = p.id;
+    rendTout();
+    return p;
+  }
+  function retire(p) {
+    if (aDuContenu(p) && !window.confirm("Retirer « " + p.titre + " » de la note ? Le constat et les montants saisis seront perdus.")) return false;
+    etat.points.splice(etat.points.indexOf(p), 1);
+    rendTout();
+    return true;
+  }
+  function bascule(s) {
+    var p = pointDe(s.cle);
+    if (p) retire(p); else ajoute(s);
+  }
+
+  // ---------- Bibliothèque : liste à cocher, par catégorie ----------
+  function correspond(s, mots) {
+    var h = sansAccent(s.titre + " " + (s.mots || "") + " " + nomCat(s.cat));
+    return mots.every(function (m) { return h.indexOf(m) !== -1; });
+  }
+  function visibles() {
+    var q = sansAccent($("recherche").value).trim(), mots = q ? q.split(/\s+/) : [], sect = $("secteur").value;
+    return sujets().filter(function (s) {
+      if (sect === "commun" && s.secteur) return false;
+      if (sect && sect !== "commun" && s.secteur && s.secteur !== sect) return false;
+      return correspond(s, mots);
+    });
+  }
+  function rendBiblio() {
+    var zone = $("biblio"), l = visibles(), recherche = $("recherche").value.trim();
+    zone.textContent = "";
+    var premier = true;
+    CATS.forEach(function (c) {
+      var dans = l.filter(function (s) { return s.cat === c[0]; });
+      if (!dans.length && recherche) return;
+      var total = sujets().filter(function (s) { return s.cat === c[0]; }).length;
+      var pris = etat.points.filter(function (p) { return p.cat === c[0]; }).length;
+      var bloc = el("div", "ns-cycle");
+      var h = el("h3", "ns-cycle-titre"); h.appendChild(el("span", "", c[1]));
+      h.appendChild(el("span", "ns-nb" + (pris ? " actif" : ""), pris + " / " + total));
+      bloc.appendChild(h);
+      var ul = el("ul", "ns-points");
+      dans.forEach(function (s) {
+        var li = el("li"), b = el("button", "ns-ligne" + (recherche && premier ? " premier" : ""));
+        premier = false;
+        b.type = "button"; b.setAttribute("aria-pressed", String(!!pointDe(s.cle)));
+        b.appendChild(el("span", "ns-coche"));
+        var t = el("span"); t.appendChild(document.createTextNode(s.titre));
+        var marque = s.perso ? "ma bibliothèque" : s.secteur === "sante" ? "santé" : s.secteur === "reseau" ? "réseau" : "";
+        if (marque) t.appendChild(el("span", "ns-profil", marque));
+        b.appendChild(t);
+        b.addEventListener("click", function () { bascule(s); });
+        li.appendChild(b); ul.appendChild(li);
+      });
+      bloc.appendChild(ul);
+      var libre = el("button", "ns-ajout-libre", "+ Point libre dans « " + c[1] + " »"); libre.type = "button";
+      libre.addEventListener("click", function () {
+        var p = ajoute({ cle: "", cat: c[0], titre: "", modele: recherche ? recherche.charAt(0).toUpperCase() + recherche.slice(1) : "", statut: "valide", libre: true, montants: false });
+        var champ = document.querySelector('[data-point="' + p.id + '"] .ns-texte'); if (champ) { champ.focus(); champ.setSelectionRange(champ.value.length, champ.value.length); }
+      });
+      bloc.appendChild(libre);
+      zone.appendChild(bloc);
+    });
+    if (!zone.firstChild) zone.appendChild(el("p", "ns-aucun", "Aucun sujet ne correspond. Ajoutez un point libre dans la catégorie voulue : effacez la recherche pour voir toutes les catégories."));
+  }
+
+
+  // ---------- Contrôles de cohérence ----------
+  function pointCle(cle) { return etat.points.filter(function (p) { return p.cle === cle; })[0]; }
+  function variationDe(p) {
+    var n = val(p.n), n1 = val(p.n1);
+    if (n == null || n1 == null || isNaN(n) || isNaN(n1)) return null;
+    return { n: n, n1: n1, v: n - n1, p: pct(n - n1, n1) };
+  }
+  var MOIS = ["janvier", "fevrier", "mars", "avril", "mai", "juin", "juillet", "aout", "septembre", "octobre", "novembre", "decembre"];
+  function controles(p) {
+    var a = [], s = sujetDe(p.cle) || {}, v = variationDe(p), txt = sansAccent(p.commentaire);
+    // Pertinence : un point sans constat ne fait que répéter les comptes annuels.
+    if (!p.commentaire.trim()) a.push(["alerte", "Sans constat, ce point se lit déjà dans les comptes annuels. Dites ce qui doit retenir l'attention (cause, risque, jugement), ou retirez-le."]);
+    // Sens écrit dans le commentaire contre sens du montant.
+    if (v && v.v > 0 && /\b(baisse|diminu|recul|en moins)/.test(txt)) a.push(["alerte", "Le commentaire parle de baisse alors que le montant augmente (" + signe(v.v) + ")."]);
+    if (v && v.v < 0 && /\b(hausse|augment|progress|en plus)/.test(txt)) a.push(["alerte", "Le commentaire parle de hausse alors que le montant baisse (" + signe(v.v) + ")."]);
+    // Variation écrite à la main dans le commentaire (« soit -10 k€ ») différente de la variation calculée.
+    var ecrite = /soit\s*([+\-−–])\s*(\d+(?:[.,]\d+)?)\s*k/.exec(String(p.commentaire).replace(/\u00a0/g, " "));
+    if (v && ecrite) {
+      var k = parseFloat(ecrite[2].replace(",", ".")) * (/[\-−–]/.test(ecrite[1]) ? -1 : 1), calc = Math.round(v.v / 100000 * 10) / 10 * 1;
+      if (Math.abs(k - v.v / 100000) >= 0.5) a.push(["alerte", "Le commentaire indique " + ecrite[1] + ecrite[2] + " k€ ; la variation calculée est de " + kilo(v.v) + "."]);
+    }
+    // Échéancier d'un emprunt : la somme des tranches doit égaler le capital restant dû.
+    if (s.controle === "echeancier") {
+      var n = val(p.n), t = ["moins1", "de1a5", "plus5"].map(function (c) { return val(p.details[c]); });
+      if (n != null && t.some(function (x) { return x != null; })) {
+        var somme = t.reduce(function (x, y) { return x + (y || 0); }, 0);
+        if (Math.abs(somme - n) > 100) a.push(["alerte", "Échéancier : " + montant(somme) + " au total pour un capital restant dû de " + montant(n) + " (écart " + signe(somme - n) + ")."]);
+      }
+    }
+    // IS : dû − acomptes − crédits = solde comptabilisé.
+    if (s.controle === "is") {
+      var du = val(p.n), ac = val(p.details.acomptes), cr = val(p.details.credits), so = val(p.details.solde);
+      if (du != null && (ac != null || cr != null)) {
+        var att = du - (ac || 0) - (cr || 0);
+        a.push(["info", "Solde attendu : " + (att >= 0 ? montant(att) + " à payer" : montant(-att) + " à recevoir") + " (IS dû − acomptes − crédits)."]);
+        if (so != null && Math.abs(so - att) > 100) a.push(["alerte", "Le solde comptabilisé (" + signe(so) + ") ne correspond pas au solde attendu (" + signe(att) + ")."]);
+      }
+    }
+    // TVA à régulariser = déductible − collectée − intracommunautaire.
+    if (s.controle === "tva") {
+      var tn = val(p.n), de = val(p.details.deductible), co = val(p.details.collectee), ic = val(p.details.intracom);
+      if (tn != null && (de != null || co != null || ic != null)) {
+        var tv = (de || 0) - (co || 0) - (ic || 0);
+        if (Math.abs(Math.abs(tv) - Math.abs(tn)) > 100) a.push(["alerte", "Détail de la TVA : " + signe(tv) + " pour un montant à régulariser de " + montant(tn) + "."]);
+      }
+    }
+    // Affectation du résultat : dividendes + réserves + report à nouveau = résultat.
+    if (s.controle === "affectation") {
+      var re = val(p.n), di = val(p.details.dividendes), rs = val(p.details.reserves), rn = val(p.details.ran);
+      if (re != null && (di != null || rs != null || rn != null)) {
+        var af = (di || 0) + (rs || 0) + (rn || 0);
+        if (Math.abs(af - re) > 100) a.push(["alerte", "Affectation : " + montant(af) + " affectés pour un résultat de " + montant(re) + " (reste " + signe(re - af) + ")."]);
+      }
+    }
+    // Poste qui monte alors que le chiffre d'affaires baisse (masse salariale, achats).
+    if (s.controle === "suitCA" && v) {
+      var ca = pointCle("ca"), vca = ca ? variationDe(ca) : null;
+      if (vca && vca.v < 0 && v.v > 0) a.push(["alerte", "Hausse de " + pctTexte(v.p) + " alors que le chiffre d'affaires baisse de " + pctTexte(vca.p) + "."]);
+      else if (vca && v.p != null && vca.p != null && Math.abs(v.p - vca.p) > 10) a.push(["info", "Variation de " + pctTexte(v.p) + " contre " + pctTexte(vca.p) + " pour le chiffre d'affaires : écart à expliquer."]);
+    }
+    // Part du chiffre d'affaires.
+    if (s.controle === "partCA") {
+      var ca2 = pointCle("ca"), cn = ca2 ? val(ca2.n) : null, pn = val(p.n);
+      if (cn && pn != null) a.push(["info", "Soit " + (Math.round(pn / cn * 1000) / 10).toFixed(1).replace(".", ",") + " % du chiffre d'affaires."]);
+    }
+    // Date postérieure à la clôture citée dans le commentaire.
+    var cl = dateLue($("cloture").value);
+    if (cl && p.commentaire) {
+      var clN = cl.a * 100 + cl.m, vu = false;
+      var re1 = /\b(\d{1,2})\/(\d{1,2})\/(\d{2,4})\b/g, m1;
+      while ((m1 = re1.exec(p.commentaire))) { var an = +m1[3] < 100 ? 2000 + +m1[3] : +m1[3]; if (an * 100 + +m1[2] > clN) vu = true; }
+      var re2 = new RegExp("\\b(" + MOIS.join("|") + "|janv|fevr?|sept|oct|nov|dec)\\.?\\s*-?\\s*(\\d{2,4})\\b", "g"), m2;
+      var abr = { janv: 1, fev: 2, fevr: 2, sept: 9, oct: 10, nov: 11, dec: 12 };
+      while ((m2 = re2.exec(txt))) {
+        var mo = MOIS.indexOf(m2[1]) + 1 || abr[m2[1]], an2 = +m2[2] < 100 ? 2000 + +m2[2] : +m2[2];
+        if (mo && an2 * 100 + mo > clN) vu = true;
+      }
+      if (vu) a.push(["info", "Date postérieure à la clôture du " + M.dateFr(cl) + " : vérifier qu'il ne s'agit pas d'une erreur d'année, sinon c'est un événement postérieur."]);
+    }
+    return a;
+  }
+
+
+  // ---------- La note, à droite : chaque point se complète sur place ----------
+  function champMontant(libelle, valeur, quand) {
+    var b = el("label", "ns-montant"); b.appendChild(document.createTextNode(libelle));
+    var i = el("input"); i.type = "text"; i.inputMode = "decimal"; i.value = valeur || "";
+    i.addEventListener("input", function () { i.classList.toggle("erreur", isNaN(lit(i.value))); quand(i.value); });
+    i.addEventListener("change", function () { var x = nb(i.value); if (x != null && !isNaN(x)) i.value = ecrit(x); quand(i.value); });
+    b.appendChild(i);
+    return b;
+  }
+  // Nom court d'un point dans les récapitulatifs : son intitulé, ou le début de son constat.
+  function resume(t, max) { t = String(t || "").trim().replace(/\s+/g, " "); return t.length > max ? t.slice(0, max - 1).replace(/\s+\S*$/, "") + "…" : t; }
+  function intitule(p) { return p.titre.trim() || resume(p.commentaire, 80) || "(point sans constat)"; }
+  function zoneTexte(p, cle, libelle, invite) {
+    var w = el("div");
+    w.appendChild(el("span", "ns-libelle", libelle));
+    var t = el("textarea", "ns-texte"); t.rows = 2; t.value = p[cle] || ""; t.placeholder = invite; t.dataset.cle = cle; t.setAttribute("aria-label", libelle + " — " + (p.titre || "point"));
+    var marque = function () { t.classList.toggle("vide-a-remplir", cle === "commentaire" && !t.value.trim()); };
+    t.addEventListener("input", function () { p[cle] = t.value; marque(); majTout(); });
+    marque();
+    w.appendChild(t);
+    return w;
+  }
+  function rendDoc() {
+    var zone = $("doc"); zone.textContent = "";
+    var tete = el("div", "ns-doc-tete");
+    var nom = $("dossier").value.trim().toUpperCase();
+    tete.appendChild(el("strong", "", "Note de synthèse" + (nom ? " — " + nom : "")));
+    var manque = visas().filter(function (v) { return !v.vise; }).length;
+    tete.appendChild(el("span", manque ? "attention" : "", manque ? "Non visée" : "Visée"));
+    zone.appendChild(tete);
+    if (!etat.points.length) { zone.appendChild(el("p", "ns-vide", "Cochez un sujet à gauche. La note s'écrit ici, point par point.")); return; }
+    var n = 0;
+    CATS.forEach(function (c) {
+      var l = etat.points.filter(function (p) { return p.cat === c[0]; });
+      if (!l.length) return;
+      n += 10;
+      zone.appendChild(el("h3", "", n + ". " + c[1]));
+      var ol = el("ol");
+      l.forEach(function (p, k) { ol.appendChild(itemPoint(p, n + k + 1)); });
+      zone.appendChild(ol);
+    });
+    var recap = el("div"); recap.id = "recapNote"; recap.dataset.n = n; zone.appendChild(recap);
+    rendRecap();
+    if (dernierAjout) {
+      var v = zone.querySelector('[data-point="' + dernierAjout + '"]');
+      if (v) { v.classList.add("vient"); v.scrollIntoView({ block: "nearest" }); }
+      dernierAjout = null;
+    }
+  }
+  // Les deux récapitulatifs de fin, refaits à chaque saisie pour suivre les points.
+  function rendRecap() {
+    var zone = $("recapNote"); if (!zone) return;
+    zone.textContent = "";
+    var n = Number(zone.dataset.n);
+    var bloq = etat.points.filter(function (p) { return p.statut === "bloquant"; }), asso = etat.points.filter(function (p) { return p.associe; });
+    n += 10; zone.appendChild(el("h3", "", n + ". Points à voir en synthèse"));
+    zone.appendChild(el("p", "ns-recap-aide", "Repris des points au statut Bloquant, avec leur suite à donner. Cliquez sur une ligne pour la modifier dans son point."));
+    var o1 = el("ol", "ns-recap");
+    if (bloq.length) bloq.forEach(function (p) { o1.appendChild(ligneRecap(p, "suite", intitule(p) + (p.suite.trim() ? " — " + p.suite.trim() : ""))); });
+    else o1.appendChild(el("li", "ns-libelle", "Aucun point bloquant."));
+    zone.appendChild(o1);
+    n += 10; zone.appendChild(el("h3", "", n + ". Informations à destination de l'associé"));
+    zone.appendChild(el("p", "ns-recap-aide", "Repris des points où la case Associé est cochée, avec leur constat. Cliquez sur une ligne pour la modifier dans son point."));
+    var o2 = el("ol", "ns-recap");
+    if (asso.length) asso.forEach(function (p) { o2.appendChild(ligneRecap(p, "commentaire", (p.titre.trim() ? p.titre.trim() + (p.commentaire.trim() ? " — " + p.commentaire.trim() : "") : p.commentaire.trim() || "(point sans constat)"))); });
+    else o2.appendChild(el("li", "ns-libelle", "Aucune information particulière."));
+    zone.appendChild(o2);
+  }
+  // Ligne des récapitulatifs : texte repris d'un point, non modifiable ici ; un clic mène au
+  // champ du point d'où il vient (suite à donner ou constat).
+  function ligneRecap(p, cle, texte) {
+    var li = el("li"), b = el("button", "ns-renvoi", texte); b.type = "button";
+    b.title = "Modifier dans le point";
+    b.addEventListener("click", function () {
+      var t = document.querySelector('[data-point="' + p.id + '"] textarea[data-cle="' + cle + '"]');
+      if (t) { t.scrollIntoView({ block: "center" }); t.focus(); }
+    });
+    li.appendChild(b);
+    return li;
+  }
+  function itemPoint(p, num) {
+    var s = sujetDe(p.cle) || {}, li = el("li", "ns-item"); li.dataset.point = p.id;
+    li.appendChild(el("span", "ns-num", num + "."));
+    var corps = el("div", "ns-corps");
+    var tp = el("div", "ns-tete-point");
+    // Pas de champ titre : un sujet garde son intitulé, un point libre se résume à son constat.
+    var titre = el("span", "ns-titre", p.titre || "");
+    var st = el("select", "ns-statut " + p.statut); STATUTS.forEach(function (x) { option(st, x[0], x[1]); }); st.value = p.statut; st.setAttribute("aria-label", "Statut");
+    st.addEventListener("change", function () { p.statut = st.value; rendDoc(); majNote(); });
+    var as = el("label", "ns-associe"); var ca = el("input"); ca.type = "checkbox"; ca.checked = p.associe;
+    ca.addEventListener("change", function () { p.associe = ca.checked; rendDoc(); majNote(); });
+    as.appendChild(ca); as.appendChild(document.createTextNode("Associé"));
+    [titre, st, as].forEach(function (x) { tp.appendChild(x); });
+    corps.appendChild(tp);
+    corps.appendChild(zoneTexte(p, "commentaire", "Constat", "Ce que la révision a fait apparaître : cause, risque, jugement"));
+    var ctl = el("ul", "ns-controles"), varEl = el("span", "ns-variation");
+    p._maj = function () {
+      ctl.textContent = "";
+      controles(p).forEach(function (c) { ctl.appendChild(el("li", c[0] === "info" ? "info" : "", c[1])); });
+      var v = variationDe(p);
+      varEl.textContent = v ? "Variation " + signe(v.v) + (v.p != null ? " (" + pctTexte(v.p) + ")" : "") : "";
+    };
+    if (!p.voirMontants && !p.n && !p.n1) {
+      var am = el("button", "ns-lien", "+ Appuyer le constat par des montants"); am.type = "button";
+      am.addEventListener("click", function () { p.voirMontants = true; rendDoc(); });
+      corps.appendChild(am);
+    } else {
+      var mt = el("div", "ns-montants");
+      mt.appendChild(champMontant("Montant N" + uniteSaisie(), p.n, function (v) { p.n = v; majTout(); }));
+      mt.appendChild(champMontant("Montant N-1" + uniteSaisie(), p.n1, function (v) { p.n1 = v; majTout(); }));
+      mt.appendChild(varEl);
+      corps.appendChild(mt);
+      if (s.details && s.details.length) {
+        var dt = el("div", "ns-montants");
+        s.details.forEach(function (d) { dt.appendChild(champMontant(d[1] + uniteSaisie(), p.details[d[0]], function (v) { p.details[d[0]] = v; majTout(); })); });
+        corps.appendChild(dt);
+      }
+      // Refermer les montants : ils sont effacés (avec confirmation s'ils sont saisis).
+      var fm = el("button", "ns-lien", "− Retirer les montants"); fm.type = "button";
+      fm.addEventListener("click", function () {
+        var saisis = p.n || p.n1 || Object.keys(p.details || {}).some(function (k) { return p.details[k]; });
+        if (saisis && !window.confirm("Retirer les montants de ce point ? Les montants saisis seront effacés.")) return;
+        p.n = ""; p.n1 = ""; p.details = {}; p.voirMontants = false;
+        rendDoc(); majTout();
+      });
+      corps.appendChild(fm);
+    }
+    corps.appendChild(zoneTexte(p, "suite", "Suite à donner", "Action, responsable, pièce à obtenir"));
+    corps.appendChild(ctl);
+    if (p.libre && !p.cle) {
+      var g = el("button", "ns-lien", "Garder ce sujet dans ma bibliothèque"); g.type = "button";
+      g.addEventListener("click", function () {
+        var nomSujet = p.titre.trim() || resume(p.commentaire, 70);
+        if (!nomSujet) { var z = li.querySelector(".ns-texte"); if (z) z.focus(); return; }
+        p.titre = nomSujet;
+        var cle = "perso-" + Date.now().toString(36), l = perso();
+        l.push({ cle: cle, cat: p.cat, titre: p.titre, mots: sansAccent(p.titre), modele: p.commentaire, suite: p.suite, montants: !!(p.n || p.n1), statut: p.statut, associe: p.associe, perso: true });
+        gardePerso(l); p.cle = cle; p.libre = false;
+        rendPerso(); rendTout();
+      });
+      corps.appendChild(g);
+    }
+    li.appendChild(corps);
+    var r = el("button", "ns-retirer", "×"); r.type = "button"; r.title = "Retirer de la note"; r.setAttribute("aria-label", "Retirer " + (p.titre || "le point") + " de la note");
+    r.addEventListener("click", function () { retire(p); });
+    li.appendChild(r);
+    p._maj();
+    return li;
+  }
+  function majTout() { etat.points.forEach(function (p) { if (p._maj) p._maj(); }); rendRecap(); majNote(); }
+  function rendTout() { rendBiblio(); rendDoc(); majTout(); }
+
+  // ---------- Ma bibliothèque ----------
+  function rendPerso() {
+    var l = perso(), ul = $("listePerso"); ul.textContent = "";
+    $("maBiblio").querySelector("summary").textContent = "Ma bibliothèque (" + l.length + " sujet" + (l.length > 1 ? "s" : "") + ")";
+    if (!l.length) ul.appendChild(el("li", "", "Aucun sujet créé. Un sujet créé depuis la recherche peut y être gardé avec « Garder dans ma bibliothèque »."));
+    l.forEach(function (s, k) {
+      var li = el("li"); li.appendChild(el("span", "", s.titre + " — " + nomCat(s.cat)));
+      var b = el("button", "btn-retirer", "×"); b.type = "button"; b.title = "Retirer de ma bibliothèque"; b.setAttribute("aria-label", "Retirer " + s.titre + " de ma bibliothèque");
+      b.addEventListener("click", function () { var x = perso(); x.splice(k, 1); gardePerso(x); rendPerso(); rendBiblio(); });
+      li.appendChild(b); ul.appendChild(li);
+    });
+  }
+  $("exporterBiblio").addEventListener("click", function () {
+    var blob = new Blob([JSON.stringify({ type: "mini-outils-note-synthese-sujets", sujets: perso() }, null, 2)], { type: "application/json" });
+    var a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = "ma-bibliotheque-note-synthese.json"; a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+  });
+  $("importerBiblio").addEventListener("click", function () { $("fichierBiblio").click(); });
+  $("fichierBiblio").addEventListener("change", function () {
+    var f = this.files[0]; if (!f) return;
+    f.text().then(function (t) {
+      var d = JSON.parse(t), l = perso(), titres = l.map(function (s) { return sansAccent(s.titre) + "|" + s.cat; }), n = 0;
+      (Array.isArray(d.sujets) ? d.sujets : []).forEach(function (s) {
+        if (!s || !s.titre || rangCat(s.cat) >= CATS.length || titres.indexOf(sansAccent(s.titre) + "|" + s.cat) !== -1) return;
+        l.push({ cle: "perso-" + Date.now().toString(36) + n, cat: s.cat, titre: String(s.titre), mots: String(s.mots || sansAccent(s.titre)), modele: String(s.modele || ""), suite: String(s.suite || ""), montants: !!s.montants,
+                 statut: ["valide", "surveiller", "bloquant"].indexOf(s.statut) !== -1 ? s.statut : "valide", associe: !!s.associe, perso: true });
+        n += 1;
+      });
+      gardePerso(l); rendPerso(); rendBiblio();
+      $("etatBiblio").textContent = n + " sujet" + (n > 1 ? "s ajoutés" : " ajouté") + " à ma bibliothèque.";
+    }).catch(function () { $("etatBiblio").textContent = "Fichier illisible : choisissez un fichier exporté depuis cet outil."; });
+    this.value = "";
+  });
+
+  // ---------- Note rédigée ----------
+  function visas() {
+    return [["COLL", "visaColl"], ["CM", "visaCm"], ["RT", "visaRt"]].map(function (v) {
+      return { role: v[0], ini: $(v[1] + "Ini").value.trim().toUpperCase(), date: dateTexte($(v[1] + "Date").value), vise: $(v[1]).checked };
+    });
+  }
+  function lignePoint(p) {
+    var morceaux = [], v = variationDe(p), n = val(p.n), s = sujetDe(p.cle) || {};
+    if (v) morceaux.push(montant(v.n) + " contre " + montant(v.n1) + " en N-1, soit " + signe(v.v) + (v.p != null ? " (" + pctTexte(v.p) + ")" : ""));
+    else if (n != null && !isNaN(n)) morceaux.push(montant(n));
+    var det = (s.details || []).filter(function (d) { var x = val(p.details[d[0]]); return x != null && !isNaN(x); })
+      .map(function (d) { var x = d[1].replace(/^Dont /, ""); return x.charAt(0).toLowerCase() + x.slice(1) + " : " + montant(val(p.details[d[0]])); });
+    if (det.length) morceaux.push(det.join(" ; "));
+    var com = p.commentaire.trim(), sui = String(p.suite || "").trim(), tete = p.titre.trim() || com || "(point sans constat)";
+    var l = [tete + (p.statut === "surveiller" ? " [À surveiller]" : p.statut === "bloquant" ? " [Bloquant]" : "")];
+    if (com && p.titre.trim()) l.push("    Constat : " + com);
+    if (morceaux.length) l.push("    Chiffres : " + morceaux.join(" ; ") + ".");
+    if (sui) l.push("    Suite à donner : " + sui);
+    return l.join("\n");
+  }
+  function texteNote() {
+    var t = [], nom = $("dossier").value.trim().toUpperCase();
+    t.push("NOTE DE SYNTHÈSE");
+    t.push("Client : " + (nom || "—"));
+    t.push("Date de clôture : " + (dateTexte($("cloture").value) || "—"));
+    var vs = visas(), manque = vs.filter(function (v) { return !v.vise; });
+    t.push("Circuit : " + vs.map(function (v) { return v.role + " " + (v.ini || "—") + (v.date ? " le " + v.date : "") + (v.vise ? " (visé)" : " (non visé)"); }).join(" ; "));
+    if (manque.length) t.push("Note non visée : " + manque.map(function (v) { return v.role; }).join(", ") + ".");
+    var n = 0;
+    CATS.forEach(function (c) {
+      var l = etat.points.filter(function (p) { return p.cat === c[0]; });
+      if (!l.length) return;
+      n += 10;
+      t.push("", n + ". " + c[1]);
+      l.forEach(function (p, k) { t.push((n + k + 1) + ". " + lignePoint(p)); });
+    });
+    var bloq = etat.points.filter(function (p) { return p.statut === "bloquant"; });
+    n += 10; t.push("", n + ". Points à voir en synthèse");
+    if (bloq.length) bloq.forEach(function (p, k) { t.push((n + k + 1) + ". " + intitule(p) + (String(p.suite || "").trim() ? " — " + p.suite.trim() : "")); });
+    else t.push("Aucun point bloquant.");
+    var asso = etat.points.filter(function (p) { return p.associe; });
+    n += 10; t.push("", n + ". Informations à destination de l'associé");
+    if (asso.length) asso.forEach(function (p, k) { t.push((n + k + 1) + ". " + (p.titre.trim() ? p.titre.trim() + (p.commentaire.trim() ? " — " + p.commentaire.trim() : "") : p.commentaire.trim() || "(point sans constat)")); });
+    else t.push("Aucune information particulière.");
+    t.push("", "Note préparée avec fildariane.fr");
+    return t.join("\n");
+  }
+  function echappe(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  function htmlNote() {
+    var h = texteNote().split("\n").map(function (l, i) {
+      if (i === 0) return "<p><strong>" + echappe(l) + "</strong></p>";
+      if (/^\d+0\. /.test(l)) return "<p><strong><u>" + echappe(l) + "</u></strong></p>";
+      if (/^    /.test(l)) return "<p style=\"margin:0 0 2px 24px\">" + echappe(l.trim()) + "</p>";
+      return l ? "<p style=\"margin:6px 0 2px\">" + echappe(l) + "</p>" : "";
+    });
+    return '<div style="font-family: Arial, sans-serif; font-size: 14px;">' + h.join("") + "</div>";
+  }
+  function majNote() {
+    $("apercu").textContent = texteNote();
+    if (boutonPdf) boutonPdf.disabled = !etat.points.length;
+    var nb = 0, nbAl = 0;
+    etat.points.forEach(function (p) { var c = controles(p); nb += c.length; nbAl += c.filter(function (x) { return x[0] === "alerte"; }).length; });
+    var bloq = etat.points.filter(function (p) { return p.statut === "bloquant"; }).length;
+    $("bilanControles").textContent = etat.points.length
+      ? etat.points.length + " point" + (etat.points.length > 1 ? "s" : "") + " · " + bloq + " bloquant" + (bloq > 1 ? "s" : "") + " · " + nbAl + " incohérence" + (nbAl > 1 ? "s" : "") + " signalée" + (nbAl > 1 ? "s" : "") + " par les contrôles"
+      : "";
+    $("etat").textContent = "";
+  }
+  $("copier").addEventListener("click", function () {
+    var bouton = $("copier"), texte = texteNote();
+    var ok = function () { $("etat").textContent = "Note copiée"; M.fete(bouton); };
+    var echec = function () { $("etat").textContent = "Copie impossible dans ce navigateur"; };
+    if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+      navigator.clipboard.write([new ClipboardItem({ "text/html": new Blob([htmlNote()], { type: "text/html" }), "text/plain": new Blob([texte], { type: "text/plain" }) })])
+        .then(ok, function () { M.pressePapiers(texte, ok, echec); });
+    } else M.pressePapiers(texte, ok, echec);
+  });
+  $("imprimer").addEventListener("click", function () { window.print(); });
+
+  // ---------- PDF ----------
+  // Construit à partir du texte de la note : en-tête en lignes, catégories en sections (« 10. »),
+  // points en gras, constat, chiffres et suite en retrait. Document interne : le contenu
+  // de l'outil y est joint (MiniPdf.fiche), pour être relu avec « Importer ».
+  function pdfNote() {
+    var nom = $("dossier").value.trim().toUpperCase();
+    var f = window.MiniPdf.fiche("Note de synthèse" + (nom ? " — " + nom : ""));
+    var lignes = texteNote().split("\n"), k = 1;
+    f.section("Identification");
+    for (; k < lignes.length && lignes[k]; k++) {
+      var l = lignes[k], i = l.indexOf(" : ");
+      if (i > 0) f.ligne(l.slice(0, i), l.slice(i + 3), { gras: /^Note non visée/.test(l), couleur: /^Note non visée/.test(l) ? "rouge" : undefined });
+      else f.paragraphe(l);
+    }
+    var recap = false;
+    for (; k < lignes.length; k++) {
+      var t = lignes[k];
+      if (!t || /^Note préparée/.test(t)) continue;
+      if (/^\d+0\. /.test(t)) { f.section(t); recap = /Points à voir|Informations à destination/.test(t); }
+      else if (recap) f.paragraphe(t, { avant: 12 });
+      else if (/^\d+\. /.test(t)) {
+        // Le titre du point reste sur la même page que son détail.
+        var n = 0; while (k + n + 1 < lignes.length && /^    /.test(lignes[k + n + 1])) n += 1;
+        f.garde(16 + 14 + n * 15);
+        f.paragraphe(t, { gras: true, taille: 9.5, avant: 16 });
+      }
+      else if (/^    /.test(t)) f.paragraphe(t.trim(), { retrait: 22, avant: 12 });
+      else f.paragraphe(t, { couleur: "gris" });
+    }
+    f.texte("Note établie à partir de la revue du dossier. Les montants viennent de la saisie ; les variations sont calculées.");
+    return f;
+  }
+  // ---------- Word (.docx) : le même contenu que le PDF, à retoucher dans Word ----------
+  function wordNote() {
+    var nom = $("dossier").value.trim().toUpperCase();
+    var d = window.MiniDocx.creer({ marges: 2 });
+    d.titre("Note de synthèse" + (nom ? " — " + nom : ""));
+    var lignes = texteNote().split("\n"), k = 1, couples = [], recap = false;
+    for (; k < lignes.length && lignes[k]; k++) {
+      var l = lignes[k], i = l.indexOf(" : ");
+      if (i > 0) couples.push([l.slice(0, i), l.slice(i + 3)]);
+    }
+    d.infos(couples.filter(function (c) { return c[0] === "Client" || c[0] === "Date de clôture"; }));
+    couples.filter(function (c) { return c[0] !== "Client" && c[0] !== "Date de clôture"; }).forEach(function (c) {
+      d.paragraphe(c[0] + " : " + c[1], { gras: c[0] === "Note non visée", couleur: c[0] === "Note non visée" ? "C0392B" : undefined, align: "gauche" });
+    });
+    for (; k < lignes.length; k++) {
+      var t = lignes[k];
+      if (!t || /^Note préparée/.test(t)) continue;
+      var m = /^(\d+)\. (.*)$/.exec(t);
+      if (m && /0$/.test(m[1])) { d.section(t); recap = /Points à voir|Informations à destination/.test(t); }
+      else if (m) {
+        if (recap) d.point(m[1] + ".", m[2]);
+        else d.morceaux([[m[1] + ".  ", { gras: true, couleur: "1136DB" }], [m[2], { gras: true }]], { avant: 160, garde: true, align: "gauche" });
+      }
+      else if (/^    /.test(t)) {
+        var j = t.trim().indexOf(" : ");
+        if (j > 0) d.morceaux([[t.trim().slice(0, j) + " : ", { gras: true }], [t.trim().slice(j + 3)]], { retrait: 0.75, apres: 60 });
+        else d.paragraphe(t.trim(), { retrait: 0.75, apres: 60 });
+      }
+      else d.paragraphe(t);
+    }
+    return d;
+  }
+  $("word").insertAdjacentHTML("afterbegin", M.icone("telecharger", 16));
+  $("word").addEventListener("click", function () {
+    if (!etat.points.length) { $("etat").textContent = "Ajoutez au moins un point avant de télécharger la note"; return; }
+    var cl = dateTexte($("cloture").value);
+    var nom = window.MiniPdf.nomFichier(["Note de synthese", cl.replace(/\//g, "-"), $("dossier").value.trim()].filter(Boolean).join(" ")) + ".docx";
+    wordNote().telecharger(nom, "Note de synthèse" + ($("dossier").value.trim() ? " — " + $("dossier").value.trim().toUpperCase() : ""));
+    $("etat").textContent = "Word téléchargé : " + nom;
+  });
+  $("pdf").insertAdjacentHTML("afterbegin", M.icone("telecharger", 16));
+  $("pdf").addEventListener("click", function () {
+    if (!etat.points.length) { $("etat").textContent = "Ajoutez au moins un point avant de télécharger la note"; return; }
+    var cl = dateTexte($("cloture").value);
+    var nom = window.MiniPdf.nomFichier(["Note de synthese", cl.replace(/\//g, "-"), $("dossier").value.trim()].filter(Boolean).join(" "));
+    pdfNote().telecharger(nom + ".pdf");
+    $("etat").textContent = "PDF téléchargé";
+  });
+
+
+  // ---------- Exemple (fictif) ----------
+  var EXEMPLE = {
+    dossier: "OPTIQUE DES TILLEULS", cloture: "30/09/2026",
+    points: [
+      ["tiers-payants", "29,5", "28,1", "La cliente n'a pas pointé les tiers payants et ne peut pas en donner le solde au 30/09/2026."],
+      ["ecart-caisse", "1,2", "", "Écart de caisse de N-1 imputé sur les tiers payants sans explication."],
+      ["ca", "412", "425", "Baisse liée à la fermeture du magasin pendant six semaines de travaux ; cadrage avec la synthèse de la cliente satisfaisant."],
+      ["masse-salariale", "131", "123", "Hausse liée à l'embauche d'une opticienne en mars, alors que l'activité baisse."],
+      ["inventaire", "48", "44,5", "Stock constaté par la cliente ; baisse du stock, reprise de dépréciation."],
+      ["depreciation-stock", "", "", "La cliente n'a pas souhaité changer de méthode : taux moyen de 10 % maintenu."],
+      ["is", "2,5", "", "Trop-payé d'acomptes de N-1 et RIM à récupérer ; solde comptabilisé à vérifier.", { acomptes: "5,5", credits: "2,3", solde: "-3,8" }],
+      ["fae-reconduite", "1,5", "1,5", "FAE de N-1 comptabilisée de nouveau faute d'information."]
+    ]
+  };
+  $("exemple").addEventListener("click", function () {
+    if (etat.points.length && !window.confirm("Remplacer les points actuels par l'exemple ?")) return;
+    $("dossier").value = EXEMPLE.dossier; $("cloture").value = EXEMPLE.cloture;
+    $("unite").value = "k"; uniteAvant = "k"; $("unite").dispatchEvent(new Event("change", { bubbles: true }));
+    etat.points = EXEMPLE.points.map(function (x) {
+      var p = nouveauPoint(sujetDe(x[0])); p.n = x[1]; p.n1 = x[2]; if (x[3]) p.commentaire = x[3]; p.details = x[4] || {}; p.voirMontants = !!(x[1] || x[2]); return p;
+    });
+    rendTout();
+  });
+
+
+  // ---------- « Mes dossiers » ----------
+  function poseEtat(e) {
+    etat = { points: [] };
+    if (e && Array.isArray(e.points)) {
+      etat.points = e.points.filter(function (p) { return p && rangCat(p.cat) < CATS.length; }).map(function (p) {
+        return { id: nouvelId(), cle: String(p.cle || ""), cat: p.cat, titre: String(p.titre || ""), n: String(p.n || ""), n1: String(p.n1 || ""),
+                 details: (p.details && typeof p.details === "object") ? p.details : {}, commentaire: String(p.commentaire || ""), suite: String(p.suite || ""), voirMontants: !!p.voirMontants,
+                 statut: ["valide", "surveiller", "bloquant"].indexOf(p.statut) !== -1 ? p.statut : "valide", associe: !!p.associe, libre: !!p.libre };
+      });
+    }
+    rendTout();
+  }
+  M.etatDossier({
+    lit: function () { return { points: etat.points.map(function (p) { return { cle: p.cle, cat: p.cat, titre: p.titre, n: p.n, n1: p.n1, details: p.details, commentaire: p.commentaire, suite: p.suite, statut: p.statut, associe: p.associe, libre: p.libre, voirMontants: !!p.voirMontants }; }) }; },
+    ecrit: poseEtat
+  });
+  document.addEventListener("mini-outils-reinitialise", function () { poseEtat(null); });
+
+  // ---------- Branchements ----------
+  $("recherche").addEventListener("input", rendBiblio);
+  $("recherche").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      var l = visibles().filter(function (s) { return !pointDe(s.cle); });
+      if (l.length) { ajoute(l[0]); $("recherche").value = ""; rendBiblio(); }
+    } else if (e.key === "Escape") { $("recherche").value = ""; rendBiblio(); }
+  });
+  document.addEventListener("keydown", function (e) {
+    var t = e.target, saisie = t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable);
+    if (e.key === "/" && !saisie) { e.preventDefault(); $("recherche").focus(); }
+  });
+  $("secteur").addEventListener("change", rendBiblio);
+  // Changer d'unité convertit les montants déjà saisis (29 500 € devient 29,5 k€) : ils gardent leur valeur.
+  var uniteAvant = $("unite").value;
+  $("unite").addEventListener("change", function () {
+    var f = uniteAvant === "e" && enK() ? 1 / 1000 : uniteAvant === "k" && !enK() ? 1000 : 1;
+    uniteAvant = $("unite").value;
+    var conv = function (t) { var x = nb(t); return x == null || isNaN(x) ? t : ecrit(x * f); };
+    if (f !== 1) etat.points.forEach(function (p) {
+      p.n = conv(p.n); p.n1 = conv(p.n1);
+      Object.keys(p.details || {}).forEach(function (k) { p.details[k] = conv(p.details[k]); });
+    });
+    rendDoc(); majTout();
+  });
+  ["dossier", "cloture", "visaCollIni", "visaCollDate", "visaColl", "visaCmIni", "visaCmDate", "visaCm", "visaRtIni", "visaRtDate", "visaRt"].forEach(function (id) {
+    $(id).addEventListener("change", function () { rendDoc(); majTout(); });
+    $(id).addEventListener("input", majTout);
+  });
+
+  window.NOTE_SECTEURS.forEach(function (x) { option($("secteur"), x[0], x[1]); });
+  rendPerso(); rendTout();
+  var reinit = $("reinit");
+  if (reinit) { reinit.lastChild.textContent = "Nouvelle note"; reinit.title = "Vider la note pour en commencer une nouvelle"; }
+  // ---------- Raccourcis flottants (comme la Revue des tiers) ----------
+  // Ouvrir, Télécharger le PDF et Sauvegarder, en bas à droite. « Sauvegarder » reprend
+  // « Enregistrer » du menu (dossiers.js) ; Ctrl+S (Cmd+S) fait de même. L'étiquette
+  // « Non sauvegardé » paraît dès que la note diffère du dernier enregistrement, et le
+  // navigateur demande confirmation avant de quitter.
+  function etatPage() {
+    var champs = {};
+    Array.prototype.forEach.call(document.querySelectorAll("#contenu input[id], #contenu select[id], #contenu textarea[id]"), function (c) {
+      if (c.type !== "file" && c.id !== "recherche" && c.id !== "secteur") champs[c.id] = c.type === "checkbox" ? c.checked : c.value;
+    });
+    return JSON.stringify([champs, etat.points.map(function (p) { return [p.cle, p.cat, p.titre, p.n, p.n1, p.details, p.commentaire, p.suite, p.statut, p.associe]; })]);
+  }
+  var etatSur = null, attenteEtat = null, sauvegardeAffichee = null;
+  function nonSauvegarde() { return etatSur !== null && etatPage() !== etatSur; }
+  function majEtiquette() { var n = nonSauvegarde(); $("nonSauve").hidden = !n; if (n) $("sauve").hidden = true; }
+  function plusTard() { clearTimeout(attenteEtat); attenteEtat = setTimeout(majEtiquette, 250); }
+  function memoriseEtat() { setTimeout(function () { etatSur = etatPage(); majEtiquette(); }, 0); }
+  window.addEventListener("beforeunload", function (e) { if (!nonSauvegarde()) return; e.preventDefault(); e.returnValue = ""; });
+
+  var raccourcis = el("div", "raccourcis");
+  var bulle = el("div", "bulle-sauvegarde"); bulle.setAttribute("role", "status"); bulle.hidden = true;
+  var etiquette = el("span", "non-sauve", "Non sauvegardé"); etiquette.id = "nonSauve"; etiquette.hidden = true;
+  var sauve = el("span", "non-sauve fait"); sauve.id = "sauve"; sauve.hidden = true;
+  [bulle, etiquette, sauve].forEach(function (x) { raccourcis.appendChild(x); });
+  document.body.appendChild(raccourcis);
+  function raccourci(id, texte, titre, trace, action) {
+    var b = el("button", "bouton-flottant"); b.type = "button"; b.id = id; b.title = titre;
+    b.setAttribute("aria-label", texte);
+    b.innerHTML = trace ? M.icone(trace, 22) : "";
+    b.addEventListener("click", action);
+    raccourcis.appendChild(b);
+    return b;
+  }
+  function inviteConnexion(suite) {
+    var D = window.MiniDossiers;
+    bulle.textContent = "";
+    var lien = document.createElement("a"); lien.href = D.adresseConnexion(); lien.textContent = "Connectez-vous";
+    bulle.append(lien, " " + suite);
+    var fermer = el("button", "fermer-bulle"); fermer.type = "button"; fermer.setAttribute("aria-label", "Fermer"); fermer.innerHTML = M.icone("fermer", 18);
+    fermer.addEventListener("click", function () { bulle.hidden = true; });
+    bulle.appendChild(fermer);
+    bulle.hidden = false;
+  }
+  function sauvegarder() {
+    var D = window.MiniDossiers;
+    if ((D && D.sauvegarder ? D.sauvegarder() : "") === "connexion") inviteConnexion("pour sauvegarder la note dans vos dossiers. La page n'enregistre rien d'elle-même ; l'export en fichier .mo reste possible depuis le menu en haut de page.");
+  }
+  var boutonOuvrir = raccourci("ouvrirDossier", "Ouvrir", "Ouvrir un dossier enregistré", "", function () {
+    var D = window.MiniDossiers;
+    if (D && D.ouvrirDossier && D.ouvrirDossier() === "connexion") inviteConnexion("pour ouvrir vos dossiers enregistrés.");
+  });
+  boutonOuvrir.classList.add("secondaire");
+  var boutonPdf = raccourci("telechargerPdf", "Télécharger le PDF", "Télécharger la note en PDF", "telecharger", function () { bulle.hidden = true; $("pdf").click(); });
+  boutonPdf.classList.add("secondaire");
+  boutonPdf.disabled = !etat.points.length;
+  var boutonSauver = raccourci("sauvegarder", "Sauvegarder", "Sauvegarder (Ctrl+S)", "", sauvegarder);
+  function majTitreSauver() {
+    boutonSauver.title = window.MiniDossiers.connecte() ? "Sauvegarder dans vos dossiers (Ctrl+S)" : "Sauvegarder (Ctrl+S) : connectez-vous pour enregistrer dans vos dossiers";
+    if (window.MiniDossiers.connecte()) bulle.hidden = true;
+  }
+  // dossiers.js arrive après la page : icônes et infobulle posées à son chargement.
+  (function quandDossiers(essais) {
+    var D = window.MiniDossiers;
+    if (!D) { if (essais < 100) setTimeout(function () { quandDossiers(essais + 1); }, 100); return; }
+    var svg = function (d) { return '<svg class="icone" width="22" height="22" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" focusable="false"><path d="' + d + '"/></svg>'; };
+    if (D.TRACE_OUVRIR) boutonOuvrir.insertAdjacentHTML("afterbegin", svg(D.TRACE_OUVRIR));
+    boutonSauver.insertAdjacentHTML("afterbegin", svg(D.TRACE_ENREGISTRER));
+    majTitreSauver();
+    D.surCompte(majTitreSauver);
+  })(0);
+  document.addEventListener("mini-outils-enregistre", function (e) {
+    memoriseEtat();
+    if (!e.detail || e.detail.type !== "enregistre") return;
+    var d = new Date(), h = (d.getHours() < 10 ? "0" : "") + d.getHours() + ":" + (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
+    bulle.hidden = true;
+    sauve.textContent = "Sauvegardé à " + h + (e.detail.dossier ? " dans « " + e.detail.dossier + " »" : "");
+    sauve.title = sauve.textContent; sauve.hidden = false;
+    clearTimeout(sauvegardeAffichee);
+    sauvegardeAffichee = setTimeout(function () { sauve.hidden = true; }, 6000);
+  });
+  document.addEventListener("mini-outils-reinitialise", memoriseEtat);
+  ["input", "change", "click"].forEach(function (t) { $("contenu").addEventListener(t, plusTard, true); });
+  // Sauvegarde automatique toutes les 3 minutes, une fois la note enregistrée une première fois.
+  setInterval(function () {
+    var D = window.MiniDossiers;
+    if (!D || !D.dossierOuvert || !D.dossierOuvert() || !D.connecte() || !nonSauvegarde() || document.querySelector("dialog[open]")) return;
+    D.sauvegarder();
+  }, 3 * 60 * 1000);
+  document.addEventListener("keydown", function (e) {
+    if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === "s" || e.key === "S")) { e.preventDefault(); sauvegarder(); }
+  });
+  memoriseEtat();
+})();
+</script>
+</body>
+</html>

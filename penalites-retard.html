@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Calcul des pénalités de retard d'une facture impayée : 3 fois le taux d'intérêt légal entre professionnels ou taux légal simple, semestre par semestre, avec l'indemnité forfaitaire de 40 € et un justificatif PDF.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Pénalités de retard — Le Fil d’Ariane</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Le Fil d’Ariane">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Pénalités de retard — Le Fil d’Ariane">
+<meta property="og:description" content="Calcul des pénalités de retard d'une facture impayée : 3 fois le taux d'intérêt légal entre professionnels ou taux légal simple, semestre par semestre, avec l'indemnité forfaitaire de 40 € et un justificatif PDF.">
+<meta property="og:url" content="https://fildariane.fr/penalites-retard.html">
+<link rel="canonical" href="https://fildariane.fr/penalites-retard.html">
+<meta property="og:image" content="https://fildariane.fr/images/og/penalites-retard.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="« Pénalités de retard », un outil du Fil d’Ariane, sur un navire dans la tempête, avec le slogan « Quand la période fiscale se déchaîne, gardez le cap. »">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="commun.css">
+<!-- Polices de tout écran, demandées dès l'en-tête plutôt qu'après la lecture du style. -->
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur">
+    <p class="eyebrow">Créance impayée — taux d'intérêt légal</p>
+    <h1>Pénalités <em>de retard.</em></h1>
+    <p class="lead">Cet outil chiffre les intérêts dus sur une somme impayée. Entre professionnels, il retient par défaut 3 fois le taux légal et ajoute l'indemnité de 40 € ; pour un particulier, il applique le taux légal simple.</p>
+    <p class="lead">Renseignez le montant en litige et la date d'échéance. Les intérêts courent dès le lendemain et sont calculés semestre par semestre, au taux en vigueur.</p>
+
+    <div class="grille">
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">01 — Créance</p>
+          <div class="champ">
+            <label for="dossier">Dossier<span class="aide">Facultatif</span></label>
+            <input id="dossier" type="text" value="MARCHAL GLOBAL">
+          </div>
+          <div class="champ">
+            <label for="debiteur">Client débiteur<span class="aide">Facultatif</span></label>
+            <input id="debiteur" type="text" value="MIRABELLE ENTREPRISE">
+          </div>
+          <div class="champ">
+            <label for="montant">Montant en litige<span class="aide">Somme impayée, toutes taxes comprises</span></label>
+            <input id="montant" class="droite" type="text" inputmode="decimal" value="12000,00">
+          </div>
+          <div class="champ">
+            <label for="echeance">Date d'échéance<span class="aide">Les intérêts courent dès le lendemain</span></label>
+            <input id="echeance" type="date" value="2025-09-30">
+          </div>
+          <div class="champ">
+            <label for="fin">Date de paiement ou d'arrêté<span class="aide">Dernier jour de retard compté, aujourd'hui si vide</span></label>
+            <input id="fin" type="date" value="">
+          </div>
+          <ul class="alertes" id="alertes"></ul>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">02 — Taux</p>
+          <div class="champ pleine">
+            <label for="client">Client débiteur</label>
+            <select id="client" class="segments">
+              <option value="pro">Professionnel</option>
+              <option value="particulier">Particulier</option>
+            </select>
+          </div>
+          <div class="champ pleine">
+            <label for="creancier">Créancier<span class="aide">Le taux légal dépend de celui à qui la somme est due</span></label>
+            <select id="creancier" class="segments">
+              <option value="pro">Professionnel</option>
+              <option value="particulier">Particulier</option>
+            </select>
+          </div>
+          <div class="champ">
+            <label for="multiple">Multiple du taux légal<span class="aide">3 entre professionnels (minimum légal), 1 sinon</span></label>
+            <input id="multiple" class="droite" type="text" inputmode="decimal" value="3">
+          </div>
+          <div class="champ">
+            <label for="indemnite">Indemnité forfaitaire de recouvrement<span class="aide">40 € par facture, entre professionnels</span></label>
+            <input id="indemnite" type="checkbox" class="bascule" role="switch" checked>
+          </div>
+          <div class="champ">
+            <label for="factures">Nombre de factures<span class="aide">Pour l'indemnité forfaitaire, 1 si vide</span></label>
+            <input id="factures" class="droite" type="text" inputmode="numeric" placeholder="1" value="1">
+          </div>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">Taux de l'intérêt légal</p>
+          <p class="aide-bloc">Fixé pour chaque semestre par arrêté ; il dépend du créancier, celui à qui la somme est due. Les semestres du calcul sont mis en avant. <span id="tauxSource"></span> Justificatif PDF de chaque semestre : <a href="taux-interet-legal.html">Taux de l'intérêt légal</a>.</p>
+          <div class="cadre-table">
+            <table>
+              <thead>
+                <tr><th>Semestre</th><th class="droite">Créancier particulier</th><th class="droite">Créancier professionnel</th></tr>
+              </thead>
+              <tbody id="tauxLegaux"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">03 — Somme due au titre du retard</p>
+          <p class="resultat" id="resultat"></p>
+          <div class="champ"><span class="etiquette">Intérêts de retard</span><span class="valeur droite" id="vInterets"></span></div>
+          <div class="champ"><span class="etiquette">Indemnité forfaitaire</span><span class="valeur droite" id="vIndemnite"></span></div>
+          <div class="champ"><span class="etiquette">Jours de retard</span><span class="valeur droite" id="vJours"></span></div>
+          <div class="champ"><span class="etiquette">Taux du dernier semestre</span><span class="valeur droite" id="vTaux"></span></div>
+          <div class="champ"><span class="etiquette">Principal et retard</span><span class="valeur droite" id="vTotal"></span></div>
+        </section>
+
+        <section class="panel">
+          <div class="barre">
+            <p class="eyebrow">04 — Détail par semestre</p>
+            <div class="actions">
+              <span class="etat" id="etat" role="status"></span>
+              <button class="btn" id="copier" type="button">Copier le tableau</button>
+            </div>
+          </div>
+          <div class="cadre-table">
+            <table>
+              <thead>
+                <tr><th>Période</th><th class="droite">Jours</th><th class="droite">Taux légal</th><th class="droite">Taux appliqué</th><th class="droite">Intérêts</th></tr>
+              </thead>
+              <tbody id="lignesDetail"></tbody>
+            </table>
+          </div>
+          <div class="vide" id="vide" hidden></div>
+        </section>
+
+        <section class="panel">
+          <div class="barre">
+            <p class="eyebrow">05 — Note</p>
+            <div class="actions">
+              <span class="etat" id="etatNote" role="status"></span>
+              <button class="btn ghost" id="copierNote" type="button">Copier la note</button>
+              <button class="btn ghost" id="pdf" type="button">Télécharger le justificatif PDF</button>
+            </div>
+          </div>
+          <p class="note" id="note"></p>
+        </section>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Intérêts = montant × taux × jours / 365, au taux légal de chaque semestre</span>
+    <span>Calcul effectué dans votre navigateur : vos saisies ne sont jamais envoyées.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script src="pdf.js"></script>
+<script src="donnees-mensuelles.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, $ = M.$;
+  var TAB = String.fromCharCode(9);
+  var ids = ["dossier", "debiteur", "montant", "echeance", "fin", "client", "creancier", "multiple", "indemnite", "factures"];
+  var note = "", copie = "", dernier = null;
+
+  // ---------- Taux d'intérêt légal (en centièmes de pour cent) ----------
+  // Tenus dans donnees-mensuelles.js (bloc tauxInteretLegal), mis à jour par la tâche planifiée
+  // mensuelle. Ici, une ligne par semestre, du plus récent au plus ancien :
+  // [année, semestre, créancier particulier, autres créanciers (professionnels)].
+  var DONNEES = (window.DONNEES_MENSUELLES && window.DONNEES_MENSUELLES.tauxInteretLegal) || { lignes: [] };
+  var TAUX_LEGAL = DONNEES.lignes.map(function (l) { return [l[0], l[1], Math.round(l[2] * 100), Math.round(l[3] * 100)]; }).reverse();
+  var DERNIER = TAUX_LEGAL[0], PREMIER = TAUX_LEGAL[TAUX_LEGAL.length - 1];
+  // Indemnité forfaitaire pour frais de recouvrement entre professionnels : 40 € par facture
+  // (code de commerce, art. L. 441-10 et D. 441-5).
+  var INDEMNITE = 4000;
+
+  function euro(c) { return M.affiche(c) + " €"; }
+  function pct(c) { return (Math.round(c * 100) / 10000).toString().replace(".", ",") + " %"; }
+  function jour(d) { return Date.UTC(d.a, d.m - 1, d.j) / 86400000; }
+  function lendemain(d) { var t = new Date(Date.UTC(d.a, d.m - 1, d.j + 1)); return { a: t.getUTCFullYear(), m: t.getUTCMonth() + 1, j: t.getUTCDate() }; }
+  function aujourdhui() { var t = new Date(); return { a: t.getFullYear(), m: t.getMonth() + 1, j: t.getDate() }; }
+  function semestre(d) { return d.m <= 6 ? 1 : 2; }
+  function nomSemestre(a, s) { return (s === 1 ? "1er" : "2e") + " semestre " + a; }
+  // Taux légal du semestre ; un semestre postérieur au dernier publié reprend le dernier taux connu (estime: true).
+  function tauxLegal(a, s, colonne) {
+    for (var k = 0; k < TAUX_LEGAL.length; k++) if (TAUX_LEGAL[k][0] === a && TAUX_LEGAL[k][1] === s) return { taux: TAUX_LEGAL[k][colonne], estime: false };
+    if (a > DERNIER[0] || (a === DERNIER[0] && s > DERNIER[1])) return { taux: DERNIER[colonne], estime: true };
+    return null;
+  }
+
+  // Intérêts du lendemain de l'échéance à la date de fin comprise, découpés par semestre civil :
+  // montant × taux légal du semestre × multiple × jours / 365 (365 même en année bissextile).
+  // montant en centimes, multiple en centièmes (300 = 3 fois), colonne 2 (créancier particulier) ou 3.
+  function calculPenalites(montant, echeance, fin, multiple, colonne) {
+    var debut = lendemain(echeance), tranches = [], total = 0, jours = 0;
+    while (jour(debut) <= jour(fin)) {
+      var s = semestre(debut);
+      var borne = s === 1 ? { a: debut.a, m: 6, j: 30 } : { a: debut.a, m: 12, j: 31 };
+      var arret = jour(borne) < jour(fin) ? borne : fin;
+      var t = tauxLegal(debut.a, s, colonne);
+      if (!t) return null;
+      var n = jour(arret) - jour(debut) + 1;
+      var applique = t.taux * multiple / 100;                       // centièmes de pour cent
+      var interets = Math.round(montant * applique * n / 3650000);
+      tranches.push({ debut: debut, fin: arret, jours: n, legal: t.taux, applique: applique, interets: interets, estime: t.estime });
+      total += interets; jours += n;
+      debut = lendemain(arret);
+    }
+    return { tranches: tranches, interets: total, jours: jours };
+  }
+
+  function cellule(tr, texte, classe) {
+    var td = document.createElement("td");
+    td.textContent = texte;
+    if (classe) td.className = classe;
+    tr.appendChild(td);
+  }
+  function ligneTexte(t) {
+    return ["Du " + M.dateFr(t.debut) + " au " + M.dateFr(t.fin), String(t.jours), pct(t.legal) + (t.estime ? " *" : ""), pct(t.applique), M.affiche(t.interets)];
+  }
+
+  // Encart des taux publiés ; « retenus » : les semestres du calcul, sous la forme { "2026-2": true }.
+  function tableauTaux(retenus) {
+    var corps = $("tauxLegaux");
+    corps.textContent = "";
+    TAUX_LEGAL.forEach(function (l) {
+      var tr = document.createElement("tr");
+      if (retenus[l[0] + "-" + l[1]]) tr.className = "retenu";
+      cellule(tr, nomSemestre(l[0], l[1]));
+      cellule(tr, pct(l[2]), "droite");
+      cellule(tr, pct(l[3]), "droite");
+      corps.appendChild(tr);
+    });
+    $("tauxSource").textContent = DONNEES.verifieLe ? "Source : service-public.gouv.fr, vérifié le " + M.dateFr(M.lireDate(DONNEES.verifieLe)) + "." : "";
+  }
+
+  // Multiple proposé selon les parties : 3 entre professionnels, taux légal simple sinon.
+  function proposeMultiple() { $("multiple").value = $("client").value === "pro" && $("creancier").value === "pro" ? "3" : "1"; }
+
+  function calcule() {
+    var v = {};
+    ids.forEach(function (id) { v[id] = $(id).value.trim(); });
+    var entrePros = v.client === "pro" && v.creancier === "pro";
+    var montant = M.centimes(v.montant), multiple = M.centimes(v.multiple);
+    var echeance = M.lireDate(v.echeance), fin = v.fin === "" ? aujourdhui() : M.lireDate(v.fin);
+    var factures = v.factures === "" ? 1 : (/^\d+$/.test(v.factures) ? parseInt(v.factures, 10) : NaN);
+    var avecIndemnite = entrePros && $("indemnite").checked;
+    $("indemnite").disabled = !entrePros;
+    $("factures").disabled = !avecIndemnite;
+
+    var bon = {
+      montant: !isNaN(montant) && montant > 0, echeance: !!echeance, fin: !!fin,
+      multiple: v.multiple !== "" && !isNaN(multiple) && multiple > 0, factures: !avecIndemnite || (factures >= 1 && factures <= 9999)
+    };
+    Object.keys(bon).forEach(function (id) { $(id).classList.toggle("erreur", !bon[id] && !(v[id] === "" && (id === "montant" || id === "echeance"))); });
+
+    var alertes = [], blocage = "", r = null;
+    if (v.montant === "") blocage = "Renseignez le montant en litige.";
+    else if (!bon.montant) blocage = "Le montant en litige doit être un nombre positif, par exemple 12000,00.";
+    else if (v.echeance === "") blocage = "Renseignez la date d'échéance.";
+    else if (!bon.echeance || !bon.fin) blocage = "Une date n'est pas valide.";
+    else if (!bon.multiple) blocage = "Le multiple du taux légal doit être un nombre positif, par exemple 3.";
+    else if (!bon.factures) blocage = "Le nombre de factures doit être un entier d'au moins 1.";
+    else if (jour(fin) <= jour(echeance)) blocage = "Aucun retard : la date de paiement ou d'arrêté n'est pas postérieure à l'échéance.";
+    else {
+      r = calculPenalites(montant, echeance, fin, multiple, v.creancier === "particulier" ? 2 : 3);
+      if (!r) blocage = "Les taux d'intérêt légal ne sont repris ici qu'à partir du " + nomSemestre(PREMIER[0], PREMIER[1]) + " : l'échéance est trop ancienne.";
+    }
+
+    note = ""; copie = ""; dernier = null;
+    var corps = $("lignesDetail");
+    corps.textContent = "";
+    if (!blocage) {
+      var indemnite = avecIndemnite ? INDEMNITE * factures : 0, du = r.interets + indemnite;
+      var derniere = r.tranches[r.tranches.length - 1], estime = r.tranches.some(function (t) { return t.estime; });
+      var nomCreancier = v.creancier === "particulier" ? "créancier particulier" : "créancier professionnel";
+      var nomMultiple = pct(multiple).replace(" %", "");
+
+      $("resultat").textContent = euro(du);
+      $("vInterets").textContent = euro(r.interets);
+      $("vIndemnite").textContent = avecIndemnite ? euro(indemnite) + (factures > 1 ? " — " + factures + " factures" : "") : "Sans objet";
+      $("vJours").textContent = r.jours + " — du " + M.dateFr(r.tranches[0].debut) + " au " + M.dateFr(fin);
+      $("vTaux").textContent = pct(derniere.applique) + " — " + nomMultiple + " × " + pct(derniere.legal);
+      $("vTotal").textContent = euro(montant + du);
+
+      r.tranches.forEach(function (t) {
+        var tr = document.createElement("tr");
+        ligneTexte(t).forEach(function (x, k) { cellule(tr, x, k ? "droite" : ""); });
+        corps.appendChild(tr);
+      });
+      var tr = document.createElement("tr");
+      tr.className = "total";
+      ["Total", String(r.jours), "", "", M.affiche(r.interets)].forEach(function (x, k) { cellule(tr, x, k ? "droite" : ""); });
+      corps.appendChild(tr);
+
+      if (entrePros && multiple < 300) alertes.push("Entre professionnels, le taux des pénalités ne peut pas être inférieur à 3 fois le taux d'intérêt légal (code de commerce, art. L. 441-10).");
+      if (entrePros) alertes.push("Si les conditions de vente ou la facture prévoient un autre taux, c'est lui qui s'applique. Sans aucune mention, le taux est celui de la BCE majoré de 10 points, non calculé ici.");
+      if (v.client === "particulier") alertes.push("Client particulier : les intérêts au taux légal ne courent qu'à compter d'une mise en demeure (code civil, art. 1231-6). Saisissez la veille de sa date à la place de l'échéance. L'indemnité de 40 € n'est pas due.");
+      if (v.creancier === "particulier") alertes.push("Créancier particulier : le taux légal retenu est celui des sommes dues à une personne physique n'agissant pas pour des besoins professionnels.");
+      if (estime) alertes.push("* Taux du " + nomSemestre(DERNIER[0], DERNIER[1]) + " repris pour les semestres suivants, dont le taux n'est pas encore connu ici : à contrôler.");
+      alertes.push("Après une condamnation, le taux légal est majoré de 5 points au-delà de 2 mois sans paiement : cas non calculé ici.");
+
+      note = (v.dossier ? v.dossier + " - " : "") + "Pénalités de retard" + (v.debiteur ? " dues par " + v.debiteur : "") + " sur " + M.affiche(montant) + " Euros échus le " + M.dateFr(echeance) +
+             ", arrêtées au " + M.dateFr(fin) + ", soit " + r.jours + " jours de retard. " +
+             "Taux retenu : " + (multiple === 100 ? "taux d'intérêt légal" : nomMultiple + " fois le taux d'intérêt légal") + " (" + nomCreancier + "), révisé chaque semestre. " +
+             "Calcul par semestre : " + r.tranches.map(function (t) {
+               return "du " + M.dateFr(t.debut) + " au " + M.dateFr(t.fin) + ", " + M.affiche(montant) + " x " + pct(t.applique) + " x " + t.jours + " / 365 = " + M.affiche(t.interets) + " Euros";
+             }).join(" ; ") + ". " +
+             "Intérêts de retard : " + M.affiche(r.interets) + " Euros. " +
+             (avecIndemnite ? "Indemnité forfaitaire pour frais de recouvrement : " + M.affiche(indemnite) + " Euros (" + factures + " x 40 Euros). Total dû au titre du retard : " + M.affiche(du) + " Euros. " : "") +
+             (estime ? "Taux du " + nomSemestre(DERNIER[0], DERNIER[1]) + " repris pour les semestres suivants, à contrôler. " : "") +
+             "Les pénalités de retard ne sont pas soumises à la TVA.";
+      copie = ["Période", "Jours", "Taux légal", "Taux appliqué", "Intérêts"].join(TAB) + "\r\n" +
+              r.tranches.map(function (t) { var l = ligneTexte(t); l[4] = l[4].replace(/\s/g, ""); return l.join(TAB); }).join("\r\n") +
+              "\r\n" + ["Total", r.jours, "", "", M.affiche(r.interets).replace(/\s/g, "")].join(TAB) +
+              (avecIndemnite ? "\r\n" + ["Indemnité forfaitaire de recouvrement", "", "", "", M.affiche(indemnite).replace(/\s/g, "")].join(TAB) : "");
+      dernier = { dossier: v.dossier, debiteur: v.debiteur, montant: montant, echeance: echeance, fin: fin, multiple: multiple, nomMultiple: nomMultiple, client: v.client,
+                  nomCreancier: nomCreancier, r: r, avecIndemnite: avecIndemnite, indemnite: indemnite, factures: factures, du: du, estime: estime };
+    } else {
+      ["resultat", "vInterets", "vIndemnite", "vJours", "vTaux", "vTotal"].forEach(function (id) { $(id).textContent = "—"; });
+    }
+    var retenus = {};
+    if (!blocage) r.tranches.forEach(function (t) { retenus[t.debut.a + "-" + semestre(t.debut)] = true; });
+    tableauTaux(retenus);
+    $("vide").hidden = !blocage;
+    $("vide").textContent = blocage;
+    note = M.aLaLigne(note);
+    M.afficheNote($("note"), note || "La note s'affichera une fois la créance renseignée.");
+    $("copier").disabled = !copie;
+    $("copierNote").disabled = !note;
+    $("pdf").disabled = !dernier;
+    $("etat").textContent = "";
+    $("etatNote").textContent = "";
+    var ul = $("alertes");
+    ul.textContent = "";
+    alertes.forEach(function (a) {
+      var li = document.createElement("li");
+      li.textContent = a;
+      ul.appendChild(li);
+    });
+  }
+
+  // Justificatif PDF : la créance, le détail par semestre et le total dû.
+  function justificatif(d) {
+    var f = window.MiniPdf.fiche("Pénalités de retard");
+    f.section("Créance");
+    f.ligne("Dossier", d.dossier).ligne("Client débiteur", d.debiteur).ligne("Qualité du client", d.client === "pro" ? "Professionnel" : "Particulier")
+     .ligne("Montant en litige", euro(d.montant)).ligne("Date d'échéance", M.dateFr(d.echeance)).ligne("Calcul arrêté au", M.dateFr(d.fin))
+     .ligne("Jours de retard", String(d.r.jours))
+     .ligne("Taux retenu", (d.multiple === 100 ? "Taux d'intérêt légal" : d.nomMultiple + " fois le taux d'intérêt légal") + " (" + d.nomCreancier + ")");
+    f.section("Intérêts par semestre");
+    var lignes = d.r.tranches.map(ligneTexte);
+    var total = ["Total", String(d.r.jours), "", "", M.affiche(d.r.interets)];
+    total.gras = true;
+    f.tableau([{ nom: "Période", largeur: 199 }, { nom: "Jours", largeur: 50, droite: true }, { nom: "Taux légal", largeur: 80, droite: true },
+               { nom: "Taux appliqué", largeur: 80, droite: true }, { nom: "Intérêts", largeur: 90, droite: true }], lignes.concat([total]));
+    f.section("Somme due au titre du retard");
+    f.ligne("Intérêts de retard", euro(d.r.interets));
+    if (d.avecIndemnite) f.ligne("Indemnité forfaitaire pour frais de recouvrement (" + d.factures + " x 40 €)", euro(d.indemnite));
+    f.total("Total dû au titre du retard", euro(d.du));
+    f.texte("Intérêts calculés du lendemain de l'échéance à la date d'arrêté comprise : montant x taux x jours / 365, au taux d'intérêt légal de chaque semestre " +
+            "(service-public.gouv.fr, fiche F783" + (DONNEES.verifieLe ? ", vérifiée le " + M.dateFr(M.lireDate(DONNEES.verifieLe)) : "") + "). Entre professionnels, le taux des pénalités ne peut être inférieur à 3 fois le taux légal et l'indemnité forfaitaire " +
+            "de 40 € est due par facture (code de commerce, art. L. 441-10 et D. 441-5). Les pénalités de retard ne sont pas soumises à la TVA." +
+            (d.estime ? " * Taux du " + nomSemestre(DERNIER[0], DERNIER[1]) + " repris pour les semestres suivants, à contrôler." : ""));
+    return f;
+  }
+
+  $("copier").addEventListener("click", function () { if (copie) M.copierTexte(copie, "Tableau copié"); });
+  $("copierNote").addEventListener("click", function () {
+    var fait = function () { $("etatNote").textContent = "Note copiée"; };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(note).then(fait, function () { $("etatNote").textContent = "Copie impossible dans ce navigateur"; });
+    } else $("etatNote").textContent = "Copie impossible dans ce navigateur";
+  });
+  $("pdf").insertAdjacentHTML("afterbegin", M.icone("telecharger", 16));
+  $("pdf").addEventListener("click", function () {
+    if (!dernier) return;
+    var nom = window.MiniPdf.nomFichier(["Penalites de retard", dernier.dossier].filter(Boolean).join(" "));
+    justificatif(dernier).telecharger(nom + ".pdf");
+    $("etatNote").textContent = "Justificatif téléchargé";
+  });
+  window.justificatifPdf = function () { return dernier ? justificatif(dernier) : null; };   // pour les contrôles
+  window.calculPenalites = calculPenalites;                                                   // pour les contrôles
+  ["client", "creancier"].forEach(function (id) { $(id).addEventListener("change", proposeMultiple); });
+  ids.forEach(function (id) {
+    $(id).addEventListener("input", calcule);
+    $(id).addEventListener("change", calcule);
+  });
+  calcule();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,476 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Loyer d'un bureau au domicile du dirigeant pris en charge par sa société : loyer mensuel calculé sur la surface et le loyer au m2 de la commune (Carte des loyers du ministère), charges en 614, écritures des 12 mois et aide à la déclaration des revenus fonciers. Gratuit, sans envoi de données.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Loyer du bureau à domicile — Le Fil d’Ariane</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Le Fil d’Ariane">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Loyer du bureau à domicile — Le Fil d’Ariane">
+<meta property="og:description" content="Loyer d'un bureau au domicile du dirigeant pris en charge par sa société : loyer calculé sur la surface et le loyer au m2 de la commune, charges en 614, écritures des 12 mois et aide à la déclaration.">
+<meta property="og:url" content="https://fildariane.fr/loyer-bureau.html">
+<link rel="canonical" href="https://fildariane.fr/loyer-bureau.html">
+<meta property="og:image" content="https://fildariane.fr/images/og/loyer-bureau.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="« Loyer du bureau à domicile », un outil du Fil d’Ariane, sur un navire dans la tempête, avec le slogan « Quand la période fiscale se déchaîne, gardez le cap. »">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="commun.css">
+<!-- Polices de tout écran, demandées dès l'en-tête plutôt qu'après la lecture du style. -->
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* Recherche de la commune : la liste des communes trouvées reprend le menu à recherche commun. */
+.choix-liste li small { color: var(--muted); font-family: var(--mono); font-size: 11px; margin-left: 6px; }
+.prudence { color: var(--rouge); }
+.declaration { font-size: 15px; line-height: 1.6; }
+.declaration ul { margin: 6px 0 0; padding-left: 20px; }
+.declaration li { margin: 4px 0; }
+.declaration .case { font-family: var(--mono); font-weight: 700; color: var(--blue-texte); }
+</style>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur">
+    <p class="eyebrow">Générateur d'écritures — bureau au domicile du dirigeant</p>
+    <h1>Loyer du bureau <em>à domicile.</em></h1>
+    <p class="lead">Cet outil calcule le loyer qu'une société peut verser à son dirigeant pour un bureau à son domicile. Il part de la surface et du loyer au m² de la commune, ajoute les charges, prépare les 12 mois d'écritures et explique comment déclarer ce loyer.</p>
+    <p class="lead">Choisissez la commune et renseignez la configuration. Les écritures sont générées aussitôt, prêtes à être copiées puis collées dans ACDCompta ou Sage Génération Experts.</p>
+
+    <div class="grille">
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">01 — Configuration</p>
+          <div class="champ">
+            <label for="dossier">Dossier<span class="aide">Facultatif, pour la note et le PDF</span></label>
+            <input id="dossier" type="text" value="MIRABELLE ENTREPRISE">
+          </div>
+          <div class="champ">
+            <label for="dirigeant">Dirigeant bailleur</label>
+            <input id="dirigeant" type="text" value="Henri MARCHAL">
+          </div>
+          <div class="champ">
+            <label for="commune">Commune du logement<span class="aide">Tapez le nom, ou le numéro du département, puis choisissez dans la liste</span></label>
+            <div class="recherche-liste">
+              <input id="commune" type="text" autocomplete="off" spellcheck="false" value="Nantes (44)" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="choixCommunes">
+              <ul class="choix-liste" id="choixCommunes" role="listbox" hidden></ul>
+            </div>
+          </div>
+          <div class="champ pleine">
+            <label for="logement">Logement</label>
+            <select id="logement" class="segments">
+              <option value="app">Appartement</option>
+              <option value="mai">Maison</option>
+            </select>
+          </div>
+          <div class="champ">
+            <label for="surface">Surface du bureau (m2)<span class="aide">Mesurez la pièce. 12 m2, taille courante d'une chambre dans un logement récent, est indicatif</span></label>
+            <input id="surface" class="droite" type="text" inputmode="decimal" value="12">
+          </div>
+          <div class="champ">
+            <label for="m2Force">Loyer au m2 forcé<span class="aide" id="aideM2">Vide : loyer de la commune</span></label>
+            <input id="m2Force" class="droite" type="text" inputmode="decimal">
+          </div>
+          <div class="champ">
+            <label for="charges">Charges (% du loyer)<span class="aide">Électricité, chauffage, internet du bureau</span></label>
+            <input id="charges" class="droite" type="text" inputmode="decimal" value="10">
+          </div>
+          <div class="champ">
+            <label for="date">Date de la 1re écriture</label>
+            <input id="date" type="date" value="2026-01-31">
+          </div>
+          <div class="champ">
+            <label for="mois">Nombre de mois<span class="aide">Entre 1 et 36</span></label>
+            <input id="mois" type="number" min="1" max="36" step="1" value="12">
+          </div>
+          <div class="champ">
+            <label for="piece">Pièce</label>
+            <input id="piece" type="text" placeholder="Bail" value="Bail">
+          </div>
+          <div class="champ">
+            <label for="cptLoyer">Compte du loyer</label>
+            <input id="cptLoyer" type="text" inputmode="numeric" value="613200">
+          </div>
+          <div class="champ">
+            <label for="cptCharges">Compte des charges</label>
+            <input id="cptCharges" type="text" inputmode="numeric" value="614000">
+          </div>
+          <div class="champ">
+            <label for="cptDirigeant">Compte du dirigeant<span class="aide">Compte courant, au crédit</span></label>
+            <input id="cptDirigeant" type="text" inputmode="numeric" value="455100">
+          </div>
+          <div class="champ total">
+            <span class="etiquette">Loyer et charges par mois</span>
+            <span class="valeur" id="mensuel"></span>
+          </div>
+          <ul class="alertes" id="alertes"></ul>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">02 — Vérification</p>
+          <div class="champ"><span class="etiquette">Total débit</span><span class="valeur droite" id="totDebit"></span></div>
+          <div class="champ"><span class="etiquette">Total crédit</span><span class="valeur droite" id="totCredit"></span></div>
+          <div class="champ"><span class="etiquette">Équilibre</span><span class="valeur droite"><span id="equilibre"></span></span></div>
+          <div class="champ"><span class="etiquette">Lignes générées</span><span class="valeur droite" id="nbLignes"></span></div>
+        </section>
+      </div>
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">03 — Calcul du loyer</p>
+          <p class="resultat" id="resultat"></p>
+          <div class="champ"><span class="etiquette">Loyer au m2 de la commune</span><span class="valeur droite" id="m2Commune"></span></div>
+          <div class="champ"><span class="etiquette">Loyer au m2 retenu</span><span class="valeur droite" id="m2Retenu"></span></div>
+          <div class="champ"><span class="etiquette">Loyer mensuel</span><span class="valeur droite" id="loyerMois"></span></div>
+          <div class="champ"><span class="etiquette">Charges mensuelles</span><span class="valeur droite" id="chargesMois"></span></div>
+          <div class="champ"><span class="etiquette">Loyer de la période</span><span class="valeur droite" id="loyerPeriode"></span></div>
+          <div class="champ"><span class="etiquette">Charges de la période</span><span class="valeur droite" id="chargesPeriode"></span></div>
+          <p class="aide-bloc" id="sourceLoyer"></p>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">04 — Aide à la déclaration du dirigeant</p>
+          <div class="declaration" id="declaration"></div>
+        </section>
+
+        <section class="panel">
+          <div class="barre">
+            <p class="eyebrow">05 — Note de calcul</p>
+            <div class="actions">
+              <span class="etat" id="etatNote" role="status"></span>
+              <button class="btn ghost" id="copierNote" type="button">Copier la note</button>
+              <button class="btn ghost" id="pdf" type="button">Télécharger le justificatif PDF</button>
+            </div>
+          </div>
+          <p class="note" id="note"></p>
+        </section>
+
+        <section class="panel">
+          <div class="barre">
+            <p class="eyebrow">06 — Écritures</p>
+            <div class="actions">
+              <span class="etat" id="etat" role="status"></span>
+              <button class="btn" id="copier" type="button">Copier pour ACDCompta</button>
+            </div>
+          </div>
+          <div class="cadre-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>N°</th><th>Date</th><th>Pièce</th><th>Compte</th><th>Libellé</th>
+                  <th class="droite">Débit</th><th class="droite">Crédit</th>
+                </tr>
+              </thead>
+              <tbody id="lignes"></tbody>
+            </table>
+          </div>
+          <div class="vide" id="vide" hidden></div>
+        </section>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Colonnes copiées : date — pièce — compte — libellé — débit — crédit</span>
+    <span>Calcul effectué dans votre navigateur : vos saisies ne sont jamais envoyées.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script src="pdf.js"></script>
+<!-- Source des loyers et seule commune de l'exemple (Nantes) : de quoi calculer dès l'ouverture.
+     Les loyers des 34 900 communes (loyers-communes.js, environ 400 Ko compressés) ne sont
+     chargés qu'au premier usage du champ commune. -->
+<script src="loyers-communes-exemple.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, $ = M.$;
+  var ids = ["dossier", "dirigeant", "commune", "logement", "surface", "m2Force", "charges", "date", "mois", "piece",
+             "cptLoyer", "cptCharges", "cptDirigeant"];
+  var MICRO_FONCIER = 1500000;   // plafond du micro-foncier, en centimes (15 000 €)
+  var note = "", dernier = null;
+
+  // ---------- Communes ----------
+  var COMMUNES = null;           // [{ code, nom, dep, app, appPrudence, mai, maiPrudence, cle }]
+  var COMPLETES = false;         // faux tant que seule la commune de l'exemple est connue
+  var chargement = null, echec = false;
+  function simple(s) { return String(s).toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Z0-9]+/g, " ").trim(); }
+  function libelleCommune(c) { return c.nom + " (" + c.dep + ")"; }
+  function lisCommunes() {
+    var L = window.LOYERS_COMMUNES;
+    if (!L) return;
+    COMMUNES = L.communes.split("\n").map(function (l) {
+      var p = l.split("|");
+      return { code: p[0], nom: p[1], dep: p[2], app: Number(p[3]), appPrudence: p[4] === "1", mai: Number(p[5]), maiPrudence: p[6] === "1",
+               cle: simple(p[1]) };
+    });
+    COMPLETES = !L.partiel;
+  }
+  lisCommunes();
+  // Toutes les communes, chargées une seule fois, dès qu'on touche au champ commune.
+  function chargeToutes() {
+    if (COMPLETES || chargement) return;
+    echec = false;
+    chargement = document.createElement("script");
+    chargement.src = "loyers-communes.js";
+    chargement.onload = function () {
+      lisCommunes();
+      if (document.activeElement === $("commune")) $("commune").dispatchEvent(new Event("input"));
+      calcule();
+    };
+    chargement.onerror = function () { chargement.remove(); chargement = null; echec = true; calcule(); };
+    document.body.appendChild(chargement);
+  }
+  ["focus", "pointerdown", "input"].forEach(function (ev) { $("commune").addEventListener(ev, chargeToutes); });
+  // La commune choisie : celle dont « nom (département) » correspond exactement au champ.
+  function communeChoisie() {
+    if (!COMMUNES) return null;
+    var v = simple($("commune").value);
+    for (var i = 0; i < COMMUNES.length; i++) if (simple(libelleCommune(COMMUNES[i])) === v) return COMMUNES[i];
+    return null;
+  }
+  // Communes proposées : celles dont le nom commence par le texte tapé, puis celles qui le
+  // contiennent ; un numéro de département seul (« 44 ») liste les communes de ce département.
+  function cherche(texte) {
+    var t = simple(texte.replace(/\(\s*\d+[AB]?\s*\)$/i, ""));
+    if (!COMMUNES || t.length < 2) return [];
+    if (/^\d[\dAB]?$/.test(t)) return COMMUNES.filter(function (c) { return c.dep === t; }).slice(0, 8);
+    // Toutes les communes qui conviennent, puis les noms exacts d'abord (« Saint-Denis » avant
+    // « Saint-Denis-de-Méré »), puis les plus courts, puis l'ordre des codes INSEE.
+    var debut = [], milieu = [];
+    for (var i = 0; i < COMMUNES.length; i++) {
+      var c = COMMUNES[i];
+      if (c.cle.indexOf(t) === 0) debut.push(c);
+      else if (c.cle.indexOf(" " + t) !== -1) milieu.push(c);
+    }
+    var ordre = function (a, b) { return (b.cle === t) - (a.cle === t) || a.cle.length - b.cle.length; };
+    return debut.sort(ordre).concat(milieu.sort(ordre)).slice(0, 8);
+  }
+  var proposees = [], active = -1;
+  function afficheChoix() {
+    var ul = $("choixCommunes");
+    ul.textContent = "";
+    proposees.forEach(function (c, k) {
+      var li = document.createElement("li");
+      li.setAttribute("role", "option");
+      li.setAttribute("aria-selected", String(k === active));
+      li.textContent = c.nom;
+      var s = document.createElement("small");
+      s.textContent = c.dep;
+      li.appendChild(s);
+      li.addEventListener("mousedown", function (e) { e.preventDefault(); choisit(c); });
+      ul.appendChild(li);
+    });
+    ul.hidden = !proposees.length;
+    $("commune").setAttribute("aria-expanded", String(!!proposees.length));
+  }
+  function choisit(c) {
+    $("commune").value = libelleCommune(c);
+    proposees = []; active = -1;
+    afficheChoix();
+    calcule();
+  }
+  $("commune").addEventListener("input", function () {
+    proposees = communeChoisie() ? [] : cherche($("commune").value);
+    active = proposees.length ? 0 : -1;
+    afficheChoix();
+  });
+  $("commune").addEventListener("keydown", function (e) {
+    if ($("choixCommunes").hidden) return;
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+      e.preventDefault();
+      active = (active + (e.key === "ArrowDown" ? 1 : -1) + proposees.length) % proposees.length;
+      afficheChoix();
+    } else if (e.key === "Enter" && active >= 0) { e.preventDefault(); choisit(proposees[active]); }
+    else if (e.key === "Escape") { proposees = []; afficheChoix(); e.stopPropagation(); }
+  });
+  $("commune").addEventListener("blur", function () { proposees = []; afficheChoix(); });
+
+  function nombre(c) { return M.affiche(c); }
+
+  function calcule() {
+    var v = {};
+    ids.forEach(function (id) { v[id] = $(id).value.trim(); });
+    var alertes = [], ecritures = [], blocage = "";
+    v.piece = v.piece || "Bail";
+    var commune = communeChoisie(), maison = v.logement === "mai";
+    var m2Commune = commune ? (maison ? commune.mai : commune.app) : null;
+    var prudenceCommune = commune ? (maison ? commune.maiPrudence : commune.appPrudence) : false;
+    var m2Force = v.m2Force ? M.centimes(v.m2Force) : null;
+    var surface = M.centimes(v.surface);          // en centièmes de m2
+    var taux = M.centimes(v.charges);             // en centièmes de %
+    var d = M.lireDate(v.date), nb = parseInt(v.mois, 10), moisValide = /^\d+$/.test(v.mois) && nb >= 1 && nb <= 36;
+    $("surface").classList.toggle("erreur", isNaN(surface) || surface <= 0);
+    $("charges").classList.toggle("erreur", isNaN(taux) || taux < 0);
+    $("m2Force").classList.toggle("erreur", m2Force !== null && (isNaN(m2Force) || m2Force <= 0));
+    $("commune").classList.toggle("erreur", (COMPLETES || echec) && !commune && !m2Force);
+    $("date").classList.toggle("erreur", !d);
+    $("mois").classList.toggle("erreur", !moisValide);
+    $("aideM2").textContent = m2Commune ? "Vide : " + nombre(m2Commune) + " €/m2 à " + commune.nom : "Vide : loyer de la commune";
+
+    var m2 = m2Force || m2Commune;
+    if (echec && !commune && !m2Force) blocage = "Les loyers des communes n'ont pas pu être chargés. Vérifiez la connexion, puis cliquez de nouveau dans le champ commune.";
+    else if (!COMPLETES && !commune && !m2Force) blocage = "Chargement des loyers des communes…";
+    else if (!m2) blocage = "Choisissez la commune du logement dans la liste, ou saisissez un loyer au m2 forcé.";
+    else if (isNaN(m2) || m2 <= 0) blocage = "Le loyer au m2 forcé n'est pas un montant valide.";
+    else if (isNaN(surface) || surface <= 0) blocage = "Indiquez la surface du bureau en m2.";
+    else if (isNaN(taux) || taux < 0) blocage = "Le pourcentage de charges n'est pas valide.";
+    else if (!d || !moisValide) blocage = "Renseignez la date et le nombre de mois (entre 1 et 36).";
+
+    var loyer = 0, charges = 0;
+    if (!blocage) {
+      loyer = Math.round(m2 * surface / 100);         // centimes par mois
+      charges = Math.round(loyer * taux / 10000);
+      if (prudenceCommune && !m2Force) alertes.push("Le ministère invite à lire avec prudence le loyer de " + commune.nom + " (peu d'annonces ou estimation à partir de communes voisines) : vérifiez-le avec des annonces locales ou un avis de valeur.");
+      if (surface > 3000) alertes.push("Un bureau de plus de 30 m2 est inhabituel : la surface doit correspondre à la pièce réellement consacrée à l'activité.");
+      if (taux > 3000) alertes.push("Des charges de plus de 30 % du loyer sont élevées : elles doivent correspondre aux frais réels du bureau.");
+      [{ cpt: v.cptLoyer, nom: "le compte du loyer" }, { cpt: v.cptCharges, nom: "le compte des charges" }, { cpt: v.cptDirigeant, nom: "le compte du dirigeant" }]
+        .forEach(function (c) { if (!c.cpt) alertes.push("Renseignez " + c.nom + " : ses lignes ne sont pas générées."); });
+      var nomLib = v.dirigeant || "Dirigeant";
+      for (var k = 0; k < nb; k++) {
+        var dt = M.decale(d, k), periode = " " + dt.a + "." + M.deux(dt.m), premier = true;
+        [{ cpt: v.cptDirigeant, mnt: loyer + charges, lib: "Loyer bureau", credit: true },
+         { cpt: v.cptLoyer, mnt: loyer, lib: "Loyer bureau" },
+         { cpt: v.cptCharges, mnt: charges, lib: "Charges bureau" }].forEach(function (l) {
+          if (!l.mnt || !l.cpt) return;
+          ecritures.push({ date: M.dateFr(dt), piece: v.piece, compte: l.cpt, libelle: nomLib + " - " + l.lib + periode,
+                           debit: l.credit ? null : l.mnt, credit: l.credit ? l.mnt : null, debut: premier });
+          premier = false;
+        });
+      }
+    }
+
+    var loyerPeriode = loyer * (blocage ? 0 : nb), chargesPeriode = charges * (blocage ? 0 : nb);
+    var annuel = loyer * 12;
+    $("mensuel").textContent = blocage ? "—" : M.affiche(loyer + charges) + " €";
+    $("resultat").textContent = blocage ? "—" : M.affiche(loyer) + " €";
+    $("m2Commune").textContent = m2Commune ? nombre(m2Commune) + " €/m2" + (prudenceCommune ? " (prudence)" : "") : "—";
+    $("m2Retenu").textContent = blocage ? "—" : nombre(m2) + " €/m2" + (m2Force ? " (forcé)" : "");
+    $("loyerMois").textContent = blocage ? "—" : nombre(m2) + " × " + M.affiche(surface).replace(/,00$/, "") + " m2 = " + M.affiche(loyer) + " €";
+    $("chargesMois").textContent = blocage ? "—" : M.affiche(charges) + " € (" + M.affiche(taux).replace(/,00$/, "") + " %)";
+    $("loyerPeriode").textContent = blocage ? "—" : M.affiche(loyerPeriode) + " € sur " + nb + " mois";
+    $("chargesPeriode").textContent = blocage ? "—" : M.affiche(chargesPeriode) + " €";
+    var L = window.LOYERS_COMMUNES;
+    var src = $("sourceLoyer");
+    src.textContent = "";
+    if (L) {
+      var a = document.createElement("a");
+      a.href = L.source; a.target = "_blank"; a.rel = "noopener";
+      a.textContent = L.titre;
+      src.append("Loyer au m2 : ", a, ", " + L.producteur + ", publié le " + M.dateFr(M.lireDate(L.misAJour)) +
+                 ". Loyer d'annonce estimé pour " + (maison ? "une maison louée" : "un appartement loué") +
+                 " vide, charges comprises ; ce n'est pas une moyenne mais une estimation à partir des annonces. La surface de 12 m2 proposée par défaut est indicative : retenez la surface mesurée du bureau.");
+    }
+
+    // ---------- Aide à la déclaration du dirigeant ----------
+    var decl = $("declaration");
+    decl.textContent = "";
+    note = ""; dernier = null;
+    if (!blocage) {
+      var micro = annuel <= MICRO_FONCIER;
+      var imposable = Math.round(annuel * 0.7);
+      var html = [];
+      html.push("<p>Le loyer d'un local loué vide est un <strong>revenu foncier</strong> pour " + echappe(v.dirigeant || "le dirigeant") + ". Sur une année pleine, il perçoit <strong>" + M.affiche(annuel) + " €</strong> de loyers (charges non comprises).</p>");
+      html.push(micro
+        ? "<ul><li><strong>Régime micro-foncier</strong> si l'ensemble de ses loyers fonciers ne dépasse pas 15 000 € par an : il porte <strong>" + M.affiche(annuel) + " €</strong> en case <span class=\"case\">4BE</span> de la déclaration de revenus 2042.</li>" +
+          "<li>L'administration applique d'office un abattement de 30 % pour frais : le revenu imposable de ce loyer est d'environ <strong>" + M.affiche(imposable) + " €</strong>, soumis à l'impôt sur le revenu et aux prélèvements sociaux.</li>"
+        : "<ul><li>Les loyers dépassent 15 000 € par an : le <strong>régime réel</strong> s'impose, avec la déclaration 2044 ; le revenu net se reporte case <span class=\"case\">4BA</span> de la 2042.</li>");
+      html.push("<li>Les <strong>charges</strong> remboursées (" + M.affiche(charges * 12) + " € par an) ne s'ajoutent pas au montant déclaré quand elles couvrent les frais réels du bureau : la déclaration se fait « charges non comprises ».</li>");
+      html.push("<li>S'il perçoit d'autres loyers, c'est le total de ses revenus fonciers qui se compare au seuil de 15 000 € et qui se déclare.</li></ul>");
+      html.push("<p><strong>À vérifier avant de passer les écritures :</strong></p><ul>" +
+        "<li>un <strong>bail écrit</strong> entre la société et le dirigeant, qui décrit la pièce et sa surface ;</li>" +
+        "<li>une pièce <strong>réellement et exclusivement</strong> consacrée à l'activité ;</li>" +
+        "<li>une <strong>convention réglementée</strong> : approbation par les associés (SARL) ou selon les statuts (SAS) ;</li>" +
+        "<li>un loyer <strong>au prix du marché</strong> : au-delà, l'excédent n'est pas déductible pour la société ;</li>" +
+        "<li>à la revente du logement, la part louée peut perdre l'exonération de plus-value de la résidence principale.</li></ul>");
+      decl.innerHTML = html.join("");
+
+      var objet = (v.dossier ? v.dossier + " : " : "") + "loyer du bureau de " + (v.dirigeant || "du dirigeant") + (commune ? " à " + commune.nom : "");
+      note = objet + ", " + (maison ? "maison" : "appartement") + ". " +
+             "Loyer mensuel = " + nombre(m2) + " €/m2 x " + M.affiche(surface).replace(/,00$/, "") + " m2 = " + M.affiche(loyer) + " Euros" +
+             (m2Force ? " (loyer au m2 forcé)" : " (loyer au m2 de la commune, " + (L ? L.titre.replace(/\s*-\s*Indicateurs.*$/, "") + " " + L.millesime : "carte des loyers") + ", charges comprises)") + ". " +
+             "Charges mensuelles = " + M.affiche(loyer) + " x " + M.affiche(taux).replace(/,00$/, "") + " % = " + M.affiche(charges) + " Euros. " +
+             "Sur " + nb + " mois : " + M.affiche(loyerPeriode) + " Euros au compte " + v.cptLoyer + " et " + M.affiche(chargesPeriode) + " Euros au compte " + v.cptCharges +
+             ", au crédit du compte " + v.cptDirigeant + ". " +
+             (micro ? "Déclaration du dirigeant : " + M.affiche(annuel) + " Euros de loyers annuels en case 4BE (micro-foncier, abattement de 30 %)."
+                    : "Déclaration du dirigeant : régime réel (2044), loyers annuels supérieurs à 15 000 Euros.");
+      dernier = { dossier: v.dossier, dirigeant: v.dirigeant, commune: commune, maison: maison, surface: surface, m2: m2, m2Force: !!m2Force,
+                  m2Commune: m2Commune, prudence: prudenceCommune, taux: taux, loyer: loyer, charges: charges, nb: nb, loyerPeriode: loyerPeriode,
+                  chargesPeriode: chargesPeriode, annuel: annuel, micro: micro, imposable: imposable, ecritures: ecritures,
+                  comptes: { loyer: v.cptLoyer, charges: v.cptCharges, dirigeant: v.cptDirigeant } };
+    }
+    note = M.aLaLigne(note);
+    M.afficheNote($("note"), note || "La note s'affichera une fois la configuration complète.");
+    $("copierNote").disabled = !note;
+    $("pdf").disabled = !dernier;
+    $("etatNote").textContent = "";
+    M.rendre(ecritures, blocage, alertes);
+  }
+  function echappe(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+
+  // Justificatif PDF : bases du loyer, source officielle, montants, déclaration et écritures.
+  function justificatif(d) {
+    var L = window.LOYERS_COMMUNES || {};
+    var f = window.MiniPdf.fiche("Loyer du bureau à domicile");
+    f.section("Identification");
+    f.ligne("Société", d.dossier).ligne("Dirigeant bailleur", d.dirigeant)
+     .ligne("Commune", d.commune ? d.commune.nom + " (" + d.commune.dep + "), code INSEE " + d.commune.code : "—")
+     .ligne("Logement", d.maison ? "Maison" : "Appartement");
+    f.section("Calcul du loyer");
+    f.ligne("Surface du bureau", M.affiche(d.surface).replace(/,00$/, "") + " m2")
+     .ligne("Loyer au m2 de la commune", d.m2Commune ? M.affiche(d.m2Commune) + " €" + (d.prudence ? " (à lire avec prudence)" : "") : "—")
+     .ligne("Loyer au m2 retenu", M.affiche(d.m2) + " €" + (d.m2Force ? " (forcé)" : ""))
+     .ligne("Loyer mensuel", M.affiche(d.loyer) + " €")
+     .ligne("Charges mensuelles (" + M.affiche(d.taux).replace(/,00$/, "") + " %)", M.affiche(d.charges) + " €");
+    f.total("Loyer et charges sur " + d.nb + " mois", M.affiche(d.loyerPeriode + d.chargesPeriode) + " €");
+    f.texte("Source du loyer au m2 : " + (L.titre || "carte des loyers") + ", " + (L.producteur || "") + " (" + (L.source || "") +
+            "). Loyer d'annonce estimé, charges comprises, pour un bien loué vide.");
+    f.section("Déclaration du dirigeant");
+    f.ligne("Loyers annuels (charges non comprises)", M.affiche(d.annuel) + " €")
+     .ligne("Régime", d.micro ? "Micro-foncier, case 4BE de la 2042" : "Réel, déclaration 2044, case 4BA");
+    if (d.micro) f.ligne("Revenu imposable après abattement de 30 %", M.affiche(d.imposable) + " €");
+    f.ecritures(d.ecritures, M.affiche);
+    return f;
+  }
+
+  $("copierNote").addEventListener("click", function () {
+    var fait = function () { $("etatNote").textContent = "Note copiée"; };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(note).then(fait, function () { $("etatNote").textContent = "Copie impossible dans ce navigateur"; });
+    } else $("etatNote").textContent = "Copie impossible dans ce navigateur";
+  });
+  $("pdf").insertAdjacentHTML("afterbegin", M.icone("telecharger", 16));
+  $("pdf").addEventListener("click", function () {
+    if (!dernier) return;
+    var nom = window.MiniPdf.nomFichier(["Loyer bureau", dernier.dirigeant, dernier.dossier].filter(Boolean).join(" "));
+    justificatif(dernier).telecharger(nom + ".pdf");
+    $("etatNote").textContent = "Justificatif téléchargé";
+  });
+  window.justificatifPdf = function () { return dernier ? justificatif(dernier) : null; };   // pour les contrôles
+  M.brancher(ids, calcule);
+})();
+</script>
+</body>
+</html>

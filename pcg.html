@@ -1,0 +1,428 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Plan de comptes normé aux libellés intelligibles : numéros à six chiffres, recherche par numéro ou par libellé, filtre par catégorie de révision et regroupement par racine.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Plan de comptes normé aux libellés intelligibles — Le Fil d’Ariane</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Le Fil d’Ariane">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Plan de comptes normé aux libellés intelligibles — Le Fil d’Ariane">
+<meta property="og:description" content="Plan de comptes normé aux libellés intelligibles : numéros à six chiffres, recherche par numéro ou par libellé, filtre par catégorie de révision et regroupement par racine.">
+<meta property="og:url" content="https://fildariane.fr/pcg.html">
+<link rel="canonical" href="https://fildariane.fr/pcg.html">
+<meta property="og:image" content="https://fildariane.fr/images/og/pcg.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="« Plan de comptes », un outil du Fil d’Ariane, sur un navire dans la tempête, avec le slogan « Quand la période fiscale se déchaîne, gardez le cap. »">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="commun.css">
+<!-- Polices de tout écran, demandées dès l'en-tête plutôt qu'après la lecture du style. -->
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<script>
+// Version compacte (pcg.html?fenetre), ouverte par l'icône du menu dans une fenêtre à part :
+// la classe est posée avant l'affichage, pour que la page n'apparaisse pas d'abord en entier.
+if (/[?&]fenetre(=|&|$)/.test(location.search)) document.documentElement.classList.add("fenetre-pcg");
+</script>
+<style>
+/* Version compacte : ni menu, ni colonne des filtres, ni introduction, ni pied de page ; la
+   recherche reste en haut de la fenêtre, la liste des comptes juste dessous. */
+html.fenetre-pcg, html.fenetre-pcg body { display: block !important; background: var(--cream); }
+html.fenetre-pcg #contenu { min-height: 100vh; }
+html.fenetre-pcg :is(#menu, #filtres, #fond, #barre-mobile, .site-footer, #page > .eyebrow, #page > h1, #page > .lead) { display: none !important; }
+html.fenetre-pcg #contenu { margin: 0 !important; box-shadow: none; --barre-page: 0px; }
+html.fenetre-pcg #copier-lien { display: none !important; }
+html.fenetre-pcg main { padding: 0 !important; }
+html.fenetre-pcg #page { max-width: none; padding: 0 16px 24px !important; }
+.fenetre-tete { position: sticky; top: calc(var(--bandeau, 0px) / var(--zoom, 1)); z-index: 30; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 210px);
+  align-items: center; gap: 8px 10px; margin: 0 -16px 12px; padding: 12px 16px; background: var(--cream); border-bottom: 1px solid var(--line); }
+.fenetre-tete strong { grid-area: 1 / 1; font-size: 14px; color: var(--blue-texte); }
+.fenetre-tete .etat { grid-area: 1 / 2; justify-self: end; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.fenetre-tete #recherche { grid-area: 2 / 1; }
+.fenetre-tete :is(#recherche, .fenetre-categorie input) { width: 100%; height: 38px; padding: 0 12px; font-family: var(--mono); font-size: 13px; color: var(--ink);
+  background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: var(--rayon-bouton); }
+.fenetre-tete .fenetre-categorie input { padding-right: 30px; }
+.fenetre-tete :is(#recherche, .fenetre-categorie input):focus { outline: 2px solid var(--blue-texte); outline-offset: 1px; border-color: var(--blue-texte); }
+.fenetre-tete #recherche::placeholder { color: var(--muted); opacity: 1; }
+.fenetre-tete .fenetre-categorie { grid-area: 2 / 2; min-width: 0; }
+/* Regroupement (2 et 3 chiffres, 2 ou 3) : sous la recherche, sur toute la largeur. */
+.fenetre-tete .fenetre-regroupement { grid-area: 3 / 1 / 4 / 3; }
+.fenetre-tete .fenetre-regroupement button { flex: 1 1 0; height: 30px; min-height: 0; padding: 0 8px; font-size: 13px; white-space: nowrap; }
+/* Coche de la pastille « PCG 2025 » (commun.css, .pcg-reforme), à la taille du texte. */
+.pcg-reforme svg.icone { margin-right: 4px; vertical-align: -2px; }
+</style>
+</head>
+<body class="avec-filtres">
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+
+<!-- Second menu : recherche et filtre par catégorie. Une colonne à gauche, toujours affichée sur ordinateur.
+     Sur téléphone, un volet ouvert par le bouton « Filtres » de la barre du haut. -->
+<aside id="filtres" aria-label="Recherche et filtres">
+  <header>
+    <div><span class="eyebrow">Plan de comptes</span><span class="etat" id="compteur" role="status"></span></div>
+    <strong id="titre-filtre"></strong>
+  </header>
+  <div class="defile">
+    <label class="titre" for="recherche">Rechercher</label>
+    <input id="recherche" type="search" autocomplete="off" spellcheck="false" placeholder="6226, honoraires…">
+    <p class="titre" id="titre-categories">Catégories</p>
+    <div class="pcg-categories" id="categories" role="group" aria-labelledby="titre-categories"></div>
+    <p class="titre" id="titre-reforme">Réforme PCG 2025</p>
+    <div class="pcg-categories" id="reforme" role="group" aria-labelledby="titre-reforme"></div>
+    <p class="titre" id="titre-regroupement">Regroupement</p>
+    <div class="pcg-categories" id="regroupement" role="group" aria-labelledby="titre-regroupement"></div>
+  </div>
+  <footer><button id="effacer" type="button" disabled>Tout afficher</button></footer>
+</aside>
+
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+  <button id="ouvrir-filtres" type="button" aria-controls="filtres" aria-expanded="false">Filtres</button>
+</div>
+
+<main>
+  <div class="conteneur prose pcg" id="page">
+    <p class="eyebrow">Référentiel</p>
+    <h1>Plan de comptes <em>normé.</em></h1>
+    <p class="lead">Cet outil retrouve le compte à utiliser, avec un numéro à six chiffres et un libellé clair, pour tenir tous les dossiers avec les mêmes comptes.</p>
+    <p class="lead">Tapez un numéro ou un mot du libellé, ou choisissez une catégorie. Les comptes sont regroupés par racine : leurs deux premiers chiffres, divisés par défaut selon les trois premiers ; le choix « Regroupement » propose aussi deux ou trois chiffres seuls. Un clic sur un libellé, ou sur le bouton placé après lui, le copie. Une pastille signale les comptes touchés par la réforme du plan comptable de 2025 : « <span class="icone-texte" data-icone="valide" aria-hidden="true"></span> PCG 2025 » pour un compte du nouveau plan, « Avant 2025 » pour un compte de l'ancien plan.</p>
+
+    <div id="liste"></div>
+    <p class="vide" id="aucun" hidden>Aucun compte ne correspond à cette recherche.</p>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Le Fil d’Ariane — générateurs d'écritures pour ACDCompta et Sage Génération Experts, sur <a href="https://fildariane.fr/">fildariane.fr</a></span>
+    <span>Calcul effectué dans votre navigateur : vos saisies ne sont jamais envoyées.</span>
+  </div>
+</footer>
+</div>
+<div id="message-copie" role="status" aria-live="polite"></div>
+
+<script src="commun.js"></script>
+<script>
+// Le fichier de données est demandé avec le numéro de version de commun.js : son adresse
+// change à chaque publication, donc le navigateur ne peut pas resservir un exemplaire
+// qu'il aurait gardé d'une version précédente.
+(function () {
+  var donnees = document.createElement("script");
+  donnees.src = "pcg-donnees.js?v=" + window.MiniOutils.VERSION;
+  donnees.onload = demarre;
+  donnees.onerror = function () {
+    var p = document.getElementById("aucun");
+    p.textContent = "Le plan de comptes n'a pas pu être chargé. Vérifiez la connexion, puis rechargez la page.";
+    p.hidden = false;
+  };
+  document.head.appendChild(donnees);
+})();
+
+function demarre() {
+  "use strict";
+  var $ = function (id) { return document.getElementById(id); };
+  var CATEGORIES = window.PCG.categories;
+  var COMPTES = window.PCG.comptes;          // [numéro, libellé, rang de la catégorie, réforme]
+  var categorie = -1;                        // -1 = toutes les catégories
+  // Réforme du PCG 2025, d'après la colonne d'Airtable : 0 = compte non concerné,
+  // 1 = compte du nouveau plan, 2 = compte de l'ancien plan.
+  var reforme = -1;                          // -1 = tous les comptes
+  // Garde-fou : des données d'avant la colonne de réforme n'ont que trois valeurs par compte.
+  // On masque alors le filtre plutôt que d'afficher des compteurs à zéro.
+  var AVEC_REFORME = COMPTES.length > 0 && COMPTES[0].length > 3;
+  var PASTILLES = {
+    1: ['nouveau', window.MiniOutils.icone("valide", 12) + 'PCG 2025', 'Compte du nouveau plan comptable (réforme 2025)'],
+    2: ['ancien', 'Avant 2025', 'Compte de l’ancien plan comptable, d’avant la réforme 2025']
+  };
+  var ICONE_COPIER = window.MiniOutils.icone("copier", 16);
+
+  // Texte comparable : minuscules, sans accents, pour que « tresorerie » trouve « Trésorerie ».
+  function simple(s) {
+    return s.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+  }
+  function echappe(s) {
+    return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  }
+  // Racine d'un compte : ses deux ou trois premiers chiffres, selon le regroupement choisi
+  // (gardé sur le poste). Les comptes auxiliaires, dont le numéro commence par une lettre,
+  // sont rangés ensemble à la fin.
+  var CLE_REGROUPEMENT = "mini-outils-pcg-regroupement";
+  // Trois modes : 2 (racine de deux chiffres), 3 (trois chiffres) ou 23 (par défaut : racine de deux
+  // chiffres, divisée en sous-groupes de trois chiffres).
+  var chiffres = 23;
+  try { var garde = localStorage.getItem(CLE_REGROUPEMENT); if (garde === "2" || garde === "3") chiffres = Number(garde); } catch (e) {}
+  function cle(numero, n) { return new RegExp("^\\d{" + n + "}").test(numero) ? numero.slice(0, n) : "Auxiliaires"; }
+  function racine(numero) { return cle(numero, chiffres === 3 ? 3 : 2); }
+  function pluriel(n, mot) { return n + " " + mot + (n > 1 ? "s" : ""); }
+
+  // Le texte de recherche de chaque compte est préparé une seule fois.
+  var INDEX = COMPTES.map(function (c) { return simple(c[0] + " " + c[1]); });
+
+  function boutonsCategories() {
+    var total = CATEGORIES.map(function () { return 0; });
+    COMPTES.forEach(function (c) { total[c[2]]++; });
+    var bouton = function (rang, nom, nombre) {
+      return '<button type="button" class="pcg-categorie" data-rang="' + rang + '" aria-pressed="' + (rang === -1) + '">' +
+             '<span class="lib">' + echappe(nom) + '</span><span class="nb">' + nombre + '</span></button>';
+    };
+    $("categories").innerHTML = bouton(-1, "Toutes", COMPTES.length) +
+      CATEGORIES.map(function (nom, i) { return bouton(i, nom, total[i]); }).join("");
+    var parReforme = [0, 0, 0];
+    COMPTES.forEach(function (c) { parReforme[c[3] || 0]++; });
+    $("reforme").innerHTML = bouton(-1, "Tous les comptes", COMPTES.length) +
+      bouton(1, "Nouveau plan (PCG 2025)", parReforme[1]) + bouton(2, "Ancien plan (avant 2025)", parReforme[2]);
+    // Regroupement : même dessin que les filtres ; le nombre affiché est celui des groupes.
+    $("regroupement").innerHTML = bouton(23, "Par 2 et 3 chiffres (40 › 401)", "") + bouton(2, "Par 2 chiffres (40, 41…)", "") + bouton(3, "Par 3 chiffres (401, 411…)", "");
+    majRegroupement();
+  }
+  function nombreGroupes(n) {
+    var vus = {};
+    COMPTES.forEach(function (c) { vus[/^\d+/.test(c[0]) ? c[0].slice(0, n) : "Auxiliaires"] = 1; });
+    return Object.keys(vus).length;
+  }
+  function choisitRegroupement(choix) {
+    chiffres = choix === 3 || choix === 2 ? choix : 23;
+    try { localStorage.setItem(CLE_REGROUPEMENT, String(chiffres)); } catch (err) {}
+    majRegroupement();
+    affiche();
+  }
+  function majRegroupement() {
+    // Version compacte : mêmes trois choix, en boutons sous la recherche.
+    if ($("regroupementFenetre")) Array.prototype.forEach.call($("regroupementFenetre").children, function (b) {
+      b.setAttribute("aria-pressed", String(Number(b.getAttribute("data-rang")) === chiffres));
+    });
+    Array.prototype.forEach.call($("regroupement").children, function (b) {
+      var n = Number(b.getAttribute("data-rang"));
+      b.setAttribute("aria-pressed", String(n === chiffres));
+      b.querySelector(".nb").textContent = n === 23 ? nombreGroupes(2) + " › " + nombreGroupes(3) : nombreGroupes(n);
+      b.title = n === 23 ? nombreGroupes(2) + " racines, " + nombreGroupes(3) + " sous-groupes" : nombreGroupes(n) + " groupes";
+    });
+  }
+
+  function affiche() {
+    // Chaque mot saisi doit se retrouver dans le numéro ou le libellé.
+    var mots = simple($("recherche").value).split(/\s+/).filter(Boolean);
+    var groupes = [], parRacine = {}, nombre = 0;
+    // Les compteurs des deux filtres tiennent compte l'un de l'autre et de la recherche :
+    // celui d'une catégorie compte ses comptes dans le choix de réforme en cours, et
+    // inversement. On voit ainsi d'avance qu'une combinaison ne donnera rien.
+    var parCategorie = CATEGORIES.map(function () { return 0; }), toutesCategories = 0;
+    var parReforme = [0, 0, 0], tousReforme = 0;
+    COMPTES.forEach(function (c, i) {
+      for (var m = 0; m < mots.length; m++) if (INDEX[i].indexOf(mots[m]) === -1) return;
+      var ref = c[3] || 0;
+      var dansCategorie = categorie === -1 || c[2] === categorie;
+      var dansReforme = reforme === -1 || ref === reforme;
+      if (dansReforme) { parCategorie[c[2]]++; toutesCategories++; }
+      if (dansCategorie) { parReforme[ref]++; tousReforme++; }
+      if (!dansCategorie || !dansReforme) return;
+      var r = racine(c[0]);
+      if (!parRacine[r]) { parRacine[r] = []; groupes.push(r); }
+      parRacine[r].push(c);
+      nombre++;
+    });
+
+    var table = function (lignes) {
+      return '<div class="cadre-table"><table><tbody>' +
+        lignes.map(function (c) {
+          var lib = echappe(c[1]), p = PASTILLES[c[3]];
+          var pastille = p ? ' <span class="pcg-reforme ' + p[0] + '" title="' + p[2] + '">' + p[1] + '</span>' : '';
+          return '<tr><td class="compte">' + echappe(c[0]) + '</td><td class="libelle">' + lib + pastille + '</td>' +
+                 '<td class="copie"><button type="button" class="pcg-copier" data-libelle="' + lib +
+                 '" title="Copier le libellé" aria-label="Copier le libellé « ' + lib + ' »">' + ICONE_COPIER + '</button></td></tr>';
+        }).join("") + '</tbody></table></div>';
+    };
+    $("liste").innerHTML = groupes.map(function (r) {
+      var lignes = parRacine[r];
+      var tete = '<section class="pcg-groupe"><h2><span class="numero">' + echappe(r) + '</span> ' + pluriel(lignes.length, "compte") + '</h2>';
+      if (chiffres !== 23 || r === "Auxiliaires") return tete + table(lignes) + '</section>';
+      // Mode 2 et 3 chiffres : sous-groupes de trois chiffres dans la racine de deux chiffres.
+      var sous = [], parSous = {};
+      lignes.forEach(function (c) { var k = cle(c[0], 3); if (!parSous[k]) { parSous[k] = []; sous.push(k); } parSous[k].push(c); });
+      return tete + sous.map(function (k) {
+        return '<div class="pcg-sous"><h3><span class="numero">' + echappe(k) + '</span> ' + pluriel(parSous[k].length, "compte") + '</h3>' + table(parSous[k]) + '</div>';
+      }).join("") + '</section>';
+    }).join("");
+
+    compteurs($("categories"), function (rang) { return rang === -1 ? toutesCategories : parCategorie[rang]; });
+    compteurs($("reforme"), function (code) { return code === -1 ? tousReforme : parReforme[code]; });
+
+    // Quand rien ne correspond, le message rappelle les filtres actifs.
+    if (!nombre) {
+      var actifs = [];
+      if ($("recherche").value.trim()) actifs.push("la recherche « " + $("recherche").value.trim() + " »");
+      if (categorie !== -1) actifs.push("la catégorie « " + CATEGORIES[categorie] + " »");
+      if (reforme === 1) actifs.push("le nouveau plan (PCG 2025)");
+      if (reforme === 2) actifs.push("l’ancien plan (avant 2025)");
+      $("aucun").textContent = actifs.length > 1
+        ? "Aucun compte ne réunit à la fois " + actifs.join(actifs.length > 2 ? ", " : " et ") + "."
+        : "Aucun compte ne correspond à cette recherche.";
+    }
+
+    var filtre = mots.length > 0 || categorie !== -1 || reforme !== -1;
+    $("compteur").textContent = filtre ? nombre + " / " + COMPTES.length : String(COMPTES.length);
+    $("titre-filtre").textContent = categorie === -1 ? "Toutes les catégories" : CATEGORIES[categorie];
+    $("aucun").hidden = nombre > 0;
+    $("effacer").disabled = !filtre;
+  }
+
+  // Met à jour le nombre affiché sur chaque bouton d'un filtre, et estompe ceux à zéro.
+  function compteurs(groupe, nombrePour) {
+    Array.prototype.forEach.call(groupe.children, function (b) {
+      var n = nombrePour(Number(b.getAttribute("data-rang")));
+      b.querySelector(".nb").textContent = n;
+      b.classList.toggle("vide", n === 0);
+    });
+  }
+
+  function choisit(rang) {
+    categorie = rang;
+    if ($("categorieFenetre")) $("categorieFenetre").value = String(rang);
+    Array.prototype.forEach.call($("categories").children, function (b) {
+      b.setAttribute("aria-pressed", String(Number(b.getAttribute("data-rang")) === rang));
+    });
+    affiche();
+  }
+  function choisitReforme(code) {
+    reforme = code;
+    Array.prototype.forEach.call($("reforme").children, function (b) {
+      b.setAttribute("aria-pressed", String(Number(b.getAttribute("data-rang")) === code));
+    });
+    affiche();
+  }
+
+  // ---------- Copie d'un libellé ----------
+  var minuterie;
+  function annonce(texte) {
+    var m = $("message-copie");
+    m.textContent = texte;
+    m.classList.add("visible");
+    clearTimeout(minuterie);
+    minuterie = setTimeout(function () { m.classList.remove("visible"); }, 1600);
+  }
+  function copie(texte, bouton) {
+    var ok = function () {
+      annonce("Libellé copié : " + texte);
+      bouton.classList.add("fait");
+      setTimeout(function () { bouton.classList.remove("fait"); }, 1600);
+    };
+    var secours = function () {
+      var ta = document.createElement("textarea");
+      ta.value = texte;
+      ta.style.position = "fixed"; ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      var reussi = false;
+      try { reussi = document.execCommand("copy"); } catch (e) { reussi = false; }
+      document.body.removeChild(ta);
+      if (reussi) ok(); else annonce("Copie impossible dans ce navigateur");
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(texte).then(ok, secours);
+    else secours();
+  }
+  $("liste").addEventListener("click", function (e) {
+    var b = e.target.closest(".pcg-copier");
+    if (b) { copie(b.getAttribute("data-libelle"), b); return; }
+    // Un clic sur le texte du libellé le copie aussi, sauf si l'on sélectionne une partie du texte.
+    var td = e.target.closest("td.libelle");
+    if (!td) return;
+    var sel = window.getSelection && String(window.getSelection());
+    if (sel) return;
+    var bouton = td.parentNode.querySelector(".pcg-copier");
+    if (bouton) copie(bouton.getAttribute("data-libelle"), bouton);
+  });
+
+  $("categories").addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    var rang = Number(b.getAttribute("data-rang"));
+    // Recliquer sur la catégorie active revient à « Toutes ».
+    choisit(rang === categorie ? -1 : rang);
+  });
+  $("regroupement").addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    choisitRegroupement(Number(b.getAttribute("data-rang")));
+  });
+  $("reforme").addEventListener("click", function (e) {
+    var b = e.target.closest("button");
+    if (!b) return;
+    var code = Number(b.getAttribute("data-rang"));
+    // Recliquer sur le choix actif revient à « Tous les comptes ».
+    choisitReforme(code === reforme ? -1 : code);
+  });
+  // Version compacte : la recherche et le compteur passent dans une barre en haut de la liste.
+  if (document.documentElement.classList.contains("fenetre-pcg")) {
+    var tete = document.createElement("div"), nom = document.createElement("strong");
+    tete.className = "fenetre-tete";
+    nom.textContent = "Plan de comptes";
+    $("recherche").setAttribute("aria-label", "Rechercher un compte");
+    // Liste déroulante des catégories : la même chose que les boutons de la colonne des filtres.
+    var liste = document.createElement("select"), cadreListe = document.createElement("div");
+    liste.id = "categorieFenetre";
+    liste.setAttribute("aria-label", "Catégorie");
+    var total = CATEGORIES.map(function () { return 0; });
+    COMPTES.forEach(function (c) { total[c[2]]++; });
+    liste.add(new Option("Toutes les catégories (" + COMPTES.length + ")", "-1"));
+    CATEGORIES.forEach(function (n, i) { liste.add(new Option(n + " (" + total[i] + ")", String(i))); });
+    liste.addEventListener("change", function () { choisit(Number(liste.value)); });
+    cadreListe.className = "fenetre-categorie";
+    cadreListe.appendChild(liste);
+    var regroupe = document.createElement("div");
+    regroupe.id = "regroupementFenetre";
+    regroupe.className = "segments fenetre-regroupement";
+    regroupe.setAttribute("role", "group");
+    regroupe.setAttribute("aria-label", "Regroupement des comptes");
+    [[23, "2 et 3 chiffres"], [2, "2 chiffres"], [3, "3 chiffres"]].forEach(function (x) {
+      var b = document.createElement("button");
+      b.type = "button"; b.setAttribute("data-rang", x[0]); b.textContent = x[1];
+      b.setAttribute("aria-pressed", String(x[0] === chiffres));
+      regroupe.appendChild(b);
+    });
+    regroupe.addEventListener("click", function (e) {
+      var b = e.target.closest("button");
+      if (b) choisitRegroupement(Number(b.getAttribute("data-rang")));
+    });
+    tete.append(nom, $("compteur"), $("recherche"), cadreListe, regroupe);
+    $("page").insertBefore(tete, $("page").firstChild);
+    document.title = "Plan de comptes — Le Fil d’Ariane";
+    $("recherche").focus();
+  }
+  $("recherche").addEventListener("input", affiche);
+  $("effacer").addEventListener("click", function () {
+    $("recherche").value = "";
+    reforme = -1;
+    choisitReforme(-1);
+    choisit(-1);
+    $("recherche").focus();
+  });
+
+  // Téléphone : le second menu est un volet, ouvert par le bouton « Filtres ».
+  function volet(etat) {
+    if (etat) document.body.classList.remove("menu-ouvert");   // un seul volet à la fois
+    document.body.classList.toggle("filtres-ouverts", etat);
+    $("ouvrir-filtres").setAttribute("aria-expanded", String(etat));
+  }
+  $("ouvrir-filtres").addEventListener("click", function () { volet(!document.body.classList.contains("filtres-ouverts")); });
+  $("fond").addEventListener("click", function () { volet(false); });
+  $("ouvrir").addEventListener("click", function () { volet(false); });
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") volet(false); });
+
+  boutonsCategories();
+  if (!AVEC_REFORME) { $("titre-reforme").hidden = true; $("reforme").hidden = true; }
+  affiche();
+}
+</script>
+</body>
+</html>

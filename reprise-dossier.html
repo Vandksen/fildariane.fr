@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Reprise d'un dossier : mail au précédent expert-comptable pour obtenir les éléments du dossier (FEC, comptes annuels, immobilisations, TVA, IS, social), adapté à la forme juridique, avec rappel de relance en .ics.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Reprise de dossier — Le Fil d’Ariane</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Le Fil d’Ariane">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Reprise de dossier — Le Fil d’Ariane">
+<meta property="og:description" content="Mail au précédent expert-comptable pour la reprise d'un dossier, adapté à la forme juridique, avec rappel de relance en .ics.">
+<meta property="og:url" content="https://fildariane.fr/reprise-dossier.html">
+<link rel="canonical" href="https://fildariane.fr/reprise-dossier.html">
+<meta name="twitter:card" content="summary">
+<link rel="stylesheet" href="commun.css">
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  /* Objet : même cadre que le mail en dessous. */
+  .rd-objet { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 12px 0; padding: 10px 14px;
+    border: 1px solid var(--line); border-radius: var(--rayon-m); background: var(--chip); }
+  .rd-objet-lib { font: 12px var(--mono); text-transform: uppercase; letter-spacing: 0.05em; color: var(--muted); }
+  .rd-objet-texte { flex: 1 1 240px; font-weight: 600; }
+  .rd-mail { white-space: pre-wrap; padding: 16px 18px; border: 1px solid var(--line); border-radius: var(--rayon-m); background: var(--surface-elevee);
+    font: 14px/1.6 var(--sans); color: var(--ink); }
+  .rd-envoi { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 14px; }
+  /* Boutons d'envoi de même taille : le bouton principal et les boutons secondaires. */
+  .rd-envoi .btn { height: 40px; padding: 0 18px; font-size: 14px; }
+  .rd-aide { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+  .champ.rd-large { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+  .rd-large textarea { width: 100%; min-height: 72px; padding: 8px 12px; font: 13px/1.5 var(--sans); color: var(--ink);
+    background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: 8px; resize: vertical; }
+</style>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur">
+    <p class="eyebrow">Nouveau client — prise de contact avec le confrère</p>
+    <h1>Reprise <em>de dossier.</em></h1>
+    <p class="lead">Cet outil prépare le mail au précédent expert-comptable d'un nouveau client, pour obtenir les éléments nécessaires à la reprise du dossier. La liste demandée suit le dossier : forme juridique, imposition, régime de TVA, statut du dirigeant et salariés.</p>
+    <p class="lead">Le mail se copie tel quel, s'ouvre dans la messagerie, et un rappel de relance s'ajoute à l'agenda (.ics).</p>
+
+    <div class="grille">
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">01 — Le dossier</p>
+          <div class="champ">
+            <label for="client">Dénomination<span class="aide">En objet du mail</span></label>
+            <input id="client" type="text" value="SAS MIRABELLE" autocomplete="off">
+          </div>
+          <div class="champ">
+            <label for="siren">SIREN<span class="aide">Facultatif, en objet du mail</span></label>
+            <input id="siren" type="text" inputmode="numeric" autocomplete="off" placeholder="123 456 789">
+          </div>
+          <div class="champ">
+            <label for="forme">Forme juridique</label>
+            <select id="forme">
+              <option value="sas">SAS ou SASU</option>
+              <option value="sarl">SARL ou EURL</option>
+              <option value="sci">SCI</option>
+              <option value="sc">Société civile (SC, SCM…)</option>
+              <option value="ei">Entreprise individuelle (BIC)</option>
+              <option value="bnc">Profession libérale (BNC)</option>
+              <option value="asso">Association</option>
+            </select>
+          </div>
+          <div class="champ">
+            <label for="impot">Imposition</label>
+            <select id="impot" class="segments">
+              <option value="is">IS</option>
+              <option value="ir">IR</option>
+            </select>
+          </div>
+          <div class="champ">
+            <label for="tva">TVA</label>
+            <select id="tva">
+              <option value="ca3">Réel normal (CA3)</option>
+              <option value="ca12">Simplifié (CA12)</option>
+              <option value="franchise">Franchise ou non assujetti</option>
+            </select>
+          </div>
+          <div class="champ">
+            <label for="dirigeant">Dirigeant</label>
+            <select id="dirigeant">
+              <option value="assimile">Assimilé salarié</option>
+              <option value="tns">Travailleur non salarié (TNS)</option>
+              <option value="aucun">Pas de dirigeant rémunéré</option>
+            </select>
+          </div>
+          <div class="champ">
+            <label for="salaries">Salariés</label>
+            <input id="salaries" type="checkbox" class="bascule" role="switch">
+          </div>
+          <div class="champ">
+            <label for="cloture">Dernier bilan traité par le confrère<span class="aide">Date de clôture, facultatif</span></label>
+            <input id="cloture" type="date" value="2025-12-31">
+          </div>
+          <div class="champ">
+            <label for="reprise">Date de reprise<span class="aide">1er jour de l'exercice repris</span></label>
+            <input id="reprise" type="date" value="2026-01-01">
+          </div>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">02 — Le confrère</p>
+          <div class="champ">
+            <label for="civilite">Formule d'appel</label>
+            <select id="civilite">
+              <option value="mm">Bonjour Madame, Bonjour Monsieur</option>
+              <option value="confrere">Cher Confrère</option>
+              <option value="consoeur">Chère Consœur</option>
+            </select>
+          </div>
+          <div class="champ">
+            <label for="email">Adresse du confrère<span class="aide">Facultatif, pour la messagerie</span></label>
+            <input id="email" type="text" inputmode="email" autocomplete="off" placeholder="cabinet@exemple.fr">
+          </div>
+          <div class="champ">
+            <label for="deonto">Informer de la reprise<span class="aide">Article 163 du code de déontologie</span></label>
+            <input id="deonto" type="checkbox" class="bascule" role="switch" checked>
+          </div>
+          <div class="champ rd-large">
+            <label for="signature">Signature<span class="aide">Facultatif</span></label>
+            <textarea id="signature" rows="3" placeholder="Prénom NOM&#10;Expert-comptable&#10;Cabinet"></textarea>
+          </div>
+          <div class="champ">
+            <label for="relance">Relance le<span class="aide">Rappel d'agenda</span></label>
+            <input id="relance" type="date">
+          </div>
+        </section>
+      </div>
+
+      <section class="panel">
+        <div class="barre">
+          <p class="eyebrow">03 — Le mail</p>
+          <div class="actions">
+            <span class="etat" id="etat" role="status"></span>
+          </div>
+        </div>
+        <p class="resultat" id="resume"></p>
+        <p class="aide-bloc" id="sousResume"></p>
+        <div class="rd-objet">
+          <span class="rd-objet-lib">Objet</span>
+          <span class="rd-objet-texte" id="objet"></span>
+          <button class="btn ghost btn-icone" id="copierObjet" type="button">Copier l'objet</button>
+        </div>
+        <div class="rd-mail" id="mail"></div>
+        <div class="rd-envoi">
+          <button class="btn" id="copier" type="button">Copier le mail</button>
+          <button class="btn ghost btn-icone" id="messagerie" type="button">Ouvrir dans la messagerie</button>
+          <button class="btn ghost btn-icone" id="rappel" type="button">Rappel de relance (.ics)</button>
+        </div>
+        <p class="rd-aide">« Copier le mail » garde la liste à puces pour Outlook ou Gmail. « Ouvrir dans la messagerie » crée un brouillon adressé au confrère, en texte simple. Le rappel s'ouvre dans l'agenda à la date de relance, avec la liste demandée.</p>
+      </section>
+
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Mail de reprise, à adapter au dossier</span>
+    <span>Composé dans votre navigateur : rien n'est envoyé, sauf le SIREN si vous demandez à remplir depuis l'annuaire.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, $ = M.$, deux = M.deux;
+  var MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+
+  // Réglages proposés par la forme juridique : imposition, statut du dirigeant (et TVA pour SCI et association) les plus courants.
+  var PAR_FORME = {
+    sas: { impot: "is", dirigeant: "assimile" }, sarl: { impot: "is", dirigeant: "tns" }, sci: { impot: "ir", dirigeant: "aucun", tva: "franchise" },
+    sc: { impot: "ir", dirigeant: "aucun", tva: "franchise" },
+    ei: { impot: "ir", dirigeant: "tns" }, bnc: { impot: "ir", dirigeant: "tns" }, asso: { impot: "ir", dirigeant: "aucun", tva: "franchise" }
+  };
+  function choisit(id, v) {
+    var s = $(id);
+    if (s.value === v) return;
+    s.value = v;
+    s.dispatchEvent(new Event("change", { bubbles: true }));   // met à jour les segments affichés
+  }
+  $("forme").addEventListener("change", function () {
+    var p = PAR_FORME[this.value];
+    choisit("impot", p.impot);
+    choisit("dirigeant", p.dirigeant);
+    if (p.tva) choisit("tva", p.tva);
+    maj();
+  });
+
+  // Date de reprise : le lendemain de la dernière clôture, tant qu'elle n'a pas été saisie à la main.
+  var repriseManuelle = false;
+  function lendemain(d) { var x = new Date(d.a, d.m - 1, d.j + 1); return { a: x.getFullYear(), m: x.getMonth() + 1, j: x.getDate() }; }
+  $("reprise").addEventListener("input", function () { repriseManuelle = !!this.value.trim(); });
+  $("cloture").addEventListener("change", suitCloture);
+  $("cloture").addEventListener("input", suitCloture);
+  function suitCloture() {
+    if (repriseManuelle) return;
+    var c = M.lireDate($("cloture").value);
+    $("reprise").value = c ? M.dateFr(lendemain(c)) : "";
+  }
+  document.addEventListener("mini-outils-reinitialise", function () { repriseManuelle = false; });
+
+  // Date de relance par défaut : dans quinze jours.
+  function iso(d) { return d.getFullYear() + "-" + deux(d.getMonth() + 1) + "-" + deux(d.getDate()); }
+  if (!$("relance").value) { var r = new Date(); r.setDate(r.getDate() + 15); $("relance").value = iso(r); }
+  function dateLongue(d) { return d.j + (d.j === 1 ? "er" : "") + " " + MOIS[d.m - 1] + " " + d.a; }
+
+  // ---------- Liste des éléments demandés ----------
+  function elements() {
+    var forme = $("forme").value, is = $("impot").value === "is", tva = $("tva").value, dir = $("dirigeant").value;
+    var cl = M.lireDate($("cloture").value), auCl = cl ? " au " + dateLongue(cl) : " à la date de clôture du dernier exercice";
+    var l = [];
+    l.push("Les fichiers des écritures comptables (FEC) des trois derniers exercices");
+    if (is) l.push("Les derniers comptes annuels au format PDF (bilan, compte de résultat, annexe et liasse fiscale)");
+    else if (forme === "bnc") l.push("La dernière déclaration 2035 et ses annexes, au format PDF");
+    else if (forme === "sci") l.push("La dernière déclaration 2072 au format PDF, avec la répartition du résultat entre associés");
+    else if (forme === "sc") l.push("La dernière déclaration de résultats (2072, 2036 ou 2035 selon l'activité) au format PDF, avec la répartition du résultat entre associés");
+    else if (forme === "asso") l.push("Les derniers comptes annuels au format PDF (bilan, compte de résultat et annexe)");
+    else l.push("Les derniers comptes annuels et la liasse fiscale (2031 et annexes 2033 ou 2050) au format PDF");
+    l.push("L'état des immobilisations et des amortissements" + auCl + " (au format Excel)");
+    if (tva === "ca3") l.push("Les six dernières déclarations de TVA (CA3)");
+    else if (tva === "ca12") l.push("Les déclarations annuelles de TVA (CA12) des deux derniers exercices et les acomptes de l'exercice en cours");
+    if (is) l.push("Les acomptes d'impôt sur les sociétés de l'exercice en cours et le dernier relevé de solde (2572)");
+    if (dir === "tns") l.push("Les derniers appels de cotisations et notifications de régularisation de l'Urssaf du " + (forme === "ei" || forme === "bnc" ? "dirigeant" : "gérant") + " (travailleur indépendant)");
+    if (dir === "tns" && forme === "bnc") l.push("Les derniers appels de cotisations de la caisse de retraite (CIPAV, CARMF, CARPIMKO…)");
+    if ($("salaries").checked) l.push("Les dernières DSN, les journaux de paie de l'exercice en cours et l'état des congés payés à la dernière clôture");
+    if (forme === "sas") l.push("Le registre des assemblées et le registre des mouvements de titres");
+    else if (forme === "sarl") l.push("Le registre des assemblées (procès-verbaux d'approbation des comptes)");
+    else if (forme === "sci" || forme === "sc") l.push("Le registre des assemblées et la répartition des parts entre associés");
+    else if (forme === "asso") l.push("Les procès-verbaux d'assemblée générale approuvant les derniers comptes");
+    return l;
+  }
+
+  // ---------- Mail ----------
+  function client() { return $("client").value.trim() || "DÉNOMINATION"; }
+  // SIREN facultatif : 9 chiffres et clé de Luhn ; affiché par groupes de trois.
+  function chiffresSiren() { return $("siren").value.replace(/\s/g, ""); }
+  function sirenValide(s) {
+    if (!/^\d{9}$/.test(s)) return false;
+    var t = 0;
+    for (var i = 0; i < 9; i++) { var c = +s[8 - i]; if (i % 2) { c *= 2; if (c > 9) c -= 9; } t += c; }
+    return t % 10 === 0;
+  }
+  function siren() { var s = chiffresSiren(); return /^\d{9}$/.test(s) ? s.replace(/(\d{3})(\d{3})(\d{3})/, "$1 $2 $3") : $("siren").value.trim(); }
+  function clientSiren() { return client() + (siren() ? " (SIREN " + siren() + ")" : ""); }
+  function objet() { return clientSiren() + " - Éléments nécessaires à la reprise du dossier"; }
+  function appel() { var c = $("civilite").value; return c === "confrere" ? "Cher Confrère," : c === "consoeur" ? "Chère Consœur," : "Bonjour Madame, Bonjour Monsieur,"; }
+  // Formule finale entre confrères seulement ; « Madame, Monsieur » : pas de formule, la signature suit.
+  function salutation() { return $("civilite").value === "mm" ? "" : "Bien confraternellement,"; }
+  // Le mail en blocs : { t: texte } paragraphe, { liste: [...] } liste à puces, { gras: texte }.
+  function blocs() {
+    var b = [{ t: appel() }];
+    var rep = M.lireDate($("reprise").value), aCompter = rep ? " à compter de l'exercice ouvert le " + dateLongue(rep) : "";
+    if ($("deonto").checked) b.push({ t: clientSiren() + " nous a confié la mission de tenue et de présentation de ses comptes" + aCompter + ". Conformément à l'article 163 du code de déontologie des experts-comptables, nous vous avons informé de cette reprise par courrier." });
+    else b.push({ t: "Nous vous contactons au sujet de la comptabilité du dossier cité en référence" + (rep ? ", que nous reprenons à compter de l'exercice ouvert le " + dateLongue(rep) : "") + "." });
+    // Reprise à venir (date de reprise après aujourd'hui) : le confrère peut déjà envoyer ce qui est disponible,
+    // le reste suivra la clôture de l'exercice en cours (veille de la reprise).
+    var auj = new Date(), aVenir = rep && new Date(rep.a, rep.m - 1, rep.j) > new Date(auj.getFullYear(), auj.getMonth(), auj.getDate());
+    if (aVenir) {
+      var veille = new Date(rep.a, rep.m - 1, rep.j - 1);
+      b.push({ t: "Afin de préparer la reprise du dossier dans les meilleures conditions, et dans la mesure du possible, pourriez-vous s'il vous plaît nous transmettre les éléments suivants :" });
+      b.push({ liste: elements() });
+      b.push({ t: "Vous pouvez dès à présent nous adresser par retour de mail les premiers éléments déjà disponibles ; les autres pourront nous parvenir après la clôture de l'exercice au " + dateLongue({ a: veille.getFullYear(), m: veille.getMonth() + 1, j: veille.getDate() }) + "." });
+    } else {
+      b.push({ t: "Afin de réaliser une reprise du dossier dans les meilleures conditions, et dans la mesure du possible, pourriez-vous s'il vous plaît nous transmettre par retour de mail les éléments suivants :" });
+      b.push({ liste: elements() });
+    }
+    b.push({ t: "Nous vous remercions par avance pour votre retour." });
+    var fin = [salutation(), $("signature").value.trim()].filter(Boolean).join("\n\n");
+    if (fin) b.push({ t: fin });
+    return b;
+  }
+  function texte() {
+    return blocs().map(function (x) {
+      if (x.liste) return x.liste.map(function (e) { return "- " + e; }).join("\n");
+      return x.gras || x.t;
+    }).join("\n\n");
+  }
+  function echappe(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
+  function html() {
+    return '<div style="font-family:Calibri,Arial,sans-serif;font-size:11pt">' + blocs().map(function (x) {
+      if (x.liste) return "<ul>" + x.liste.map(function (e) { return "<li>" + echappe(e) + "</li>"; }).join("") + "</ul>";
+      if (x.gras) return "<p><b>" + echappe(x.gras) + "</b></p>";
+      return "<p>" + echappe(x.t).replace(/\n/g, "<br>") + "</p>";
+    }).join("") + "</div>";
+  }
+  function dessineMail() {
+    var cadre = $("mail");
+    cadre.textContent = "";
+    blocs().forEach(function (x, k) {
+      if (k) cadre.appendChild(document.createTextNode("\n\n"));
+      if (x.liste) cadre.appendChild(document.createTextNode(x.liste.map(function (e) { return "- " + e; }).join("\n")));
+      else if (x.gras) { var b = document.createElement("strong"); b.textContent = x.gras; cadre.appendChild(b); }
+      else cadre.appendChild(document.createTextNode(x.t));
+    });
+  }
+
+  // ---------- Rappel de relance (.ics) ----------
+  function echappeIcs(t) { return String(t).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n"); }
+  function plieIcs(ligne) {
+    var sortie = [], courant = "", taille = 0;
+    Array.from(ligne).forEach(function (c) {
+      var o = unescape(encodeURIComponent(c)).length;
+      if (taille + o > 75) { sortie.push(courant); courant = " "; taille = 1; }
+      courant += c; taille += o;
+    });
+    sortie.push(courant);
+    return sortie.join("\r\n");
+  }
+  function fichierIcs() {
+    var j = M.lireDate($("relance").value), titre = client() + " - relance du confrère (reprise du dossier)";
+    var debut = new Date(j.a, j.m - 1, j.j, 10, 0), fin = new Date(debut.getTime() + 30 * 60000);
+    var local = function (d) { return d.getFullYear() + deux(d.getMonth() + 1) + deux(d.getDate()) + "T" + deux(d.getHours()) + deux(d.getMinutes()) + "00"; };
+    var t = new Date(), stamp = t.getUTCFullYear() + deux(t.getUTCMonth() + 1) + deux(t.getUTCDate()) + "T" + deux(t.getUTCHours()) + deux(t.getUTCMinutes()) + deux(t.getUTCSeconds()) + "Z";
+    var mail = $("email").value.trim();
+    var description = "Relancer le précédent expert-comptable de " + client() + (mail ? " (" + mail + ")" : "") + " si les éléments de reprise ne sont pas arrivés." +
+      (M.lireDate($("reprise").value) ? "\n\nReprise à compter de l'exercice ouvert le " + dateLongue(M.lireDate($("reprise").value)) + "." : "") +
+      "\n\nObjet du mail : " + objet() + "\n\nÉléments demandés :\n" + elements().map(function (e) { return "- " + e; }).join("\n");
+    var l = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Le Fil d’Ariane//Reprise de dossier//FR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+             "BEGIN:VEVENT", "UID:" + stamp + "-" + Math.random().toString(36).slice(2, 10) + "@fildariane.fr", "DTSTAMP:" + stamp,
+             "DTSTART:" + local(debut), "DTEND:" + local(fin), "SUMMARY:" + echappeIcs(titre), "DESCRIPTION:" + echappeIcs(description),
+             "TRANSP:OPAQUE", "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + echappeIcs(titre), "TRIGGER:-PT15M", "END:VALARM",
+             "END:VEVENT", "END:VCALENDAR"];
+    return l.map(plieIcs).join("\r\n") + "\r\n";
+  }
+  function nomFichier(t) { return String(t).normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").toLowerCase() || "dossier"; }
+
+  // ---------- Mise à jour ----------
+  function maj() {
+    var n = elements().length, j = M.lireDate($("relance").value);
+    $("resume").textContent = n + " élément" + (n > 1 ? "s" : "") + " à demander";
+    $("sousResume").textContent = "au précédent expert-comptable de " + client() + (j ? ", relance prévue le " + dateLongue(j) : "") + ".";
+    $("objet").textContent = objet();
+    $("siren").classList.toggle("erreur", !!chiffresSiren() && !sirenValide(chiffresSiren()));
+    $("siren").title = chiffresSiren() && !sirenValide(chiffresSiren()) ? "SIREN non valide : 9 chiffres attendus, avec une clé de contrôle" : "";
+    dessineMail();
+    $("rappel").disabled = !j;
+    $("rappel").title = j ? "" : "Renseignez la date de relance";
+    $("etat").textContent = "";
+  }
+  ["client", "siren", "forme", "impot", "tva", "dirigeant", "salaries", "cloture", "reprise", "civilite", "email", "deonto", "signature", "relance"].forEach(function (id) {
+    $(id).addEventListener("input", maj);
+    $(id).addEventListener("change", maj);
+  });
+  document.addEventListener("mini-outils-reinitialise", function () { setTimeout(maj, 0); });
+
+  // ---------- Annuaire des entreprises (« Remplir depuis le SIREN », commun.js) ----------
+  // L'imposition, le régime de TVA et la date de clôture ne figurent pas dans l'annuaire : ils restent à saisir.
+  // Forme juridique d'après la catégorie juridique Insee (4 chiffres).
+  function formeDe(nj, naf) {
+    if (/^57/.test(nj)) return { v: "sas" };
+    if (/^54/.test(nj)) return { v: "sarl" };
+    if (nj === "6540") return { v: "sci" };
+    if (/^65/.test(nj)) return { v: "sc" };
+    if (/^92/.test(nj)) return { v: "asso" };
+    if (nj === "1000") {
+      // Entrepreneur individuel : profession libérale (BNC) d'après l'activité, sinon BIC.
+      var division = String(naf || "").slice(0, 2);
+      var bnc = ["62", "63", "69", "70", "71", "72", "73", "74", "75", "85", "86", "90"].indexOf(division) !== -1;
+      return { v: bnc ? "bnc" : "ei", verifier: "BIC ou BNC, déduit de l'activité" };
+    }
+    if (/^5[56]/.test(nj)) return { v: "", verifier: "forme non proposée (SA ou SCA)" };
+    return { v: "", verifier: "forme à choisir" };
+  }
+  M.annuaire({
+    siren: $("siren"),
+    remplit: function (e) {
+      var verifier = [], f = formeDe(e.natureJuridique, e.naf);
+      if (e.nom) $("client").value = e.nom;
+      if (f.v) choisit("forme", f.v);
+      if (f.verifier) verifier.push(f.verifier);
+      // Statut du dirigeant : président de SAS assimilé salarié ; gérant de SARL TNS s'il est majoritaire.
+      if (f.v === "sarl") verifier.push("statut du gérant : TNS s'il est majoritaire, assimilé salarié sinon");
+      if ($("salaries").checked !== e.employeur) { $("salaries").checked = e.employeur; $("salaries").dispatchEvent(new Event("change", { bubbles: true })); }
+      verifier.push("imposition, régime de TVA et date de clôture (absents de l'annuaire)");
+      return verifier;
+    }
+  });
+
+  // ---------- Boutons ----------
+  function signale(bouton, message) { $("etat").textContent = message; M.fete(bouton); }
+  function impossible() { $("etat").textContent = "Copie impossible dans ce navigateur"; }
+  $("copier").innerHTML = M.icone("copier", 16) + "Copier le mail";
+  $("copier").addEventListener("click", function () {
+    var bouton = this, t = texte();
+    // Texte mis en forme (liste à puces) quand le navigateur le permet, texte simple sinon.
+    if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+      navigator.clipboard.write([new ClipboardItem({
+        "text/html": new Blob([html()], { type: "text/html" }),
+        "text/plain": new Blob([t], { type: "text/plain" })
+      })]).then(function () { signale(bouton, "Mail copié"); }, function () { M.pressePapiers(t, function () { signale(bouton, "Mail copié"); }, impossible); });
+    } else M.pressePapiers(t, function () { signale(bouton, "Mail copié"); }, impossible);
+  });
+  $("copierObjet").innerHTML = M.icone("copier", 16) + "Copier l'objet";
+  $("copierObjet").addEventListener("click", function () {
+    var bouton = this;
+    M.pressePapiers(objet(), function () { signale(bouton, "Objet copié"); }, impossible);
+  });
+  $("messagerie").innerHTML = M.icone("message", 16) + "Ouvrir dans la messagerie";
+  $("messagerie").addEventListener("click", function () {
+    var a = "mailto:" + encodeURIComponent($("email").value.trim()) + "?subject=" + encodeURIComponent(objet()) + "&body=" + encodeURIComponent(texte().replace(/\n/g, "\r\n"));
+    location.href = a;
+    $("etat").textContent = "Brouillon ouvert dans la messagerie";
+  });
+  $("rappel").innerHTML = M.icone("calendrier", 16) + "Rappel de relance (.ics)";
+  $("rappel").addEventListener("click", function () {
+    if (this.disabled) return;
+    var lien = document.createElement("a");
+    lien.href = URL.createObjectURL(new Blob([fichierIcs()], { type: "text/calendar;charset=utf-8" }));
+    lien.download = nomFichier(client()) + "-relance-reprise.ics";
+    document.body.appendChild(lien); lien.click(); lien.remove();
+    setTimeout(function () { URL.revokeObjectURL(lien.href); }, 1000);
+    $("etat").textContent = "Rappel téléchargé : ouvrez « " + lien.download + " » pour l'ajouter à votre agenda.";
+  });
+
+  maj();
+})();
+</script>
+</body>
+</html>

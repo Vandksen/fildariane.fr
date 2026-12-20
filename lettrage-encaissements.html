@@ -1,0 +1,681 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#9B0D2C">
+<meta name="robots" content="noindex, nofollow">
+<meta name="description" content="Espace client ERA@C3 : rapproche les encaissements des factures d'un compte client par le numéro de facture du libellé et propose un code de lettrage.">
+<!-- Application « Espace client » (portail ARIANE EXPERTS) : « a » orange d'ARIANE EXPERTS sur anthracite. -->
+<link rel="apple-touch-icon" href="icones/client-180.png">
+<link rel="icon" href="icones/client-192.png" media="(prefers-color-scheme: light)">
+<link rel="icon" href="icones/client-sombre-192.png" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="client.webmanifest">
+<title>Lettrage des encaissements — Espace client</title>
+<link rel="stylesheet" href="commun.css">
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  /* Outil de l'espace client ERA@C3 : pas de menu du site, un en-tête sobre qui ramène à l'espace,
+     et le rouge du logo ERA@C3 (#9B0D2C) à la place du bleu du site (depuis 1.139.0). */
+  body.espace-client { display: block; --blue: #9B0D2C; --blue-texte: #8A0B27; --ink: #1d2327; --muted: #6b7076; --cream: #F8F4F5; --paper: #ffffff;
+    --chip: #F5E4E8; --line: #E8D9DC; --trait-champ: #D9BFC5; --on-blue: #ffffff; background: #F8F4F5;
+    --voile-bleu: rgba(155, 13, 44, .07); --trait-bleu: rgba(155, 13, 44, .45);
+    color-scheme: light; color: var(--ink); --fond-champ: #ffffff; --surface-elevee: #ffffff; --rouge: #C62828;
+    --succes: #2f6b3a; --succes-fonce: #24552d; --attention: #b26a00; --attention-texte: #8a5200;
+    --ombre-cadre: 0 30px 60px -30px rgba(29, 35, 39, .25), 0 2px 6px rgba(29, 35, 39, .08); --ombre-bulle: 0 10px 28px rgba(29, 35, 39, .18); }
+  body.espace-client::before { display: none; }
+  body.espace-client h1 em { font-family: inherit; font-style: normal; }
+  /* Pastille « Exemple » : teinte claire, comme dans le Relevé du factor (le fond sombre du site jurait avec le rouge). */
+  body.espace-client .pastille-exemple { background: #fdf3e1; color: #8a5200; border-color: #f0d29a; }
+  #contenu { margin: 0 !important; }
+  #signatureOutil .signature { display: inline-block; white-space: nowrap; line-height: 1; }
+  #signatureOutil .signature img { width: auto; }
+  #signatureOutil .signature img[src*="ariane-experts-logo"] { vertical-align: -0.19px; }
+  .entete-client { background: #fff; border-bottom: 3px solid #9B0D2C; }
+  .entete-client .barre-client { padding: 0 32px; height: 64px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+  .entete-client .marques { display: flex; align-items: center; gap: 12px; }
+  .entete-client .marques strong { font-size: 16px; font-weight: 700; color: #1d2327; letter-spacing: -.01em; white-space: nowrap; }
+  .entete-client .marques img { height: 34px; width: auto; padding-left: 12px; border-left: 1px solid #E8D9DC; }
+  .entete-client a.retour { font-size: 14px; color: #8A0B27; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+  .entete-client .retour-court { display: none; }
+  @media (max-width: 600px) {
+    .entete-client .barre-client { padding: 0 16px; }
+    .entete-client .retour-long { display: none; }
+    .entete-client .retour-court { display: inline; }
+  }
+  .reserve { max-width: 560px; margin: 96px auto; padding: 32px; background: #fff; border: 1px solid #E8D9DC; border-radius: 10px; }
+  .eyebrow .pastille-beta { margin-left: 8px; }
+  .pastille-pro.pastille-beta { background: #FBF1E4; color: #7A4300; box-shadow: inset 0 0 0 1px #E6C08F; }
+
+  /* Collage du compte. */
+  textarea#colle { width: 100%; min-height: 180px; font: 12px/1.5 var(--mono); padding: 10px 12px; border: 1px solid var(--trait-champ); border-radius: 8px; background: #fff; color: var(--ink); resize: vertical; white-space: pre; }
+  .options { display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: center; margin: 14px 0 0; font-size: 14px; }
+  .options label { display: inline-flex; align-items: center; gap: 8px; }
+  .options input[type="text"] { width: 72px; height: 34px; padding: 0 8px; font: inherit; text-transform: uppercase; border: 1px solid var(--trait-champ); border-radius: 6px; }
+  .actions-colle { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 16px; }
+  .etat-lecture { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+  .etat-lecture.erreur { color: var(--rouge); }
+  /* Bordereaux de remise LCR déposés : un par ligne, avec ce que le lettrage en a fait. */
+  .bordereaux { margin-top: 18px; }
+  .bordereaux h3 { margin: 0 0 8px; font-family: var(--mono); font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: .05em; color: var(--ink); }
+  .bordereaux .lecteur-depot { padding: 16px; }
+  /* Une carte par bordereau, en grille ; une carte dont le détail est ouvert prend toute la largeur. */
+  /* Cartes compactes : nom court (« ANNEXE1 08-03 »), montant, état, détail ; Retirer en petite croix. */
+  .liste-bordereaux { list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(165px, 1fr)); gap: 8px; font-size: 12px; }
+  .liste-bordereaux li { position: relative; display: flex; flex-wrap: wrap; align-content: flex-start; align-items: center; gap: 4px 8px; padding: 8px 10px; border: 1px solid var(--trait-champ); border-radius: 8px; background: #fff; line-height: 1.35; }
+  .liste-bordereaux li details summary { font-size: 12px; }
+  .liste-bordereaux li:has(details[open]) { grid-column: 1 / -1; }
+  .liste-bordereaux .nom { flex-basis: 100%; padding-right: 22px; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+  .liste-bordereaux .detail { color: var(--muted); }
+  .liste-bordereaux .etat { padding: 1px 8px; border-radius: 9999px; font-size: 11px; background: #fdecea; color: #9b1c1c; }
+  .liste-bordereaux .etat.ok { background: #e7f5ec; color: #1d6b3a; }
+  .liste-bordereaux .etat.attente { background: var(--chip); color: var(--muted); }
+  .liste-bordereaux li > button { position: absolute; top: 5px; right: 5px; width: 22px; height: 22px; min-height: 0; padding: 0; border: 0; border-radius: 6px; background: transparent; color: var(--muted); font-size: 16px; line-height: 1; }
+  .liste-bordereaux li > button:hover { background: #fdecea; color: #9b1c1c; }
+  .detail-bordereau { flex-basis: 100%; font-size: 13px; }
+  .detail-bordereau summary { cursor: pointer; color: var(--blue-texte); }
+  .detail-bordereau .cadre-detail { margin-top: 8px; max-height: 320px; overflow: auto; }
+  .detail-bordereau table { width: 100%; border-collapse: collapse; }
+  .detail-bordereau th, .detail-bordereau td { text-align: left; padding: 4px 10px 4px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+  .detail-bordereau th { font-family: var(--mono); font-size: 11px; font-weight: 500; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .detail-bordereau td:first-child { font-family: var(--mono); white-space: nowrap; }
+  .detail-bordereau .montant { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .detail-bordereau tr.remise td { font-weight: 500; }
+  .methode-tag.m-remise { background: #e7f5ec; color: #1d6b3a; }
+  details.regles { margin-top: 16px; border-top: 1px solid var(--line); padding-top: 12px; }
+  details.regles summary { cursor: pointer; font-weight: 600; color: var(--blue-texte); }
+  details.regles .aide { font-size: 13px; color: var(--muted); margin: 8px 0 12px; max-width: 820px; }
+  details.regles .champs-regles { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 14px; }
+  details.regles textarea { width: 100%; min-height: 110px; font: 12px/1.5 var(--mono); padding: 8px; border: 1px solid var(--trait-champ); border-radius: 6px; }
+
+  /* Résultat. */
+  .chiffres-cles { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; margin: 0 0 20px; }
+  .chiffres-cles div { padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  .chiffres-cles span { display: block; font-size: 12px; color: var(--muted); }
+  .chiffres-cles strong { display: block; font-size: 22px; font-variant-numeric: tabular-nums; color: var(--ink); }
+  .chiffres-cles .bon strong { color: var(--succes); }
+  .chiffres-cles .alerte strong { color: #a3261b; }
+  .barre-resultat { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin: 0 0 12px; }
+  .barre-resultat .filtres { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  /* Liste et recherche du résultat : même dessin que les champs du site (bordure, arrondi, anneau au
+     focus). commun.js remplace la liste par son menu à recherche (.menu-liste) : c'est son champ que
+     l'on habille, et son chevron prend le rouge d'ERA@C3. */
+  .barre-resultat .menu-liste input, .barre-resultat input[type="search"] { height: 38px; padding: 0 12px; font-family: var(--mono); font-size: 13px; color: var(--ink);
+    background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: 8px; transition: border-color .15s, box-shadow .15s; }
+  .barre-resultat .menu-liste { min-width: 200px; }
+  .barre-resultat .menu-liste input { padding-right: 34px; }
+  .barre-resultat .menu-liste::after { border-color: var(--blue-texte); }
+  .barre-resultat .menu-liste input:hover, .barre-resultat input[type="search"]:hover { border-color: var(--trait-bleu); }
+  .barre-resultat .menu-liste input:focus, .barre-resultat input[type="search"]:focus { outline: 2px solid var(--blue-texte); outline-offset: 1px; border-color: var(--blue-texte); box-shadow: 0 0 0 4px var(--voile-bleu); }
+  .barre-resultat input[type="search"] { width: 280px; }
+  .barre-resultat .copies { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  /* Les deux copies : même hauteur, même taille de texte. */
+  .barre-resultat .copies .btn { height: 40px; padding: 0 18px; font-size: 14px; }
+  .vider-bordereaux { margin-top: 10px; }
+  .etat-copie { font-size: 13px; color: var(--succes); }
+  #tableau { font-size: 13px; }
+  #tableau td { vertical-align: top; }
+  /* Tri par colonne : un clic trie, un second inverse, un troisième revient à l'ordre du compte. */
+  /* Colonnes espacées : un blanc de chaque côté, plus large avant les colonnes de texte qui suivent un montant. */
+  #tableau th, #tableau td { padding-left: 14px; padding-right: 14px; }
+  #tableau th:first-child, #tableau td:first-child { padding-left: 4px; }
+  #tableau td.facture, #tableau th[data-tri="facture"] { padding-left: 28px; }
+  #tableau th.droite { text-align: right; }
+  #tableau th button.tri { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; font: inherit; color: inherit; letter-spacing: inherit; text-transform: inherit; }
+  #tableau th button.tri::after { content: "↕"; opacity: .35; font-size: 11px; }
+  #tableau th[aria-sort="ascending"] button.tri::after { content: "↑"; opacity: 1; }
+  #tableau th[aria-sort="descending"] button.tri::after { content: "↓"; opacity: 1; }
+  #tableau th button.tri:hover { color: var(--blue-texte); }
+  #tableau th button.tri:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 2px; border-radius: 3px; }
+  #tableau td.date, #tableau td.montant { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  #tableau td.montant { text-align: right; }
+  #tableau td.libelle { min-width: 220px; }
+  #tableau td.facture { font-family: var(--mono); font-size: 12px; white-space: nowrap; color: var(--blue-texte); }
+  #tableau td.facture .cite { color: var(--muted); }
+  #tableau td.code button { font: 700 12px/1 var(--mono); letter-spacing: .04em; padding: 4px 8px; border-radius: 5px; border: 1px solid var(--trait-bleu); background: var(--chip); color: var(--blue-texte); cursor: pointer; }
+  #tableau td.code button:hover { background: #fff; }
+  #tableau td.code .existant { font: 600 12px/1 var(--mono); color: var(--muted); }
+  #tableau td.methode { white-space: nowrap; }
+  #tableau tr.non-lettre td { background: rgba(178, 106, 0, .05); }
+  #tableau tr.groupe-pair td { background: rgba(155, 13, 44, .035); }
+  .methode-tag { display: inline-block; padding: 1px 7px; border-radius: 9999px; font-size: 11px; white-space: nowrap; background: var(--chip); color: var(--blue-texte); }
+  .methode-tag.m-montant { background: #EAF1FB; color: #1f4f8a; }
+  .methode-tag.m-journee { background: #fdf3e1; color: #8a5200; }
+  .methode-tag.m-existant { background: #eef0f2; color: #5b6168; }
+  .filtre-code { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  .filtre-code[hidden] { display: none; }
+  /* Filtres en boutons à bascule (sélecteurs à segments du site) : lignes, et catégories avec leur nombre. */
+  .barre-resultat div.segments { display: inline-flex; }
+  div.segments-categories { display: flex; flex-wrap: wrap; margin: 0 0 12px; }
+  /* Chaque bouton prend au moins la place de son libellé, puis la rangée s'étire sur la largeur disponible. */
+  .barre-resultat div.segments button, div.segments-categories button { flex: 1 0 auto; min-width: max-content; padding: 4px 14px; }
+  div.segments-categories[hidden] { display: none; }
+  .barre-resultat div.segments button, div.segments-categories button { white-space: nowrap; }
+  div.segments-categories button .nb { margin-left: 5px; font-variant-numeric: tabular-nums; opacity: .7; }
+  .filtre-code .nav-groupe { width: 34px; padding: 0; font-size: 18px; line-height: 1; justify-content: center; }
+  .filtre-code #filtreCodeTexte { min-width: 120px; text-align: center; font-variant-numeric: tabular-nums; }
+  .vide-section { margin: 0; padding: 16px; border: 1px dashed var(--line); border-radius: 8px; color: var(--muted); font-size: 14px; }
+  .suite { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
+  .legende { margin: 0 0 18px; padding: 0; list-style: none; display: grid; gap: 6px; font-size: 13px; color: var(--muted); max-width: 900px; }
+  .legende li { display: grid; grid-template-columns: 140px 1fr; gap: 10px; align-items: start; }
+  /* Pastilles de la légende : un clic filtre le tableau sur la catégorie. */
+  .legende button.methode-tag { border: 0; font: inherit; font-size: 11px; cursor: pointer; justify-self: start; }
+  .legende button.methode-tag:hover, .legende button.methode-tag.choisie { box-shadow: inset 0 0 0 1px currentColor; }
+  .legende button.methode-tag:disabled { cursor: default; opacity: .45; box-shadow: none; }
+  .comparaison { margin: 0 0 16px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-size: 14px; }
+  .comparaison[hidden] { display: none; }
+</style>
+</head>
+<body class="espace-client">
+
+<header class="entete-client">
+  <div class="barre-client">
+    <div class="marques"><strong>Le Fil d’Ariane</strong><img src="images/era-c3-logo.png" alt="ERA@C3" width="115" height="34"></div>
+    <a class="retour" href="client.html"><svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,128a8,8,0,0,1-8,8H59.31l58.35,58.34a8,8,0,0,1-11.32,11.32l-72-72a8,8,0,0,1,0-11.32l72-72a8,8,0,0,1,11.32,11.32L59.31,120H216A8,8,0,0,1,224,128Z"/></svg><span class="retour-long">Retour à l'espace client</span><span class="retour-court">Espace client</span></a>
+  </div>
+</header>
+
+<div class="reserve" id="reserve" hidden>
+  <h1 style="font-size:22px;margin:0 0 8px">Outil réservé</h1>
+  <p id="texteReserve">Cet outil fait partie de l'espace client ERA@C3. Connectez-vous à l'espace client pour l'ouvrir.</p>
+  <p><a class="btn" href="client.html">Aller à l'espace client</a></p>
+</div>
+
+<div id="contenu" hidden>
+<main>
+  <div class="conteneur">
+    <p class="eyebrow" id="surtitre">Compte client — encaissements et factures<span class="pastille-pro pastille-beta" title="Outil en bêta : en cours de mise au point. Vérifiez les propositions avant de lettrer.">BÊTA</span></p>
+    <h1>Lettrage des <em>encaissements.</em></h1>
+    <p class="lead">Collez le détail du compte client copié depuis ACDCompta. Au débit, les règlements attendus par facture (« Paiement FACT 2602649 », « Zahlung RG 2605030 ») ; au crédit, les encaissements de la banque. L'outil retrouve le numéro de facture dans chaque libellé, rapproche les lignes qui se soldent et propose un code de lettrage, dans l'ordre du compte.</p>
+
+    <section class="panel">
+      <p class="eyebrow">01 — Compte collé</p>
+      <textarea id="colle" data-sans-selection spellcheck="false" placeholder="Collez ici les lignes du compte (Date, Jnl, Pièce, Libellé, Débit, Lettrage, Crédit…), avec ou sans la ligne de titres." aria-label="Lignes du compte client"></textarea>
+      <div class="options">
+        <label>Premier code proposé <input type="text" id="premierCode" value="A" maxlength="4" spellcheck="false"></label>
+        <label><input type="checkbox" class="bascule" id="garder" checked> Garder le lettrage déjà présent dans le compte</label>
+        <label><input type="checkbox" class="bascule" id="comparer"> Contrôler sur un historique déjà lettré</label>
+      </div>
+      <div class="actions-colle">
+        <button class="btn" id="lettrer" type="button">Proposer le lettrage</button>
+        <button class="btn ghost" id="exemple" type="button">Charger un exemple</button>
+        <button class="btn ghost" id="effacer" type="button">Effacer</button>
+      </div>
+      <p class="etat-lecture" id="etatLecture" role="status"></p>
+      <div class="bordereaux">
+        <h3>Bordereaux de remise LCR (facultatif)</h3>
+        <label class="lecteur-depot" id="depotLcr">
+          <input id="fichierLcr" class="lecteur-fichier" type="file" accept=".csv,text/csv,.txt,text/plain" multiple>
+          <span class="lecteur-titre">Glisser les détails de remise LCR ici</span>
+          <span class="lecteur-sous">ou cliquer pour choisir (CSV : date, montant, client, n° de facture ; plusieurs à la fois)</span>
+        </label>
+        <ul class="liste-bordereaux" id="listeBordereaux"></ul>
+        <p class="vider-bordereaux" id="viderBordereauxBloc" hidden><button class="btn ghost" id="viderBordereaux" type="button">Vider la liste des bordereaux</button></p>
+      </div>
+      <details class="regles" id="regles">
+        <summary>Règles de lecture des numéros</summary>
+        <p class="aide">Une ligne du débit qui commence par l'un de ces libellés est un règlement attendu ; le numéro qui suit est celui de la facture (ou de l'avoir). Dans les libellés de la banque, l'outil cherche ces numéros entiers, coupés par des espaces, avec ou sans FACT, RG, F, FA ou FC devant, et plusieurs à la suite. Réglages gardés sur ce poste.</p>
+        <div class="champs-regles">
+          <label>Règlements de factures (un par ligne)<textarea id="prefixesFacture" spellcheck="false"></textarea></label>
+          <label>Avoirs (un par ligne)<textarea id="prefixesAvoir" spellcheck="false"></textarea></label>
+        </div>
+        <p><button class="btn ghost" id="reglesDefaut" type="button">Revenir aux règles d'origine</button></p>
+      </details>
+    </section>
+
+    <section class="panel" id="panneauResultat" style="margin-top:32px">
+      <p class="eyebrow">02 — Lettrage proposé</p>
+      <ul class="legende" id="legende" hidden>
+        <li><button type="button" class="methode-tag m-remise" data-methode="remise LCR" title="Voir les lignes lettrées ainsi">remise LCR</button><span>La remise et les factures du bordereau de remise LCR déposé, qui se soldent.</span></li>
+        <li><button type="button" class="methode-tag" data-methode="référence" title="Voir les lignes lettrées ainsi">référence</button><span>Le libellé de l'encaissement cite le numéro de la facture (ou de l'avoir), et les lignes se soldent.</span></li>
+        <li><button type="button" class="methode-tag" data-methode="réf. tronquée" title="Voir les lignes lettrées ainsi">réf. tronquée</button><span>Libellé coupé : le début du numéro et le montant correspondent à une seule facture.</span></li>
+        <li><button type="button" class="methode-tag m-montant" data-methode="montant et date" title="Voir les lignes lettrées ainsi">montant et date</button><span>Sans numéro : une seule facture du même jour et du même montant.</span></li>
+        <li><button type="button" class="methode-tag m-montant" data-methode="montants du jour" title="Voir les lignes lettrées ainsi">montants du jour</button><span>Plusieurs encaissements et autant de factures du même jour et du même montant : lettrés ensemble.</span></li>
+        <li><button type="button" class="methode-tag m-montant" data-methode="somme du jour" title="Voir les lignes lettrées ainsi">somme du jour</button><span>Un encaissement égal à la somme de deux à quatre factures du même jour, une seule combinaison possible.</span></li>
+        <li><button type="button" class="methode-tag m-journee" data-methode="journée" title="Voir les lignes lettrées ainsi">journée</button><span>Le reste d'une journée qui se solde (remises LCR ou de chèques) : à vérifier sur le bordereau.</span></li>
+      </ul>
+      <div class="comparaison" id="comparaison" hidden></div>
+      <div class="chiffres-cles" id="chiffres"></div>
+      <div class="segments segments-categories" id="bascCategories" role="group" aria-label="Catégorie de lettrage" hidden></div>
+      <div class="barre-resultat" id="barreResultat" hidden>
+        <div class="filtres">
+          <select id="filtre" class="segments" aria-label="Lignes affichées">
+            <option value="tout">Toutes les lignes</option>
+            <option value="lettre">Lettrées</option>
+            <option value="non">Non lettrées</option>
+          </select>
+          <select id="filtreMethode" aria-label="Catégorie de lettrage" hidden aria-hidden="true">
+            <option value="">Toutes les catégories</option>
+          </select>
+          <input type="search" id="recherche" placeholder="Chercher un libellé, un numéro, un montant" aria-label="Chercher dans le compte">
+          <span class="filtre-code" id="filtreCode" hidden><button class="btn ghost nav-groupe" id="groupePrecedent" type="button" aria-label="Lettrage précédent" title="Lettrage précédent (flèche gauche)">‹</button><span id="filtreCodeTexte"></span><button class="btn ghost nav-groupe" id="groupeSuivant" type="button" aria-label="Lettrage suivant" title="Lettrage suivant (flèche droite)">›</button><button class="btn ghost" id="toutVoir" type="button">Tout voir</button></span>
+        </div>
+        <div class="copies">
+          <span class="etat-copie" id="etatCopie" role="status"></span>
+          <button class="btn ghost" id="copierCodes" type="button" title="Une ligne par ligne du compte, dans le même ordre : à coller dans une colonne à côté du compte">Copier les codes seuls</button>
+          <button class="btn" id="copierCompte" type="button">Copier le compte lettré</button>
+        </div>
+      </div>
+      <div class="cadre-table" id="cadreTableau" hidden>
+        <table id="tableau">
+          <thead><tr><th data-tri="date" aria-sort="none"><button type="button" class="tri">Date</button></th><th data-tri="journal" aria-sort="none"><button type="button" class="tri">Jnl</button></th><th data-tri="libelle" aria-sort="none"><button type="button" class="tri">Libellé</button></th><th class="droite" data-tri="debit" aria-sort="none"><button type="button" class="tri">Débit</button></th><th class="droite" data-tri="credit" aria-sort="none"><button type="button" class="tri">Crédit</button></th><th data-tri="facture" aria-sort="none"><button type="button" class="tri">N° facture</button></th><th data-tri="code" aria-sort="ascending"><button type="button" class="tri">Lettrage proposé</button></th><th data-tri="methode" aria-sort="none"><button type="button" class="tri">Méthode</button></th></tr></thead>
+          <tbody id="corps"></tbody>
+        </table>
+      </div>
+      <p class="suite" id="suite" hidden></p>
+      <p class="vide-section" id="vide">Collez le compte, puis cliquez sur « Proposer le lettrage ».</p>
+    </section>
+  </div>
+</main>
+<footer class="site-footer">
+  <div class="conteneur">
+    <span id="signatureOutil"></span>
+    <span>Lecture et calcul dans votre navigateur : le compte n'est jamais envoyé.</span>
+  </div>
+</footer>
+</div>
+<script src="compte.js"></script>
+<script src="outils-client.js"></script>
+<script>
+// Accès : comptes à qui l'outil est affecté dans l'administration du portail (1.138.0), comptes
+// et administrateurs (depuis 1.139.1, un compte Cabinet a besoin d'une affectation comme les autres). La page reste masquée tant que le compte n'est pas vérifié.
+// Le pied de page porte la signature du cabinet de l'affectation.
+(function () {
+  var C = window.MiniCompte, P = window.MiniPortail;
+  function refuse(texte) { if (texte) document.getElementById("texteReserve").textContent = texte; document.getElementById("reserve").hidden = false; }
+  if (!C || !C.session()) { refuse(); return; }
+  Promise.all([C.profil(), P.charge(C)]).then(function (r) {
+    var p = r[0], vu = p && P.outilPour(p, "lettrage-encaissements"), o = vu || P.outil("lettrage-encaissements");
+    var pied = document.getElementById("signatureOutil");
+    pied.textContent = ""; pied.appendChild(P.signature(o.fournisseur));
+    if (p && !p.bloque && vu) document.getElementById("contenu").hidden = false;
+    else refuse("Cet outil est réservé à un espace client. Votre compte n'y a pas accès.");
+  }, function () { refuse("Vérification du compte impossible. Réessayez depuis l'espace client."); });
+})();
+</script>
+<script src="commun.js"></script>
+<script src="lettrage-encaissements-moteur.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, $ = M.$, E = window.MoteurLettrageEncaissements;
+  var CLE_REGLES = "lettrage-encaissements-regles";
+  var LIMITE = 3000;            // lignes affichées au plus (le filtre et la recherche réduisent)
+  var resultat = null, lu = null, codeFiltre = "";
+
+  // Bouclier « Local », comme sur les outils du site : calcul sur le poste, rien n'est envoyé.
+  var local = document.createElement("span");
+  local.className = "repere-local"; local.tabIndex = 0;
+  local.title = "Calcul sur votre poste : le compte collé n'est jamais envoyé. Règles fixes, sans intelligence artificielle.";
+  local.innerHTML = M.icone("securite", 12) + "<span>Local</span>";
+  $("surtitre").appendChild(local);
+  M.brancheLocal(local, false);   // fenêtre « Calcul en local », sans renvoi au site public
+
+  // ---------- Règles ----------
+  function reglesLues() {
+    var r = {}; Object.keys(E.REGLES).forEach(function (k) { r[k] = E.REGLES[k]; });
+    try { var s = JSON.parse(localStorage.getItem(CLE_REGLES) || "null"); if (s) { if (s.prefixesFacture && s.prefixesFacture.length) r.prefixesFacture = s.prefixesFacture; if (s.prefixesAvoir && s.prefixesAvoir.length) r.prefixesAvoir = s.prefixesAvoir; } } catch (e) {}
+    return r;
+  }
+  function afficheRegles() {
+    var r = reglesLues();
+    $("prefixesFacture").value = r.prefixesFacture.join("\n");
+    $("prefixesAvoir").value = r.prefixesAvoir.join("\n");
+  }
+  function liste(t) { return t.split("\n").map(function (x) { return x.trim(); }).filter(Boolean); }
+  function enregistreRegles() {
+    try { localStorage.setItem(CLE_REGLES, JSON.stringify({ prefixesFacture: liste($("prefixesFacture").value), prefixesAvoir: liste($("prefixesAvoir").value) })); } catch (e) {}
+    if (resultat) calcule();
+  }
+  $("prefixesFacture").addEventListener("change", enregistreRegles);
+  $("prefixesAvoir").addEventListener("change", enregistreRegles);
+  $("reglesDefaut").addEventListener("click", function () { try { localStorage.removeItem(CLE_REGLES); } catch (e) {} afficheRegles(); if (resultat) calcule(); });
+  afficheRegles();
+
+  // ---------- Calcul ----------
+  function etat(texte, erreur) { $("etatLecture").textContent = texte || ""; $("etatLecture").className = "etat-lecture" + (erreur ? " erreur" : ""); }
+  function montant(c) { return c ? M.affiche(c) : ""; }
+  function calcule() {
+    lu = E.lit($("colle").value);
+    if (!lu.lignes.length) { etat("Aucune ligne avec un montant au débit ou au crédit n'a été lue. Copiez les lignes du compte depuis ACDCompta (colonnes séparées par des tabulations).", true); resultat = null; rend(); return; }
+    var comparer = $("comparer").checked;
+    var t0 = Date.now();
+    resultat = E.rapproche(lu.lignes, { regles: reglesLues(), premierCode: $("premierCode").value, garderExistant: comparer ? false : $("garder").checked,
+                              bordereaux: bordereaux.map(function (b) { return b.lu; }) });
+    var duree = Date.now() - t0;
+    etat(lu.lignes.length + " lignes lues" + (lu.titres ? " (ligne de titres reconnue)" : "") + (lu.ignorees ? ", " + lu.ignorees + " ignorées (sans montant)" : "") + ", calcul en " + (duree < 1000 ? duree + " ms" : (duree / 1000).toFixed(1).replace(".", ",") + " s") + ".");
+    codeFiltre = "";
+    remplitMethodes();
+    rendBordereaux();
+    rend();
+  }
+
+  // ---------- Bordereaux de remise LCR ----------
+  // Chaque fichier déposé est lu sur le poste ; le lettrage est relancé avec les bordereaux.
+  var bordereaux = [];   // { lu (litBordereau), nom }
+  function montant(c) { return M.affiche(c) + " €"; }
+  function rendBordereaux() {
+    var ul = $("listeBordereaux"), suivi = resultat && resultat.bordereaux ? resultat.bordereaux : [];
+    ul.textContent = "";
+    $("viderBordereauxBloc").hidden = !bordereaux.length;
+    bordereaux.forEach(function (b, k) {
+      var li = document.createElement("li"), s = suivi[k], lu = b.lu;
+      var nom = document.createElement("span"); nom.className = "nom"; nom.title = b.nom;
+      nom.textContent = b.nom.replace(/\.(csv|txt)$/i, "").replace(/^ERA@C3\s*-\s*/i, "").replace(/\s*-\s*OK IMPORT.*$/i, "").replace(/[-\s]*(LCR[-\s]*)?REMISE$/i, "");
+      li.appendChild(nom);
+      var d = document.createElement("span"); d.className = "detail";
+      d.textContent = lu.lignes.length + (lu.lignes.length > 1 ? " factures" : " facture") + ", " + montant(lu.total) + (lu.erreurs.length ? " — " + lu.erreurs.join(" ") : "");
+      li.appendChild(d);
+      var e = document.createElement("span");
+      e.className = "etat" + (!s ? " attente" : s.etat === "lettré" ? " ok" : "");
+      e.textContent = !s ? "à lettrer" : s.etat === "lettré" ? "lettré " + s.code : s.etat;
+      li.appendChild(e);
+      if (s && s.detail && !/^factures /.test(s.etat)) { var x = document.createElement("span"); x.className = "detail"; x.textContent = s.detail; li.appendChild(x); }
+      if (s && s.lignes && s.lignes.length) li.appendChild(detailBordereau(s));
+      var r = document.createElement("button"); r.type = "button"; r.className = "retirer"; r.textContent = "×"; r.title = "Retirer ce bordereau";
+      r.setAttribute("aria-label", "Retirer le bordereau " + b.nom);
+      r.addEventListener("click", function () { bordereaux.splice(k, 1); relance(); });
+      li.appendChild(r);
+      ul.appendChild(li);
+    });
+  }
+  // Détail d'un bordereau, facture par facture : ce que l'outil a trouvé dans le compte.
+  function detailBordereau(s) {
+    var L = resultat.lignes, nb = {};
+    s.lignes.forEach(function (x) { nb[x.etat] = (nb[x.etat] || 0) + 1; });
+    var d = document.createElement("details"); d.className = "detail-bordereau";
+    var resume = Object.keys(nb).map(function (k) { return nb[k] + " " + k; }).join(", ");
+    d.innerHTML = "<summary>Détail : " + esc(resume) + "</summary>";
+    var rangs = s.lignes.map(function (x) {
+      var l = x.n >= 0 ? L[x.n] : null;
+      var compte = l ? esc(l.date.split("-").reverse().join("/")) + " · " + esc(l.libelle) + " · " + M.affiche(Math.abs(l.net)) + " €" : "—";
+      var cls = x.etat === "trouvée" ? "ok" : x.etat === "déjà lettrée" ? "attente" : "";
+      return "<tr><td>" + esc(x.facture) + '</td><td class="montant">' + M.affiche(x.montant) + " €</td><td>" + compte + '</td><td><span class="etat ' + cls + '">' + esc(x.etat) + "</span></td><td>" + (l && l.code ? esc(l.code) : "") + "</td></tr>";
+    });
+    if (s.remise >= 0) {
+      var r = L[s.remise];
+      rangs.push('<tr class="remise"><td>Remise</td><td class="montant">' + M.affiche(s.total) + " €</td><td>" + esc(r.date.split("-").reverse().join("/")) + " · " + esc(r.libelle) + " · " + M.affiche(Math.abs(r.net)) + ' €</td><td><span class="etat ok">trouvée</span></td><td>' + esc(r.code) + "</td></tr>");
+    }
+    d.insertAdjacentHTML("beforeend", '<div class="cadre-detail"><table><thead><tr><th>N° facture</th><th class="montant">Bordereau</th><th>Ligne du compte</th><th>État</th><th>Lettrage</th></tr></thead><tbody>' + rangs.join("") + "</tbody></table></div>");
+    return d;
+  }
+  function relance() { if ($("colle").value.trim()) calcule(); else { resultat = null; rendBordereaux(); rend(); } }
+  function lisBordereaux(fichiers) {
+    var refus = [], illisibles = [];
+    if (!fichiers || !fichiers.length) { etat("Aucun fichier reçu : glissez les fichiers CSV depuis l'Explorateur, ou cliquez sur la zone pour les choisir.", true); return; }
+    Promise.all(Array.prototype.map.call(fichiers, function (f) {
+      // Un fichier ouvert dans Excel est verrouillé par Windows : sa lecture échoue.
+      return f.text().then(function (t) {
+        var lu = E.litBordereau(t, f.name);
+        if (!lu) { refus.push(f.name); return; }
+        bordereaux = bordereaux.filter(function (b) { return b.nom !== f.name; });
+        bordereaux.push({ nom: f.name, lu: lu });
+      }, function () { illisibles.push(f.name); });
+    })).then(function () {
+      bordereaux.sort(function (a, b) { return (a.lu.dateRemise || a.nom) < (b.lu.dateRemise || b.nom) ? -1 : 1; });
+      relance();
+      var msg = [];
+      if (illisibles.length) msg.push("Fichier illisible (encore ouvert dans Excel ? Fermez-le puis déposez-le à nouveau) : " + illisibles.join(", ") + ".");
+      if (refus.length) msg.push("Pas un détail de remise LCR (colonnes montant et n° de facture attendues) : " + refus.join(", ") + ".");
+      if (msg.length) etat(msg.join(" "), true);
+    });
+  }
+  $("viderBordereaux").addEventListener("click", function () { bordereaux = []; relance(); });
+  $("fichierLcr").addEventListener("change", function () { lisBordereaux(this.files); this.value = ""; });
+  // Dépôt sur tout le bloc des bordereaux ; ailleurs dans la page, un fichier lâché n'est pas ouvert
+  // par le navigateur (on quitterait l'outil et le compte collé).
+  var blocLcr = $("depotLcr").closest(".bordereaux");
+  ["dragenter", "dragover"].forEach(function (t) { blocLcr.addEventListener(t, function (e) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; $("depotLcr").classList.add("survol"); }); });
+  blocLcr.addEventListener("dragleave", function (e) { if (!blocLcr.contains(e.relatedTarget)) $("depotLcr").classList.remove("survol"); });
+  blocLcr.addEventListener("drop", function (e) { e.preventDefault(); e.stopPropagation(); $("depotLcr").classList.remove("survol"); lisBordereaux(e.dataTransfer && e.dataTransfer.files); });
+  window.addEventListener("dragover", function (e) { if (e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], "Files") !== -1) e.preventDefault(); });
+  window.addEventListener("drop", function (e) { if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length) e.preventDefault(); });
+  // « Vider » et « Remettre l'exemple » (commun.js) retirent aussi les bordereaux déposés.
+  document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("#vider, #reinit")) { bordereaux = []; rendBordereaux(); } }, true);
+
+  // ---------- Affichage ----------
+  function tag(methode) {
+    var cls = methode === "remise LCR" ? " m-remise" : /montant|somme/.test(methode) ? " m-montant" : methode === "journée" ? " m-journee" : methode === "existant" ? " m-existant" : "";
+    return '<span class="methode-tag' + cls + '">' + methode + "</span>";
+  }
+  function esc(t) { return String(t == null ? "" : t).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function chiffres() {
+    var s = resultat.stats, L = resultat.lignes;
+    var non = L.filter(function (l) { return !l.code; });
+    var sommeNon = non.reduce(function (t, l) { return t + l.net; }, 0);
+    var html = [
+      ["Lignes du compte", s.lignes, ""],
+      ["Lettrées", s.lettrees + " (" + Math.round(100 * s.lettrees / Math.max(1, s.lignes)) + " %)", "bon"],
+      ["Non lettrées", non.length, non.length ? "alerte" : ""],
+      ["Groupes proposés", s.groupes, ""],
+      ["Solde non lettré", M.affiche(Math.abs(sommeNon)) + (sommeNon > 0 ? " D" : sommeNon < 0 ? " C" : ""), ""]
+    ].map(function (c) { return '<div class="' + c[2] + '"><span>' + c[0] + "</span><strong>" + c[1] + "</strong></div>"; }).join("");
+    $("chiffres").innerHTML = html;
+  }
+  function visibles() {
+    var f = $("filtre").value, m = $("filtreMethode").value, q = $("recherche").value.trim().toLowerCase();
+    return resultat.lignes.filter(function (l) {
+      if (codeFiltre) return l.code === codeFiltre;
+      if (f === "lettre" && !l.code) return false;
+      if (f === "non" && l.code) return false;
+      if (m && l.methode !== m) return false;
+      if (!q) return true;
+      return (l.libelle + " " + l.piece + " " + (l.facture ? l.facture.numero : "") + " " + l.code + " " + M.affiche(Math.abs(l.net))).toLowerCase().indexOf(q) !== -1;
+    });
+  }
+  // Tri par colonne (affichage seulement : la copie garde l'ordre du compte). À valeur égale, l'ordre
+  // du compte. Codes de lettrage : A … Z, puis AA… (par longueur, puis alphabet) ; lignes sans code à la fin.
+  // Par défaut : trié sur le lettrage proposé (groupes ensemble, A, B, C…), non lettrées en bas.
+  var tri = { cle: "code", sens: 1 };
+  function valeurTri(l, cle) {
+    switch (cle) {
+      case "debit": return l.debit;
+      case "credit": return l.credit;
+      case "facture": return l.facture ? l.facture.numero : l.refs.length ? l.refs[0].slice(1) : "";
+      case "code": return l.code ? ("000" + l.code.length).slice(-3) + l.code : "";
+      case "methode": return l.code ? l.methode : "";
+      default: return String(l[cle] || "");
+    }
+  }
+  function trie(v) {
+    if (!tri.cle) return v;
+    var vide = function (x) { return x === "" || x === 0; };
+    return v.slice().sort(function (a, b) {
+      var x = valeurTri(a, tri.cle), y = valeurTri(b, tri.cle);
+      if (vide(x) !== vide(y)) return vide(x) ? 1 : -1;   // cases vides toujours en bas
+      var c = typeof x === "number" ? x - y : String(x).localeCompare(String(y), "fr", { numeric: true, sensitivity: "base" });
+      return c * tri.sens || a.n - b.n;
+    });
+  }
+  document.querySelector("#tableau thead").addEventListener("click", function (e) {
+    var th = e.target.closest("th[data-tri]");
+    if (!th) return;
+    var cle = th.getAttribute("data-tri");
+    if (tri.cle !== cle) tri = { cle: cle, sens: 1 };
+    else if (tri.sens === 1) tri.sens = -1;
+    else tri = { cle: "", sens: 1 };
+    Array.prototype.forEach.call(this.querySelectorAll("th[data-tri]"), function (t) {
+      t.setAttribute("aria-sort", t.getAttribute("data-tri") !== tri.cle ? "none" : tri.sens === 1 ? "ascending" : "descending");
+    });
+    if (resultat) rend();
+  });
+  // Catégories de lettrage (méthodes), dans l'ordre de sûreté, avec leur nombre de lignes ; seules celles
+  // présentes dans le résultat sont proposées. Choisir une catégorie montre les lignes lettrées ainsi.
+  var METHODES = ["existant", "remise LCR", "référence", "réf. tronquée", "montant et date", "montants du jour", "somme du jour", "journée"];
+  function remplitMethodes() {
+    var sel = $("filtreMethode"), garde = sel.value, n = {};
+    (resultat ? resultat.lignes : []).forEach(function (l) { if (l.code) n[l.methode] = (n[l.methode] || 0) + 1; });
+    while (sel.options.length > 1) sel.remove(1);
+    METHODES.forEach(function (k) {
+      if (!n[k]) return;
+      var o = document.createElement("option");
+      o.value = k; o.textContent = (k === "existant" ? "déjà lettrées" : k) + " (" + n[k] + ")";
+      sel.appendChild(o);
+    });
+    sel.value = n[garde] ? garde : "";
+    // Boutons à bascule, un par catégorie présente ; un second clic sur la catégorie choisie revient à « Toutes ».
+    var bloc = $("bascCategories");
+    bloc.textContent = "";
+    Array.prototype.forEach.call(sel.options, function (o) {
+      var b = document.createElement("button");
+      b.type = "button"; b.setAttribute("data-valeur", o.value);
+      var m = /^(.*) \((\d+)\)$/.exec(o.textContent);
+      b.textContent = m ? m[1] : o.textContent;
+      if (m) { var nb = document.createElement("span"); nb.className = "nb"; nb.textContent = m[2]; b.appendChild(nb); }
+      b.addEventListener("click", function () {
+        sel.value = sel.value === o.value ? "" : o.value;
+        sel.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      bloc.appendChild(b);
+    });
+  }
+  function rend() {
+    var ok = !!resultat;
+    $("barreResultat").hidden = !ok; $("cadreTableau").hidden = !ok; $("legende").hidden = !ok; $("bascCategories").hidden = !ok; $("vide").hidden = ok;
+    $("chiffres").innerHTML = ""; $("comparaison").hidden = true; $("suite").hidden = true;
+    if (!ok) { $("corps").textContent = ""; return; }
+    chiffres();
+    if ($("comparer").checked) {
+      var c = E.compare(resultat), n = resultat.stats.lignes;
+      var conformes = c.groupes ? Math.round(1000 * c.conformes / c.groupes) / 10 : 0;
+      $("comparaison").innerHTML = "<strong>Contrôle sur l'historique.</strong> Le lettrage déjà présent est ignoré pour le calcul, puis comparé aux propositions : " +
+        c.conformes + " groupes sur " + c.groupes + " (" + String(conformes).replace(".", ",") + " %) ne réunissent que des lignes lettrées ensemble dans l'historique ; " +
+        c.lignesConformes + " lignes sur " + n + " sont ainsi retrouvées. " + (c.contraires ? "Filtrez sur un code pour voir un écart : la colonne « Lettrage proposé » montre alors aussi le code d'origine." : "");
+      $("comparaison").hidden = false;
+    }
+    var presentes = {};
+    resultat.lignes.forEach(function (l) { if (l.code) presentes[l.methode] = true; });
+    Array.prototype.forEach.call($("legende").querySelectorAll("button[data-methode]"), function (b) {
+      var m = b.getAttribute("data-methode");
+      b.disabled = !presentes[m];
+      b.classList.toggle("choisie", $("filtreMethode").value === m);
+      b.setAttribute("aria-pressed", String($("filtreMethode").value === m));
+    });
+    $("bascCategories").hidden = $("barreResultat").hidden;
+    Array.prototype.forEach.call($("bascCategories").querySelectorAll("button"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-valeur") === $("filtreMethode").value)); });
+    var segLignes = $("filtre").nextElementSibling;
+    if (segLignes && segLignes.classList.contains("segments")) Array.prototype.forEach.call(segLignes.querySelectorAll("button"), function (b, i) { b.setAttribute("aria-pressed", String(i === $("filtre").selectedIndex)); });
+    $("filtreCode").hidden = !codeFiltre;
+    var codes = codesNavigables(), rang = codes.indexOf(codeFiltre);
+    $("filtreCodeTexte").textContent = codeFiltre ? "Groupe " + codeFiltre + (rang !== -1 ? " (" + (rang + 1) + " / " + codes.length + ")" : "") : "";
+    $("groupePrecedent").disabled = rang <= 0;
+    $("groupeSuivant").disabled = rang === -1 || rang >= codes.length - 1;
+    var v = trie(visibles()), corps = $("corps"), lignes = [], dernier = "", pair = false;
+    v.slice(0, LIMITE).forEach(function (l) {
+      if (l.code !== dernier) { pair = !pair; dernier = l.code; }
+      var cls = !l.code ? "non-lettre" : (pair && codeFiltre ? "groupe-pair" : "");
+      var fac = l.facture ? esc(l.facture.numero) : l.refs.length ? '<span class="cite">' + l.refs.map(function (k) { return (k.charAt(0) === "A" ? "AV " : "") + k.slice(1); }).join(", ") + "</span>" : "";
+      var code = l.code ? (l.methode === "existant" ? '<span class="existant">' + esc(l.code) + "</span>" : '<button type="button" data-code="' + esc(l.code) + '" title="Voir les lignes de ce groupe">' + esc(l.code) + "</button>") : "";
+      if ($("comparer").checked && codeFiltre && l.lettrageExistant) code += ' <span class="existant" title="Code dans l\'historique">(' + esc(l.lettrageExistant) + ")</span>";
+      lignes.push('<tr class="' + cls + '"><td class="date">' + esc(l.date.split("-").reverse().join("/")) + "</td><td>" + esc(l.journal) + '</td><td class="libelle">' + esc(l.libelle) +
+        '</td><td class="montant">' + montant(l.debit) + '</td><td class="montant">' + montant(l.credit) + '</td><td class="facture">' + fac + '</td><td class="code">' + code + '</td><td class="methode">' + (l.code ? tag(l.methode) : "") + "</td></tr>");
+    });
+    corps.innerHTML = lignes.join("");
+    if (v.length > LIMITE) { $("suite").textContent = LIMITE + " lignes affichées sur " + v.length + " : filtrez ou cherchez pour voir les autres. La copie reprend toujours tout le compte."; $("suite").hidden = false; }
+    else if (!v.length) { $("suite").textContent = "Aucune ligne ne correspond à ce filtre."; $("suite").hidden = false; }
+  }
+
+  $("corps").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-code]");
+    if (!b) return;
+    codeFiltre = b.getAttribute("data-code"); rend();
+  });
+  $("toutVoir").addEventListener("click", function () { codeFiltre = ""; rend(); });
+  // Groupes parcourus en mode filtre : les lettrages proposés (de la catégorie choisie, le cas échéant),
+  // dans l'ordre des codes (A … Z, AA …).
+  function codesNavigables() {
+    if (!resultat) return [];
+    var m = $("filtreMethode").value;
+    return resultat.groupes.filter(function (g) { return !m || g.methode === m; }).map(function (g) { return g.code; })
+      .sort(function (a, b) { return a.length - b.length || (a < b ? -1 : a > b ? 1 : 0); });
+  }
+  function changeGroupe(pas) {
+    var codes = codesNavigables(), i = codes.indexOf(codeFiltre) + pas;
+    if (!codeFiltre || i < 0 || i >= codes.length) return;
+    codeFiltre = codes[i]; rend();
+  }
+  $("groupePrecedent").addEventListener("click", function () { changeGroupe(-1); });
+  $("groupeSuivant").addEventListener("click", function () { changeGroupe(1); });
+  // Flèches gauche et droite du clavier, hors des champs de saisie.
+  document.addEventListener("keydown", function (e) {
+    if (!codeFiltre || e.altKey || e.ctrlKey || e.metaKey || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+    var t = e.target, tag = t && t.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (t && t.isContentEditable) || (t && t.closest && t.closest("#tableau"))) return;
+    e.preventDefault(); changeGroupe(e.key === "ArrowLeft" ? -1 : 1);
+  });
+  $("legende").addEventListener("click", function (e) {
+    var b = e.target.closest("button[data-methode]");
+    if (!b || b.disabled) return;
+    var m = b.getAttribute("data-methode");
+    $("filtreMethode").value = $("filtreMethode").value === m ? "" : m;   // second clic : toutes les catégories
+    if ($("filtre").value === "non") $("filtre").value = "tout";
+    codeFiltre = ""; rend();
+    $("barreResultat").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  });
+  $("filtre").addEventListener("change", function () {
+    // Les lignes non lettrées n'ont pas de catégorie : le filtre par catégorie revient à « Toutes ».
+    if ($("filtre").value === "non") $("filtreMethode").value = "";
+    codeFiltre = ""; rend();
+  });
+  $("filtreMethode").addEventListener("change", function () {
+    // Une catégorie ne contient que des lignes lettrées : le filtre « Non lettrées » ne lui laisserait rien.
+    if ($("filtreMethode").value && $("filtre").value === "non") { $("filtre").value = "tout"; $("filtre").dispatchEvent(new Event("change")); }
+    codeFiltre = ""; rend();
+  });
+  var minuterie = null;
+  $("recherche").addEventListener("input", function () { clearTimeout(minuterie); minuterie = setTimeout(function () { codeFiltre = ""; rend(); }, 150); });
+
+  // ---------- Copies ----------
+  function copie(texte, message) {
+    M.pressePapiers(texte, function () { $("etatCopie").textContent = message; setTimeout(function () { $("etatCopie").textContent = ""; }, 4000); },
+      function () { $("etatCopie").textContent = "Copie impossible."; });
+  }
+  // Compte lettré : les colonnes collées, telles quelles, suivies du lettrage proposé et de la méthode.
+  $("copierCompte").addEventListener("click", function () {
+    if (!resultat) return;
+    var tete = (lu.titres ? lu.titres.join("\t") : "") ;
+    var lignes = resultat.lignes.map(function (l) { return l.cellules.join("\t") + "\t" + l.code + "\t" + (l.code ? l.methode : "non lettrée"); });
+    copie((tete ? tete + "\tLettrage proposé\tMéthode\n" : "") + lignes.join("\n"), "Compte copié (" + lignes.length + " lignes).");
+  });
+  $("copierCodes").addEventListener("click", function () {
+    if (!resultat) return;
+    copie(resultat.lignes.map(function (l) { return l.code; }).join("\n"), "Codes copiés, dans l'ordre du compte.");
+  });
+
+  // ---------- Saisie ----------
+  $("lettrer").addEventListener("click", calcule);
+  $("effacer").addEventListener("click", function () { $("colle").value = ""; resultat = null; bordereaux = []; rendBordereaux(); etat(""); rend(); $("colle").focus(); });
+  ["garder", "comparer", "premierCode"].forEach(function (id) { $(id).addEventListener("change", function () { if (resultat) calcule(); }); });
+  $("colle").addEventListener("paste", function () { setTimeout(calcule, 0); });
+
+  // Exemple fictif : règlements attendus en OD, encaissements de la banque, une remise LCR.
+  var EXEMPLE = [
+    ["Date", "Jnl", "Pièce", "Facture", "Libellé", "Débit", "Lettrage", "Crédit"],
+    ["05/01/2026", "OD", "2601-000001", "", "Paiement FACT 2602649", "396,00", "", ""],
+    ["05/01/2026", "OD", "2601-000001", "", "Zahlung RG 2605030", "252,00", "", ""],
+    ["05/01/2026", "OD", "2601-000001", "", "Zahlung RG 2605031", "204,00", "", ""],
+    ["05/01/2026", "OD", "2601-000001", "", "Zahlung RG 2605032", "193,80", "", ""],
+    ["05/01/2026", "OD", "2601-000001", "", "Zahlung RG 2605040", "468,00", "", ""],
+    ["05/01/2026", "OD", "2601-000001", "", "Zahlung RG 2605041", "132,00", "", ""],
+    ["05/01/2026", "OD", "2601-000001", "", "Zahlung RG 2605042", "372,00", "", ""],
+    ["05/01/2026", "OD", "2601-000001", "", "Versement AV 0003999", "-348,00", "", ""],
+    ["05/01/2026", "T1", "", "", "GARAGE EXEMPLE  FACTURE 2602 649 NOTPROVIDED", "", "", "396,00"],
+    ["05/01/2026", "T1", "", "", "SARL FICTIVE AUTO  REGLT F2605030 CLT 10000", "", "", "252,00"],
+    ["05/01/2026", "T1", "", "", "AUTO MODELE  VIRT FA 2605031 2605032", "", "", "397,80"],
+    ["05/01/2026", "T1", "", "", "CARROSSERIE TEST  VIREMENT DE CARROSSERIE TEST", "", "", "468,00"],
+    ["05/01/2026", "T1", "", "", "CL19999-AV3999 ERA C3 GARAGE IMAGINAIRE   AV3999", "348,00", "", ""],
+    ["05/01/2026", "T2", "3099999", "", "REMISE LCR REMISE05.01 3099999", "", "", "504,00"],
+    ["06/01/2026", "OD", "2601-000002", "", "Paiement FACT 2605100", "240,00", "", ""],
+    ["06/01/2026", "T1", "", "", "GARAGE EN ATTENTE  VIR 06/01/2026", "", "", "180,00"]
+  ];
+  $("exemple").addEventListener("click", function () {
+    $("colle").value = EXEMPLE.map(function (l) { return l.join("\t"); }).join("\n");
+    $("comparer").checked = false;
+    calcule();
+  });
+  rend();
+})();
+</script>
+</body>
+</html>

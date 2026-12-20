@@ -1,0 +1,88 @@
+/* Mini-outils — dossiers enregistrés sur le poste (dossiers.js, dossiers.html). */
+
+/* Sur un outil : encadré à part, au-dessus des cadres, avec la fiche ouverte à gauche et
+   « Ouvrir », « Enregistrer » et « Réinitialiser » à droite. Il prend la place de la grille
+   sous le texte d'introduction, d'où la même marge haute qu'elle. */
+.cadre-dossier { display: flex; justify-content: space-between; align-items: center; gap: 12px 20px; flex-wrap: wrap; margin: 0 0 20px; padding: 14px 20px; box-shadow: none; }
+.lead + .cadre-dossier { margin-top: 44px; }
+.actions-dossier { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+/* À gauche de l'encadré : le titre « Menu », l'enregistrement ouvert dessous. */
+.tete-dossier { display: grid; gap: 4px; min-width: 0; }
+.titre-dossier { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -0.01em; line-height: 1.2; }
+.rappel-dossier { margin: 0; min-width: 0; font-family: var(--mono); font-size: 11px; color: var(--blue-texte); overflow-wrap: anywhere; }
+.rappel-dossier.sans-fiche { color: var(--muted); }
+/* Message d'export ou d'import : une ligne entière, sous le rappel et les boutons. */
+.cadre-dossier .message-dossier { flex-basis: 100%; margin: 0; }
+/* Encadré sur fond bleu : texte et boutons en clair, comme le bloc bleu du bas de l'accueil. */
+.cadre-dossier { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
+.cadre-dossier .rappel-dossier { color: var(--on-blue); }
+.cadre-dossier .rappel-dossier.sans-fiche { color: var(--on-blue-muted); }
+.cadre-dossier .btn.ghost { color: var(--on-blue); border-color: color-mix(in srgb, var(--on-blue) 70%, transparent); }
+.cadre-dossier .btn.ghost:hover:not(:disabled) { background: var(--on-blue); border-color: var(--on-blue); color: var(--blue); }
+.cadre-dossier .btn:focus-visible { outline-color: var(--on-blue); }
+.cadre-dossier .btn:disabled { color: var(--on-blue-muted); border-color: color-mix(in srgb, var(--on-blue) 30%, transparent); }
+.cadre-dossier .message-dossier { color: var(--on-blue-muted); }
+.cadre-dossier .message-dossier.erreur { color: var(--rouge-sur-bleu); font-weight: 500; }
+.cadre-dossier .rappel-dossier a { color: var(--on-blue); text-decoration: underline; text-underline-offset: 2px; }
+@media print { .cadre-dossier { display: none; } }
+
+/* Fenêtres « Enregistrer » et « Ouvrir ». */
+dialog.fenetre-dossier { width: min(460px, calc(100vw - 32px)); }
+.form-dossier { display: grid; gap: 8px; }
+.form-dossier label { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink); margin-top: 6px; }
+.form-dossier label span { color: var(--muted); text-transform: none; letter-spacing: 0; margin-left: 6px; }
+.form-dossier input, .recherche-dossier {
+  width: 100%; height: 38px; padding: 0 12px; font-family: var(--mono); font-size: 13px; color: var(--ink);
+  background: var(--cream); border: 1px solid var(--line); border-radius: var(--rayon-m);
+}
+.form-dossier input:focus, .recherche-dossier:focus { outline: 2px solid var(--blue); outline-offset: 1px; border-color: var(--blue); }
+.aide-dossier { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.message-dossier { margin: 8px 0 0; font-size: 13px; color: var(--muted); }
+.message-dossier.erreur { color: var(--rouge); }
+.message-dossier:empty { display: none; }
+.actions-fenetre { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+.actions-fenetre .btn.ghost { height: 38px; padding: 0 18px; font-size: 14px; }
+.liste-fiches { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; overflow-y: auto; max-height: 46vh; }
+.liste-fiches button {
+  display: flex; justify-content: space-between; align-items: baseline; gap: 12px; width: 100%; padding: 10px 12px; text-align: left; cursor: pointer;
+  background: transparent; border: 1px solid var(--line); border-radius: var(--rayon-m); color: var(--ink); font: inherit; font-size: 14px;
+}
+.liste-fiches li { display: flex; gap: 6px; align-items: stretch; }
+.liste-fiches li > button:first-child { flex: 1 1 auto; min-width: 0; }
+.liste-fiches button.supprimer-fiche { flex: 0 0 auto; width: 46px; justify-content: center; align-items: center; padding: 0; color: var(--muted); }
+.liste-fiches button.supprimer-fiche:hover, .liste-fiches button.supprimer-fiche:focus-visible { color: var(--rouge); border-color: var(--rouge); background: var(--voile-rouge); }
+.liste-fiches button:hover, .liste-fiches button:focus-visible { border-color: var(--blue); background: color-mix(in srgb, var(--blue) 5%, transparent); outline: none; }
+.liste-fiches button strong { font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.liste-fiches button span { font-family: var(--mono); font-size: 11px; color: var(--muted); white-space: nowrap; }
+
+/* Page « Mes dossiers » sans compte connecté : invitation à se connecter à la place de la liste. */
+.connexion-dossiers { max-width: 760px; margin: 24px 0 0; padding: 20px 22px; border-radius: var(--rayon-l); background: var(--blue); color: var(--on-blue); }
+.connexion-dossiers p { margin: 0 0 14px; font-size: 15px; }
+.connexion-dossiers .btn { background: var(--on-blue); color: var(--blue); border-color: var(--on-blue); }
+
+/* Page « Mes dossiers ». */
+.avis-dossiers { max-width: 760px; margin: 18px 0 0; padding: 12px 16px; border-radius: var(--rayon-m); background: var(--chip); font-size: 15px; }
+.outils-dossiers { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 24px 0 8px; }
+.outils-dossiers .recherche-dossier { flex: 1; min-width: 220px; }
+.outils-dossiers .compteur { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.un-dossier { margin: 14px 0 0; border: 1px solid var(--line); border-radius: var(--rayon-l); background: var(--paper); }
+.un-dossier > summary { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 18px; cursor: pointer; list-style: none; }
+.un-dossier > summary::-webkit-details-marker { display: none; }
+/* Caret (dossiers.html) : pointe à droite quand le dossier est replié, vers le bas une fois ouvert. */
+.un-dossier > summary .caret-dossier { color: var(--blue-texte); transform: rotate(-90deg); transition: transform .15s; }
+.un-dossier[open] > summary .caret-dossier { transform: none; }
+.un-dossier .nom-dossier { font-size: 17px; font-weight: 500; color: var(--blue-texte); min-width: 0; overflow-wrap: anywhere; }
+.un-dossier .nb-fiches { font-family: var(--mono); font-size: 11px; color: var(--muted); margin-right: auto; }
+.un-dossier .actions-dossier { gap: 6px; }
+.un-dossier .cadre-table { padding: 0 18px 12px; }
+.un-dossier td.date { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
+.un-dossier td.action { text-align: right; white-space: nowrap; width: 1%; }
+.un-dossier td.action .btn { margin-left: 6px; }
+
+/* Reprise de la dernière saisie (dossiers.js, reprise) : bandeau sous l'encadré « Menu ». */
+.reprise-saisie { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin: 0 0 20px; padding: 12px 16px;
+  border-radius: var(--rayon-m); background: var(--voile-bleu); color: var(--ink); }
+.reprise-saisie svg { flex: none; color: var(--blue-texte); }
+.reprise-saisie p { flex: 1 1 260px; margin: 0; font-size: 15px; }
+/* « Ignorer » à la taille de « Reprendre » (bouton fantôme agrandi, comme dans les confirmations). */
+.reprise-saisie .btn.ghost { height: 40px; padding: 0 18px; font-size: 14px; }

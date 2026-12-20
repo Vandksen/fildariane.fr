@@ -1,0 +1,667 @@
+/* Le Fil d’Ariane — petit générateur de PDF, sans dépendance : le fichier est fabriqué dans le
+   navigateur, rien n'est envoyé.
+
+   Il sait faire ce qu'il faut pour un justificatif d'une page A4 : du texte en Helvetica
+   (normal ou gras), des traits, des rectangles pleins, l'icône « M » du site, des zones
+   cliquables qui ouvrent une adresse et des images PNG indexées (une page jointe en annexe). Il
+   sait aussi poser des champs de formulaire (AcroForm, sans script) : zones de texte et cases à
+   cocher, que l'on remplit dans Chrome, Edge, Acrobat ou un autre lecteur, et dont le cadre est
+   dessiné sur la page pour rester visible à l'impression. Les positions sont données en
+   points (1/72 de pouce) depuis le coin haut gauche de la page, qui mesure 595 × 842.
+
+   Usage :
+     var doc = MiniPdf.creer();
+     doc.texte(40, 60, "Titre", { taille: 20, gras: true });
+     var y = doc.paragraphe(40, 90, 515, "Un texte long, coupé à la largeur donnée.");
+     doc.telecharger("justificatif.pdf");
+*/
+(function () {
+  "use strict";
+
+  var LARGEUR = 595, HAUTEUR = 842;
+  var COULEURS = {
+    bleu: [0.067, 0.212, 0.859], encre: [0.106, 0.141, 0.314], gris: [0.337, 0.365, 0.471],
+    trait: [0.82, 0.80, 0.74], fond: [0.957, 0.937, 0.890], blanc: [1, 1, 1],
+    ombre: [0.490, 0.576, 0.941], rouge: [0.773, 0.118, 0.141], cadre: [0.45, 0.48, 0.58],
+    vert: [0.118, 0.420, 0.227], vertFond: [0.918, 0.965, 0.925], rougeFond: [0.984, 0.898, 0.890],
+    // Charte ARIANE EXPERTS 2026 (export en mode cabinet) : noir du corps, orange des filets,
+    // orange clair de la pagination, gris des mentions.
+    noir: [0, 0, 0], orange: [0.953, 0.6, 0.063], orangeClair: [0.969, 0.706, 0.275], grisCharte: [0.42, 0.424, 0.431],
+    fondCharte: [0.953, 0.953, 0.953], traitCharte: [0.82, 0.82, 0.82],
+    // Couleur des liens vers Dext (dépôt des justificatifs).
+    dext: [0.949, 0.396, 0.133]
+  };
+  var SITE = "https://fildariane.fr/";
+
+  // Icône du site : le « M » en pixels avec son ombre dure, recopié de PIXELS dans commun.js
+  // (cadré sur les 20 cases utiles). "1" = bleu, "3" = ombre, "." = vide.
+  var ICONE_M = [
+    "....................",
+    "....................",
+    ".1111........1111...",
+    ".1111........1111...",
+    ".111111....11111133.",
+    ".111111....11111133.",
+    ".111111111111111133.",
+    ".111111111111111133.",
+    ".111133111133111133.",
+    ".111133111133111133.",
+    ".111133..3333111133.",
+    ".111133..3333111133.",
+    ".111133......111133.",
+    ".111133......111133.",
+    ".111133......111133.",
+    ".111133......111133.",
+    "...3333........3333.",
+    "...3333........3333.",
+    "....................",
+    "...................."
+  ];
+
+  // Largeurs des caractères d'Helvetica et d'Helvetica gras, en millièmes du corps, pour les
+  // codes 32 à 126. Elles servent à aligner à droite et à couper les lignes.
+  var NORMAL = [278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278,
+    556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
+    1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778,
+    667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
+    333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556,
+    556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584];
+  var GRAS = [278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278,
+    556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611,
+    975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778,
+    667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556,
+    333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611,
+    611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584];
+  // Caractères hors de la plage 32-126 : code dans le jeu WinAnsi et largeur [normal, gras].
+  var SPECIAUX = {
+    "€": [128, 556, 556], "’": [146, 222, 278], "‘": [145, 222, 278], "“": [147, 333, 500], "”": [148, 333, 500],
+    "–": [150, 556, 556], "—": [151, 1000, 1000], "…": [133, 1000, 1000], "œ": [156, 944, 944], "Œ": [140, 1000, 1000],
+    "«": [171, 556, 556], "»": [187, 556, 556], "°": [176, 400, 400], "×": [215, 584, 584], "·": [183, 278, 278],
+    // Signe moins (U+2212) des montants : écrit comme le trait d'union, absent du jeu WinAnsi.
+    "−": [45, 333, 333]
+  };
+
+  // Un caractère -> [code WinAnsi, largeur]. Les espaces insécables deviennent des espaces ;
+  // une lettre accentuée a la largeur de sa lettre de base ; un caractère inconnu devient « ? ».
+  function car(c, gras) {
+    var table = gras ? GRAS : NORMAL, n = c.charCodeAt(0);
+    if (n === 160 || n === 8239 || n === 8201 || n === 9) { c = " "; n = 32; }
+    // Exposants et indices (« m² », « CO₂ ») : un chiffre ordinaire, que les polices du PDF connaissent.
+    var chiffre = "⁰¹²³⁴⁵⁶⁷⁸⁹₀₁₂₃₄₅₆₇₈₉".indexOf(c);
+    if (chiffre !== -1) { c = String(chiffre % 10); n = 48 + chiffre % 10; }
+    if (n >= 32 && n <= 126) return [n, table[n - 32]];
+    if (SPECIAUX[c]) return [SPECIAUX[c][0], SPECIAUX[c][gras ? 2 : 1]];
+    if (n >= 192 && n <= 255) {
+      var base = c.normalize("NFD").charCodeAt(0);
+      return [n, base >= 32 && base <= 126 ? table[base - 32] : 556];
+    }
+    return [63, table[63 - 32]];
+  }
+
+  function largeur(texte, taille, gras) {
+    var total = 0;
+    for (var i = 0; i < texte.length; i++) total += car(texte.charAt(i), gras)[1];
+    return total * taille / 1000;
+  }
+
+  // Texte -> chaîne PDF entre parenthèses, en octets WinAnsi.
+  function chaine(texte, gras) {
+    var s = "(";
+    for (var i = 0; i < texte.length; i++) {
+      var code = car(texte.charAt(i), gras)[0];
+      if (code === 40 || code === 41 || code === 92) s += "\\";
+      s += String.fromCharCode(code);
+    }
+    return s + ")";
+  }
+
+  function nombre(n) { return String(Math.round(n * 100) / 100); }
+  // Mode cabinet (html.categorie-cabinet) : les couleurs du site sont remplacées par celles de la
+  // charte ARIANE EXPERTS 2026 (noir, gris, filets orange), pour tous les justificatifs.
+  var CHARTE = { bleu: "noir", encre: "noir", gris: "grisCharte", ombre: "grisCharte", fond: "fondCharte", cadre: "grisCharte", trait: "traitCharte" };
+  var paletteCabinet = false;
+  function couleur(c) {
+    if (paletteCabinet && CHARTE[c || "encre"]) c = CHARTE[c || "encre"];
+    var v = COULEURS[c] || COULEURS.encre;
+    return nombre(v[0]) + " " + nombre(v[1]) + " " + nombre(v[2]);
+  }
+
+  // Texte -> chaîne PDF en UTF-16 (valeur et nom d'un champ de formulaire).
+  function unicode(texte) {
+    var s = "<FEFF";
+    for (var i = 0; i < texte.length; i++) s += ("000" + texte.charCodeAt(i).toString(16).toUpperCase()).slice(-4);
+    return s + ">";
+  }
+
+  // Coupe un texte en lignes qui tiennent dans la largeur donnée.
+  function couper(texte, max, taille, gras) {
+    var lignes = [];
+    String(texte).split("\n").forEach(function (bloc) {
+      var ligne = "";
+      bloc.split(" ").forEach(function (mot) {
+        var essai = ligne ? ligne + " " + mot : mot;
+        if (ligne && largeur(essai, taille, gras) > max) { lignes.push(ligne); ligne = mot; }
+        else ligne = essai;
+      });
+      lignes.push(ligne);
+    });
+    return lignes;
+  }
+
+  function creer() {
+    // Mode cabinet : tout le document prend les couleurs de la charte (voir CHARTE).
+    paletteCabinet = cabinet();
+    // Une liste d'instructions par page ; les dessins vont toujours sur la dernière page.
+    // Les zones cliquables de chaque page vont dans « liens », en parallèle de « pages ».
+    // Les images posées sont gardées dans « images », dans l'ordre de pose.
+    // Les champs de formulaire de chaque page vont dans « champs », en parallèle de « pages ».
+    var pages = [[]], contenu = pages[0], liens = [[]], images = [], champs = [[]], noms = {}, courante = 0;
+    // Deux champs ne peuvent pas porter le même nom : le second reçoit un numéro.
+    var unique = function (nom) {
+      nom = String(nom || "champ").replace(/[.()\\]/g, "_");
+      if (!noms[nom]) { noms[nom] = 1; return nom; }
+      noms[nom]++;
+      return nom + "_" + noms[nom];
+    };
+    var doc = {
+      largeur: LARGEUR, hauteur: HAUTEUR,
+      mesure: largeur,
+      // Ouvre une nouvelle page A4 : les dessins suivants s'y placent.
+      nouvellePage: function () {
+        contenu = [];
+        pages.push(contenu);
+        liens.push([]);
+        champs.push([]);
+        courante = pages.length - 1;
+        return doc;
+      },
+      // Revient dessiner sur une page déjà ouverte (numérotée à partir de 0), pour y écrire
+      // après coup ce qui dépend de la suite (« Page 1 / 4 »).
+      allerPage: function (i) {
+        courante = i;
+        contenu = pages[i];
+        return doc;
+      },
+      nbPages: function () { return pages.length; },
+      // options : taille (10), gras, couleur (nom dans COULEURS), align ("droite" : x est le bord droit),
+      // espaceMots (points ajoutés à chaque espace, pour justifier ; remis à zéro après la ligne).
+      texte: function (x, y, texte, o) {
+        o = o || {};
+        texte = String(texte);
+        var taille = o.taille || 10;
+        if (o.align === "droite") x -= largeur(texte, taille, o.gras);
+        contenu.push("BT /" + (o.gras ? "F2" : "F1") + " " + nombre(taille) + " Tf " + couleur(o.couleur) + " rg " +
+                     (o.espaceMots ? nombre(o.espaceMots) + " Tw " : "") +
+                     nombre(x) + " " + nombre(HAUTEUR - y) + " Td " + chaine(texte, o.gras) + " Tj" + (o.espaceMots ? " 0 Tw" : "") + " ET");
+        return doc;
+      },
+      // Texte coupé à la largeur donnée. Renvoie la position verticale de la ligne suivante.
+      // o.justifie : chaque ligne, sauf la dernière de son paragraphe, va jusqu'au bord droit.
+      paragraphe: function (x, y, max, texte, o) {
+        o = o || {};
+        var taille = o.taille || 10, pas = o.interligne || taille * 1.45;
+        (o.justifie ? String(texte).split("\n") : [texte]).forEach(function (bloc) {
+          var lignes = couper(bloc, max, taille, o.gras);
+          lignes.forEach(function (ligne, k) {
+            var oo = o, n = (ligne.match(/ /g) || []).length;
+            if (o.justifie && n && k < lignes.length - 1) {
+              oo = {}; for (var c in o) oo[c] = o[c];
+              oo.espaceMots = (max - largeur(ligne, taille, o.gras)) / n;
+            }
+            doc.texte(x, y, ligne, oo);
+            y += pas;
+          });
+        });
+        return y;
+      },
+      trait: function (x1, y1, x2, y2, nom, epaisseur) {
+        contenu.push(couleur(nom || "trait") + " RG " + nombre(epaisseur || 0.6) + " w " + nombre(x1) + " " + nombre(HAUTEUR - y1) +
+                     " m " + nombre(x2) + " " + nombre(HAUTEUR - y2) + " l S");
+        return doc;
+      },
+      rectangle: function (x, y, l, h, nom) {
+        contenu.push(couleur(nom || "fond") + " rg " + nombre(x) + " " + nombre(HAUTEUR - y - h) + " " + nombre(l) + " " + nombre(h) + " re f");
+        return doc;
+      },
+      // Icône « M » du site dans un carré de « cote » points, coin haut gauche en (x, y) :
+      // toute la forme dans la couleur d'ombre, puis les cases bleues par-dessus, chaque
+      // suite de cases d'une ligne en un seul rectangle.
+      iconeM: function (x, y, cote) {
+        var c = cote / ICONE_M.length;
+        [["13", "ombre"], ["1", "bleu"]].forEach(function (passe) {
+          ICONE_M.forEach(function (ligne, j) {
+            var debut = -1;
+            for (var i = 0; i <= ligne.length; i++) {
+              var plein = i < ligne.length && passe[0].indexOf(ligne[i]) !== -1 && ligne[i] !== ".";
+              if (plein && debut < 0) debut = i;
+              if (!plein && debut >= 0) { doc.rectangle(x + debut * c, y + j * c, (i - debut) * c, c, passe[1]); debut = -1; }
+            }
+          });
+        });
+        return doc;
+      },
+      // Image PNG indexée, coin haut gauche en (x, y), étirée sur l × h points. img : { largeur,
+      // hauteur (en pixels), bits, couleurs, palette (hexadécimal RVB), donnees (base64 des
+      // données PNG compressées, morceaux IDAT mis bout à bout) }, voir scripts/pdf-annexe-bofip.py ;
+      // ou image JPEG : { largeur, hauteur, jpeg (base64 du fichier JPEG) }, voir MiniLecteur.apercu.
+      image: function (x, y, l, h, img) {
+        images.push(img);
+        contenu.push("q " + nombre(l) + " 0 0 " + nombre(h) + " " + nombre(x) + " " + nombre(HAUTEUR - y - h) + " cm /Im" + images.length + " Do Q");
+        return doc;
+      },
+      // Cadre (rectangle au trait), coin haut gauche en (x, y).
+      cadre: function (x, y, l, h, nom, epaisseur) {
+        contenu.push(couleur(nom || "cadre") + " RG " + nombre(epaisseur || 0.6) + " w " + nombre(x) + " " + nombre(HAUTEUR - y - h) + " " +
+                     nombre(l) + " " + nombre(h) + " re S");
+        return doc;
+      },
+      // Champ de texte du formulaire, coin haut gauche en (x, y), avec son cadre dessiné sur la
+      // page. nom : unique dans le document ; valeur : texte pré-rempli, modifiable.
+      // o : multiligne (vrai par défaut), taille (corps du texte affiché, 9 par défaut : réduit
+      // jusqu'à 6 si le texte ne tient pas ; à la saisie, le lecteur ajuste le corps lui-même),
+      // info (bulle d'aide), cadre (faux : pas de cadre dessiné).
+      champTexte: function (x, y, l, h, nom, valeur, o) {
+        o = o || {};
+        if (o.cadre !== false) doc.cadre(x, y, l, h);
+        champs[courante].push({ sorte: "texte", rect: [x, HAUTEUR - y - h, x + l, HAUTEUR - y], l: l, h: h, nom: unique(nom),
+                                         valeur: String(valeur || ""), multiligne: o.multiligne !== false, taille: o.taille || 9, info: o.info || "" });
+        return doc;
+      },
+      // Case à cocher du formulaire, carré de « cote » points, coin haut gauche en (x, y), avec
+      // son cadre dessiné sur la page. o : coche (vrai : cochée au départ), info (bulle d'aide).
+      caseACocher: function (x, y, cote, nom, o) {
+        o = o || {};
+        doc.cadre(x, y, cote, cote, "cadre", 0.8);
+        champs[courante].push({ sorte: "case", rect: [x, HAUTEUR - y - cote, x + cote, HAUTEUR - y], l: cote, h: cote, nom: unique(nom),
+                                         coche: !!o.coche, info: o.info || "" });
+        return doc;
+      },
+      // Zone cliquable de la page en cours, qui ouvre l'adresse donnée.
+      lien: function (x, y, l, h, adresse) {
+        liens[courante].push({ rect: [x, HAUTEUR - y - h, x + l, HAUTEUR - y], adresse: adresse });
+        return doc;
+      },
+      // Le fichier, sous forme de tableau d'octets.
+      octets: function () {
+        // Objets : 1 catalogue, 2 arbre des pages, puis pour chaque page son objet et son
+        // contenu (3 et 4 pour la première page), les deux polices, les liens, enfin les images.
+        var n = pages.length, f1 = 3 + 2 * n, f2 = f1 + 1, kids = [], annotations = [];
+        var nbLiens = liens.reduce(function (t, l) { return t + l.length; }, 0), premiereImage = f2 + nbLiens + 1;
+        // Formulaire : après les images, la police des coches (ZapfDingbats), puis pour chaque
+        // champ son annotation et son ou ses apparences (une pour un texte, deux pour une case).
+        var tousChamps = [], suivant = premiereImage + images.length, zapf = suivant++;
+        champs.forEach(function (liste, i) {
+          liste.forEach(function (c) {
+            c.page = 3 + 2 * i;
+            c.objet = suivant++;
+            c.apparences = c.sorte === "case" ? [suivant++, suivant++] : [suivant++];
+            tousChamps.push(c);
+          });
+        });
+        // Chaque page déclare toutes les images : la lecture n'en charge que celles qu'elle dessine.
+        var ressourcesImages = images.length ? " /XObject << " + images.map(function (im, k) { return "/Im" + (k + 1) + " " + (premiereImage + k) + " 0 R"; }).join(" ") + " >>" : "";
+        var formulaire = tousChamps.length ? " /AcroForm << /Fields [" + tousChamps.map(function (c) { return c.objet + " 0 R"; }).join(" ") + "]" +
+          " /DA (/Helv 0 Tf 0 g) /DR << /Font << /Helv " + f1 + " 0 R /ZaDb " + zapf + " 0 R >> >> >>" : "";
+        var objets = ["<< /Type /Catalog /Pages 2 0 R" + formulaire + " >>", ""];
+        pages.forEach(function (p, i) {
+          var flux = p.join("\n"), refs = liens[i].map(function (l) {
+            annotations.push("<< /Type /Annot /Subtype /Link /Rect [" + l.rect.map(nombre).join(" ") + "] /Border [0 0 0] " +
+                             "/A << /S /URI /URI " + chaine(l.adresse) + " >> >>");
+            return (f2 + annotations.length) + " 0 R";
+          }).concat(champs[i].map(function (c) { return c.objet + " 0 R"; }));
+          kids.push((3 + 2 * i) + " 0 R");
+          objets.push("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 " + LARGEUR + " " + HAUTEUR + "] /Contents " + (4 + 2 * i) + " 0 R " +
+                      "/Resources << /Font << /F1 " + f1 + " 0 R /F2 " + f2 + " 0 R >>" + ressourcesImages + " >>" +
+                      (refs.length ? " /Annots [" + refs.join(" ") + "]" : "") + " >>",
+                      "<< /Length " + flux.length + " >>\nstream\n" + flux + "\nendstream");
+        });
+        objets[1] = "<< /Type /Pages /Kids [" + kids.join(" ") + "] /Count " + n + " >>";
+        objets.push("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>",
+                    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold /Encoding /WinAnsiEncoding >>");
+        objets = objets.concat(annotations);
+        images.forEach(function (im) {
+          if (im.jpeg) {
+            // Photo ou page rendue en JPEG : le PDF lit directement le fichier JPEG (DCTDecode).
+            var jpeg = atob(im.jpeg);
+            objets.push("<< /Type /XObject /Subtype /Image /Width " + im.largeur + " /Height " + im.hauteur +
+                        " /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length " + jpeg.length + " >>\nstream\n" + jpeg + "\nendstream");
+            return;
+          }
+          var flux = atob(im.donnees);   // octets compressés, un caractère par octet
+          objets.push("<< /Type /XObject /Subtype /Image /Width " + im.largeur + " /Height " + im.hauteur +
+                      " /ColorSpace [/Indexed /DeviceRGB " + (im.couleurs - 1) + " <" + im.palette + ">] /BitsPerComponent " + im.bits +
+                      " /Filter /FlateDecode /DecodeParms << /Predictor 15 /Colors 1 /BitsPerComponent " + im.bits + " /Columns " + im.largeur + " >>" +
+                      " /Length " + flux.length + " >>\nstream\n" + flux + "\nendstream");
+        });
+        if (tousChamps.length) objets.push("<< /Type /Font /Subtype /Type1 /BaseFont /ZapfDingbats >>");
+        tousChamps.forEach(function (c) {
+          var commun = "/Type /Annot /Subtype /Widget /T " + unicode(c.nom) + (c.info ? " /TU " + unicode(c.info) : "") +
+                       " /Rect [" + c.rect.map(nombre).join(" ") + "] /F 4 /P " + c.page + " 0 R";
+          if (c.sorte === "case") {
+            var etat = c.coche ? "/Oui" : "/Off", cote = c.l;
+            objets.push("<< " + commun + " /FT /Btn /V " + etat + " /AS " + etat + " /DA (/ZaDb 0 Tf 0 g) /MK << /CA (4) >>" +
+                        " /AP << /N << /Oui " + c.apparences[0] + " 0 R /Off " + c.apparences[1] + " 0 R >> >> >>");
+            // Coche dessinée au trait : elle ne dépend d'aucune police du lecteur.
+            var coche = "q 0.067 0.212 0.859 RG " + nombre(Math.max(1, cote * 0.13)) + " w 1 J 1 j " + nombre(cote * 0.2) + " " + nombre(cote * 0.52) + " m " +
+                        nombre(cote * 0.42) + " " + nombre(cote * 0.26) + " l " + nombre(cote * 0.82) + " " + nombre(cote * 0.78) + " l S Q";
+            objets.push("<< /Type /XObject /Subtype /Form /BBox [0 0 " + nombre(cote) + " " + nombre(cote) + "] /Resources << /Font << /ZaDb " + zapf +
+                        " 0 R >> >> /Length " + coche.length + " >>\nstream\n" + coche + "\nendstream");
+            objets.push("<< /Type /XObject /Subtype /Form /BBox [0 0 " + nombre(cote) + " " + nombre(cote) + "] /Length 0 >>\nstream\n\nendstream");
+            return;
+          }
+          // Apparence : le texte pré-rempli, au plus grand corps (de c.taille à 6) qui tient dans le champ.
+          var taille = c.taille, lignes, marge = 2.5;
+          for (; ; taille -= 0.5) {
+            lignes = c.multiligne ? couper(c.valeur, c.l - 2 * marge, taille) : [c.valeur];
+            if (taille <= 6 || lignes.length * taille * 1.15 <= c.h - 2 * marge) break;
+          }
+          // Corps fixe (et non automatique, « 0 Tf ») : les lecteurs PDF écrivent alors à ce corps,
+          // au lieu de grossir le texte à la hauteur du cadre.
+          objets.push("<< " + commun + " /FT /Tx" + (c.multiligne ? " /Ff 4096" : "") + " /DA (/Helv " + nombre(taille) + " Tf 0 g)" +
+                      (c.valeur ? " /V " + unicode(c.valeur) + " /DV " + unicode(c.valeur) : "") + " /AP << /N " + c.apparences[0] + " 0 R >> >>");
+          var flux = "/Tx BMC q 1 1 " + nombre(c.l - 2) + " " + nombre(c.h - 2) + " re W n";
+          if (c.valeur) {
+            var haut = c.multiligne ? c.h - marge - taille : (c.h - taille) / 2 + taille * 0.22;
+            flux += " BT /Helv " + nombre(taille) + " Tf 0 g " + nombre(taille * 1.15) + " TL " + nombre(marge) + " " + nombre(haut) + " Td";
+            lignes.forEach(function (t, k) { flux += (k ? " T* " : " ") + chaine(t) + " Tj"; });
+            flux += " ET";
+          }
+          flux += " Q EMC";
+          objets.push("<< /Type /XObject /Subtype /Form /BBox [0 0 " + nombre(c.l) + " " + nombre(c.h) + "] /Resources << /Font << /Helv " + f1 +
+                      " 0 R >> >> /Length " + flux.length + " >>\nstream\n" + flux + "\nendstream");
+        });
+        // Contenu de l'outil joint au PDF (doc.joindre), pour le réimporter avec « Importer » :
+        // fichier « mini-outils.mo » (même contenu qu'un export .mo), en pièce jointe du PDF.
+        var donnees = doc.joindre && window.MiniDossiers && window.MiniDossiers.contenuOutil ? window.MiniDossiers.contenuOutil() : null;
+        if (donnees) {
+          // JSON en ASCII : chaque caractère accentué est écrit \uXXXX, un caractère par octet.
+          var json = JSON.stringify(donnees).replace(/[\u007f-\uffff]/g, function (c) { return "\\u" + ("000" + c.charCodeAt(0).toString(16)).slice(-4); });
+          objets.push("<< /Type /EmbeddedFile /Subtype /application#2Fx-mini-outils /Length " + json.length + " >>\nstream\n" + json + "\nendstream");
+          var fichierJoint = objets.length;
+          objets.push("<< /Type /Filespec /F (mini-outils.mo) /UF (mini-outils.mo) /Desc (Contenu de l'outil, Le Fil d'Ariane, a reimporter avec Importer)" +
+                      " /AFRelationship /Data /EF << /F " + fichierJoint + " 0 R >> >>");
+          objets[0] = objets[0].replace(/ >>$/, " /Names << /EmbeddedFiles << /Names [(mini-outils.mo) " + objets.length + " 0 R] >> >> >>");
+        }
+        // Chaque caractère de « pdf » vaut un octet : les textes sont déjà en WinAnsi.
+        var pdf = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n", positions = [];
+        objets.forEach(function (o, i) {
+          positions.push(pdf.length);
+          pdf += (i + 1) + " 0 obj\n" + o + "\nendobj\n";
+        });
+        var table = pdf.length;
+        pdf += "xref\n0 " + (objets.length + 1) + "\n0000000000 65535 f \n";
+        positions.forEach(function (p) { pdf += ("0000000000" + p).slice(-10) + " 00000 n \n"; });
+        pdf += "trailer\n<< /Size " + (objets.length + 1) + " /Root 1 0 R >>\nstartxref\n" + table + "\n%%EOF\n";
+        var octets = new Uint8Array(pdf.length);
+        for (var i = 0; i < pdf.length; i++) octets[i] = pdf.charCodeAt(i) & 255;
+        return octets;
+      },
+      telecharger: function (nom) {
+        var url = URL.createObjectURL(new Blob([doc.octets()], { type: "application/pdf" }));
+        var lien = document.createElement("a");
+        lien.href = url;
+        lien.download = nom;
+        document.body.appendChild(lien);
+        lien.click();
+        document.body.removeChild(lien);
+        setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+      }
+    };
+    return doc;
+  }
+
+  // En-tête et pied communs à tous les justificatifs, y compris ceux qu'une page dessine
+  // elle-même avec creer() : bande bleue, icône « M » cliquable vers le site en haut à gauche,
+  // mention à droite ; filet, date et heure de production en bas à gauche.
+  // ---------- Mode cabinet : modèle ARIANE EXPERTS (comme l'export de Points en suspens) ----------
+  // Première page : logo, « Strasbourg, le » et la date en gras, « Réf_/ » et le nom du champ
+  // « Dossier » de l'outil, titre 16 pt noir ; pages suivantes : petit logo et numéro n/N en
+  // orange clair ; pied : une ligne grise, date d'établissement et « Calcul à contrôler ».
+  function cabinet() { return document.documentElement.classList.contains("categorie-cabinet"); }
+  // Le logo du menu (svg.logo-cabinet), rendu en JPEG sur fond blanc. Préparé dès que la page
+  // passe en mode cabinet : la mise en page d'un justificatif ne peut pas attendre.
+  var logoJpeg = null;
+  function prepareLogo() {
+    if (logoJpeg) return Promise.resolve(logoJpeg);
+    var svg = document.querySelector("svg.logo-cabinet:not(.court)");
+    if (!svg) return Promise.resolve(null);
+    var source = svg.outerHTML.replace(/class="texte"/g, 'fill="#404040"').replace(/class="accent"/g, 'fill="#FE9900"')
+      .replace(/class="logo-cabinet"/, 'width="1696" height="400"');
+    return new Promise(function (ok) {
+      var img = new Image();
+      img.onload = function () {
+        var c = document.createElement("canvas"); c.width = 1696; c.height = 400;
+        var g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+        logoJpeg = { largeur: c.width, hauteur: c.height, jpeg: c.toDataURL("image/jpeg", 0.92).split(",")[1] };
+        ok(logoJpeg);
+      };
+      img.onerror = function () { ok(null); };
+      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(source);
+    });
+  }
+  function refDossier() { var c = document.getElementById("dossier"); return c && c.value ? c.value.trim().toUpperCase() : ""; }
+  function enteteCabinet(doc, mention, titre) {
+    var G = 48, D = LARGEUR - 48, deux = function (n) { return (n < 10 ? "0" : "") + n; }, j = new Date();
+    if (logoJpeg) doc.image(G, 34, 150, 150 * logoJpeg.hauteur / logoJpeg.largeur, logoJpeg);
+    var date = deux(j.getDate()) + "/" + deux(j.getMonth() + 1) + "/" + j.getFullYear(), lw = largeur(date, 10, true);
+    doc.texte(D - lw, 52, date, { taille: 10, gras: true, couleur: "noir" });
+    doc.texte(D - lw, 52, "Strasbourg, le ", { taille: 10, couleur: "noir", align: "droite" });
+    var ref = refDossier();
+    if (ref) {
+      var rw = largeur(ref, 10), sw = largeur("/", 10), uw = largeur("_", 10, true);
+      doc.texte(D - rw, 66, ref, { taille: 10, couleur: "noir" });
+      doc.texte(D - rw - sw, 66, "/", { taille: 10, couleur: "noir" });
+      doc.texte(D - rw - sw - uw, 66, "_", { taille: 10, gras: true, couleur: "orange" });
+      doc.texte(D - rw - sw - uw, 66, "Réf", { taille: 10, couleur: "noir", align: "droite" });
+    }
+    if (titre) doc.texte(G, 112, titre, { taille: 16, gras: true, couleur: "noir" });
+    doc.texte(G, 128, mention, { taille: 10, couleur: "grisCharte" });
+    doc.debutCorps = 132;
+    return doc;
+  }
+  function entete(doc, mention, titre) {
+    if (cabinet()) return enteteCabinet(doc, mention, titre);
+    doc.debutCorps = 86;
+    var G = 48, D = LARGEUR - 48;
+    doc.rectangle(0, 0, LARGEUR, 5, "bleu");
+    doc.iconeM(G - 2, 26, 22).lien(G - 2, 26, 22, 22, SITE);
+    doc.texte(D, 44, mention, { taille: 8, couleur: "gris", align: "droite" });
+    if (titre) doc.texte(G, 78, titre, { taille: 22, gras: true });
+    return doc;
+  }
+  function numeroteCabinet(doc) {
+    var n = doc.nbPages();
+    if (n < 2 || doc.numerote) return;
+    doc.numerote = true;
+    for (var i = 0; i < n; i++) { doc.allerPage(i); doc.texte(LARGEUR - 48, i ? 50 : 812, (i + 1) + "/" + n, { taille: 8, couleur: "orangeClair", align: "droite" }); }
+    doc.allerPage(n - 1);
+  }
+  function pied(doc, jour, droite) {
+    if (cabinet()) {
+      var deux = function (n) { return (n < 10 ? "0" : "") + n; };
+      doc.texte(48, 812, "Document établi le " + deux(jour.getDate()) + "/" + deux(jour.getMonth() + 1) + "/" + jour.getFullYear() +
+                " à " + deux(jour.getHours()) + "h" + deux(jour.getMinutes()) + " — " + String(droite || "Calcul à contrôler").replace(/^Page \d+ — /, ""), { taille: 7, couleur: "grisCharte" });
+      return doc;
+    }
+    var G = 48, D = LARGEUR - 48, deux = function (n) { return (n < 10 ? "0" : "") + n; };
+    doc.trait(G, 792, D, 792);
+    // Date et heure du poste, au moment où le justificatif est produit.
+    doc.texte(G, 806, "Document établi le " + deux(jour.getDate()) + "/" + deux(jour.getMonth() + 1) + "/" + jour.getFullYear() +
+              " à " + deux(jour.getHours()) + "h" + deux(jour.getMinutes()), { taille: 8, couleur: "gris" });
+    doc.texte(D, 806, droite || "Calcul à contrôler", { taille: 8, couleur: "gris", align: "droite" });
+    return doc;
+  }
+
+  // Nom de fichier sans accents ni caractères gênants : « IK 2025 – Été » -> « IK-2025-Ete ».
+  function nomFichier(texte) {
+    return String(texte).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+  }
+
+  // Justificatif type d'une page : en-tête, sections de lignes « nom … valeur », tableaux,
+  // montant mis en avant, texte, écriture comptable et pied de page. Chaque appel se place
+  // sous le précédent.
+  //   var f = MiniPdf.fiche("Forfait blanchisserie 2025");
+  //   f.section("Calcul"); f.ligne("Semaines travaillées", "48"); f.total("Forfait", "240,00 €");
+  //   f.telecharger("forfait.pdf");
+  // Un justificatif trop long continue sur une page suivante, avec un en-tête réduit ; les
+  // en-têtes de colonnes d'un tableau coupé sont répétés. Chaque page porte le pied de page.
+  function fiche(titre) {
+    var doc = creer(), G = 48, D = LARGEUR - 48, y = 86, fini = false, BAS = 774;
+    var jour = new Date();
+    // En haut à gauche, l'icône « M » du site, qui ouvre sa page d'accueil.
+    entete(doc, "Justificatif de calcul", titre);
+    y = doc.debutCorps;
+    // Le contenu de l'outil est joint au justificatif : « Importer » le relit.
+    doc.joindre = true;
+
+    // Pied de la page en cours ; le numéro n'est écrit que pour un document de plusieurs pages.
+    var piedPage = function (numero) {
+      pied(doc, jour, (numero ? "Page " + doc.nbPages() + " — " : "") + "Calcul à contrôler");
+    };
+    var saut = function () {
+      piedPage(true);
+      doc.nouvellePage();
+      if (cabinet()) {
+        if (logoJpeg) doc.image(G, 26, 90, 90 * logoJpeg.hauteur / logoJpeg.largeur, logoJpeg);
+        doc.texte(D, 38, titre + " (suite)", { taille: 8, couleur: "grisCharte", align: "droite" });
+        y = 66;
+      } else {
+        doc.rectangle(0, 0, LARGEUR, 5, "bleu");
+        doc.iconeM(G - 2, 22, 16).lien(G - 2, 22, 16, 16, SITE);
+        doc.texte(D, 36, titre + " (suite)", { taille: 8, couleur: "gris", align: "droite" });
+        y = 48;
+      }
+    };
+    // Passe à la page suivante si la hauteur demandée ne tient plus sur celle-ci.
+    var place = function (hauteur) { if (y + hauteur > BAS) saut(); };
+
+    // Raccourcit un texte trop large pour sa colonne.
+    var ajuste = function (texte, max, taille, gras) {
+      texte = String(texte);
+      if (largeur(texte, taille, gras) <= max) return texte;
+      while (texte.length > 1 && largeur(texte + "…", taille, gras) > max) texte = texte.slice(0, -1);
+      return texte + "…";
+    };
+    var f = {
+      doc: doc,
+      section: function (texte) {
+        place(60);   // le titre de section ne reste pas seul en bas de page
+        y += 30;
+        doc.texte(G, y, texte.toUpperCase(), { taille: 8, gras: true, couleur: "bleu" });
+        y += 7;
+        doc.trait(G, y, D, y, cabinet() ? "orange" : "bleu", 0.8);
+        y += 6;
+        return f;
+      },
+      // Une ligne dont la valeur est vide n'est pas écrite.
+      ligne: function (nom, valeur, o) {
+        if (valeur === "" || valeur === null || valeur === undefined) return f;
+        place(17);
+        y += 17;
+        doc.texte(G, y, nom, { couleur: "gris" });
+        doc.texte(D, y, ajuste(valeur, D - G - largeur(nom, 10) - 16, 10, o && o.gras), { align: "droite", gras: o && o.gras, couleur: o && o.couleur });
+        doc.trait(G, y + 6, D, y + 6);
+        return f;
+      },
+      total: function (nom, valeur) {
+        place(46);
+        y += 12;
+        doc.rectangle(G, y, D - G, 34, "fond");
+        doc.texte(G + 12, y + 21, nom, { taille: 11, gras: true });
+        doc.texte(D - 12, y + 22, valeur, { taille: 15, gras: true, couleur: "bleu", align: "droite" });
+        y += 34;
+        return f;
+      },
+      // colonnes : [{ nom, largeur (en points, 499 au total), droite }]. lignes : tableaux de
+      // textes ; une ligne peut porter la propriété gras (ligne de total). Une colonne peut
+      // préciser sa taille de caractères (9 par défaut).
+      tableau: function (colonnes, lignes) {
+        var x = G, bords = colonnes.map(function (c) { var debut = x; x += c.largeur; return c.droite ? x : debut; });
+        var ecrit = function (cellules, o) {
+          y += 15;
+          cellules.forEach(function (t, k) {
+            if (t === "" || t === null || t === undefined) return;
+            var c = colonnes[k], taille = o.entete ? o.taille : (c.taille || o.taille);
+            doc.texte(bords[k], y, ajuste(t, c.largeur - 6, taille, o.gras), { taille: taille, gras: o.gras, couleur: o.couleur, align: c.droite ? "droite" : "" });
+          });
+          doc.trait(G, y + 5, D, y + 5);
+        };
+        var entete = function () { ecrit(colonnes.map(function (c) { return c.nom; }), { taille: 8, gras: true, couleur: "gris", entete: true }); };
+        place(30);
+        entete();
+        lignes.forEach(function (l) {
+          if (y + 15 > BAS) { saut(); entete(); }
+          ecrit(l, { taille: 9, gras: !!l.gras });
+        });
+        return f;
+      },
+      // Garde ensemble un bloc de la hauteur donnée (en points) : page suivante s'il ne tient plus.
+      garde: function (hauteur) { place(hauteur); return f; },
+      // Filet fin sur toute la largeur, pour séparer deux sujets (avant : espace au-dessus, 10).
+      filet: function (avant) {
+        place(30);
+        y += avant == null ? 10 : avant;
+        doc.trait(G, y, D, y, cabinet() ? "traitCharte" : "trait", 0.5);
+        return f;
+      },
+      // Paragraphe sur toute la largeur, coupé en lignes : o = { taille (9), gras, couleur (encre),
+      // retrait (points), avant (espace au-dessus, 14) }. Il ne se coupe pas d'une page à l'autre.
+      paragraphe: function (texte, o) {
+        o = o || {};
+        var t = o.taille || 9, x = G + (o.retrait || 0), avant = o.avant == null ? 14 : o.avant;
+        place(avant + couper(texte, D - x, t, o.gras).length * t * 1.45);
+        y += avant;
+        y = doc.paragraphe(x, y, D - x, texte, { taille: t, gras: o.gras, couleur: o.couleur }) - t * 1.45;
+        return f;
+      },
+      texte: function (texte) {
+        place(20 + couper(texte, D - G, 8.5).length * 8.5 * 1.45);
+        y += 20;
+        y = doc.paragraphe(G, y, D - G, texte, { taille: 8.5, couleur: "gris" }) - 12;
+        return f;
+      },
+      // Écritures au format de MiniOutils.rendre ; affiche : fonction centimes -> « 1 234,56 ».
+      ecritures: function (liste, affiche) {
+        if (!liste || !liste.length) return f;
+        f.section("Écriture comptable");
+        var l = liste.map(function (e) {
+          return [e.date, e.piece, e.compte, e.libelle, e.debit === null ? "" : affiche(e.debit), e.credit === null ? "" : affiche(e.credit)];
+        });
+        return f.tableau([{ nom: "Date", largeur: 58 }, { nom: "Pièce", largeur: 46 }, { nom: "Compte", largeur: 50 },
+                          { nom: "Libellé", largeur: 221 }, { nom: "Débit", largeur: 62, droite: true }, { nom: "Crédit", largeur: 62, droite: true }], l);
+      },
+      // Annexe sur une page à part, à la fin : une image de page (img, voir doc.image), réduite
+      // pour tenir entre l'en-tête de suite et le pied de page, avec son titre en haut.
+      annexe: function (titreAnnexe, img) {
+        saut();
+        if (cabinet()) { doc.texte(G, 62, ajuste("Annexe — " + titreAnnexe, D - G, 8, true), { taille: 8, gras: true, couleur: "noir" }); y = 74; }
+        else doc.texte(G + 24, 36, "Annexe — " + titreAnnexe, { taille: 8, gras: true, couleur: "bleu" });
+        var hMax = BAS - y, l = D - G, h = l * img.hauteur / img.largeur;
+        if (h > hMax) { h = hMax; l = h * img.largeur / img.hauteur; }
+        var x = G + (D - G - l) / 2;
+        doc.image(x, y, l, h, img);
+        // Filet autour de la page jointe.
+        doc.trait(x, y, x + l, y).trait(x + l, y, x + l, y + h).trait(x + l, y + h, x, y + h).trait(x, y + h, x, y);
+        y += h;
+        return f;
+      },
+      // Pied de page, écrit une seule fois avant la sortie.
+      fin: function () {
+        if (fini) return doc;
+        fini = true;
+        piedPage(doc.nbPages() > 1);
+        if (cabinet()) numeroteCabinet(doc);
+        return doc;
+      },
+      octets: function () { return f.fin().octets(); },
+      telecharger: function (nom) { f.fin().telecharger(nom); }
+    };
+    return f;
+  }
+
+  if (cabinet()) prepareLogo();
+  new MutationObserver(function () { if (cabinet()) prepareLogo(); })
+    .observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
+
+  window.MiniPdf = { prepareLogo: prepareLogo, logoCabinet: function () { return logoJpeg; }, numeroteCabinet: numeroteCabinet, creer: creer, fiche: fiche, nomFichier: nomFichier, entete: entete, pied: pied, couper: couper, largeur: largeur };
+})();

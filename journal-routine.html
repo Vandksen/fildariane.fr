@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="robots" content="noindex">
+<meta name="description" content="Rapports de la routine de contrôle du Fil d’Ariane, réservés aux administrateurs.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Journal de la routine — Le Fil d’Ariane</title>
+<link rel="stylesheet" href="commun.css">
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+.message-admin { margin: 12px 0 0; font-size: 14px; color: var(--muted); }
+.message-admin:empty { display: none; }
+.rapports { list-style: none; margin: 24px 0 0; padding: 0; border-top: 1px solid var(--line); }
+.rapports > li { border-bottom: 1px solid var(--line); }
+.rapports .tete { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; padding: 14px 0; cursor: pointer; }
+.rapports .tete:focus-visible { outline: 2px solid var(--blue); outline-offset: 2px; }
+.rapports .date { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; min-width: 118px; }
+.rapports .titre { flex: 1; font-weight: 500; }
+.rapports .resume { flex-basis: 100%; margin: 0 0 0 132px; font-size: 14px; color: var(--muted); }
+.rapports .ouvrir { font-family: var(--mono); font-size: 12px; color: var(--blue-texte); }
+.rapports li.ouvert .ouvrir::after { content: " ▲"; }
+.rapports li:not(.ouvert) .ouvrir::after { content: " ▼"; }
+.rapport { padding: 4px 0 24px; }
+.rapport .actions-rapport { display: flex; gap: 10px; margin: 18px 0 0; }
+/* Texte du rapport (Markdown rendu par la page). */
+.rapport h1 { font-size: 24px; margin: 18px 0 8px; }
+.rapport h2 { font-size: 19px; margin: 26px 0 8px; }
+.rapport h3 { font-size: 16px; margin: 20px 0 6px; }
+.rapport h4 { font-size: 15px; margin: 16px 0 6px; }
+.rapport p, .rapport li { font-size: 15px; line-height: 1.55; }
+.rapport ul, .rapport ol { padding-left: 22px; }
+.rapport code { font-family: var(--mono); font-size: 12.5px; background: var(--cream); padding: 1px 4px; border-radius: 4px; }
+.rapport hr { border: 0; border-top: 1px solid var(--line); margin: 22px 0; }
+.rapport .cadre-table { margin: 12px 0; }
+.rapport td, .rapport th { font-size: 13px; vertical-align: top; }
+.rapport a { overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .rapports .resume { margin-left: 0; }
+  .rapports .date { min-width: 0; }
+}
+</style>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur prose">
+    <p class="eyebrow">Administration</p>
+    <h1>Journal <em>de la routine.</em></h1>
+    <p class="lead">Les rapports de la routine lancée à la main depuis Claude Code : contrôle de tous les outils, contrôle et mise à jour de la documentation, recherche de nouveaux outils sur le web et dans la veille. Le plus récent est en haut.</p>
+    <p>Ces rapports sont dans la base des comptes et ne se lisent qu'avec un compte administrateur. Retour à l'<a href="admin.html">administration des accès</a>.</p>
+
+    <p class="message-admin" id="message" role="status"></p>
+    <ul class="rapports" id="rapports" hidden></ul>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Administration réservée</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script src="compte.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, C = window.MiniCompte, $ = M.$;
+
+  function message(texte, erreur) {
+    var m = $("message"), t = document.createElement("span");
+    erreur = erreur && texte;
+    m.className = erreur ? "message erreur" : "message-admin";
+    m.innerHTML = erreur ? M.icone("erreur", 18) : "";
+    t.textContent = texte || "";
+    if (texte) m.appendChild(t);
+  }
+  function heureFr(iso) {
+    var d = new Date(iso), deux = function (n) { return (n < 10 ? "0" : "") + n; };
+    return isNaN(d) ? "" : deux(d.getDate()) + "/" + deux(d.getMonth() + 1) + "/" + d.getFullYear() + " " + deux(d.getHours()) + ":" + deux(d.getMinutes());
+  }
+
+  // ---------- Markdown réduit ----------
+  // Titres, listes, tableaux, lignes, gras, code et liens http(s). Le texte est échappé avant
+  // toute mise en forme : un rapport ne peut pas injecter de HTML dans la page.
+  function echappe(s) { return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function enLigne(s) {
+    var codes = [];
+    s = echappe(s).replace(/`([^`]+)`/g, function (_, c) { codes.push(c); return "\u0000" + (codes.length - 1) + "\u0000"; });
+    s = s.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+         .replace(/(^|[^*])\*([^*\s][^*]*)\*/g, "$1<em>$2</em>")
+         .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener">$1</a>')
+         .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener">$2</a>');
+    return s.replace(/\u0000(\d+)\u0000/g, function (_, i) { return "<code>" + codes[i] + "</code>"; });
+  }
+  function cellules(l) { return l.trim().replace(/^\||\|$/g, "").split("|").map(function (c) { return c.trim(); }); }
+  function markdown(texte) {
+    var lignes = texte.replace(/\r/g, "").split("\n"), html = [], i = 0, para = [];
+    function fermePara() { if (para.length) { html.push("<p>" + enLigne(para.join(" ")) + "</p>"); para = []; } }
+    while (i < lignes.length) {
+      var l = lignes[i], m;
+      if (!l.trim()) { fermePara(); i++; continue; }
+      if ((m = l.match(/^(#{1,4})\s+(.*)$/))) { fermePara(); html.push("<h" + m[1].length + ">" + enLigne(m[2]) + "</h" + m[1].length + ">"); i++; continue; }
+      if (/^\s*(---|\*\*\*)\s*$/.test(l)) { fermePara(); html.push("<hr>"); i++; continue; }
+      if (/^\s*\|/.test(l) && i + 1 < lignes.length && /^\s*\|?\s*:?-{2,}/.test(lignes[i + 1])) {
+        fermePara();
+        var t = '<div class="cadre-table"><table><thead><tr>' + cellules(l).map(function (c) { return "<th>" + enLigne(c) + "</th>"; }).join("") + "</tr></thead><tbody>";
+        i += 2;
+        while (i < lignes.length && /^\s*\|/.test(lignes[i])) {
+          t += "<tr>" + cellules(lignes[i]).map(function (c) { return "<td>" + enLigne(c) + "</td>"; }).join("") + "</tr>";
+          i++;
+        }
+        html.push(t + "</tbody></table></div>");
+        continue;
+      }
+      if ((m = l.match(/^\s*([-*]|\d+[.)])\s+/))) {
+        fermePara();
+        var ordonnee = /\d/.test(m[1]), items = [];
+        while (i < lignes.length && (m = lignes[i].match(/^\s*([-*]|\d+[.)])\s+(.*)$/))) {
+          var item = m[2]; i++;
+          // Ligne suivante en retrait, sans puce : suite du même élément.
+          while (i < lignes.length && /^\s{2,}\S/.test(lignes[i]) && !/^\s*([-*]|\d+[.)])\s+/.test(lignes[i])) { item += " " + lignes[i].trim(); i++; }
+          items.push("<li>" + enLigne(item) + "</li>");
+        }
+        html.push((ordonnee ? "<ol>" : "<ul>") + items.join("") + (ordonnee ? "</ol>" : "</ul>"));
+        continue;
+      }
+      para.push(l.trim()); i++;
+    }
+    fermePara();
+    return html.join("\n");
+  }
+
+  // ---------- Liste des rapports ----------
+  function ouvre(li, r) {
+    var zone = li.querySelector(".rapport");
+    if (zone) { li.classList.toggle("ouvert"); zone.hidden = !li.classList.contains("ouvert"); li.querySelector(".tete").setAttribute("aria-expanded", li.classList.contains("ouvert")); return; }
+    zone = document.createElement("div");
+    zone.className = "rapport";
+    zone.textContent = "Chargement…";
+    li.appendChild(zone);
+    li.classList.add("ouvert");
+    li.querySelector(".tete").setAttribute("aria-expanded", "true");
+    C.rapportRoutine(r.id).then(function (contenu) {
+      zone.innerHTML = markdown(contenu);
+      var actions = document.createElement("div");
+      actions.className = "actions-rapport";
+      var copier = document.createElement("button");
+      copier.type = "button"; copier.className = "btn ghost"; copier.textContent = "Copier le texte";
+      copier.addEventListener("click", function () {
+        navigator.clipboard.writeText(contenu).then(function () { copier.textContent = "Texte copié"; setTimeout(function () { copier.textContent = "Copier le texte"; }, 1600); });
+      });
+      var suppr = document.createElement("button");
+      suppr.type = "button"; suppr.className = "btn ghost"; suppr.textContent = "Supprimer ce rapport";
+      suppr.addEventListener("click", function () {
+        M.confirmer("Supprimer ce rapport ?", r.titre + " : le rapport sera effacé de la base. Une copie reste sur le poste qui a lancé la routine (scripts/routine/rapports/).", "Supprimer", function () {
+          C.supprimeRapportRoutine(r.id).then(charge, function (err) { message("Le rapport n'a pas pu être supprimé (" + err.message + ").", true); });
+        });
+      });
+      actions.appendChild(copier); actions.appendChild(suppr);
+      zone.appendChild(actions);
+    }, function (err) { zone.textContent = "Le rapport n'a pas pu être lu (" + err.message + ")."; });
+  }
+
+  function affiche(liste) {
+    var ul = $("rapports");
+    ul.textContent = "";
+    liste.forEach(function (r) {
+      var li = document.createElement("li"), tete = document.createElement("div");
+      tete.className = "tete"; tete.tabIndex = 0; tete.setAttribute("role", "button"); tete.setAttribute("aria-expanded", "false");
+      var d = document.createElement("span"); d.className = "date"; d.textContent = heureFr(r.creeLe);
+      var t = document.createElement("span"); t.className = "titre"; t.textContent = r.titre;
+      var o = document.createElement("span"); o.className = "ouvrir"; o.textContent = "Lire";
+      tete.appendChild(d); tete.appendChild(t); tete.appendChild(o);
+      if (r.resume) { var p = document.createElement("p"); p.className = "resume"; p.textContent = r.resume; tete.appendChild(p); }
+      tete.addEventListener("click", function () { ouvre(li, r); });
+      tete.addEventListener("keydown", function (e) { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); ouvre(li, r); } });
+      li.appendChild(tete);
+      ul.appendChild(li);
+    });
+    ul.hidden = !liste.length;
+    message(liste.length ? "" : "Aucun rapport pour l'instant : lancez la routine depuis Claude Code (/routine-mini-outils).");
+    if (liste.length) ouvre(ul.firstChild, liste[0]);
+  }
+
+  function charge() {
+    $("rapports").hidden = true;
+    if (!C.configure()) { message("Les comptes ne sont pas encore ouverts."); return; }
+    if (!C.session()) { message("Connectez-vous avec un compte administrateur pour lire le journal de la routine."); return; }
+    message("Chargement…");
+    C.profil().then(function (p) {
+      if (!p.admin) { message("Cette page est réservée aux administrateurs."); return; }
+      // Le service worker sert compte.js depuis son cache : juste après la publication du
+      // journal, il peut encore servir l'ancien, sans les fonctions des rapports. On le
+      // redemande au serveur et on recharge la page, une seule fois.
+      if (typeof C.rapportsRoutine !== "function") {
+        if (sessionStorage.getItem("journal-routine-recharge")) {
+          message("Le site n'est pas encore à jour sur ce poste : rechargez la page dans quelques minutes.", true);
+          return;
+        }
+        sessionStorage.setItem("journal-routine-recharge", "1");
+        message("Mise à jour du site…");
+        return fetch("compte.js", { cache: "reload" }).catch(function () {}).then(function () { location.reload(); });
+      }
+      sessionStorage.removeItem("journal-routine-recharge");
+      return C.rapportsRoutine(100).then(affiche, function (err) {
+        message(err.statut === 404 ? "Le journal de la routine n'est pas encore installé : relancez scripts/supabase.sql dans l'éditeur SQL de Supabase."
+                                   : "Les rapports n'ont pas pu être lus (" + err.message + ").", err.statut !== 404);
+      });
+    }).catch(function (err) { message("Le compte n'a pas pu être lu (" + err.message + ").", true); });
+  }
+  charge();
+})();
+</script>
+</body>
+</html>

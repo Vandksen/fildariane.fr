@@ -1,0 +1,976 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Règlement ANC n° 2014-03 relatif au plan comptable général, version consolidée au 1er janvier 2026 : le texte officiel, avec un sommaire complet, la recherche plein texte et l'accès direct à un article ou à un compte.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Règlement du plan comptable général (ANC 2014-03) — Le Fil d’Ariane</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Le Fil d’Ariane">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Règlement du plan comptable général (ANC 2014-03) — Le Fil d’Ariane">
+<meta property="og:description" content="Le règlement ANC n° 2014-03 consolidé au 1er janvier 2026, avec sommaire complet, recherche plein texte et accès direct à un article ou à un compte.">
+<meta property="og:url" content="https://fildariane.fr/reglement-pcg.html">
+<link rel="canonical" href="https://fildariane.fr/reglement-pcg.html">
+<meta property="og:image" content="https://fildariane.fr/images/og/reglement-pcg.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="« Règlement du PCG », un outil du Fil d’Ariane, sur un navire dans la tempête, avec le slogan « Quand la période fiscale se déchaîne, gardez le cap. »">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="commun.css">
+<!-- Polices de tout écran, demandées dès l'en-tête plutôt qu'après la lecture du style. -->
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* ---------- Second menu : recherche, résultats et sommaire ---------- */
+/* La recherche reste fixe en haut du menu ; seuls les résultats et le sommaire défilent. */
+.rpcg-cherche { flex: none; padding: 14px 14px 12px; border-bottom: 1px solid var(--line); }
+.rpcg-cherche .titre { margin-top: 0; }
+#filtres .defile { padding-top: 4px; }
+.rpcg-aide { margin: 8px 8px 0; font-size: 12px; line-height: 1.45; color: var(--muted); }
+.rpcg-aide kbd { font-family: var(--mono); font-size: 11px; padding: 0 4px; border: 1px solid var(--line); border-radius: 4px; background: var(--cream); }
+#resultats { margin-top: 10px; }
+#resultats[hidden] { display: none; }
+.rpcg-groupe { margin: 14px 8px 4px; font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.rpcg-res { display: block; width: 100%; padding: 7px 10px; border: 0; border-radius: 8px; background: none; text-align: left; cursor: pointer;
+  font-family: var(--sans); font-size: 13px; line-height: 1.4; color: var(--ink); }
+.rpcg-res:hover, .rpcg-res:focus-visible { background: var(--chip); outline: none; }
+.rpcg-res[aria-current="true"] { background: rgba(17, 54, 219, .1); }
+.rpcg-res .num { font-family: var(--mono); font-size: 12px; font-weight: 700; color: var(--blue-texte); margin-right: 6px; }
+.rpcg-res .pg { float: right; margin-left: 8px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.rpcg-res .lieu { display: block; font-size: 12px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rpcg-res mark { background: #FFE28A; color: inherit; border-radius: 2px; padding: 0 1px; }
+.rpcg-vide { margin: 12px 8px; font-size: 13px; color: var(--muted); }
+.rpcg-plus { margin: 6px 8px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; color: var(--blue-texte); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* Sommaire : arbre des signets du PDF, replié sous les titres. */
+#sommaire { list-style: none; margin: 0; padding: 0; }
+#sommaire ul { list-style: none; margin: 0; padding: 0 0 0 12px; }
+#sommaire li[hidden], #sommaire ul[hidden] { display: none; }
+.rpcg-ent { display: flex; align-items: flex-start; gap: 2px; }
+.rpcg-chev { flex: none; width: 22px; height: 26px; padding: 0; border: 0; background: none; color: var(--muted); cursor: pointer; border-radius: 6px; }
+#pagePrec svg { transform: rotate(180deg); }
+.rpcg-chev svg { transition: transform .15s; }
+.rpcg-chev[aria-expanded="true"] svg { transform: rotate(90deg); }
+.rpcg-chev:hover { color: var(--blue-texte); background: var(--chip); }
+.rpcg-chev.vide { visibility: hidden; }
+.rpcg-lien { flex: 1; min-width: 0; padding: 4px 8px; border: 0; border-radius: 7px; background: none; text-align: left; cursor: pointer;
+  font-family: var(--sans); font-size: 13px; line-height: 1.35; color: var(--ink); }
+.rpcg-lien:hover { background: var(--chip); }
+.rpcg-lien:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+.rpcg-lien .pg { float: right; margin-left: 6px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.n0 > .rpcg-ent .rpcg-lien { font-weight: 700; color: var(--blue-texte); }
+.n1 > .rpcg-ent .rpcg-lien { font-weight: 700; }
+.n4 > .rpcg-ent .rpcg-lien { font-style: italic; color: #3A4166; }
+.rpcg-lien[aria-current="location"] { background: var(--blue); color: var(--on-blue) !important; }
+.rpcg-lien[aria-current="location"] .pg { color: var(--on-blue-muted); }
+#filtres footer { display: flex; gap: 16px; flex-wrap: wrap; }
+#filtres footer a { font-size: 13px; color: var(--blue-texte); }
+
+/* ---------- Barre de lecture, figée en haut ---------- */
+.rpcg-barre { position: sticky; top: 0; z-index: 20; margin: 18px 0 0; padding: 10px 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px;
+  background: var(--blue); color: var(--on-blue); border-radius: 12px; box-shadow: 0 8px 22px rgba(8, 20, 90, .25); }
+/* Bande au-dessus de la barre : cache le texte qui défile sous elle. Elle est toujours posée sur une page
+   du PDF (la barre est moins large) : elle en prend le blanc, en thème clair comme en thème sombre. */
+.rpcg-barre::before { content: ""; position: absolute; left: -2px; right: -2px; bottom: 100%; height: 12px; background: #fff; }
+.rpcg-fil { flex: 1 1 320px; min-width: 0; font-size: 13px; line-height: 1.35; }
+.rpcg-fil .haut { display: block; font-family: var(--mono); font-size: 11px; letter-spacing: .08em; text-transform: uppercase; color: var(--on-blue-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rpcg-fil .bas { display: block; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rpcg-outils { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.rpcg-outils button, .rpcg-outils a { display: inline-grid; place-items: center; min-width: 32px; height: 32px; padding: 0 9px; border: 1px solid rgba(248, 243, 230, .45); border-radius: var(--rayon-bouton);
+  background: transparent; color: var(--on-blue); font-family: var(--sans); font-size: 13px; cursor: pointer; text-decoration: none; }
+.rpcg-outils button:hover:not(:disabled), .rpcg-outils a:hover { background: rgba(248, 243, 230, .16); }
+.rpcg-outils button:disabled { opacity: .45; cursor: default; }
+.rpcg-outils :focus-visible { outline: 2px solid var(--cream); outline-offset: 2px; }
+.rpcg-outils .rpcg-lien-page { display: inline-flex; gap: 6px; }
+.rpcg-lien-page svg { flex: none; }
+.rpcg-lien-page .fleche { font-size: 10px; opacity: .8; }
+.rpcg-liens { position: relative; display: inline-flex; }
+.rpcg-menu-liens { position: absolute; top: calc(100% + 6px); right: 0; z-index: 30; min-width: 250px; padding: 6px; display: grid; gap: 2px;
+  background: var(--surface-elevee); color: var(--ink); border: 1px solid var(--line); border-radius: var(--rayon-m); box-shadow: var(--ombre-flottant); }
+.rpcg-menu-liens[hidden] { display: none; }
+.rpcg-outils .rpcg-menu-liens button { display: grid; justify-items: start; gap: 2px; height: auto; padding: 8px 10px; border: 0; border-radius: var(--rayon-s); color: var(--ink); text-align: left; }
+.rpcg-outils .rpcg-menu-liens button:hover:not(:disabled), .rpcg-outils .rpcg-menu-liens button:focus-visible { background: var(--voile-bleu); outline: none; }
+.rpcg-menu-liens .quoi { font-weight: 600; }
+.rpcg-menu-liens .cible { font-size: 12px; color: var(--muted); max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rpcg-page { display: inline-flex; align-items: center; gap: 6px; font-family: var(--mono); font-size: 12px; }
+.rpcg-page input { width: 52px; height: 32px; padding: 0 6px; text-align: center; font-family: var(--mono); font-size: 13px; color: var(--ink);
+  background: var(--paper); border: 0; border-radius: 8px; }
+.rpcg-page input:focus { outline: 2px solid var(--cream); outline-offset: 1px; }
+.rpcg-nav-res { display: inline-flex; align-items: center; gap: 4px; font-family: var(--mono); font-size: 12px; }
+.rpcg-nav-res[hidden] { display: none; }
+.rpcg-sep { width: 1px; height: 22px; background: rgba(248, 243, 230, .3); }
+
+/* ---------- Document ---------- */
+#liste { margin: 16px 0 40px; }
+.rpcg-chargement { margin: 30px 0; font-size: 14px; color: var(--muted); }
+.rpcg-pages { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.rpcg-pg { position: relative; background: #fff; box-shadow: 0 1px 3px rgba(8, 20, 90, .12), 0 6px 18px rgba(8, 20, 90, .08); border-radius: 2px; scroll-margin-top: 90px; }
+.rpcg-pg canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.rpcg-pg .num-page { position: absolute; top: 6px; right: -44px; font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.rpcg-pg.cible { outline: 3px solid rgba(17, 54, 219, .35); outline-offset: 4px; }
+/* Couche de texte de pdf.js : texte transparent posé sur l'image, pour sélectionner, copier et surligner. */
+.textLayer { position: absolute; text-align: initial; inset: 0; overflow: clip; opacity: 1; line-height: 1; text-size-adjust: none; -webkit-text-size-adjust: none;
+  forced-color-adjust: none; transform-origin: 0 0; caret-color: CanvasText; z-index: 0; }
+.textLayer :is(span, br) { color: transparent; position: absolute; white-space: pre; cursor: text; transform-origin: 0% 0%; }
+.textLayer > :not(.markedContent), .textLayer .markedContent span:not(.markedContent) { z-index: 1; }
+.textLayer span.markedContent { top: 0; height: 0; }
+.textLayer ::selection { background: rgba(17, 54, 219, .28); }
+.textLayer br::selection { background: transparent; }
+.textLayer .endOfContent { display: block; position: absolute; inset: 100% 0 0; z-index: 0; cursor: default; user-select: none; }
+.textLayer .surligne { position: static; margin: -1px; padding: 1px; border-radius: 3px; background: rgba(255, 196, 0, .42); }
+.textLayer .surligne.actif { background: rgba(17, 54, 219, .38); box-shadow: 0 0 0 2px rgba(17, 54, 219, .55); }
+.rpcg-a-jour { max-width: 760px; margin: 22px 0 0; padding: 14px 18px; border-radius: 8px; background: var(--paper, #fff); font-size: 14px; line-height: 1.5; }
+.rpcg-a-jour p { margin: 0; }
+.rpcg-a-jour ul { margin: 8px 0; padding-left: 20px; }
+.rpcg-a-jour li { margin: 3px 0; }
+.rpcg-a-jour a { color: var(--blue-texte); text-underline-offset: 3px; }
+.rpcg-source { margin: 0 0 30px; font-size: 13px; color: var(--muted); }
+@media (max-width: 1180px) { .rpcg-pg .num-page { right: auto; left: 8px; top: -18px; } }
+@media (max-width: 820px) {
+  .rpcg-barre { border-radius: 10px; padding: 8px 10px; }
+  .rpcg-fil { flex-basis: 100%; }
+  .rpcg-zoom { display: none; }
+}
+@media print { #filtres, .rpcg-barre { display: none !important; } }
+</style>
+</head>
+<body class="avec-filtres">
+<script src="avant.js"></script>
+<nav id="menu" aria-label="Outils"></nav>
+<!-- Second menu : recherche (articles, comptes, titres, texte) et sommaire complet du règlement.
+     Sur téléphone, un volet ouvert par le bouton « Sommaire » de la barre du haut. -->
+<aside id="filtres" aria-label="Recherche et sommaire du règlement">
+  <header>
+    <div><span class="eyebrow">Règlement ANC 2014-03</span><span class="etat" id="compteur" role="status"></span></div>
+    <strong>Plan comptable général</strong>
+  </header>
+  <div class="rpcg-cherche">
+    <label class="titre" for="recherche">Rechercher</label>
+    <input id="recherche" type="search" autocomplete="off" spellcheck="false" placeholder="Art. 214-9, 6226, prudence…">
+    <p class="rpcg-aide" id="aideRecherche">Un numéro d'article (<em>214-9</em>), un compte (<em>401</em>), un mot ou une expression. <kbd>Entrée</kbd> : résultat suivant ; <kbd>/</kbd> : revenir ici.</p>
+  </div>
+  <div class="defile" id="defileMenu">
+    <div id="resultats" hidden></div>
+    <p class="titre" id="titreSommaire">Sommaire</p>
+    <ul id="sommaire" aria-labelledby="titreSommaire"></ul>
+  </div>
+  <footer>
+    <button id="replierTout" type="button">Replier le sommaire</button>
+    <a id="telecharger" href="sources/ANC-PCG-2026-01-01.pdf" download>Télécharger le PDF</a>
+  </footer>
+</aside>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+  <button id="ouvrir-filtres" type="button" aria-controls="filtres" aria-expanded="false">Sommaire</button>
+</div>
+<main>
+  <div class="conteneur prose" id="page">
+    <p class="eyebrow">Référentiel</p>
+    <h1>Règlement du <em>plan comptable général.</em></h1>
+    <p class="lead">Cet outil donne accès au règlement ANC n° 2014-03, dans sa version consolidée au 1er janvier 2026.</p>
+    <p class="lead">Le texte affiché est le PDF officiel de l'Autorité des normes comptables, tableaux et plan de comptes compris. Le sommaire, à gauche, suit la lecture ; la recherche trouve un article (« 214-9 »), un compte du plan (« 6226 ») avec la page qui commente son fonctionnement, un titre ou n'importe quel passage du texte. Le texte se sélectionne et se copie.</p>
+    <aside class="rpcg-a-jour" aria-label="Règlements postérieurs à cette version">
+      <p><strong>À savoir :</strong> deux règlements adoptés en 2026 modifient le PCG mais ne figurent pas encore dans cette version consolidée. L'ANC les intégrera dans sa prochaine édition.</p>
+      <ul>
+        <li><strong>Règlement ANC n° 2026-03</strong> : comptabilisation des produits des ventes, homologué et publié au Journal officiel du 3 septembre 2026.</li>
+        <li><strong>Règlement ANC n° 2026-04</strong> : impôt sur les bénéfices et contributions qui s'y rattachent, homologué et publié au Journal officiel du 3 septembre 2026.</li>
+      </ul>
+      <p>Textes et dates d'application sur le site de l'ANC : <a href="https://www.anc.gouv.fr/normes-comptables-francaises/reglements-de-lanc" target="_blank" rel="noopener">Règlements de l'ANC</a>.</p>
+    </aside>
+
+    <div class="rpcg-barre" id="barre">
+      <div class="rpcg-fil" aria-live="polite"><span class="haut" id="filHaut">Règlement ANC n° 2014-03</span><span class="bas" id="filBas">Plan comptable général</span></div>
+      <div class="rpcg-outils">
+        <span class="rpcg-nav-res" id="navRes" hidden>
+          <button id="resPrec" type="button" title="Résultat précédent (Maj+Entrée)" aria-label="Résultat précédent"></button>
+          <span id="resPos"></span>
+          <button id="resSuiv" type="button" title="Résultat suivant (Entrée)" aria-label="Résultat suivant"></button>
+        </span>
+        <span class="rpcg-sep" id="sepRes" hidden></span>
+        <button id="pagePrec" type="button" title="Page précédente" aria-label="Page précédente"></button>
+        <label class="rpcg-page">p. <input id="numPage" type="text" inputmode="numeric" value="1" aria-label="Aller à la page"> <span id="totalPages">/ 183</span></label>
+        <button id="pageSuiv" type="button" title="Page suivante" aria-label="Page suivante"></button>
+        <span class="rpcg-liens">
+          <button class="rpcg-lien-page" id="copierLien" type="button" aria-haspopup="true" aria-expanded="false" aria-controls="menuLiens" title="Copier un lien à envoyer ou à coller dans un document"><span id="copierLienIcone"></span><span id="copierLienTexte" aria-live="polite">Copier le lien</span><span class="fleche" aria-hidden="true">▾</span></button>
+          <span class="rpcg-menu-liens" id="menuLiens" role="menu" hidden>
+            <button type="button" role="menuitem" data-lien="art"><span class="quoi">Lien vers l'article</span><span class="cible" id="lienArt"></span></button>
+            <button type="button" role="menuitem" data-lien="p"><span class="quoi">Lien vers la page</span><span class="cible" id="lienPage"></span></button>
+            <button type="button" role="menuitem" data-lien="q"><span class="quoi">Lien vers la recherche</span><span class="cible" id="lienRech"></span></button>
+          </span>
+        </span>
+        <span class="rpcg-sep rpcg-zoom"></span>
+        <button class="rpcg-zoom" id="zoomMoins" type="button" title="Réduire" aria-label="Réduire">−</button>
+        <button class="rpcg-zoom" id="zoomLargeur" type="button" title="Ajuster à la largeur">Largeur</button>
+        <button class="rpcg-zoom" id="zoomPlus" type="button" title="Agrandir" aria-label="Agrandir">+</button>
+      </div>
+    </div>
+
+    <div id="liste">
+      <p class="rpcg-chargement" id="chargement" role="status">Chargement du règlement…</p>
+      <div class="rpcg-pages" id="pages"></div>
+    </div>
+    <p class="rpcg-source">Source : Autorité des normes comptables, règlement n° 2014-03 du 5 juin 2014 relatif au plan comptable général, version consolidée au 1er janvier 2026 (PDF publié par l'ANC). Le texte est affiché sans modification.</p>
+  </div>
+</main>
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Texte officiel de l'ANC, affiché tel quel</span>
+    <span>Tout se lit dans votre navigateur : vos recherches ne sont jamais envoyées.</span>
+  </div>
+</footer>
+</div>
+<script src="commun.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, $ = M.$;
+  var SOURCE = "sources/ANC-PCG-2026-01-01.pdf";
+  var RACINE = new URL(".", location.href).href;
+  var D = null;            // window.REGLEMENT_PCG : sommaire, pages, articles, comptes, fonctionnement
+  var pdf = null, lib = null;
+  var LARGEUR_PT = 595.32, HAUTEUR_PT = 841.92;   // A4 : toutes les pages du règlement
+  var zoom = 1;            // 1 = largeur de la colonne (plafonnée), puis par pas de 15 %
+  // Sur grand écran, ouverture à deux pas d'agrandissement (1,15 × 1,15) : le texte se lit sans zoomer.
+  // Sur fenêtre plus étroite, tablette et téléphone, la page tient dans la largeur.
+  if (window.innerWidth > 1280) zoom = 1.15 * 1.15;   // en dessous, le numéro de page sortait de l'écran
+  var echelle = 1;         // points PDF → pixels CSS
+  var cadres = [];         // un élément par page : { el, rendu, tache, texte }
+  var CHEVRON = M.icone("caretDroite", 12);
+  // Boutons de la barre de lecture : carets du dictionnaire (celui de la page précédente est retourné).
+  [["resPrec", "caretGauche"], ["resSuiv", "caretDroite"], ["pagePrec", "caret"], ["pageSuiv", "caret"]].forEach(function (b) { $(b[0]).innerHTML = M.icone(b[1], 14); });
+
+  // ---------- Texte replié : minuscules, sans accents, apostrophes droites ----------
+  // Un caractère donne toujours un caractère : les positions trouvées dans le texte replié
+  // valent dans le texte d'origine (surlignage dans la couche de texte).
+  function plie(s) {
+    var r = "";
+    for (var i = 0; i < s.length; i++) {
+      var c = s[i];
+      if (c === "’" || c === "‘" || c === "ʼ") c = "'";
+      else if (c === " " || c === " " || c === "\n" || c === "\t") c = " ";
+      else if (c === "–" || c === "—") c = "-";
+      else if (c.charCodeAt(0) > 127) c = c.normalize("NFD").charAt(0);
+      r += c.toLowerCase();
+    }
+    return r;
+  }
+  function echappe(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+
+  // ---------- Chargement ----------
+  var donnees = document.createElement("script");
+  donnees.src = "reglement-pcg-donnees.js?v=" + M.VERSION;
+  donnees.onload = function () { D = window.REGLEMENT_PCG; demarre(); };
+  donnees.onerror = function () { $("chargement").textContent = "Le règlement n'a pas pu être chargé. Vérifiez la connexion, puis rechargez la page."; };
+  document.head.appendChild(donnees);
+
+  function demarre() {
+    $("totalPages").textContent = "/ " + D.pages.length;
+    construitSommaire();
+    construitPages();
+    import(RACINE + "vendor/pdfjs/pdf.min.js").then(function (m) {
+      lib = m;
+      m.GlobalWorkerOptions.workerSrc = RACINE + "vendor/pdfjs/pdf.worker.min.js";
+      return m.getDocument({ url: SOURCE, isEvalSupported: false }).promise;
+    }).then(function (doc) {
+      pdf = doc;
+      $("chargement").hidden = true;
+      observe();
+      litAdresse(true);
+    }, function (err) {
+      $("chargement").textContent = "Le PDF du règlement n'a pas pu être ouvert (" + (err && err.message || err) + "). Vous pouvez le télécharger depuis le lien du sommaire.";
+    });
+  }
+
+  // ---------- Pages : cadres à la bonne taille, rendus quand ils approchent de l'écran ----------
+  function largeurDispo() { return Math.max(280, $("liste").clientWidth - (window.innerWidth > 1180 ? 60 : 0)); }
+  function calculeEchelle() {
+    var base = Math.min(largeurDispo(), 980) / LARGEUR_PT;
+    echelle = base * zoom;
+  }
+  function construitPages() {
+    calculeEchelle();
+    var zone = $("pages");
+    D.pages.forEach(function (t, i) {
+      var el = document.createElement("div");
+      el.className = "rpcg-pg reste-clair";
+      el.id = "p" + (i + 1);
+      el.dataset.page = i + 1;
+      el.setAttribute("role", "region");
+      el.setAttribute("aria-label", "Page " + (i + 1));
+      var n = document.createElement("span");
+      n.className = "num-page"; n.textContent = i + 1; n.setAttribute("aria-hidden", "true");
+      el.appendChild(n);
+      zone.appendChild(el);
+      cadres.push({ el: el, rendu: 0, tache: null, couche: null, toile: null });
+    });
+    dimensionne();
+  }
+  function dimensionne() {
+    cadres.forEach(function (c) {
+      c.el.style.width = Math.round(LARGEUR_PT * echelle) + "px";
+      c.el.style.height = Math.round(HAUTEUR_PT * echelle) + "px";
+    });
+  }
+  var observateur = null, visibles = {};
+  function observe() {
+    observateur = new IntersectionObserver(function (entrees) {
+      entrees.forEach(function (e) {
+        var p = +e.target.dataset.page;
+        if (e.isIntersecting) visibles[p] = true; else delete visibles[p];
+      });
+      planifie();
+    }, { rootMargin: "1200px 0px" });
+    cadres.forEach(function (c) { observateur.observe(c.el); });
+  }
+  // File de rendu : une page à la fois, la plus proche de l'écran d'abord ; les pages loin de
+  // l'écran rendent leur image pour garder peu de mémoire.
+  var enCours = false, planifiee = false;
+  function planifie() {
+    if (planifiee) return;
+    planifiee = true;
+    requestAnimationFrame(function () { planifiee = false; rendSuivante(); });
+  }
+  function rendSuivante() {
+    if (enCours || !pdf) return;
+    var courante = pageCourante();
+    var aFaire = Object.keys(visibles).map(Number).filter(function (p) { return cadres[p - 1].rendu !== echelle; })
+      .sort(function (a, b) { return Math.abs(a - courante) - Math.abs(b - courante); });
+    cadres.forEach(function (c, i) {
+      if (c.rendu && !visibles[i + 1] && Math.abs(i + 1 - courante) > 12) libere(c);
+    });
+    if (!aFaire.length) return;
+    enCours = true;
+    rend(aFaire[0]).then(function () { enCours = false; rendSuivante(); }, function () { enCours = false; rendSuivante(); });
+  }
+  function libere(c) {
+    if (c.toile) { c.toile.width = 0; c.toile.height = 0; c.toile.remove(); c.toile = null; }
+    if (c.couche) { c.couche.remove(); c.couche = null; }
+    c.rendu = 0;
+  }
+  function rend(numero) {
+    var c = cadres[numero - 1], e = echelle;
+    return pdf.getPage(numero).then(function (page) {
+      var vue = page.getViewport({ scale: e });
+      var dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+      var toile = document.createElement("canvas");
+      toile.width = Math.floor(vue.width * dpr); toile.height = Math.floor(vue.height * dpr);
+      toile.setAttribute("aria-hidden", "true");
+      var ctx = toile.getContext("2d", { alpha: false });
+      return page.render({ canvasContext: ctx, viewport: vue, transform: dpr !== 1 ? [dpr, 0, 0, dpr, 0, 0] : null }).promise.then(function () {
+        if (e !== echelle) return;   // le zoom a changé pendant le rendu
+        if (c.toile) c.toile.remove();
+        c.el.insertBefore(toile, c.el.firstChild);
+        c.toile = toile;
+        var couche = document.createElement("div");
+        couche.className = "textLayer";
+        couche.style.setProperty("--scale-factor", e);
+        var tl = new lib.TextLayer({ textContentSource: page.streamTextContent(), container: couche, viewport: vue });
+        return tl.render().then(function () {
+          if (c.couche) c.couche.remove();
+          c.el.appendChild(couche);
+          c.couche = couche;
+          c.rendu = e;
+          surligneCouche(numero);
+          if (attente && attente.page === numero) atteint();
+        });
+      });
+    });
+  }
+
+  // ---------- Zoom ----------
+  function changeZoom(z) {
+    var p = pageCourante(), el = cadres[p - 1].el;
+    var dans = -el.getBoundingClientRect().top / el.getBoundingClientRect().height;
+    zoom = Math.max(0.5, Math.min(2.5, z));
+    calculeEchelle();
+    dimensionne();
+    cadres.forEach(function (c) { if (c.rendu) c.rendu = -1; });   // à refaire à la nouvelle taille
+    window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY + dans * el.getBoundingClientRect().height);
+    planifie();
+  }
+  $("zoomPlus").addEventListener("click", function () { changeZoom(zoom * 1.15); });
+  $("zoomMoins").addEventListener("click", function () { changeZoom(zoom / 1.15); });
+  $("zoomLargeur").addEventListener("click", function () { changeZoom(1); });
+  var minuteurTaille = null, largeurPrec = 0;
+  window.addEventListener("resize", function () {
+    clearTimeout(minuteurTaille);
+    placeBarre();
+    minuteurTaille = setTimeout(function () { if (Math.abs(largeurDispo() - largeurPrec) > 20) { largeurPrec = largeurDispo(); changeZoom(zoom); } }, 200);
+  });
+
+  // ---------- Position de lecture ----------
+  // #contenu est zoomé (commun.css) : les positions à l'écran (getBoundingClientRect, défilement)
+  // sont en pixels zoomés, les tailles posées en style ne le sont pas. z() passe des unes aux autres.
+  function z() { var el = cadres[0] && cadres[0].el; return el && el.offsetWidth ? el.getBoundingClientRect().width / el.offsetWidth : 1; }
+  // Sur téléphone, l'en-tête du site reste collé en haut : la barre se place juste dessous.
+  function hautMobile() {
+    var m = document.getElementById("barre-mobile");
+    if (!m || getComputedStyle(m).position !== "sticky") return 0;
+    return m.getBoundingClientRect().height;
+  }
+  // Petit espace entre le haut de la fenêtre (ou l'en-tête mobile) et la barre collée.
+  var ECART_BARRE = 12;
+  // Menu réduit en bandeau (ordinateur) : la barre passe dessous ; --barre-page (commun.css) est nul sinon.
+  // De même sous le message de mesure d'audience, tant qu'il est affiché (--bandeau, consentement.js).
+  // Zoom de #contenu (--zoom, commun.css) : 0,95 sur ordinateur, 0,855 sur téléphone.
+  function zoomContenu() { return parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--zoom")) || 1; }
+  function placeBarre() { $("barre").style.top = "calc(var(--bandeau, 0px) / var(--zoom) + var(--barre-page, 0px) + " + (hautMobile() / zoomContenu() + ECART_BARRE) + "px)"; }
+  placeBarre();
+  function hautBandeau() {
+    var s = getComputedStyle(document.documentElement);
+    return (parseFloat(s.scrollPaddingTop) || 0) + (parseFloat(s.getPropertyValue("--bandeau")) || 0);
+  }
+  function hauteurBarre() { return hautMobile() + hautBandeau() + $("barre").getBoundingClientRect().height + (16 + ECART_BARRE) * z(); }
+  function pageCourante() {
+    var y = hauteurBarre() + 40 * z(), n = 1;
+    for (var i = 0; i < cadres.length; i++) {
+      var r = cadres[i].el.getBoundingClientRect();
+      if (r.top <= y) n = i + 1; else break;
+    }
+    return n;
+  }
+  // Va à une page ; y : hauteur dans la page en points PDF comptés depuis le haut.
+  function allerA(numero, y, doux) {
+    numero = Math.max(1, Math.min(cadres.length, numero));
+    var el = cadres[numero - 1].el;
+    var cible = el.getBoundingClientRect().top + window.scrollY - hauteurBarre() + (y ? Math.max(0, (y * echelle - 24) * z()) : 0);
+    window.scrollTo({ top: cible, behavior: doux ? "smooth" : "auto" });
+    el.classList.add("cible");
+    setTimeout(function () { el.classList.remove("cible"); }, 1200);
+    planifie();
+  }
+  // Fil d'Ariane et sommaire suivent la lecture.
+  var suiviPlanifie = false;
+  window.addEventListener("scroll", function () {
+    if (suiviPlanifie) return;
+    suiviPlanifie = true;
+    requestAnimationFrame(function () { suiviPlanifie = false; suit(); planifie(); });
+  }, { passive: true });
+  // Ligne de lecture : un peu sous la barre. Un titre du sommaire est amené juste au-dessus,
+  // un article ou un passage trouvé juste en dessous : le fil d'Ariane montre alors le bon endroit.
+  function ligneLecture() { return hauteurBarre() + 100 * z(); }
+  function entreeCourante() {
+    var y = ligneLecture(), p = 1;
+    for (var k = 0; k < cadres.length; k++) { if (cadres[k].el.getBoundingClientRect().top <= y) p = k + 1; else break; }
+    var el = cadres[p - 1].el;
+    var dansPage = (y - el.getBoundingClientRect().top) / (echelle * z());   // points depuis le haut de la page
+    var idx = -1;
+    for (var i = 0; i < D.sommaire.length; i++) {
+      var s = D.sommaire[i], haut = s[3] == null ? 0 : HAUTEUR_PT - s[3];
+      if (s[2] < p || (s[2] === p && haut <= dansPage)) idx = i; else if (s[2] > p) break;
+    }
+    return { page: p, idx: idx };
+  }
+  var dernierIdx = -2;
+  function suit() {
+    if (!D) return;
+    var e = entreeCourante();
+    if (document.activeElement !== $("numPage")) $("numPage").value = e.page;
+    $("pagePrec").disabled = e.page <= 1;
+    $("pageSuiv").disabled = e.page >= cadres.length;
+    if (e.idx === dernierIdx) return;
+    dernierIdx = e.idx;
+    var chaine = ancetres(e.idx);
+    $("filHaut").textContent = chaine.length > 1 ? chaine.slice(0, -1).map(function (i) { return court(D.sommaire[i][1]); }).join(" › ") : "Règlement ANC n° 2014-03";
+    $("filBas").textContent = chaine.length ? D.sommaire[chaine[chaine.length - 1]][1] : (e.page < 9 ? "Sommaire du règlement" : "Plan comptable général");
+    marqueSommaire(e.idx);
+  }
+  function court(t) { return t.replace(/\s*[:–-]\s.*$/, ""); }   // « Titre II – L'actif » → « Titre II »
+  function ancetres(idx) {
+    var r = [];
+    if (idx < 0) return r;
+    var niveau = D.sommaire[idx][0] + 1;
+    for (var i = idx; i >= 0; i--) {
+      if (D.sommaire[i][0] < niveau) { r.unshift(i); niveau = D.sommaire[i][0]; if (niveau === 0) break; }
+    }
+    return r;
+  }
+
+  // ---------- Sommaire ----------
+  var liensSommaire = [], branches = [];
+  function construitSommaire() {
+    var racine = $("sommaire"), piles = [racine];
+    D.sommaire.forEach(function (s, i) {
+      var niveau = s[0];
+      while (piles.length > niveau + 1) piles.pop();
+      var parent = piles[piles.length - 1];
+      var li = document.createElement("li");
+      li.className = "n" + Math.min(niveau, 4);
+      var ent = document.createElement("div");
+      ent.className = "rpcg-ent";
+      var chev = document.createElement("button");
+      chev.type = "button"; chev.className = "rpcg-chev vide"; chev.innerHTML = CHEVRON; chev.tabIndex = -1;
+      var lien = document.createElement("button");
+      lien.type = "button"; lien.className = "rpcg-lien";
+      lien.innerHTML = '<span class="pg">' + s[2] + "</span>" + echappe(s[1]);
+      lien.title = s[1] + " — page " + s[2];
+      lien.addEventListener("click", function () { va(i); fermeVolet(); });
+      ent.append(chev, lien);
+      li.appendChild(ent);
+      parent.appendChild(li);
+      liensSommaire[i] = lien;
+      var suiv = D.sommaire[i + 1];
+      if (suiv && suiv[0] > niveau) {
+        var ul = document.createElement("ul");
+        ul.hidden = niveau >= 1;   // livres ouverts sur leurs titres ; le reste replié
+        li.appendChild(ul);
+        piles.push(ul);
+        chev.classList.remove("vide"); chev.tabIndex = 0;
+        chev.setAttribute("aria-expanded", String(!ul.hidden));
+        chev.setAttribute("aria-label", "Déplier « " + court(s[1]) + " »");
+        chev.addEventListener("click", function () { ouvre(i, ul.hidden); });
+        branches[i] = { ul: ul, chev: chev };
+      }
+    });
+    $("compteur").textContent = D.pages.length + " pages";
+  }
+  function ouvre(i, etat) {
+    var b = branches[i];
+    if (!b) return;
+    b.ul.hidden = !etat;
+    b.chev.setAttribute("aria-expanded", String(etat));
+  }
+  function va(i) {
+    var s = D.sommaire[i];
+    allerA(s[2], s[3] == null ? 0 : HAUTEUR_PT - s[3]);
+    ecritAdresse("p=" + s[2]);
+  }
+  var dernierLien = null, survolMenu = false;
+  $("filtres").addEventListener("mouseenter", function () { survolMenu = true; });
+  $("filtres").addEventListener("mouseleave", function () { survolMenu = false; });
+  function marqueSommaire(idx) {
+    if (dernierLien) dernierLien.removeAttribute("aria-current");
+    dernierLien = idx >= 0 ? liensSommaire[idx] : null;
+    if (!dernierLien) return;
+    ancetres(idx).forEach(function (a) { if (a !== idx) ouvre(a, true); });
+    dernierLien.setAttribute("aria-current", "location");
+    // Le sommaire défile pour montrer l'entrée en cours, sauf pendant que la souris y est.
+    if (!survolMenu && $("resultats").hidden) {
+      var zone = $("defileMenu"), r = dernierLien.getBoundingClientRect(), z = zone.getBoundingClientRect();
+      if (r.top < z.top + 40 || r.bottom > z.bottom - 20) zone.scrollTop += r.top - z.top - z.height / 3;
+    }
+  }
+  $("replierTout").addEventListener("click", function () {
+    branches.forEach(function (b, i) { if (b) ouvre(i, D.sommaire[i][0] < 1); });
+    if (dernierLien) dernierLien.scrollIntoView({ block: "nearest" });
+  });
+
+  // ---------- Recherche ----------
+  // Texte replié de chaque page, sans aucun espace, fait à la première recherche : l'extraction
+  // du PDF coupe certains mots des titres en italique (« Com ptabilisation ») ; sans les espaces,
+  // ils sont trouvés comme les autres. pos[k] : place du k-ième caractère dans le texte d'origine.
+  var plies = null;
+  function compacte(t) {
+    var f = plie(t), r = "", pos = [];
+    for (var i = 0; i < f.length; i++) if (f[i] !== " ") { r += f[i]; pos.push(i); }
+    return { s: r, pos: pos };
+  }
+  function prepare() { if (!plies) plies = D.pages.map(compacte); }
+  var occurrences = [], position = -1, terme = "";
+  var LIMITE_AFFICHEE = 60;
+
+  function entreeDe(page, decalage) {
+    // Entrée du sommaire qui couvre ce passage : la dernière qui commence avant lui ; sur sa
+    // page, un titre trouvé dans le texte avant le passage compte aussi.
+    var idx = -1, texte = plies[page - 1].s;
+    for (var i = 0; i < D.sommaire.length; i++) {
+      var s = D.sommaire[i];
+      if (s[2] < page) idx = i;
+      else if (s[2] === page) {
+        var pos = texte.indexOf(compacte(s[1]).s.slice(0, 32));
+        if (pos === -1 || pos <= decalage) idx = i;
+      } else break;
+    }
+    return idx;
+  }
+  function lieu(idx) {
+    if (idx < 0) return "Sommaire du règlement";
+    return ancetres(idx).map(function (i) { return court(D.sommaire[i][1]); }).join(" › ");
+  }
+  function extrait(texteOrig, debut, longueur) {
+    var a = Math.max(0, debut - 60), b = Math.min(texteOrig.length, debut + longueur + 90);
+    while (a > 0 && /\S/.test(texteOrig[a - 1]) && debut - a < 80) a--;
+    var avant = texteOrig.slice(a, debut), dedans = texteOrig.slice(debut, debut + longueur), apres = texteOrig.slice(debut + longueur, b);
+    return (a > 0 ? "…" : "") + echappe(avant).replace(/\n/g, " ") + "<mark>" + echappe(dedans).replace(/\n/g, " ") + "</mark>" + echappe(apres).replace(/\n/g, " ") + (b < texteOrig.length ? "…" : "");
+  }
+
+  function cherche(q) {
+    q = q.trim();
+    occurrences = []; position = -1; terme = "";
+    var zone = $("resultats");
+    zone.textContent = "";
+    if (!q) { zone.hidden = true; majNavRes(); effaceSurlignage(); $("aideRecherche").hidden = false; return; }
+    $("aideRecherche").hidden = true;
+    zone.hidden = false;
+    prepare();
+    var qp = plie(q).replace(/\s+/g, " "), qs = qp.replace(/ /g, "");
+    var html = [];
+    var bouton = function (attrs, contenu) { return '<button type="button" class="rpcg-res"' + attrs + ">" + contenu + "</button>"; };
+
+    // 1. Article : « 214-9 », « art. 214-9 », « article 214-9 ».
+    var mArt = /^(?:art(?:icle)?\.?\s*)?(\d{3,4}(?:-\d+){0,2})$/i.exec(qp);
+    if (mArt) {
+      var num = mArt[1], arts = Object.keys(D.articles).filter(function (a) { return a === num || a.indexOf(num + "-") === 0 || (num.indexOf("-") === -1 && a.indexOf(num) === 0); }).slice(0, 12);
+      if (arts.length) {
+        html.push('<p class="rpcg-groupe">Articles</p>');
+        arts.forEach(function (a) {
+          var p = D.articles[a];
+          html.push(bouton(' data-article="' + a + '" data-page="' + p + '"', '<span class="pg">p. ' + p + '</span><span class="num">Art. ' + a + "</span>" +
+            '<span class="lieu">' + echappe(lieu(entreeArticle(a, p))) + "</span>"));
+        });
+      }
+    }
+    // 2. Comptes : par numéro (début) ou par libellé.
+    var comptes = /^\d{1,6}$/.test(qp) ? D.comptes.filter(function (c) { return c[0].indexOf(qp) === 0; })
+                : qp.length >= 3 ? D.comptes.filter(function (c) { return plie(c[1]).indexOf(qp) !== -1; }) : [];
+    if (comptes.length) {
+      html.push('<p class="rpcg-groupe">Plan de comptes' + (comptes.length > 10 ? " (" + comptes.length + ")" : "") + "</p>");
+      comptes.slice(0, 10).forEach(function (c) {
+        html.push(bouton(' data-compte="' + c[0] + '" data-page="' + c[2] + '"', '<span class="pg">p. ' + c[2] + '</span><span class="num">' + c[0] + "</span>" + echappe(c[1])));
+      });
+      // Fonctionnement du compte (Titre XII) : commentaire de sa racine à deux chiffres.
+      var racines = {};
+      comptes.slice(0, 10).forEach(function (c) {
+        var r = c[0].slice(0, 2);
+        if (D.fonctionnement[r]) racines[r] = D.fonctionnement[r];
+        else if (D.fonctionnement["classe" + r[0]]) racines["classe" + r[0]] = D.fonctionnement["classe" + r[0]];
+      });
+      var cles = Object.keys(racines);
+      if (cles.length) {
+        html.push('<p class="rpcg-groupe">Fonctionnement des comptes</p>');
+        cles.slice(0, 4).forEach(function (r) {
+          var f = racines[r];
+          var classe = r.indexOf("classe") === 0;
+          html.push(bouton((classe ? ' data-sommaire="' + D.sommaire.findIndex(function (s) { return s[1] === f[0]; }) + '"' : ' data-fonct="' + r + '" data-page="' + f[1] + '"'),
+            '<span class="pg">p. ' + f[1] + '</span><span class="num">' + (classe ? "Cl. " + r.slice(6) : r) + "</span>" + echappe(f[0])));
+        });
+      }
+    }
+    // 3. Titres du sommaire.
+    if (qp.length >= 3) {
+      var titres = [];
+      D.sommaire.forEach(function (s, i) { if (plie(s[1]).indexOf(qp) !== -1) titres.push(i); });
+      if (titres.length) {
+        html.push('<p class="rpcg-groupe">Sommaire</p>');
+        titres.slice(0, 8).forEach(function (i) {
+          var s = D.sommaire[i], t = s[1], k = plie(t).indexOf(qp);
+          html.push(bouton(' data-sommaire="' + i + '"', '<span class="pg">p. ' + s[2] + "</span>" + echappe(t.slice(0, k)) + "<mark>" + echappe(t.slice(k, k + qp.length)) + "</mark>" + echappe(t.slice(k + qp.length)) +
+            (s[0] ? '<span class="lieu">' + echappe(lieu(i).split(" › ").slice(0, -1).join(" › ")) + "</span>" : "")));
+        });
+      }
+    }
+    // 4. Texte : toutes les occurrences, dans l'ordre du document.
+    if (qs.length >= 2) {
+      var debutTexte = D.sommaire[0][2];   // les pages d'avant sont le sommaire imprimé
+      plies.forEach(function (t, i) {
+        if (i + 1 < debutTexte) return;
+        var k = t.s.indexOf(qs), rang = 0;
+        while (k !== -1) {
+          occurrences.push({ page: i + 1, k: k, debut: t.pos[k], fin: t.pos[k + qs.length - 1] + 1, rang: rang++ });
+          k = t.s.indexOf(qs, k + qs.length);
+        }
+      });
+      terme = qs;
+      var nbPages = {}; occurrences.forEach(function (o) { nbPages[o.page] = 1; });
+      html.push('<p class="rpcg-groupe">Dans le texte : ' + (occurrences.length ? occurrences.length + (occurrences.length > 1 ? " passages" : " passage") + ", " + Object.keys(nbPages).length + " p." : "aucun passage") + "</p>");
+      html.push('<div id="listeOcc"></div>');
+    }
+    if (!html.length) html.push('<p class="rpcg-vide">Tapez au moins deux lettres, un numéro d\'article ou un numéro de compte.</p>');
+    zone.innerHTML = html.join("");
+    afficheOccurrences(LIMITE_AFFICHEE);
+    majNavRes();
+    surligneTout();
+  }
+  function entreeArticle(a, p) {
+    var k = plies[p - 1].s.search(new RegExp("art\\." + a.replace(/-/g, "\\-") + "(?![\\d-])"));
+    return entreeDe(p, k < 0 ? 0 : k);
+  }
+  function afficheOccurrences(n) {
+    var liste = $("listeOcc");
+    if (!liste) return;
+    var deja = liste.children.length;
+    var frag = document.createDocumentFragment();
+    occurrences.slice(deja, n).forEach(function (o, j) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "rpcg-res"; b.dataset.occ = deja + j;
+      b.innerHTML = '<span class="pg">p. ' + o.page + '</span><span class="lieu">' + echappe(lieu(entreeDe(o.page, o.k))) + "</span>" + extrait(D.pages[o.page - 1], o.debut, o.fin - o.debut);
+      frag.appendChild(b);
+    });
+    var plus = liste.querySelector(".rpcg-plus");
+    if (plus) plus.remove();
+    liste.appendChild(frag);
+    if (occurrences.length > n) {
+      var p = document.createElement("button");
+      p.type = "button"; p.className = "rpcg-plus";
+      p.textContent = "Voir " + Math.min(LIMITE_AFFICHEE, occurrences.length - n) + " passages de plus (" + (occurrences.length - n) + " restants)";
+      p.addEventListener("click", function () { afficheOccurrences(n + LIMITE_AFFICHEE); });
+      liste.appendChild(p);
+    }
+  }
+  $("resultats").addEventListener("click", function (e) {
+    var b = e.target.closest(".rpcg-res");
+    if (!b) return;
+    if (b.dataset.occ) { allerOccurrence(+b.dataset.occ); }
+    else if (b.dataset.sommaire) { va(+b.dataset.sommaire); }
+    else if (b.dataset.article) { allerTexte(+b.dataset.page, new RegExp("^art\\." + b.dataset.article.replace(/-/g, "\\-") + "$")); ecritAdresse("art=" + b.dataset.article); }
+    else if (b.dataset.compte) { allerTexte(+b.dataset.page, new RegExp("^" + b.dataset.compte + "$")); }
+    else if (b.dataset.fonct) { allerTexte(+b.dataset.page, new RegExp("(^|/)" + b.dataset.fonct + "(/\\d+)*:")); }
+    Array.prototype.forEach.call($("resultats").querySelectorAll('[aria-current="true"]'), function (x) { x.removeAttribute("aria-current"); });
+    b.setAttribute("aria-current", "true");
+    fermeVolet();
+  });
+  var minuteurRecherche = null;
+  $("recherche").addEventListener("input", function () {
+    clearTimeout(minuteurRecherche);
+    var v = $("recherche").value;
+    minuteurRecherche = setTimeout(function () { cherche(v); ecritAdresse(v.trim() ? "q=" + encodeURIComponent(v.trim()) : ""); }, 160);
+  });
+  $("recherche").addEventListener("keydown", function (e) {
+    if (e.key !== "Enter") return;
+    e.preventDefault();
+    clearTimeout(minuteurRecherche);
+    if (plie($("recherche").value.trim()) !== terme && !occurrences.length) cherche($("recherche").value);
+    // Entrée : le premier résultat précis (article, compte) s'il y en a un, sinon le passage suivant.
+    var precis = $("resultats").querySelector(".rpcg-res[data-article], .rpcg-res[data-compte]");
+    if (precis && position === -1 && !e.shiftKey && !precis.hasAttribute("aria-current")) { precis.click(); return; }
+    suivant(e.shiftKey ? -1 : 1);
+  });
+  function suivant(sens) {
+    if (!occurrences.length) return;
+    // Depuis la page lue : le passage suivant après elle (ou précédent avant elle).
+    if (position === -1) {
+      var p = pageCourante();
+      position = sens > 0 ? occurrences.findIndex(function (o) { return o.page >= p; }) : -1;
+      if (sens < 0) { for (var i = occurrences.length - 1; i >= 0; i--) if (occurrences[i].page <= p) { position = i; break; } }
+      if (position === -1) position = sens > 0 ? 0 : occurrences.length - 1;
+    } else position = (position + sens + occurrences.length) % occurrences.length;
+    allerOccurrence(position);
+  }
+  $("resSuiv").addEventListener("click", function () { suivant(1); });
+  $("resPrec").addEventListener("click", function () { suivant(-1); });
+  function majNavRes() {
+    var n = occurrences.length;
+    $("navRes").hidden = !n; $("sepRes").hidden = !n;
+    $("resPos").textContent = n ? (position >= 0 ? position + 1 : "–") + " / " + n : "";
+  }
+  function allerOccurrence(i) {
+    position = i;
+    majNavRes();
+    var o = occurrences[i];
+    if (!o) return;
+    afficheOccurrences(Math.max($("listeOcc") ? $("listeOcc").querySelectorAll("[data-occ]").length : 0, Math.ceil((i + 1) / LIMITE_AFFICHEE) * LIMITE_AFFICHEE));
+    var b = $("resultats").querySelector('[data-occ="' + i + '"]');
+    Array.prototype.forEach.call($("resultats").querySelectorAll('[aria-current="true"]'), function (x) { x.removeAttribute("aria-current"); });
+    if (b) { b.setAttribute("aria-current", "true"); if (!survolMenu) b.scrollIntoView({ block: "nearest" }); }
+    attendre({ page: o.page, occ: o.rang });
+  }
+  // Aller à un passage précis d'une page : la page est d'abord atteinte, puis, une fois sa couche
+  // de texte posée, le passage est mis au centre de l'écran.
+  var attente = null;
+  function allerTexte(page, motif) { attendre({ page: page, motif: motif }); }
+  function attendre(a) {
+    attente = a;
+    var c = cadres[a.page - 1];
+    allerA(a.page, 0);
+    if (c.couche && c.rendu === echelle) atteint();
+  }
+  function atteint() {
+    var a = attente;
+    attente = null;
+    var c = cadres[a.page - 1], cible = null;
+    if (!c.couche) return;
+    if (a.occ != null) {
+      surligneCouche(a.page);
+      var marques = c.couche.querySelectorAll(".surligne");
+      Array.prototype.forEach.call(document.querySelectorAll(".surligne.actif"), function (m) { m.classList.remove("actif"); });
+      cible = marques[a.occ] || marques[0];
+      if (cible) cible.classList.add("actif");
+    } else if (a.motif) {
+      var spans = c.couche.querySelectorAll("span:not(.markedContent):not(.surligne)");
+      for (var i = 0; i < spans.length && !cible; i++) if (a.motif.test(plie(spans[i].textContent).replace(/\s+/g, ""))) cible = spans[i];
+    }
+    if (cible) {
+      var r = cible.getBoundingClientRect();
+      window.scrollTo({ top: window.scrollY + r.top - hauteurBarre() - 70 * z() });
+      if (a.motif) {
+        var flash = document.createElement("span");
+        flash.className = "surligne actif"; flash.textContent = cible.textContent;
+        cible.textContent = ""; cible.appendChild(flash);
+        setTimeout(function () { if (flash.parentNode === cible) cible.textContent = flash.textContent; }, 2200);
+      }
+    }
+  }
+  // Surlignage du terme cherché dans les couches de texte posées. Un passage coupé entre deux
+  // morceaux de texte de la couche (fin de ligne) n'est surligné que sur le premier morceau.
+  function effaceSurlignage() {
+    Array.prototype.forEach.call(document.querySelectorAll(".textLayer .surligne"), function (m) {
+      var p = m.parentNode; if (!p) return; p.textContent = p.textContent;
+    });
+  }
+  function surligneTout() {
+    effaceSurlignage();
+    cadres.forEach(function (c, i) { if (c.couche) surligneCouche(i + 1); });
+  }
+  function surligneCouche(numero) {
+    var c = cadres[numero - 1];
+    if (!c.couche || !terme) return;
+    if (c.couche.dataset.terme === terme && c.couche.querySelector(".surligne")) return;
+    c.couche.dataset.terme = terme;
+    var spans = c.couche.querySelectorAll("span:not(.markedContent):not(.surligne)");
+    Array.prototype.forEach.call(spans, function (s) {
+      if (s.querySelector(".surligne")) return;
+      var t = s.textContent, c = compacte(t), f = c.s, k = f.indexOf(terme), plages = [];
+      while (k !== -1) { plages.push([c.pos[k], c.pos[k + terme.length - 1] + 1]); k = f.indexOf(terme, k + terme.length); }
+      if (!plages.length) {
+        // Passage qui commence sur ce morceau et continue sur le suivant (fin de ligne).
+        for (var l = Math.min(terme.length - 1, f.length); l >= 4; l--) {
+          if (f.slice(f.length - l) === terme.slice(0, l)) { plages.push([c.pos[f.length - l], t.length]); break; }
+        }
+      }
+      if (!plages.length) return;
+      var frag = document.createDocumentFragment(), dernier = 0;
+      plages.forEach(function (pl) {
+        if (pl[0] > dernier) frag.appendChild(document.createTextNode(t.slice(dernier, pl[0])));
+        var m = document.createElement("span");
+        m.className = "surligne";
+        m.textContent = t.slice(pl[0], pl[1]);
+        frag.appendChild(m);
+        dernier = pl[1];
+      });
+      if (dernier < t.length) frag.appendChild(document.createTextNode(t.slice(dernier)));
+      s.textContent = "";
+      s.appendChild(frag);
+    });
+  }
+
+  // ---------- Barre de lecture ----------
+  $("pagePrec").addEventListener("click", function () { allerA(pageCourante() - 1, 0); });
+  $("pageSuiv").addEventListener("click", function () { allerA(pageCourante() + 1, 0); });
+  $("numPage").addEventListener("keydown", function (e) {
+    if (e.key === "Enter") { e.preventDefault(); var n = parseInt($("numPage").value, 10); if (n) { allerA(n, 0); ecritAdresse("p=" + n); } $("numPage").blur(); }
+  });
+  $("numPage").addEventListener("focus", function () { $("numPage").select(); });
+  $("numPage").addEventListener("blur", suit);
+  // « / » : revenir au champ de recherche, depuis n'importe où sur la page.
+  document.addEventListener("keydown", function (e) {
+    var t = e.target, tag = t && t.tagName;
+    if (tag === "INPUT" || tag === "TEXTAREA" || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "/") { e.preventDefault(); volet(true); $("recherche").focus(); $("recherche").select(); }
+    else if ((e.key === "n" || e.key === "N") && occurrences.length) { e.preventDefault(); suivant(e.key === "N" ? -1 : 1); }
+  });
+
+  // ---------- Adresse : #p=34, #art=121-1, #q=prudence (lien à partager) ----------
+  function ecritAdresse(h) {
+    try { history.replaceState(null, "", h ? "#" + h : location.pathname + location.search); } catch (e) {}
+  }
+  function litAdresse(premier) {
+    var h = decodeURIComponent(location.hash.slice(1)), m;
+    if ((m = /^p=(\d+)$/.exec(h))) allerA(+m[1], 0);
+    else if ((m = /^art=([\d-]+)$/.exec(h)) && D.articles[m[1]]) { prepare(); allerTexte(D.articles[m[1]], new RegExp("^art\\." + m[1].replace(/-/g, "\\-") + "$")); }
+    else if ((m = /^q=(.+)$/.exec(h))) { $("recherche").value = m[1]; cherche(m[1]); if (occurrences.length) suivant(1); }
+    else if (premier) suit();
+  }
+  window.addEventListener("hashchange", function () { litAdresse(false); });
+
+  // ---------- Copier le lien de la page affichée (#p=N) ----------
+  $("copierLienIcone").outerHTML = M.icone("lien", 14);
+  var minuteurLien;
+  function copieTexte(t) {
+    if (navigator.clipboard && window.isSecureContext) return navigator.clipboard.writeText(t);
+    return new Promise(function (ok, ko) {
+      var zone = document.createElement("textarea");
+      zone.value = t; zone.setAttribute("readonly", ""); zone.style.position = "fixed"; zone.style.opacity = "0";
+      document.body.appendChild(zone); zone.select();
+      try { document.execCommand("copy") ? ok() : ko(); } catch (e) { ko(e); }
+      zone.remove();
+    });
+  }
+  // Article affiché : le dernier « Art. » placé au-dessus de la ligne de lecture,
+  // sur la page courante (couche de texte) ou, à défaut, sur les pages précédentes.
+  function articleCourant() {
+    var e = entreeCourante(), p = e.page, ligne = ligneLecture(), trouve = null;
+    var c = cadres[p - 1];
+    if (c && c.couche) {
+      var spans = c.couche.querySelectorAll("span:not(.markedContent):not(.surligne)");
+      for (var i = 0; i < spans.length; i++) {
+        var m = /^art\.(\d{3,4}(?:-\d+){0,2})$/.exec(plie(spans[i].textContent).replace(/\s+/g, ""));
+        if (m && D.articles[m[1]] && spans[i].getBoundingClientRect().top <= ligne) trouve = m[1];
+      }
+      if (trouve) return trouve;
+    }
+    var avant = p - (c && c.couche ? 1 : 0);
+    for (var k = avant; k >= 1 && k > avant - 15; k--) {
+      var texte = plie(D.pages[k - 1]), dernier = -1;
+      Object.keys(D.articles).forEach(function (a) {
+        if (D.articles[a] !== k) return;
+        var r = new RegExp("art\\.\\s*" + a.replace(/-/g, "\\-") + "(?![\\d-])", "g"), m, pos = -1;
+        while ((m = r.exec(texte))) pos = m.index;
+        if (pos > dernier) { dernier = pos; trouve = a; }
+      });
+      if (trouve) return trouve;
+    }
+    return null;
+  }
+  var choixLiens = {};
+  function ouvreMenuLiens(etat) {
+    var menu = $("menuLiens");
+    if (etat) {
+      var art = D ? articleCourant() : null, page = D ? entreeCourante().page : 1, q = $("recherche").value.trim();
+      choixLiens = { art: art && "art=" + art, p: "p=" + page, q: q && "q=" + encodeURIComponent(q) };
+      $("lienArt").textContent = art ? "Art. " + art : "Aucun article à cet endroit";
+      $("lienPage").textContent = "p. " + page;
+      $("lienRech").textContent = q ? "« " + q + " »" : "Aucune recherche en cours";
+      menu.querySelector('[data-lien="art"]').disabled = !art;
+      menu.querySelector('[data-lien="q"]').disabled = !q;
+    }
+    menu.hidden = !etat;
+    $("copierLien").setAttribute("aria-expanded", String(etat));
+    if (etat) { var premier = menu.querySelector("button:not(:disabled)"); if (premier) premier.focus(); }
+  }
+  $("copierLien").addEventListener("click", function () { ouvreMenuLiens($("menuLiens").hidden); });
+  $("menuLiens").addEventListener("click", function (e) {
+    var b = e.target.closest("[data-lien]");
+    if (!b || b.disabled) return;
+    var h = choixLiens[b.dataset.lien], url = location.origin + location.pathname + "#" + h;
+    var nom = b.dataset.lien === "art" ? "de l'article" : b.dataset.lien === "p" ? "de la page" : "de la recherche";
+    ecritAdresse(h);
+    ouvreMenuLiens(false);
+    $("copierLien").focus();
+    var texte = $("copierLienTexte");
+    copieTexte(url).then(function () { texte.textContent = "Lien " + nom + " copié"; }, function () { window.prompt("Copiez ce lien :", url); });
+    clearTimeout(minuteurLien);
+    minuteurLien = setTimeout(function () { texte.textContent = "Copier le lien"; }, 2000);
+  });
+  $("menuLiens").addEventListener("keydown", function (e) {
+    var items = Array.prototype.filter.call($("menuLiens").querySelectorAll("button"), function (b) { return !b.disabled; });
+    var k = items.indexOf(document.activeElement);
+    if (e.key === "Escape") { e.preventDefault(); ouvreMenuLiens(false); $("copierLien").focus(); }
+    else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); items[(k + (e.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus(); }
+  });
+  document.addEventListener("click", function (e) { if (!$("menuLiens").hidden && !e.target.closest(".rpcg-liens")) ouvreMenuLiens(false); });
+
+
+  // ---------- Téléphone : le second menu est un volet ----------
+  function volet(etat) {
+    if (!window.matchMedia("(max-width: 820px)").matches) return;
+    if (etat) document.body.classList.remove("menu-ouvert");
+    document.body.classList.toggle("filtres-ouverts", etat);
+    $("ouvrir-filtres").setAttribute("aria-expanded", String(etat));
+  }
+  function fermeVolet() { volet(false); }
+  $("ouvrir-filtres").addEventListener("click", function () { volet(!document.body.classList.contains("filtres-ouverts")); });
+  $("fond").addEventListener("click", function () { volet(false); });
+
+  // Pour les contrôles : état de la lecture.
+  window.reglementPcg = { allerA: allerA, cherche: cherche, pageCourante: pageCourante, occurrences: function () { return occurrences; }, entreeCourante: function () { return entreeCourante(); } };
+})();
+</script>
+</body>
+</html>

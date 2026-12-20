@@ -1,0 +1,729 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="robots" content="noindex">
+<meta name="description" content="Administration des comptes et des accès aux outils PRO du Fil d’Ariane.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Administration des accès — Le Fil d’Ariane</title>
+<link rel="stylesheet" href="commun.css">
+<!-- Polices de tout écran, demandées dès l'en-tête plutôt qu'après la lecture du style. -->
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+.outils-admin { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 24px 0 12px; }
+.outils-admin input { flex: 1; min-width: 220px; }
+.invitation { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 24px 0 0; padding: 16px; background: var(--cream); border: 1px solid var(--line); border-radius: var(--rayon-l); }
+.invitation .sous-titre { flex-basis: 100%; margin: 0; }
+.invitation input { flex: 1; min-width: 220px; }
+.invitation .aide { flex-basis: 100%; margin: 0; font-size: 13px; color: var(--muted); }
+#comptes tr.nouveau td { background: color-mix(in srgb, var(--blue) 7%, transparent); }
+.outils-admin .compteur { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+#comptes td { vertical-align: middle; }
+#comptes tr.domaine th { font-family: var(--mono); font-size: 12px; font-weight: 500; letter-spacing: .05em; color: var(--blue-texte);
+  text-align: left; text-transform: none; padding-top: 26px; padding-bottom: 8px; border-bottom: 1px solid var(--blue); }
+#comptes tr.domaine:first-child th { padding-top: 12px; }
+#comptes tr.domaine .nombre { color: var(--muted); margin-left: 12px; }
+#comptes tr.domaine select.categorie { vertical-align: middle; margin-left: 16px; min-height: 28px; padding: 3px 30px 3px 10px; border: 1px solid var(--line); border-radius: var(--rayon-bouton);
+  background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23666' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 10px center;
+  -webkit-appearance: none; appearance: none; font: inherit; font-family: var(--sans); font-size: 12px; letter-spacing: 0; color: var(--ink); cursor: pointer; }
+#comptes tr.domaine select.categorie:focus { outline: 2px solid var(--blue-texte); outline-offset: 1px; }
+/* Adresse mail sur une seule ligne, avec ses étiquettes (Admin, Bloqué) : la colonne s'élargit. */
+#comptes td:first-child { white-space: nowrap; }
+/* Colonne de contenu élargie : le tableau des comptes a une colonne par outil PRO. Les textes
+   gardent leur largeur de lecture. */
+main > .conteneur.prose { max-width: 1400px; }
+main > .conteneur.prose > .lead, main > .conteneur.prose > p:not(.eyebrow) { max-width: 844px; }
+#comptes td.centre, #tableComptes th.centre { text-align: center; }
+/* Tableau des comptes : il défile dans son cadre, à la hauteur de l'écran, et la ligne des titres
+   (adresse, dates, outils, Admin, Bloqué) reste en haut même avec une longue liste. */
+#cadreComptes { max-height: calc(100vh - 120px); overflow: auto; overscroll-behavior: contain; }
+/* Barres verticales : entre les outils et Admin, puis entre Admin et Bloqué. */
+#tableComptes .separe { border-left: 1px solid var(--ink); }
+#tableComptes thead th { vertical-align: middle; position: sticky; top: 0; z-index: 3; background: var(--fond-titres-comptes, var(--cream)); box-shadow: inset 0 -1px 0 var(--line); }
+/* Colonnes d'accès (un outil PRO, Admin, Bloqué) : toutes de la même largeur ; un nom d'outil
+   long passe à la ligne au lieu d'élargir sa colonne. Marges égales à gauche et à droite pour
+   que la coche tombe au milieu de son titre. */
+#tableComptes th.acces { width: 112px; min-width: 112px; max-width: 112px; white-space: normal; vertical-align: middle; line-height: 1.35;
+                         padding-left: 6px; padding-right: 6px; overflow-wrap: break-word; hyphens: auto; }
+#comptes td.centre { padding-left: 6px; padding-right: 6px; }
+#comptes .date { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
+/* Pastille verte « Aujourd'hui » à la place de la date de dernière activité. */
+#comptes .aujourdhui { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--voile-succes); color: var(--succes); font-family: var(--mono); font-size: 11px; font-weight: 600; white-space: nowrap; }
+#comptes .role { font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: .05em; color: var(--blue-texte); margin-left: 8px; }
+/* Coche d'accès : rond vide (rond), ou rond plein coché (valide) en bleu, rouge pour un compte bloqué.
+   Le dessin sert de masque sur la couleur du fond, comme table.choix (commun.css). */
+#comptes input.coche { appearance: none; -webkit-appearance: none; width: 22px; height: 22px; margin: 0; padding: 0; border: 0;
+                       background-color: var(--muted); cursor: pointer; vertical-align: middle;
+                       -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Z'/%3E%3C/svg%3E") center / contain no-repeat;
+                       mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,192a88,88,0,1,1,88-88A88.1,88.1,0,0,1,128,216Z'/%3E%3C/svg%3E") center / contain no-repeat; }
+#comptes input.coche:hover:not(:disabled):not(:checked) { background-color: var(--blue); }
+#comptes input.coche:checked { background-color: var(--blue);
+                       -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z'/%3E%3C/svg%3E");
+                       mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm45.66,85.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z'/%3E%3C/svg%3E"); }
+#comptes input.coche.blocage:checked { background-color: var(--rouge); }
+#comptes input.coche:focus-visible { outline: 2px solid var(--blue); outline-offset: 1px; }
+#comptes input.coche:disabled { opacity: .45; cursor: default; }
+#comptes tr.bloque td:first-child { color: var(--muted); text-decoration: line-through; }
+#comptes tr.bloque .role { display: inline-block; text-decoration: none; color: var(--rouge); }
+/* Journal des actions. */
+.journal-tete { display: flex; align-items: baseline; gap: 12px; margin: 40px 0 0; }
+.journal-tete h2 { margin: 0; flex: 1; }
+.journal-tete .compteur { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+#journal td { vertical-align: baseline; }
+#journal .date { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
+#journal .action { white-space: nowrap; font-weight: 500; }
+#journal .action.alerte { color: var(--rouge); }
+#journal .par { color: var(--muted); }
+.filtre-journal { max-width: 420px; margin: 12px 0 0; }
+.journal-vide { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+.message-admin { margin: 12px 0 0; font-size: 14px; color: var(--muted); }
+.message-admin:empty { display: none; }
+/* Annonce d'un outil PRO : mail préparé pour ceux qui y ont accès, envoyé depuis la messagerie. */
+.annonce { margin: 16px 0 0; padding: 16px; background: var(--cream); border: 1px solid var(--line); border-radius: 12px; }
+.annonce .titre-invitation { margin: 0 0 4px; }
+.annonce .aide { margin: 0 0 12px; font-size: 13px; color: var(--muted); }
+.annonce label { display: block; margin: 12px 0 4px; font-size: 13px; font-weight: 500; }
+.annonce input[type=text], .annonce textarea, .annonce select { width: 100%; box-sizing: border-box; font-family: var(--sans); font-size: 14px; color: var(--ink);
+  background: var(--fond-champ); border: 1px solid var(--line); border-radius: 8px; padding: 9px 12px; }
+.annonce textarea { min-height: 340px; line-height: 1.5; resize: vertical; }
+.annonce input:focus, .annonce textarea:focus { outline: 2px solid var(--blue); outline-offset: 1px; border-color: var(--blue); }
+.annonce .destinataires { list-style: none; margin: 0; padding: 8px 12px; max-height: 220px; overflow: auto; background: var(--fond-champ); border: 1px solid var(--line); border-radius: 8px; }
+.annonce .destinataires li { display: flex; align-items: center; gap: 10px; padding: 3px 0; font-family: var(--mono); font-size: 13px; }
+.annonce .destinataires .deja { font-family: var(--sans); font-size: 12px; color: var(--muted); }
+.annonce .destinataires-vide { margin: 0; padding: 10px 12px; font-size: 13px; color: var(--muted); background: var(--fond-champ); border: 1px solid var(--line); border-radius: 8px; }
+.annonce .tete-destinataires { display: flex; align-items: baseline; gap: 12px; }
+.annonce .tete-destinataires label { flex: 1; }
+.annonce .tete-destinataires .compteur { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+.annonce .lien-mini { background: none; border: 0; padding: 0; font: inherit; font-size: 12px; color: var(--blue-texte); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.annonce .actions-annonce { display: flex; flex-wrap: wrap; gap: 10px; margin: 14px 0 0; }
+.annonce .etat-annonce { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+.annonce .etat-annonce:empty { display: none; }
+.message-admin .lien-mini { margin-left: 8px; background: none; border: 0; padding: 0; font: inherit; color: var(--blue-texte); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+</style>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur prose">
+    <p class="eyebrow">Administration</p>
+    <h1>Accès <em>aux outils PRO.</em></h1>
+    <p class="lead">Gérez ici les comptes et leurs accès : invitations, annonces par mail, outils ouverts, administrateurs, blocages et suppressions. Un compte apparaît dès sa première connexion. Une coche ouvre l'outil à la prochaine ouverture de la page ; un compte bloqué garde ses réglages, mais n'ouvre plus aucun outil PRO. Le journal en bas de page garde la trace de ces actions.</p>
+    <p>La coche « Admin » fait d'un compte un administrateur : il a tous les outils PRO et cette page, avec les mêmes droits que vous. Personne ne peut se retirer le rôle à soi-même (un autre administrateur doit le faire), la base garde toujours au moins un administrateur, et un compte bloqué doit être débloqué avant d'être nommé. Un administrateur ne peut être ni bloqué ni supprimé : retirez-lui d'abord le rôle.</p>
+    <p>Les rapports de la routine de contrôle (outils, documentation, idées de nouveaux outils) sont dans le <a href="journal-routine.html">journal de la routine</a>.</p>
+    <p>Les comptes du portail client (types d'accès Client et Tarifold) se gèrent aussi dans l'<a href="client-admin.html">administration du portail</a>.</p>
+
+    <div id="zoneAdmin" hidden>
+      <form class="invitation" id="formInvitation">
+        <p class="sous-titre">Inviter une personne</p>
+        <label for="invite" class="sr-only">Adresse mail à inviter</label>
+        <input id="invite" class="saisie-champ" type="email" autocomplete="off" spellcheck="false" inputmode="email" placeholder="prenom.nom@cabinet.fr" required>
+        <button class="btn" id="inviter" type="submit">Envoyer l'invitation</button>
+        <p class="aide">La personne reçoit le mail de connexion (lien valable une heure) et son compte apparaît aussitôt dans la liste : ouvrez-lui ses outils sans attendre son premier clic.</p>
+      </form>
+      <details class="annonce" id="annonce">
+        <summary class="titre-invitation">Annoncer un outil PRO par mail</summary>
+        <p class="aide">Prépare un mail qui présente un outil à ceux qui y ont accès. Il s'ouvre dans votre messagerie, destinataires en copie cachée : relisez, puis envoyez. Les comptes prévenus sont notés au journal et ne sont plus cochés d'office pour cet outil.</p>
+        <label for="annonceOutil">Outil à présenter</label>
+        <select id="annonceOutil" data-natif></select>
+        <div class="tete-destinataires">
+          <label id="titreDestinataires">Destinataires : comptes qui ont accès à l'outil</label>
+          <span class="compteur" id="compteurDestinataires" role="status"></span>
+          <button type="button" class="lien-mini" id="toutCocher">Tout cocher</button>
+          <button type="button" class="lien-mini" id="toutDecocher">Tout décocher</button>
+        </div>
+        <ul class="destinataires" id="destinataires" aria-labelledby="titreDestinataires"></ul>
+        <p class="destinataires-vide" id="destinatairesVide" hidden></p>
+        <label for="annonceObjet">Objet</label>
+        <input id="annonceObjet" type="text" spellcheck="true">
+        <label for="annonceTexte">Message</label>
+        <textarea id="annonceTexte" spellcheck="true"></textarea>
+        <div class="actions-annonce">
+          <button type="button" class="btn" id="annonceOuvrir">Ouvrir dans ma messagerie</button>
+          <button type="button" class="btn ghost" id="annonceAdresses">Copier les adresses</button>
+          <button type="button" class="btn ghost" id="annonceCopier">Copier le message</button>
+          <button type="button" class="btn ghost" id="annonceNoter" hidden>Marquer comme prévenus</button>
+          <button type="button" class="lien-mini" id="annonceRetablir">Rétablir le texte proposé</button>
+        </div>
+        <p class="etat-annonce" id="etatAnnonce" role="status"></p>
+      </details>
+      <div class="outils-admin">
+        <label for="filtre" class="sr-only">Chercher une adresse</label>
+        <input id="filtre" class="saisie-champ" type="search" placeholder="Chercher une adresse mail" autocomplete="off" spellcheck="false">
+        <span class="compteur" id="compteur" role="status"></span>
+        <button class="btn ghost" id="actualiser" type="button">Actualiser</button>
+      </div>
+      <div class="cadre-table" id="cadreComptes">
+        <table id="tableComptes">
+          <thead><tr id="entetes"></tr></thead>
+          <tbody id="comptes"></tbody>
+        </table>
+      </div>
+    </div>
+    <p class="message-admin" id="message" role="status"></p>
+
+    <div id="zoneJournal" hidden>
+      <div class="journal-tete">
+        <h2>Journal des actions</h2>
+        <span class="compteur" id="compteurJournal" role="status"></span>
+      </div>
+      <div class="champ pleine filtre-journal">
+        <label for="filtreJournal">Afficher</label>
+        <select id="filtreJournal" class="segments">
+          <option value="">Tout</option>
+          <option value="actions">Administration</option>
+          <option value="connexions">Connexions</option>
+        </select>
+      </div>
+      <p class="journal-vide" id="journalVide" hidden></p>
+      <div class="cadre-table" id="cadreJournal">
+        <table>
+          <thead><tr><th>Date</th><th>Action</th><th>Compte</th><th>Outil</th><th>Par</th></tr></thead>
+          <tbody id="journal"></tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Administration réservée</span>
+    <span>Votre adresse mail, vos dates de connexion et de dernière activité sont enregistrées.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script src="compte.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, C = window.MiniCompte, $ = M.$;
+  var liste = [];
+  // Catégorie de chaque domaine (« cabinet », « externe », « client » ou « tarifold ») ; tableCategories : la table existe dans la base.
+  var categories = {}, tableCategories = false;
+  var nouveau = "";   // adresse qui vient d'être invitée : sa ligne est mise en avant
+
+  // Message sous le tableau : texte discret, ou bloc d'erreur commun (icône + texte).
+  function message(texte, erreur) {
+    var m = $("message"), t = document.createElement("span");
+    erreur = erreur && texte;
+    m.className = erreur ? "message erreur" : "message-admin";
+    m.innerHTML = erreur ? M.icone("erreur", 18) : "";
+    t.textContent = texte || "";
+    if (texte) m.appendChild(t);
+  }
+  function dateFr(iso) { var d = M.lireDate(String(iso).slice(0, 10)); return d ? M.dateFr(d) : ""; }
+  // Vrai si la date (jour seul ou horodatage) tombe aujourd'hui, à l'heure de l'ordinateur.
+  function vuAujourdhui(iso) {
+    var t = String(iso), n = new Date(), d = t.length > 10 ? new Date(t) : null;
+    var jour = function (x) { return x.getFullYear() + "-" + String(x.getMonth() + 1).padStart(2, "0") + "-" + String(x.getDate()).padStart(2, "0"); };
+    return (d && !isNaN(d) ? jour(d) : t.slice(0, 10)) === jour(n);
+  }
+
+  // ---------- Journal des actions ----------
+  // Tenu par la base (scripts/supabase.sql) ; relu après chaque action de la page.
+  var ACTIONS = {
+    compte_cree: "Compte créé", compte_supprime: "Compte supprimé", compte_bloque: "Compte bloqué", compte_debloque: "Compte débloqué",
+    acces_ouvert: "Accès ouvert", acces_ferme: "Accès fermé", invitation: "Invitation envoyée", annonce: "Outil annoncé", connexion: "Connexion",
+    admin_nomme: "Administrateur nommé", admin_retire: "Administrateur retiré"
+  };
+  var LIMITE_JOURNAL = 200;
+  function heureFr(iso) {
+    var d = new Date(iso), deux = function (n) { return (n < 10 ? "0" : "") + n; };
+    return isNaN(d) ? "" : deux(d.getDate()) + "/" + deux(d.getMonth() + 1) + "/" + d.getFullYear() + " " + deux(d.getHours()) + ":" + deux(d.getMinutes());
+  }
+  function nomOutil(cle) {
+    var o = M.outilsPro.filter(function (x) { return x.cle === cle; })[0];
+    return o ? o.nom : cle;
+  }
+  function afficheJournal(lignes) {
+    var corps = $("journal");
+    corps.textContent = "";
+    lignes.forEach(function (l) {
+      var tr = document.createElement("tr");
+      var cellule = function (texte, classe) {
+        var td = document.createElement("td");
+        td.textContent = texte;
+        if (classe) td.className = classe;
+        tr.appendChild(td);
+      };
+      cellule(heureFr(l.faitLe), "date");
+      cellule(ACTIONS[l.action] || l.action, "action" + (l.action === "compte_supprime" || l.action === "compte_bloque" || l.action === "admin_nomme" ? " alerte" : ""));
+      cellule(l.cible);
+      cellule(l.outil ? nomOutil(l.outil) : "");
+      // Sans auteur : la personne s'est inscrite elle-même, ou l'action vient de la base.
+      cellule(l.par || "—", "par");
+      corps.appendChild(tr);
+    });
+    $("cadreJournal").hidden = !lignes.length;
+    $("journalVide").hidden = !!lignes.length;
+    var connexions = $("filtreJournal").value === "connexions";
+    if (!lignes.length) $("journalVide").textContent = connexions ? "Aucune connexion enregistrée pour l'instant." : "Aucune action enregistrée pour l'instant.";
+    var mot = connexions ? ["connexion", "connexions"] : ["action", "actions"];
+    $("compteurJournal").textContent = !lignes.length ? "" :
+      lignes.length >= LIMITE_JOURNAL ? "les " + LIMITE_JOURNAL + " dernières" : lignes.length + " " + mot[lignes.length > 1 ? 1 : 0];
+  }
+  function chargeJournal() {
+    return C.journal(LIMITE_JOURNAL, $("filtreJournal").value).then(afficheJournal, function (err) {
+      // Table absente : le script de la base n'a pas été relancé depuis l'ajout du journal.
+      $("journal").textContent = "";
+      $("cadreJournal").hidden = true;
+      $("compteurJournal").textContent = "";
+      $("journalVide").hidden = false;
+      $("journalVide").textContent = err.statut === 404 ? "Le journal n'est pas encore installé : relancez scripts/supabase.sql dans l'éditeur SQL de Supabase."
+                                                        : "Le journal n'a pas pu être lu (" + err.message + ").";
+    }).then(function () { $("zoneJournal").hidden = false; });
+  }
+
+
+  // ---------- Annonce d'un outil PRO ----------
+  // Le mail part de la messagerie de l'administrateur (lien mailto:, destinataires en copie
+  // cachée) : le site n'envoie rien lui-même. Une fois le mail envoyé, « Marquer comme prévenus »
+  // note les adresses au journal (action « annonce ») ; elles ne sont plus cochées d'office.
+  var SITE = "https://fildariane.fr/";
+  // Au-delà, certaines messageries tronquent le lien mailto: : on passe par la copie.
+  var LONGUEUR_MAILTO = 1900;
+  var annonce = { outil: "", deja: {}, coches: {}, texteModifie: false, objetModifie: false, descriptions: {} };
+
+  function outilAnnonce() { return M.outilsPro.filter(function (o) { return o.cle === $("annonceOutil").value; })[0]; }
+
+  // Description de l'outil : celle de sa page (balise « description »), lue une fois.
+  function descriptionOutil(o) {
+    if (annonce.descriptions[o.cle] !== undefined) return Promise.resolve(annonce.descriptions[o.cle]);
+    return fetch(o.fichier).then(function (r) { return r.ok ? r.text() : ""; }).then(function (html) {
+      var m = /<meta\s+name="description"\s+content="([^"]*)"/i.exec(html || "");
+      var t = document.createElement("textarea");
+      t.innerHTML = m ? m[1] : "";
+      return (annonce.descriptions[o.cle] = t.value.trim());
+    }, function () { return (annonce.descriptions[o.cle] = ""); });
+  }
+
+  function objetPropose(o) { return "Nouveau dans votre espace PRO : " + o.nom; }
+  function textePropose(o, description) {
+    return ["Bonjour,",
+      "",
+      "Un nouvel outil vient d'arriver dans votre espace PRO du Fil d’Ariane : " + o.nom + ".",
+      description ? "\n" + description : "",
+      "",
+      "Il est déjà ouvert sur votre compte. Essayez-le sur un vrai dossier : quelques minutes suffisent pour en voir l'intérêt, et tout reste calculé sur votre poste, comme d'habitude.",
+      "",
+      "Découvrir l'outil : " + SITE + o.fichier,
+      "",
+      "Une idée, une remarque, un cas qui coince ? Répondez simplement à ce mail : vos retours font évoluer l'outil.",
+      "",
+      "À très vite sur le Fil d’Ariane,"
+    ].join("\n").replace(/\n{3,}/g, "\n\n");
+  }
+
+  // Comptes concernés : accès à l'outil, non bloqués ; un administrateur a tous les outils, il
+  // n'est pas proposé.
+  function concernes(o) {
+    return liste.filter(function (c) { return !c.admin && !c.bloque && c.outils.indexOf(o.cle) !== -1; });
+  }
+  function choisis() {
+    var o = outilAnnonce();
+    return o ? concernes(o).filter(function (c) { return annonce.coches[c.email.toLowerCase()]; }).map(function (c) { return c.email; }) : [];
+  }
+
+  function afficheDestinataires() {
+    var o = outilAnnonce(), ul = $("destinataires");
+    ul.textContent = "";
+    if (!o) return;
+    var l = concernes(o);
+    l.forEach(function (c) {
+      var adr = c.email.toLowerCase();
+      var li = document.createElement("li"), lab = document.createElement("label"), b = document.createElement("input");
+      b.type = "checkbox"; b.checked = !!annonce.coches[adr];
+      b.addEventListener("change", function () { annonce.coches[adr] = b.checked; compteDestinataires(); });
+      lab.style.cssText = "display:flex;align-items:center;gap:10px;margin:0;font-weight:400";
+      lab.appendChild(b); lab.appendChild(document.createTextNode(c.email));
+      li.appendChild(lab);
+      if (annonce.deja[adr]) {
+        var d = document.createElement("span");
+        d.className = "deja"; d.textContent = "déjà prévenu le " + dateFr(annonce.deja[adr]);
+        li.appendChild(d);
+      }
+      ul.appendChild(li);
+    });
+    ul.hidden = !l.length;
+    $("destinatairesVide").hidden = !!l.length;
+    $("destinatairesVide").textContent = "Aucun compte n'a encore accès à " + o.nom + " : cochez l'outil dans le tableau des comptes, puis revenez ici.";
+    compteDestinataires();
+  }
+  function compteDestinataires() {
+    var o = outilAnnonce(), n = choisis().length, total = o ? concernes(o).length : 0;
+    $("compteurDestinataires").textContent = total ? n + " sur " + total + (n > 1 ? " cochés" : " coché") : "";
+    ["annonceOuvrir", "annonceAdresses", "annonceNoter"].forEach(function (id) { $(id).disabled = !n; });
+    var long = lienMail().length > LONGUEUR_MAILTO;
+    $("annonceOuvrir").title = long ? "Trop d'adresses pour un lien de messagerie : copiez les adresses et le message" : "Ouvre un nouveau mail, destinataires en copie cachée";
+    if (long && n) $("annonceOuvrir").disabled = true;
+  }
+
+  function lienMail() {
+    return "mailto:?bcc=" + encodeURIComponent(choisis().join(",")) +
+      "&subject=" + encodeURIComponent($("annonceObjet").value) + "&body=" + encodeURIComponent($("annonceTexte").value);
+  }
+
+  // Outil choisi : propose le texte (sauf s'il a été modifié) et coche ceux qui n'ont pas encore
+  // été prévenus. seul : adresse à cocher seule (raccourci depuis le tableau des comptes).
+  function choisitOutil(seul, garderEtat) {
+    var o = outilAnnonce();
+    if (!o) return;
+    annonce.outil = o.cle;
+    if (!garderEtat) $("etatAnnonce").textContent = "";
+    $("annonceNoter").hidden = true;
+    if (!annonce.objetModifie) $("annonceObjet").value = objetPropose(o);
+    var deja = C.annonces(o.cle).catch(function () { return {}; });
+    var desc = descriptionOutil(o);
+    return Promise.all([deja, desc]).then(function (r) {
+      if (o.cle !== $("annonceOutil").value) return;
+      annonce.deja = r[0];
+      annonce.coches = {};
+      concernes(o).forEach(function (c) {
+        var adr = c.email.toLowerCase();
+        annonce.coches[adr] = seul ? adr === seul : !annonce.deja[adr];
+      });
+      if (!annonce.texteModifie) $("annonceTexte").value = textePropose(o, r[1]);
+      afficheDestinataires();
+    });
+  }
+
+  function prepareAnnonce() {
+    var sel = $("annonceOutil");
+    if (sel.options.length) return;
+    M.outilsPro.forEach(function (o) { var op = document.createElement("option"); op.value = o.cle; op.textContent = o.nom; sel.appendChild(op); });
+    // Par défaut : le dernier outil PRO ajouté au site.
+    sel.value = M.outilsPro[M.outilsPro.length - 1].cle;
+  }
+
+  $("annonce").addEventListener("toggle", function () { if ($("annonce").open && !annonce.outil) choisitOutil(); });
+  $("annonceOutil").addEventListener("change", function () { annonce.texteModifie = false; annonce.objetModifie = false; choisitOutil(); });
+  $("annonceTexte").addEventListener("input", function () { annonce.texteModifie = true; compteDestinataires(); });
+  $("annonceObjet").addEventListener("input", function () { annonce.objetModifie = true; compteDestinataires(); });
+  $("annonceRetablir").addEventListener("click", function () { annonce.texteModifie = false; annonce.objetModifie = false; choisitOutil(); });
+  $("toutCocher").addEventListener("click", function () { var o = outilAnnonce(); if (o) concernes(o).forEach(function (c) { annonce.coches[c.email.toLowerCase()] = true; }); afficheDestinataires(); });
+  $("toutDecocher").addEventListener("click", function () { annonce.coches = {}; afficheDestinataires(); });
+  function apresEnvoi(texte) {
+    $("etatAnnonce").textContent = texte + " Une fois le mail envoyé, cliquez sur « Marquer comme prévenus ».";
+    $("annonceNoter").hidden = false;
+  }
+  $("annonceOuvrir").addEventListener("click", function () {
+    location.href = lienMail();
+    apresEnvoi("Le mail s'ouvre dans votre messagerie (" + choisis().length + " destinataire" + (choisis().length > 1 ? "s" : "") + " en copie cachée).");
+  });
+  $("annonceAdresses").addEventListener("click", function () {
+    M.pressePapiers(choisis().join(", "), function () { apresEnvoi("Adresses copiées : collez-les en copie cachée (Cci) d'un nouveau mail."); },
+      function () { $("etatAnnonce").textContent = "Copie impossible dans ce navigateur."; });
+  });
+  $("annonceCopier").addEventListener("click", function () {
+    M.pressePapiers($("annonceObjet").value + "\n\n" + $("annonceTexte").value, function () { $("etatAnnonce").textContent = "Objet et message copiés."; },
+      function () { $("etatAnnonce").textContent = "Copie impossible dans ce navigateur."; });
+  });
+  $("annonceNoter").addEventListener("click", function () {
+    var o = outilAnnonce(), l = choisis();
+    if (!o || !l.length) return;
+    $("annonceNoter").disabled = true;
+    C.noteAnnonce(l, o.cle).then(function () {
+      $("etatAnnonce").textContent = l.length + (l.length > 1 ? " comptes notés prévenus" : " compte noté prévenu") + " pour " + o.nom + ", dans le journal.";
+      $("annonceNoter").hidden = true;
+      chargeJournal();
+      annonce.texteModifie = true; annonce.objetModifie = true;   // garder le texte envoyé à l'écran
+      choisitOutil(null, true);
+    }, function (err) {
+      $("etatAnnonce").textContent = err.statut === 404 ? "Le journal des annonces n'est pas encore installé : relancez scripts/supabase.sql dans l'éditeur SQL de Supabase."
+                                                         : "Les comptes n'ont pas été notés (" + err.message + ").";
+    }).then(function () { $("annonceNoter").disabled = false; });
+  });
+
+  // Raccourci depuis le tableau : après l'ouverture d'un accès, proposer de prévenir la personne.
+  function proposePrevenir(c, o) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "lien-mini"; b.textContent = "Prévenir par mail";
+    b.addEventListener("click", function () {
+      $("annonceOutil").value = o.cle;
+      annonce.texteModifie = false; annonce.objetModifie = false;
+      $("annonce").open = true;
+      choisitOutil(c.email.toLowerCase());
+      $("annonce").scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+    $("message").appendChild(b);
+  }
+
+  function entetes() {
+    var tr = $("entetes");
+    tr.textContent = "";
+    [["Adresse mail", ""], ["Inscrit le", ""], ["Dernière activité", ""]].concat(M.outilsPro.map(function (o) { return [o.nom, "centre acces"]; }))
+      .concat([["Admin", "centre acces separe"], ["Bloqué", "centre acces separe"], ["", "centre"]]).forEach(function (c) {
+      var th = document.createElement("th");
+      th.textContent = c[0];
+      if (c[1]) th.className = c[1];
+      tr.appendChild(th);
+    });
+  }
+
+  // Type d'accès d'un domaine : Aucun, Cabinet (le site s'affiche en orange pour ses comptes connectés),
+  // Externe, Client ou Tarifold (bleu d'origine ; Client et Tarifold ouvrent leur espace dans le
+  // portail client.html). Le choix est enregistré aussitôt ; s'il touche le domaine de
+  // l'administrateur lui-même, ses couleurs changent tout de suite.
+  var TYPES_ACCES = [["", "Aucun accès"], ["cabinet", "Cabinet"], ["externe", "Externe"], ["client", "Client"], ["tarifold", "Tarifold"]];
+  function choixCategorie(domaine) {
+    var sel = document.createElement("select"), actuelle = categories[domaine] || "";
+    sel.className = "categorie";
+    sel.setAttribute("aria-label", "Type d'accès du domaine " + domaine);
+    sel.title = "Cabinet : site en orange et tous les espaces du portail client. Client et Tarifold : leur espace dans le portail. Externe : site public et outils communs du portail. Aucun : site public.";
+    TYPES_ACCES.forEach(function (choix) {
+      var o = document.createElement("option");
+      o.value = choix[0]; o.textContent = choix[1];
+      sel.appendChild(o);
+    });
+    sel.value = actuelle;
+    sel.addEventListener("change", function () {
+      var v = sel.value, lib = sel.options[sel.selectedIndex].textContent;
+      if (v === (categories[domaine] || "")) return;
+      sel.disabled = true;
+      C.definitCategorie(domaine, v).then(function () {
+        if (v) categories[domaine] = v; else delete categories[domaine];
+        affiche();
+        message("Type d'accès de " + domaine + " : " + lib.toLowerCase() + ".");
+        var moi = (C.session() || {}).email;
+        if (moi && C.domaineDe(moi) === domaine) C.profil().catch(function () {});
+      }, function (err) {
+        sel.disabled = false; sel.value = categories[domaine] || "";
+        message("Le type d'accès n'a pas été enregistré (" + (/check|violates/i.test(err.message) ? "la base n'accepte pas encore ce type : relancez scripts/supabase.sql dans l'éditeur SQL de Supabase" : err.message) + ").", true);
+      });
+    });
+    return sel;
+  }
+
+  function affiche() {
+    var q = $("filtre").value.trim().toLowerCase(), corps = $("comptes"), n = 0;
+    corps.textContent = "";
+    // Comptes regroupés par domaine de l'adresse mail (cabinet, client…), domaines et adresses par ordre
+    // alphabétique ; chaque groupe s'ouvre sur une ligne qui porte le domaine et son nombre de comptes.
+    var domaine = function (c) { var e = c.email.toLowerCase(); return e.slice(e.indexOf("@") + 1); };
+    var visibles = liste.filter(function (c) { return !q || c.email.toLowerCase().indexOf(q) !== -1; });
+    var parDomaine = {};
+    visibles.forEach(function (c) { parDomaine[domaine(c)] = (parDomaine[domaine(c)] || 0) + 1; });
+    visibles.sort(function (a, b) {
+      return domaine(a).localeCompare(domaine(b), "fr") || a.email.toLowerCase().localeCompare(b.email.toLowerCase(), "fr");
+    });
+    var colonnes = 6 + M.outilsPro.length, groupe = null;
+    visibles.forEach(function (c) {
+      n++;
+      if (domaine(c) !== groupe) {
+        groupe = domaine(c);
+        var trg = document.createElement("tr"), tdg = document.createElement("th"), nb = document.createElement("span");
+        trg.className = "domaine";
+        tdg.colSpan = colonnes; tdg.scope = "colgroup";
+        tdg.textContent = groupe;
+        nb.className = "nombre"; nb.textContent = parDomaine[groupe] + (parDomaine[groupe] > 1 ? " comptes" : " compte");
+        tdg.appendChild(nb);
+        if (tableCategories) tdg.appendChild(choixCategorie(groupe));
+        trg.appendChild(tdg);
+        corps.appendChild(trg);
+      }
+      var tr = document.createElement("tr"), td = document.createElement("td");
+      td.textContent = c.email;
+      tr.className = (c.bloque ? "bloque" : "") + (c.email.toLowerCase() === nouveau ? " nouveau" : "");
+      if (c.admin) { var r = document.createElement("span"); r.className = "role"; r.textContent = "Admin"; r.title = "Administrateur : accès à tous les outils PRO"; td.appendChild(r); }
+      if (c.bloque) { var e = document.createElement("span"); e.className = "role"; e.textContent = "Bloqué"; e.title = "Compte bloqué : aucun outil PRO"; td.appendChild(e); }
+      tr.appendChild(td);
+      td = document.createElement("td");
+      td.className = "date"; td.textContent = dateFr(c.creeLe);
+      tr.appendChild(td);
+      // Dernier jour où le compte a utilisé le site (connexion, ou page ouverte une fois connecté).
+      td = document.createElement("td");
+      td.className = "date";
+      if (c.vuLe && vuAujourdhui(c.vuLe)) {
+        var aj = document.createElement("span"); aj.className = "aujourdhui"; aj.textContent = "Aujourd'hui";
+        td.appendChild(aj);
+      } else td.textContent = c.vuLe ? dateFr(c.vuLe) : "—";
+      td.title = c.vuLe ? "Dernière connexion ou page ouverte une fois connecté" : "Aucune activité enregistrée";
+      tr.appendChild(td);
+      M.outilsPro.forEach(function (o) {
+        var cell = document.createElement("td"), b = document.createElement("input");
+        cell.className = "centre";
+        b.type = "checkbox"; b.className = "coche";
+        b.checked = c.admin || c.outils.indexOf(o.cle) !== -1;
+        b.disabled = c.admin;   // un administrateur a déjà tout
+        b.setAttribute("aria-label", "Accès de " + c.email + " à " + o.nom);
+        b.addEventListener("change", function () {
+          var donne = b.checked;
+          b.disabled = true;
+          (donne ? C.donneAcces(c.id, o.cle) : C.retireAcces(c.id, o.cle)).then(function () {
+            c.outils = c.outils.filter(function (x) { return x !== o.cle; });
+            if (donne) c.outils.push(o.cle);
+            message((donne ? "Accès ouvert" : "Accès fermé") + " : " + c.email + ", " + o.nom + ".");
+            if (donne && !c.bloque) proposePrevenir(c, o);
+            if (annonce.outil === o.cle) afficheDestinataires();
+            chargeJournal();
+          }, function (err) {
+            b.checked = !donne;
+            message("La modification n'a pas été enregistrée (" + err.message + ").", true);
+          }).then(function () { b.disabled = false; });
+        });
+        cell.appendChild(b);
+        tr.appendChild(cell);
+      });
+      // Administrateur : la coche ne change qu'une fois l'action confirmée puis acceptée par la
+      // base (definit_admin). Grisée sur son propre compte (on ne se retire pas le rôle) et sur un
+      // compte bloqué (le débloquer d'abord).
+      var ca = document.createElement("td"), ba = document.createElement("input"), moi = (C.session() || {}).id;
+      ca.className = "centre separe";
+      ba.type = "checkbox"; ba.className = "coche";
+      ba.checked = !!c.admin;
+      ba.disabled = c.id === moi || (!c.admin && !!c.bloque);
+      ba.title = c.id === moi ? "Votre compte : un autre administrateur peut vous retirer le rôle, pas vous-même"
+               : !c.admin && c.bloque ? "Compte bloqué : débloquez-le avant de le nommer administrateur"
+               : c.admin ? "Retirer le rôle d'administrateur" : "Nommer administrateur";
+      ba.setAttribute("aria-label", "Administrateur : " + c.email);
+      ba.addEventListener("change", function () {
+        var nommer = ba.checked;
+        ba.checked = !nommer;   // rien ne change avant la confirmation
+        var titre = nommer ? "Nommer ce compte administrateur ?" : "Retirer le rôle d'administrateur ?";
+        var texte = nommer
+          ? c.email + " : ce compte pourra gérer tous les accès, nommer d'autres administrateurs ou leur retirer le rôle, bloquer ou supprimer des comptes et lire le journal. Il aura accès à tous les outils PRO. Ne nommez qu'une personne de confiance."
+          : c.email + " : ce compte ne pourra plus gérer les accès ni ouvrir cette page. Il garde les outils PRO cochés pour lui dans ce tableau, et ceux-là seulement.";
+        M.confirmer(titre, texte, nommer ? "Nommer administrateur" : "Retirer le rôle", function () {
+          ba.disabled = true;
+          C.definitAdmin(c.id, nommer).then(function () {
+            c.admin = nommer;
+            affiche();
+            message((nommer ? "Administrateur nommé" : "Rôle d'administrateur retiré") + " : " + c.email + ".");
+            chargeJournal();
+          }, function (err) {
+            ba.disabled = false;
+            message(err.statut === 404 ? "La fonction n'est pas encore installée : relancez scripts/supabase.sql dans l'éditeur SQL de Supabase."
+                                       : "La modification n'a pas été enregistrée (" + err.message + ").", true);
+          });
+        });
+      });
+      ca.appendChild(ba);
+      tr.appendChild(ca);
+      // Blocage : le compte garde ses accès réglés, mais plus aucun outil PRO ne s'ouvre.
+      var cb = document.createElement("td"), bb = document.createElement("input");
+      cb.className = "centre separe";
+      bb.type = "checkbox"; bb.className = "coche blocage";
+      bb.checked = !!c.bloque;
+      bb.disabled = c.admin;   // un administrateur ne se bloque pas
+      if (c.admin) bb.title = "Un administrateur ne peut pas être bloqué : retirez-lui d'abord le rôle";
+      bb.setAttribute("aria-label", "Bloquer le compte " + c.email);
+      bb.addEventListener("change", function () {
+        var bloquer = bb.checked;
+        bb.disabled = true;
+        C.bloqueCompte(c.id, bloquer).then(function () {
+          c.bloque = bloquer;
+          affiche();
+          message((bloquer ? "Compte bloqué" : "Compte débloqué") + " : " + c.email + ".");
+          chargeJournal();
+        }, function (err) {
+          bb.checked = !bloquer; bb.disabled = false;
+          message("La modification n'a pas été enregistrée (" + err.message + ").", true);
+        });
+      });
+      cb.appendChild(bb);
+      tr.appendChild(cb);
+      // Suppression, après confirmation.
+      var cs = document.createElement("td");
+      cs.className = "centre";
+      if (!c.admin) {
+        var bs = document.createElement("button");
+        bs.type = "button"; bs.className = "btn ghost petit danger supprimer"; bs.innerHTML = M.icone("supprimer", 16) + "Supprimer";
+        bs.setAttribute("aria-label", "Supprimer le compte " + c.email);
+        bs.addEventListener("click", function () {
+          M.confirmer("Supprimer ce compte ?", c.email + " : le compte et ses accès seront effacés, sans retour possible. La même adresse pourra se réinscrire, sans aucun accès ; pour l'écarter durablement, bloquez-la plutôt.", "Supprimer", function () {
+            bs.disabled = true;
+            C.supprimeCompte(c.id).then(function () {
+              liste = liste.filter(function (x) { return x.id !== c.id; });
+              affiche();
+              message("Compte supprimé : " + c.email + ".");
+              chargeJournal();
+            }, function (err) {
+              bs.disabled = false;
+              message("Le compte n'a pas été supprimé (" + err.message + ").", true);
+            });
+          });
+        });
+        cs.appendChild(bs);
+      }
+      tr.appendChild(cs);
+      corps.appendChild(tr);
+    });
+    var nd = Object.keys(parDomaine).length;
+    $("compteur").textContent = n + (n > 1 ? " comptes" : " compte") + (q ? " sur " + liste.length : "") +
+      (nd ? ", " + nd + (nd > 1 ? " domaines" : " domaine") : "");
+  }
+
+  function charge() {
+    var s = C.session();
+    $("zoneAdmin").hidden = true;
+    $("zoneJournal").hidden = true;
+    if (!C.configure()) { message("Les comptes ne sont pas encore ouverts."); return; }
+    if (!s) { message("Connectez-vous avec un compte administrateur pour gérer les accès."); return; }
+    message("Chargement…");
+    C.profil().then(function (p) {
+      if (!p.admin) { message("Cette page est réservée aux administrateurs."); return; }
+      return Promise.all([C.comptes(), C.categoriesDomaines().catch(function () { return null; })]).then(function (r) {
+        var l = r[0];
+        categories = r[1] || {}; tableCategories = !!r[1];
+        liste = l;
+        entetes();
+        prepareAnnonce();
+        if (annonce.outil) choisitOutil();
+        affiche();
+        $("zoneAdmin").hidden = false;
+        message("");
+        chargeJournal();
+      });
+    }).catch(function (err) { message("Les comptes n'ont pas pu être lus (" + err.message + ").", true); });
+  }
+
+  // Invitation : le mail part, puis la liste est relue pour montrer le nouveau compte.
+  $("formInvitation").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var email = $("invite").value.trim().toLowerCase();
+    if (!email) return;
+    var connu = liste.some(function (c) { return c.email.toLowerCase() === email; });
+    $("inviter").disabled = true;
+    message("Envoi de l'invitation…");
+    C.invite(email).then(function () {
+      // L'invitation est inscrite au journal, puis la liste et le journal sont relus.
+      return C.noteInvitation(email).catch(function () {}).then(function () { chargeJournal(); return C.comptes(); }).then(function (l) {
+        liste = l; nouveau = email;
+        $("invite").value = ""; $("filtre").value = "";
+        affiche();
+        var ligne = document.querySelector("#comptes tr.nouveau");
+        if (ligne) ligne.scrollIntoView({ block: "nearest" });
+      }, function () {}).then(function () {
+        message(connu ? "Ce compte existait déjà : un nouveau lien de connexion a été envoyé à " + email + "."
+                      : "Invitation envoyée à " + email + ". Son compte est dans la liste : ouvrez-lui ses outils.");
+      });
+    }, function (err) {
+      message(err.statut === 429 ? "Trop d'envois : patientez une minute avant de renvoyer une invitation (30 mails par heure au plus)."
+                                 : "L'invitation n'a pas pu être envoyée (" + err.message + ").", true);
+    }).then(function () { $("inviter").disabled = false; });
+  });
+
+  $("filtre").addEventListener("input", affiche);
+  $("filtreJournal").addEventListener("change", chargeJournal);
+  $("actualiser").addEventListener("click", charge);
+  charge();
+})();
+</script>
+</body>
+</html>

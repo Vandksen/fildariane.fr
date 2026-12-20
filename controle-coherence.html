@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Contrôle de cohérence d'une balance comparative collée depuis ACDCompta ou Sage Génération Experts : variations de plus de 30 %, variations significatives, comptes nouveaux ou soldés, soldes de sens inversé, et soldes anormaux (comptes d'attente, caisse créditrice, compte courant débiteur). Gratuit, sans envoi de données.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
+<title>Contrôle de cohérence — Le Fil d’Ariane</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Le Fil d’Ariane">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Contrôle de cohérence — Le Fil d’Ariane">
+<meta property="og:description" content="Contrôle de cohérence d'une balance comparative collée depuis ACDCompta ou Sage Génération Experts : variations de plus de 30 %, variations significatives, comptes nouveaux ou soldés, soldes de sens inversé, et soldes anormaux (comptes d'attente, caisse créditrice, compte courant débiteur). Gratuit, sans envoi de données.">
+<meta property="og:url" content="https://fildariane.fr/controle-coherence.html">
+<link rel="canonical" href="https://fildariane.fr/controle-coherence.html">
+<meta property="og:image" content="https://fildariane.fr/images/og/controle-coherence.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="« Contrôle de cohérence », un outil du Fil d’Ariane, sur un navire dans la tempête, avec le slogan « Quand la période fiscale se déchaîne, gardez le cap. »">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="commun.css">
+<!-- Polices de tout écran, demandées dès l'en-tête plutôt qu'après la lecture du style. -->
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* Constats d'analyse : une pastille par constat, pleine pour les points prioritaires.
+   Dessin commun (.pastille-etat, .ok pour la pleine) ; ici seulement l'espacement et le trait bleu. */
+.pastille-etat.constat { margin: 1px 4px 1px 0; white-space: nowrap; }
+.pastille-etat.constat:not(.ok) { background: transparent; box-shadow: inset 0 0 0 1px var(--trait-bleu); color: var(--blue); }
+tr.prioritaire td.compte, tr.prioritaire td.lib { font-weight: 500; }
+tr.calme td { color: var(--muted); }
+th.constats, td.constats { padding-left: 18px; }
+td.constats { min-width: 150px; }
+.legende { font-size: 13px; color: var(--muted); margin: 14px 0 0; }
+#note { white-space: pre-line; }
+</style>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur">
+    <p class="eyebrow">Revue analytique — comparaison N / N-1</p>
+    <h1>Contrôle de <em>cohérence.</em></h1>
+    <p class="lead">Cet outil repère, dans une balance sur deux exercices, les comptes dont l'évolution demande une explication. Il retient les fortes variations, en pourcentage ou en valeur, et y signale les comptes nouveaux, soldés ou de sens inversé. Il relève aussi, quel que soit N-1, les soldes qui ne devraient pas exister à la clôture : compte d'attente non soldé, caisse créditrice, compte courant d'associé débiteur…</p>
+    <p class="lead">Collez la balance copiée depuis ACDCompta ou Sage Génération Experts. L'analyse est faite aussitôt ; elle désigne les points à regarder, elle ne les explique pas.</p>
+
+    <div class="grille">
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">01 — Seuils</p>
+          <div class="champ">
+            <label for="dossier">Dossier<span class="aide">Facultatif, pour le justificatif PDF</span></label>
+            <input id="dossier" type="text" value="MIRABELLE ENTREPRISE">
+          </div>
+          <div class="champ">
+            <label for="seuilPct">Variation en %<span class="aide">Mise en avant au-delà de ce pourcentage du solde N-1, à la hausse comme à la baisse</span></label>
+            <input id="seuilPct" class="droite" type="text" inputmode="decimal" placeholder="30" value="30">
+          </div>
+          <div class="champ">
+            <label for="seuilTotal">Variation en valeur<span class="aide">Mise en avant quand le montant de la variation dépasse ce pourcentage du total des soldes N</span></label>
+            <input id="seuilTotal" class="droite" type="text" inputmode="decimal" placeholder="20" value="20">
+          </div>
+          <div class="champ">
+            <label for="ecartMin">Écart minimal<span class="aide">En euros : une variation plus petite n'est pas mise en avant. Vide : aucun minimum</span></label>
+            <input id="ecartMin" class="droite" type="text" inputmode="decimal" value="1000">
+          </div>
+          <div class="champ">
+            <label for="masquer">Masquer sous les seuils<span class="aide">Les comptes qui ne dépassent ni le seuil en % ni le seuil en valeur ne sont pas listés</span></label>
+            <input id="masquer" type="checkbox" class="bascule" role="switch" checked>
+          </div>
+          <div class="champ pleine">
+            <label for="vue">Affichage</label>
+            <select id="vue" class="segments">
+              <option value="constats">Comptes à justifier</option>
+              <option value="tous">Tous les comptes</option>
+            </select>
+          </div>
+          <ul class="alertes" id="alertes"></ul>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">02 — Balance comparative</p>
+          <p class="aide-bloc">Copiez les lignes dans ACDCompta ou Sage Génération Experts, en-tête compris si possible, puis collez-les ici. Colonnes attendues : cycle, compte, intitulé, collaborateur, superviseur, solde N, solde N-1. Les sous-totaux sont reconnus et recalculés.</p>
+          <textarea id="source" class="saisie" spellcheck="false" wrap="off" aria-label="Balance comparative à coller">Cyc&#9;N° de compte&#9;Intitulé&#9;Collab.&#9;Superv.&#9;Sld. 31/12/2025&#9;Solde N-1&#9;Variation N/N-1&#9;% var. N/N-1
+B&#9;471000&#9;Compte d'attente&#9;&#9;&#9;350,00&#9;0,00&#9;350,00&#9;0,00
+D&#9;606100&#9;Énergie&#9;&#9;&#9;2 480,00&#9;2 310,00&#9;170,00&#9;7,36
+D&#9;606400&#9;Fournitures administratives&#9;&#9;&#9;640,00&#9;1 250,00&#9;-610,00&#9;-48,80
+ &#9;60&#9; &#9; &#9; &#9;3 120,00&#9;3 560,00&#9;-440,00&#9;-12,36
+D&#9;613200&#9;Locations immobilières&#9;&#9;&#9;14 400,00&#9;14 400,00&#9;0,00&#9;0,00
+D&#9;615500&#9;Entretien et réparations&#9;&#9;&#9;9 900,00&#9;1 150,00&#9;8 750,00&#9;760,87
+D&#9;616000&#9;Assurances&#9;&#9;&#9;2 150,00&#9;2 040,00&#9;110,00&#9;5,39
+ &#9;61&#9; &#9; &#9; &#9;26 450,00&#9;17 590,00&#9;8 860,00&#9;50,37
+D&#9;622600&#9;Honoraires&#9;&#9;&#9;6 800,00&#9;5 200,00&#9;1 600,00&#9;30,77
+D&#9;623000&#9;Publicité&#9;&#9;&#9;1 900,00&#9;0,00&#9;1 900,00&#9;0,00
+D&#9;625100&#9;Déplacements&#9;&#9;&#9;0,00&#9;870,00&#9;-870,00&#9;-100,00
+D&#9;626000&#9;Frais postaux et télécommunications&#9;&#9;&#9;1 320,00&#9;1 290,00&#9;30,00&#9;2,33
+ &#9;62&#9; &#9; &#9; &#9;10 020,00&#9;7 360,00&#9;2 660,00&#9;36,14
+ &#9;6&#9; &#9; &#9; &#9;39 590,00&#9;28 510,00&#9;11 080,00&#9;38,86</textarea>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">03 — Synthèse</p>
+          <div class="synthese">
+          <div class="champ"><span class="etiquette">Comptes lus</span><span class="valeur droite" id="nbComptes"></span></div>
+          <div class="champ"><span class="etiquette">Total des soldes <span class="exoN">N</span></span><span class="valeur droite" id="totalN"></span></div>
+          <div class="champ"><span class="etiquette">Total des soldes N-1</span><span class="valeur droite" id="totalP"></span></div>
+          <div class="champ"><span class="etiquette">Variation d'ensemble</span><span class="valeur droite" id="varTotale"></span></div>
+          <div class="champ"><span class="etiquette">Seuil en valeur, en euros</span><span class="valeur droite" id="seuilEuros"></span></div>
+          <div class="champ"><span class="etiquette">Points prioritaires</span><span class="valeur droite" id="nbPrioritaires"></span></div>
+          <div class="champ"><span class="etiquette">Autres points à regarder</span><span class="valeur droite" id="nbAutres"></span></div>
+          <div class="champ"><span class="etiquette">Comptes sans remarque</span><span class="valeur droite" id="nbCalmes"></span></div>
+          <div class="champ"><span class="etiquette">Comptes masqués, sous les seuils</span><span class="valeur droite" id="nbMasques"></span></div>
+          <div class="champ"><span class="etiquette">Soldes anormaux</span><span class="valeur droite" id="nbAnormaux"></span></div>
+          </div>
+        </section>
+      </div>
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">04 — Analyse par poste</p>
+          <div class="cadre-table">
+            <table>
+              <thead>
+                <tr><th>Poste</th><th class="droite"><span class="exoN">N</span></th><th class="droite">N-1</th><th class="droite">Variation</th><th class="droite">%</th><th class="constats">Constats</th></tr>
+              </thead>
+              <tbody id="postes"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">05 — Soldes anormaux</p>
+          <p class="aide-bloc">Soldes de clôture qui demandent une explication quelle que soit l'année précédente, même sous les seuils : comptes d'attente, virements internes, caisse créditrice, compte courant d'associé débiteur, TVA de sens inversé, fournisseurs débiteurs, clients créditeurs, amortissements débiteurs, charges créditrices et produits débiteurs, capitaux propres inférieurs à la moitié du capital.</p>
+          <div class="cadre-table">
+            <table>
+              <thead>
+                <tr><th>Compte</th><th>Intitulé</th><th class="droite"><span class="exoN">N</span></th><th class="constats">Constat</th></tr>
+              </thead>
+              <tbody id="anormaux"></tbody>
+            </table>
+          </div>
+          <div class="vide" id="videAnormaux" hidden></div>
+        </section>
+
+        <section class="panel">
+          <div class="barre">
+            <p class="eyebrow">06 — Analyse par compte</p>
+            <div class="actions">
+              <span class="etat" id="etatPdf" role="status"></span>
+              <button class="btn ghost" id="pdf" type="button">Télécharger le justificatif PDF</button>
+            </div>
+          </div>
+          <div class="cadre-table">
+            <table>
+              <thead>
+                <tr><th>Compte</th><th>Intitulé</th><th class="droite"><span class="exoN">N</span></th><th class="droite">N-1</th><th class="droite">Variation</th><th class="droite">%</th><th class="constats">Constats</th></tr>
+              </thead>
+              <tbody id="comptes"></tbody>
+            </table>
+          </div>
+          <div class="vide" id="vide" hidden></div>
+          <p class="legende" id="legende"></p>
+        </section>
+
+        <section class="panel">
+          <div class="barre">
+            <p class="eyebrow">07 — Note de contrôle</p>
+            <div class="actions">
+              <span class="etat" id="etat" role="status"></span>
+              <button class="btn" id="copier" type="button">Copier la note</button>
+            </div>
+          </div>
+          <p class="note" id="note"></p>
+        </section>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Variation = écart entre le solde N et le solde N-1, en valeur absolue ; pourcentage rapporté au solde N-1</span>
+    <span>Calcul effectué dans votre navigateur : vos saisies ne sont jamais envoyées.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script src="pdf.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, $ = M.$;
+  var ids = ["dossier", "seuilPct", "seuilTotal", "ecartMin", "masquer", "vue", "source"];
+  var synthese = "";
+  var dernier = null;   // dernière analyse valide, reprise par le justificatif PDF
+
+  function montant(texte) { return texte === "" ? NaN : M.centimes(texte); }
+  // Variation et pourcentage sont des valeurs absolues : ils s'affichent sans signe.
+  function pourcent(p) { return M.affiche(Math.round(Math.abs(p) * 100)) + " %"; }
+  function signe(c) { return M.affiche(Math.abs(c)); }
+
+  // Lit le collage : une ligne par compte ou par sous-total. Les montants sont pris en fin
+  // de ligne (solde N, solde N-1, puis variation et pourcentage s'ils sont collés) ; le
+  // compte est la première cellule faite de chiffres.
+  function lire(texte) {
+    var comptes = [], sousTotaux = [], rejets = 0, exercice = "";
+    texte.split(/\r?\n/).forEach(function (ligne) {
+      if (!ligne.trim()) return;
+      var c = ligne.split(ligne.indexOf("\t") !== -1 ? "\t" : ";").map(function (x) { return x.trim(); });
+      var iCompte = -1;
+      for (var i = 0; i < c.length && iCompte < 0; i++) if (/^\d{1,12}$/.test(c[i])) iCompte = i;
+      if (iCompte < 0) {
+        // Ligne d'en-tête : on y lit la date du solde N (« Sld. 31/10/2026 »).
+        var d = /(\d{2}\/\d{2}\/\d{4})/.exec(ligne);
+        if (d && !exercice) exercice = d[1];
+        else if (!/compte|intitul/i.test(ligne)) rejets++;
+        return;
+      }
+      var fin = c.length;
+      while (fin > iCompte + 1 && c[fin - 1] === "") fin--;
+      var debut = fin;
+      while (debut > iCompte + 1 && !isNaN(montant(c[debut - 1]))) debut--;
+      var nb = fin - debut;
+      if (nb < 2) { rejets++; return; }
+      var n = montant(c[debut]), p = montant(c[debut + 1]);
+      var intitule = c.slice(iCompte + 1, debut).filter(Boolean)[0] || "";
+      var cycle = iCompte > 0 ? c[iCompte - 1] : "";
+      var l = { compte: c[iCompte], intitule: intitule, n: n, p: p };
+      if ((!intitule && !cycle) || c[iCompte].length <= 3) sousTotaux.push(l); else comptes.push(l);
+    });
+    return { comptes: comptes, sousTotaux: sousTotaux, rejets: rejets, exercice: exercice };
+  }
+
+  // Constats d'une ligne (compte ou poste). seuils : { pct, euros, min } ; pct en pour cent.
+  // Deux règles mettent une ligne en avant :
+  // - la variation en % : l'écart dépasse le seuil en pourcentage du solde N-1. Un compte
+  //   nouveau, sans solde N-1, la dépasse toujours ;
+  // - la variation en valeur : l'écart dépasse le seuil en euros, tiré du total des soldes N.
+  // Une variation inférieure à l'écart minimal, en euros, n'est mise en avant par aucune des
+  // deux : c'est ce qui écarte les petites lignes à fort pourcentage.
+  // Les autres constats (sens inversé, charge créditrice) ne s'affichent que sur une ligne
+  // mise en avant par l'une de ces deux règles.
+  var CREDITEUR_ADMIS = /^(603|609|619|629|649)/;
+  var NOTE_CREDITEUR = "Compte de charge qui peut être créditeur selon le PCG : 603 quand le stock augmente, " +
+    "609, 619 et 629 pour les rabais, remises et ristournes obtenus, 649 pour les remboursements de charges de personnel. " +
+    "Vérifier seulement que le montant est cohérent.";
+  function analyse(l, seuils, poste) {
+    // La variation est l'écart entre les deux soldes, en valeur absolue : une baisse de
+    // 1 000 et une hausse de 1 000 donnent toutes deux 1 000. Le sens se lit sur les soldes.
+    l.v = Math.abs(l.n - l.p);
+    l.pct = l.p !== 0 ? l.v / Math.abs(l.p) * 100 : null;
+    var constats = [];
+    var assez = l.v > 0 && l.v >= seuils.min;
+    var enPct = assez && (l.pct === null || l.pct > seuils.pct);
+    var enValeur = assez && seuils.euros > 0 && l.v > seuils.euros;
+    if (enPct) {
+      constats.push(l.p === 0 ? (poste ? "Nouveau poste" : "Nouveau compte")
+                  : l.n === 0 ? (poste ? "Poste soldé" : "Compte soldé") : "Variation en %");
+    }
+    if (enValeur) constats.push("Variation en valeur");
+    if (l.n * l.p < 0) constats.push("Sens inversé");
+    // Le PCG prévoit que certains comptes de classe 6 soient créditeurs : 603 (variation de stock,
+    // quand le stock augmente), 609, 619 et 629 (rabais, remises et ristournes obtenus), 649
+    // (remboursements de charges de personnel). Leur solde créditeur n'est donc qu'une note.
+    if (!poste && l.compte.charAt(0) === "6" && (l.n < 0 || l.p < 0))
+      constats.push(CREDITEUR_ADMIS.test(l.compte) ? "Créditeur admis" : "Charge créditrice");
+    if (!enPct && !enValeur) constats = [];
+    l.constats = constats;
+    // Prioritaire : la ligne dépasse les deux seuils à la fois.
+    l.rang = enPct && enValeur ? 2 : (enPct || enValeur ? 1 : 0);
+    return l;
+  }
+
+  // Soldes anormaux : règles sur le seul solde N (positif = débiteur, négatif = créditeur),
+  // indépendantes des seuils et de N-1. [motif du compte, sens interdit, constat, explication]
+  // Sens : "D" débiteur interdit, "C" créditeur interdit, "0" tout solde non nul.
+  var SOLDES_INTERDITS = [
+    [/^47[1-5]/, "0", "Compte d'attente non soldé", "À ventiler sur les bons comptes avant la clôture."],
+    [/^58/, "0", "Virement interne non soldé", "Les deux mouvements du virement ne sont pas passés à la même date ou sur les mêmes montants."],
+    [/^53/, "C", "Caisse créditrice", "Une caisse ne peut pas être négative : recettes non saisies ou dépenses payées par un autre moyen. Point relevé en contrôle fiscal."],
+    [/^455/, "D", "Compte courant d'associé débiteur", "Interdit dans une SARL ou une SA pour un associé personne physique (Code de commerce, L223-21 et L225-43), avec des intérêts à facturer et un risque d'abus de biens sociaux."],
+    [/^4456/, "C", "TVA déductible créditrice", "Avoir mal imputé ou régularisation à vérifier."],
+    [/^4457/, "D", "TVA collectée débitrice", "Avoir mal imputé ou déclaration à rapprocher."],
+    [/^401/, "D", "Fournisseurs débiteurs", "À reclasser en 409 (avances, acomptes et avoirs à recevoir) ou à lettrer."],
+    [/^411/, "C", "Clients créditeurs", "À reclasser en 419 (avances, acomptes et avoirs à établir) ou à lettrer."],
+    [/^(28|29|39|49)/, "D", "Amortissement ou dépréciation débiteur", "Une sortie d'immobilisation ou une reprise a dépassé le cumul."],
+    [/^6/, "C", "Charge créditrice", "Hors 603, 609, 619, 629 et 649, qui peuvent être créditeurs selon le PCG."],
+    [/^7/, "D", "Produit débiteur", "Hors 709 (rabais accordés) et 713 (variation des en-cours), qui peuvent être débiteurs."]
+  ];
+  var ADMIS_ANORMAUX = /^(603|609|619|629|649|709|713)/;
+  function soldesAnormaux(comptes) {
+    var liste = [];
+    comptes.forEach(function (l) {
+      if (!l.n || ADMIS_ANORMAUX.test(l.compte)) return;
+      for (var i = 0; i < SOLDES_INTERDITS.length; i++) {
+        var r = SOLDES_INTERDITS[i];
+        if (!r[0].test(l.compte)) continue;
+        if (r[1] === "0" || (r[1] === "D" && l.n > 0) || (r[1] === "C" && l.n < 0))
+          liste.push({ compte: l.compte, intitule: l.intitule, n: l.n, constat: r[2], explication: r[3] });
+        break;
+      }
+    });
+    // Capitaux propres inférieurs à la moitié du capital (Code de commerce, L223-42 et L225-248) :
+    // calculés seulement si la balance contient le capital (101) et des produits (classe 7).
+    var capital = 0, propres = 0, avecCapital = false, avecProduits = false;
+    comptes.forEach(function (l) {
+      if (/^101/.test(l.compte)) { capital -= l.n; avecCapital = true; }
+      if (/^7/.test(l.compte)) avecProduits = true;
+      if (/^1[0-4]/.test(l.compte) || /^[67]/.test(l.compte)) propres -= l.n;
+    });
+    if (avecCapital && avecProduits && capital > 0 && propres < capital / 2) {
+      liste.push({ compte: "10 à 14", intitule: "Capitaux propres, résultat de l'exercice compris", n: -propres,
+                   constat: "Capitaux propres inférieurs à la moitié du capital",
+                   explication: "Capitaux propres de " + M.affiche(propres) + " € pour un capital de " + M.affiche(capital) + " €. L'assemblée doit décider dans les 4 mois de l'approbation des comptes s'il y a lieu de dissoudre la société (Code de commerce, L223-42 et L225-248)." });
+    }
+    return liste;
+  }
+
+  function ligneTable(l, colonnes) {
+    var tr = document.createElement("tr");
+    tr.className = l.rang === 2 ? "prioritaire" : (l.rang === 0 ? "calme" : "");
+    colonnes.forEach(function (c) {
+      var td = document.createElement("td");
+      if (c[1]) td.className = c[1];
+      if (c[0] === "constats") {
+        l.constats.forEach(function (texte) {
+          var s = document.createElement("span");
+          // Pleine pour une ligne prioritaire, et toujours pour une charge créditrice.
+          s.className = "pastille-etat constat" + (l.rang === 2 || texte === "Charge créditrice" ? " ok" : "");
+          s.textContent = texte;
+          if (texte === "Créditeur admis") s.title = NOTE_CREDITEUR;
+          td.appendChild(s);
+        });
+      } else td.textContent = c[0];
+      tr.appendChild(td);
+    });
+    return tr;
+  }
+
+  function calcule() {
+    var v = {};
+    ids.forEach(function (id) { v[id] = $(id).value.trim(); });
+    v.seuilPct = v.seuilPct || "30";
+    v.seuilTotal = v.seuilTotal || "20";
+    var alertes = [], blocage = "";
+
+    var sPct = M.centimes(v.seuilPct), sTotal = M.centimes(v.seuilTotal), min = M.centimes(v.ecartMin);
+    $("seuilPct").classList.toggle("erreur", isNaN(sPct) || sPct < 0);
+    $("seuilTotal").classList.toggle("erreur", isNaN(sTotal) || sTotal < 0);
+    $("ecartMin").classList.toggle("erreur", isNaN(min) || min < 0);
+
+    var r = lire($("source").value);
+    if (!r.comptes.length) blocage = "Collez la balance comparative copiée depuis ACDCompta ou Sage Génération Experts.";
+    else if (isNaN(sPct) || sPct < 0 || isNaN(sTotal) || sTotal < 0) blocage = "Un seuil n'est pas un nombre valide.";
+    else if (isNaN(min) || min < 0) blocage = "L'écart minimal n'est pas un nombre valide.";
+    if (r.rejets) alertes.push(r.rejets + (r.rejets > 1 ? " lignes ignorées : aucun compte ou aucun solde n'y a été reconnu."
+                                                         : " ligne ignorée : aucun compte ou aucun solde n'y a été reconnu."));
+
+    var exo = r.exercice || "N";
+    Array.prototype.forEach.call(document.querySelectorAll(".exoN"), function (e) { e.textContent = exo; });
+    var corpsPostes = $("postes"), corpsComptes = $("comptes"), corpsAnormaux = $("anormaux"), seuils = null;
+    corpsAnormaux.textContent = "";
+    corpsPostes.textContent = "";
+    corpsComptes.textContent = "";
+    synthese = "";
+    dernier = null;
+
+    if (!blocage) {
+      // Le total qui sert de base au second seuil : somme des soldes N en valeur absolue,
+      // pour que charges et produits ne se compensent pas.
+      var baseN = 0, totalN = 0, totalP = 0;
+      r.comptes.forEach(function (l) { baseN += Math.abs(l.n); totalN += l.n; totalP += l.p; });
+      var texte = function (c) { return M.affiche(c).replace(/,00$/, "") + " %"; };
+      seuils = { pct: sPct / 100, pctTexte: texte(sPct), euros: Math.round(baseN * sTotal / 10000), totalTexte: texte(sTotal), min: min };
+      r.comptes.forEach(function (l) { analyse(l, seuils, false); });
+      var anormaux = soldesAnormaux(r.comptes);
+      anormaux.forEach(function (a) {
+        var tr = document.createElement("tr");
+        [[a.compte, "compte"], [a.intitule, "lib"], [M.affiche(a.n), "droite"]].forEach(function (c) {
+          var td = document.createElement("td");
+          td.textContent = c[0];
+          td.className = c[1];
+          tr.appendChild(td);
+        });
+        var td = document.createElement("td"), s = document.createElement("span");
+        td.className = "constats";
+        s.className = "pastille-etat constat ok";
+        s.textContent = a.constat;
+        s.title = a.explication;
+        td.appendChild(s);
+        tr.appendChild(td);
+        tr.title = a.explication;
+        corpsAnormaux.appendChild(tr);
+      });
+      $("nbAnormaux").textContent = anormaux.length;
+      $("videAnormaux").hidden = anormaux.length > 0;
+      $("videAnormaux").textContent = "Aucun solde anormal.";
+
+      // Postes : regroupement des comptes sur leurs deux premiers chiffres.
+      var postes = [], parRacine = {};
+      r.comptes.forEach(function (l) {
+        var racine = l.compte.slice(0, 2);
+        if (!parRacine[racine]) { parRacine[racine] = { compte: racine, n: 0, p: 0 }; postes.push(parRacine[racine]); }
+        parRacine[racine].n += l.n;
+        parRacine[racine].p += l.p;
+      });
+      postes.forEach(function (l) { analyse(l, seuils, true); });
+      var lignesPostes = postes.concat([analyse({ compte: "Total", n: totalN, p: totalP }, { pct: Infinity, euros: 0, min: 0 }, true)]);
+      lignesPostes.forEach(function (l) {
+        var tr = ligneTable(l, [[l.compte, "compte"], [M.affiche(l.n), "droite"], [M.affiche(l.p), "droite"], [signe(l.v), "droite"],
+                                [l.pct === null ? "—" : pourcent(l.pct), "droite"], ["constats", "constats"]]);
+        if (l.compte === "Total") tr.className = "debut";
+        corpsPostes.appendChild(tr);
+      });
+
+      // Sous-totaux collés : ils doivent retrouver la somme des comptes lus.
+      r.sousTotaux.forEach(function (s) {
+        var n = 0, p = 0, nb = 0;
+        r.comptes.forEach(function (l) { if (l.compte.indexOf(s.compte) === 0) { n += l.n; p += l.p; nb++; } });
+        if (nb && (n !== s.n || p !== s.p)) {
+          alertes.push("Sous-total " + s.compte + " : le collage indique " + M.affiche(s.n) + " et " + M.affiche(s.p) +
+                       ", les comptes lus font " + M.affiche(n) + " et " + M.affiche(p) + ". Le collage est peut-être incomplet.");
+        }
+      });
+
+      // Périmètre de contrôle : un compte y entre dès que sa variation dépasse l'un ou l'autre
+      // seuil, en pourcentage ou en valeur. L'interrupteur « Masquer sous les
+      // seuils » ne liste que ces comptes, dans les deux affichages.
+      var masquer = $("masquer").checked;
+      var visibles = masquer ? r.comptes.filter(function (l) { return l.rang > 0; }) : r.comptes;
+      var masques = r.comptes.length - visibles.length;
+      var signales = visibles.filter(function (l) { return l.rang > 0; });
+      // Les comptes à justifier sont classés du plus prioritaire au moins prioritaire, puis
+      // par variation décroissante ; l'affichage complet garde l'ordre du collage.
+      var tries = signales.slice().sort(function (a, b) { return b.rang - a.rang || Math.abs(b.v) - Math.abs(a.v); });
+      (v.vue === "tous" ? visibles : tries).forEach(function (l) {
+        corpsComptes.appendChild(ligneTable(l, [[l.compte, "compte"], [l.intitule, "lib"], [M.affiche(l.n), "droite"], [M.affiche(l.p), "droite"],
+                                                [signe(l.v), "droite"], [l.pct === null ? "—" : pourcent(l.pct), "droite"], ["constats", "constats"]]));
+      });
+      var prioritaires = signales.filter(function (l) { return l.rang === 2; }).length;
+
+      $("nbComptes").textContent = r.comptes.length;
+      $("totalN").textContent = M.affiche(totalN) + " €";
+      $("totalP").textContent = M.affiche(totalP) + " €";
+      var varTotale = Math.abs(totalN - totalP);
+      $("varTotale").textContent = signe(varTotale) + " €" + (totalP ? " (" + pourcent(varTotale / Math.abs(totalP) * 100) + ")" : "");
+      $("seuilEuros").textContent = M.affiche(seuils.euros) + " €";
+      $("nbPrioritaires").textContent = prioritaires;
+      $("nbAutres").textContent = signales.length - prioritaires;
+      $("nbCalmes").textContent = visibles.length - signales.length;
+      $("nbMasques").textContent = masquer ? masques : "—";
+      $("vide").hidden = (v.vue === "tous" ? visibles.length : signales.length) > 0;
+      $("vide").textContent = "Aucun compte ne dépasse les seuils.";
+      $("legende").textContent = "Variation en % : plus de " + seuils.pctTexte + " du solde N-1. Variation en valeur : plus de " + seuils.totalTexte +
+        " du total des soldes " + exo + ", soit " + M.affiche(seuils.euros) +
+        " €." + (min ? " Écart minimal : " + M.affiche(min) + " €." : "") + " Pastille pleine : le compte dépasse les deux seuils, ou le compte de charge est créditeur. « Créditeur admis » : les comptes 603, 609, 619, 629 et 649 peuvent être créditeurs selon le PCG (variation de stock, rabais obtenus, remboursements de charges de personnel) ; c'est une note, pas une anomalie. La variation et son pourcentage sont donnés en valeur absolue, sans signe ; le pourcentage est rapporté au solde N-1." +
+        (masquer && masques ? " " + masques + (masques > 1 ? " comptes ne sont pas listés : ils ne dépassent" : " compte n'est pas listé : il ne dépasse") +
+                              " aucun des deux seuils." : "");
+      dernier = { dossier: v.dossier, exo: exo, seuils: seuils, tous: v.vue === "tous", nbComptes: r.comptes.length,
+                  totalN: totalN, totalP: totalP, prioritaires: prioritaires, autres: signales.length - prioritaires,
+                  calmes: visibles.length - signales.length, masquer: masquer, masques: masques, postes: lignesPostes, anormaux: anormaux,
+                  comptes: v.vue === "tous" ? visibles : tries };
+
+      // Note prête à copier : elle liste les comptes du périmètre de contrôle, ceux qui
+      // dépassent l'un ou l'autre seuil, de la plus forte variation à la plus faible.
+      var decrit = function (l) {
+        return "- " + l.compte + " " + l.intitule + " : " + M.affiche(l.n) + " contre " + M.affiche(l.p) + ", soit une variation de " + signe(l.v) +
+               (l.pct === null ? "" : " (" + pourcent(l.pct) + ")") + " - " + l.constats.join(", ").toLowerCase() + ".";
+      };
+      var perimetre = r.comptes.filter(function (l) { return l.rang > 0; }).sort(function (a, b) { return Math.abs(b.v) - Math.abs(a.v); });
+      var reste = r.comptes.length - perimetre.length;
+      var pluriel = function (n, un, plusieurs) { return n + " " + (n > 1 ? plusieurs : un); };
+      synthese = "Contrôle de cohérence " + exo + " / N-1" + (v.dossier ? " - " + v.dossier : "") + " : " +
+                 pluriel(r.comptes.length, "compte analysé", "comptes analysés") + ". Périmètre de contrôle : variation en % de plus de " +
+                 seuils.pctTexte + ", ou variation en valeur supérieure à " + seuils.totalTexte + " du total des soldes " + exo +
+                 " (soit " + M.affiche(seuils.euros) + " Euros)" + (min ? ", pour un écart d'au moins " + M.affiche(min) + " Euros" : "") + ".\n" +
+                 (perimetre.length ? pluriel(perimetre.length, "compte dans le périmètre, à justifier", "comptes dans le périmètre, à justifier") +
+                                     " :\n" + perimetre.map(decrit).join("\n")
+                                   : "Aucun compte dans le périmètre : aucune variation ne dépasse ces seuils.") +
+                 (reste ? "\n" + pluriel(reste, "compte reste", "comptes restent") + " hors périmètre." : "") +
+                 (anormaux.length ? "\n" + pluriel(anormaux.length, "solde anormal", "soldes anormaux") + ", quel que soit N-1 :\n" +
+                                    anormaux.map(function (a) { return "- " + a.compte + " " + a.intitule + " : " + M.affiche(a.n) + " - " + a.constat.toLowerCase() + ". " + a.explication; }).join("\n")
+                                  : "\nAucun solde anormal.");
+    } else {
+      ["nbComptes", "totalN", "totalP", "varTotale", "seuilEuros", "nbPrioritaires", "nbAutres", "nbCalmes", "nbMasques", "nbAnormaux"].forEach(function (id) { $(id).textContent = "—"; });
+      $("vide").hidden = false;
+      $("vide").textContent = blocage;
+      $("videAnormaux").hidden = false;
+      $("videAnormaux").textContent = blocage;
+      $("legende").textContent = "";
+    }
+
+    $("copier").disabled = !synthese;
+    synthese = M.aLaLigne(synthese);   // une phrase par ligne, à l'écran comme dans la copie
+    M.afficheNote($("note"), synthese || "La note s'affichera une fois la balance collée.");
+    $("etatPdf").textContent = "";
+    $("pdf").disabled = !dernier;
+    $("etat").textContent = "";
+    var ul = $("alertes");
+    ul.textContent = "";
+    alertes.forEach(function (a) {
+      var li = document.createElement("li");
+      li.textContent = a;
+      ul.appendChild(li);
+    });
+  }
+
+  // Justificatif PDF, comme pour les autres outils : identification et seuils, synthèse,
+  // analyse par poste puis par compte. Les pages suivantes s'ajoutent si la balance est longue.
+  // Pastilles du PDF : constats en clair ; ligne en gras si elle est prioritaire.
+  var COURT = { "Sens inversé": "Sens inv.", "Charge créditrice": "CHARGE CRÉDITRICE", "Créditeur admis": "Créd. admis" };
+  function constatsPdf(l) {
+    return l.constats.map(function (c) { return COURT[c] || c.replace(/^Variation/, "Var."); }).join(", ");
+  }
+  function justificatif(d) {
+    var f = window.MiniPdf.fiche("Contrôle de cohérence " + d.exo);
+    var s = d.seuils, pct = function (l) { return l.pct === null ? "—" : pourcent(l.pct); };
+    f.section("Identification");
+    f.ligne("Dossier", d.dossier).ligne("Exercice", d.exo + " comparé à N-1").ligne("Comptes lus", String(d.nbComptes))
+     .ligne("Variation en %", "plus de " + s.pctTexte + " du solde N-1")
+     .ligne("Variation en valeur", "plus de " + s.totalTexte + " du total des soldes, soit " + M.affiche(s.euros) + " €")
+     .ligne("Écart minimal", s.min ? M.affiche(s.min) + " €" : "")
+     .ligne("Comptes présentés", (d.tous ? "Tous les comptes" : "Comptes à justifier") +
+            (d.masquer ? ", au-delà de l'un ou l'autre seuil" : ""));
+    f.section("Synthèse");
+    f.ligne("Total des soldes " + d.exo, M.affiche(d.totalN) + " €").ligne("Total des soldes N-1", M.affiche(d.totalP) + " €")
+     .ligne("Variation d'ensemble", signe(d.totalN - d.totalP) + " €")
+     .ligne("Points prioritaires", String(d.prioritaires)).ligne("Autres points à regarder", String(d.autres))
+     .ligne("Comptes sans remarque", String(d.calmes))
+     .ligne("Comptes non listés, sous les deux seuils", d.masquer ? String(d.masques) : "")
+     .ligne("Soldes anormaux", String(d.anormaux.length));
+    f.section("Analyse par poste");
+    f.tableau([{ nom: "Poste", largeur: 60 }, { nom: d.exo, largeur: 75, droite: true }, { nom: "N-1", largeur: 75, droite: true },
+               { nom: "Variation", largeur: 75, droite: true }, { nom: "%", largeur: 54, droite: true }, { nom: "Constats", largeur: 160, taille: 7.5 }],
+              d.postes.map(function (l) {
+                var r = [l.compte, M.affiche(l.n), M.affiche(l.p), signe(l.v), pct(l), constatsPdf(l)];
+                r.gras = l.compte === "Total" || l.rang === 2;
+                return r;
+              }));
+    f.section("Soldes anormaux");
+    if (d.anormaux.length) {
+      // Les cellules du PDF sont coupées à leur largeur : l'explication suit le tableau.
+      f.tableau([{ nom: "Compte", largeur: 48 }, { nom: "Intitulé", largeur: 140 }, { nom: d.exo, largeur: 66, droite: true },
+                 { nom: "Constat", largeur: 245, taille: 7.5 }],
+                d.anormaux.map(function (a) { return [a.compte, a.intitule, M.affiche(a.n), a.constat]; }));
+      d.anormaux.forEach(function (a) { f.texte(a.compte + " - " + a.constat + " : " + a.explication); });
+    } else f.ligne("Résultat", "Aucun solde anormal");
+    f.section(d.tous ? "Analyse par compte" : "Comptes à justifier");
+    if (d.comptes.length) {
+      f.tableau([{ nom: "Compte", largeur: 48 }, { nom: "Intitulé", largeur: 104 }, { nom: d.exo, largeur: 60, droite: true },
+                 { nom: "N-1", largeur: 60, droite: true }, { nom: "Variation", largeur: 62, droite: true }, { nom: "%", largeur: 45, droite: true },
+                 { nom: "Constats", largeur: 120, taille: 7.5 }],
+                d.comptes.map(function (l) {
+                  var r = [l.compte, l.intitule, M.affiche(l.n), M.affiche(l.p), signe(l.v), pct(l), constatsPdf(l)];
+                  r.gras = l.rang === 2;
+                  return r;
+                }));
+    } else f.ligne("Résultat", "Aucun compte ne dépasse les seuils");
+    f.texte("Ligne en gras : point prioritaire, le compte dépasse les deux seuils, en % et en valeur. Une charge créditrice est écrite en capitales. " +
+            "La variation et son pourcentage sont donnés en valeur absolue, sans signe ; le pourcentage est rapporté au solde N-1.");
+    return f;
+  }
+
+  ids.forEach(function (id) {
+    $(id).addEventListener("input", calcule);
+    $(id).addEventListener("change", calcule);
+  });
+  $("copier").addEventListener("click", function () { M.copierTexte(synthese, "Note copiée"); });
+  $("pdf").addEventListener("click", function () {
+    if (!dernier) return;
+    var nom = window.MiniPdf.nomFichier(["Controle de coherence", dernier.exo, dernier.dossier].filter(Boolean).join(" "));
+    justificatif(dernier).telecharger(nom + ".pdf");
+    $("etatPdf").textContent = "Justificatif téléchargé";
+  });
+  window.justificatifPdf = function () { return dernier ? justificatif(dernier) : null; };   // pour les contrôles
+  calcule();
+})();
+</script>
+</body>
+</html>

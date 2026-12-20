@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Lecteur de FEC : déposez le fichier des écritures comptables, la page contrôle sa forme, recalcule la balance et le grand livre de chaque compte, et les ouvre dans les autres outils (Contrôle de cohérence, TVA de l'année, Intérêts courus, Chercheur de combinaisons…). Gratuit, sans envoi de vos fichiers.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Lecteur de FEC — Le Fil d’Ariane</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Le Fil d’Ariane">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Lecteur de FEC — Le Fil d’Ariane">
+<meta property="og:description" content="Lecteur de FEC : déposez le fichier des écritures comptables, la page contrôle sa forme, recalcule la balance et le grand livre de chaque compte, et les ouvre dans les autres outils. Gratuit, sans envoi de vos fichiers.">
+<meta property="og:url" content="https://fildariane.fr/lecteur-fec.html">
+<link rel="canonical" href="https://fildariane.fr/lecteur-fec.html">
+<meta property="og:image" content="https://fildariane.fr/images/og/lecteur-fec.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="« Lecteur de FEC », un outil du Fil d’Ariane, sur un navire dans la tempête, avec le slogan « Quand la période fiscale se déchaîne, gardez le cap. »">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="stylesheet" href="commun.css">
+<!-- Polices de tout écran, demandées dès l'en-tête plutôt qu'après la lecture du style. -->
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* Tableaux longs (balance, grand livre) : hauteur limitée, défilement dans le cadre. */
+.cadre-table.long { max-height: 460px; overflow-y: auto; }
+.cadre-table.long thead th { position: sticky; top: 0; background: var(--paper, #fff); z-index: 1; }
+.envois { display: flex; flex-wrap: wrap; gap: 6px; margin: 12px 0 0; }
+.envois .etiquette-envois { width: 100%; font-size: 13px; color: var(--muted); }
+.legende { font-size: 13px; color: var(--muted); margin: 10px 0 0; }
+.exemple { font-size: 13px; color: var(--muted); margin: 10px 0 0; }
+tr.ecart td { color: var(--rouge, #B42318); }
+/* Noms de fichier sans espace (« 981923956ExportStructureFEC20261231.txt ») : coupés où il faut
+   plutôt que de déborder du panneau. */
+.champ .valeur.fichier, .lecteur-etat { overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur">
+    <p class="eyebrow">Fichier des écritures comptables — lecture et contrôle</p>
+    <h1>Lecteur de <em>FEC.</em></h1>
+    <p class="lead">Cet outil lit le fichier des écritures comptables (FEC) de n'importe quel logiciel. Il contrôle sa forme, recalcule la balance et le grand livre de chaque compte, puis les ouvre dans les autres outils du site, sans rien ressaisir.</p>
+    <p class="lead">Déposez le FEC de l'exercice, et si vous voulez une balance comparative, celui de l'exercice précédent. Les fichiers sont lus dans votre navigateur : ils ne sont jamais envoyés.</p>
+
+    <div class="grille">
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">01 — Fichiers</p>
+          <div class="champ">
+            <label for="dossier">Dossier<span class="aide">Facultatif, repris par les outils ouverts</span></label>
+            <input id="dossier" type="text" value="MIRABELLE ENTREPRISE">
+          </div>
+          <label class="lecteur-depot" id="depot">
+            <input id="fichier" class="lecteur-fichier" type="file" multiple accept=".txt,.csv,.tsv,text/plain">
+            <span class="lecteur-titre">Glisser le FEC ici, et celui de N-1 si besoin</span>
+            <span class="lecteur-sous">ou cliquer pour choisir — fichier texte à tabulations ou à barres verticales, lu dans votre navigateur</span>
+          </label>
+          <div class="lecteur-suivi">
+            <p class="lecteur-etat" id="etatLecture" role="status"></p>
+          </div>
+          <p class="exemple" id="exemple"></p>
+          <ul class="alertes" id="alertes"></ul>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">02 — Synthèse et contrôles</p>
+          <div class="synthese">
+            <div class="champ"><span class="etiquette">Fichier</span><span class="valeur droite fichier" id="nomFichier"></span></div>
+            <div class="champ"><span class="etiquette">Période des écritures</span><span class="valeur droite" id="periode"></span></div>
+            <div class="champ"><span class="etiquette">Lignes lues</span><span class="valeur droite" id="nbLignes"></span></div>
+            <div class="champ"><span class="etiquette">Écritures</span><span class="valeur droite" id="nbEcritures"></span></div>
+            <div class="champ"><span class="etiquette">Total débit</span><span class="valeur droite" id="totDebit"></span></div>
+            <div class="champ"><span class="etiquette">Total crédit</span><span class="valeur droite" id="totCredit"></span></div>
+            <div class="champ"><span class="etiquette">Équilibre</span><span class="valeur droite"><span id="equilibre"></span></span></div>
+            <div class="champ"><span class="etiquette">Résultat (classes 6 et 7)</span><span class="valeur droite" id="resultat"></span></div>
+            <div class="champ"><span class="etiquette">Exercice précédent</span><span class="valeur droite fichier" id="nomPrecedent"></span></div>
+          </div>
+          <ul class="alertes" id="controles"></ul>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">03 — Journaux</p>
+          <div class="cadre-table">
+            <table>
+              <thead>
+                <tr><th>Code</th><th>Libellé</th><th class="droite">Lignes</th><th class="droite">Débit</th><th class="droite">Crédit</th></tr>
+              </thead>
+              <tbody id="journaux"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+
+      <div class="colonne">
+        <section class="panel">
+          <div class="barre">
+            <p class="eyebrow">04 — Balance</p>
+            <div class="actions">
+              <span class="etat" id="etatBalance" role="status"></span>
+              <button class="btn ghost" id="copierBalance" type="button">Copier la balance</button>
+              <button class="btn" id="versCoherence" type="button" hidden>Ouvrir dans le Contrôle de cohérence</button>
+            </div>
+          </div>
+          <div class="cadre-table long">
+            <table>
+              <thead>
+                <tr><th>Compte</th><th>Intitulé</th><th class="droite">Débit</th><th class="droite">Crédit</th><th class="droite">Solde <span class="exoN">N</span></th><th class="droite colP">Solde N-1</th></tr>
+              </thead>
+              <tbody id="balance"></tbody>
+            </table>
+          </div>
+          <p class="legende">Solde positif : débiteur ; négatif : créditeur. Comptes généraux seulement : les comptes auxiliaires (CompAuxNum) sont regroupés sous leur compte collectif.</p>
+          <p class="legende" id="aideCoherence"></p>
+        </section>
+
+        <section class="panel">
+          <div class="barre">
+            <p class="eyebrow">05 — Grand livre d'un compte</p>
+            <div class="actions">
+              <span class="etat" id="etatGrandLivre" role="status"></span>
+              <button class="btn ghost" id="copierGrandLivre" type="button">Copier le grand livre</button>
+            </div>
+          </div>
+          <div class="champ">
+            <label for="compte">Compte</label>
+            <select id="compte"></select>
+          </div>
+          <div class="champ">
+            <label for="racine">Ou début de compte<span class="aide">Tous les comptes qui commencent ainsi, par exemple 4456 ou 401</span></label>
+            <input id="racine" type="text" inputmode="numeric" autocomplete="off">
+          </div>
+          <div class="champ">
+            <label for="sansLettrees">Sans les lignes lettrées</label>
+            <input id="sansLettrees" type="checkbox" class="bascule" role="switch">
+          </div>
+          <div class="synthese">
+            <div class="champ"><span class="etiquette">Lignes retenues</span><span class="valeur droite" id="glLignes"></span></div>
+            <div class="champ"><span class="etiquette">Débit</span><span class="valeur droite" id="glDebit"></span></div>
+            <div class="champ"><span class="etiquette">Crédit</span><span class="valeur droite" id="glCredit"></span></div>
+            <div class="champ"><span class="etiquette">Solde</span><span class="valeur droite" id="glSolde"></span></div>
+          </div>
+          <div class="envois" id="envois"><span class="etiquette-envois">Ouvrir ce grand livre dans :</span></div>
+          <div class="cadre-table long">
+            <table>
+              <thead>
+                <tr><th>Date</th><th>Jnl</th><th>Compte</th><th>Pièce</th><th>Libellé</th><th class="droite">Débit</th><th class="droite">Crédit</th><th>Let.</th></tr>
+              </thead>
+              <tbody id="grandLivre"></tbody>
+            </table>
+          </div>
+          <div class="vide" id="vide" hidden></div>
+          <p class="legende" id="legendeGrandLivre"></p>
+        </section>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>FEC : livre des procédures fiscales, article A47 A-1 ; 18 colonnes, ou Montant et Sens pour les comptabilités de trésorerie</span>
+    <span>Calcul effectué dans votre navigateur : vos fichiers ne sont jamais envoyés.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script src="fec-moteur.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, $ = M.$, F = window.MoteurFec;
+  var MAX_AFFICHE = 500;           // lignes de grand livre affichées ; la copie et l'envoi les prennent toutes
+  var n = null, p = null;           // fichiers lus : { nom, r (lecture), c (contrôle), b (balance) }
+  var texteGL = "", texteBalance = "";
+
+  // Outils qui reçoivent le grand livre (champ « source ») ; champs repris en plus.
+  var DESTINATIONS = [
+    { page: "tva-annee.html", nom: "TVA de l'année", champs: function (cpt) { return [{ id: "nature", valeur: /^4457/.test(cpt) ? "collectee" : "deductible" }]; } },
+    { page: "interets-courus.html", nom: "Intérêts courus", champs: function () { return n.r.cloture || n.c.derniere ? [{ id: "cloture", valeur: n.r.cloture || n.c.derniere }] : []; } },
+    { page: "combinaisons.html", nom: "Chercheur de combinaisons" },
+    { page: "dates-week-end.html", nom: "Dates de week-end" },
+    { page: "revalorisation-loyer.html", nom: "Revalorisation de loyer" },
+    { page: "analyse-achats.html", nom: "Analyse des achats" }
+  ];
+
+  // ---------- Exemple fictif de départ ----------
+  function exemple() {
+    var T = "JournalCode\tJournalLib\tEcritureNum\tEcritureDate\tCompteNum\tCompteLib\tCompAuxNum\tCompAuxLib\tPieceRef\tPieceDate\tEcritureLib\tDebit\tCredit\tEcritureLet\tDateLet\tValidDate\tMontantdevise\tIdevise";
+    var e = [], num = 0;
+    var ecr = function (j, jl, date, piece, lib, lignes) {
+      num++;
+      lignes.forEach(function (l) {
+        e.push([j, jl, num, date, l[0], l[1], l[2] || "", l[3] || "", piece, date, lib, l[4] || "0,00", l[5] || "0,00", l[6] || "", l[6] ? date : "", date, "", ""].join("\t"));
+      });
+    };
+    ecr("AN", "A nouveaux", "20260101", "AN", "Reprise des soldes", [
+      ["101300", "Capital souscrit appelé versé", "", "", "", "10000,00"], ["164000", "Emprunts", "", "", "", "42000,00"],
+      ["218400", "Mobilier", "", "", "38000,00"], ["512000", "Banque", "", "", "15400,00"], ["530000", "Caisse", "", "", "600,00"],
+      ["401000", "Fournisseurs", "F0001", "GRANDS MOULINS DU SUD", "", "2000,00"]]);
+    var mois = ["01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12"];
+    mois.forEach(function (m, k) {
+      var d = "2026" + m;
+      ecr("AC", "Achats", d + "05", "FA" + (101 + k), "Farines et produits " + m + "/2026", [
+        ["601000", "Achats de matières premières", "", "", (2400 + k * 35) + ",00"], ["445660", "TVA déductible sur ABS", "", "", (240 + Math.round(k * 3.5)) + ",00"],
+        ["401000", "Fournisseurs", "F0001", "GRANDS MOULINS DU SUD", "", (2640 + k * 35 + Math.round(k * 3.5)) + ",00"]]);
+      ecr("AC", "Achats", d + "10", "LOY" + m, "Loyer " + m + "/2026", [
+        ["613200", "Locations immobilières", "", "", "1200,00"], ["445660", "TVA déductible sur ABS", "", "", "240,00"],
+        ["401000", "Fournisseurs", "F0002", "SCI MARCHAL", "", "1440,00", "L" + k]]);
+      ecr("VE", "Ventes", d + "28", "Z" + m, "Recettes " + m + "/2026", [
+        ["530000", "Caisse", "", "", (9900 + k * 110) + ",00"], ["706000", "Prestations de services", "", "", "", (9000 + k * 100) + ",00"],
+        ["445710", "TVA collectée", "", "", "", (900 + k * 10) + ",00"]]);
+      ecr("BQ", "Banque", d + "15", "VIR" + m, "Règlements fournisseurs " + m + "/2026", [
+        ["401000", "Fournisseurs", "F0002", "SCI MARCHAL", "1440,00", "", "L" + k], ["512000", "Banque", "", "", "", "1440,00"]]);
+      ecr("BQ", "Banque", d + "28", "ECH" + m, "Échéance d'emprunt " + m + "/2026", [
+        ["164000", "Emprunts", "", "", "650,00"], ["661100", "Intérêts des emprunts", "", "", (130 - k * 2) + ",00"], ["512000", "Banque", "", "", "", (780 - k * 2) + ",00"]]);
+    });
+    ecr("OD", "Opérations diverses", "20261231", "OD12", "Dotation aux amortissements", [
+      ["681120", "Dotations aux amortissements", "", "", "3800,00"], ["281840", "Amortissements du mobilier", "", "", "", "3800,00"]]);
+    return [T].concat(e).join("\r\n");
+  }
+
+  // ---------- Lecture des fichiers ----------
+  // Un FEC est en UTF-8 ou en ISO-8859-15 / Windows-1252 : on essaie l'UTF-8, et on se replie sur
+  // Windows-1252 s'il n'est pas valable.
+  function decode(tampon) {
+    try { return new TextDecoder("utf-8", { fatal: true }).decode(tampon); }
+    catch (e) { return new TextDecoder("windows-1252").decode(tampon); }
+  }
+  function prepare(nom, texte) {
+    var r = F.lire(texte, nom);
+    return { nom: nom, r: r, c: F.controle(r), b: F.balance(r.lignes) };
+  }
+
+  function lisFichiers(liste) {
+    var fichiers = Array.prototype.slice.call(liste || []).slice(0, 2);
+    if (!fichiers.length) return;
+    $("depot").classList.add("occupe");
+    $("etatLecture").textContent = "Lecture en cours…";
+    Promise.all(fichiers.map(function (f) {
+      return f.arrayBuffer().then(function (t) { return prepare(f.name, decode(t)); });
+    })).then(function (lus) {
+      // Le fichier dont les écritures sont les plus récentes est l'exercice N.
+      lus.sort(function (a, b) { return F.rang(b.c.derniere) - F.rang(a.c.derniere); });
+      n = lus[0];
+      p = lus[1] || null;
+      $("exemple").textContent = "";
+      $("etatLecture").textContent = lus.length > 1 ? "Deux fichiers lus : " + n.nom + " (N) et " + p.nom + " (N-1)." : "Fichier lu : " + n.nom + ".";
+      remplitComptes();
+      afficheTout();
+    }, function () {
+      $("etatLecture").textContent = "Lecture impossible : le fichier n'a pas pu être ouvert.";
+    }).then(function () { $("depot").classList.remove("occupe"); });
+  }
+
+  // ---------- Affichage ----------
+  function cellules(tr, liste) {
+    liste.forEach(function (c) {
+      var td = document.createElement("td");
+      td.textContent = c[0];
+      if (c[1]) td.className = c[1];
+      tr.appendChild(td);
+    });
+    return tr;
+  }
+  function montant(c) { return c ? M.affiche(c) : ""; }
+  function puce(ul, texte) { var li = document.createElement("li"); li.textContent = texte; ul.appendChild(li); }
+  function pluriel(k, un, plusieurs) { return k + " " + (k > 1 ? plusieurs : un); }
+
+  function remplitComptes() {
+    var sel = $("compte");
+    sel.textContent = "";
+    if (!n) return;
+    n.b.forEach(function (b) {
+      var o = document.createElement("option");
+      o.value = b.compte;
+      o.textContent = b.compte + " — " + (b.libelle || "sans intitulé") + " (" + pluriel(b.nb, "ligne", "lignes") + ")";
+      sel.appendChild(o);
+    });
+    // Premier compte de TVA déductible s'il y en a un, sinon le premier compte de la balance.
+    var tva = n.b.filter(function (b) { return /^4456/.test(b.compte); })[0];
+    sel.value = tva ? tva.compte : (n.b[0] ? n.b[0].compte : "");
+    $("racine").value = "";
+    sel.dispatchEvent(new Event("change"));
+  }
+
+  function afficheTout() {
+    var alertes = $("alertes"), controles = $("controles");
+    alertes.textContent = "";
+    controles.textContent = "";
+    [n, p].forEach(function (f, k) {
+      if (!f) return;
+      var quel = k ? " (N-1)" : "";
+      if (f.r.manquantes.length) puce(alertes, f.nom + quel + " : ce n'est pas un FEC lisible, colonnes absentes de la ligne de titres : " + f.r.manquantes.join(", ") + ".");
+      if (f.r.rejets.length) puce(alertes, f.nom + quel + " : " + pluriel(f.r.rejets.length, "ligne ignorée", "lignes ignorées") + " (" +
+        f.r.rejets.slice(0, 5).map(function (x) { return "ligne " + x.ligne + ", " + x.motif; }).join(" ; ") + (f.r.rejets.length > 5 ? "…" : "") + ").");
+    });
+
+    var ok = n && n.r.lignes.length;
+    var c = ok ? n.c : null;
+    $("nomFichier").textContent = n ? n.nom : "—";
+    $("periode").textContent = ok ? "du " + F.dateFr(c.premiere) + " au " + F.dateFr(c.derniere) : "—";
+    $("nbLignes").textContent = ok ? c.nbLignes : "—";
+    $("nbEcritures").textContent = ok ? c.nbEcritures : "—";
+    $("totDebit").textContent = ok ? M.affiche(c.totalDebit) + " €" : "—";
+    $("totCredit").textContent = ok ? M.affiche(c.totalCredit) + " €" : "—";
+    var eq = $("equilibre");
+    eq.className = ok ? (c.totalDebit === c.totalCredit ? "ok" : "ecart") : "";
+    if (ok && c.totalDebit === c.totalCredit) eq.innerHTML = M.icone("valide", 14) + "OK";
+    else eq.textContent = ok ? "Écart de " + M.affiche(Math.abs(c.totalDebit - c.totalCredit)) : "—";
+    $("resultat").textContent = ok ? M.affiche(c.resultat) + " € " + (c.resultat >= 0 ? "(bénéfice)" : "(perte)") : "—";
+    $("nomPrecedent").textContent = p ? p.nom : "Non déposé";
+
+    if (ok) {
+      if (c.desequilibrees.length) puce(controles, pluriel(c.desequilibrees.length, "écriture déséquilibrée", "écritures déséquilibrées") + " : " +
+        c.desequilibrees.slice(0, 8).map(function (e) { return e.journal + " n° " + e.num + " (écart " + M.affiche(Math.abs(e.debit - e.credit)) + ")"; }).join(", ") +
+        (c.desequilibrees.length > 8 ? "…" : "") + ".");
+      if (c.sansNum) puce(controles, pluriel(c.sansNum, "ligne sans numéro d'écriture (EcritureNum)", "lignes sans numéro d'écriture (EcritureNum)") + " : l'équilibre par écriture n'est pas contrôlé pour elles.");
+      if (c.sansValidation) puce(controles, pluriel(c.sansValidation, "ligne sans date de validation (ValidDate)", "lignes sans date de validation (ValidDate)") + " : écritures en brouillard, non validées.");
+      if (c.apresCloture) puce(controles, pluriel(c.apresCloture, "ligne datée", "lignes datées") + " après la clôture du " + F.dateFr(n.r.cloture) + " lue dans le nom du fichier.");
+      if (!n.r.cloture) puce(controles, "Le nom du fichier ne suit pas la forme SIRENFECAAAAMMJJ : la date de clôture n'en est pas tirée.");
+      if (!controles.children.length) puce(controles, "Aucune anomalie de forme : écritures équilibrées, numérotées et validées.");
+    }
+
+    // Journaux.
+    var corpsJ = $("journaux");
+    corpsJ.textContent = "";
+    if (ok) c.journaux.forEach(function (j) {
+      var tr = cellules(document.createElement("tr"), [[j.code, "compte"], [j.libelle, "lib"], [String(j.nb), "droite"], [M.affiche(j.debit), "droite"], [M.affiche(j.credit), "droite"]]);
+      if (j.debit !== j.credit) tr.className = "ecart";
+      corpsJ.appendChild(tr);
+    });
+
+    // Balance, avec le solde N-1 si le second fichier est déposé.
+    var corpsB = $("balance");
+    corpsB.textContent = "";
+    var exo = n && n.r.cloture ? F.dateFr(n.r.cloture) : (ok ? F.dateFr(c.derniere) : "N");
+    Array.prototype.forEach.call(document.querySelectorAll(".exoN"), function (x) { x.textContent = exo; });
+    Array.prototype.forEach.call(document.querySelectorAll(".colP"), function (x) { x.hidden = !p; });
+    var soldesP = {};
+    if (p) p.b.forEach(function (b) { soldesP[b.compte] = b.solde; });
+    if (ok) n.b.forEach(function (b) {
+      var tr = cellules(document.createElement("tr"), [[b.compte, "compte"], [b.libelle, "lib"], [montant(b.debit), "droite"], [montant(b.credit), "droite"], [M.affiche(b.solde), "droite"]]);
+      if (p) cellules(tr, [[b.compte in soldesP ? M.affiche(soldesP[b.compte]) : "", "droite colP"]]);
+      corpsB.appendChild(tr);
+    });
+    texteBalance = ok ? F.texteBalanceComparative(n.b, p ? p.b : [], n.r.cloture || c.derniere) : "";
+    $("copierBalance").disabled = !ok;
+    // Le Contrôle de cohérence compare deux exercices : il n'est proposé qu'avec le FEC de N-1.
+    $("versCoherence").hidden = !(ok && p);
+    $("aideCoherence").textContent = ok && !p ? "Déposez aussi le FEC de l'exercice précédent pour ouvrir la balance comparative dans le Contrôle de cohérence." : "";
+    $("etatBalance").textContent = "";
+    afficheGrandLivre();
+  }
+
+  function afficheGrandLivre() {
+    var ok = n && n.r.lignes.length;
+    var racine = $("racine").value.replace(/\s/g, "");
+    var compte = racine || $("compte").value;
+    var lignes = ok && compte ? F.lignesDe(n.r.lignes, compte, { racine: !!racine, sansLettrees: $("sansLettrees").checked }) : [];
+    var corps = $("grandLivre");
+    corps.textContent = "";
+    var d = 0, cr = 0;
+    lignes.forEach(function (l, k) {
+      d += l.debit; cr += l.credit;
+      if (k >= MAX_AFFICHE) return;
+      corps.appendChild(cellules(document.createElement("tr"), [[F.dateFr(l.date)], [l.journal], [l.compte, "compte"], [l.piece], [l.libelle + (l.auxLib ? " - " + l.auxLib : ""), "lib"],
+        [montant(l.debit), "droite"], [montant(l.credit), "droite"], [l.lettrage]]));
+    });
+    $("glLignes").textContent = ok ? lignes.length : "—";
+    $("glDebit").textContent = ok ? M.affiche(d) + " €" : "—";
+    $("glCredit").textContent = ok ? M.affiche(cr) + " €" : "—";
+    $("glSolde").textContent = ok ? M.affiche(d - cr) + " €" : "—";
+    $("vide").hidden = lignes.length > 0;
+    $("vide").textContent = !ok ? "Déposez un FEC pour afficher le grand livre." : (racine ? "Aucune ligne sur un compte qui commence par " + racine + "." : "Aucune ligne retenue pour ce compte.");
+    $("legendeGrandLivre").textContent = lignes.length > MAX_AFFICHE ? "Les " + MAX_AFFICHE + " premières lignes sont affichées ; la copie et l'ouverture dans un outil les reprennent toutes." : "";
+    texteGL = lignes.length ? F.texteGrandLivre(lignes) : "";
+    $("copierGrandLivre").disabled = !texteGL;
+    Array.prototype.forEach.call($("envois").querySelectorAll("button"), function (b) { b.disabled = !texteGL; });
+    $("etatGrandLivre").textContent = "";
+  }
+
+  // ---------- Copie et envoi vers les autres outils ----------
+  function copie(texte, etat, message) {
+    M.pressePapiers(texte, function () { $(etat).textContent = message; }, function () { $(etat).textContent = "Copie impossible dans ce navigateur"; });
+  }
+  function ouvre(page, champs, etat, nomSource) {
+    var dossier = $("dossier").value.trim();
+    if (dossier) champs.push({ id: "dossier", valeur: dossier });
+    if (!M.envoieScanner(page, nomSource, champs, "Lecteur de FEC")) {
+      $(etat).textContent = "Trop de lignes pour l'ouvrir directement : copiez-les puis collez-les dans l'outil.";
+      return;
+    }
+    location.href = page;
+  }
+
+  DESTINATIONS.forEach(function (dest) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "btn ghost petit";
+    b.textContent = dest.nom;
+    b.addEventListener("click", function () {
+      if (!texteGL) return;
+      var compte = $("racine").value.replace(/\s/g, "") || $("compte").value;
+      ouvre(dest.page, [{ id: "source", valeur: texteGL }].concat(dest.champs ? dest.champs(compte) : []), "etatGrandLivre", n.nom + ", compte " + compte);
+    });
+    $("envois").appendChild(b);
+  });
+  $("versCoherence").addEventListener("click", function () {
+    if (texteBalance && p) ouvre("controle-coherence.html", [{ id: "source", valeur: texteBalance }], "etatBalance", n.nom + (p ? " et " + p.nom : ""));
+  });
+  $("copierBalance").addEventListener("click", function () { copie(texteBalance, "etatBalance", "Balance copiée"); });
+  $("copierGrandLivre").addEventListener("click", function () { copie(texteGL, "etatGrandLivre", "Grand livre copié"); });
+
+  ["compte", "sansLettrees"].forEach(function (id) { $(id).addEventListener("change", afficheGrandLivre); });
+  $("racine").addEventListener("input", afficheGrandLivre);
+
+  // Dépôt par glisser-déposer ou par le sélecteur de fichiers.
+  $("fichier").addEventListener("change", function () { lisFichiers($("fichier").files); });
+  ["dragenter", "dragover"].forEach(function (t) { $("depot").addEventListener(t, function (e) { e.preventDefault(); $("depot").classList.add("survol"); }); });
+  ["dragleave", "drop"].forEach(function (t) { $("depot").addEventListener(t, function () { $("depot").classList.remove("survol"); }); });
+  $("depot").addEventListener("drop", function (e) { e.preventDefault(); lisFichiers(e.dataTransfer.files); });
+  window.addEventListener("dragover", function (e) { e.preventDefault(); });
+  window.addEventListener("drop", function (e) { if (!$("depot").contains(e.target)) e.preventDefault(); });
+
+  function chargeExemple() {
+    n = prepare("123456789FEC20261231.txt", exemple());
+    p = null;
+    $("etatLecture").textContent = "";
+    $("exemple").textContent = "Exemple fictif affiché : déposez votre FEC pour le remplacer.";
+    remplitComptes();
+    afficheTout();
+  }
+  document.addEventListener("mini-outils-reinitialise", chargeExemple);
+  window.lecteurFec = function () { return { n: n, p: p, grandLivre: texteGL, balance: texteBalance }; };   // pour les contrôles
+  chargeExemple();
+})();
+</script>
+</body>
+</html>

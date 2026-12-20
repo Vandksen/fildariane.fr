@@ -1,0 +1,63 @@
+<!-- Mini-outils — mail de connexion (lien magique), aux couleurs du site.
+     À coller dans Supabase : Authentication > Emails > Templates, pour « Magic link or OTP »
+     (connexions d'un compte déjà ouvert). La première connexion, inscription ou invitation,
+     reçoit supabase-mail-premiere-connexion.html (« Confirm sign up »).
+     Objet (champ « Subject » du modèle) : {{ .Token }} : votre code de connexion à Mini-outils
+       Le code en tête se lit dès la notification ; il change à chaque demande, si bien que deux mails
+       n'ont jamais le même objet et ne sont pas regroupés en conversation. Supabase n'offre pas de
+       variable de date pour l'objet.
+     Lien : {{ .SiteURL }}/connexion.html?token_hash={{ .TokenHash }}&type=email (la page termine la
+     connexion au clic sur « Terminer la connexion », si bien qu'un antivirus de messagerie qui ouvre le
+     lien avant l'utilisateur ne le consomme plus) ; {{ .Token }} : le code à saisir sur la page.
+     Site URL de Supabase (Authentication > URL Configuration) : https://fildariane.fr
+     Images servies par le site : images/logo-mail.png (scripts/logo-mail.py) et images/navire-mail.jpg
+     (bandeau du navire dans la tempête, 1040 × 400, tiré de images/fond-tempete.jpg, affiché en 520 de large).
+     Portail client (1.121.0) : une demande faite depuis client.html porte redirect_to =
+     https://fildariane.fr/client.html ; le modèle donne alors un mail sobre, propre au portail
+     (bloc « if eq .RedirectTo »). Cette adresse doit figurer dans Authentication > URL Configuration
+     > Redirect URLs ; sinon Supabase revient à la Site URL et envoie le mail du site. -->
+{{ if eq .RedirectTo "https://fildariane.fr/client.html" }}<div style="margin:0;padding:40px 16px;background:#F6F7F9;font-family:'Inter Tight',Inter,'Segoe UI','Helvetica Neue',Helvetica,Arial,sans-serif;color:#3D4754;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:480px;margin:0 auto;border-collapse:separate;">
+    <tr>
+      <td style="padding:0 4px 16px;font-size:15px;color:#1B2430;"><strong style="font-weight:700;letter-spacing:-.01em;">Mini-outils</strong><span style="color:#6B7480;padding-left:10px;margin-left:10px;border-left:1px solid #DFE3E8;">Espace client</span></td>
+    </tr>
+    <tr>
+      <td style="background:#FFFFFF;border:1px solid #DFE3E8;border-radius:10px;padding:32px;">
+        <h1 style="margin:0 0 10px;font-size:22px;line-height:1.25;font-weight:700;letter-spacing:-.02em;color:#1B2430;">Votre code de connexion</h1>
+        <p style="margin:0 0 24px;font-size:15px;line-height:1.55;color:#3D4754;">Saisissez ce code sur la page de connexion de votre espace client :</p>
+        <p style="margin:0 0 24px;"><span style="display:inline-block;padding:14px 22px;background:#F6F7F9;border:1px solid #DFE3E8;border-radius:8px;font-family:'SF Mono',Menlo,Consolas,monospace;font-size:28px;font-weight:600;letter-spacing:.4em;color:#1B2430;">{{ .Token }}</span></p>
+        <p style="margin:0 0 8px;font-size:14px;line-height:1.55;color:#3D4754;">Vous pouvez aussi vous connecter directement :</p>
+        <p style="margin:0 0 28px;"><a href="{{ .SiteURL }}/client.html?token_hash={{ .TokenHash }}&amp;type=email" style="display:inline-block;background:#1F3A5F;color:#FFFFFF;border-radius:8px;padding:12px 24px;font-size:15px;font-weight:500;text-decoration:none;">Accéder à mon espace</a></p>
+        <p style="margin:0;padding-top:18px;border-top:1px solid #DFE3E8;font-size:13px;line-height:1.55;color:#6B7480;">Le code et le lien sont valables une heure et ne servent qu'une fois. Vous n'avez rien demandé ? Ignorez ce message : sans action de votre part, il ne se passe rien.</p>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:16px 4px 0;font-size:12px;line-height:1.6;color:#6B7480;">Mini-outils — Espace client · <a href="https://fildariane.fr/client.html" style="color:#6B7480;">fildariane.fr/client.html</a></td>
+    </tr>
+  </table>
+</div>{{ else }}<div style="margin:0;padding:32px 16px;background:#F4EFE3;font-family:'Inter Tight',Inter,'Helvetica Neue',Helvetica,Arial,sans-serif;color:#1B2450;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="max-width:520px;margin:0 auto;border-collapse:separate;">
+    <tr>
+      <td style="background:#1136DB;border-radius:12px 12px 0 0;padding:20px 28px;font-family:'JetBrains Mono','SF Mono',Menlo,Consolas,monospace;font-size:15px;font-weight:700;letter-spacing:.14em;color:#F8F3E6;"><a href="https://fildariane.fr" style="color:#F8F3E6;text-decoration:none;"><img src="https://fildariane.fr/images/logo-mail.png" width="195" height="24" alt="MINI-OUTILS" style="display:block;border:0;outline:none;"></a></td>
+    </tr>
+    <tr>
+      <td style="background:#1136DB;padding:0;font-size:0;line-height:0;"><img src="https://fildariane.fr/images/navire-mail.jpg" width="520" height="200" alt="Un navire dans la tempête : quand la période fiscale se déchaîne, gardez le cap." style="display:block;width:100%;max-width:520px;height:auto;border:0;outline:none;text-decoration:none;"></td>
+    </tr>
+    <tr>
+      <td style="background:#FCF9F1;border:1px solid #E0DACA;border-top:0;border-radius:0 0 12px 12px;padding:32px 28px;">
+        <p style="margin:0 0 10px;font-family:'JetBrains Mono','SF Mono',Menlo,Consolas,monospace;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:#1136DB;">Compte</p>
+        <h1 style="margin:0 0 18px;font-size:30px;line-height:1.15;font-weight:600;letter-spacing:-.01em;color:#1136DB;">Votre lien <em style="font-family:'Instrument Serif',Georgia,'Times New Roman',serif;font-weight:400;font-style:italic;">de connexion.</em></h1>
+        <p style="margin:0 0 24px;font-size:16px;line-height:1.55;color:#1B2450;">Cliquez sur le bouton pour vous connecter à Mini-outils. Aucun mot de passe n'est nécessaire.</p>
+        <p style="margin:0 0 28px;"><a href="{{ .SiteURL }}/connexion.html?token_hash={{ .TokenHash }}&amp;type=email" style="display:inline-block;background:#1136DB;color:#F8F3E6;border-radius:999px;padding:13px 28px;font-size:15px;font-weight:600;text-decoration:none;">Me connecter</a></p>
+        <p style="margin:0 0 8px;font-size:14px;line-height:1.55;color:#1B2450;">Le bouton ne vous connecte pas, ou le mail s'ouvre dans un autre navigateur ? Saisissez ce code sur la page de connexion de Mini-outils :</p>
+        <p style="margin:0 0 24px;"><span style="display:inline-block;padding:12px 20px;background:#F4EFE3;border:1px solid #E0DACA;border-radius:10px;font-family:'JetBrains Mono','SF Mono',Menlo,Consolas,monospace;font-size:26px;font-weight:700;letter-spacing:.3em;color:#1136DB;">{{ .Token }}</span></p>
+        <p style="margin:0 0 8px;font-size:13px;line-height:1.55;color:#565D78;">Le bouton et le code sont valables une heure et ne servent qu'une fois. Ouvrez le lien sur le poste où vous utilisez Mini-outils, puis cliquez sur « Terminer la connexion ».</p>
+        <p style="margin:0;font-size:13px;line-height:1.55;color:#565D78;">Si le bouton ne fonctionne pas, copiez cette adresse dans votre navigateur :<br><a href="{{ .SiteURL }}/connexion.html?token_hash={{ .TokenHash }}&amp;type=email" style="color:#1136DB;word-break:break-all;">{{ .SiteURL }}/connexion.html?token_hash={{ .TokenHash }}&amp;type=email</a></p>
+        <p style="margin:24px 0 0;padding-top:18px;border-top:1px solid #E0DACA;font-size:13px;line-height:1.55;color:#565D78;">Vous n'avez rien demandé ? Ignorez ce message : sans clic sur le lien, il ne se passe rien.</p>
+      </td>
+    </tr>
+    <tr>
+      <td style="padding:18px 28px 0;text-align:center;font-family:'JetBrains Mono','SF Mono',Menlo,Consolas,monospace;font-size:11px;line-height:1.6;color:#565D78;">Les gestes répétitifs du cabinet, en quelques clics · <a href="https://fildariane.fr" style="color:#1136DB;text-decoration:none;">fildariane.fr</a></td>
+    </tr>
+  </table>
+</div>{{ end }}

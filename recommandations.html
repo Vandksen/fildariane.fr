@@ -1,0 +1,1848 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Recommandations au client présentées comme un jeu de cartes : rémunération, fiscalité, patrimoine, protection et pilotage du dirigeant. Les cartes choisies composent le mail, prêt à copier. Gratuit, sans envoi de vos saisies.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Recommandations — Le Fil d’Ariane</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Le Fil d’Ariane">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Recommandations — Le Fil d’Ariane">
+<meta property="og:description" content="Recommandations au client présentées comme un jeu de cartes : rémunération, fiscalité, patrimoine, protection et pilotage du dirigeant. Les cartes choisies composent le mail, prêt à copier.">
+<meta property="og:url" content="https://fildariane.fr/recommandations.html">
+<link rel="canonical" href="https://fildariane.fr/recommandations.html">
+<link rel="stylesheet" href="commun.css">
+<!-- Polices de tout écran, demandées dès l'en-tête plutôt qu'après la lecture du style. -->
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  /* ---------- Jeu de cartes ---------- */
+  .reco-tete { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; min-width: 0; flex: 1 1 auto; }
+  .reco-tete .reco-maj { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  /* Thèmes : un bouton par paquet ; ils passent à la ligne quand ils sont nombreux. */
+  #paquets { flex-wrap: wrap; }
+  #paquets button { flex: none; padding: 4px 12px; }
+  @media (max-width: 820px) {
+    #paquets { flex: 1 1 100%; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x proximity; scrollbar-width: none; padding-block: 3px; max-width: 100%; }
+    #paquets::-webkit-scrollbar { display: none; }
+    #paquets button { scroll-snap-align: start; }
+  }
+  /* Rangée du jeu : colonnes de 248 px réparties sur toute la largeur du cadre (pas de vide à droite) ;
+     les colonnes vides restent comptées, donc un thème de deux cartes reste aligné à gauche sur la même grille. */
+  .reco-jeu { display: grid; grid-template-columns: repeat(auto-fill, 248px); justify-content: space-between; gap: 22px; padding: 8px 2px 6px; }
+  /* Mouvement : trois courbes et quatre durées pour tout l'outil (appui 120, survol et sortie 180, déplacement 240, ouverture 320 ms). */
+  :root {
+    --reco-sortie: cubic-bezier(.2, .8, .2, 1); --reco-ressort: cubic-bezier(.34, 1.36, .64, 1); --reco-entree: cubic-bezier(.4, 0, 1, 1);
+    --reco-d-appui: 120ms; --reco-d-survol: 180ms; --reco-d-deplacement: 240ms; --reco-d-ouverture: 320ms;
+  }
+  /* Format : 63 × 88 est une hauteur minimale ; la carte grandit si son texte l'exige. Les cartes d'une rangée s'alignent
+     sur la plus haute (étirement de la rangée) et le pied est collé en bas : tous les pieds d'une rangée sont à la même hauteur. */
+  .reco-carte { position: relative; isolation: isolate; display: flex; flex: none; width: 248px; min-height: calc(248px * 88 / 63); transition: transform var(--reco-d-deplacement) var(--reco-sortie), opacity var(--reco-d-survol); }
+  /* Ombre portée du survol peinte une fois, sur un calque à part : seule son opacité change (pas de repeinte d'ombre à chaque image). */
+  .reco-carte::after {
+    content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 14px; pointer-events: none; opacity: 0; transition: opacity var(--reco-d-deplacement) var(--reco-sortie);
+    box-shadow: 0 36px 48px -20px color-mix(in srgb, var(--blue) 55%, transparent), 0 8px 16px color-mix(in srgb, var(--ink) 16%, transparent);
+  }
+  .reco-recto { -webkit-tap-highlight-color: transparent; }
+  .reco-carte[hidden] { display: none; }
+  .reco-face { position: relative; flex: 1; border-radius: 14px; overflow: hidden; }
+  /* Survol (souris seulement) : la carte se soulève de la table, sans rotation (texte lisible), avec une ombre plus portée. */
+  @media (hover: hover) {
+    .reco-carte:hover { transform: translateY(-12px); transition-duration: var(--reco-d-survol); transition-timing-function: var(--reco-ressort); }
+    .reco-carte:hover::after { opacity: 1; transition-duration: var(--reco-d-survol); }
+    .reco-mini:hover { transform: translateY(-6px); transition-duration: var(--reco-d-survol); transition-timing-function: var(--reco-ressort); }
+    .reco-mini:hover::after { opacity: 1; transition-duration: var(--reco-d-survol); }
+    body.reco-glisse .reco-carte:not(.en-glisse):hover { transform: none; }
+    body.reco-glisse .reco-carte:hover::after { opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .reco-carte, .reco-mini { transition: none; }
+    .reco-mini.arrivee, .reco-grande, .reco-modale[open], .reco-modale.ferme, .reco-depot.fait, .reco-mail.copie, .reco-mini.reco-fantome { animation: none !important; }
+  }
+
+  /* ---------- Glisser-déposer entre le jeu et la main ---------- */
+  /* Pas de sélection de texte ni de menu d'appui long sur les cartes : l'appui long sert à les prendre. */
+  .reco-carte, .reco-mini { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .reco-mini { cursor: grab; }
+  body.reco-glisse, body.reco-glisse :is(a, button, input, label, .reco-recto, .reco-mini) { cursor: grabbing !important; }
+  /* Carte qui suit le pointeur : posée hors de #contenu (pas de zoom), elle ne capte pas le pointeur. */
+  .reco-mini.reco-fantome {
+    --x: 0px; --y: 0px; --r: -3deg; --dy: -50%;
+    position: fixed; z-index: 1000; left: 0; top: 0; pointer-events: none; margin: 0;
+    /* Position par la propriété translate (appliquée en dernier) ; origine au point de prise : la réduction
+       (prise, zone du bas) et l'inclinaison se font autour du pointeur, pas autour d'un coin. */
+    transform-origin: 0 0; translate: var(--x) var(--y);
+    transform: rotate(var(--r)) scale(1.04) translate(-50%, var(--dy));
+    will-change: translate, transform;   /* un seul élément, le temps du glisser */
+    box-shadow: 0 30px 50px -18px color-mix(in srgb, var(--bleu-nuit) 60%, transparent), 0 8px 18px color-mix(in srgb, var(--ink) 20%, transparent);
+    transition: opacity var(--reco-d-appui), scale var(--reco-d-survol) var(--reco-sortie);
+    animation: reco-prise var(--reco-d-survol) var(--reco-sortie);
+  }
+  @keyframes reco-prise { from { scale: var(--s0, 1); } }
+  .reco-mini.reco-fantome.a-retirer { opacity: .5; }
+  .reco-mini.reco-fantome.tactile { --dy: -105%; }   /* au-dessus du doigt */
+  .reco-mini.reco-fantome.aspire { scale: .6; --dy: -115%; }   /* au-dessus de la zone du bas : la carte se réduit et se pose au-dessus du libellé */
+  .reco-mini.en-glisse { opacity: .3; }
+  /* La carte prise reste en creux à sa place, dans le jeu comme dans la main. */
+  .reco-carte.en-glisse { opacity: .35; transform: scale(.96); }
+  /* Appui long (tactile) : la carte s'enfonce pendant l'attente ; le léger délai évite l'effet pendant un simple défilement. */
+  .reco-carte.appui, .reco-mini.appui { transform: scale(.955); transition: transform var(--reco-d-deplacement) var(--reco-sortie) 80ms; }   /* 80 ms : délai avant l'enfoncement (pas une durée), pour qu'un simple défilement ne le déclenche pas */
+  /* La main, pendant un glisser : pointillés quand on peut y déposer, fond teinté quand le pointeur est dessus. */
+  #cadreMain { transition: background-color var(--reco-d-appui), outline-color var(--reco-d-appui); outline: 2px dashed transparent; outline-offset: 6px; }
+  #cadreMain.cible-possible { outline-color: var(--trait-bleu); }
+  #cadreMain.cible { outline-color: var(--blue); background-color: color-mix(in srgb, var(--blue) 6%, var(--paper)); }
+  /* Repère d'insertion : l'endroit où la carte sera posée dans la main. */
+  .reco-repere { flex: none; width: 4px; align-self: stretch; min-height: 120px; border-radius: 2px; background: var(--blue); }
+  /* Main vide : le repère devient un emplacement de la taille d'une petite carte, à la place du message « La main est vide ». */
+  .reco-repere.emplacement { width: 136px; aspect-ratio: 63 / 88; min-height: 0; align-self: flex-start; border-radius: 11px;
+    border: 2px dashed var(--blue); background: color-mix(in srgb, var(--blue) 6%, transparent);
+    animation: reco-emplacement var(--reco-d-survol) var(--reco-sortie); }
+  @keyframes reco-emplacement { from { opacity: 0; transform: scale(.96); } }
+  #cadreMain.emplacement #mainVide { display: none; }
+  .reco-mini.arrivee { animation: reco-arrivee var(--reco-d-ouverture) var(--reco-sortie); }
+  @keyframes reco-arrivee { from { transform: translateY(-14px) scale(.9); opacity: 0; } }
+  .reco-aide-glisser { margin: -4px 0 16px; }
+  /* Zone de dépôt qui apparaît en bas de l'écran pendant un glisser depuis le jeu : la main est souvent
+     sous le jeu, hors de l'écran. Posée hors de #contenu, comme la carte qui suit le pointeur. */
+  .reco-depot {
+    position: fixed; z-index: 999; left: 50%; bottom: 24px; transform: translate(-50%, 12px); opacity: 0;
+    display: flex; align-items: center; gap: 10px; padding: 14px 26px; border-radius: var(--rayon-pilule);
+    font-family: var(--sans); font-size: 15px; font-weight: 500; white-space: nowrap;
+    background: var(--surface-elevee); color: var(--blue-texte); border: 2px dashed var(--blue);
+    box-shadow: var(--ombre-flottant); pointer-events: none; transition: opacity var(--reco-d-survol), transform var(--reco-d-survol) var(--reco-sortie), background-color var(--reco-d-appui), color var(--reco-d-appui);
+  }
+  .reco-depot.visible { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+  /* Zone survolée ou dépôt fait : même couleur que les cartes, d'où un anneau détouré couleur de page qui la sépare de ce qu'elle recouvre. */
+  .reco-depot.cible { background: var(--blue); color: var(--on-blue); border-style: solid; box-shadow: 0 0 0 3px var(--paper), var(--ombre-flottant); }
+  /* Après un dépôt par la zone du bas (main hors de l'écran) : confirmation sur place, puis la zone s'efface. */
+  .reco-depot.fait { background: var(--blue); color: var(--on-blue); border-style: solid; box-shadow: 0 0 0 3px var(--paper), var(--ombre-flottant); animation: reco-fait var(--reco-d-deplacement) var(--reco-ressort); }
+  @keyframes reco-fait { from { scale: .92; } }
+  @media (max-width: 820px) { body.avec-barre-resultat .reco-depot { bottom: 104px; } }   /* au-dessus de la barre de résultat */
+
+  /* ---------- Recherche dans les cartes ---------- */
+  .reco-recherche { display: flex; align-items: center; gap: 10px 16px; flex-wrap: wrap; margin: 0 0 18px; }
+  .reco-recherche .recherche-ref { flex: 1 1 320px; max-width: 560px; }
+  .reco-recherche input[type="search"] {
+    display: block; width: 100%; height: 40px; padding: 0 40px 0 14px;
+    font-family: var(--mono); font-size: 13px; color: var(--ink);
+    background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: var(--rayon-bouton);
+  }
+  .reco-recherche input[type="search"]:focus { outline: 2px solid var(--blue-texte); outline-offset: 1px; border-color: var(--blue-texte); box-shadow: 0 0 0 4px var(--voile-bleu); }
+  .reco-recherche input::placeholder { color: var(--muted); opacity: 1; }
+  .reco-compteur { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  .reco-aucune { width: 100%; grid-column: 1 / -1; }
+  .reco-aucune[hidden] { display: none; }
+  /* Pendant une recherche, les résultats viennent de tous les thèmes : aucun thème n'est marqué choisi. */
+  #paquets.en-recherche button[aria-pressed="true"] { background: transparent; color: var(--ink); }
+
+  /* ---------- Visuel du recto ---------- */
+  /* Vignette : fond légèrement creusé, trame du thème (motifs au § 7 du bloc graphiste), grand pictogramme incliné
+     qui déborde, avec une ombre dure. L'icône est visée par « .reco-image > svg » (enfant direct) : voir § 7. */
+  .reco-image {
+    display: block; position: relative; overflow: hidden; height: 86px; border-radius: 7px; flex: none;
+    background-color: color-mix(in srgb, var(--bleu-nuit) 16%, transparent);
+    background-image: var(--reco-motif); background-size: var(--reco-motif-pas);
+    box-shadow: inset 0 2px 4px color-mix(in srgb, var(--bleu-nuit) 35%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--on-blue) 18%, transparent);
+  }
+  .reco-image > svg { position: absolute; right: 6px; bottom: -14px; width: 104px; height: 104px; transform: rotate(-8deg);
+    filter: drop-shadow(3px 3px 0 var(--reco-relief)); }
+  .reco-mini .reco-image > svg { right: 2px; bottom: -8px; width: 54px; height: 54px; }
+
+  /* Recto : la carte entière est un bouton, à la couleur d'accent du thème. */
+  .reco-recto {
+    display: flex; width: 100%; height: 100%; padding: 9px; margin: 0; border: 0; cursor: pointer; text-align: left;
+    font: inherit; background: var(--blue); color: var(--on-blue);
+  }
+  /* Focus clavier : l'anneau sort de la carte, lisible sur la page dans les trois apparences. */
+  .reco-recto:focus-visible { outline: 3px solid var(--blue-texte); outline-offset: 3px; }
+  .reco-cadre { flex: 1; display: flex; flex-direction: column; min-width: 0; padding: 12px 13px 11px; }
+  /* Bandeau : chiffres tabulaires (le « 02 / 07 » ne bouge plus d'une carte à l'autre). */
+  .reco-bandeau { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-family: var(--mono); font-size: 11px;
+                  font-variant-numeric: tabular-nums; text-transform: uppercase; letter-spacing: .08em; color: var(--on-blue-muted); }
+  /* Typographie : titre affirmé (700, serré, équilibré), sans relief ; un seul filet, entre sous-titre et accroche ;
+     pied sans filet, collé en bas (pieds alignés sur la rangée), flèche à droite. */
+  .reco-titre { font-size: 21px; font-weight: 700; letter-spacing: -0.025em; line-height: 1.15; margin: 4px 0 0; text-wrap: balance; }
+  .reco-sous { font-family: var(--mono); font-size: 11px; letter-spacing: .02em; color: var(--on-blue-muted); margin: 0; }
+  .reco-face .reco-sous { font-size: 12px; }
+  .reco-accroche { font-size: 13.5px; line-height: 1.4; margin: 2px 0 0; padding-top: 8px; border-top: 1px solid color-mix(in srgb, var(--on-blue) 20%, transparent); text-wrap: pretty; }
+  .reco-pied { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 6px; padding-top: 2px; font-family: var(--mono); font-size: 11px;
+               text-transform: uppercase; letter-spacing: .08em; color: var(--on-blue-muted); }
+  .reco-pied svg { order: 2; }
+  /* « En main » : le texte reste plein ; seule la vignette se voile (§ 9 du bloc graphiste), le filet devient plein,
+     et un tampon se pose dans la vignette (à gauche, l'icône est à droite). Le badge est inséré dans .reco-image par le script. */
+  .reco-carte.en-main .reco-cadre { border-color: var(--on-blue); }
+  .reco-badge {
+    position: absolute; top: 50%; left: 12px; z-index: 2; display: inline-flex; align-items: center; gap: 6px;
+    padding: 5px 12px 5px 9px; border-radius: var(--rayon-s); white-space: nowrap;
+    font-family: var(--mono); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .08em;
+    transform: translateY(-50%) rotate(-5deg); background: var(--on-blue); color: var(--blue);   /* 7,4:1 en clair et en sombre, 8,6:1 en cabinet */
+    box-shadow: 3px 3px 0 var(--reco-relief), inset 0 0 0 1.5px var(--blue), inset 0 0 0 3px var(--on-blue);
+  }
+  .reco-badge svg { position: static; inset: auto; transform: none; filter: none; width: 13px; height: 13px; fill: currentColor; flex: none; }   /* ceinture et bretelles */
+  .reco-carte:not(.en-main) .reco-badge { display: none; }
+
+  /* ---------- Détail d'une carte : la carte en grand, au centre, sur fond sombre ---------- */
+  /* Fenêtre <dialog> posée hors de #contenu (pas de zoom) ; un clic sur le fond la ferme. */
+  .reco-modale {
+    position: fixed; inset: 0; width: 100%; height: 100%; max-width: none; max-height: none; margin: 0; padding: 16px;
+    border: 0; background: transparent; color: var(--ink); overflow: hidden;
+  }
+  .reco-modale[open] { display: grid; place-items: center; }
+  /* Fond presque noir, tiré de la couleur d'ombre du thème (--bleu-nuit) assombrie (20 %), opaque à 82 % : la page reste devinée
+     derrière, mais les cartes du jeu (bleues, orange en cabinet) n'y concurrencent plus la grande carte ; brun très foncé en
+     mode cabinet. Pas de backdrop-filter (coût sur iPhone). Posé sur la fenêtre, qui couvre tout l'écran. */
+  .reco-modale[open] {
+    background: color-mix(in srgb, var(--bleu-nuit) 85%, transparent);
+    background: rgb(from var(--bleu-nuit) calc(r * .2) calc(g * .2) calc(b * .2) / .82);
+  }
+  .reco-modale::backdrop { background: transparent; }
+  html.reco-modale-ouverte { overflow: hidden; }   /* la page ne défile pas derrière */
+  .reco-grande {
+    position: relative; display: flex; flex-direction: column; width: min(500px, 100%); max-height: calc(100dvh - 32px);
+    padding: 10px; border-radius: 20px; background: var(--blue); color: var(--on-blue);
+    /* Même matière que le recto, tranche de 4 px. */
+    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--reco-clair) 90%, transparent), 0 4px 0 var(--reco-sombre),
+                0 40px 90px -24px color-mix(in srgb, var(--bleu-nuit) 85%, transparent);
+    touch-action: pan-y;   /* téléphone : le geste horizontal sert à passer d'une carte à l'autre */
+  }
+  /* Ouverture : la carte grandit depuis la carte du jeu (transform-origin posé par le script). Seulement à l'ouverture,
+     jamais quand le contenu se met à jour (« Mettre en main »). */
+  .reco-grande.entre { animation: reco-ouvre var(--reco-d-ouverture) var(--reco-sortie); }
+  @keyframes reco-ouvre { from { transform: scale(.5); opacity: 0; } 40% { opacity: 1; } }
+  .reco-grande.vers-d { animation: reco-voisine-d var(--reco-d-deplacement) var(--reco-sortie); }
+  .reco-grande.vers-g { animation: reco-voisine-g var(--reco-d-deplacement) var(--reco-sortie); }
+  @keyframes reco-voisine-d { from { transform: translateX(40px); opacity: 0; } }
+  @keyframes reco-voisine-g { from { transform: translateX(-40px); opacity: 0; } }
+  .reco-modale[open] { animation: reco-voile var(--reco-d-deplacement) var(--reco-sortie); }
+  @keyframes reco-voile { from { background-color: transparent; } }
+  .reco-modale.ferme { animation: reco-voile-sort var(--reco-d-survol) var(--reco-entree) forwards; }
+  .reco-modale.ferme .reco-grande { animation: reco-ferme var(--reco-d-survol) var(--reco-entree) forwards; }
+  @keyframes reco-voile-sort { to { background-color: transparent; } }
+  @keyframes reco-ferme { to { transform: scale(.55); opacity: 0; } }
+  /* Carte d'origine hors de l'écran (après des flèches, ou hors de la rangée visible sur téléphone) : ouverture et
+     fermeture sur place, au centre, par un simple fondu avec une réduction à 0,96. */
+  .reco-modale.centre .reco-grande.entre { animation-name: reco-ouvre-centre; }
+  .reco-modale.centre.ferme .reco-grande { animation-name: reco-ferme-centre; }
+  @keyframes reco-ouvre-centre { from { transform: scale(.96); opacity: 0; } }
+  @keyframes reco-ferme-centre { to { transform: scale(.96); opacity: 0; } }
+  .reco-grande > .reco-cadre { flex: none; gap: 8px; padding: 18px 20px 16px; border-radius: 12px; overflow: hidden; }
+  .reco-grande .reco-bandeau { font-size: 11.5px; }
+  .reco-grande .reco-image { height: 112px; }
+  .reco-grande .reco-image > svg { right: 14px; bottom: -16px; width: 124px; height: 124px; }
+  .reco-grande .reco-titre { font-family: var(--sans); font-size: 28px; font-weight: 500; font-style: normal; color: inherit; }
+  .reco-grande .reco-sous { font-size: 12.5px; }
+  .reco-grande .reco-accroche { font-size: 16px; }
+  .reco-grande-detail {
+    flex: 1; min-height: 0; overflow-y: auto; margin: 10px 0 0; padding: 18px 20px;
+    border-radius: 12px; background: var(--surface-elevee); color: var(--ink);
+  }
+  .reco-grande-detail dt { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--blue-texte); margin-top: 16px; }
+  .reco-grande-detail dt:first-child { margin-top: 0; }
+  .reco-grande-detail dd { margin: 4px 0 0; font-size: 15px; line-height: 1.5; }
+  .reco-grande-detail dd p { margin: 0; }
+  .reco-grande-detail dd p + p, .reco-grande-detail dd ul + p { margin-top: 6px; }
+  .reco-grande-detail ul { margin: 6px 0 0; padding-left: 20px; }
+  .reco-grande-detail li + li { margin-top: 3px; }
+  /* Texte qui continue sous le bord : voile collant de 24 px en bas de la zone qui défile, dans la couleur du panneau
+     (le panneau garde sa teinte et ses coins). Visible seulement avec .deborde (posée par le script au défilement).
+     Les marges négatives rattrapent le padding : le voile va de bord à bord et colle au bord bas réel. */
+  .reco-grande-detail:focus-visible { outline: 2px solid var(--on-blue); outline-offset: 2px; }   /* posé sur la face de la carte, comme les boutons de la fenêtre */
+  .reco-grande-detail::after {
+    content: ""; position: sticky; bottom: -18px; display: block; height: 24px;
+    margin: -24px -20px 0; pointer-events: none; opacity: 0; transition: opacity var(--reco-d-survol);
+    background: linear-gradient(to bottom, transparent, var(--surface-elevee));
+  }
+  .reco-grande-detail.deborde::after { opacity: 1; }
+  @media (forced-colors: active) { .reco-grande-detail::after { display: none; } }
+  .reco-grande-actions { flex: none; display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  .reco-grande-actions .btn { flex: 1; height: 44px; background: var(--on-blue); border-color: var(--on-blue); color: var(--blue); font-size: 15px; }
+  .reco-grande-actions .btn:hover:not(:disabled) { background: color-mix(in srgb, var(--on-blue) 82%, var(--blue)); border-color: transparent; color: var(--blue); }
+  .reco-grande-actions .btn.ghost { background: transparent; color: var(--on-blue); border-color: color-mix(in srgb, var(--on-blue) 60%, transparent); }
+  .reco-grande-actions .btn.ghost:hover:not(:disabled) { background: color-mix(in srgb, var(--on-blue) 14%, transparent); color: var(--on-blue); }
+  .reco-nav {
+    flex: none; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; cursor: pointer;
+    border: 1px solid color-mix(in srgb, var(--on-blue) 45%, transparent); border-radius: var(--rayon-bouton); background: transparent; color: var(--on-blue);
+  }
+  .reco-nav:hover:not(:disabled) { background: color-mix(in srgb, var(--on-blue) 14%, transparent); }
+  .reco-nav:disabled { opacity: .35; cursor: default; }
+  .reco-position { flex: none; min-width: 58px; text-align: center; font-family: var(--mono); font-size: 12px; color: var(--on-blue-muted); }
+  .reco-fermer {
+    position: absolute; top: -14px; right: -14px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; cursor: pointer;
+    border: 1px solid var(--blue); border-radius: 50%; background: var(--surface-elevee); color: var(--blue-texte); box-shadow: var(--ombre-bulle);
+  }
+  .reco-fermer:hover { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+  :is(.reco-nav, .reco-fermer, .reco-grande-actions .btn):focus-visible { outline: 2px solid var(--on-blue); outline-offset: 2px; }
+  .reco-fermer:focus-visible { outline-color: var(--surface-elevee); }
+  @media (max-width: 560px) {
+    .reco-modale { padding: 12px; }
+    /* Recto compact (≤ 32 % de la hauteur sur iPhone 13). */
+    .reco-grande > .reco-cadre { padding: 11px 14px 11px; gap: 5px; }
+    .reco-grande .reco-image { height: 52px; }
+    .reco-grande .reco-image > svg { right: 12px; bottom: -8px; width: 60px; height: 60px; }   /* coupe ≤ 1/4 du dessin, point du « ! » visible */
+    .reco-grande .reco-titre { font-size: 21px; margin-top: 2px; }
+    .reco-grande .reco-accroche { font-size: 14px; line-height: 1.35; padding-top: 6px; }
+    .reco-grande-detail { padding: 14px 16px; }
+    .reco-grande-detail::after { bottom: -14px; margin: -24px -16px 0; }
+  }
+  /* Bouton de fermeture : il ne mord plus sur le coin et le filet de la carte ; il se pose sur le fond sombre, cible de 44 px.
+     Étroit (téléphone) : au-dessus du coin droit, la fenêtre réserve 60 px en haut. Large : à droite du coin. */
+  @media (max-width: 639px) {
+    .reco-modale { padding-top: 60px; }
+    .reco-grande { max-height: calc(100dvh - 72px); }
+    .reco-fermer { top: -52px; right: 0; }
+  }
+  @media (min-width: 640px) { .reco-fermer { top: 0; right: -56px; } }
+
+  /* ---------- Main de conseil ---------- */
+  .reco-main { display: flex; flex-wrap: wrap; gap: 14px; margin: 0; padding: 4px 0 0; list-style: none; }
+  .reco-main:empty { display: none; }
+  .reco-mini {
+    position: relative; width: 136px; aspect-ratio: 63 / 88; padding: 6px; border-radius: 11px;
+    background: var(--blue); color: var(--on-blue); transition: transform var(--reco-d-deplacement) var(--reco-sortie);
+  }
+  .reco-mini .reco-cadre { height: 100%; gap: 6px; padding: 9px 9px 8px; border-radius: 6px; }
+  .reco-mini .reco-image { height: 54px; }
+  .reco-mini .reco-titre { font-size: 14px; font-weight: 500; letter-spacing: -0.015em; margin: 2px 0 0; }
+  /* Pas de texte sous 11 px de mise en page (9,4 px affichés avec le zoom 0,855). Le sous-titre tient en deux lignes au plus
+     (points de suspension au-delà) ; le nom accessible de la petite carte porte le titre complet. */
+  .reco-mini .reco-bandeau { font-size: 11px; }
+  .reco-mini .reco-sous { font-family: var(--sans); text-transform: none; letter-spacing: 0; font-size: 11px; line-height: 1.3; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+  .reco-mini .reco-bandeau span + span { display: none; }
+  .reco-retirer {
+    position: absolute; top: -9px; right: -9px; display: grid; place-items: center; width: 28px; height: 28px; padding: 0; cursor: pointer;
+    border: 1px solid var(--blue); border-radius: 50%; background: var(--surface-elevee); color: var(--blue-texte);
+  }
+  /* Zone touchable de 44 px sans changer le dessin. Décalée vers la carte (5 px au-dessus et à droite du bouton, 11 px
+     en bas et à gauche) : elle reste dans l'écart de 14 px entre deux petites cartes et ne mord sur aucune voisine. */
+  .reco-retirer::before { content: ""; position: absolute; inset: -5px -5px -11px -11px; border-radius: 50%; }
+  .reco-retirer:hover { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+  .reco-retirer:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 2px; }
+  .reco-mini:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 3px; }
+
+  /* ---------- Mail ---------- */
+  /* ---------- Sortie de la main : la carte se retourne (dos « Plein cadre », la tempête du site), puis s'évapore ---------- */
+  /* Copie posée sur la page (hors du zoom de #contenu) à la place de la carte qui part ; la vraie carte, elle, est déjà retirée. */
+  .reco-envol { position: fixed; z-index: 900; pointer-events: none; perspective: 700px; }
+  .reco-envol-tourne { position: absolute; inset: 0; transform-style: preserve-3d; will-change: transform; }
+  .reco-envol-face { position: absolute; inset: 0; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .reco-envol-face > .reco-mini { position: absolute; left: 0; top: 0; margin: 0; transform-origin: 0 0; translate: none; rotate: none; }
+  .reco-envol.retournee .reco-envol-recto { visibility: hidden; }
+  /* Dos : la tempête sur toute la carte, voile sombre sur les bords, filet intérieur, nom du site en pixels en bas. */
+  .reco-dos { --dos-encre: var(--on-blue); transform: rotateY(180deg); overflow: hidden; border-radius: .9em; color: var(--dos-encre);
+    background: url("images/fond-tempete.webp") 76% 62% / auto 150% no-repeat, var(--bleu-nuit);
+    box-shadow: 0 .5em 1.2em -.5em color-mix(in srgb, var(--bleu-nuit) 70%, transparent), 0 .12em 0 color-mix(in srgb, var(--bleu-nuit) 55%, transparent); }
+  /* Cabinet : la tempête grise, et le crème du site posé sur cette image (même valeur que commun.css pour .tete-tempete). */
+  html.categorie-cabinet .reco-dos { --dos-encre: #F8F3E6; background-image: url("images/fond-tempete-cabinet.webp"); }
+  .reco-envol.retournee .reco-dos { transform: none; }
+  .reco-dos::before { content: ""; position: absolute; inset: 0; background:
+    radial-gradient(120% 90% at 60% 45%, transparent 45%, color-mix(in srgb, var(--bleu-nuit) 75%, transparent) 100%),
+    linear-gradient(to top, color-mix(in srgb, var(--bleu-nuit) 85%, transparent), transparent 38%); }
+  .reco-dos::after { content: ""; position: absolute; inset: .55em; border: 1px solid color-mix(in srgb, var(--dos-encre) 45%, transparent); border-radius: .5em; }
+  .reco-dos-pied { position: absolute; left: 0; right: 0; bottom: 1.15em; z-index: 1; display: grid; justify-items: center; gap: .45em; }
+  .reco-dos-pied svg { width: 62%; height: auto; }
+  .reco-dos-pied span { font-family: var(--mono); font-size: .55em; letter-spacing: .22em; text-transform: uppercase; opacity: .85; }
+  /* Reflet qui balaie le dos quand il apparaît */
+  .reco-dos-reflet { position: absolute; inset: 0; z-index: 2; opacity: 0; transform: translateX(-120%);
+    background: linear-gradient(105deg, transparent 35%, color-mix(in srgb, var(--on-blue-muted) 45%, transparent) 50%, transparent 65%); }
+  .reco-envol.retournee .reco-dos-reflet { animation: reco-dos-reflet .7s .05s ease-out both; }
+  @keyframes reco-dos-reflet { from { opacity: 1; transform: translateX(-120%); } to { opacity: 1; transform: translateX(120%); } }
+  /* Pendant l'envol, « La main est vide » attend la fin de la brume, puis apparaît en fondu. */
+  #cadreMain.envol-en-cours #mainVide { visibility: hidden; }
+  #mainVide { animation: reco-vide-apparait .3s ease-out; }
+  @keyframes reco-vide-apparait { from { opacity: 0; } }
+  @media (prefers-reduced-motion: reduce) { #mainVide { animation: none; } }
+  /* Volutes de vapeur qui montent pendant l'évaporation */
+  .reco-volute { position: fixed; z-index: 899; pointer-events: none; border-radius: 50%; filter: blur(10px); opacity: 0;
+    background: radial-gradient(circle, color-mix(in srgb, var(--on-blue-muted) 55%, transparent), transparent 70%); }
+
+  /* Client et rappel d'agenda */
+  .reco-client { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 16px; margin: 0 0 18px; }
+  .reco-champ { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+  .reco-champ label { font-family: var(--mono); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink); }
+  .reco-champ input {
+    width: 100%; height: 38px; padding: 0 12px;
+    font-family: var(--mono); font-size: 13px; color: var(--ink);
+    background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: 8px;
+  }
+  .reco-champ input:focus { outline: 2px solid var(--blue-texte); outline-offset: 1px; border-color: var(--blue-texte); box-shadow: 0 0 0 4px var(--voile-bleu); }
+  .reco-champ input::placeholder { color: var(--muted); opacity: 1; }
+  .reco-client .btn { height: 38px; }
+  .reco-champ-client { flex: 1 1 240px; max-width: 360px; }
+  .reco-delai { align-self: flex-end; }
+  .reco-delai button { flex: none; padding: 4px 11px; white-space: nowrap; }
+  .reco-aide-rappel { flex-basis: 100%; margin: 0; font-size: 13px; color: var(--muted); }
+  .reco-aide-rappel[hidden] { display: none; }
+  #rappel:disabled { opacity: .5; cursor: not-allowed; }
+  /* « Mes dossiers » : pas d'exemple à remettre ici, et rien à vider d'autre que la main */
+  #contenu .pastille-exemple, #contenu .premiers-pas, #vider { display: none; }
+  .reco-reglages { display: flex; flex-wrap: wrap; gap: 10px 28px; margin: 0 0 14px; }
+  .reco-reglage { display: flex; align-items: center; gap: 10px; }
+  .reco-reglage > span { font-family: var(--mono); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink); }
+  .reco-reglage .segments { display: inline-flex; }
+  .reco-reglage .segments button { flex: none; padding: 4px 12px; }
+  .reco-compte.resultat { font-size: 15px; font-weight: 500; letter-spacing: 0; margin: 0 0 12px; }
+  /* Objet du mail : au-dessus du corps, copié à part (champ « Objet » de la messagerie) */
+  .reco-objet { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin: 0 0 10px; padding: 10px 14px 10px 22px; background: var(--cream); border-radius: 8px; }
+  .reco-objet[hidden] { display: none; }
+  .reco-objet-lib { font-family: var(--mono); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+  .reco-objet-texte { flex: 1 1 200px; min-width: 0; font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+  .reco-mail { background: var(--cream); border-radius: 8px; padding: 18px 22px; font-size: 15.5px; line-height: 1.55; }
+  .reco-mail p { margin: 0 0 12px; }
+  .reco-mail p:last-child { margin-bottom: 0; }
+  .reco-mail ul { margin: 0 0 12px; padding-left: 22px; }
+  .reco-mail ul ul { margin: 4px 0 2px; }
+  .reco-mail li + li { margin-top: 3px; }
+  .reco-mail strong { font-weight: 600; }
+  .reco-mail .bloc-titre { color: var(--blue-texte); }
+  .reco-mail a { color: var(--blue-texte); text-underline-offset: 3px; }
+  .reco-mail.copie { animation: reco-copie var(--reco-d-ouverture) var(--reco-sortie); }
+  @keyframes reco-copie { from { box-shadow: 0 0 0 3px var(--blue-texte); } to { box-shadow: 0 0 0 3px transparent; } }
+
+  /* Téléphone : le jeu défile de carte en carte, dans son cadre. */
+  @media (max-width: 820px) {
+    /* La rangée déborde jusqu'au bord du cadre (marges négatives égales au padding de .panel sous 820 px, 18 px) :
+       la carte suivante passe sous le liseré du cadre au lieu d'être coupée au milieu du blanc. 18 px de marge
+       intérieure : la première carte reste alignée sur le texte du cadre et l'anneau de focus n'est pas coupé ;
+       26 px en bas pour l'ombre. Hauteur minimale non baissée. */
+    .reco-jeu { display: flex; flex-wrap: nowrap; overflow-x: auto; scroll-snap-type: x mandatory; gap: 16px; overscroll-behavior-x: contain;
+                margin-inline: -18px; padding: 8px 18px 26px; scroll-padding-inline: 18px; }
+    .reco-carte { width: 252px; min-height: calc(252px * 88 / 63); scroll-snap-align: center; }
+    .reco-mail { padding: 16px 16px; font-size: 15px; }
+  }
+  /* Petites cartes (35 % plus étroites) : bandeau, vignette, titre et sous-titre ; l'accroche et le pied
+     se lisent dans la fenêtre de détail. */
+  .reco-taille { margin-left: auto; }
+  .reco-taille button { flex: none; padding: 4px 10px; white-space: nowrap; }
+  .reco-jeu.petites { grid-template-columns: repeat(auto-fill, 160px); gap: 16px; }
+  .reco-jeu.petites .reco-carte { width: 160px; min-height: 0; }   /* hauteur du contenu ; les cartes d'une rangée restent égales */
+  .reco-jeu.petites .reco-recto { padding: 6px; }
+  .reco-jeu.petites .reco-cadre { padding: 8px 9px 9px; gap: 5px; }
+  .reco-jeu.petites .reco-bandeau { font-size: 10px; letter-spacing: .05em; }
+  .reco-jeu.petites .reco-bandeau span + span { display: none; }
+  .reco-jeu.petites .reco-image { height: 56px; }
+  .reco-jeu.petites .reco-image > svg { right: 4px; bottom: -10px; width: 64px; height: 64px; }
+  .reco-jeu.petites .reco-titre { font-size: 16px; }
+  .reco-jeu.petites .reco-face .reco-sous { font-family: var(--sans); font-size: 12px; letter-spacing: 0; text-transform: none; }
+  .reco-jeu.petites .reco-accroche, .reco-jeu.petites .reco-pied { display: none; }
+  .reco-jeu.petites .reco-badge { left: 8px; padding: 4px 9px 4px 7px; font-size: 10px; }
+  @media (max-width: 820px) {
+    .reco-taille { margin-left: 0; }
+    .reco-jeu.petites { gap: 12px; }
+    .reco-jeu.petites .reco-carte { width: 164px; min-height: 0; }
+  }
+
+  /* ========== Cartes : matière, lumière, profondeur (proposition graphiste, v3 réalisée) ========== */
+  /* Principe : une seule matière (halo de lumière + ombre douce), un seul détail de finition (coins en équerre).
+     La trame est réservée à la vignette, où elle code le thème. Le mouvement (survol, ombre portée, ouverture)
+     appartient à l'UX : ici, rien n'anime une ombre ni ne déplace une carte. */
+
+  /* 1. Teintes de la carte, toutes tirées du thème. Le repli color-mix précède rgb(from …). */
+  .reco-recto, .reco-mini, .reco-grande {
+    --reco-clair: color-mix(in srgb, var(--blue) 80%, var(--on-blue));
+    --reco-clair: rgb(from var(--blue) calc(r + (255 - r) * .24) calc(g + (255 - g) * .24) calc(b + (255 - b) * .24));
+    --reco-sombre: color-mix(in srgb, var(--blue) 62%, var(--bleu-nuit));
+    --reco-filet: color-mix(in srgb, var(--on-blue) 42%, transparent);
+    --reco-relief: color-mix(in srgb, var(--bleu-nuit) 45%, transparent);   /* ombre dure de l'icône (décor seulement) */
+    /* Ombre de repos (arête, tranche de 3 px, ombre du site) : une seule source, réutilisée par le bloc d'accord de l'UX. */
+    --reco-ombre-repos: inset 0 1px 0 color-mix(in srgb, var(--reco-clair) 90%, transparent), 0 3px 0 var(--reco-sombre), var(--ombre-cadre);
+  }
+  html.categorie-cabinet :is(.reco-recto, .reco-mini, .reco-grande) { --reco-relief: color-mix(in srgb, var(--reco-clair) 70%, transparent); }
+
+  /* 2. Matière : halo de lumière en haut à gauche (45 %), ombre douce en bas à droite (30 %). Pas de trame sur le corps.
+        Amplitudes calculées pour que --on-blue-muted (bandeau, sous-titre, pied) reste ≥ 4,5:1 au point le plus clair
+        comme au plus sombre : 5,07 / 6,88 en clair et en sombre, 5,85 / 4,65 en cabinet. */
+  .reco-recto, .reco-mini, .reco-grande {
+    background-color: var(--blue);
+    background-image:
+      radial-gradient(120% 80% at 0% 0%, color-mix(in srgb, var(--reco-clair) 45%, transparent), transparent 60%),
+      linear-gradient(160deg, var(--blue) 50%, color-mix(in srgb, var(--reco-sombre) 30%, var(--blue)));
+  }
+
+  /* 3. Profondeur, fixe : arête claire en haut, tranche dure de 3 px (épaisseur du carton), ombre du site.
+        Aucune transition de box-shadow : l'ombre de survol est le calque .reco-carte::after de l'UX. */
+  .reco-face, .reco-mini { box-shadow: var(--reco-ombre-repos); }
+  .reco-face { transition: none; }
+  /* Aucune règle de survol ici, ni sur .reco-face ni sur .reco-mini : la grande ombre de survol appartient au calque ::after
+     du bloc « Accord mouvement / graphisme » de l'UX, placé après ce bloc, qui garde cette tranche et cette arête. */
+
+  /* 4. Reflet : une lame en pseudo-élément, déplacée par transform (aucune repeinte de la carte).
+        Recto : un passage par survol, souris seulement, jamais pendant un glisser. Grande carte : à l'ouverture seulement
+        (.entre), jamais aux flèches ni à « Mettre en main ». Opacité de pointe 0,35. */
+  .reco-recto::before, .reco-grande > .reco-cadre::after {
+    content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 55%; z-index: 2; pointer-events: none;
+    background: linear-gradient(105deg, transparent 20%, var(--reco-clair) 50%, transparent 80%);
+    opacity: 0; transform: translateX(-110%);
+  }
+  @media (hover: hover) and (prefers-reduced-motion: no-preference) {
+    .reco-carte:hover .reco-recto::before { opacity: .35; transform: translateX(200%); transition: transform .7s var(--reco-sortie), opacity var(--reco-d-appui); }   /* .7s : durée du reflet, choix du graphiste */
+    body.reco-glisse .reco-recto::before { opacity: 0; transition: none; }
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .reco-grande.entre > .reco-cadre::after { animation: reco-reflet .8s .14s var(--reco-sortie) both; }   /* .8s après .14s : durée du reflet, choix du graphiste */
+  }
+  @keyframes reco-reflet { 0% { opacity: .35; transform: translateX(-110%); } 100% { opacity: 0; transform: translateX(200%); } }
+
+  /* 5. Finition : un filet, quatre coins en équerre (repère de billet ou de titre, sans ornement de jeu). */
+  .reco-cadre {
+    position: relative; border: 1px solid var(--reco-filet); border-radius: 9px; gap: 7px;
+    --coin: color-mix(in srgb, var(--on-blue) 70%, transparent);
+    background:
+      linear-gradient(var(--coin), var(--coin)) 5px 5px / 9px 1.5px,   linear-gradient(var(--coin), var(--coin)) 5px 5px / 1.5px 9px,
+      linear-gradient(var(--coin), var(--coin)) right 5px top 5px / 9px 1.5px, linear-gradient(var(--coin), var(--coin)) right 5px top 5px / 1.5px 9px,
+      linear-gradient(var(--coin), var(--coin)) 5px bottom 5px / 9px 1.5px, linear-gradient(var(--coin), var(--coin)) 5px bottom 5px / 1.5px 9px,
+      linear-gradient(var(--coin), var(--coin)) right 5px bottom 5px / 9px 1.5px, linear-gradient(var(--coin), var(--coin)) right 5px bottom 5px / 1.5px 9px;
+    background-repeat: no-repeat;
+  }
+  .reco-mini .reco-cadre { background: none; }   /* trop petite : le filet seul */
+
+  /* 6. Bandeau (chiffres tabulaires) : fusionné dans la règle .reco-bandeau du haut. */
+
+  /* 7. Vignette : la trame code le thème (reconnaissable sans la couleur), fond légèrement creusé,
+        icône moins rognée avec une ombre dure. Plus de cercle vide ni de numéro.
+        OBLIGATION : tout nouveau thème a son motif dans [data-paquet] ci-dessous (une règle .reco-cadre[data-paquet="cle"]),
+        distinct des autres ; à défaut, il prend les points de la rémunération et se confond avec elle.
+        L'icône du thème est visée par « .reco-image > svg » (enfant direct) : la coche du tampon « En main », posée
+        plus bas dans .reco-image, n'hérite ainsi ni de la position, ni de la rotation, ni de l'ombre de l'icône. */
+  .reco-cadre { --reco-encre: color-mix(in srgb, var(--on-blue) 30%, transparent);
+    --reco-motif: radial-gradient(var(--reco-encre) 1.4px, transparent 1.9px); --reco-motif-pas: 9px 9px; }   /* remuneration : points */
+  /* Couverture d'encre réglée à 10-12 % pour chaque motif (mesurée, zoom 0,855 compris), pour qu'aucun thème ne crie
+     ni ne disparaisse : points 9,7 %, hachures 11,5 %, grille 12 %, arcs 11 %, lignes 10,7 %, chevrons 11,3 %.
+     Un nouveau motif se règle sur la même fourchette. */
+  .reco-cadre[data-paquet="fiscalite"] { --reco-motif: repeating-linear-gradient(135deg, var(--reco-encre) 0 1px, transparent 1px 8px); --reco-motif-pas: auto; }
+  .reco-cadre[data-paquet="patrimoine"] { --reco-motif: linear-gradient(var(--reco-encre) 1px, transparent 1px), linear-gradient(90deg, var(--reco-encre) 1px, transparent 1px); --reco-motif-pas: 20px 20px; }
+  .reco-cadre[data-paquet="protection"] { --reco-motif: repeating-radial-gradient(circle at 100% 100%, var(--reco-encre) 0 1px, transparent 1px 9px); --reco-motif-pas: auto; }
+  .reco-cadre[data-paquet="pilotage"] { --reco-motif: repeating-linear-gradient(0deg, var(--reco-encre) 0 1px, transparent 1px 10px); --reco-motif-pas: auto; }
+  .reco-cadre[data-paquet="tva"] {   /* chevrons : une ligne brisée continue par rangée (pente de coin à coin), 14 px de période, 10 px entre rangées */
+    --reco-motif: linear-gradient(to bottom right, transparent 22.5%, var(--reco-encre) 22.5% 27.5%, transparent 27.5%),
+                  linear-gradient(to bottom left, transparent 22.5%, var(--reco-encre) 22.5% 27.5%, transparent 27.5%);
+    --reco-motif-pas: 14px 10px; }
+  /* La vignette elle-même (fond creusé, trame, icône) est décrite en haut, règle .reco-image. */
+
+  /* 8. Typographie : fusionnée dans les règles du haut (.reco-titre, .reco-sous, .reco-accroche, .reco-pied). */
+
+  /* 9. « En main » : filet plein et tampon dans les règles du haut ; ici, le voile de la vignette et le coup de tampon. */
+  .reco-carte.en-main .reco-image::after {
+    content: ""; position: absolute; inset: 0; z-index: 1; background: color-mix(in srgb, var(--blue) 58%, transparent);
+  }
+  @media (prefers-reduced-motion: no-preference) {   /* coup de tampon : seulement à la mise en main (classe posée une fois par le script) */
+    .reco-carte.vient-d-arriver .reco-badge { animation: reco-tampon var(--reco-d-ouverture) var(--reco-ressort) both; }   /* coup de tampon : la durée d'ouverture */
+  }
+  @keyframes reco-tampon { from { transform: translateY(-50%) rotate(-14deg) scale(1.5); opacity: 0; } }
+
+  /* 10. Grande carte (tranche de 4 px dans la règle .reco-grande du haut) : filet de --line après chaque intitulé du détail ;
+         le bouton principal a une tranche et s'enfonce à l'appui. */
+  .reco-grande-detail dt { display: flex; align-items: center; gap: 10px; }
+  .reco-grande-detail dt::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+  /* Boutons : même course de 3 px à l'appui (la valeur de la tranche). Le principal repose sur sa tranche et s'y enfonce ;
+     « Retirer de la main » (.ghost) n'a pas de tranche colorée : il descend de la même course et son fond se fonce un peu. */
+  .reco-grande-actions .btn { transition: background var(--reco-d-appui), color var(--reco-d-appui), transform var(--reco-d-appui), box-shadow var(--reco-d-appui); }   /* durée d'appui commune de l'outil */
+  .reco-grande-actions .btn:not(.ghost) { box-shadow: 0 3px 0 var(--reco-sombre); }
+  .reco-grande-actions .btn:not(.ghost):active:not(:disabled) { transform: translateY(3px); box-shadow: 0 0 0 var(--reco-sombre); }
+  .reco-grande-actions .btn.ghost:active:not(:disabled) { transform: translateY(3px); background: color-mix(in srgb, var(--on-blue) 22%, transparent); }
+  @media (prefers-reduced-motion: reduce) { .reco-grande-actions .btn { transition: background var(--reco-d-appui), color var(--reco-d-appui); } }
+
+  /* 12. Carte qui suit le pointeur : même tranche, ombre plus forte. */
+  .reco-mini.reco-fantome { box-shadow: inset 0 1px 0 var(--reco-clair), 0 3px 0 var(--reco-sombre),
+    0 30px 50px -18px color-mix(in srgb, var(--bleu-nuit) 60%, transparent), 0 8px 18px color-mix(in srgb, var(--ink) 20%, transparent); }
+  /* Au-dessus de la zone du bas, la carte réduite garde le même anneau couleur de page que la zone, pour ne pas s'y fondre. */
+  .reco-mini.reco-fantome.aspire { box-shadow: inset 0 1px 0 var(--reco-clair), 0 3px 0 var(--reco-sombre), 0 0 0 2px var(--paper), 0 3px 0 2px var(--paper),
+    0 30px 50px -18px color-mix(in srgb, var(--bleu-nuit) 60%, transparent), 0 8px 18px color-mix(in srgb, var(--ink) 20%, transparent); }
+
+  @media (prefers-reduced-motion: reduce) { .reco-recto::before, .reco-grande > .reco-cadre::after { display: none; } }
+  @media (forced-colors: active) { .reco-recto::before, .reco-grande > .reco-cadre::after, .reco-carte.en-main .reco-image::after { display: none; } }
+
+  /* 14. Téléphone : la rangée défile (règles .reco-jeu et .reco-carte de la fin du bloc « Mail »). */
+  @media (max-width: 820px) {
+    /* La rangée défile, donc coupe ce qui dépasse : ombre de repos ramassée (≈ 20 px sous la carte), qui tient dans les 26 px du bas. */
+    .reco-recto { --reco-ombre-repos: inset 0 1px 0 color-mix(in srgb, var(--reco-clair) 90%, transparent), 0 3px 0 var(--reco-sombre),
+                  0 12px 18px -10px color-mix(in srgb, var(--bleu-nuit) 40%, transparent); }
+  }
+  /* ---------- Accord mouvement / graphisme : en tout dernier dans <style>, après le bloc du graphiste ---------- */
+  /* Survol, propriétaire unique : en clair et en cabinet, la face et la petite carte gardent au survol leur ombre de repos
+     (--reco-ombre-repos, définie par le graphiste) ; la grande ombre portée est sur le calque ::after, dont seule l'opacité
+     change. En sombre, une couche douce s'ajoute à l'ombre de repos, sans la recopier. Pas de transition d'ombre. */
+  .reco-face, .reco-mini { transition-property: transform, opacity; }
+  .reco-mini { isolation: isolate; }
+  .reco-mini::after {
+    content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 11px; pointer-events: none; opacity: 0;
+    transition: opacity var(--reco-d-deplacement) var(--reco-sortie);
+    box-shadow: 0 36px 48px -20px color-mix(in srgb, var(--blue) 55%, transparent), 0 8px 16px color-mix(in srgb, var(--ink) 16%, transparent);
+  }
+  .reco-mini.reco-fantome::after { content: none; }
+  @media (hover: hover) {
+    html.theme-sombre .reco-carte:hover .reco-face, html.theme-sombre .reco-mini:hover {
+      box-shadow: var(--reco-ombre-repos), 0 24px 40px -18px color-mix(in srgb, var(--blue) 45%, transparent);
+    }
+  }
+  /* Mouvement réduit : en dernier, pour passer devant les règles de mouvement ci-dessus et celles du graphiste. */
+  @media (prefers-reduced-motion: reduce) {
+    .reco-carte.appui, .reco-mini.appui, .reco-mini.reco-fantome, .reco-carte::after, .reco-mini::after { transition: none; }
+    .reco-mini.reco-fantome { --r: 0deg; }   /* carte droite : ni inclinaison fixe, ni inclinaison selon la vitesse */
+    .reco-repere.emplacement { animation: none; }
+  }
+  /* Survol en mouvement réduit : pas de levée, seule l'ombre du calque ::after apparaît. */
+  @media (hover: hover) and (prefers-reduced-motion: reduce) {
+    .reco-carte:hover:not(.en-glisse):not(.appui), .reco-mini:hover:not(.en-glisse):not(.appui) { transform: none; }
+  }
+</style>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur">
+    <p class="eyebrow">Recommandations au client — jeu de cartes</p>
+    <h1><em>Recommandations.</em></h1>
+    <p class="lead">Chaque carte est une recommandation à proposer au client. Cliquez dessus pour lire son détail, puis mettez-la dans la main de conseil, ou glissez-la directement dans la main.</p>
+    <p class="lead">Le mail se compose au fil des cartes en main, dans l'ordre de la main, avec la mise en garde commune à la fin. Il ne reste qu'à le copier dans la messagerie.</p>
+
+    <!-- Outil PRO : le contenu est flouté et verrouillé tant que le compte n'y a pas accès (compte.js, verrouPro). -->
+    <div class="zone-pro" id="zonePro">
+    <div class="contenu-pro">
+    <section class="panel" id="cadreJeu">
+      <!-- Surtitre posé seul : commun.js l'entoure d'une barre (boutons de « Mes dossiers ») ; le script y remet ensuite les thèmes. -->
+      <p class="eyebrow">01 — Le jeu</p>
+      <div class="reco-tete">
+        <div class="segments" id="paquets" role="group" aria-label="Thème des cartes"></div>
+        <span class="reco-maj" id="majPaquet"></span>
+        <div class="segments reco-taille" id="taille" role="group" aria-label="Taille des cartes"></div>
+      </div>
+      <div class="reco-recherche">
+        <div class="recherche-ref">
+          <input type="search" id="rechercheCartes" placeholder="Chercher une carte : Cesu, arrêt maladie, 7DB…" aria-label="Chercher une carte" autocomplete="off">
+          <button type="button" class="effacer-recherche" title="Annuler la recherche" aria-label="Annuler la recherche"></button>
+        </div>
+        <span class="reco-compteur" id="compteur" role="status"></span>
+      </div>
+      <div class="reco-jeu" id="jeu"></div>
+    </section>
+
+    <section class="panel" id="cadreMain" style="margin-top: 32px;">
+      <div class="barre">
+        <p class="eyebrow">02 — La main de conseil</p>
+        <div class="actions">
+          <button class="btn ghost" id="viderMain" type="button">Vider la main</button>
+        </div>
+      </div>
+      <p class="aide-bloc reco-aide-glisser">Glissez une carte du jeu jusqu'ici (sur téléphone : appui long, puis glisser). Dans la main, glissez une carte entre deux autres pour changer l'ordre du mail, ou hors de la main pour la retirer.</p>
+      <ul class="reco-main" id="main" aria-label="Cartes en main"></ul>
+      <p class="sr-only" id="annonce" aria-live="polite"></p>
+      <p hidden id="aideMain">Flèches gauche et droite : passer d'une carte à l'autre. Maj et flèches : déplacer la carte, et l'ordre du mail. Suppr : la retirer de la main.</p>
+      <div class="vide" id="mainVide">La main est vide. Glissez une carte du jeu jusqu'ici, ou ouvrez-la et cliquez sur « Mettre en main ».</div>
+    </section>
+
+    <section class="panel" id="cadreMail" style="margin-top: 32px;">
+      <div class="barre">
+        <p class="eyebrow">03 — Mail au client</p>
+        <div class="actions">
+          <span class="etat" id="etat" role="status"></span>
+          <button class="btn" id="copier" type="button">Copier le mail</button>
+        </div>
+      </div>
+      <div class="reco-client">
+        <div class="reco-champ reco-champ-client"><label for="client">Client</label><input id="client" type="text" placeholder="Nom du client" autocomplete="off"></div>
+        <div class="reco-champ"><label for="dateRappel">Rappel le (à 10 h)</label><input id="dateRappel" type="date"></div>
+        <div class="segments reco-delai" id="delaiRappel" role="group" aria-label="Rappel dans"></div>
+        <button class="btn ghost btn-icone" id="rappel" type="button" disabled>Rappel agenda (.ics)</button>
+        <p class="reco-aide-rappel" id="aideRappel">Saisissez le nom du client pour bloquer un rappel dans votre agenda.</p>
+      </div>
+      <div class="reco-reglages">
+        <div class="reco-reglage"><span id="libCivilite">Civilité</span><div class="segments" id="civilite" role="group" aria-labelledby="libCivilite"></div></div>
+        <div class="reco-reglage"><span id="libDetail">Version</span><div class="segments" id="detail" role="group" aria-labelledby="libDetail"></div></div>
+      </div>
+      <p class="resultat reco-compte" id="compte"></p>
+      <div class="reco-objet" id="ligneObjet" hidden>
+        <span class="reco-objet-lib">Objet</span>
+        <span class="reco-objet-texte" id="objet"></span>
+        <button class="btn ghost btn-icone" id="copierObjet" type="button">Copier l'objet</button>
+      </div>
+      <div class="reco-mail" id="mail"></div>
+    </section>
+    </div>
+    <div class="verrou-pro" hidden></div>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Contenu des cartes : plafonds et règles de 2026, à vérifier selon la situation du client</span>
+    <span>Mail composé dans votre navigateur : rien n'est envoyé.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script src="compte.js"></script>
+<script src="recommandations-donnees.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, $ = M.$;
+  var PAQUETS = window.RECO_PAQUETS || [];
+  var MISE_EN_GARDE = "L'application des règles fiscales et sociales peut se heurter à des cas particuliers et ces règles évoluent rapidement. " +
+    "Afin de vous assurer d'une optimisation bien maîtrisée, revenez vers nous avant d'initier toute dépense.";
+  var CIVILITES = [["madame", "Madame"], ["monsieur", "Monsieur"], ["les-deux", "Madame, Monsieur"]];
+  var VERSIONS = [["court", "Court"], ["detaille", "Détaillé"]];
+
+  // État de la page : vide à chaque ouverture (rien n'est gardé sur le poste).
+  // « tous » : toutes les cartes de tous les thèmes, sans filtre (choix de départ).
+  var etat = { paquet: "tous", main: [], civilite: "les-deux", version: "court" };
+
+  // Toutes les cartes de tous les paquets, par clé : la main peut mêler plusieurs thèmes.
+  var CARTES = {};
+  PAQUETS.forEach(function (p) {
+    p.cartes.forEach(function (c, i) { CARTES[c.cle] = { carte: c, paquet: p, rang: i + 1, total: p.cartes.length }; });
+  });
+
+  function el(balise, classe, texte) {
+    var e = document.createElement(balise);
+    if (classe) e.className = classe;
+    if (texte != null) e.textContent = typo(texte);
+    return e;
+  }
+  function svgCarte(c, taille) {
+    if (c.icone && M.TRACES[c.icone]) return M.icone(c.icone, taille);
+    return '<svg class="icone" width="' + taille + '" height="' + taille + '" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" focusable="false"><path d="' + c.trace + '"/></svg>';
+  }
+  function deux(n) { return (n < 10 ? "0" : "") + n; }
+  function reduit() { return window.matchMedia("(prefers-reduced-motion: reduce)").matches; }
+  // Mouvement : les jetons CSS de :root (--reco-d-*, --reco-sortie, --reco-entree) sont la seule source ; le script les lit.
+  var MVT = (function () {
+    var s = getComputedStyle(document.documentElement), lit = function (n, v) { return s.getPropertyValue(n).trim() || v; };
+    var ms = function (n, v) { var x = lit(n, ""); return x ? parseFloat(x) * (/ms$/.test(x) ? 1 : 1000) : v; };
+    return { appui: ms("--reco-d-appui", 120), survol: ms("--reco-d-survol", 180), deplacement: ms("--reco-d-deplacement", 240),
+             ouverture: ms("--reco-d-ouverture", 320), sortie: lit("--reco-sortie", "cubic-bezier(.2, .8, .2, 1)"), entree: lit("--reco-entree", "cubic-bezier(.4, 0, 1, 1)") };
+  })();
+  // Typographie à l'affichage seulement (le mail copié garde des espaces ordinaires) : espace fine insécable avant % € : ; ? ! »,
+  // après « et entre les groupes de milliers, pour qu'aucun signe ni groupe de chiffres ne passe seul à la ligne.
+  function typo(t) {
+    return String(t).replace(/(\d)[ \u00a0](?=\d{3}(?!\d))/g, "$1\u202f").replace(/[ \u00a0]([%€:;?!»])/g, "\u202f$1").replace(/«[ \u00a0]/g, "«\u202f");
+  }
+  function typoNoeuds(racine) {
+    var w = document.createTreeWalker(racine, NodeFilter.SHOW_TEXT), n;
+    while ((n = w.nextNode())) { var t = typo(n.nodeValue); if (t !== n.nodeValue) n.nodeValue = t; }
+  }
+  // Échelle de la main à l'écran (zoom 0,855 de #contenu) : rapport entre sa largeur affichée et sa largeur de mise en page.
+  // Mesuré plutôt que lu dans getComputedStyle : juste quel que soit le moteur (zoom « normal », ou déjà compté), jamais divisé deux fois.
+  function echelleMain() { var m = $("main"); return m.offsetWidth ? m.getBoundingClientRect().width / m.offsetWidth : 1; }
+  var MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  function annonce(t) { var a = $("annonce"); a.textContent = ""; setTimeout(function () { a.textContent = t; }, 30); }
+  // Glissement des cartes de la main d'une place à l'autre (FLIP) : photo des places avant, puis chaque carte
+  // part de son ancienne place. Par la propriété translate, qui ne gêne pas le transform du survol.
+  function photoMain() {
+    var p = {};
+    Array.prototype.forEach.call($("main").children, function (li) { if (li.dataset.cle) p[li.dataset.cle] = li.getBoundingClientRect(); });
+    return p;
+  }
+  function rejoueMain(avant, sauf) {
+    if (reduit()) return;
+    var z = echelleMain() || 1;
+    Array.prototype.forEach.call($("main").children, function (li) {
+      var a = avant[li.dataset.cle];
+      if (!a || li.dataset.cle === sauf) return;
+      var b = li.getBoundingClientRect(), dx = (a.left - b.left) / z, dy = (a.top - b.top) / z;
+      if (Math.abs(dx) + Math.abs(dy) < 1) return;
+      li.animate([{ translate: dx + "px " + dy + "px" }, { translate: "0 0" }], { duration: MVT.deplacement, easing: MVT.sortie });
+    });
+  }
+
+  // Groupe de boutons à segments, sur le modèle de commun.js (pas de liste déroulante).
+  function segments(conteneur, choix, valeur, change) {
+    conteneur.textContent = "";
+    choix.forEach(function (ch) {
+      var b = el("button", "", ch[1]);
+      b.type = "button";
+      b.dataset.valeur = ch[0];
+      b.setAttribute("aria-pressed", String(ch[0] === valeur));
+      b.addEventListener("click", function () {
+        Array.prototype.forEach.call(conteneur.children, function (x) { x.setAttribute("aria-pressed", String(x === b)); });
+        change(ch[0]);
+      });
+      conteneur.appendChild(b);
+    });
+  }
+
+  // Face avant, commune aux cartes du jeu et aux cartes en main.
+  // petit : carte de la main ; "grand" : carte de la fenêtre de détail (sans pied) ; sinon : carte du jeu.
+  function cadreRecto(info, mode) {
+    var petit = mode === true, grand = mode === "grand";
+    var c = info.carte, cadre = el("span", "reco-cadre");
+    cadre.dataset.paquet = info.paquet.cle;   // la trame de la vignette suit le thème
+    var bandeau = el("span", "reco-bandeau");
+    bandeau.appendChild(el("span", "", info.paquet.nom));
+    // Grande carte : le nom du thème seul ; le seul compteur est celui de la navigation (rang dans la liste affichée).
+    if (!grand) bandeau.appendChild(el("span", "", deux(info.rang) + " / " + deux(info.total)));
+    cadre.appendChild(bandeau);
+    var image = el("span", "reco-image");
+    image.innerHTML = svgCarte(c, petit ? 30 : 50);
+    image.setAttribute("aria-hidden", "true");
+    cadre.appendChild(image);
+    var titre = el(grand ? "h2" : "span", "reco-titre", c.titre);
+    if (grand) titre.id = "detailTitre";
+    cadre.appendChild(titre);
+    cadre.appendChild(el("span", "reco-sous", c.sous));
+    if (!petit) {
+      cadre.appendChild(el("span", "reco-accroche", c.accroche));
+      var pied = el("span", "reco-pied");
+      if (!grand) {
+        pied.innerHTML = M.icone("caret", 10) + "<span>Voir le détail</span>";
+        pied.firstChild.style.transform = "rotate(-90deg)";
+        cadre.appendChild(pied);
+      }
+    }
+    return cadre;
+  }
+
+  // ---------- Le jeu ----------
+  // Toutes les cartes de tous les paquets sont posées une fois ; le thème et la recherche les
+  // montrent ou les cachent.
+  var elementsJeu = {};
+  function dessineJeu() {
+    var jeu = $("jeu");
+    PAQUETS.forEach(function (p) { p.cartes.forEach(function (c) {
+      var info = CARTES[c.cle];
+      var carte = el("div", "reco-carte");
+      carte.addEventListener("pointerdown", function (e) { prendCarte(e, c.cle, "jeu"); });
+      var recto = el("button", "reco-face reco-recto");
+      recto.type = "button";
+      recto.setAttribute("aria-label", c.titre + " — " + c.accroche + " Voir le détail");
+      recto.setAttribute("aria-haspopup", "dialog");
+      recto.appendChild(cadreRecto(info, false));
+      var badge = el("span", "reco-badge");
+      badge.innerHTML = M.icone("valide", 13) + "<span>En main</span>";
+      recto.querySelector(".reco-image").appendChild(badge);   // tampon posé dans la vignette
+      carte.appendChild(recto);
+      jeu.appendChild(carte);
+      elementsJeu[c.cle] = { carte: carte, recto: recto, paquet: p.cle, texte: texteCarte(c, p) };
+      recto.addEventListener("click", function () { ouvreDetail(c.cle); });
+    }); });
+    var aucune = el("p", "vide reco-aucune");
+    aucune.id = "aucune";
+    aucune.hidden = true;
+    jeu.appendChild(aucune);
+  }
+
+  // ---------- Recherche ----------
+  function simplifie(t) { return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+  function texteCarte(c, p) {
+    var morceaux = [p.nom, c.titre, c.sous, c.accroche, c.mots, c.mail.titre, c.mail.accroche, c.mail.conclusion];
+    c.rubriques.forEach(function (r) { morceaux.push(r.titre, r.court, r.detail, r.apres); (r.liste || []).forEach(function (x) { morceaux.push(x); }); });
+    return simplifie(morceaux.join(" "));
+  }
+  var champRecherche = null;
+  function rechercheCartes() {
+    champRecherche = $("rechercheCartes");
+    var croix = document.querySelector(".reco-recherche .effacer-recherche");
+    croix.innerHTML = M.icone("fermer", 18);
+    var vide = function () { champRecherche.value = ""; filtre(true); };
+    croix.addEventListener("click", function () { vide(); champRecherche.focus(); });
+    champRecherche.addEventListener("input", function () { filtre(false); });
+    champRecherche.addEventListener("keydown", function (e) { if (e.key === "Escape" && champRecherche.value) { vide(); e.stopPropagation(); } });
+  }
+  // Sans recherche : les cartes du thème choisi. Avec : les cartes de tous les thèmes qui
+  // contiennent chaque mot tapé (sans tenir compte des accents ni des majuscules).
+  function filtre(distribue) {
+    var q = champRecherche ? champRecherche.value.trim() : "";
+    var mots = simplifie(q).split(/\s+/).filter(Boolean);
+    var paquet = PAQUETS.filter(function (p) { return p.cle === etat.paquet; })[0];
+    var nbCartes = Object.keys(elementsJeu).length;
+    $("majPaquet").textContent = etat.paquet === "tous" ? nbCartes + " cartes" : paquet ? paquet.maj : "";
+    var n = 0, total = Object.keys(elementsJeu).length, apparues = [];
+    Object.keys(elementsJeu).forEach(function (cle) {
+      var e = elementsJeu[cle];
+      var montre = mots.length ? mots.every(function (m) { return e.texte.indexOf(m) !== -1; }) : etat.paquet === "tous" || e.paquet === etat.paquet;
+      if (montre && e.carte.hidden) apparues.push(e.carte);
+      e.carte.hidden = !montre;
+      if (montre) n++;
+    });
+    // Choix d'un thème ou recherche effacée (jamais pendant la frappe) : les cartes qui reviennent sur la table sont
+    // « distribuées », 8 au plus, 220 ms en tout. L'opacité ne retire pas la carte du test de clic : elle est cliquable tout de suite.
+    if (distribue === true && !reduit()) apparues.slice(0, 8).forEach(function (c, i) {
+      c.getAnimations().forEach(function (a) { if (a.id === "distribue") a.cancel(); });
+      var a = c.animate([{ opacity: 0, translate: "0 10px" }, { opacity: 1, translate: "0 0" }],
+        { duration: MVT.survol, delay: i * 8, easing: MVT.sortie, fill: "backwards" });
+      a.id = "distribue";
+    });
+    $("compteur").textContent = mots.length ? n + (n > 1 ? " cartes" : " carte") + " sur " + total : "";
+    $("aucune").textContent = "Aucune carte ne correspond à « " + q + " ». Essayez un autre mot : plafond, impôt, salariés…";
+    $("aucune").hidden = !mots.length || n > 0;
+    $("paquets").classList.toggle("en-recherche", mots.length > 0);
+    $("jeu").scrollLeft = 0;   // téléphone : la rangée repart de la première carte affichée
+  }
+
+  function majJeu() {
+    Object.keys(elementsJeu).forEach(function (cle) {
+      var carte = elementsJeu[cle].carte, dedans = etat.main.indexOf(cle) !== -1;
+      // Coup de tampon : seulement quand la carte vient d'être mise en main (pas au premier affichage,
+      // ni quand un thème ou une recherche la fait réapparaître).
+      if (dedans && majJeu.deja && !carte.classList.contains("en-main")) {
+        carte.classList.add("vient-d-arriver");
+        setTimeout(function () { carte.classList.remove("vient-d-arriver"); }, 400);
+      }
+      if (!dedans) carte.classList.remove("vient-d-arriver");
+      carte.classList.toggle("en-main", dedans);
+    });
+    majJeu.deja = true;
+    if (modale && modale.open) remplitDetail(enDetail);
+  }
+
+  // ---------- Détail d'une carte ----------
+  // Un clic sur une carte du jeu l'ouvre en grand, au centre, sur fond sombre, avec son contenu détaillé.
+  // Flèches (boutons ou clavier) : carte précédente ou suivante parmi celles affichées. Échap, croix
+  // ou clic sur le fond : fermeture, et le focus revient sur la carte.
+  var modale = null, enDetail = null;
+  function cartesAffichees() {
+    return Object.keys(elementsJeu).filter(function (k) { return !elementsJeu[k].carte.hidden; });
+  }
+  function ouvreDetail(cle) {
+    if (!modale) {
+      modale = el("dialog", "reco-modale");
+      modale.setAttribute("aria-labelledby", "detailTitre");
+      document.body.appendChild(modale);
+      modale.addEventListener("click", function (e) { if (e.target === modale) fermeDetail(); });
+      // Échap : même sortie animée, seulement si le navigateur laisse annuler la fermeture native. Sinon (Chrome, second Échap
+      // sans autre action), la fenêtre se ferme tout de suite et le gestionnaire « close » désarme la fermeture en cours.
+      modale.addEventListener("cancel", function (e) { if (e.cancelable) { e.preventDefault(); fermeDetail(); } });
+      modale.addEventListener("keydown", function (e) {
+        if (e.key === "ArrowLeft" || e.key === "ArrowRight") { e.preventDefault(); voisine(e.key === "ArrowLeft" ? -1 : 1); }
+      });
+      balayage(modale);
+      window.addEventListener("resize", function () { if (modale.open) finDetail(modale.querySelector(".reco-grande-detail")); });
+      modale.addEventListener("close", function () {
+        arreteFermeture();
+        document.documentElement.classList.remove("reco-modale-ouverte");
+        var e = elementsJeu[enDetail];
+        if (e && !e.carte.hidden) e.recto.focus({ preventScroll: true });
+      });
+    }
+    var ouverture = !modale.open;
+    arreteFermeture();
+    remplitDetail(cle, ouverture ? "entre" : "");
+    if (ouverture) {
+      modale.showModal();
+      document.documentElement.classList.add("reco-modale-ouverte");
+      origineDepuisCarte(cle);
+    }
+    // Focus initial sur le texte du détail (pas sur « Mettre en main » : Entrée ne doit pas jouer la carte sans lecture).
+    var texte = modale.querySelector(".reco-grande-detail");
+    if (texte) texte.focus({ preventScroll: true });
+  }
+  // Point de départ de l'ouverture (et d'arrivée de la fermeture) : le centre de la carte dans le jeu, si elle est
+  // à l'écran (et, sur téléphone, dans la partie visible de la rangée). Sinon : au centre, en simple fondu (classe .centre).
+  function origineDepuisCarte(cle) {
+    var g = modale.querySelector(".reco-grande"), e = elementsJeu[cle];
+    if (!g) return;
+    var a = e && !e.carte.hidden ? e.carte.getBoundingClientRect() : null, j = $("jeu").getBoundingClientRect();
+    var cx = a && a.left + a.width / 2, cy = a && a.top + a.height / 2;
+    var visible = a && a.width > 0 &&
+      cx >= Math.max(0, j.left) && cx <= Math.min(window.innerWidth, j.right) &&
+      cy >= Math.max(0, j.top) && cy <= Math.min(window.innerHeight, j.bottom);
+    modale.classList.toggle("centre", !visible);
+    // Place de la grande carte sans ses transformations (l'animation tourne déjà) : offsetLeft/Top, la fenêtre couvrant l'écran depuis (0, 0).
+    g.style.transformOrigin = visible ? (cx - g.offsetLeft) + "px " + (cy - g.offsetTop) + "px" : "";
+  }
+  // Fermeture animée. Un seul jeton à la fois ; tout ce qui ferme ou rouvre la fenêtre le désarme (pas de course).
+  var fermeture = null;
+  function arreteFermeture() {
+    if (fermeture) { clearTimeout(fermeture.minuteur); if (fermeture.g) fermeture.g.removeEventListener("animationend", fermeture.fin); fermeture = null; }
+    if (modale) modale.classList.remove("ferme");
+  }
+  function fermeDetail() {
+    if (!modale || !modale.open || fermeture) return;
+    if (reduit()) { modale.close(); return; }
+    origineDepuisCarte(enDetail);   // la carte retourne à sa place (celle de la carte affichée, après les flèches)
+    modale.classList.add("ferme");
+    var jeton = { g: modale.querySelector(".reco-grande") };
+    jeton.fin = function (ev) {
+      // animationend remonte des enfants et des pseudo-éléments (reflet du cadre) : seule la sortie de la grande carte compte.
+      if (ev && (ev.target !== jeton.g || ev.animationName.indexOf("reco-ferme") !== 0)) return;
+      if (fermeture !== jeton) return;
+      arreteFermeture();
+      if (modale.open) modale.close();
+    };
+    jeton.minuteur = setTimeout(function () { jeton.fin(); }, MVT.survol + 80);   // filet si animationend ne vient pas
+    if (jeton.g) jeton.g.addEventListener("animationend", jeton.fin);
+    fermeture = jeton;
+  }
+  // Téléphone : balayer la carte vers la gauche ou la droite montre la suivante ou la précédente.
+  function balayage(m) {
+    var b = null, bloque = 0;
+    m.addEventListener("pointerdown", function (e) {
+      if (e.pointerType === "mouse" || !e.target.closest(".reco-grande") || e.target.closest("button")) return;
+      b = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: 0, horizontal: null, g: m.querySelector(".reco-grande") };
+    });
+    m.addEventListener("pointermove", function (e) {
+      if (!b || e.pointerId !== b.id) return;
+      var dx = e.clientX - b.x, dy = e.clientY - b.y;
+      if (b.horizontal === null && Math.abs(dx) + Math.abs(dy) > 10) {
+        b.horizontal = Math.abs(dx) > Math.abs(dy) * 1.2;
+        if (b.horizontal && b.g) { b.g.style.willChange = "translate"; b.g.style.transition = "none"; }   // le temps du geste seulement
+      }
+      if (!b.horizontal) return;
+      var liste = cartesAffichees(), i = liste.indexOf(enDetail), bout = (dx > 0 && i <= 0) || (dx < 0 && i >= liste.length - 1);
+      b.dx = dx;
+      if (b.g) b.g.style.translate = dx * (bout ? .15 : .5) + "px 0";   // résistance au bout du jeu
+    });
+    var fin = function (e) {
+      if (!b || e.pointerId !== b.id) return;
+      var dx = b.dx, g = b.g, horizontal = b.horizontal;
+      b = null;
+      if (!horizontal) return;
+      bloque = Date.now() + 400;   // le clic qui suit un balayage ne déclenche rien (lien, carte, fond)
+      if (Math.abs(dx) > 60) { var avant = enDetail; voisine(dx < 0 ? 1 : -1); if (enDetail !== avant) return; }
+      if (g) {
+        g.style.transition = "translate " + MVT.deplacement + "ms " + MVT.sortie; g.style.translate = "";
+        setTimeout(function () { g.style.willChange = ""; g.style.transition = ""; }, MVT.deplacement + 20);
+      }
+    };
+    m.addEventListener("pointerup", fin);
+    m.addEventListener("pointercancel", fin);
+    m.addEventListener("click", function (e) {
+      if (Date.now() < bloque) { bloque = 0; e.preventDefault(); e.stopPropagation(); }
+    }, true);
+  }
+  function voisine(sens) {
+    var liste = cartesAffichees(), i = liste.indexOf(enDetail) + sens;
+    if (i < 0 || i >= liste.length) return;
+    remplitDetail(liste[i], sens < 0 ? "vers-g" : "vers-d");
+    var bouton = modale.querySelector(sens < 0 ? ".reco-precedente" : ".reco-suivante");
+    (bouton && !bouton.disabled ? bouton : modale.querySelector(".reco-grande-actions .btn")).focus({ preventScroll: true });
+  }
+  // Position dans la navigation : « 2 / 30 » à l'écran, « Carte 2 sur 30 » pour le lecteur d'écran.
+  function ecritPosition(span, rang, n) {
+    span.textContent = "";
+    if (rang < 0) return;
+    var vu = el("span", "", (rang + 1) + " / " + n);
+    vu.setAttribute("aria-hidden", "true");
+    span.appendChild(vu);
+    span.appendChild(el("span", "sr-only", "Carte " + (rang + 1) + " sur " + n));
+  }
+  // Fondu du bas du détail : tant que le texte continue sous le bord. Mesure au défilement, une fois par image.
+  function finDetail(d) {
+    if (!d || d.majFin) return;
+    d.majFin = requestAnimationFrame(function () {
+      d.majFin = 0;
+      d.classList.toggle("deborde", d.scrollTop + d.clientHeight < d.scrollHeight - 2);
+    });
+  }
+  // Mise à jour sur place de la carte affichée (après « Mettre en main », ou un changement de la main) : seuls le bouton,
+  // la position et les flèches changent. Rien n'est reconstruit : ni animation rejouée, ni défilement perdu, ni focus
+  // perdu, ni relecture par le lecteur d'écran.
+  function majDetail() {
+    var g = modale && modale.querySelector(".reco-grande");
+    if (!g || g.dataset.cle !== enDetail) return false;
+    var enMain = etat.main.indexOf(enDetail) !== -1, liste = cartesAffichees(), rang = liste.indexOf(enDetail);
+    var action = g.querySelector(".reco-grande-actions .btn");
+    action.textContent = enMain ? "Retirer de la main" : "Mettre en main";
+    action.classList.toggle("ghost", enMain);
+    ecritPosition(g.querySelector(".reco-position"), rang, liste.length);
+    g.querySelector(".reco-precedente").disabled = rang <= 0;
+    g.querySelector(".reco-suivante").disabled = rang < 0 || rang >= liste.length - 1;
+    return true;
+  }
+  // effet : "entre" (ouverture), "vers-g" / "vers-d" (carte voisine) : la grande carte est reconstruite.
+  // Sans effet, pour la carte déjà affichée : mise à jour sur place (majDetail).
+  function remplitDetail(cle, effet) {
+    if (!effet && cle === enDetail && majDetail()) return;
+    enDetail = cle;
+    var info = CARTES[cle], c = info.carte, enMain = etat.main.indexOf(cle) !== -1;
+    var grande = el("div", "reco-grande" + (effet ? " " + effet : ""));
+    grande.dataset.cle = cle;
+    grande.appendChild(cadreRecto(info, "grand"));
+    var detail = el("dl", "reco-grande-detail");
+    detail.tabIndex = 0;
+    detail.setAttribute("aria-label", "Détail de la recommandation");
+    c.rubriques.forEach(function (r) {
+      detail.appendChild(el("dt", "", r.titre));
+      var dd = el("dd");
+      dd.appendChild(el("p", "", r.detail || r.court));
+      if (r.liste) {
+        var ul = el("ul");
+        r.liste.forEach(function (x) { ul.appendChild(el("li", "", x)); });
+        dd.appendChild(ul);
+      }
+      if (r.apres) dd.appendChild(el("p", "", r.apres));
+      detail.appendChild(dd);
+    });
+    grande.appendChild(detail);
+    detail.addEventListener("scroll", function () { finDetail(detail); }, { passive: true });
+    var liste = cartesAffichees(), rang = liste.indexOf(cle);
+    var actions = el("div", "reco-grande-actions");
+    var prec = el("button", "reco-nav reco-precedente");
+    prec.type = "button";
+    prec.setAttribute("aria-label", "Carte précédente");
+    prec.title = "Carte précédente (flèche gauche)";
+    prec.innerHTML = M.icone("caretGauche", 18);
+    prec.disabled = rang <= 0;
+    prec.addEventListener("click", function () { voisine(-1); });
+    var position = el("span", "reco-position");
+    ecritPosition(position, rang, liste.length);
+    var suiv = el("button", "reco-nav reco-suivante");
+    suiv.type = "button";
+    suiv.setAttribute("aria-label", "Carte suivante");
+    suiv.title = "Carte suivante (flèche droite)";
+    suiv.innerHTML = M.icone("caretDroite", 18);
+    suiv.disabled = rang < 0 || rang >= liste.length - 1;
+    suiv.addEventListener("click", function () { voisine(1); });
+    var action = el("button", "btn" + (enMain ? " ghost" : ""), enMain ? "Retirer de la main" : "Mettre en main");
+    action.type = "button";
+    action.addEventListener("click", function () {
+      var ajout = etat.main.indexOf(cle) === -1;
+      if (ajout) { etat.main.push(cle); derniereArrivee = cle; }
+      else etat.main = etat.main.filter(function (k) { return k !== cle; });
+      maj();   // la grande carte est mise à jour sur place : le bouton garde le focus, le retour d'appui est son :active
+      annonce(ajout ? "« " + c.titre + " » mise en main, " + etat.main.length + " en main." : "« " + c.titre + " » retirée de la main.");
+      var b = modale.querySelector(".reco-grande-actions .btn");
+      if (b) b.focus({ preventScroll: true });
+    });
+    actions.appendChild(prec);
+    actions.appendChild(position);
+    actions.appendChild(suiv);
+    actions.appendChild(action);
+    grande.appendChild(actions);
+    var fermer = el("button", "reco-fermer");
+    fermer.type = "button";
+    fermer.setAttribute("aria-label", "Fermer le détail");
+    fermer.title = "Fermer (Échap)";
+    fermer.innerHTML = M.icone("fermer", 18);
+    fermer.addEventListener("click", fermeDetail);
+    grande.appendChild(fermer);
+    modale.textContent = "";
+    modale.appendChild(grande);
+    finDetail(detail);
+  }
+
+  // ---------- La main ----------
+  // La main au clavier : un seul arrêt de tabulation pour toute la main (focus mobile). La carte qui le porte est focusMain.
+  var focusMain = null;
+  function porteFocus(cle) {
+    focusMain = cle;
+    Array.prototype.forEach.call($("main").children, function (x) { if (x.dataset.cle) x.tabIndex = x.dataset.cle === cle ? 0 : -1; });
+  }
+  function focusCarteMain(cle) {
+    var li = cle && $("main").querySelector('[data-cle="' + cle + '"]');
+    if (li) { porteFocus(cle); li.focus({ preventScroll: true }); li.scrollIntoView({ block: "nearest" }); return true; }
+    return false;
+  }
+  function majMain() {
+    var main = $("main");
+    main.textContent = "";
+    if (etat.main.indexOf(focusMain) === -1) focusMain = etat.main[0] || null;
+    etat.main.forEach(function (cle, i) {
+      var info = CARTES[cle];
+      var li = el("li", "reco-mini");
+      li.dataset.cle = cle;
+      li.tabIndex = cle === focusMain ? 0 : -1;
+      li.setAttribute("aria-label", (i + 1) + " sur " + etat.main.length + " : " + info.carte.titre);
+      li.setAttribute("aria-describedby", "aideMain");   // les consignes sont lues une fois, pas répétées dans chaque nom
+      li.addEventListener("focus", function () { if (focusMain !== cle) porteFocus(cle); });
+      li.addEventListener("keydown", function (e) { clavierMain(e, cle); });
+      li.addEventListener("pointerdown", function (e) { prendCarte(e, cle, "main"); });
+      if (cle === derniereArrivee) li.classList.add("arrivee");
+      li.appendChild(cadreRecto(info, true));
+      var retirer = el("button", "reco-retirer");
+      retirer.type = "button";
+      retirer.title = "Retirer de la main";
+      retirer.setAttribute("aria-label", "Retirer « " + info.carte.titre + " » de la main");
+      retirer.innerHTML = M.icone("fermer", 14);
+      retirer.tabIndex = -1;   // cliquable, mais hors de la tabulation : Suppr fait le même travail
+      retirer.addEventListener("click", function () { retireDeMain(cle); });
+      li.appendChild(retirer);
+      main.appendChild(li);
+    });
+    $("mainVide").hidden = etat.main.length > 0;
+    $("viderMain").disabled = !etat.main.length;
+  }
+
+  // ---------- Sortie de la main : retournement, dos « Plein cadre », évaporation (brume) ----------
+  // envole(element) : une copie de la carte, posée à sa place sur la page, se soulève, se retourne (0,52 s),
+  // montre son dos (0,42 s) puis s'évapore (1,1 s). L'état est déjà à jour : la copie n'est qu'un effet.
+  var envols = 0, filtresEnvol = null;
+  function pause(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function deroule(duree, pas) {
+    return new Promise(function (fin) {
+      var t0 = performance.now();
+      requestAnimationFrame(function image(t) {
+        var k = Math.min(1, Math.max(0, (t - t0) / duree));
+        pas(k);
+        if (k < 1) requestAnimationFrame(image); else fin();
+      });
+    });
+  }
+  function dosDeCarte() {
+    var d = el("div", "reco-envol-face reco-dos"), pied = el("div", "reco-dos-pied"), mot = document.querySelector(".logo svg.mot, .logo-barre svg");
+    if (mot) pied.appendChild(mot.cloneNode(true));
+    pied.appendChild(el("span", "", "Recommandations"));
+    d.appendChild(pied);
+    d.appendChild(el("span", "reco-dos-reflet"));
+    return d;
+  }
+  function filtreBrume(n) {
+    if (!filtresEnvol) {
+      var s = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      s.setAttribute("width", "0"); s.setAttribute("height", "0"); s.setAttribute("aria-hidden", "true");
+      s.style.position = "absolute";
+      filtresEnvol = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+      s.appendChild(filtresEnvol);
+      document.body.appendChild(s);
+    }
+    var f = document.createElementNS("http://www.w3.org/2000/svg", "filter");
+    f.id = "reco-brume-" + n;
+    ["x", "y"].forEach(function (a) { f.setAttribute(a, "-50%"); });
+    ["width", "height"].forEach(function (a) { f.setAttribute(a, "200%"); });
+    f.setAttribute("color-interpolation-filters", "sRGB");
+    f.innerHTML = '<feTurbulence type="fractalNoise" baseFrequency="0.011 0.028" numOctaves="2" seed="' + n + '" result="bruit"/>' +
+      '<feDisplacementMap in="SourceGraphic" in2="bruit" scale="0" xChannelSelector="R" yChannelSelector="G" result="deplace"/>' +
+      '<feGaussianBlur in="deplace" stdDeviation="0"/>';
+    filtresEnvol.appendChild(f);
+    return f;
+  }
+  function brume(boite, tourne) {
+    var n = ++envols, f = filtreBrume(n), dep = f.querySelector("feDisplacementMap"), flou = f.querySelector("feGaussianBlur"), turb = f.querySelector("feTurbulence");
+    tourne.style.filter = "url(#" + f.id + ")";
+    var r = boite.getBoundingClientRect(), volutes = [];
+    for (var i = 0; i < 6; i++) {
+      var v = el("span", "reco-volute"), taille = r.width * (0.35 + Math.random() * 0.35);
+      v.style.width = v.style.height = taille + "px";
+      v.style.left = (r.left + Math.random() * r.width - taille / 2) + "px";
+      v.style.top = (r.top + r.height * (0.25 + Math.random() * 0.5) - taille / 2) + "px";
+      document.body.appendChild(v);
+      volutes.push({ el: v, dx: (Math.random() - 0.5) * 50, dy: -(50 + Math.random() * 80), retard: Math.random() * 0.25 });
+    }
+    return deroule(1100, function (k) {
+      var e = k * k;
+      dep.setAttribute("scale", (r.width * 0.75 * e).toFixed(1));
+      flou.setAttribute("stdDeviation", (r.width / 16 * e).toFixed(2));
+      turb.setAttribute("baseFrequency", (0.011 + 0.01 * k).toFixed(4) + " " + (0.028 - 0.012 * k).toFixed(4));
+      tourne.style.transform = "translateY(" + (-8 - r.height * 0.22 * e).toFixed(1) + "px) scale(" + (1.03 + 0.08 * k).toFixed(3) + ")";
+      tourne.style.opacity = String(Math.max(0, 1 - Math.pow(k, 1.4)));
+      volutes.forEach(function (v) {
+        var q = Math.max(0, (k - v.retard) / (1 - v.retard));
+        v.el.style.opacity = String(Math.sin(q * Math.PI) * 0.85);
+        v.el.style.transform = "translate(" + (v.dx * q).toFixed(1) + "px," + (v.dy * q).toFixed(1) + "px) scale(" + (0.6 + q * 0.9).toFixed(2) + ")";
+      });
+    }).then(function () { f.remove(); volutes.forEach(function (v) { v.el.remove(); }); });
+  }
+  // Le cadre de la main garde sa hauteur tant qu'une carte s'envole : il ne rétrécit (en douceur) qu'après la brume.
+  var envolsEnCours = 0;
+  function tientMain() {
+    var c = $("cadreMain");
+    if (!envolsEnCours++) { c.style.minHeight = c.offsetHeight + "px"; c.classList.add("envol-en-cours"); }
+  }
+  function relacheMain() {
+    if (--envolsEnCours > 0) return;
+    var c = $("cadreMain"), avant = c.offsetHeight;
+    c.style.minHeight = "";
+    c.classList.remove("envol-en-cours");
+    var apres = c.offsetHeight;
+    if (apres < avant && !reduit()) c.animate([{ height: avant + "px" }, { height: apres + "px" }], { duration: 260, easing: "cubic-bezier(.3,.7,.2,1)" });
+  }
+  function envole(source, retard) {
+    if (!source || !source.isConnected || reduit()) return;
+    var r = source.getBoundingClientRect(), l = source.offsetWidth, h = source.offsetHeight;
+    if (!r.width || !l || r.bottom < 0 || r.top > window.innerHeight) return;
+    tientMain();
+    var boite = el("div", "reco-envol"), tourne = el("div", "reco-envol-tourne"), recto = el("div", "reco-envol-face reco-envol-recto");
+    boite.style.left = r.left + "px"; boite.style.top = r.top + "px";
+    boite.style.width = r.width + "px"; boite.style.height = r.height + "px";
+    boite.style.fontSize = (r.width / 15) + "px";
+    var copie = source.cloneNode(true);
+    copie.removeAttribute("id"); copie.removeAttribute("style"); copie.removeAttribute("tabindex");
+    copie.classList.remove("reco-fantome", "tactile", "arrivee", "appui", "en-glisse");
+    copie.querySelectorAll(".reco-retirer").forEach(function (b) { b.remove(); });
+    copie.style.width = l + "px"; copie.style.height = h + "px";
+    copie.style.transform = "scale(" + (r.width / l) + ")";
+    recto.appendChild(copie);
+    tourne.appendChild(recto);
+    tourne.appendChild(dosDeCarte());
+    boite.appendChild(tourne);
+    document.body.appendChild(boite);
+    var fini = function () { boite.remove(); relacheMain(); };
+    pause(retard || 0).then(function () {
+      return tourne.animate([
+        { transform: "translateY(0) rotateY(0deg) scale(1)" },
+        { transform: "translateY(-14px) rotateY(90deg) scale(1.06)", offset: .5 },
+        { transform: "translateY(-8px) rotateY(180deg) scale(1.03)" }
+      ], { duration: 520, easing: "cubic-bezier(.35,.6,.25,1)", fill: "forwards" }).finished;
+    }).then(function () {
+      // Dos visible : la copie est figée côté dos, sans 3D, pour que le filtre de brume s'applique proprement.
+      tourne.getAnimations().forEach(function (a) { a.cancel(); });
+      tourne.style.transform = "translateY(-8px) scale(1.03)";
+      boite.classList.add("retournee");
+      return pause(420);
+    }).then(function () { return brume(boite, tourne); }).then(fini, fini);
+  }
+  // Image du dos chargée d'avance, pour qu'elle soit là au premier retournement.
+  window.addEventListener("load", function () {
+    setTimeout(function () { new Image().src = document.documentElement.classList.contains("categorie-cabinet") ? "images/fond-tempete-cabinet.webp" : "images/fond-tempete.webp"; }, 1500);
+  });
+
+  // Retrait (croix ou Suppr) : les suivantes glissent dans la place libérée, le focus passe à la voisine.
+  function retireDeMain(cle) {
+    var i = etat.main.indexOf(cle), titre = CARTES[cle].carte.titre, avant = photoMain(), dansMain = $("main").contains(document.activeElement);
+    envole($("main").querySelector('[data-cle="' + cle + '"]'));   // la carte se retourne et s'évapore
+    etat.main.splice(i, 1);
+    if (focusMain === cle) focusMain = etat.main[Math.min(i, etat.main.length - 1)] || null;
+    maj();
+    rejoueMain(avant);
+    if (!focusCarteMain(focusMain) && dansMain) {
+      var repli = document.querySelector(".reco-carte:not([hidden]) .reco-recto");
+      if (repli) repli.focus({ preventScroll: true });
+    }
+    annonce("« " + titre + " » retirée de la main." + (etat.main.length ? "" : " La main est vide."));
+  }
+  // ← → : carte voisine ; Début / Fin : première, dernière ; Maj + ← → : déplacer la carte (l'ordre du mail) ;
+  // Suppr (et Retour arrière sur Mac, qui n'a pas de touche Suppr) : la retirer.
+  function clavierMain(e, cle) {
+    if (e.target !== e.currentTarget || e.altKey || e.ctrlKey || e.metaKey) return;
+    var i = etat.main.indexOf(cle), n = etat.main.length;
+    var sens = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (sens && e.shiftKey) {
+      e.preventDefault();
+      var j = i + sens;
+      if (j < 0 || j >= n) return;
+      var avant = photoMain();
+      etat.main.splice(i, 1);
+      etat.main.splice(j, 0, cle);
+      maj();
+      rejoueMain(avant);
+      focusCarteMain(cle);
+      annonce("« " + CARTES[cle].carte.titre + " » en position " + (j + 1) + " sur " + n + ".");
+    } else if (sens || e.key === "Home" || e.key === "End") {
+      e.preventDefault();
+      var k = e.key === "Home" ? 0 : e.key === "End" ? n - 1 : Math.max(0, Math.min(n - 1, i + sens));
+      focusCarteMain(etat.main[k]);
+    } else if (e.key === "Delete" || (e.key === "Backspace" && MAC)) {
+      e.preventDefault();
+      retireDeMain(cle);
+    }
+  }
+
+  // ---------- Le mail ----------
+  // Blocs : { p: texte } paragraphe ; { titre: texte } titre de recommandation ;
+  // { puces: [{ titre, texte, sous: [textes] }] } liste à puces.
+  function minuscule(t) { return t.charAt(0).toLowerCase() + t.slice(1); }
+  function blocsMail() {
+    var cartes = etat.main.map(function (k) { return CARTES[k].carte; });
+    if (!cartes.length) return [];
+    var civ = CIVILITES.filter(function (c) { return c[0] === etat.civilite; })[0][1];
+    var blocs = [{ p: "Bonjour " + civ + "," }];
+    // Nom du client saisi : « En examinant le dossier de Martin SARL » (« d' » devant une voyelle).
+    var client = nomClient();
+    var dossier = !client ? "votre dossier"
+      : "le dossier " + (/^[aeiouyhàâäéèêëîïôöùûü]/i.test(client) ? "d'" : "de ") + client;
+    blocs.push({ p: cartes.length > 1
+      ? "En examinant " + dossier + ", j'ai relevé plusieurs leviers qui méritent votre attention."
+      : "En examinant " + dossier + ", j'ai relevé un point qui mérite votre attention." });
+    var detaille = etat.version === "detaille";
+    cartes.forEach(function (c) {
+      blocs.push({ titre: c.mail.titre });
+      blocs.push({ p: c.mail.accroche });
+      blocs.push({ puces: c.rubriques.map(function (r) {
+        var texte = detaille && r.detail ? r.detail : r.court;
+        var sous = detaille && r.liste ? r.liste.slice() : [];
+        if (detaille && r.apres) sous.push(r.apres);
+        return { titre: r.titre, texte: minuscule(texte), sous: sous };
+      }) });
+      if (c.mail.conclusion) blocs.push({ p: c.mail.conclusion });
+    });
+    blocs.push({ p: MISE_EN_GARDE });
+    blocs.push({ p: "Bien cordialement," });
+    return blocs;
+  }
+
+  function texteMail(blocs) {
+    return blocs.map(function (b) {
+      if (b.p) return b.p;
+      if (b.titre) return b.titre;
+      return b.puces.map(function (x) {
+        return "- " + x.titre + " : " + x.texte + x.sous.map(function (s) { return "\n    · " + s; }).join("");
+      }).join("\n");
+    }).join("\n\n");
+  }
+
+  function echappe(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  // Adresses de sites cliquables dans la version mise en forme.
+  function liens(t) {
+    return echappe(t).replace(/(https?:\/\/[^\s<]+[^\s<.,;:)])|\b((?:[a-z0-9-]+\.)+(?:com|fr|gouv\.fr)\b)/g, function (m, url, domaine) {
+      var href = url || "https://" + domaine;
+      return '<a href="' + href + '">' + m + "</a>";
+    });
+  }
+  function htmlMail(blocs) {
+    return blocs.map(function (b) {
+      if (b.p) return "<p>" + liens(b.p) + "</p>";
+      if (b.titre) return '<p><strong class="bloc-titre">' + echappe(b.titre) + "</strong></p>";
+      return "<ul>" + b.puces.map(function (x) {
+        return "<li><strong>" + echappe(x.titre) + " :</strong> " + liens(x.texte) +
+          (x.sous.length ? "<ul>" + x.sous.map(function (s) { return "<li>" + liens(s) + "</li>"; }).join("") + "</ul>" : "") + "</li>";
+      }).join("") + "</ul>";
+    }).join("");
+  }
+
+  var mailTexte = "", mailHtml = "";
+  function majMail() {
+    var blocs = blocsMail();
+    mailTexte = texteMail(blocs);
+    mailHtml = htmlMail(blocs);
+    var n = etat.main.length;
+    $("compte").textContent = n ? n + (n > 1 ? " recommandations" : " recommandation") : "";
+    $("compte").hidden = !n;
+    $("mail").innerHTML = n ? mailHtml : "<p>Le mail s'affichera dès qu'une carte sera dans la main de conseil.</p>";
+    typoNoeuds($("mail"));   // affichage seulement : mailHtml et mailTexte (copiés) gardent des espaces ordinaires
+    $("copier").disabled = !n;
+    $("etat").textContent = "";
+    $("objet").textContent = objetMail();
+    $("ligneObjet").hidden = !n;
+  }
+
+  function maj() { majJeu(); majMain(); majMail(); derniereArrivee = null; }
+  // Objet : « Martin SARL - recommandations », comme le titre du rappel d'agenda.
+  function objetMail() { var c = nomClient(); return c ? c + " - recommandations" : "Recommandations"; }
+
+  // ---------- Glisser-déposer ----------
+  // Souris : la carte se prend dès que le pointeur bouge de quelques pixels, bouton enfoncé.
+  // Tactile : appui long (350 ms) sans bouger ; un geste plus rapide reste un défilement de la rangée.
+  // Jeu → main : ajoute la carte à l'endroit du dépôt. Main → main : change l'ordre (celui du mail).
+  // Main → hors de la main : retire la carte. Les boutons restent l'autre façon de faire.
+  var prise = null, fantome = null, repere = null, bloqueClic = false, derniereArrivee = null;
+  function prendCarte(e, cle, source) {
+    if (prise || (e.pointerType === "mouse" && e.button !== 0)) return;
+    if (e.target.closest(".reco-retirer")) return;
+    if ($("zonePro").classList.contains("verrouillee")) return;
+    prise = { cle: cle, source: source, id: e.pointerId, x: e.clientX, y: e.clientY, actif: false, tactile: e.pointerType !== "mouse", origine: e.currentTarget, r: 0 };
+    if (prise.tactile) {
+      prise.origine.classList.add("appui");   // retour immédiat : la carte s'enfonce pendant l'appui long
+      prise.minuteur = setTimeout(function () { if (prise && !prise.actif) demarre(prise.x, prise.y); }, 350);
+    }
+  }
+  function demarre(x, y) {
+    prise.actif = true;
+    var info = CARTES[prise.cle];
+    fantome = el("div", "reco-mini reco-fantome" + (prise.tactile ? " tactile" : ""));
+    fantome.appendChild(cadreRecto(info, true));
+    document.body.appendChild(fantome);
+    // La carte prise part de sa taille réelle et se réduit à celle de la main.
+    fantome.style.setProperty("--s0", (prise.origine.getBoundingClientRect().width / fantome.offsetWidth).toFixed(3));
+    document.body.classList.add("reco-glisse");
+    $("cadreMain").classList.add("cible-possible");
+    prise.origine.classList.remove("appui");
+    prise.origine.classList.add("en-glisse");
+    if (prise.tactile && navigator.vibrate) navigator.vibrate(10);
+    if (prise.source === "jeu") zoneDepot();   // visible ou non : décidé par survole(), selon la place de la main
+    survole(x, y);
+    if (!defile) defile = requestAnimationFrame(defilement);
+  }
+  // Zone sous le pointeur : « main » (le cadre de la main), « depot » (la zone du bas d'écran) ou "".
+  function zoneSous(x, y) {
+    var sous = document.elementFromPoint(x, y);
+    if (!sous) return "";
+    if (sous.closest(".reco-depot")) return "depot";
+    return sous.closest("#cadreMain") ? "main" : "";
+  }
+  function dansLaMain(x, y) { return zoneSous(x, y) !== ""; }
+  var depot = null;
+  function zoneDepot() {
+    if (!depot) {
+      depot = el("div", "reco-depot");
+      depot.setAttribute("aria-hidden", "true");
+      depot.innerHTML = M.icone("ajouter", 18) + "<span>Déposer dans la main</span>";
+      document.body.appendChild(depot);
+    }
+    return depot;
+  }
+  // Défilement automatique près du haut ou du bas de l'écran, tant qu'une carte est prise.
+  var defile = null;
+  function defilement() {
+    if (!prise || !prise.actif) { defile = null; return; }
+    var h = window.innerHeight, bord = 70, v = 0;
+    // Vitesse bornée à 12 px par image : la main a le temps d'apparaître sous le doigt.
+    if (prise.yc < bord) v = -Math.min(12, Math.ceil((bord - prise.yc) / 4));
+    else if (prise.yc > h - bord && !(depot && depot.classList.contains("cible"))) v = Math.min(12, Math.ceil((prise.yc - (h - bord)) / 4));
+    // Le défilement s'arrête sur la main : vers le bas dès que le doigt est sur elle ou que son bas est à l'écran
+    // (hors de la bande de défilement) ; vers le haut, même règle avec son haut pour une carte prise dans la main.
+    if (v) {
+      var m = $("cadreMain").getBoundingClientRect(), surMain = zoneSous(prise.xc, prise.yc) === "main";
+      if (v > 0 && (surMain || m.bottom <= h - bord)) v = 0;
+      else if (v < 0 && prise.source === "main" && (surMain || m.top >= bord)) v = 0;
+    }
+    if (v) { window.scrollBy(0, v); survole(prise.xc, prise.yc); }
+    // L'inclinaison retombe quand le pointeur s'arrête.
+    if (fantome && Math.abs(prise.r) > .05) { prise.r *= .85; fantome.style.setProperty("--r", (prise.r - 3).toFixed(2) + "deg"); }
+    defile = requestAnimationFrame(defilement);
+  }
+  // Place d'insertion dans la main : avant la première carte située après le pointeur (ligne par ligne).
+  function placeDansMain(x, y) {
+    var minis = Array.prototype.filter.call($("main").querySelectorAll(".reco-mini"), function (m) { return !m.classList.contains("en-glisse"); });
+    for (var i = 0; i < minis.length; i++) {
+      var r = minis[i].getBoundingClientRect();
+      if (y < r.top || (y <= r.bottom && x < r.left + r.width / 2)) return { index: i, avant: minis[i] };
+    }
+    return { index: minis.length, avant: null };
+  }
+  function survole(x, y) {
+    // Inclinaison selon la vitesse horizontale, bornée à ±9° : la carte « traîne » derrière le pointeur.
+    var bouge = !reduit();
+    if (prise.xc != null && bouge) prise.r = Math.max(-9, Math.min(9, prise.r * .7 + (x - prise.xc) * .5));
+    prise.xc = x; prise.yc = y;
+    fantome.style.setProperty("--x", x + "px");
+    fantome.style.setProperty("--y", y + "px");
+    if (bouge) fantome.style.setProperty("--r", (prise.r - 3).toFixed(2) + "deg");   // mouvement réduit : la carte reste droite
+    // Zone du bas : seulement quand la main est hors de l'écran (moins de 120 px visibles), jamais quand le pointeur est
+    // dans la main ; sinon elle ferait doublon avec les pointillés de la main et couvrirait le cadre du mail.
+    if (depot && prise.source === "jeu") {
+      var m = $("cadreMain").getBoundingClientRect(), vu = Math.min(m.bottom, window.innerHeight) - Math.max(m.top, 0);
+      var surMain = x >= m.left && x <= m.right && y >= m.top && y <= m.bottom;
+      depot.classList.toggle("visible", !surMain && vu < 120);
+    }
+    var zone = zoneSous(x, y), cible = zone === "main";
+    if (depot) depot.classList.toggle("cible", zone === "depot");
+    fantome.classList.toggle("aspire", zone === "depot");
+    $("cadreMain").classList.toggle("cible", zone !== "");
+    fantome.classList.toggle("a-retirer", !cible && prise.source === "main");
+    if (cible) {
+      var place = placeDansMain(x, y);
+      if (!repere) { repere = el("li", "reco-repere"); repere.setAttribute("aria-hidden", "true"); }
+      var vide = !etat.main.length;   // main vide : emplacement fantôme à la place du message
+      repere.classList.toggle("emplacement", vide);
+      $("cadreMain").classList.toggle("emplacement", vide);
+      // Le repère ne bouge que si la place change ; les cartes voisines s'écartent en glissant.
+      if (!repere.parentNode || repere.nextSibling !== place.avant) {
+        var avant = photoMain();
+        if (place.avant) $("main").insertBefore(repere, place.avant); else $("main").appendChild(repere);
+        rejoueMain(avant);
+      }
+      prise.index = place.index;
+    } else {
+      if (repere && repere.parentNode) repere.parentNode.removeChild(repere);
+      $("cadreMain").classList.remove("emplacement");
+    }
+  }
+  // Renvoie l'issue du dépôt : "main", "depot", "retire" ou "" (rien ne change).
+  function depose(x, y) {
+    var cle = prise.cle, liste = etat.main.filter(function (k) { return k !== cle; }), zone = zoneSous(x, y), issue;
+    if (zone) {
+      var i = Math.min(prise.index == null ? liste.length : prise.index, liste.length);
+      if (zone === "depot") i = liste.length;   // zone du bas : à la fin de la main
+      liste.splice(i, 0, cle);
+      etat.main = liste;
+      issue = zone;
+    } else if (prise.source === "main") {
+      etat.main = liste;
+      issue = "retire";
+      tientMain();   // relâché par sortFantome, une fois l'envol lancé
+    } else {
+      return "";   // carte du jeu relâchée ailleurs que dans la main : rien ne change
+    }
+    var avant = photoMain();   // avec le repère en place : les voisines partent de leur place écartée
+    maj();
+    rejoueMain(avant, cle);
+    var titre = CARTES[cle].carte.titre;
+    annonce(issue === "retire" ? "« " + titre + " » retirée de la main." : "« " + titre + " » en main, position " + (etat.main.indexOf(cle) + 1) + " sur " + etat.main.length + ".");
+    return issue;
+  }
+  // Sortie du fantôme : il se pose à sa place dans la main, se range dans la zone du bas, retourne au jeu
+  // (dépôt hors de la main) ou tombe (carte retirée de la main).
+  function sortFantome(f, issue, cle, origine) {
+    var fini = function () { f.remove(); };
+    if (reduit() || !f.isConnected) { if (issue === "retire") relacheMain(); return fini(); }
+    var fr = f.getBoundingClientRect(), cible = null, fond = 1;
+    var x = parseFloat(f.style.getPropertyValue("--x")), y = parseFloat(f.style.getPropertyValue("--y")), ici = x + "px " + y + "px";
+    if (issue === "main" || issue === "depot") {
+      var li = $("main").querySelector('[data-cle="' + cle + '"]'), r = li && li.getBoundingClientRect();
+      if (r && r.bottom > 0 && r.top < window.innerHeight) {
+        cible = r;
+        li.style.opacity = "0";   // la vraie carte apparaît quand le fantôme est posé dessus
+        fini = function () { li.style.opacity = ""; f.remove(); };
+      } else if (issue === "depot" && depot) {
+        cible = depot.getBoundingClientRect(); fond = 0;
+      }
+    } else if (issue === "" && origine && origine.isConnected) {
+      cible = origine.getBoundingClientRect(); fond = 0;
+    }
+    if (!cible && issue === "retire") { envole(f); relacheMain(); return fini(); }   // carte glissée hors de la main : retournement et brume
+    if (!cible) {
+      return f.animate([{ translate: ici, opacity: 1 }, { translate: x + "px " + (y + 24) + "px", scale: ".85", opacity: 0 }],
+        { duration: MVT.survol, easing: MVT.entree, fill: "forwards" }).finished.then(fini, fini);
+    }
+    var dx = cible.left + cible.width / 2 - (fr.left + fr.width / 2), dy = cible.top + cible.height / 2 - (fr.top + fr.height / 2);
+    f.style.animation = "none";
+    f.style.transition = "none";
+    f.style.setProperty("--r", "0deg");
+    f.animate([{ translate: ici }, { translate: (x + dx) + "px " + (y + dy) + "px", scale: String(Math.min(cible.width, cible.height * 63 / 88) / f.offsetWidth), opacity: fond }],
+      { duration: MVT.deplacement, easing: MVT.sortie, fill: "forwards" }).finished.then(fini, fini);
+  }
+  function lache(e, poser) {
+    if (!prise || (e && e.pointerId !== prise.id)) return;
+    clearTimeout(prise.minuteur);
+    if (prise.origine) prise.origine.classList.remove("appui");
+    var issue = "";
+    if (prise.actif) {
+      if (poser) issue = depose(e.clientX, e.clientY);
+      // Le clic qui suit le relâchement ne doit pas ouvrir la carte.
+      bloqueClic = true;
+      setTimeout(function () { bloqueClic = false; }, 250);
+    }
+    if (fantome) sortFantome(fantome, issue, prise.cle, prise.source === "jeu" ? prise.origine : null);
+    if (depot && issue === "depot") {
+      // La main est hors de l'écran : la zone du bas confirme le dépôt, puis s'efface.
+      depot.classList.remove("cible");
+      depot.classList.add("fait");
+      depot.innerHTML = M.icone("valide", 18) + "<span>Ajoutée à la main · " + etat.main.length + "</span>";
+      clearTimeout(depot.minuteur);
+      depot.minuteur = setTimeout(function () {
+        depot.classList.remove("visible");
+        setTimeout(function () { if (!depot.classList.contains("visible")) { depot.classList.remove("fait"); depot.innerHTML = M.icone("ajouter", 18) + "<span>Déposer dans la main</span>"; } }, 200);
+      }, 900);
+    } else if (depot) depot.classList.remove("visible", "cible");
+    if (defile) { cancelAnimationFrame(defile); defile = null; }
+    if (repere && repere.parentNode) repere.parentNode.removeChild(repere);
+    if (prise.origine) prise.origine.classList.remove("en-glisse");
+    $("cadreMain").classList.remove("cible-possible", "cible", "emplacement");
+    document.body.classList.remove("reco-glisse");
+    fantome = null;
+    prise = null;
+  }
+  window.addEventListener("pointermove", function (e) {
+    if (!prise || e.pointerId !== prise.id) return;
+    if (!prise.actif) {
+      var d = Math.abs(e.clientX - prise.x) + Math.abs(e.clientY - prise.y);
+      if (prise.tactile) { if (d > 10) { clearTimeout(prise.minuteur); prise.origine.classList.remove("appui"); prise = null; } return; }   // défilement
+      if (d < 6) return;
+      demarre(e.clientX, e.clientY);
+    }
+    e.preventDefault();
+    survole(e.clientX, e.clientY);
+  });
+  window.addEventListener("pointerup", function (e) { lache(e, true); });
+  window.addEventListener("pointercancel", function (e) { lache(e, false); });
+  // Défilement de la rangée au doigt avant la fin de l'appui long : l'appui est abandonné.
+  $("jeu").addEventListener("scroll", function () {
+    if (prise && prise.tactile && !prise.actif) { clearTimeout(prise.minuteur); prise.origine.classList.remove("appui"); prise = null; }
+  }, { passive: true });
+  window.addEventListener("keydown", function (e) { if (e.key === "Escape" && prise && prise.actif) lache({ pointerId: prise.id }, false); });
+  // Pendant un glisser tactile, l'écran ne défile pas et le menu d'appui long ne s'ouvre pas.
+  document.addEventListener("touchmove", function (e) { if (prise && prise.actif) e.preventDefault(); }, { passive: false });
+  document.addEventListener("contextmenu", function (e) { if (prise) e.preventDefault(); });
+  document.addEventListener("click", function (e) {
+    if (bloqueClic) { bloqueClic = false; e.preventDefault(); e.stopPropagation(); }
+  }, true);
+
+  // Copie : version mise en forme (gras, puces) et texte simple ensemble ; la messagerie prend
+  // la première si elle sait l'afficher. Sans cette possibilité, le texte simple seul.
+  $("copier").addEventListener("click", function () {
+    var bouton = $("copier");
+    var ok = function () {
+      $("etat").textContent = "Mail copié"; M.fete(bouton);
+      var mail = $("mail"); mail.classList.remove("copie"); void mail.offsetWidth; mail.classList.add("copie");
+    };
+    var echec = function () { $("etat").textContent = "Copie impossible dans ce navigateur"; };
+    if (!mailTexte) return;
+    var html = '<div>' + mailHtml.replace(/ class="bloc-titre"/g, "") + "</div>";
+    if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
+      navigator.clipboard.write([new ClipboardItem({
+        "text/html": new Blob([html], { type: "text/html" }),
+        "text/plain": new Blob([mailTexte], { type: "text/plain" })
+      })]).then(ok, function () { M.pressePapiers(mailTexte, ok, echec); });
+    } else {
+      M.pressePapiers(mailTexte, ok, echec);
+    }
+  });
+
+  $("copierObjet").innerHTML = M.icone("copier", 16) + "Copier l'objet";
+  $("copierObjet").addEventListener("click", function () {
+    var bouton = $("copierObjet");
+    M.pressePapiers(objetMail(), function () { $("etat").textContent = "Objet copié"; M.fete(bouton); },
+      function () { $("etat").textContent = "Copie impossible dans ce navigateur"; });
+  });
+
+  $("viderMain").addEventListener("click", function () {
+    // Toute la main se retourne, de droite à gauche, 90 ms d'écart, puis s'évapore.
+    Array.prototype.slice.call($("main").querySelectorAll(".reco-mini[data-cle]")).reverse()
+      .forEach(function (li, k) { envole(li, k * 90); });
+    etat.main = []; maj();
+  });
+  var CHOIX_PAQUETS = [["tous", "Toutes"]].concat(PAQUETS.map(function (p) { return [p.cle, p.nom]; }));
+
+  // ---------- Sauvegarde (« Mes dossiers ») ----------
+  // Les champs (client, rappel, recherche) sont gardés par dossiers.js ; la main, la civilité,
+  // la version et le thème passent par cet état.
+  function presse(conteneur, valeur) {
+    Array.prototype.forEach.call(conteneur.children, function (b) { b.setAttribute("aria-pressed", String(b.dataset.valeur === valeur)); });
+  }
+  function valide(liste, v, defaut) { return liste.some(function (c) { return c[0] === v; }) ? v : defaut; }
+  function poseEtat(e) {
+    e = e || {};
+    etat.main = (Array.isArray(e.main) ? e.main : []).filter(function (cle, k, t) { return CARTES[cle] && t.indexOf(cle) === k; });
+    etat.civilite = valide(CIVILITES, e.civilite, "les-deux");
+    etat.version = valide(VERSIONS, e.version, "court");
+    etat.paquet = valide(CHOIX_PAQUETS, e.paquet, "tous");
+    presse($("paquets"), etat.paquet); presse($("civilite"), etat.civilite); presse($("detail"), etat.version);
+    filtre(true); maj(); majRappel();
+  }
+  M.etatDossier({
+    lit: function () { return { main: etat.main.slice(), civilite: etat.civilite, version: etat.version, paquet: etat.paquet }; },
+    ecrit: poseEtat
+  });
+  document.addEventListener("mini-outils-reinitialise", function () { dateParDefaut(); poseEtat(null); });
+
+  // ---------- Rappel d'agenda (.ics, RFC 5545) ----------
+  // Un rendez-vous fixe de 10 h à 10 h 30 « Client - recommandations », alerte 15 minutes avant.
+  function deux(n) { return (n < 10 ? "0" : "") + n; }
+  // Date du rappel : dans 3, 6 ou 12 mois (6 par défaut), reportée au premier jour ouvré si elle tombe
+  // un samedi, un dimanche ou un jour férié (métropole).
+  var DELAIS = [["3", "3 mois"], ["6", "6 mois"], ["12", "12 mois"]];
+  function paques(an) {   // algorithme de Meeus (calendrier grégorien)
+    var a = an % 19, b = Math.floor(an / 100), c = an % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25),
+        g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4,
+        l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mois = Math.floor((h + l - 7 * m + 114) / 31);
+    return new Date(an, mois - 1, ((h + l - 7 * m + 114) % 31) + 1);
+  }
+  function ferie(d) {
+    var j = deux(d.getMonth() + 1) + "-" + deux(d.getDate());
+    if (["01-01", "05-01", "05-08", "07-14", "08-15", "11-01", "11-11", "12-25"].indexOf(j) !== -1) return true;
+    var p = paques(d.getFullYear()), ecart = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - p) / 86400000);
+    return ecart === 1 || ecart === 39 || ecart === 50;   // lundi de Pâques, Ascension, lundi de Pentecôte
+  }
+  function isoJour(d) { return d.getFullYear() + "-" + deux(d.getMonth() + 1) + "-" + deux(d.getDate()); }
+  // commun.js change le champ date en texte JJ/MM/AAAA (avec son calendrier) : on lit les deux formats, on écrit JJ/MM/AAAA.
+  function jourRappel() {
+    var v = $("dateRappel").value.trim(), m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(v), f = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(v);
+    var d = m ? new Date(+m[1], +m[2] - 1, +m[3]) : f ? new Date(+f[3], +f[2] - 1, +f[1]) : null;
+    return d && !isNaN(d) && (m ? d.getDate() === +m[3] : d.getDate() === +f[1]) ? d : null;
+  }
+  function poseJour(iso) {
+    var p = iso.split("-");
+    $("dateRappel").value = $("dateRappel").type === "date" ? iso : p[2] + "/" + p[1] + "/" + p[0];
+  }
+  function dateDansMois(n) {
+    var auj = new Date(), jour = auj.getDate(), d = new Date(auj.getFullYear(), auj.getMonth() + n, 1);
+    d.setDate(Math.min(jour, new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()));   // 31 août + 6 mois → 28 ou 29 février
+    while (d.getDay() === 0 || d.getDay() === 6 || ferie(d)) d.setDate(d.getDate() + 1);
+    return isoJour(d);
+  }
+  function majDelai() {   // le bouton reste allumé tant que la date est celle qu'il a posée
+    Array.prototype.forEach.call($("delaiRappel").children, function (b) { b.setAttribute("aria-pressed", String(!!jourRappel() && dateDansMois(+b.dataset.valeur) === isoJour(jourRappel()))); });
+  }
+  function dateParDefaut() {
+    poseJour(dateDansMois(6));
+    majDelai();
+  }
+  function echappeIcs(t) { return String(t).replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n"); }
+  function plieIcs(ligne) {   // lignes de 75 octets au plus, suites précédées d'une espace
+    var sortie = [], courant = "", taille = 0;
+    Array.from(ligne).forEach(function (c) {
+      var o = unescape(encodeURIComponent(c)).length;
+      if (taille + o > 75) { sortie.push(courant); courant = " "; taille = 1; }
+      courant += c; taille += o;
+    });
+    sortie.push(courant);
+    return sortie.join("\r\n");
+  }
+  function nomClient() { return $("client").value.trim().replace(/\s+/g, " "); }
+  function majRappel() {
+    var ok = !!nomClient() && !!jourRappel();
+    $("rappel").disabled = !ok;
+    $("aideRappel").hidden = ok;
+    $("aideRappel").textContent = nomClient() ? "Choisissez la date du rappel." : "Saisissez le nom du client pour bloquer un rappel dans votre agenda.";
+  }
+  function fichierIcs() {
+    var client = nomClient(), titre = client + " - recommandations";
+    var j = jourRappel();
+    var debut = new Date(j.getFullYear(), j.getMonth(), j.getDate(), 10, 0), fin = new Date(debut.getTime() + 30 * 60000);
+    var local = function (d) { return d.getFullYear() + deux(d.getMonth() + 1) + deux(d.getDate()) + "T" + deux(d.getHours()) + deux(d.getMinutes()) + "00"; };
+    var t = new Date(), stamp = t.getUTCFullYear() + deux(t.getUTCMonth() + 1) + deux(t.getUTCDate()) + "T" + deux(t.getUTCHours()) + deux(t.getUTCMinutes()) + deux(t.getUTCSeconds()) + "Z";
+    var cartes = etat.main.map(function (cle) { return "- " + CARTES[cle].carte.titre; });
+    var description = cartes.length ? "Recommandations proposées à " + client + " :\n" + cartes.join("\n") : "Point sur les recommandations de " + client + ".";
+    var uid = stamp + "-" + Math.random().toString(36).slice(2, 10) + "@fildariane.fr";
+    var l = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//Le Fil d’Ariane//Recommandations//FR", "CALSCALE:GREGORIAN", "METHOD:PUBLISH",
+             "BEGIN:VEVENT", "UID:" + uid, "DTSTAMP:" + stamp,
+             "DTSTART:" + local(debut), "DTEND:" + local(fin),
+             "SUMMARY:" + echappeIcs(titre), "DESCRIPTION:" + echappeIcs(description),
+             "TRANSP:OPAQUE",
+             "BEGIN:VALARM", "ACTION:DISPLAY", "DESCRIPTION:" + echappeIcs(titre), "TRIGGER:-PT15M", "END:VALARM",
+             "END:VEVENT", "END:VCALENDAR"];
+    return l.map(plieIcs).join("\r\n") + "\r\n";
+  }
+  function nomFichier() {
+    var base = nomClient().normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+    return (base || "client") + "-recommandations.ics";
+  }
+  segments($("delaiRappel"), DELAIS, "6", function (v) {
+    poseJour(dateDansMois(+v));
+    $("dateRappel").dispatchEvent(new Event("input", { bubbles: true }));
+    $("dateRappel").dispatchEvent(new Event("change", { bubbles: true }));
+  });
+  $("dateRappel").addEventListener("change", majDelai);
+  $("dateRappel").addEventListener("input", majDelai);
+  ["client", "dateRappel"].forEach(function (id) {
+    $(id).addEventListener("input", majRappel);
+    if (id === "client") $(id).addEventListener("input", majMail);
+    $(id).addEventListener("change", majRappel);
+  });
+  $("rappel").innerHTML = M.icone("calendrier", 16) + "Rappel agenda (.ics)";
+  $("rappel").addEventListener("click", function () {
+    if (this.disabled) return;
+    var lien = document.createElement("a");
+    lien.href = URL.createObjectURL(new Blob([fichierIcs()], { type: "text/calendar;charset=utf-8" }));
+    lien.download = nomFichier();
+    document.body.appendChild(lien); lien.click(); lien.remove();
+    setTimeout(function () { URL.revokeObjectURL(lien.href); }, 1000);
+    $("aideRappel").textContent = "Rappel téléchargé : ouvrez le fichier « " + lien.download + " » pour l'ajouter à votre agenda.";
+    $("aideRappel").hidden = false;
+  });
+  dateParDefaut();
+  majRappel();
+  if ($("reinit")) {   // « Remettre l'exemple » : ici, repartir d'une main vide
+    $("reinit").lastChild.textContent = "Nouvelle main";
+    $("reinit").title = "Repartir d'une main vide, sans client";
+  }
+
+  segments($("paquets"), CHOIX_PAQUETS, etat.paquet, function (v) {
+    etat.paquet = v;
+    if (champRecherche && champRecherche.value) champRecherche.value = "";   // choisir un thème annule la recherche
+    filtre(true);
+    var choisi = $("paquets").querySelector('[aria-pressed="true"]');
+    if (choisi && $("paquets").scrollWidth > $("paquets").clientWidth) choisi.scrollIntoView({ inline: "nearest", block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  });
+  segments($("civilite"), CIVILITES, etat.civilite, function (v) { etat.civilite = v; majMail(); });
+  segments($("detail"), VERSIONS, etat.version, function (v) { etat.version = v; majMail(); });
+  $("copier").innerHTML = M.icone("copier", 16) + "Copier le mail";
+  // Taille des cartes du jeu : retenue sur ce poste (simple confort d'affichage).
+  var CLE_TAILLE = "mini-outils-reco-taille", taille = "grandes";
+  try { if (localStorage.getItem(CLE_TAILLE) === "petites") taille = "petites"; } catch (e) {}
+  $("jeu").classList.toggle("petites", taille === "petites");
+  segments($("taille"), [["grandes", "Grandes"], ["petites", "Petites"]], taille, function (v) {
+    $("jeu").classList.toggle("petites", v === "petites");
+    try { localStorage.setItem(CLE_TAILLE, v); } catch (e) {}
+  });
+  // Thèmes à côté du surtitre, dans la barre que commun.js a posée autour de lui.
+  (function () {
+    var titre = $("cadreJeu").querySelector(".eyebrow"), tete = $("cadreJeu").querySelector(".reco-tete"), barre = titre.parentNode;
+    if (!barre.classList.contains("barre")) { barre = el("div", "barre"); titre.parentNode.insertBefore(barre, titre); barre.appendChild(titre); }
+    barre.insertBefore(tete, titre.nextSibling);
+  })();
+  dessineJeu();
+  rechercheCartes();
+  filtre();
+  maj();
+  // Outil PRO : verrouillé tant que le compte connecté n'a pas l'accès « recommandations ».
+  window.MiniCompte.verrouPro("recommandations", $("zonePro"));
+})();
+</script>
+</body>
+</html>
