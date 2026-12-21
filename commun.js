@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.151.17";
+  var VERSION = "1.151.18";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -2169,6 +2169,83 @@ window.MiniOutils = (function () {
     return api;
   }
 
+  // Barre d'actions posée d'office sur les outils longs, où l'on fait défiler la page (depuis 1.151.18) :
+  // « Dossier » (Ouvrir, Sauvegarder), « PDF » (les boutons PDF de la page, avec leur disponibilité)
+  // et « Sauvegarder » ; Ctrl+S (Cmd+S) sauvegarde. Revue des tiers, Note de synthèse et Points en
+  // suspens posent la leur eux-mêmes. Une ligne PDF : [id du bouton, titre, texte, étiquette].
+  var BARRE_OUTILS = {
+    "remuneration-dirigeant.html": [["pdf", "Justificatif PDF", "Le calcul détaillé, pour le dossier", "Interne"]],
+    "transmission.html": [["pdf", "Dossier PDF", "La valorisation complète", "PDF"]],
+    "juridique-annuel.html": [["pdf", "PDF justificatif", "Capitaux propres, affectation, comptes courants", "Interne"]],
+    "resiliation-mission.html": [["pdf", "Courrier PDF", "La lettre de résiliation", "Client"]],
+    "reunion-synthese.html": [["pdf", "PDF client", "Compte rendu à envoyer au client", "Client"], ["pdfInterne", "PDF interne", "Document interne au cabinet", "Interne"]],
+    "supervision-tenue.html": [["exportPdf", "PDF de supervision", "Les constats de la supervision", "Interne"]],
+    "analyse-achats.html": [["pdf", "Justificatif PDF", "L'analyse, pour le dossier", "Interne"]],
+    "controle-coherence.html": [["pdf", "Justificatif PDF", "Le contrôle, pour le dossier", "Interne"]],
+    "tvs.html": [["pdf", "Justificatif PDF", "Le calcul des taxes, pour le dossier", "Interne"]],
+    "taxes-marque.html": [["pdf", "Justificatif PDF", "Le calcul des taxes, pour le dossier", "Interne"]],
+    "cfe-plafonnement.html": [["pdf", "Justificatif PDF", "Le calcul du plafonnement, pour le dossier", "Interne"]],
+    "marchand-de-biens.html": [],
+    "recommandations.html": []
+  };
+  function barreOutil() {
+    var nom = (location.pathname.split("/").pop() || "index.html"), pdfs = BARRE_OUTILS[nom];
+    if (!pdfs || !document.getElementById("contenu") || document.getElementById("barreActions")) return;
+    (function quandDossiers(essais) {
+      var D = window.MiniDossiers;
+      // dossiers.js, puis son installation sur la page (encadré « Dossier » de l'outil) : attendus 10 s au plus.
+      if (!D || !D.outilPresent || !D.outilPresent()) { if (essais < 100) setTimeout(function () { quandDossiers(essais + 1); }, 100); return; }
+      if (document.getElementById("barreActions")) return;
+      var barre = barreActions();
+      var sauvegarder = function () {
+        if (D.sauvegarder() === "connexion") barre.invite(D.adresseConnexion(), "pour sauvegarder dans vos dossiers. La page n'enregistre rien d'elle-même ; l'export en fichier .fa reste possible depuis le menu en haut de page.");
+      };
+      barre.onglet("ongletDossier", "Dossier", D.TRACE_OUVRIR, [
+        { titre: "Ouvrir un dossier", texte: "Reprendre un enregistrement", etiquette: "Mes dossiers", icone: D.TRACE_OUVRIR,
+          action: function () { if (D.ouvrirDossier() === "connexion") barre.invite(D.adresseConnexion(), "pour ouvrir vos dossiers enregistrés."); } },
+        { titre: "Sauvegarder", texte: "Dans vos dossiers", etiquette: "Ctrl S", icone: D.TRACE_ENREGISTRER, action: sauvegarder }]);
+      var boutons = pdfs.map(function (l) { return document.getElementById(l[0]); });
+      var lignes = [];
+      pdfs.forEach(function (l, i) {
+        if (boutons[i]) lignes.push({ titre: l[1], texte: l[2], etiquette: l[3], icone: "pdf", plein: lignes.length === 0,
+          action: function () { if (!boutons[i].disabled) boutons[i].click(); } });
+      });
+      if (lignes.length) {
+        var onglet = barre.onglet("ongletPdf", "PDF", "pdf", lignes), presents = boutons.filter(Boolean);
+        // Disponibilité suivie sur les boutons de la page : onglet grisé si aucun PDF n'est possible.
+        var suit = function () {
+          presents.forEach(function (b, i) { onglet.lignes[i].disabled = b.disabled; });
+          onglet.disabled = presents.every(function (b) { return b.disabled; });
+          if (onglet.disabled) barre.ferme(false);
+        };
+        suit();
+        var obs = new MutationObserver(suit);
+        presents.forEach(function (b) { obs.observe(b, { attributes: true, attributeFilter: ["disabled"] }); });
+      }
+      var principal = barre.bouton("sauvegarderBarre", "Sauvegarder", "Sauvegarder (Ctrl+S)", D.TRACE_ENREGISTRER, sauvegarder, true);
+      var titre = function () {
+        principal.title = D.connecte() ? "Sauvegarder dans vos dossiers (Ctrl+S)" : "Sauvegarder (Ctrl+S) : connectez-vous pour enregistrer dans vos dossiers";
+        if (D.connecte()) barre.bulle.hidden = true;
+      };
+      titre();
+      D.surCompte(titre);
+      // Après un enregistrement : « Sauvegardé à HH:MM » dans la barre, un moment.
+      var minuteur = null;
+      document.addEventListener("mini-outils-enregistre", function (e) {
+        if (!e.detail || e.detail.type !== "enregistre") return;
+        var d = new Date(), h = (d.getHours() < 10 ? "0" : "") + d.getHours() + ":" + (d.getMinutes() < 10 ? "0" : "") + d.getMinutes(), s = $("sauve");
+        barre.bulle.hidden = true;
+        s.textContent = "Sauvegardé à " + h + (e.detail.dossier ? " dans « " + e.detail.dossier + " »" : "");
+        s.title = s.textContent; s.hidden = false;
+        clearTimeout(minuteur);
+        minuteur = setTimeout(function () { s.hidden = true; }, 6000);
+      });
+      document.addEventListener("keydown", function (e) {
+        if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === "s" || e.key === "S") && !e.defaultPrevented && !document.querySelector("dialog[open]")) { e.preventDefault(); sauvegarder(); }
+      });
+    })(0);
+  }
+
   function confirmer(titre, texte, action, faire) {
     if (!fenetreConfirmation) {
       fenetreConfirmation = document.createElement("dialog");
@@ -3642,6 +3719,7 @@ window.MiniOutils = (function () {
   apparence();
   lienEvitement();
   raccourcisClavier();
+  barreOutil();
   rechercheAccueil();
   filtresAccueil();
   enteteCourt();
