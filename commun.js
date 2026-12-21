@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.151.16";
+  var VERSION = "1.151.17";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -2061,7 +2061,7 @@ window.MiniOutils = (function () {
   // ---------- Barre d'actions flottante (depuis 1.151.12) ----------
   // En bas à droite des pages de travail (Revue des tiers, Note de synthèse, Points en suspens) :
   // une pilule d'onglets ; l'onglet survolé (après 120 ms), cliqué ou touché déplie vers le haut un
-  // panneau de lignes d'action, qui apparaissent en fondu ; quitter la barre, Échap ou un clic
+  // panneau de lignes d'action, à la largeur de la barre (elle ne s'élargit pas), qui apparaissent en fondu ; quitter la barre, Échap ou un clic
   // ailleurs la replie. Elle porte aussi l'état « Non sauvegardé » (#nonSauve), « Sauvegardé à … »
   // (#sauve) et la bulle d'invitation à se connecter. Usage :
   //   var b = M.barreActions();
@@ -2084,11 +2084,6 @@ window.MiniOutils = (function () {
       if (o.disabled || actif === o) { if (auClavier && actif === o) { var p = vueDe(o).querySelector(".ba-ligne:not(:disabled)"); if (p) p.focus(); } return; }
       bulle.hidden = true;
       onglets.forEach(function (x) { x.setAttribute("aria-expanded", String(x === o)); vueDe(x).hidden = x !== o; });
-      if (!actif) {
-        var l = dock.getBoundingClientRect().width;
-        dock.style.width = l + "px"; void dock.offsetWidth;
-        dock.style.width = Math.min(Math.max(l, 400), window.innerWidth - 24) + "px";
-      }
       actif = o;
       dock.classList.add("ouvert");
       requestAnimationFrame(function () { panneau.style.height = panneau.scrollHeight + "px"; });
@@ -2101,8 +2096,7 @@ window.MiniOutils = (function () {
       onglets.forEach(function (x) { x.setAttribute("aria-expanded", "false"); });
       panneau.style.height = "0px";
       dock.classList.remove("ouvert");
-      dock.style.width = (barre.scrollWidth + 14) + "px";
-      setTimeout(function () { if (!actif) { dock.style.width = ""; onglets.forEach(function (x) { vueDe(x).hidden = true; }); } }, DUREE);
+      setTimeout(function () { if (!actif) onglets.forEach(function (x) { vueDe(x).hidden = true; }); }, DUREE);
       if (rendre) o.focus();
     }
     if (survol) {
