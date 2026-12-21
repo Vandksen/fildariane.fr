@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.151.7";
+  var VERSION = "1.151.8";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -716,12 +716,12 @@ window.MiniOutils = (function () {
     var applique = function () {
       var c = choix(), sombre = c === "sombre" || (c !== "clair" && !!(media && media.matches));
       document.documentElement.classList.toggle("theme-sombre", sombre);
-      Array.prototype.forEach.call(document.querySelectorAll(".choix-apparence button"), function (b) {
+      Array.prototype.forEach.call(document.querySelectorAll(".choix-apparence button[data-apparence]"), function (b) {
         b.setAttribute("aria-pressed", String(b.getAttribute("data-apparence") === c));
       });
     };
     document.addEventListener("click", function (e) {
-      var b = e.target.closest && e.target.closest(".choix-apparence button");
+      var b = e.target.closest && e.target.closest(".choix-apparence button[data-apparence]");
       if (!b) return;
       try { var v = b.getAttribute("data-apparence"); if (v) localStorage.setItem(CLE, v); else localStorage.removeItem(CLE); } catch (er) {}
       applique();
@@ -1004,7 +1004,11 @@ window.MiniOutils = (function () {
       '<div class="choix-apparence" role="group" aria-label="Apparence"><span>Apparence</span><span class="apparence-boutons">' +
       '<button type="button" data-apparence="clair" aria-label="Clair" title="Clair">' + icone("soleil", 16) + '</button>' +
       '<button type="button" data-apparence="sombre" aria-label="Sombre" title="Sombre">' + icone("lune", 16) + '</button>' +
-      '<button type="button" data-apparence="" aria-label="Auto : comme l\u2019ordinateur" title="Auto : comme l\u2019ordinateur"><span class="mot-auto">AUTO</span></button></span></div></div></div>' +
+      '<button type="button" data-apparence="" aria-label="Auto : comme l\u2019ordinateur" title="Auto : comme l\u2019ordinateur"><span class="mot-auto">AUTO</span></button></span></div>' +
+      // Rangement des outils dans le menu : par catégorie (défaut) ou dans l'ordre du cycle comptable.
+      '<div class="choix-apparence choix-tri" role="group" aria-label="Ranger les outils"><span>Ranger les outils</span><span class="apparence-boutons">' +
+      '<button type="button" data-tri="" title="Par catégorie : Production, Clôture, Fiscalité…">Catégories</button>' +
+      '<button type="button" data-tri="cycle" title="Dans l’ordre du cycle comptable : de la mission à la restitution">Cycle</button></span></div></div></div>' +
       rubrique("onboarding", "Onboarding", entreesOutils(ONBOARDING), "outil") +
       rubrique("production", '<span class="long">Outils de </span><span class="court">production</span>', entreesOutils(PRODUCTION), "outil") +
       rubrique("cloture", "Clôture", entreesOutils(CLOTURE), "outil") +
@@ -1063,6 +1067,86 @@ window.MiniOutils = (function () {
       if (n) n.insertAdjacentHTML("beforeend", PASTILLE_NOUVEAU);
     });
     marqueHorsCabinet(nav);
+    // Rangement des outils : par catégorie (le menu tel que construit ci-dessus) ou dans l'ordre du
+    // cycle comptable d'un dossier. Les entrées existantes sont déplacées, pas recréées : pastilles,
+    // marques et écouteurs du menu restent valables, et l'outil ouvert ne perd rien de sa saisie.
+    var CLE_TRI = "mini-outils-tri-menu";
+    var CYCLE = [
+      ["c-mission", "Mission", [["", ["reprise-dossier.html", "resiliation-mission.html"]]]],
+      ["c-tenue", "Tenue", [["Banque", ["import-banque.html", "releve-carte.html", "dates-week-end.html"]],
+        ["Écritures courantes", ["extournes.html", "abo-mensuel.html"]],
+        ["Dirigeant", ["loyer-bureau.html", "rem-gerance.html", "indemnites-km.html", "cotisations-urssaf.html"]],
+        ["TVA", ["recap-ca3.html", "tva-avantages-nature.html", "marchand-de-biens.html"]],
+        ["Contrôle", ["supervision-tenue.html"]]]],
+      ["c-cloture", "Clôture", [["Écritures d'inventaire", ["fnp.html", "interets-courus.html", "decomposition-immeuble.html", "subventions.html", "revalorisation-loyer.html", "avantage-nature.html", "plafond-vehicule.html"]],
+        ["Révision", ["lecteur-fec.html", "controle-coherence.html", "analyse-achats.html", "combinaisons.html", "revue-tiers.html", "points-suspens.html"]]]],
+      ["c-liasse", "Liasse", [["Impôts et taxes", ["tva-annee.html", "tvs.html", "cfe-plafonnement.html", "medecins-secteur1.html", "taxes-marque.html"]]]],
+      ["c-restitution", "Restitution", [["", ["note-synthese.html", "reunion-synthese.html", "juridique-annuel.html"]]]],
+      ["c-conseil", "Conseil", [["Dirigeant", ["remuneration-dirigeant.html", "recommandations.html", "transmission.html"]], ["Recouvrement", ["penalites-retard.html"]]]]
+    ];
+    // Plan par catégorie, relevé sur le menu construit : titres et sous-menus tels quels.
+    var CATEGORIES = Array.prototype.map.call(nav.querySelectorAll("h2.outil .rubrique"), function (b) {
+      var groupe = $("rubrique-" + b.getAttribute("data-cle")), plan = [];
+      Array.prototype.forEach.call(groupe.querySelectorAll("a.entree"), function (a) {
+        var sm = a.closest(".sous-menu"), titre = sm ? sm.getAttribute("aria-label") : "";
+        if (!plan.length || plan[plan.length - 1][0] !== titre) plan.push([titre, []]);
+        plan[plan.length - 1][1].push(a.getAttribute("href"));
+      });
+      return [b.getAttribute("data-cle"), b.firstElementChild.innerHTML, plan];
+    });
+    var range = function (plan) {
+      var entrees = {}, reste = [];
+      Array.prototype.forEach.call(nav.querySelectorAll("h2.outil + .groupe a.entree"), function (a) { entrees[a.getAttribute("href")] = a; });
+      var ancre = nav.querySelector("h2.outil");
+      var html = plan.map(function (r) {
+        return '<h2 class="outil"><button type="button" class="rubrique" data-cle="' + r[0] + '" aria-expanded="false" aria-controls="rubrique-' + r[0] +
+          '"><span>' + r[1] + '</span>' + CHEVRON + '</button></h2><div class="groupe outil" id="rubrique-' + r[0] + '" hidden></div>';
+      }).join("");
+      var anciens = Array.prototype.slice.call(nav.querySelectorAll("h2.outil, .groupe.outil"));
+      ancre.insertAdjacentHTML("beforebegin", html);
+      plan.forEach(function (r) {
+        var groupe = $("rubrique-" + r[0]);
+        r[2].forEach(function (g) {
+          var cible = groupe;
+          if (g[0]) {
+            cible = document.createElement("div");
+            cible.className = "sous-menu";
+            cible.setAttribute("role", "group");
+            cible.setAttribute("aria-label", g[0]);
+            cible.innerHTML = '<span class="sous-menu-titre" aria-hidden="true">' + g[0] + '</span>';
+            groupe.appendChild(cible);
+          }
+          g[1].forEach(function (f) { var a = entrees[f]; if (a) { a.classList.toggle("entree-sous", !!g[0]); cible.appendChild(a); delete entrees[f]; } });
+        });
+      });
+      // Outil absent du plan (ajouté plus tard au site) : il reste visible, en fin de la dernière catégorie.
+      for (var f in entrees) reste.push(entrees[f]);
+      if (reste.length) reste.forEach(function (a) { a.classList.remove("entree-sous"); $("rubrique-" + plan[plan.length - 1][0]).appendChild(a); });
+      anciens.forEach(function (n) { n.remove(); });
+      // La catégorie de la page affichée est marquée et dépliée, comme à la construction du menu.
+      var ici = nav.querySelector('.groupe.outil a[aria-current="page"]');
+      if (ici) {
+        var g = ici.closest(".groupe.outil"), b = nav.querySelector('.rubrique[data-cle="' + g.id.replace(/^rubrique-/, "") + '"]');
+        b.classList.add("ici");
+        b.setAttribute("aria-expanded", "true");
+        g.hidden = false;
+      }
+    };
+    var triChoisi = function () { try { return localStorage.getItem(CLE_TRI) === "cycle" ? "cycle" : ""; } catch (e) { return ""; } };
+    var majTri = function () {
+      Array.prototype.forEach.call(nav.querySelectorAll(".choix-tri button"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-tri") === triChoisi())); });
+    };
+    nav.addEventListener("click", function (e) {
+      var b = e.target.closest && e.target.closest(".choix-tri button");
+      if (!b || b.getAttribute("data-tri") === triChoisi()) return;
+      try { if (b.getAttribute("data-tri")) localStorage.setItem(CLE_TRI, "cycle"); else localStorage.removeItem(CLE_TRI); } catch (er) {}
+      var r = $("recherche-menu");
+      if (r && r.value) { r.value = ""; r.dispatchEvent(new Event("input", { bubbles: true })); }
+      range(triChoisi() ? CYCLE : CATEGORIES);
+      majTri();
+    });
+    if (triChoisi()) range(CYCLE);
+    majTri();
     var majCompte = function () {
       var c = compteConnecte(), a = $("entree-compte");
       a.querySelector(".lib").textContent = c ? "Mon compte" : "Connexion";
