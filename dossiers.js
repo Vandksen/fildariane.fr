@@ -85,8 +85,8 @@ window.MiniDossiers = (function () {
   }
 
   // ---------- Export et import ----------
-  // Texte d'un fichier à importer : un « .mo » tel quel ; un PDF exporté par le Fil d’Ariane, sa pièce
-  // jointe « mini-outils.mo » (voir pdf.js), compressée ou non si un autre logiciel l'a réenregistré.
+  // Texte d'un fichier à importer : un « .fa » tel quel ; un PDF exporté par le Fil d’Ariane, sa pièce
+  // jointe « fil-ariane.fa » (voir pdf.js), compressée ou non si un autre logiciel l'a réenregistré.
   function estPdf(fichier) { return /\.pdf$/i.test(fichier.name || "") || fichier.type === "application/pdf"; }
   function lisFichier(fichier) {
     if (!estPdf(fichier)) return fichier.text();
@@ -104,8 +104,8 @@ window.MiniDossiers = (function () {
       return new Response(new Blob([brut]).stream().pipeThrough(new DecompressionStream("deflate"))).text();
     });
   }
-  // Fichier « .mo » (comme le Fil d’Ariane) : du JSON, sous une extension propre au site. Les exports
-  // d'avant, en « .json », ont le même contenu et s'importent toujours.
+  // Fichier « .fa » (comme le Fil d’Ariane) : du JSON, sous une extension propre au site. Les exports
+  // d'avant, en « .mo » (jusqu'à 1.151.6) ou en « .json », ont le même contenu et s'importent toujours.
   function exporte(dossier) {
     return liste(dossier === undefined ? {} : { dossier: dossier }).then(function (l) {
       return { format: FORMAT, version: 1, exporteLe: new Date().toISOString(), fiches: l };
@@ -148,7 +148,7 @@ window.MiniDossiers = (function () {
   function nomExport(dossier, debut) {
     var d = new Date(), jour = d.getFullYear() + "-" + M.deux(d.getMonth() + 1) + "-" + M.deux(d.getDate());
     var suffixe = dossier ? "-" + dossier.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Za-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 40) : "";
-    return (debut || "mini-outils-dossiers") + suffixe + "-" + jour + ".mo";
+    return (debut || "fil-ariane-dossiers") + suffixe + "-" + jour + ".fa";
   }
   function jourFr(iso) {
     var d = new Date(iso);
@@ -225,7 +225,7 @@ window.MiniDossiers = (function () {
 
   // ---------- Réservé aux comptes connectés ----------
   // Les dossiers (ouvrir, enregistrer, enregistrer sous, page Mes dossiers) demandent un compte
-  // connecté sur le poste. Importer et exporter un fichier « .mo » restent ouverts à tous : sans
+  // connecté sur le poste. Importer et exporter un fichier « .fa » restent ouverts à tous : sans
   // compte, l'import remplit l'outil sans rien enregistrer dans les dossiers. Leur contenu reste
   // dans le navigateur : la connexion ne l'envoie pas.
   // Un enregistrement fait avant reste sur le poste et réapparaît une fois connecté.
@@ -415,10 +415,10 @@ window.MiniDossiers = (function () {
     m.textContent = texte;
     m.classList.toggle("erreur", !!erreur);
   }
-  // Exporte le contenu affiché par l'outil dans un fichier « .mo », sans rien enregistrer sur le
+  // Exporte le contenu affiché par l'outil dans un fichier « .fa », sans rien enregistrer sur le
   // poste. Si une fiche est ouverte, le fichier garde son identité (dossier, libellé) : importé,
   // il la met à jour au lieu d'en créer une autre.
-  // Contenu du fichier « .mo » de l'outil affiché ; null hors d'un outil. Sert aussi aux PDF,
+  // Contenu du fichier « .fa » de l'outil affiché ; null hors d'un outil. Sert aussi aux PDF,
   // qui le portent en pièce jointe (pdf.js).
   function contenuOutil() {
     if (!outil) return null;
@@ -430,12 +430,12 @@ window.MiniDossiers = (function () {
   }
   function exporteOutil() {
     var contenu = contenuOutil(), f = contenu.fiches[0];
-    var nom = nomExport(f.dossier, "mini-outils-" + outil.fichier.replace(/\.html$/, ""));
+    var nom = nomExport(f.dossier, "fil-ariane-" + outil.fichier.replace(/\.html$/, ""));
     telecharge(contenu, nom);
     messageOutil("Contenu exporté dans « " + nom + " ».");
     signale("exporte");
   }
-  // Importe un fichier « .mo » (ou un ancien « .json ») : ses enregistrements rejoignent les dossiers
+  // Importe un fichier « .fa » (ou un ancien « .json ») : ses enregistrements rejoignent les dossiers
   // du poste, et celui de cet outil est ouvert. S'il y en a plusieurs, la fenêtre « Ouvrir » les propose.
   function importeOutil(fichier) {
     messageOutil("");
@@ -526,16 +526,16 @@ window.MiniDossiers = (function () {
     bouton("ouvrir-dossier", ICONE_OUVRIR, "Ouvrir", "Rouvrir un enregistrement de cet outil", ouvrir);
     bouton("enregistrer-dossier", ICONE_ENREGISTRER, "Enregistrer", "Enregistrer le contenu de l'outil, dans le dossier ouvert s'il y en a un", enregistrer);
     bouton("enregistrer-sous-dossier", ICONE_ENREGISTRER_SOUS, "Enregistrer sous", "Enregistrer le contenu de l'outil dans un nouveau dossier", enregistrerSous);
-    // Import et export d'un fichier « .mo », sans passer par la page Mes dossiers.
+    // Import et export d'un fichier « .fa », sans passer par la page Mes dossiers.
     var choix = document.createElement("input");
-    choix.type = "file"; choix.accept = ".mo,.json,.pdf,application/json,application/pdf"; choix.hidden = true;
+    choix.type = "file"; choix.accept = ".fa,.mo,.json,.pdf,application/json,application/pdf"; choix.hidden = true;
     choix.addEventListener("change", function () {
       var f = choix.files && choix.files[0];
       choix.value = "";
       if (f) importeOutil(f);
     });
-    bouton("importer-dossier", ICONE_IMPORTER, "Importer", "Ouvrir un fichier « .mo » ou un PDF exporté depuis le Fil d’Ariane", function () { choix.click(); });
-    bouton("exporter-dossier", ICONE_EXPORTER, "Exporter", "Exporter le contenu de l'outil dans un fichier « .mo »", exporteOutil);
+    bouton("importer-dossier", ICONE_IMPORTER, "Importer", "Ouvrir un fichier « .fa » ou un PDF exporté depuis le Fil d’Ariane", function () { choix.click(); });
+    bouton("exporter-dossier", ICONE_EXPORTER, "Exporter", "Exporter le contenu de l'outil dans un fichier « .fa »", exporteOutil);
     actions.appendChild(reinit);
     if ($("vider")) actions.appendChild($("vider"));
     var rappel = document.createElement("p");

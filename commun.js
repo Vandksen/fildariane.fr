@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.151.6";
+  var VERSION = "1.151.7";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -2668,13 +2668,13 @@ window.MiniOutils = (function () {
     bouton.addEventListener("click", rechargeFrais);
     // Sur la page d'un outil : « Sauvegarder et mettre à jour ». Connecté, le contenu est
     // enregistré dans Mes dossiers (le nom est demandé s'il n'est pas encore enregistré), puis
-    // la page se recharge ; sans compte, il est exporté dans un fichier « .mo » avant le rechargement.
+    // la page se recharge ; sans compte, il est exporté dans un fichier « .fa » avant le rechargement.
     var D = window.MiniDossiers;
     if (D && D.outilPresent && D.outilPresent()) {
       var sauve = document.createElement("button");
       sauve.type = "button";
       sauve.textContent = "Sauvegarder et mettre à jour";
-      sauve.title = D.connecte() ? "Enregistrer dans vos dossiers, puis mettre à jour" : "Exporter le contenu dans un fichier .mo, puis mettre à jour";
+      sauve.title = D.connecte() ? "Enregistrer dans vos dossiers, puis mettre à jour" : "Exporter le contenu dans un fichier .fa, puis mettre à jour";
       sauve.addEventListener("click", function () {
         var apres = function (e) {
           if (!e.detail || (e.detail.type !== "enregistre" && e.detail.type !== "exporte")) return;
@@ -2999,7 +2999,7 @@ window.MiniOutils = (function () {
 
   // Calcul local, dit au moment où l'on s'inquiète : sous chaque zone où l'on dépose un fichier
   // ou colle des données (relevé, grand livre, balance), une ligne rappelle qu'ils restent sur le
-  // poste. Pas pour l'import d'un dossier « .mo », qui est déjà le sien.
+  // poste. Pas pour l'import d'un dossier « .fa », qui est déjà le sien.
   function rappelLocal() {
     var contenu = $("contenu");
     if (!outilPage() || !contenu) return;
@@ -3010,7 +3010,7 @@ window.MiniOutils = (function () {
       return p;
     };
     contenu.querySelectorAll('input[type="file"]').forEach(function (f) {
-      if (/\.mo\b/.test(f.accept || "")) return;
+      if (/\.(fa|mo)\b/.test(f.accept || "")) return;
       var zone = f.closest(".lecteur-depot, .depot, .depot-referentiel, .depot-liasse") || f.parentNode;
       if (zone.nextElementSibling && zone.nextElementSibling.classList.contains("fichier-local")) return;
       zone.parentNode.insertBefore(ligne(f.multiple ? "Ces fichiers sont lus sur votre poste. Ils ne sont envoyés nulle part."
@@ -3028,11 +3028,13 @@ window.MiniOutils = (function () {
   // saisie (sur une colonne, le résultat est loin sous les champs). Elle reprend le titre et le
   // montant du résultat principal (.resultat) et, s'il y en a un, le bouton de copie. Elle
   // s'efface quand le résultat lui-même est à l'écran. Visible sous 820 px seulement (CSS).
+  // Sans montant ni résultat à garder sous les yeux (écritures, note, courrier à copier), pas de barre :
+  // elle n'afficherait que « Copier », déjà au bas de la page.
   function barreResultat() {
     if (!outilPage()) return;
     var res = document.querySelector("#contenu .resultat"), copier = $("copier");
-    if (!res && !copier) return;
-    var cadre = (res || copier).closest(".panel") || res || copier;
+    if (!res) return;
+    var cadre = res.closest(".panel") || res;
     var barre = document.createElement("div");
     barre.id = "barre-resultat";
     barre.innerHTML = '<a class="br-voir" href="#"><span class="br-lib"></span><strong class="br-val"></strong></a>' +
@@ -3052,12 +3054,12 @@ window.MiniOutils = (function () {
     var visibleCadre = false;
     var maj = function () {
       // Libellé : celui posé juste au-dessus du montant s'il y en a un, sinon le titre du cadre.
-      var avant = res && res.previousElementSibling, titre = cadre.querySelector(".eyebrow");
+      var avant = res.previousElementSibling, titre = cadre.querySelector(".eyebrow");
       lib.textContent = avant && avant.classList.contains("sous-titre") && avant.textContent.trim() ? avant.textContent.trim()
         : titre ? titre.textContent.replace(/^\s*\d+\s*—\s*/, "") : "Résultat";
-      val.textContent = res ? res.textContent.trim() : "Écritures prêtes";
+      val.textContent = res.textContent.trim();
       if (btn) btn.disabled = copier.disabled;
-      var vide = !val.textContent || (res && res.offsetParent === null);
+      var vide = !val.textContent || res.offsetParent === null;
       barre.classList.toggle("visible", !vide && !visibleCadre);
       document.body.classList.toggle("avec-barre-resultat", !vide && !visibleCadre);
     };

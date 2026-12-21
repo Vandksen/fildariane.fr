@@ -203,7 +203,7 @@
         <div>
           <div class="champ"><label for="dirigeant">Dirigeant<span class="aide">Prénom et nom ; signe les documents</span></label><input id="dirigeant" type="text" placeholder="Claire MARCHAL" autocomplete="off"></div>
           <div class="champ"><label for="cloture">Date de clôture</label><input id="cloture" type="date"></div>
-          <div class="champ"><label for="dateAG">Date de l'assemblée<span class="aide">Ou des décisions de l'associé unique</span></label><input id="dateAG" type="date"></div>
+          <div class="champ"><label for="dateAG">Date de l'assemblée<span class="aide">Ou des décisions de l'associé unique ; vide : six mois après la clôture</span></label><input id="dateAG" type="date"></div>
           <div class="champ"><label for="heureAG">Heure<span class="aide">De l'assemblée</span></label><input id="heureAG" type="text" placeholder="14 heures" autocomplete="off"></div>
           <div class="champ"><label for="lieuAG">Lieu<span class="aide">Vide : au siège social</span></label><input id="lieuAG" type="text" placeholder="au siège social" autocomplete="off"></div>
           <div class="champ"><label for="datePaiement">Mise en paiement<span class="aide">Des dividendes, dans les neuf mois de la clôture</span></label><input id="datePaiement" type="date"></div>
@@ -553,9 +553,19 @@
 
   // ---------- Les documents : modèles de juridique-modeles.js, lus par l'aperçu, le Word et la copie ----------
   var JM = window.JuridiqueModeles;
+  // Date de l'assemblée (ou des décisions de l'associé unique) : saisie, sinon six mois après la
+  // clôture, dernier jour du délai d'approbation (31/12 → 30/06 ; fin de mois → fin de mois).
+  function dateAGParDefaut() {
+    var cl = jour("cloture");
+    if (!cl) return null;
+    var finMois = new Date(cl.getFullYear(), cl.getMonth() + 1, 0).getDate() === cl.getDate();
+    var dernier = new Date(cl.getFullYear(), cl.getMonth() + 7, 0).getDate();
+    return new Date(cl.getFullYear(), cl.getMonth() + 6, finMois ? dernier : Math.min(cl.getDate(), dernier));
+  }
+  function dateAG() { return jour("dateAG") || dateAGParDefaut(); }
   // Date des rapports et des convocations : saisie, sinon 15 jours avant l'assemblée.
   function dateRapport() {
-    var d = jour("dateRapport"), ag = jour("dateAG");
+    var d = jour("dateRapport"), ag = dateAG();
     return d || (ag ? new Date(ag.getFullYear(), ag.getMonth(), ag.getDate() - 15) : null);
   }
   // Siège « 40, avenue des Vosges, 67000 STRASBOURG » : voie, puis code postal et ville.
@@ -570,7 +580,7 @@
       F: f, r: r, affiche: M.affiche, nb: nb,
       soc: { nom: nomSociete(), capital: (cap % 100 ? M.affiche(cap) : M.affiche(cap).replace(/,00$/, "")) + " euros", voie: sg.voie, cpVille: sg.cpVille, ville: sg.ville, rcs: $("rcs").value.trim() },
       dir: { civ: civ, nom: $("dirigeant").value.trim(), titre: titre, Titre: titre.charAt(0).toUpperCase() + titre.slice(1) },
-      cloture: jour("cloture"), dateAG: jour("dateAG"), dateRapport: dateRapport(), datePaiement: jour("datePaiement"),
+      cloture: jour("cloture"), dateAG: dateAG(), dateRapport: dateRapport(), datePaiement: jour("datePaiement"),
       heure: $("heureAG").value.trim(), lieu: $("lieuAG").value.trim() || "au siège social",
       quitus: $("quitus").value === "oui", vote: $("vote").value, imposition: $("imposition").value, protection: $("protection").value === "oui",
       confidentialite: $("confidentialite").value, autresConventions: $("autresConventions").value,
@@ -633,7 +643,7 @@
 
   // ---------- Contrôles ----------
   function controles(r) {
-    var f = forme(), l = [], cl = jour("cloture"), ag = jour("dateAG");
+    var f = forme(), l = [], cl = jour("cloture"), ag = dateAG();
     if (f.legale && r.dotSaisie && r.dot < r.dotMin) l.push(["bloquant", "Réserve légale", "dotation de " + eur(r.dot) + " inférieure au minimum légal de " + eur(r.dotMin) + " (article L. 232-10 du Code de commerce)."]);
     if (r.dot > Math.max(0, r.total)) l.push(["bloquant", "Réserve légale", "dotation supérieure au total à affecter."]);
     if (r.dividendes && r.dividendes > Math.max(0, r.distribuable) + r.prelev) l.push(["bloquant", "Dividendes", eur(r.dividendes) + " distribués pour un bénéfice distribuable de " + eur(Math.max(0, r.distribuable)) + (r.prelev ? " et " + eur(r.prelev) + " prélevés sur les réserves" : "") + " (article L. 232-11)."]);
@@ -676,6 +686,8 @@
   // ---------- Mise à jour ----------
   var dernier = { r: null, docs: [], doc: null };
   function maj() {
+    var defaut = dateAGParDefaut();
+    $("dateAG").placeholder = defaut ? M.dateFr({ j: defaut.getDate(), m: defaut.getMonth() + 1, a: defaut.getFullYear() }) : "jj/mm/aaaa";
     var r = calcule(), docs = JM.documents(contexte(r)), l = controles(r);
     majChiffres(r); rendChoix(docs);
     var doc = docs.filter(function (x) { return x.cle === docChoisi; })[0];
@@ -724,7 +736,7 @@
   function pdf() {
     var r = dernier.r, f = window.MiniPdf.fiche("Juridique annuel" + (nomSociete() ? " — " + nomSociete() : ""));
     f.section("Société");
-    f.ligne("Dénomination", nomSociete()); f.ligne("Forme", forme().nom); f.ligne("Clôture", dateLongue(jour("cloture"))); f.ligne("Assemblée", dateLongue(jour("dateAG")));
+    f.ligne("Dénomination", nomSociete()); f.ligne("Forme", forme().nom); f.ligne("Clôture", dateLongue(jour("cloture"))); f.ligne("Assemblée", dateLongue(dateAG()));
     f.section("Capitaux propres avant affectation");
     f.tableau([{ nom: "Poste", largeur: 330 }, { nom: "Compte", largeur: 60 }, { nom: "Montant", largeur: 109, droite: true }],
       CP.filter(function (x) { return r[x[0]]; }).map(function (x) { return [x[1], x[2], M.affiche(r[x[0]])]; })
