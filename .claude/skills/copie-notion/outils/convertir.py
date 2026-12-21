@@ -1,0 +1,130 @@
+# Convertit une page Notion (sortie de l'outil notion-fetch, enregistrée telle quelle) en corps HTML du wiki.
+# Usage : python3 convertir.py page.notion.md corps.html sommaire.tsv
+# Ce qui reste dans Notion n'est pas mentionné : pièces jointes, captures, vidéos, sous-pages, bases intégrées,
+# blocs synchronisés d'autres pages ; les liens vers des pages Notion deviennent du texte simple.
+import re, sys, html, urllib.parse
+src = open(sys.argv[1]).read()
+body = src.split('<content>',1)[1].rsplit('</content>',1)[0]
+lines = body.split('\n')
+out = []; toc = []; stack = []
+in_list = None
+def inline(s):
+    s = re.sub(r'<span color="([a-z_]+)">', r'<span class="c-\1">', s)
+    s = re.sub(r'<mention url="[^"]*">(.*?)</mention>', r'\1', s)  # page non copiée : texte seul
+    s = re.sub(r'<file source="[^"]*"\s*/>', '', s)
+    s = re.sub(r'<image source="[^"]*"\s*/>', '', s)
+    s = re.sub(r'<video source="[^"]*"\s*/>', '', s)
+    s = re.sub(r'<unknown [^>]*/>', '', s)
+    s = re.sub(r'\[([^\]]+)\]\((https?://[^)]+)\)', r'<a class="externe" href="\2" target="_blank" rel="noopener">\1 ↗</a>', s)
+    s = re.sub(r'\[([^\]]+)\]\((/p/[^)]+)\)', r'\1', s)  # page non copiée : texte seul
+    return s
+def close_list():
+    global in_list
+    if in_list: out.append('</li></%s>' % in_list); in_list = None
+i = 0; n = len(lines); sec = 0
+while i < n:
+    raw = lines[i]; l = raw.strip(); i += 1
+    if not l or l == '<p />' or l in ('<table>','</table>') and False: 
+        continue
+    m = re.match(r'<toggle(?: heading="h(\d)")?>$', l)
+    if m:
+        close_list()
+        lvl = m.group(1); title = inline(lines[i].strip()); i += 1
+        if lvl == '1' and not any(t=='details' for t in stack):
+            sec += 1; sid = 's%d' % sec
+            toc.append((sid, re.sub('<[^>]+>','',title)))
+            out.append(f'<section class="sec" id="{sid}"><h2>{title}</h2>'); stack.append('section')
+        else:
+            did=''
+            if lvl == '2':
+                sec += 1; did = ' id="s%d"' % sec; toc.append(('s%d' % sec, '  ' + re.sub('<[^>]+>','',title)))
+            out.append(f'<details class="tg tg{lvl or 0}"{did}><summary><span>{title}</span></summary><div class="tg-body">'); stack.append('details')
+        continue
+    if l == '</toggle>':
+        close_list(); t = stack.pop()
+        out.append('</section>' if t == 'section' else '</div></details>'); continue
+    if l == '<tabs>': close_list(); out.append('<div class="onglets">'); continue
+    if l == '</tabs>': close_list(); out.append('</div>'); continue
+    m = re.match(r'<tab(?: [^>]*)?>$', l)
+    if m:
+        close_list(); label = re.sub('<[^>]+>','',lines[i].strip()); i += 1
+        out.append(f'<div class="onglet" data-label="{html.escape(label)}">'); continue
+    if l == '</tab>': close_list(); out.append('</div>'); continue
+    m = re.match(r'<callout[^>]*>$', l)
+    if m: close_list(); out.append('<aside class="encadre">'); continue
+    if l == '</callout>': close_list(); out.append('</aside>'); continue
+    if re.match(r'<synced-block-reference [^>]*notice=', l) and l.endswith('</synced-block-reference>') or (re.match(r'<synced-block-reference [^>]*notice=', l)):
+        close_list(); pass
+        if not l.endswith('</synced-block-reference>'):
+            # skip until closing
+            depth = 1
+            while i < n and depth:
+                if lines[i].strip().startswith('<synced-block-reference'): depth += 1
+                if '</synced-block-reference>' in lines[i]: depth -= 1
+                i += 1
+        continue
+    if re.match(r'</?synced-block', l):
+        l2 = re.sub(r'</?synced-block(-reference)?[^>]*>', '', l).strip()
+        if not l2: continue
+        l = l2
+    if l.startswith('<database'):
+        close_list(); pass; continue
+    if l.startswith('<page url'):
+        close_list(); title = lines[i].strip(); i += 1
+        while i < n and lines[i].strip() != '</page>': i += 1
+        i += 1
+        continue  # sous-page non copiée : pas affichée
+    if l.startswith('<table'):
+        close_list(); hdr = 'header-row="true"' in l
+        out.append('<div class="tableau"><table%s>' % (' class="entete"' if hdr else '')); continue
+    if l == '</table>': out.append('</table></div>'); continue
+    if l in ('<tr>','</tr>','</td>'): out.append(l); continue
+    if l == '<td>': out.append('<td>'); continue
+    if l == '---': close_list(); out.append('<hr>'); continue
+    m = re.match(r'(#{2,4}) (.*)', l)
+    if m:
+        close_list(); h = {2:3,3:4,4:5}[len(m.group(1))]; out.append(f'<h{h}>{inline(m.group(2))}</h{h}>'); continue
+    if l in ('<ol>','</ol>','<ul>','</ul>','</li>'): close_list(); out.append(l); continue
+    m = re.match(r'<li(?: color="([a-z_]+)")?>$', l)
+    if m: out.append('<li class="c-%s">' % m.group(1) if m.group(1) else '<li>'); continue
+    if l in ('<p>','</p>'): out.append(l); continue
+    m = re.match(r'- (.*)', l); m2 = re.match(r'\d+\. (.*)', l)
+    if (m or m2) and not raw.startswith('  '):
+        tag = 'ul' if m else 'ol'
+        if in_list != tag: close_list(); out.append(f'<{tag}><li>'); in_list = tag
+        else: out.append('</li><li>')
+        out.append(inline((m or m2).group(1))); continue
+    if raw.startswith('  ') and in_list:
+        if l.startswith('- '): out.append('<div class="sous-puce">' + inline(l[2:]) + '</div>')
+        else: out.append(inline(l))
+        continue
+    close_list()
+    if l.startswith('<td') or l.startswith('<'):
+        out.append(inline(l)); continue
+    out.append(f'<p>{inline(l)}</p>')
+close_list()
+while stack:
+    out.append('</section>' if stack.pop()=='section' else '</div></details>')
+corps = '\n'.join(out)
+# Nettoyage, jusqu'à stabilité : paragraphes, encadrés, listes, dépliants et sections restés vides,
+# tableaux vides, séparateur collé à une section (qui a déjà son filet).
+VIDE = r'(?:\s|<br\s*/?>)*'
+while True:
+    avant = corps
+    corps = re.sub(r'<p>' + VIDE + r'</p>', '', corps)
+    corps = re.sub(r'<aside class="encadre">' + VIDE + r'(?:<hr>' + VIDE + r')*</aside>', '', corps)
+    # Encadré réduit à un titre suivi d'un séparateur : son contenu est resté dans Notion.
+    corps = re.sub(r'<aside class="encadre">' + VIDE + r'<b>[^<]*</b>' + VIDE + r'(?:<hr>' + VIDE + r')+</aside>', '', corps)
+    corps = re.sub(r'<li[^>]*>' + VIDE + r'</li>', '', corps)
+    corps = re.sub(r'<(ul|ol)>' + VIDE + r'</\1>', '', corps)
+    corps = re.sub(r'<details class="tg[^"]*"[^>]*><summary><span>[^<]*</span></summary><div class="tg-body">' + VIDE + r'</div></details>', '', corps)
+    corps = re.sub(r'<section class="sec" id="s\d+"><h2>[^<]*</h2>' + VIDE + r'(?:<hr>' + VIDE + r')*</section>', '', corps)
+    corps = re.sub(r'<div class="tableau"><table[^>]*>' + VIDE + r'(?:</?tr>' + VIDE + r')*</table></div>', '', corps)
+    corps = re.sub(r'(</section>)\s*<hr>', r'\1', corps)
+    corps = re.sub(r'<hr>\s*(<section)', r'\1', corps)
+    corps = re.sub(r'\n{2,}', '\n', corps)
+    if corps == avant: break
+toc = [(a, b) for a, b in toc if ('id="%s"' % a) in corps]
+open(sys.argv[2], 'w').write(corps)
+open(sys.argv[3], 'w').write('\n'.join(f'{a}\t{b}' for a, b in toc))
+print('ok', len(corps), 'caractères,', len(toc), 'entrées au sommaire')

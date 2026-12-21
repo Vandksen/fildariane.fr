@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.151.9";
+  var VERSION = "1.151.10";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -3586,8 +3586,11 @@ window.MiniOutils = (function () {
   etiquettesType();
   messagesErreur();
   // ---------- Annuaire des entreprises (depuis 1.140.0, mis en commun en 1.140.1) ----------
-  // Bouton « Remplir depuis le SIREN » sous un champ SIREN : au clic, et seulement au clic, le SIREN est
-  // envoyé à l'API Recherche d'entreprises de l'État (données publiques Insee et INPI) ; rien d'autre ne part.
+  // Loupe « Remplir depuis le SIREN » dans un champ SIREN : au clic, ou d'elle-même dès que les neuf chiffres
+  // saisis forment un SIREN valide (depuis 1.151.10), le SIREN est envoyé à l'API Recherche d'entreprises de
+  // l'État (données publiques Insee et INPI) ; rien d'autre ne part.
+  // Recherche automatique : seulement sur une saisie ou un collage de l'utilisateur (pas à la réouverture d'un
+  // dossier, qui pose les valeurs sans saisie), et une seule fois par numéro ; la loupe la relance au besoin.
   // options : { siren: champ SIREN, apres: élément après lequel placer le bloc (le champ par défaut),
   //   remplit: function (entreprise) { remplit les champs de l'outil ; renvoie la liste de ce qui reste à vérifier } }
   // entreprise : { siren, nom, nomComplet, natureJuridique, naf, creation, adresse, voie, codePostal, commune,
@@ -3618,7 +3621,7 @@ window.MiniOutils = (function () {
     var champ = options.siren, apres = options.apres || champ.closest(".champ") || champ;
     var bloc = document.createElement("div");
     bloc.className = "annuaire-siren";
-    bloc.innerHTML = '<p class="annuaire-mention">La loupe remplit le dossier depuis l’annuaire : seul le SIREN est envoyé à l’annuaire public des entreprises (État, données Insee et INPI) ; le reste de vos saisies reste sur votre poste.</p>' +
+    bloc.innerHTML = '<p class="annuaire-mention">Dès les neuf chiffres saisis (ou par la loupe), le dossier se remplit depuis l’annuaire : seul le SIREN est envoyé à l’annuaire public des entreprises (État, données Insee et INPI) ; le reste de vos saisies reste sur votre poste.</p>' +
       '<p class="annuaire-fiche" role="status" hidden></p>';
     apres.insertAdjacentElement("afterend", bloc);
     // Loupe à droite, dans le champ SIREN ; Entrée dans le champ fait de même.
@@ -3631,7 +3634,7 @@ window.MiniOutils = (function () {
     bouton.innerHTML = '<svg viewBox="0 0 256 256" aria-hidden="true"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"/></svg>';
     cadre.appendChild(bouton);
     champ.addEventListener("keydown", function (ev) { if (ev.key === "Enter") { ev.preventDefault(); bouton.click(); } });
-    var fiche = bloc.querySelector(".annuaire-fiche"), enCours = false;
+    var fiche = bloc.querySelector(".annuaire-fiche"), enCours = false, dejaCherche = "";
     var chiffres = function () { return champ.value.replace(/\s/g, ""); };
     var etat = function () {
       bouton.disabled = enCours || !sirenLuhn(chiffres());
@@ -3640,13 +3643,17 @@ window.MiniOutils = (function () {
     };
     var montre = function (html, erreur) { fiche.innerHTML = html; fiche.classList.toggle("erreur", !!erreur); fiche.hidden = false; };
     var esc = function (t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); };
-    champ.addEventListener("input", etat);
+    champ.addEventListener("input", function (ev) {
+      etat();
+      var s = chiffres();
+      if (ev.isTrusted && s !== dejaCherche && sirenLuhn(s) && !enCours) bouton.click();
+    });
     champ.addEventListener("change", etat);
-    document.addEventListener("mini-outils-reinitialise", function () { fiche.hidden = true; setTimeout(etat, 0); });
+    document.addEventListener("mini-outils-reinitialise", function () { fiche.hidden = true; dejaCherche = ""; setTimeout(etat, 0); });
     bouton.addEventListener("click", function () {
       var s = chiffres();
       if (!sirenLuhn(s) || enCours) return;
-      enCours = true; etat();
+      enCours = true; dejaCherche = s; etat();
       fetch("https://recherche-entreprises.api.gouv.fr/search?q=" + s + "&page=1&per_page=1", { headers: { Accept: "application/json" } })
         .then(function (r) {
           if (r.status === 429) throw new Error("L’annuaire limite le nombre de demandes : réessayez dans quelques secondes.");

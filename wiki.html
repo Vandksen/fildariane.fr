@@ -68,7 +68,9 @@ main { padding: 0 !important; margin: 0 !important; max-width: none !important; 
   // « wiki »), que la base ne rend qu'aux comptes qui ont l'accès « wiki ». En aperçu local, elles
   // sont lues dans prive/wiki/, dossier exclu de git.
   var OUTIL = "wiki";
-  var PAGES = ["index", "sci"];
+  // Pages : l'accueil et chaque fiche copiée (skill copie-notion) ; leur liste est dans la base, pas ici.
+  // « corrections-… » : corrections gardées par le skill, jamais affichées.
+  var estPage = function (p) { return /^[a-z0-9-]+$/.test(p) && !/^corrections-/.test(p); };
   var LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   var cadre = $("cadre"), urlCourante = null, lance = false;
 
@@ -88,7 +90,7 @@ main { padding: 0 !important; margin: 0 !important; max-width: none !important; 
     var h = decodeURIComponent(location.hash.slice(1)).split("~");
     // La Bibliothèque fait partie de l'accueil depuis 1.151.2 : les anciens liens y mènent.
     if (h[0] === "bibliotheque") return { page: "index" };
-    return { page: PAGES.indexOf(h[0]) !== -1 ? h[0] : "index", ancre: h[1] || "" };
+    return { page: estPage(h[0]) ? h[0] : "index", ancre: h[1] || "" };
   }
 
   function ouvre(page, ancre) {
@@ -100,6 +102,8 @@ main { padding: 0 !important; margin: 0 !important; max-width: none !important; 
       cadre.onload = function () { prepare(ancre); };
       cadre.src = url + (ancre ? "#" + ancre : "");
     }).catch(function (err) {
+      // Fiche retirée du wiki ou adresse inconnue : retour à l'accueil.
+      if (page !== "index") { location.replace("#index"); return; }
       lance = false;
       $("attente").hidden = false; cadre.hidden = true;
       $("etat").textContent = "Le wiki n'a pas pu être chargé (" + (err && err.message || err) + "). Vérifiez la connexion, puis rechargez la page.";
@@ -140,8 +144,8 @@ main { padding: 0 !important; margin: 0 !important; max-width: none !important; 
       var a = e.target.closest && e.target.closest("a[href]");
       if (!a) return;
       var href = a.getAttribute("href");
-      var m = /^([a-z-]+)\.html(?:\?[^#]*)?(?:#(.*))?$/.exec(href);
-      if (m && PAGES.indexOf(m[1]) !== -1) {
+      var m = /^([a-z0-9-]+)\.html(?:\?[^#]*)?(?:#(.*))?$/.exec(href);
+      if (m && estPage(m[1])) {
         e.preventDefault();
         var h = m[1] + (m[2] ? "~" + m[2] : "");
         if (location.hash.slice(1) === h) ouvre(m[1], m[2] || ""); else location.hash = h;
