@@ -53,33 +53,6 @@ table.journaux { width: 100%; table-layout: fixed; }
 /* 03 et 04 côte à côte, sous la configuration, le grand livre et le résultat. */
 .trio { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; align-items: start; margin-top: 32px; }
 @media (max-width: 900px) { .trio { grid-template-columns: minmax(0, 1fr); } }
-/* Raccourcis flottants en bas à droite : « Sauvegarder » (et d'autres boutons plus tard). */
-.raccourcis { position: fixed; right: 28px; bottom: 28px; z-index: 45; display: flex; align-items: center; gap: 10px; }
-.raccourcis .non-sauve { font-family: var(--mono); font-size: 12px; color: var(--attention-texte); background: var(--paper); border: 1px solid var(--line); padding: 6px 10px; border-radius: var(--rayon-pilule); }
-.raccourcis .non-sauve[hidden] { display: none; }
-.raccourcis .non-sauve.fait { color: var(--succes); max-width: min(520px, 50vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.raccourcis .bulle-sauvegarde { position: absolute; right: 0; bottom: calc(100% + 10px); width: min(360px, calc(100vw - 56px)); padding: 12px 34px 12px 14px;
-  font-size: 13px; line-height: 1.45; color: var(--ink); background: var(--paper); border: 1px solid color-mix(in srgb, var(--trait-champ) 65%, var(--paper)); border-radius: var(--rayon-l); box-shadow: var(--ombre-bulle); }
-.raccourcis .bulle-sauvegarde[hidden] { display: none; }
-.raccourcis .bulle-sauvegarde a { color: var(--blue-texte); font-weight: 700; }
-.raccourcis .fermer-bulle { position: absolute; top: 6px; right: 6px; display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--rayon-bouton); background: none; color: var(--muted); cursor: pointer; }
-.raccourcis .fermer-bulle:hover { color: var(--ink); }
-.raccourcis .bouton-flottant { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; padding: 0; background: var(--blue); color: var(--on-blue);
-  border: 0; border-radius: var(--rayon-l); box-shadow: var(--ombre-flottant); cursor: pointer; }
-.raccourcis .bouton-flottant:hover { filter: brightness(1.08); }
-.raccourcis .bouton-flottant.secondaire { background: var(--paper); color: var(--blue-texte); box-shadow: 0 0 0 1.5px var(--blue), var(--ombre-flottant); }
-.raccourcis .bouton-flottant.secondaire:hover { filter: none; background: color-mix(in srgb, var(--blue) 7%, var(--surface-elevee)); }
-.raccourcis .bouton-flottant:disabled { opacity: .5; cursor: default; filter: none; }
-.raccourcis .bouton-flottant:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
-/* Choix du PDF, ouvert par le bouton flottant « Télécharger un PDF ». */
-.raccourcis .choix-pdf { position: absolute; right: 0; bottom: calc(100% + 10px); width: min(330px, calc(100vw - 56px)); margin: 0; padding: 6px; list-style: none;
-  background: var(--paper); border: 1px solid color-mix(in srgb, var(--trait-champ) 65%, var(--paper)); border-radius: 12px; box-shadow: 0 8px 22px color-mix(in srgb, var(--bleu-nuit) 18%, transparent); }
-.raccourcis .choix-pdf[hidden] { display: none; }
-.raccourcis .choix-pdf button { display: block; width: 100%; padding: 10px 12px; text-align: left; font: inherit; color: var(--ink); background: none; border: 0; border-radius: 8px; cursor: pointer; }
-.raccourcis .choix-pdf button:hover, .raccourcis .choix-pdf button:focus-visible { background: color-mix(in srgb, var(--blue) 7%, var(--surface-elevee)); outline: none; }
-.raccourcis .choix-pdf strong { display: block; font-size: 14px; color: var(--blue-texte); }
-.raccourcis .choix-pdf span { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
-@media print { .raccourcis { display: none; } }
 main { padding-bottom: 110px; }
 /* Texte de l'e-mail d'envoi, prêt à copier. */
 .texte-mail { display: block; width: 100%; min-height: 300px; padding: 12px; resize: vertical; font-family: var(--sans); font-size: 14px; line-height: 1.55; color: var(--ink);
@@ -787,7 +760,7 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
     $("nbEcartees").textContent = lecture ? String(lecture.ecartees.length) : "—";
     $("pdf").disabled = !resultat || !resultat.fiches.length;
     $("pdfSupervision").disabled = $("pdf").disabled;
-    if ($("telechargerPdf")) { $("telechargerPdf").disabled = $("pdf").disabled; if ($("pdf").disabled && $("choixPdf")) $("choixPdf").hidden = true; }
+    if ($("telechargerPdf")) { $("telechargerPdf").disabled = $("pdf").disabled; if ($("pdf").disabled && $("barreActions")) $("barreActions").ferme(false); }
     var attente = resultat ? resultat.fiches.reduce(function (t, f) {
       return t + f.rapprochements.filter(function (r) { return choix.decisions[r.cle] !== "valide"; }).length;
     }, 0) : 0;
@@ -1098,7 +1071,7 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
     if (e.ctrlKey || e.metaKey || e.altKey || !resultat || document.querySelector("dialog[open]")) return;
     var t = e.target, tag = t && t.tagName;
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || (t && t.isContentEditable)) return;
-    if (t && t.closest && t.closest("#choixPdf")) return;   // menu du choix du PDF ouvert
+    if (t && t.closest && t.closest("#barreActions")) return;   // barre d'actions flottante (menus ouverts)
     if (e.key === "j" || e.key === "J") { e.preventDefault(); ficheVoisine(1); }
     else if (e.key === "k" || e.key === "K") { e.preventDefault(); ficheVoisine(-1); }
     else if (/^[qsd]$/i.test(e.key)) { e.preventDefault(); actionClavier(e.key.toLowerCase()); }
@@ -2079,63 +2052,24 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
     e.returnValue = "";
   });
 
-  // Raccourcis flottants en bas à droite : un conteneur où d'autres boutons pourront s'ajouter
-  // (raccourci(texte, titre, icône, action)). « Sauvegarder » reprend « Enregistrer » du menu
-  // (dossiers.js), ou « Exporter » sans compte connecté ; Ctrl+S (Cmd+S) fait de même.
-  var raccourcis = document.createElement("div"), etiquette = document.createElement("span");
-  raccourcis.className = "raccourcis";
-  etiquette.id = "nonSauve";
-  etiquette.className = "non-sauve";
-  etiquette.textContent = "Non sauvegardé";
-  etiquette.hidden = true;
-  raccourcis.appendChild(etiquette);
-  var sauve = document.createElement("span");
-  sauve.id = "sauve";
-  sauve.className = "non-sauve fait";
-  sauve.hidden = true;
-  raccourcis.appendChild(sauve);
-  document.body.appendChild(raccourcis);
-  // Pastille ronde à icône seule (nom d'icône du dictionnaire commun) : le nom de l'action est
-  // dans l'infobulle et pour les lecteurs d'écran.
-  function raccourci(id, texte, titre, trace, action) {
-    var b = document.createElement("button");
-    b.type = "button"; b.id = id; b.className = "bouton-flottant"; b.title = titre;
-    b.setAttribute("aria-label", texte);
-    b.innerHTML = trace ? M.icone(trace, 22) : "";
-    b.addEventListener("click", action);
-    raccourcis.appendChild(b);
-    return b;
-  }
-  // Sauvegarde dans Mes dossiers (« Enregistrer » de dossiers.js). Sans compte connecté : un
-  // message invite à se connecter ; rien n'est exporté en silence.
-  var bulle = document.createElement("div");
-  bulle.className = "bulle-sauvegarde";
-  bulle.setAttribute("role", "status");
-  bulle.hidden = true;
-  raccourcis.insertBefore(bulle, raccourcis.firstChild);
+  // Barre d'actions flottante en bas à droite (M.barreActions, commun.js) : onglets « Dossier »
+  // (Ouvrir, Sauvegarder) et « PDF » (questions client ou supervision), puis « Sauvegarder ».
+  // « Sauvegarder » reprend « Enregistrer » du menu (dossiers.js) ; Ctrl+S (Cmd+S) fait de même.
+  var barre = M.barreActions();
   function sauvegarder() {
     var D = window.MiniDossiers;
     var fait = D && D.sauvegarder ? D.sauvegarder() : "";
-    if (fait === "connexion") inviteConnexion("pour sauvegarder la revue dans vos dossiers. La page n'enregistre rien d'elle-même ; l'export en fichier .fa reste possible depuis le menu en haut de page.");
+    if (fait === "connexion") barre.invite(D.adresseConnexion(), "pour sauvegarder la revue dans vos dossiers. La page n'enregistre rien d'elle-même ; l'export en fichier .fa reste possible depuis le menu en haut de page.");
   }
-  function inviteConnexion(suite) {
+  function ouvrir() {
     var D = window.MiniDossiers;
-    bulle.textContent = "";
-    var lien = document.createElement("a");
-    lien.href = D.adresseConnexion();
-    lien.textContent = "Connectez-vous";
-    bulle.append(lien, " " + suite + (/\.$/.test(suite) ? "" : "."));
-    var fermer = document.createElement("button");
-    fermer.type = "button"; fermer.className = "fermer-bulle"; fermer.setAttribute("aria-label", "Fermer"); fermer.innerHTML = M.icone("fermer", 18);
-    fermer.addEventListener("click", function () { bulle.hidden = true; });
-    bulle.appendChild(fermer);
-    bulle.hidden = false;
+    if (D && D.ouvrirDossier && D.ouvrirDossier() === "connexion") barre.invite(D.adresseConnexion(), "pour ouvrir vos dossiers enregistrés.");
   }
   // Après un enregistrement : « Sauvegardé à HH:MM » à la place de « Non sauvegardé », un moment.
   document.addEventListener("mini-outils-enregistre", function (e) {
     if (!e.detail || e.detail.type !== "enregistre") return;
     var d = new Date(), h = (d.getHours() < 10 ? "0" : "") + d.getHours() + ":" + (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
-    bulle.hidden = true;
+    barre.bulle.hidden = true;
     $("sauve").textContent = "Sauvegardé à " + h + (e.detail.dossier ? " dans « " + e.detail.dossier + " »" : "");
     $("sauve").title = $("sauve").textContent;
     $("sauve").hidden = false;
@@ -2152,69 +2086,27 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
     if (!D || !D.dossierOuvert || !D.dossierOuvert() || !D.connecte() || !nonSauvegarde() || document.querySelector("dialog[open]")) return;
     D.sauvegarder();
   }, AUTO_SAUVEGARDE);
-  // « Ouvrir » : la fenêtre « Ouvrir un enregistrement » du menu (dossiers.js) ; sans compte
-  // connecté, le même message que « Sauvegarder » invite à se connecter.
-  var boutonOuvrir = raccourci("ouvrirDossier", "Ouvrir", "Ouvrir un dossier enregistré", "", function () {
-    var D = window.MiniDossiers;
-    if (D && D.ouvrirDossier && D.ouvrirDossier() === "connexion") inviteConnexion("pour ouvrir vos dossiers enregistrés");
-  });
-  boutonOuvrir.classList.add("secondaire");
-  // « Télécharger un PDF » à côté : il demande lequel (questions client ou supervision), puis
-  // fait la même chose que les boutons du cadre 04 ; même disponibilité.
-  var choixPdf = document.createElement("ul");
-  choixPdf.className = "choix-pdf"; choixPdf.id = "choixPdf"; choixPdf.hidden = true;
-  choixPdf.setAttribute("role", "menu"); choixPdf.setAttribute("aria-label", "PDF à télécharger");
-  [["pdf", "PDF questions client", "À envoyer au client, qui le remplit"],
-   ["pdfSupervision", "PDF supervision", "Document interne au cabinet"]].forEach(function (c) {
-    var li = document.createElement("li"), b = document.createElement("button");
-    li.setAttribute("role", "none");
-    b.type = "button"; b.setAttribute("role", "menuitem"); b.dataset.cible = c[0];
-    var t = document.createElement("strong"), d = document.createElement("span");
-    t.textContent = c[1]; d.textContent = c[2];
-    b.append(t, d);
-    b.addEventListener("click", function () { fermeChoixPdf(true); if (!$(c[0]).disabled) $(c[0]).click(); });
-    li.appendChild(b); choixPdf.appendChild(li);
-  });
-  raccourcis.insertBefore(choixPdf, raccourcis.firstChild);
-  function fermeChoixPdf(rendreFocus) {
-    if (choixPdf.hidden) return;
-    choixPdf.hidden = true;
-    boutonPdf.setAttribute("aria-expanded", "false");
-    if (rendreFocus) boutonPdf.focus();
-  }
-  function ouvreChoixPdf() {
-    bulle.hidden = true;
-    choixPdf.hidden = false;
-    boutonPdf.setAttribute("aria-expanded", "true");
-    choixPdf.querySelector("button").focus();
-  }
-  choixPdf.addEventListener("keydown", function (e) {
-    var l = [].slice.call(choixPdf.querySelectorAll("button")), i = l.indexOf(document.activeElement);
-    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); fermeChoixPdf(true); }
-    else if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); l[(i + (e.key === "ArrowDown" ? 1 : l.length - 1)) % l.length].focus(); }
-    else if (e.key === "Tab") fermeChoixPdf(false);
-  });
-  document.addEventListener("click", function (e) { if (!choixPdf.hidden && !choixPdf.contains(e.target) && e.target.closest("#telechargerPdf") === null) fermeChoixPdf(false); });
-  var boutonPdf = raccourci("telechargerPdf", "Télécharger un PDF", "Télécharger un PDF : questions client ou supervision", "telecharger", function () {
-    if ($("pdf").disabled) return;
-    if (choixPdf.hidden) ouvreChoixPdf(); else fermeChoixPdf(false);
-  });
-  boutonPdf.setAttribute("aria-haspopup", "menu");
-  boutonPdf.setAttribute("aria-expanded", "false");
-  boutonPdf.setAttribute("aria-controls", "choixPdf");
-  boutonPdf.classList.add("secondaire");
+  var ongletDossier = barre.onglet("ongletDossier", "Dossier", "", [
+    { titre: "Ouvrir un dossier", texte: "Reprendre une revue enregistrée", etiquette: "Mes dossiers", action: ouvrir },
+    { titre: "Sauvegarder", texte: "Dans vos dossiers, puis toutes les 3 min", etiquette: "Ctrl S", action: sauvegarder }]);
+  // « PDF » : les mêmes actions que les boutons du cadre 04, avec la même disponibilité.
+  var boutonPdf = barre.onglet("telechargerPdf", "PDF", "pdf", [
+    { titre: "PDF questions client", texte: "À envoyer au client, qui le remplit", etiquette: "Client", icone: "pdf", plein: true, action: function () { if (!$("pdf").disabled) $("pdf").click(); } },
+    { titre: "PDF supervision", texte: "Document interne au cabinet", etiquette: "Interne", icone: "pdf", action: function () { if (!$("pdfSupervision").disabled) $("pdfSupervision").click(); } }]);
   boutonPdf.disabled = $("pdf").disabled;
-  var boutonSauver = raccourci("sauvegarder", "Sauvegarder", "Sauvegarder (Ctrl+S)", "", sauvegarder);
+  var boutonSauver = barre.bouton("sauvegarder", "Sauvegarder", "Sauvegarder (Ctrl+S)", "", sauvegarder, true);
   function majTitreSauver() {
     boutonSauver.title = window.MiniDossiers.connecte() ? "Sauvegarder dans vos dossiers (Ctrl+S)" : "Sauvegarder (Ctrl+S) : connectez-vous pour enregistrer dans vos dossiers";
-    if (window.MiniDossiers.connecte()) bulle.hidden = true;
+    if (window.MiniDossiers.connecte()) barre.bulle.hidden = true;
   }
-  // dossiers.js est chargé par commun.js après la page : icône et infobulle posées à son arrivée.
+  // dossiers.js est chargé par commun.js après la page : icônes et infobulle posées à son arrivée.
   (function quandDossiers(essais) {
     var D = window.MiniDossiers;
     if (!D) { if (essais < 100) setTimeout(function () { quandDossiers(essais + 1); }, 100); return; }
-    if (D.TRACE_OUVRIR) boutonOuvrir.insertAdjacentHTML("afterbegin", '<svg class="icone" width="22" height="22" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" focusable="false"><path d="' + D.TRACE_OUVRIR + '"/></svg>');
-    boutonSauver.insertAdjacentHTML("afterbegin", '<svg class="icone" width="22" height="22" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" focusable="false"><path d="' + D.TRACE_ENREGISTRER + '"/></svg>');
+    barre.pose(ongletDossier, D.TRACE_OUVRIR);
+    barre.pose(ongletDossier.lignes[0].querySelector(".ba-pastille"), D.TRACE_OUVRIR);
+    barre.pose(ongletDossier.lignes[1].querySelector(".ba-pastille"), D.TRACE_ENREGISTRER);
+    barre.pose(boutonSauver, D.TRACE_ENREGISTRER);
     majTitreSauver();
     D.surCompte(majTitreSauver);
   })(0);

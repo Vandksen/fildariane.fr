@@ -205,22 +205,6 @@
   @media (prefers-reduced-motion: reduce) {
     .ps-item.vient { animation: none; background: var(--voile-bleu); }
   }
-  /* Raccourcis flottants en bas à droite, comme la Revue des tiers : « PDF de la liste » et « Sauvegarder ». */
-  .raccourcis { position: fixed; right: 28px; bottom: 28px; z-index: 45; display: flex; align-items: center; gap: 10px; }
-  .raccourcis .bulle-sauvegarde { position: absolute; right: 0; bottom: calc(100% + 10px); width: min(360px, calc(100vw - 56px)); padding: 12px 34px 12px 14px;
-    font-size: 13px; line-height: 1.45; color: var(--ink); background: var(--paper); border: 1px solid color-mix(in srgb, var(--trait-champ) 65%, var(--paper)); border-radius: var(--rayon-l); box-shadow: var(--ombre-bulle); }
-  .raccourcis .bulle-sauvegarde[hidden] { display: none; }
-  .raccourcis .bulle-sauvegarde a { color: var(--blue-texte); font-weight: 700; }
-  .raccourcis .fermer-bulle { position: absolute; top: 6px; right: 6px; display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--rayon-bouton); background: none; color: var(--muted); cursor: pointer; }
-  .raccourcis .fermer-bulle:hover { color: var(--ink); }
-  .raccourcis .bouton-flottant { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; padding: 0; background: var(--blue); color: var(--on-blue);
-    border: 0; border-radius: var(--rayon-l); box-shadow: var(--ombre-flottant); cursor: pointer; }
-  .raccourcis .bouton-flottant:hover { filter: brightness(1.08); }
-  .raccourcis .bouton-flottant.secondaire { background: var(--paper); color: var(--blue-texte); box-shadow: 0 0 0 1.5px var(--blue), var(--ombre-flottant); }
-  .raccourcis .bouton-flottant.secondaire:hover { filter: none; background: color-mix(in srgb, var(--blue) 7%, var(--surface-elevee)); }
-  .raccourcis .bouton-flottant:disabled { opacity: .5; cursor: default; filter: none; }
-  .raccourcis .bouton-flottant:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
-  @media print { .raccourcis { display: none; } }
 </style>
 </head>
 <body>
@@ -1514,50 +1498,34 @@
     if (D.TRACE_ENREGISTRER) $("sauverListe").insertAdjacentHTML("afterbegin", '<svg class="icone" width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" focusable="false"><path d="' + D.TRACE_ENREGISTRER + '"/></svg>');
   })(0);
 
-  // ---------- Raccourcis flottants en bas à droite (comme la Revue des tiers) ----------
-  // « PDF de la liste » fait la même chose que le bouton du cadre 04, avec la même disponibilité ;
-  // « Sauvegarder » reprend « Enregistrer » du menu (Ctrl+S fait de même).
-  var raccourcis = el("div", "raccourcis"), bulle = el("div", "bulle-sauvegarde");
-  bulle.setAttribute("role", "status");
-  bulle.hidden = true;
-  raccourcis.appendChild(bulle);
-  document.body.appendChild(raccourcis);
-  function raccourci(id, texte, titre, trace, action) {
-    var b = el("button", "bouton-flottant");
-    b.type = "button"; b.id = id; b.title = titre;
-    b.setAttribute("aria-label", texte);
-    b.innerHTML = trace ? M.icone(trace, 22) : "";
-    b.addEventListener("click", action);
-    raccourcis.appendChild(b);
-    return b;
-  }
-  function inviteConnexion() {
+  // ---------- Barre d'actions flottante en bas à droite (M.barreActions, commun.js) ----------
+  // Onglets « Dossier » (Ouvrir, Sauvegarder) et « PDF » (PDF de la liste, Word : les mêmes actions
+  // que les boutons du cadre 04, avec la même disponibilité), puis « Sauvegarder » (Ctrl+S de même).
+  var barre = M.barreActions();
+  function sauvegarderListe() {
     var D = window.MiniDossiers;
-    bulle.textContent = "";
-    var lien = el("a", "", "Connectez-vous");
-    lien.href = D.adresseConnexion();
-    bulle.append(lien, " pour sauvegarder la liste dans vos dossiers. L'export en fichier .fa reste possible depuis le menu en haut de page.");
-    var fermer = el("button", "fermer-bulle");
-    fermer.type = "button"; fermer.setAttribute("aria-label", "Fermer"); fermer.innerHTML = M.icone("fermer", 18);
-    fermer.addEventListener("click", function () { bulle.hidden = true; });
-    bulle.appendChild(fermer);
-    bulle.hidden = false;
+    if (D && D.sauvegarder() === "connexion") barre.invite(D.adresseConnexion(), "pour sauvegarder la liste dans vos dossiers. L'export en fichier .fa reste possible depuis le menu en haut de page.");
   }
-  var boutonPdf = raccourci("pdfFlottant", "PDF de la liste", "Télécharger le PDF de la liste", "telecharger", function () {
-    bulle.hidden = true;
-    if (!$("pdf").disabled) $("pdf").click();
-  });
-  boutonPdf.classList.add("secondaire");
+  function ouvrirListe() {
+    var D = window.MiniDossiers;
+    if (D && D.ouvrirDossier && D.ouvrirDossier() === "connexion") barre.invite(D.adresseConnexion(), "pour ouvrir vos dossiers enregistrés.");
+  }
+  var ongletDossier = barre.onglet("ongletDossier", "Dossier", "", [
+    { titre: "Ouvrir un dossier", texte: "Reprendre une liste enregistrée", etiquette: "Mes dossiers", action: ouvrirListe },
+    { titre: "Sauvegarder", texte: "Dans vos dossiers", etiquette: "Ctrl S", action: sauvegarderListe }]);
+  var boutonPdf = barre.onglet("pdfFlottant", "PDF", "pdf", [
+    { titre: "PDF de la liste", texte: "À envoyer au client", etiquette: "Client", icone: "pdf", plein: true, action: function () { if (!$("pdf").disabled) $("pdf").click(); } },
+    { titre: "Word", texte: "À retoucher avant envoi", etiquette: ".docx", icone: "telecharger", action: function () { if (!$("word").disabled) $("word").click(); } }]);
   boutonPdf.disabled = $("pdf").disabled;
-  var boutonSauver = raccourci("sauverFlottant", "Sauvegarder", "Sauvegarder dans Mes dossiers (Ctrl+S)", "", function () {
-    var D = window.MiniDossiers;
-    if (D && D.sauvegarder() === "connexion") inviteConnexion();
-  });
-  document.addEventListener("mini-outils-enregistre", function () { bulle.hidden = true; });
+  var boutonSauver = barre.bouton("sauverFlottant", "Sauvegarder", "Sauvegarder dans Mes dossiers (Ctrl+S)", "", sauvegarderListe, true);
+  document.addEventListener("mini-outils-enregistre", function () { barre.bulle.hidden = true; });
   (function quandDossiers(essais) {   // dossiers.js est chargé par commun.js après la page
     var D = window.MiniDossiers;
     if (!D) { if (essais < 100) setTimeout(function () { quandDossiers(essais + 1); }, 100); return; }
-    if (D.TRACE_ENREGISTRER) boutonSauver.insertAdjacentHTML("afterbegin", '<svg class="icone" width="22" height="22" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" focusable="false"><path d="' + D.TRACE_ENREGISTRER + '"/></svg>');
+    barre.pose(ongletDossier, D.TRACE_OUVRIR);
+    barre.pose(ongletDossier.lignes[0].querySelector(".ba-pastille"), D.TRACE_OUVRIR);
+    barre.pose(ongletDossier.lignes[1].querySelector(".ba-pastille"), D.TRACE_ENREGISTRER);
+    barre.pose(boutonSauver, D.TRACE_ENREGISTRER);
   })(0);
 
   // ---------- Plein écran du cadre 02 ----------

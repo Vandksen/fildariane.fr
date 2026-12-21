@@ -166,29 +166,6 @@ main section.panel + section.panel { margin-top: 32px; }
     .visa { grid-template-columns: 50px 1fr 1fr; }
   .visa label { grid-column: 1 / -1; }
 }
-/* Raccourcis flottants en bas à droite, comme la Revue des tiers : Ouvrir, Télécharger le PDF, Sauvegarder. */
-.raccourcis { position: fixed; right: 28px; bottom: 28px; z-index: 45; display: flex; align-items: center; gap: 10px; }
-.raccourcis .non-sauve { font-family: var(--mono); font-size: 12px; color: var(--attention-texte); background: var(--paper); border: 1px solid var(--line); padding: 6px 10px; border-radius: var(--rayon-pilule); }
-.raccourcis .non-sauve[hidden] { display: none; }
-.raccourcis .non-sauve.fait { color: var(--succes); max-width: min(520px, 50vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.raccourcis .bulle-sauvegarde { position: absolute; right: 0; bottom: calc(100% + 10px); width: min(360px, calc(100vw - 56px)); padding: 12px 34px 12px 14px;
-  font-size: 13px; line-height: 1.45; color: var(--ink); background: var(--paper); border: 1px solid color-mix(in srgb, var(--trait-champ) 65%, var(--paper)); border-radius: var(--rayon-l); box-shadow: var(--ombre-bulle); }
-.raccourcis .bulle-sauvegarde[hidden] { display: none; }
-.raccourcis .bulle-sauvegarde a { color: var(--blue-texte); font-weight: 700; }
-.raccourcis .fermer-bulle { position: absolute; top: 6px; right: 6px; display: inline-grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: var(--rayon-bouton); background: none; color: var(--muted); cursor: pointer; }
-.raccourcis .fermer-bulle:hover { color: var(--ink); }
-.raccourcis .bouton-flottant { display: inline-flex; align-items: center; justify-content: center; width: 52px; height: 52px; padding: 0; background: var(--blue); color: var(--on-blue);
-  border: 0; border-radius: var(--rayon-l); box-shadow: var(--ombre-flottant); cursor: pointer; }
-.raccourcis .bouton-flottant:hover { filter: brightness(1.08); }
-.raccourcis .bouton-flottant.secondaire { background: var(--paper); color: var(--blue-texte); box-shadow: 0 0 0 1.5px var(--blue), var(--ombre-flottant); }
-.raccourcis .bouton-flottant.secondaire:hover { filter: none; background: color-mix(in srgb, var(--blue) 7%, var(--surface-elevee)); }
-/* Note sauvegardée et inchangée : icône verte, du même vert que « Sauvegardé à… ». */
-.raccourcis .bouton-flottant.sauve { background: var(--paper); color: var(--succes); box-shadow: 0 0 0 1.5px var(--succes), var(--ombre-flottant); }
-.raccourcis .bouton-flottant.sauve:hover { filter: none; background: color-mix(in srgb, var(--succes) 8%, var(--paper)); }
-.raccourcis .bouton-flottant:disabled { opacity: .5; cursor: default; filter: none; }
-.raccourcis .bouton-flottant:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
-main { padding-bottom: 110px; }
-@media print { .raccourcis { display: none; } }
 @media print {
   body * { visibility: hidden; }
   #cadreNote, #cadreNote * { visibility: visible; }
@@ -1127,43 +1104,24 @@ main { padding-bottom: 110px; }
   function memoriseEtat() { setTimeout(function () { etatSur = etatPage(); majEtiquette(); }, 0); }
   window.addEventListener("beforeunload", function (e) { if (!nonSauvegarde()) return; e.preventDefault(); e.returnValue = ""; });
 
-  var raccourcis = el("div", "raccourcis");
-  var bulle = el("div", "bulle-sauvegarde"); bulle.setAttribute("role", "status"); bulle.hidden = true;
-  var etiquette = el("span", "non-sauve", "Non sauvegardé"); etiquette.id = "nonSauve"; etiquette.hidden = true;
-  var sauve = el("span", "non-sauve fait"); sauve.id = "sauve"; sauve.hidden = true;
-  [bulle, etiquette, sauve].forEach(function (x) { raccourcis.appendChild(x); });
-  document.body.appendChild(raccourcis);
-  function raccourci(id, texte, titre, trace, action) {
-    var b = el("button", "bouton-flottant"); b.type = "button"; b.id = id; b.title = titre;
-    b.setAttribute("aria-label", texte);
-    b.innerHTML = trace ? M.icone(trace, 22) : "";
-    b.addEventListener("click", action);
-    raccourcis.appendChild(b);
-    return b;
-  }
-  function inviteConnexion(suite) {
-    var D = window.MiniDossiers;
-    bulle.textContent = "";
-    var lien = document.createElement("a"); lien.href = D.adresseConnexion(); lien.textContent = "Connectez-vous";
-    bulle.append(lien, " " + suite);
-    var fermer = el("button", "fermer-bulle"); fermer.type = "button"; fermer.setAttribute("aria-label", "Fermer"); fermer.innerHTML = M.icone("fermer", 18);
-    fermer.addEventListener("click", function () { bulle.hidden = true; });
-    bulle.appendChild(fermer);
-    bulle.hidden = false;
-  }
+  // Barre d'actions flottante en bas à droite (M.barreActions, commun.js) : onglets « Dossier »
+  // (Ouvrir, Sauvegarder) et « PDF », puis « Sauvegarder » ; Ctrl+S (Cmd+S) fait de même.
+  var barre = M.barreActions(), bulle = barre.bulle, sauve = $("sauve");
   function sauvegarder() {
     var D = window.MiniDossiers;
-    if ((D && D.sauvegarder ? D.sauvegarder() : "") === "connexion") inviteConnexion("pour sauvegarder la note dans vos dossiers. La page n'enregistre rien d'elle-même ; l'export en fichier .fa reste possible depuis le menu en haut de page.");
+    if ((D && D.sauvegarder ? D.sauvegarder() : "") === "connexion") barre.invite(D.adresseConnexion(), "pour sauvegarder la note dans vos dossiers. La page n'enregistre rien d'elle-même ; l'export en fichier .fa reste possible depuis le menu en haut de page.");
   }
-  var boutonOuvrir = raccourci("ouvrirDossier", "Ouvrir", "Ouvrir un dossier enregistré", "", function () {
+  function ouvrir() {
     var D = window.MiniDossiers;
-    if (D && D.ouvrirDossier && D.ouvrirDossier() === "connexion") inviteConnexion("pour ouvrir vos dossiers enregistrés.");
-  });
-  boutonOuvrir.classList.add("secondaire");
-  var boutonPdf = raccourci("telechargerPdf", "Télécharger le PDF", "Télécharger la note en PDF", "telecharger", function () { bulle.hidden = true; $("pdf").click(); });
-  boutonPdf.classList.add("secondaire");
+    if (D && D.ouvrirDossier && D.ouvrirDossier() === "connexion") barre.invite(D.adresseConnexion(), "pour ouvrir vos dossiers enregistrés.");
+  }
+  var ongletDossier = barre.onglet("ongletDossier", "Dossier", "", [
+    { titre: "Ouvrir un dossier", texte: "Reprendre une note enregistrée", etiquette: "Mes dossiers", action: ouvrir },
+    { titre: "Sauvegarder", texte: "Dans vos dossiers, puis toutes les 30 s", etiquette: "Ctrl S", action: sauvegarder }]);
+  var boutonPdf = barre.onglet("telechargerPdf", "PDF", "pdf", [
+    { titre: "PDF de la note", texte: "La note de synthèse, prête à imprimer", etiquette: "PDF", icone: "pdf", plein: true, action: function () { $("pdf").click(); } }]);
   boutonPdf.disabled = !etat.points.length;
-  boutonSauver = raccourci("sauvegarder", "Sauvegarder", "Sauvegarder (Ctrl+S)", "", sauvegarder);
+  boutonSauver = barre.bouton("sauvegarder", "Sauvegarder", "Sauvegarder (Ctrl+S)", "", sauvegarder, true);
   function majTitreSauver() {
     boutonSauver.title = window.MiniDossiers.connecte() ? "Sauvegarder dans vos dossiers (Ctrl+S)" : "Sauvegarder (Ctrl+S) : connectez-vous pour enregistrer dans vos dossiers";
     if (window.MiniDossiers.connecte()) bulle.hidden = true;
@@ -1172,9 +1130,10 @@ main { padding-bottom: 110px; }
   (function quandDossiers(essais) {
     var D = window.MiniDossiers;
     if (!D) { if (essais < 100) setTimeout(function () { quandDossiers(essais + 1); }, 100); return; }
-    var svg = function (d) { return '<svg class="icone" width="22" height="22" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" focusable="false"><path d="' + d + '"/></svg>'; };
-    if (D.TRACE_OUVRIR) boutonOuvrir.insertAdjacentHTML("afterbegin", svg(D.TRACE_OUVRIR));
-    boutonSauver.insertAdjacentHTML("afterbegin", svg(D.TRACE_ENREGISTRER));
+    barre.pose(ongletDossier, D.TRACE_OUVRIR);
+    barre.pose(ongletDossier.lignes[0].querySelector(".ba-pastille"), D.TRACE_OUVRIR);
+    barre.pose(ongletDossier.lignes[1].querySelector(".ba-pastille"), D.TRACE_ENREGISTRER);
+    barre.pose(boutonSauver, D.TRACE_ENREGISTRER);
     majTitreSauver();
     D.surCompte(majTitreSauver);
   })(0);

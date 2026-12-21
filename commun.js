@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.151.11";
+  var VERSION = "1.151.12";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -257,6 +257,7 @@ window.MiniOutils = (function () {
     alerte: "M236.8,188.09,149.35,36.22h0a24.76,24.76,0,0,0-42.7,0L19.2,188.09a23.51,23.51,0,0,0,0,23.72A24.35,24.35,0,0,0,40.55,224h174.9a24.35,24.35,0,0,0,21.33-12.19A23.51,23.51,0,0,0,236.8,188.09ZM120,104a8,8,0,0,1,16,0v40a8,8,0,0,1-16,0Zm8,88a12,12,0,1,1,12-12A12,12,0,0,1,128,192Z",
     erreur: "M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm-8,56a8,8,0,0,1,16,0v56a8,8,0,0,1-16,0Zm8,104a12,12,0,1,1,12-12A12,12,0,0,1,128,184Z",
     copier: "M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32Zm-8,128H176V88a8,8,0,0,0-8-8H96V48H208Z",
+    pdf: "M224,152a8,8,0,0,1-8,8H192v16h16a8,8,0,0,1,0,16H192v16a8,8,0,0,1-16,0V152a8,8,0,0,1,8-8h32A8,8,0,0,1,224,152ZM92,172a28,28,0,0,1-28,28H56v8a8,8,0,0,1-16,0V152a8,8,0,0,1,8-8H64A28,28,0,0,1,92,172Zm-16,0a12,12,0,0,0-12-12H56v24h8A12,12,0,0,0,76,172Zm88,8a36,36,0,0,1-36,36H112a8,8,0,0,1-8-8V152a8,8,0,0,1,8-8h16A36,36,0,0,1,164,180Zm-16,0a20,20,0,0,0-20-20h-8v40h8A20,20,0,0,0,148,180ZM40,112V40A16,16,0,0,1,56,24h96a8,8,0,0,1,5.66,2.34l56,56A8,8,0,0,1,216,88v24a8,8,0,0,1-16,0V96H152a8,8,0,0,1-8-8V40H56v72a8,8,0,0,1-16,0ZM160,80h28.69L160,51.31Z",
     telecharger: "M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34Zm-56,83.32-24,24a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L120,164.69V120a8,8,0,0,1,16,0v44.69l10.34-10.35a8,8,0,0,1,11.32,11.32ZM152,88V44l44,44Z",
     importer: "M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34Zm-56,67.32a8,8,0,0,1-11.32,0L136,139.31V184a8,8,0,0,1-16,0V139.31l-10.34,10.35a8,8,0,0,1-11.32-11.32l24-24a8,8,0,0,1,11.32,0l24,24A8,8,0,0,1,157.66,149.66ZM152,88V44l44,44Z",
     ajouter: "M128,24A104,104,0,1,0,232,128,104.13,104.13,0,0,0,128,24Zm40,112H136v32a8,8,0,0,1-16,0V136H88a8,8,0,0,1,0-16h32V88a8,8,0,0,1,16,0v32h32a8,8,0,0,1,0,16Z",
@@ -2057,6 +2058,123 @@ window.MiniOutils = (function () {
   // Fenêtre de confirmation au style du site, à la place de celle du navigateur.
   // « faire » n'est appelé que si l'on confirme ; Échap, « Annuler » ou un clic sur le fond annulent.
   var fenetreConfirmation = null, confirme = null;
+  // ---------- Barre d'actions flottante (depuis 1.151.12) ----------
+  // En bas à droite des pages de travail (Revue des tiers, Note de synthèse, Points en suspens) :
+  // une pilule d'onglets ; l'onglet survolé (après 120 ms), cliqué ou touché déplie vers le haut un
+  // panneau de lignes d'action, qui apparaissent en fondu ; quitter la barre, Échap ou un clic
+  // ailleurs la replie. Elle porte aussi l'état « Non sauvegardé » (#nonSauve), « Sauvegardé à … »
+  // (#sauve) et la bulle d'invitation à se connecter. Usage :
+  //   var b = M.barreActions();
+  //   b.onglet("telechargerPdf", "PDF", "telecharger", [{ titre, texte, etiquette, icone, action, plein }]);
+  //   b.bouton("sauvegarder", "Sauvegarder", "Sauvegarder (Ctrl+S)", "", action, true);
+  //   b.invite(texte) affiche la bulle « Connectez-vous … » ; b.pose(element, trace) pose une icône.
+  // Un onglet désactivé (bouton.disabled) ne s'ouvre pas ; une ligne se désactive de même.
+  function barreActions() {
+    var svg = function (trace, t) { return trace ? '<svg class="icone" width="' + t + '" height="' + t + '" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" focusable="false"><path d="' + (TRACES[trace] || trace) + '"/></svg>' : ""; };
+    var dock = document.createElement("div"); dock.className = "barre-actions"; dock.id = "barreActions";
+    dock.innerHTML = '<div class="bulle-sauvegarde" role="status" hidden></div><div class="ba-panneau"><div class="ba-vues"></div><div class="ba-filet"></div></div>' +
+      '<div class="ba-barre"><span class="ba-etat" id="nonSauve" hidden>Non sauvegardé</span><span class="ba-etat fait" id="sauve" hidden></span></div>';
+    document.body.appendChild(dock);
+    var panneau = dock.querySelector(".ba-panneau"), vues = dock.querySelector(".ba-vues"), barre = dock.querySelector(".ba-barre"), bulle = dock.querySelector(".bulle-sauvegarde");
+    var onglets = [], actif = null, minuteur = null, survol = window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches;
+    var DUREE = 340;
+    function vueDe(o) { return document.getElementById(o.getAttribute("aria-controls")); }
+    function ouvre(o, auClavier) {
+      clearTimeout(minuteur);
+      if (o.disabled || actif === o) { if (auClavier && actif === o) { var p = vueDe(o).querySelector(".ba-ligne:not(:disabled)"); if (p) p.focus(); } return; }
+      bulle.hidden = true;
+      onglets.forEach(function (x) { x.setAttribute("aria-expanded", String(x === o)); vueDe(x).hidden = x !== o; });
+      if (!actif) {
+        var l = dock.getBoundingClientRect().width;
+        dock.style.width = l + "px"; void dock.offsetWidth;
+        dock.style.width = Math.min(Math.max(l, 400), window.innerWidth - 24) + "px";
+      }
+      actif = o;
+      dock.classList.add("ouvert");
+      requestAnimationFrame(function () { panneau.style.height = panneau.scrollHeight + "px"; });
+      if (auClavier) { var premier = vueDe(o).querySelector(".ba-ligne:not(:disabled)"); if (premier) setTimeout(function () { premier.focus(); }, 30); }
+    }
+    function ferme(rendre) {
+      clearTimeout(minuteur);
+      if (!actif) return;
+      var o = actif; actif = null;
+      onglets.forEach(function (x) { x.setAttribute("aria-expanded", "false"); });
+      panneau.style.height = "0px";
+      dock.classList.remove("ouvert");
+      dock.style.width = (barre.scrollWidth + 14) + "px";
+      setTimeout(function () { if (!actif) { dock.style.width = ""; onglets.forEach(function (x) { vueDe(x).hidden = true; }); } }, DUREE);
+      if (rendre) o.focus();
+    }
+    if (survol) {
+      dock.addEventListener("mouseleave", function () { clearTimeout(minuteur); if (actif && !dock.contains(document.activeElement)) minuteur = setTimeout(function () { ferme(false); }, 280); });
+      dock.addEventListener("mouseenter", function () { if (actif) clearTimeout(minuteur); });
+    }
+    document.addEventListener("click", function (e) { if (actif && !dock.contains(e.target)) ferme(false); });
+    document.addEventListener("focusin", function (e) { if (actif && !dock.contains(e.target)) ferme(false); });
+    dock.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && actif) { e.preventDefault(); e.stopPropagation(); ferme(true); return; }
+      var ligne = e.target.closest && e.target.closest(".ba-ligne");
+      if (ligne && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
+        e.preventDefault();
+        var l = [].slice.call(ligne.parentNode.querySelectorAll(".ba-ligne:not(:disabled)")), i = l.indexOf(ligne);
+        l[(i + (e.key === "ArrowDown" ? 1 : l.length - 1)) % l.length].focus();
+      }
+    });
+    dock.ferme = ferme;
+    var api = {
+      element: dock, bulle: bulle, ferme: ferme,
+      pose: function (el, trace) { var t = el.classList.contains("ba-pastille") ? 20 : 18; var cible = el.querySelector(".ba-icone"); if (cible) cible.innerHTML = svg(trace, t); },
+      bouton: function (id, libelle, titre, trace, action, principal) {
+        var b = document.createElement("button");
+        b.type = "button"; b.id = id; b.className = "ba-onglet" + (principal ? " principal" : ""); b.title = titre;
+        b.innerHTML = '<span class="ba-icone">' + svg(trace, 18) + '</span><span class="ba-libelle"></span>';
+        b.querySelector(".ba-libelle").textContent = libelle;
+        b.addEventListener("click", function () { ferme(false); action(); });
+        barre.appendChild(b);
+        return b;
+      },
+      onglet: function (id, libelle, trace, lignes) {
+        var b = api.bouton(id, libelle, libelle, trace, function () {}, false);
+        var clone = b.cloneNode(true); b.parentNode.replaceChild(clone, b); b = clone;   // sans l'action de bouton
+        b.title = ""; b.setAttribute("aria-haspopup", "menu"); b.setAttribute("aria-expanded", "false");
+        var vue = document.createElement("div"); vue.className = "ba-vue"; vue.id = id + "Menu"; vue.hidden = true;
+        vue.setAttribute("role", "menu"); vue.setAttribute("aria-label", libelle);
+        b.setAttribute("aria-controls", vue.id);
+        var faits = lignes.map(function (c) {
+          var l = document.createElement("button");
+          l.type = "button"; l.className = "ba-ligne"; l.setAttribute("role", "menuitem"); if (c.id) l.id = c.id;
+          l.innerHTML = '<span class="ba-pastille' + (c.plein ? "" : " claire") + '"><span class="ba-icone">' + svg(c.icone, 20) + '</span></span><span class="ba-texte"><strong></strong><small></small></span>' + (c.etiquette ? '<span class="ba-etiquette"></span>' : "");
+          l.querySelector("strong").textContent = c.titre;
+          l.querySelector("small").textContent = c.texte || "";
+          if (c.etiquette) l.querySelector(".ba-etiquette").textContent = c.etiquette;
+          l.addEventListener("click", function () { if (l.disabled) return; ferme(false); c.action(); });
+          vue.appendChild(l);
+          return l;
+        });
+        vues.appendChild(vue);
+        b.addEventListener("click", function (e) { actif === b ? ferme(false) : ouvre(b, e.detail === 0); });
+        b.addEventListener("keydown", function (e) { if (e.key === "ArrowUp") { e.preventDefault(); ouvre(b, true); } });
+        if (survol) b.addEventListener("mouseenter", function () { clearTimeout(minuteur); if (!b.disabled) minuteur = setTimeout(function () { ouvre(b, false); }, actif ? 0 : 120); });
+        onglets.push(b);
+        b.lignes = faits;
+        return b;
+      },
+      // Bulle « Connectez-vous … » au-dessus de la barre, avec un bouton pour la fermer.
+      invite: function (adresse, suite) {
+        ferme(false);
+        bulle.textContent = "";
+        var lien = document.createElement("a"); lien.href = adresse; lien.textContent = "Connectez-vous";
+        bulle.append(lien, " " + suite);
+        var x = document.createElement("button");
+        x.type = "button"; x.className = "fermer-bulle"; x.setAttribute("aria-label", "Fermer"); x.innerHTML = icone("fermer", 18);
+        x.addEventListener("click", function () { bulle.hidden = true; });
+        bulle.appendChild(x);
+        bulle.hidden = false;
+      }
+    };
+    return api;
+  }
+
   function confirmer(titre, texte, action, faire) {
     if (!fenetreConfirmation) {
       fenetreConfirmation = document.createElement("dialog");
@@ -3697,7 +3815,7 @@ window.MiniOutils = (function () {
            decale: decale, dateFr: dateFr, copierTexte: copierTexte, pressePapiers: pressePapiers, fete: fete, tempsGagne: tempsGagne, verifieVersion: verifieVersion, rendre: rendre, texteACopier: texteACopier, brancher: brancher,
            annuaire: annuaire, sirenValide: sirenLuhn,
            envoieScanner: envoieScanner, fenetreLocal: fenetreLocal, brancheLocal: brancheLocal, aLaLigne: aLaLigne, afficheNote: afficheNote, calculs: calculs,
-           TRACE_COMPTE: TRACE_COMPTE, icone: icone, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, etatPage: function () { return etatDeLaPage; },
+           TRACE_COMPTE: TRACE_COMPTE, icone: icone, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, etatPage: function () { return etatDeLaPage; },
            // Outils PRO : { cle (nom de la page sans « .html », utilisé dans la table « acces »), nom, fichier }.
            outilsPro: OUTILS.concat(ANALYSE, DASHBOARD, REFERENTIEL, WIKI_OUTIL).filter(function (o) { return o.pro; }).map(function (o) {
              return { cle: o.fichier.replace(/\.html$/, ""), nom: o.nom, fichier: o.fichier };
