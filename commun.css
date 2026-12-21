@@ -260,8 +260,9 @@ body { --menu: 276px; display: grid; grid-template-columns: var(--menu) minmax(0
 /* Sous-menu d'une catégorie (« Écritures courantes », « Dirigeant », « Banque » dans Production) : petit titre et trait au-dessus ; masqué
    quand une recherche n'y laisse aucun outil. */
 .sous-menu { margin-top: 6px; padding-top: 4px; border-top: 1px solid rgba(248, 243, 230, .16); }
-.sous-menu:not(:has(.entree:not([hidden]))) { display: none; }
-.sous-menu.sous-menu-reglages { display: block; }   /* l'apparence reste, même sans bouton d'installation */
+/* Sous-menu sans entrée visible : masqué. Sauf Réglages, qui garde l'apparence et le rangement même quand le bouton
+   d'installation est masqué (application installée) : la règle de masquage l'emportait avant 1.151.16. */
+.sous-menu:not(.sous-menu-reglages):not(:has(.entree:not([hidden]))) { display: none; }
 .sous-menu:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .sous-menu-titre { display: block; padding: 6px 12px 2px; font-family: var(--mono); font-size: 10px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--on-blue-muted); }
 .entree[aria-current="page"] { background: var(--cream); color: var(--blue-texte); font-weight: 500; box-shadow: 0 6px 18px color-mix(in srgb, var(--bleu-nuit) 25%, transparent); }
@@ -634,13 +635,6 @@ button.entree { border: 0; background: none; font: inherit; font-size: 14px; tex
     box-shadow: 0 18px 44px color-mix(in srgb, var(--bleu-nuit) 38%, transparent); scrollbar-width: thin; scrollbar-color: rgba(248, 243, 230, .25) transparent;
   }
   body.menu-replie #menu .groupe { left: var(--x, 8px); }
-  /* Liste de la maison (Site, Mon espace, Réglages) : deux colonnes, Réglages à droite, pour qu'elle tienne
-     sans défilement même dans une fenêtre peu haute (depuis 1.151.15 ; Réglages passait sous le bord). */
-  body.menu-replie #menu #rubrique-site:not([hidden]) { display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto 1fr; column-gap: 14px; width: 600px; max-width: calc(100vw - 24px); }
-  body.menu-replie #menu #rubrique-site > .sous-menu:nth-child(1) { grid-column: 1; grid-row: 1; }
-  body.menu-replie #menu #rubrique-site > .sous-menu:nth-child(2) { grid-column: 1; grid-row: 2; }
-  body.menu-replie #menu #rubrique-site > .sous-menu-reglages { grid-column: 2; grid-row: 1 / span 2; margin-top: 0; padding-top: 0; padding-left: 14px; border-top: 0;
-    border-left: 1px solid rgba(248, 243, 230, .16); }
   /* Texte du bandeau agrandi de 10 % (titres, logo, listes, pied) ; la barre garde sa hauteur. Les listes
      passent de 290 à 330 px pour qu'un nom long tienne avec ses pastilles (PRO, NOUVEAU). */
   body.menu-replie #menu .groupe .entree { font-size: 15.4px; }
