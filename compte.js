@@ -389,8 +389,8 @@ window.MiniCompte = (function () {
   function verrouPro(outil, zone, surOuverture) {
     var contenu = zone.querySelector(".contenu-pro"), cadre = zone.querySelector(".verrou-pro");
     if (!cadre.firstElementChild) {
-      cadre.innerHTML = '<div class="panel carte-compte"><span class="logo-compte" aria-hidden="true">' +
-        '<svg viewBox="0 0 256 256" fill="currentColor"><path d="' + window.MiniOutils.TRACE_COMPTE + '"/></svg></span>' +
+      cadre.innerHTML = '<div class="panel carte-compte"><span class="logo-compte logo-ariane" aria-hidden="true">' +
+        '</span>' +
         '<p class="eyebrow">Outil PRO</p><p class="titre-verrou"></p>' +
         // Ce qu'apporte un outil PRO, puis l'action principale (demander l'accès) et la connexion en second.
         '<ul class="atouts-pro"><li>Des outils plus poussés, réservés aux cabinets partenaires.</li>' +
