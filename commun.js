@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.151.20";
+  var VERSION = "1.151.21";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -340,6 +340,8 @@ window.MiniOutils = (function () {
   function estNouveau(o) { return !!o.nouveau && (Date.now() - new Date(o.nouveau).getTime()) < 30 * 864e5; }
   var PASTILLE_BETA = '<span class="pastille-pro pastille-beta" title="Outil en bêta : gratuit pendant la bêta, il passera ensuite dans l\u2019offre PRO">BÊTA</span>';
   // Compte (Phosphor User Circle, graisse Fill) : entrée « Connexion » du menu, page de connexion, verrou des outils PRO.
+  // Réglages du bandeau : Sliders Horizontal (Phosphor, graisse Regular).
+  var ICONE_REGLAGES = '<svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M40,88H73a32,32,0,0,0,62,0h81a8,8,0,0,0,0-16H135a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16Zm64-24A16,16,0,1,1,88,80,16,16,0,0,1,104,64ZM216,168H199a32,32,0,0,0-62,0H40a8,8,0,0,0,0,16h97a32,32,0,0,0,62,0h17a8,8,0,0,0,0-16Zm-48,24a16,16,0,1,1,16-16A16,16,0,0,1,168,192Z"/></svg>';
   var TRACE_COMPTE = "M172,120a44,44,0,1,1-44-44A44.05,44.05,0,0,1,172,120Zm60,8A104,104,0,1,1,128,24,104.11,104.11,0,0,1,232,128Zm-16,0a88.09,88.09,0,0,0-91.47-87.93C77.43,41.89,39.87,81.12,40,128.25a87.65,87.65,0,0,0,22.24,58.16A79.71,79.71,0,0,1,84,165.1a4,4,0,0,1,4.83.32,59.83,59.83,0,0,0,78.28,0,4,4,0,0,1,4.83-.32,79.71,79.71,0,0,1,21.79,21.31A87.62,87.62,0,0,0,216,128Z";
   var ICONE_COMPTE = '<svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="' + TRACE_COMPTE + '"/></svg>';
   // Retour d'un lien de connexion arrivé sur une autre page que connexion.html (Supabase renvoie
@@ -984,7 +986,7 @@ window.MiniOutils = (function () {
       // dans le bandeau, une liste comme les autres, sous une icône de maison.
       '<h2 class="titre-site"><button type="button" class="rubrique' + (/^(index|manifeste|connexion|dossiers|admin)\.html$/.test(page) ? ' ici' : '') +
       '" data-cle="site" aria-expanded="false" aria-controls="rubrique-site" aria-label="Accueil, compte et dossiers" title="Accueil, compte et dossiers">' + ICONE_ACCUEIL + '</button></h2>' +
-      // Trois sous-menus, comme dans les catégories d'outils : Site, Mon espace, Réglages.
+      // Deux sous-menus, comme dans les catégories d'outils : Site et Mon espace (Réglages : bouton à part).
       '<div class="groupe libres" id="rubrique-site" hidden>' +
       '<div class="sous-menu" role="group" aria-label="Site"><span class="sous-menu-titre" aria-hidden="true">Site</span>' +
       '<a class="entree" href="index.html"' + (page === "index.html" ? ' aria-current="page"' : '') +
@@ -996,20 +998,7 @@ window.MiniOutils = (function () {
       '><span class="num">' + ICONE_COMPTE + '</span><span class="lib"></span></a>' +
       '<a class="entree" href="dossiers.html"' + (page === "dossiers.html" ? ' aria-current="page"' : '') +
       ' title="Mes dossiers : enregistrements gardés sur ce poste"><span class="num">' + ICONE_DOSSIERS + '</span><span class="lib">Mes dossiers</span></a></div>' +
-      // Réglages : toujours affiché, même sans le bouton d'installation (masqué dans l'application), pour l'apparence.
-      '<div class="sous-menu sous-menu-reglages" role="group" aria-label="Réglages"><span class="sous-menu-titre" aria-hidden="true">Réglages</span>' +
-      // Installer l'application : même fonctionnement que le bouton du pied du menu (voir installation).
-      '<button type="button" class="entree" id="entree-installer" title="Installer le Fil d’Ariane comme une application sur ce poste"><span class="num">' + icone("installer", 14) +
-      '</span><span class="lib">Installer l’application</span></button>' +
-      '<span class="entree-info" id="entree-installer-info" role="status" hidden></span>' +
-      '<div class="choix-apparence" role="group" aria-label="Apparence"><span>Apparence</span><span class="apparence-boutons">' +
-      '<button type="button" data-apparence="clair" aria-label="Clair" title="Clair">' + icone("soleil", 16) + '</button>' +
-      '<button type="button" data-apparence="sombre" aria-label="Sombre" title="Sombre">' + icone("lune", 16) + '</button>' +
-      '<button type="button" data-apparence="" aria-label="Auto : comme l\u2019ordinateur" title="Auto : comme l\u2019ordinateur"><span class="mot-auto">AUTO</span></button></span></div>' +
-      // Rangement des outils dans le menu : par catégorie (défaut) ou dans l'ordre du cycle comptable.
-      '<div class="choix-apparence choix-tri" role="group" aria-label="Ranger les outils"><span>Ranger les outils</span><span class="apparence-boutons">' +
-      '<button type="button" data-tri="" title="Par catégorie : Production, Clôture, Fiscalité…">Catégories</button>' +
-      '<button type="button" data-tri="cycle" title="Dans l’ordre du cycle comptable : de la mission à la restitution">Cycle</button></span></div></div></div>' +
+      '</div>' +
       rubrique("onboarding", "Onboarding", entreesOutils(ONBOARDING), "outil") +
       rubrique("production", '<span class="long">Outils de </span><span class="court">production</span>', entreesOutils(PRODUCTION), "outil") +
       rubrique("cloture", "Clôture", entreesOutils(CLOTURE), "outil") +
@@ -1036,6 +1025,26 @@ window.MiniOutils = (function () {
       '<a class="entree" href="ressources.html"' + (page === "ressources.html" ? ' aria-current="page"' : '') +
       ' title="Kit de communication"><span class="num">' + ICONE_GOODIES + '</span>' +
       '<span class="lib">Kit de communication</span></a>') +
+      // Réglages (depuis 1.151.20) : dans le bandeau, un bouton à part, après « À propos », qui ouvre
+      // l'apparence et le rangement des outils ; dans le menu de gauche, le bloc reste en fin de liste.
+      '<h2 class="titre-site titre-reglages"><button type="button" class="rubrique" data-cle="reglages" aria-expanded="false" aria-controls="rubrique-reglages" ' +
+      'aria-label="Réglages : apparence et rangement des outils" title="Réglages : apparence et rangement des outils">' + ICONE_REGLAGES + '</button></h2>' +
+      '<div class="groupe libres" id="rubrique-reglages" hidden>' +
+      // Réglages : toujours affiché, même sans le bouton d'installation (masqué dans l'application), pour l'apparence.
+      '<div class="sous-menu sous-menu-reglages" role="group" aria-label="Réglages"><span class="sous-menu-titre" aria-hidden="true">Réglages</span>' +
+      // Installer l'application : même fonctionnement que le bouton du pied du menu (voir installation).
+      '<button type="button" class="entree" id="entree-installer" title="Installer le Fil d’Ariane comme une application sur ce poste"><span class="num">' + icone("installer", 14) +
+      '</span><span class="lib">Installer l’application</span></button>' +
+      '<span class="entree-info" id="entree-installer-info" role="status" hidden></span>' +
+      '<div class="choix-apparence" role="group" aria-label="Apparence"><span>Apparence</span><span class="apparence-boutons">' +
+      '<button type="button" data-apparence="clair" aria-label="Clair" title="Clair">' + icone("soleil", 16) + '</button>' +
+      '<button type="button" data-apparence="sombre" aria-label="Sombre" title="Sombre">' + icone("lune", 16) + '</button>' +
+      '<button type="button" data-apparence="" aria-label="Auto : comme l\u2019ordinateur" title="Auto : comme l\u2019ordinateur"><span class="mot-auto">AUTO</span></button></span></div>' +
+      // Rangement des outils dans le menu : par catégorie (défaut) ou dans l'ordre du cycle comptable.
+      '<div class="choix-apparence choix-tri" role="group" aria-label="Ranger les outils"><span>Ranger les outils</span><span class="apparence-boutons">' +
+      '<button type="button" data-tri="" title="Par catégorie : Production, Clôture, Fiscalité…">Catégories</button>' +
+      '<button type="button" data-tri="cycle" title="Dans l’ordre du cycle comptable : de la mission à la restitution">Cycle</button></span></div></div>' +
+      '</div>' +
       '<span class="entree-vide" id="menu-aucun" hidden>' + MOT_ERREUR + 'Aucun outil pour cette recherche. Essayez « TVA », « loyer » ou un numéro de compte.</span>' +
       // Sous les résultats d'une recherche : ce que la touche Entrée ouvre.
       '<p class="astuce-entree" id="menu-entree" role="status" hidden></p>' +
