@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.151.23";
+  var VERSION = "1.151.24";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -2192,6 +2192,15 @@ window.MiniOutils = (function () {
     "marchand-de-biens.html": [],
     "recommandations.html": []
   };
+  // Onglet « Dossier » de la barre du bas : « Importer » et « Exporter », les mêmes que dans le menu en haut
+  // de l'outil (boutons posés par dossiers.js), à la suite de Ouvrir et Sauvegarder (depuis 1.151.24).
+  function lignesFichier() {
+    var clic = function (id) { return function () { var b = document.getElementById(id); if (b && !b.disabled) b.click(); }; };
+    return [
+      { titre: "Importer", texte: "Un fichier .fa ou un PDF du Fil d’Ariane", icone: "importer", action: clic("importer-dossier") },
+      { titre: "Exporter", texte: "Le contenu dans un fichier .fa", icone: "telecharger", action: clic("exporter-dossier") }
+    ];
+  }
   function barreOutil() {
     var nom = (location.pathname.split("/").pop() || "index.html"), pdfs = BARRE_OUTILS[nom];
     if (!pdfs || !document.getElementById("contenu") || document.getElementById("barreActions")) return;
@@ -2207,7 +2216,7 @@ window.MiniOutils = (function () {
       barre.onglet("ongletDossier", "Dossier", D.TRACE_OUVRIR, [
         { titre: "Ouvrir un dossier", texte: "Reprendre un enregistrement", etiquette: "Mes dossiers", icone: D.TRACE_OUVRIR,
           action: function () { if (D.ouvrirDossier() === "connexion") barre.invite(D.adresseConnexion(), "pour ouvrir vos dossiers enregistrés."); } },
-        { titre: "Sauvegarder", texte: "Dans vos dossiers", etiquette: "Ctrl S", icone: D.TRACE_ENREGISTRER, action: sauvegarder }]);
+        { titre: "Sauvegarder", texte: "Dans vos dossiers", etiquette: "Ctrl S", icone: D.TRACE_ENREGISTRER, action: sauvegarder }].concat(lignesFichier()));
       var boutons = pdfs.map(function (l) { return document.getElementById(l[0]); });
       var lignes = [];
       pdfs.forEach(function (l, i) {
@@ -3916,7 +3925,7 @@ window.MiniOutils = (function () {
            decale: decale, dateFr: dateFr, copierTexte: copierTexte, pressePapiers: pressePapiers, fete: fete, tempsGagne: tempsGagne, verifieVersion: verifieVersion, rendre: rendre, texteACopier: texteACopier, brancher: brancher,
            annuaire: annuaire, sirenValide: sirenLuhn, sigleForme: sigleForme, avecForme: avecForme,
            envoieScanner: envoieScanner, fenetreLocal: fenetreLocal, brancheLocal: brancheLocal, aLaLigne: aLaLigne, afficheNote: afficheNote, calculs: calculs,
-           TRACE_COMPTE: TRACE_COMPTE, icone: icone, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, etatPage: function () { return etatDeLaPage; },
+           TRACE_COMPTE: TRACE_COMPTE, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, etatPage: function () { return etatDeLaPage; },
            // Outils PRO : { cle (nom de la page sans « .html », utilisé dans la table « acces »), nom, fichier }.
            outilsPro: OUTILS.concat(ANALYSE, DASHBOARD, REFERENTIEL, WIKI_OUTIL).filter(function (o) { return o.pro; }).map(function (o) {
              return { cle: o.fichier.replace(/\.html$/, ""), nom: o.nom, fichier: o.fichier };
