@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Régularisation de la TVA déduite sur une immobilisation : cession, changement d'utilisation, régularisation annuelle ou cessation d'activité taxable. Reversement ou complément de déduction par cinquième ou vingtième, ligne de CA3, références CGI et CIBS.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Régularisation de TVA — Le Fil d’Ariane</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Le Fil d’Ariane">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Régularisation de TVA — Le Fil d’Ariane">
+<meta property="og:description" content="Reversement ou complément de déduction de TVA sur une immobilisation, par cinquième ou vingtième, avec les références CGI et CIBS.">
+<meta property="og:url" content="https://fildariane.fr/regularisation-tva.html">
+<link rel="canonical" href="https://fildariane.fr/regularisation-tva.html">
+<link rel="stylesheet" href="commun.css">
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  .rt-montant { font-size: clamp(34px, 5vw, 48px); font-weight: 700; letter-spacing: -0.02em; margin: 4px 0 2px; }
+  .rt-sens { color: var(--muted); margin: 0 0 14px; }
+  .rt-ca3 { margin-top: 14px; padding: 12px 14px; border-radius: var(--rayon-bouton); background: var(--voile-bleu, rgba(17,54,219,.06)); }
+  .rt-refs { margin: 0; padding-left: 18px; }
+  .rt-refs li { margin: 4px 0; }
+  .rt-bascule { font-size: 13px; color: var(--muted); margin-top: 10px; }
+  #resultat td.droite { white-space: nowrap; }
+</style>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur">
+    <p class="eyebrow">TVA — biens d'investissement (immobilisations)</p>
+    <h1>Régularisation <em>de TVA.</em></h1>
+    <p class="lead">Cet outil calcule la régularisation de la TVA déduite sur une immobilisation pendant sa période de déduction : cinq ans pour un bien meuble, vingt ans pour un immeuble. Il couvre la cession, le changement d'utilisation, la régularisation annuelle du coefficient et la cessation d'une activité taxable.</p>
+    <p class="lead">Il donne le reversement ou le complément de déduction, la ligne de la CA3, et cite le CGI ou le CIBS selon la date de l'événement (bascule au 1er janvier 2027).</p>
+
+    <div class="grille">
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">01 — Événement</p>
+          <div class="champ">
+            <label for="dossier">Dossier<span class="aide">Facultatif, pour le justificatif PDF</span></label>
+            <input id="dossier" type="text" value="MIRABELLE ENTREPRISE">
+          </div>
+          <div class="champ">
+            <label for="cas">Cas de régularisation</label>
+            <select id="cas">
+              <option value="cession">Cession du bien</option>
+              <option value="utilisation">Changement d'utilisation</option>
+              <option value="annuelle">Régularisation annuelle</option>
+              <option value="cessation">Cessation d'activité taxable</option>
+            </select>
+          </div>
+          <p class="note" id="aideCas"></p>
+          <div class="champ">
+            <label for="nature">Nature du bien</label>
+            <select id="nature">
+              <option value="meuble">Bien meuble (5 ans)</option>
+              <option value="immeuble">Immeuble (20 ans)</option>
+            </select>
+          </div>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">02 — Acquisition</p>
+          <div class="champ">
+            <label for="base">Base HT ayant supporté la TVA</label>
+            <input id="base" class="droite" type="text" inputmode="decimal" value="44500,00">
+          </div>
+          <div class="champ">
+            <label for="taux">Taux de TVA à l'acquisition</label>
+            <select id="taux">
+              <option value="2000">20 %</option>
+              <option value="1960">19,6 %</option>
+              <option value="1000">10 %</option>
+              <option value="850">8,5 %</option>
+              <option value="700">7 %</option>
+              <option value="550">5,5 %</option>
+              <option value="210">2,1 %</option>
+              <option value="autre">Autre taux</option>
+            </select>
+          </div>
+          <div class="champ" id="champTauxAutre" hidden>
+            <label for="tauxAutre">Autre taux<span class="aide">En %</span></label>
+            <input id="tauxAutre" class="droite" type="text" inputmode="decimal" placeholder="13">
+          </div>
+          <div class="champ">
+            <label for="deduction">TVA déduite à l'acquisition</label>
+            <select id="deduction">
+              <option value="totale">Entièrement</option>
+              <option value="aucune">Aucune</option>
+              <option value="partielle">Partiellement</option>
+            </select>
+          </div>
+          <div class="champ" id="champCoefInitial" hidden>
+            <label for="coefInitial">Coefficient de déduction initial<span class="aide">En %, celui de l'année d'acquisition</span></label>
+            <input id="coefInitial" class="droite" type="text" inputmode="decimal" placeholder="60">
+          </div>
+          <div class="champ">
+            <label for="dateAcq">Date d'acquisition<span class="aide">Ou de première utilisation</span></label>
+            <input id="dateAcq" type="date" value="2024-03-15">
+          </div>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">03 — Régularisation</p>
+          <div class="champ">
+            <label for="dateEvt" id="libDateEvt">Date de la cession</label>
+            <input id="dateEvt" type="date" value="2026-11-25">
+          </div>
+          <div class="champ" id="champTaxee">
+            <label for="taxee">TVA sur la cession</label>
+            <select id="taxee">
+              <option value="non">Non collectée</option>
+              <option value="oui">Collectée</option>
+            </select>
+          </div>
+          <div class="champ" id="champTvaCession" hidden>
+            <label for="tvaCession">TVA collectée sur la cession<span class="aide">Plafond du complément de déduction</span></label>
+            <input id="tvaCession" class="droite" type="text" inputmode="decimal" placeholder="2000,00">
+          </div>
+          <div class="champ" id="champCoefNouveau" hidden>
+            <label for="coefNouveau" id="libCoefNouveau">Nouveau coefficient de déduction<span class="aide">En %</span></label>
+            <input id="coefNouveau" class="droite" type="text" inputmode="decimal" placeholder="0">
+          </div>
+          <ul class="alertes" id="alertes"></ul>
+        </section>
+      </div>
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">04 — Résultat</p>
+          <p class="eyebrow" id="sens">Régularisation</p>
+          <p class="rt-montant" id="montant">—</p>
+          <p class="rt-sens" id="sousTitre"></p>
+          <div class="cadre-table">
+            <table>
+              <tbody id="resultat"></tbody>
+            </table>
+          </div>
+          <div class="rt-ca3" id="ca3" hidden></div>
+        </section>
+
+        <section class="panel">
+          <div class="barre">
+            <p class="eyebrow">05 — Note de calcul</p>
+            <div class="actions">
+              <span class="etat" id="etatNote" role="status"></span>
+              <button class="btn ghost" id="copierNote" type="button">Copier la note</button>
+              <button class="btn ghost" id="pdf" type="button">Télécharger le justificatif PDF</button>
+            </div>
+          </div>
+          <p class="note" id="note"></p>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">06 — Références</p>
+          <ul class="rt-refs" id="refs"></ul>
+          <p class="rt-bascule" id="bascule"></p>
+        </section>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Outil indicatif : il ne remplace pas l'analyse du dossier.</span>
+    <span>Calcul effectué dans votre navigateur : vos saisies ne sont jamais envoyées.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script src="pdf.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, $ = M.$;
+  var ids = ["dossier", "cas", "nature", "base", "taux", "tauxAutre", "deduction", "coefInitial", "dateAcq", "dateEvt", "taxee", "tvaCession", "coefNouveau"];
+  var BASCULE = { a: 2027, m: 1, j: 1 };   // entrée en vigueur de la TVA au CIBS (ordonnance n° 2026-671)
+  var note = "", dernier = null;
+
+  var CAS = {
+    cession: { titre: "Cession du bien", date: "Date de la cession",
+      aide: "Bien cédé pendant sa période de déduction. Cession taxée : le bien est réputé affecté à une activité taxée pour les années restantes (complément si la déduction initiale était incomplète). Cession non taxée : reversement de la TVA déduite pour les années restantes." },
+    utilisation: { titre: "Changement d'utilisation", date: "Date du changement", coef: "Nouveau coefficient de déduction",
+      aide: "Modification de l'utilisation du bien : passage d'une activité taxée à une activité exonérée, ou l'inverse. Régularisation globale sur les années restantes, d'après l'écart entre le nouveau coefficient et le coefficient initial." },
+    annuelle: { titre: "Régularisation annuelle", date: "Une date de l'année régularisée", coef: "Coefficient définitif de l'année",
+      aide: "Chaque année de la période de déduction après celle de l'acquisition : régularisation d'un cinquième ou d'un vingtième de l'écart, seulement si le coefficient de l'année s'écarte de plus de 10 points du coefficient initial. À déclarer au plus tard le 25 avril de l'année suivante." },
+    cessation: { titre: "Cessation d'activité taxable", date: "Date de la cessation",
+      aide: "Le bien est conservé mais ne sert plus à une activité ouvrant droit à déduction : reversement de la TVA déduite pour les années restantes de la période." }
+  };
+
+  function pourcent(c) { return M.affiche(c).replace(/,00$/, "") + " %"; }
+  function coef(texte) { var c = M.centimes(texte); return isNaN(c) || c < 0 || c > 10000 ? NaN : c; }   // centièmes de % : 60 % -> 6000
+  // Espace fine insécable des milliers remplacée par une espace insécable : la police des gros chiffres n'a pas la fine.
+  function lisible(s) { return s.replace(/\u202f/g, "\u00a0"); }
+  function euros(c) { return lisible(M.affiche(c)) + "\u00a0€"; }
+  function arrondiEuro(c) { return Math.round(c / 100) * 100; }   // CGI, art. 1724 : euro le plus proche
+  function apres(d1, d2) { return d1.a !== d2.a ? d1.a > d2.a : d1.m !== d2.m ? d1.m > d2.m : d1.j >= d2.j; }
+
+  function references(cas, nature, cibs) {
+    var immeuble = nature === "immeuble";
+    if (!cibs) {
+      var r = ["Article 207 de l'annexe II au CGI : période de régularisation de " + (immeuble ? "vingt ans pour les immeubles" : "cinq ans pour les biens meubles") +
+               (cas === "annuelle" ? ", régularisation annuelle au-delà d'un écart de 10 points" : cas === "cession" ? ", régularisation globale en cas de cession" : ", régularisation globale en cas de modification de l'utilisation") + "."];
+      r.push("BOI-TVA-DED-60-20-10 et BOI-TVA-DED-60-20-20 (régularisations globales) ; BOI-TVA-DED-60-10 (régularisations annuelles).");
+      r.push("CGI, art. 1724 : montants déclarés arrondis à l'euro le plus proche.");
+      return r;
+    }
+    var c = ["CIBS, art. L. 223-22 : bien d'investissement (immobilisation au sens comptable).",
+             immeuble ? "CIBS, art. L. 231-31 : période de déduction de vingt ans pour les biens immeubles." : "CIBS, art. L. 223-24 : période de déduction de cinq ans pour les biens meubles.",
+             "CIBS, art. L. 224-7, L. 224-8 et L. 224-9 : minoration (reversement) et complément de droit à déduction."];
+    if (cas === "utilisation" || cas === "cessation") c.push("CIBS, art. " + (immeuble ? "L. 231-32" : "L. 223-32") + " : modification de l'utilisation d'un bien d'investissement, régularisation globale.");
+    if (cas === "annuelle") c.push("CIBS, art. L. 223-9 : proportion d'utilisation réelle (ancien coefficient d'assujettissement).");
+    c.push("Article 207 de l'annexe II au CGI : modalités de calcul" + (cas === "annuelle" ? ", dont le seuil de 10 points" : "") + ". Les dispositions réglementaires restent applicables jusqu'à leur reprise dans la partie réglementaire du CIBS.");
+    return c;
+  }
+
+  function ligne(corps, libelle, valeur, piste, fort) {
+    var tr = document.createElement("tr"), th = document.createElement("td"), td = document.createElement("td");
+    th.textContent = libelle; td.className = "droite"; td.textContent = valeur;
+    if (fort) { th.style.fontWeight = "700"; td.style.fontWeight = "700"; tr.className = "debut"; }
+    tr.appendChild(th); tr.appendChild(td); corps.appendChild(tr);
+    if (piste) { piste.contexte = "Régularisation de TVA"; piste.titre = libelle; M.pisteCalcul(td, piste); }
+  }
+
+  function calcule() {
+    var v = {};
+    ids.forEach(function (id) { v[id] = $(id).value.trim(); });
+    var cas = CAS[v.cas] ? v.cas : "cession", C = CAS[cas];
+    var periode = v.nature === "immeuble" ? 20 : 5, fraction = v.nature === "immeuble" ? "vingtième" : "cinquième";
+
+    // Champs selon le cas.
+    $("aideCas").textContent = C.aide;
+    $("libDateEvt").textContent = C.date;
+    $("champTaxee").hidden = cas !== "cession";
+    $("champTvaCession").hidden = !(cas === "cession" && v.taxee === "oui");
+    $("champCoefNouveau").hidden = !C.coef;
+    if (C.coef) $("libCoefNouveau").firstChild.textContent = C.coef;
+    $("champTauxAutre").hidden = v.taux !== "autre";
+    $("champCoefInitial").hidden = v.deduction !== "partielle";
+
+    var alertes = [], blocage = "";
+    var base = M.centimes(v.base);
+    var taux = v.taux === "autre" ? coef(v.tauxAutre) : +v.taux;
+    var coefInit = v.deduction === "totale" ? 10000 : v.deduction === "aucune" ? 0 : coef(v.coefInitial);
+    var dA = M.lireDate(v.dateAcq), dE = M.lireDate(v.dateEvt);
+    var coefNouv = C.coef ? coef(v.coefNouveau) : NaN;
+    var tvaCession = v.tvaCession ? M.centimes(v.tvaCession) : null;
+    $("base").classList.toggle("erreur", isNaN(base) || base <= 0);
+    $("tauxAutre").classList.toggle("erreur", v.taux === "autre" && isNaN(taux));
+    $("coefInitial").classList.toggle("erreur", v.deduction === "partielle" && isNaN(coefInit));
+    $("coefNouveau").classList.toggle("erreur", !!C.coef && isNaN(coefNouv));
+    $("dateAcq").classList.toggle("erreur", !dA);
+    $("dateEvt").classList.toggle("erreur", !dE || (dA && !apres(dE, dA)));
+
+    if (isNaN(base) || base <= 0) blocage = "Renseignez la base HT ayant supporté la TVA.";
+    else if (isNaN(taux) || taux <= 0) blocage = "Renseignez un taux de TVA valide.";
+    else if (isNaN(coefInit)) blocage = "Le coefficient de déduction initial doit être compris entre 0 et 100.";
+    else if (!dA || !dE) blocage = "Renseignez les deux dates.";
+    else if (!apres(dE, dA)) blocage = "L'événement ne peut pas précéder l'acquisition.";
+    else if (C.coef && isNaN(coefNouv)) blocage = "Renseignez le " + C.coef.toLowerCase() + ", entre 0 et 100.";
+    else if (cas === "cession" && v.taxee === "oui" && tvaCession !== null && (isNaN(tvaCession) || tvaCession < 0)) blocage = "La TVA collectée sur la cession n'est pas un montant valide.";
+
+    var corps = $("resultat");
+    corps.textContent = "";
+    note = ""; dernier = null;
+    $("ca3").hidden = true;
+
+    var cibs = dE ? apres(dE, BASCULE) : false;
+    var refs = $("refs"); refs.textContent = "";
+    references(cas, v.nature, cibs).forEach(function (t) { var li = document.createElement("li"); li.textContent = t; refs.appendChild(li); });
+    $("bascule").textContent = cibs
+      ? "Événement à compter du 1er janvier 2027 : la TVA relève du livre II du CIBS (ordonnance n° 2025-1247 du 17 décembre 2025, entrée en vigueur reportée au 1er janvier 2027 par l'ordonnance n° 2026-671 du 27 juillet 2026). Les anciennes références au CGI restent admises jusqu'au 30 juin 2028."
+      : "Événement avant le 1er janvier 2027 : références du CGI. À compter de cette date, l'outil cite le CIBS.";
+
+    if (blocage) {
+      $("sens").textContent = "Régularisation"; $("montant").textContent = "—"; $("sousTitre").textContent = "";
+      finit(alertes, blocage); return;
+    }
+
+    var tvaTotale = Math.round(base * taux / 10000);
+    var deduite = Math.round(tvaTotale * coefInit / 10000);
+    var ecoulees = dE.a - dA.a + 1;   // chaque année civile commencée compte, celle de l'acquisition et celle de l'événement comprises
+    var restantes = Math.max(0, periode - ecoulees);
+    var finPeriode = dA.a + periode - 1;
+    var coefApres, regul = 0, plafonne = false, sansObjet = "";
+    var lignes = [], pisteRegul;
+
+    if (cas === "annuelle") {
+      var rang = dE.a - dA.a + 1;
+      coefApres = coefNouv;
+      var ecart = coefNouv - coefInit;
+      if (rang <= 1) sansObjet = "L'année de l'acquisition n'est pas régularisée : son coefficient définitif est le coefficient initial.";
+      else if (rang > periode) sansObjet = "La période de déduction s'est achevée le 31 décembre " + finPeriode + " : plus de régularisation annuelle.";
+      else if (Math.abs(ecart) <= 1000) sansObjet = "Écart de " + M.affiche(Math.abs(ecart)).replace(/,00$/, "") + " points : il ne dépasse pas 10 points, aucune régularisation pour " + dE.a + ".";
+      else regul = Math.round(tvaTotale * ecart / 10000 / periode);
+      pisteRegul = { lignes: [["", "TVA ayant grevé le bien", tvaTotale], ["×", "Écart de coefficient (" + pourcent(coefNouv) + " − " + pourcent(coefInit) + ")", pourcent(ecart)], ["÷", String(periode)], ["=", "Régularisation de l'année " + dE.a, regul]] };
+    } else {
+      coefApres = cas === "cession" ? (v.taxee === "oui" ? 10000 : 0) : cas === "cessation" ? 0 : coefNouv;
+      if (restantes === 0) sansObjet = "La période de déduction s'est achevée le 31 décembre " + finPeriode + " : aucune régularisation.";
+      else regul = Math.round(tvaTotale * (coefApres - coefInit) / 10000 * restantes / periode);
+      if (regul > 0 && cas === "cession" && tvaCession !== null && regul > tvaCession) { regul = tvaCession; plafonne = true; }
+      pisteRegul = { lignes: [["", "TVA ayant grevé le bien", tvaTotale], ["×", "Écart de coefficient (" + pourcent(coefApres) + " − " + pourcent(coefInit) + ")", pourcent(coefApres - coefInit)],
+                              ["×", restantes + " années restantes"], ["÷", String(periode)], ["=", "Régularisation calculée", plafonne ? Math.round(tvaTotale * (coefApres - coefInit) / 10000 * restantes / periode) : regul]] };
+      if (plafonne) { pisteRegul.lignes.push(["=", "Plafonnée à la TVA collectée sur la cession", regul]); }
+    }
+    if (regul === 0 && !sansObjet) sansObjet = "Le coefficient ne change pas : aucune régularisation.";
+    var declare = arrondiEuro(Math.abs(regul));
+    var reversement = regul < 0;
+
+    $("sens").textContent = sansObjet ? "Aucune régularisation" : reversement ? "Reversement de TVA" : "Complément de déduction";
+    $("montant").textContent = sansObjet ? "0\u00a0€" : lisible(M.affiche(declare)).replace(/,00$/, "") + "\u00a0€";
+    $("sousTitre").textContent = sansObjet ? sansObjet : reversement ? "TVA antérieurement déduite à reverser au Trésor" : "TVA supplémentaire à déduire";
+
+    ligne(corps, "TVA ayant grevé le bien", euros(tvaTotale), { lignes: [["", "Base HT", base], ["×", pourcent(taux)], ["=", "TVA ayant grevé le bien", tvaTotale]] });
+    ligne(corps, "TVA initialement déduite (" + pourcent(coefInit) + ")", euros(deduite), { lignes: [["", "TVA ayant grevé le bien", tvaTotale], ["×", pourcent(coefInit)], ["=", "TVA initialement déduite", deduite]] });
+    ligne(corps, "Période de déduction", periode + " ans, jusqu'au 31/12/" + finPeriode);
+    if (cas === "annuelle") ligne(corps, "Année régularisée", dE.a + " (" + (dE.a - dA.a + 1) + "e année)");
+    else {
+      ligne(corps, "Années écoulées (acquisition et événement comprises)", String(ecoulees));
+      ligne(corps, "Années restant à courir", String(restantes));
+    }
+    ligne(corps, "Coefficient " + (cas === "annuelle" ? "de l'année" : "après l'événement"), pourcent(coefApres));
+    if (!sansObjet) {
+      ligne(corps, "Régularisation calculée", euros(regul), pisteRegul);
+      ligne(corps, reversement ? "Reversement à déclarer" : "Complément à déclarer", euros(declare),
+            { lignes: [["", "Régularisation calculée", Math.abs(regul)], ["=", "Arrondi à l'euro le plus proche", declare]] }, true);
+      $("ca3").hidden = false;
+      $("ca3").innerHTML = "";
+      var b = document.createElement("strong"); b.textContent = euros(declare);
+      $("ca3").appendChild(b);
+      $("ca3").appendChild(document.createTextNode(reversement
+        ? " à porter sur la ligne 15 de la CA3 (TVA antérieurement déduite à reverser)."
+        : " à porter sur la ligne 21 de la CA3 (autre TVA à déduire)." ));
+      if (cas === "annuelle") $("ca3").appendChild(document.createTextNode(" Au plus tard sur la déclaration déposée en avril " + (dE.a + 1) + "."));
+    }
+    M.navigationFleches(corps, ".a-piste");
+
+    if (cas === "cession" && v.taxee === "oui" && coefInit < 10000 && tvaCession === null && regul > 0)
+      alertes.push("Renseignez la TVA collectée sur la cession : le complément de déduction ne peut pas la dépasser.");
+    if (cas === "cession" && v.taxee === "non" && v.nature === "meuble" && coefInit > 0 && !sansObjet)
+      alertes.push("Un bien meuble ayant ouvert droit à déduction est en principe cédé avec TVA. Vérifiez que la cession est bien exonérée sans droit à déduction ou hors champ (transmission d'universalité exceptée : pas de régularisation chez le cédant).");
+
+    var d = { dossier: v.dossier, cas: cas, titre: C.titre, nature: v.nature, periode: periode, fraction: fraction, base: base, taux: taux,
+              tvaTotale: tvaTotale, coefInit: coefInit, deduite: deduite, dA: dA, dE: dE, ecoulees: ecoulees, restantes: restantes,
+              finPeriode: finPeriode, coefApres: coefApres, regul: regul, declare: declare, reversement: reversement, sansObjet: sansObjet,
+              plafonne: plafonne, refs: references(cas, v.nature, cibs) };
+    dernier = d;
+    note = C.titre + " — bien " + (v.nature === "immeuble" ? "immeuble" : "meuble") + " acquis le " + M.dateFr(dA) + " (base HT de " + M.affiche(base) +
+           " Euros, TVA de " + M.affiche(tvaTotale) + " Euros, déduite à " + pourcent(coefInit) + ", soit " + M.affiche(deduite) + " Euros). " +
+           "Période de déduction de " + periode + " ans, jusqu'au 31/12/" + finPeriode + ". " +
+           (sansObjet ? sansObjet : (cas === "annuelle"
+             ? "Coefficient de " + dE.a + " : " + pourcent(coefApres) + ", écart de plus de 10 points avec le coefficient initial. Régularisation d'un " + fraction + " de l'écart : " + M.affiche(Math.abs(regul)) + " Euros. "
+             : "Événement du " + M.dateFr(dE) + " : " + ecoulees + " année(s) écoulée(s), " + restantes + " restant à courir ; coefficient retenu pour ces années : " + pourcent(coefApres) + ". Régularisation : " + M.affiche(Math.abs(regul)) + " Euros" + (plafonne ? ", plafonnée à la TVA collectée sur la cession" : "") + ". ") +
+             (reversement ? "Reversement de " + M.affiche(declare) + " Euros, ligne 15 de la CA3." : "Complément de déduction de " + M.affiche(declare) + " Euros, ligne 21 de la CA3."));
+    finit(alertes, "");
+  }
+
+  function finit(alertes, blocage) {
+    var ul = $("alertes"); ul.textContent = "";
+    (blocage ? [blocage] : alertes).forEach(function (t) { var li = document.createElement("li"); li.textContent = t; ul.appendChild(li); });
+    note = M.aLaLigne(note);
+    M.afficheNote($("note"), note || "La note s'affichera une fois la saisie complète.");
+    $("copierNote").disabled = !note;
+    $("pdf").disabled = !dernier;
+    $("etatNote").textContent = "";
+  }
+
+  $("copierNote").addEventListener("click", function () {
+    M.pressePapiers(note, function () { $("etatNote").textContent = "Note copiée"; }, function () { $("etatNote").textContent = "Copie impossible dans ce navigateur"; });
+  });
+
+  // Justificatif PDF interne (avec le contenu de l'outil en pièce jointe, MiniPdf.fiche).
+  function nomPdf(d) { return ["Régularisation TVA", d.dE ? d.dE.a : "", d.dossier].filter(Boolean).join(" "); }
+  function justificatif(d) {
+    var f = window.MiniPdf.fiche("Régularisation de TVA — " + d.titre.toLowerCase());
+    f.section("Identification");
+    f.ligne("Dossier", d.dossier).ligne("Cas", d.titre).ligne("Nature du bien", d.nature === "immeuble" ? "Immeuble (20 ans)" : "Bien meuble (5 ans)");
+    f.ligne("Date d'acquisition", M.dateFr(d.dA)).ligne(d.cas === "annuelle" ? "Année régularisée" : "Date de l'événement", d.cas === "annuelle" ? String(d.dE.a) : M.dateFr(d.dE));
+    f.section("Calcul");
+    f.ligne("Base HT ayant supporté la TVA", M.affiche(d.base) + " €").ligne("Taux de TVA", pourcent(d.taux));
+    f.ligne("TVA ayant grevé le bien", M.affiche(d.tvaTotale) + " €").ligne("TVA initialement déduite (" + pourcent(d.coefInit) + ")", M.affiche(d.deduite) + " €");
+    f.ligne("Période de déduction", d.periode + " ans, jusqu'au 31/12/" + d.finPeriode);
+    if (d.cas !== "annuelle") f.ligne("Années écoulées / restant à courir", d.ecoulees + " / " + d.restantes);
+    f.ligne("Coefficient retenu", pourcent(d.coefApres));
+    if (d.sansObjet) { f.total("Régularisation", "0 €"); f.texte(d.sansObjet); }
+    else {
+      f.ligne("Régularisation calculée", M.affiche(d.regul) + " €" + (d.plafonne ? " (plafonnée)" : ""));
+      f.total(d.reversement ? "Reversement à déclarer (ligne 15 de la CA3)" : "Complément à déclarer (ligne 21 de la CA3)", M.affiche(d.declare) + " €");
+    }
+    f.section("Références");
+    d.refs.forEach(function (r) { f.texte(r); });
+    return f;
+  }
+  $("pdf").insertAdjacentHTML("afterbegin", M.icone("telecharger", 16));
+  $("pdf").addEventListener("click", function () {
+    if (!dernier) return;
+    justificatif(dernier).telecharger(window.MiniPdf.nomFichier(nomPdf(dernier)) + ".pdf");
+    $("etatNote").textContent = "Justificatif téléchargé";
+  });
+  window.justificatifPdf = function () { return dernier ? justificatif(dernier) : null; };
+
+  ids.forEach(function (id) { $(id).addEventListener("input", calcule); $(id).addEventListener("change", calcule); });
+  document.addEventListener("mini-outils-reinitialise", function () { setTimeout(calcule, 0); });
+  calcule();
+})();
+</script>
+</body>
+</html>

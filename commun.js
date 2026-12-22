@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.151.27";
+  var VERSION = "1.152.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -68,6 +68,7 @@ window.MiniOutils = (function () {
     { fichier: "recap-ca3.html", nom: "Récapitulatif des CA3", sous: "TVA", type: "document", mots: "ca3 tva declarations" },
     { fichier: "tva-avantages-nature.html", nom: "TVA avantages en nature", sous: "TVA", type: "calcul", mots: "aen tva collectee vehicule" },
     { fichier: "marchand-de-biens.html", nom: "Marchand de biens", sous: "TVA", type: "calcul", pro: true, nouveau: "2026-12-12", mots: "mdb tva sur marge immobilier achat revente 268 1115 droits mutation lots immeuble neuf" },
+    { fichier: "regularisation-tva.html", nom: "Régularisation de TVA", sous: "TVA", type: "calcul", pro: true, nouveau: "2026-12-22", mots: "regularisation tva immobilisation cession reversement complement deduction cinquieme vingtieme 207 annexe ii cibs coefficient changement affectation utilisation cessation ca3 ligne 15 21" },
     { fichier: "avantage-nature.html", nom: "Avantage en nature véhicule", sous: "Véhicules et avantages", type: "calcul", mots: "aen voiture vehicule logement" },
     { fichier: "plafond-vehicule.html", horsCabinet: true, nom: "Plafond véhicule", sous: "Véhicules et avantages", type: "calcul", mots: "tvs amortissement non deductible vehicule voiture" },
     { fichier: "tvs.html", nom: "Taxes véhicules (ex-TVS)", sous: "Véhicules et avantages", type: "document", mots: "tvs taxe vehicules societes co2" },
@@ -840,6 +841,7 @@ window.MiniOutils = (function () {
     "indemnites-km.html": "Barème kilométrique fiscal de l'année",
     "interets-courus.html": "CGI, art. 39-1-3°",
     "marchand-de-biens.html": "CGI, art. 257, 261-5 et 268 ; BOI-TVA-IMM-10-20-10",
+    "regularisation-tva.html": "CGI, ann. II, art. 207 ; CIBS, art. L. 223-24, L. 231-31 et L. 224-7 à L. 224-9",
     "medecins-secteur1.html": "Barème du groupe III, BOI-BAREME-000025",
     "plafond-vehicule.html": "CGI, art. 39-4 ; BOI-BIC-AMT-20-40-50",
     "rem-gerance.html": "Barème des travailleurs non salariés de l'année",
@@ -1081,7 +1083,7 @@ window.MiniOutils = (function () {
       ["c-tenue", "Tenue", [["Banque", ["import-banque.html", "releve-carte.html", "dates-week-end.html"]],
         ["Écritures courantes", ["extournes.html", "abo-mensuel.html"]],
         ["Dirigeant", ["loyer-bureau.html", "rem-gerance.html", "indemnites-km.html", "cotisations-urssaf.html"]],
-        ["TVA", ["recap-ca3.html", "tva-avantages-nature.html", "marchand-de-biens.html"]],
+        ["TVA", ["recap-ca3.html", "tva-avantages-nature.html", "marchand-de-biens.html", "regularisation-tva.html"]],
         ["Contrôle", ["supervision-tenue.html"]]]],
       ["c-cloture", "Clôture", [["Écritures d'inventaire", ["fnp.html", "interets-courus.html", "decomposition-immeuble.html", "subventions.html", "revalorisation-loyer.html", "avantage-nature.html", "plafond-vehicule.html"]],
         ["Révision", ["lecteur-fec.html", "controle-coherence.html", "analyse-achats.html", "combinaisons.html", "revue-tiers.html", "points-suspens.html"]]]],
@@ -2190,6 +2192,7 @@ window.MiniOutils = (function () {
     "taxes-marque.html": [["pdf", "Justificatif PDF", "Le calcul des taxes, pour le dossier", "Interne"]],
     "cfe-plafonnement.html": [["pdf", "Justificatif PDF", "Le calcul du plafonnement, pour le dossier", "Interne"]],
     "marchand-de-biens.html": [],
+    "regularisation-tva.html": [["pdf", "Justificatif PDF", "Le calcul et ses références", "Interne"]],
     "recommandations.html": []
   };
   // Onglet « Dossier » de la barre du bas : « Importer » et « Exporter », les mêmes que dans le menu en haut
