@@ -96,9 +96,9 @@ html.categorie-cabinet {
 }
 /* Outils masqués en mode cabinet (horsCabinet dans commun.js) : menu, cartes de l'accueil, raccourcis, Étape suivante. */
 html.categorie-cabinet .hors-cabinet { display: none !important; }
-html.categorie-cabinet :is(.final, .tete-tempete, .encart) { --on-blue: #F8F3E6; --on-blue-muted: #E4E2DC; --bleu-nuit: #161718; }
+html.categorie-cabinet :is(.final, .tete-tempete) { --on-blue: #F8F3E6; --on-blue-muted: #E4E2DC; --bleu-nuit: #161718; }
 /* Pour le cabinet, la tempête est passée en camaïeu gris (images/fond-tempete-cabinet.webp), avec un voile anthracite à gauche. */
-html.categorie-cabinet .final:not(.final-sans-image), html.categorie-cabinet .tete-tempete-image, html.categorie-cabinet .encart {
+html.categorie-cabinet .final:not(.final-sans-image), html.categorie-cabinet .tete-tempete-image {
   background-image: url("images/fond-tempete-cabinet.webp"); background-color: #2A2B2C; }
 html.categorie-cabinet .tete-tempete { background-color: #2A2B2C; }
 html.categorie-cabinet .final .btn:not(.ghost), html.categorie-cabinet .final .btn.ghost:hover:not(:disabled) { color: var(--blue-texte); }
@@ -353,33 +353,8 @@ body { --menu: 276px; display: grid; grid-template-columns: var(--menu) minmax(0
 #menu .pied .compte-email { color: var(--on-blue); text-decoration: none; }
 #menu .pied .compte-email::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: #5fd38d; }
 #menu .pied .compte-email:hover { text-decoration: underline; text-underline-offset: 3px; }
-/* Encart slogan en bas du menu, au-dessus du trait : carré à bords arrondis, de la largeur
-   du bouton d'installation, sur l'image du bandeau d'accueil. */
-.encart-zone { padding: 0 26px 16px; }
-.encart {
-  position: relative; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end; gap: 6px;
-  aspect-ratio: 1 / 1; padding: 14px; border-radius: 14px; text-decoration: none; color: var(--on-blue);
-  background: var(--blue) url("images/fond-tempete.webp") 78% 70% / 230% auto no-repeat;
-  border: 1px solid rgba(248, 243, 230, .28);
-}
-/* Les catégories du menu étant repliées d'office, l'encart tient presque toujours. Il ne
-   disparaît que sur un écran très peu haut, où il prendrait la place des entrées du menu. */
-@media (max-height: 960px) {
-  /* Pas assez de hauteur pour un carré : l'encart garde sa largeur et devient un bandeau. */
-  .encart { aspect-ratio: 16 / 9; padding: 12px; gap: 5px; }
-  .encart strong { font-size: 15px; }
-  .encart small { font-size: 11px; }
-}
-@media (max-height: 840px) { .encart-zone { display: none; } }
-/* L'encart n'est affiché que si toutes les catégories du menu sont repliées. */
-#menu:has(.rubrique[aria-expanded="true"]) .encart-zone { display: none; }
-.encart::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, color-mix(in srgb, var(--bleu-nuit) 15%, transparent) 0%, color-mix(in srgb, var(--bleu-nuit) 82%, transparent) 62%); }
-.encart strong, .encart small { position: relative; display: block; white-space: normal; }
-.encart strong { font-family: var(--sans); font-size: 17px; font-weight: 500; line-height: 1.15; letter-spacing: -0.02em; }
-.encart em { font-family: var(--serif); font-style: italic; font-weight: 400; font-size: calc(1.1em * var(--serif-echelle)); letter-spacing: var(--serif-approche); }
-.encart small { font-family: var(--sans); font-size: 12px; line-height: 1.35; color: var(--on-blue-muted); }
 /* ---------- Écritures empilées (bloc du menu, au-dessus du bouton d'installation) ----------
-   Même encadré que l'encart du bas du menu, sans l'image. */
+   Encadré à bords arrondis, sans image. */
 .pile-zone { padding: 0 26px 16px; }
 .pile-zone[hidden] { display: none; }
 /* Fenêtre peu haute : le pied du menu (installation, version) ne bouge pas et la liste des
@@ -389,8 +364,6 @@ body { --menu: 276px; display: grid; grid-template-columns: var(--menu) minmax(0
 #menu .pile-zone { flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(248, 243, 230, .25) transparent; }
 /* Très peu de hauteur : la pile ne garde que l'essentiel (nombre, équilibre, boutons). */
 @media (max-height: 640px) { .pile-lots { display: none; } }
-/* Une pile en cours passe avant l'encart slogan, pour ne pas allonger le bas du menu. */
-#menu:has(.pile-zone:not([hidden])) .encart-zone { display: none; }
 .pile {
   padding: 12px 14px 14px; border-radius: 14px; color: var(--on-blue);
   background: rgba(248, 243, 230, .08); border: 1px solid rgba(248, 243, 230, .28);
@@ -577,7 +550,6 @@ button.entree { border: 0; background: none; font: inherit; font-size: 14px; tex
   body.menu-replie #menu {
     grid-column: 1 / -1; z-index: 28; top: var(--bandeau, 0px); height: var(--ligne); flex-direction: row; align-items: center; gap: 4px; padding: 0 14px;
   }
-  body.menu-replie #menu .encart-zone { display: none; }
   /* Pied du menu (calcul local, compte, version) : à droite de la recherche, sur deux lignes, sans
      le bouton d'installation. */
   body.menu-replie #menu .pied { order: 4; display: flex; flex-direction: column; justify-content: center; gap: 0; margin: 0; padding: 0 6px 0 12px;

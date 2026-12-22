@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.151.19";
+  var VERSION = "1.151.20";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -1040,11 +1040,6 @@ window.MiniOutils = (function () {
       // Sous les résultats d'une recherche : ce que la touche Entrée ouvre.
       '<p class="astuce-entree" id="menu-entree" role="status" hidden></p>' +
       '</div>' +
-      // Encart slogan vers l'accueil, au-dessus du trait qui sépare le bas du menu ;
-      // inutile sur l'accueil lui-même, qui porte déjà ce bandeau.
-      (page === "index.html" ? '' :
-        '<div class="encart-zone"><a class="encart" href="index.html"><strong>Quand la période fiscale se déchaîne, <em>gardez le cap.</em></strong>' +
-        '<small>Laissez les écritures répétitives à fildariane.fr</small></a></div>') +
       // Écritures empilées depuis les outils : bloc au-dessus du bouton d'installation (voir majPile).
       // Dans le bandeau, ce bloc s'ouvre sous un bouton qui porte le nombre de lignes empilées.
       '<button type="button" class="pile-bandeau" id="pile-bandeau" aria-expanded="false" aria-controls="pile-zone" hidden></button>' +
