@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Plus-values de cession d'une société à l'impôt sur les sociétés : court terme ou long terme selon la nature et la durée de détention, quote-part de frais et charges de 12 %, taux de 19 % et 15 %, exonération de l'article 238 quindecies, impôt correspondant.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Plus-values à l'IS — Le Fil d’Ariane</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Le Fil d’Ariane">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Plus-values à l'IS — Le Fil d’Ariane">
+<meta property="og:description" content="Court terme ou long terme, quote-part de frais et charges, taux réduits et exonérations : l'impôt sur les plus-values d'une société à l'IS.">
+<meta property="og:url" content="https://fildariane.fr/plus-values-is.html">
+<link rel="canonical" href="https://fildariane.fr/plus-values-is.html">
+<link rel="stylesheet" href="commun.css">
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  .pv-table input, .pv-table select { width: 100%; min-width: 0; box-sizing: border-box; font: inherit; }
+  .pv-table td { vertical-align: middle; }
+  .pv-table .c-lib { min-width: 150px; }
+  .pv-table .c-nat { min-width: 190px; }
+  .pv-table .c-date { width: 112px; }
+  .pv-table .c-mt { width: 120px; }
+  .pv-table .c-pv { white-space: nowrap; }
+  .pv-regime { font-size: 12px; color: var(--muted); display: block; margin-top: 2px; white-space: normal; }
+  .pv-suppr { border: 0; background: none; cursor: pointer; color: var(--muted); padding: 4px; border-radius: var(--rayon-bouton); }
+  .pv-suppr:hover { color: var(--blue-texte); background: var(--voile-bleu, rgba(17,54,219,.06)); }
+  .pv-montant { font-size: clamp(34px, 5vw, 48px); font-weight: 700; letter-spacing: -0.02em; margin: 4px 0 2px; }
+  .pv-refs { margin: 0; padding-left: 18px; }
+  .pv-refs li { margin: 4px 0; }
+  #secteurs td.droite { white-space: nowrap; }
+  #secteurs tr.titre td { font-weight: 700; padding-top: 14px; }
+</style>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur">
+    <p class="eyebrow">Impôt sur les sociétés — plus-values de cession</p>
+    <h1>Plus-values <em>à l'IS.</em></h1>
+    <p class="lead">Cet outil classe chaque cession d'une société à l'impôt sur les sociétés en court terme ou en long terme, selon la nature de l'actif et sa durée de détention. Il compense les plus et moins-values de chaque secteur, calcule la quote-part de frais et charges sur les titres de participation, l'exonération éventuelle d'une branche complète d'activité et l'impôt correspondant.</p>
+    <p class="lead">Sociétés à l'IS uniquement : les entreprises à l'impôt sur le revenu relèvent d'autres règles (article 39 duodecies et suivants du CGI, exonérations des articles 151 septies et 238 quindecies).</p>
+
+    <div class="grille">
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">01 — Société</p>
+          <div class="champ">
+            <label for="dossier">Dossier<span class="aide">Facultatif, pour le justificatif PDF</span></label>
+            <input id="dossier" type="text" value="MIRABELLE ENTREPRISE">
+          </div>
+          <div class="champ">
+            <label for="cloture">Date de clôture de l'exercice</label>
+            <input id="cloture" type="date" value="2026-12-31">
+          </div>
+          <div class="champ">
+            <label for="taux">Taux d'IS applicable au résultat<span class="aide">Taux marginal de la société</span></label>
+            <select id="taux">
+              <option value="2500">25 %</option>
+              <option value="1500">15 % (PME, jusqu'à 42 500 €)</option>
+            </select>
+          </div>
+          <div class="champ">
+            <label for="mvlt">Moins-values à long terme antérieures<span class="aide">Reportables, des dix exercices précédents (secteurs 15 % et 19 %)</span></label>
+            <input id="mvlt" class="droite" type="text" inputmode="decimal" placeholder="0,00">
+          </div>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">02 — Transmission d'une branche complète d'activité</p>
+          <div class="champ">
+            <label for="b238">Exonération de l'article 238 quindecies</label>
+            <select id="b238">
+              <option value="non">Non demandée</option>
+              <option value="oui">Conditions remplies</option>
+            </select>
+          </div>
+          <div class="champ" id="champValeur" hidden>
+            <label for="valeur238">Valeur des éléments transmis<span class="aide">Prix ou valeur vénale, avec charges et indemnités, hors immobilier</span></label>
+            <input id="valeur238" class="droite" type="text" inputmode="decimal" placeholder="420000,00">
+          </div>
+          <p class="note" id="aide238" hidden>Exonération sur les lignes « Branche complète d'activité » : totale sous 500 000 €, partielle entre 500 000 € et 1 000 000 €. Conditions à vérifier : activité exercée depuis au moins cinq ans ; société de moins de 250 salariés, chiffre d'affaires inférieur à 50 M€ ou total de bilan inférieur à 43 M€, non détenue à 25 % ou plus par une grande entreprise ; cessionnaire non contrôlé par le cédant. Les biens immobiliers et parts de sociétés à prépondérance immobilière sont exclus.</p>
+          <ul class="alertes" id="alertes"></ul>
+        </section>
+      </div>
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">03 — Impôt sur les plus-values</p>
+          <p class="eyebrow" id="sens">Impôt correspondant</p>
+          <p class="pv-montant" id="montant">—</p>
+          <p class="note" id="sousTitre"></p>
+          <div class="cadre-table">
+            <table>
+              <tbody id="secteurs"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </div>
+
+    <section class="panel">
+      <div class="barre">
+        <p class="eyebrow">04 — Cessions de l'exercice</p>
+        <div class="actions">
+          <button class="btn ghost" id="ajouter" type="button">Ajouter une cession</button>
+        </div>
+      </div>
+      <div class="cadre-table">
+        <table class="pv-table">
+          <thead>
+            <tr><th class="c-lib">Actif cédé</th><th class="c-nat">Nature</th><th class="c-date">Acquis le</th><th class="c-date">Cédé le</th>
+                <th class="c-mt droite">Prix de cession</th><th class="c-mt droite">Valeur fiscale</th><th class="droite">Plus ou moins-value</th><th></th></tr>
+          </thead>
+          <tbody id="cessions"></tbody>
+        </table>
+      </div>
+      <p class="note">Valeur fiscale : valeur nette comptable, ou prix de revient pour des titres. Durée de détention : deux ans au moins pour le long terme des titres de participation, cinq ans pour les parts de FCPR, FPCI et actions de SCR.</p>
+    </section>
+
+    <div class="grille">
+      <div class="colonne">
+        <section class="panel">
+          <div class="barre">
+            <p class="eyebrow">05 — Note de calcul</p>
+            <div class="actions">
+              <span class="etat" id="etatNote" role="status"></span>
+              <button class="btn ghost" id="copierNote" type="button">Copier la note</button>
+              <button class="btn ghost" id="pdf" type="button">Télécharger le justificatif PDF</button>
+            </div>
+          </div>
+          <p class="note" id="note"></p>
+        </section>
+      </div>
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">06 — Références</p>
+          <ul class="pv-refs" id="refs"></ul>
+        </section>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Outil indicatif : il ne remplace pas l'analyse du dossier.</span>
+    <span>Calcul effectué dans votre navigateur : vos saisies ne sont jamais envoyées.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script src="pdf.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, $ = M.$;
+  var ids = ["dossier", "cloture", "taux", "mvlt", "b238", "valeur238"];
+
+  // Natures d'actif et leur régime chez une société à l'IS.
+  var NATURES = {
+    tp:     { nom: "Titres de participation", ans: 2, lt: "zero" },
+    spic:   { nom: "Titres de SPI cotées (participation)", ans: 2, lt: "t19" },
+    fcpr:   { nom: "Parts de FCPR, FPCI, actions de SCR", ans: 5, lt: "t15" },
+    spinc:  { nom: "Titres de SPI non cotées", ans: 0, lt: "" },
+    place:  { nom: "Titres de placement", ans: 0, lt: "" },
+    branche:{ nom: "Branche complète d'activité (fonds…)", ans: 0, lt: "" },
+    autre:  { nom: "Autre immobilisation", ans: 0, lt: "" }
+  };
+  var EXEMPLE = [
+    { lib: "Titres FILIALE SAS", nat: "tp", acq: "15/03/2019", ces: "30/06/2026", prix: "250000,00", vnc: "80000,00" },
+    { lib: "Titres AUTRE FILIALE", nat: "tp", acq: "01/09/2020", ces: "15/10/2026", prix: "20000,00", vnc: "50000,00" },
+    { lib: "Véhicule utilitaire", nat: "autre", acq: "10/01/2023", ces: "20/05/2026", prix: "12000,00", vnc: "7500,00" },
+    { lib: "Titres SICAV", nat: "place", acq: "01/02/2025", ces: "01/11/2026", prix: "31000,00", vnc: "30000,00" }
+  ];
+  var lignes = EXEMPLE.map(function (l) { return Object.assign({}, l); });
+  var note = "", dernier = null;
+
+  function pourcent(c) { return M.affiche(c).replace(/,00$/, "") + " %"; }
+  function lisible(s) { return s.replace(/\u202f/g, "\u00a0"); }
+  function euros(c) { return lisible(M.affiche(c)) + "\u00a0€"; }
+  function ajouteAns(d, n) { return { a: d.a + n, m: d.m, j: d.j }; }
+  function apresOuEgal(d1, d2) { return d1.a !== d2.a ? d1.a > d2.a : d1.m !== d2.m ? d1.m > d2.m : d1.j >= d2.j; }
+  function dureeTexte(a, c) {
+    var mois = (c.a - a.a) * 12 + (c.m - a.m) - (c.j < a.j ? 1 : 0);
+    var an = Math.floor(mois / 12), m = mois % 12;
+    return (an ? an + " an" + (an > 1 ? "s" : "") : "") + (an && m ? " " : "") + (m ? m + " mois" : "") || "moins d'un mois";
+  }
+
+  // ---------- Tableau des cessions ----------
+  var POUBELLE = '<svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216,48H176V40a24,24,0,0,0-24-24H104A24,24,0,0,0,80,40v8H40a8,8,0,0,0,0,16h8V208a16,16,0,0,0,16,16H192a16,16,0,0,0,16-16V64h8a8,8,0,0,0,0-16ZM96,40a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8v8H96Zm96,168H64V64H192ZM112,104v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Zm48,0v64a8,8,0,0,1-16,0V104a8,8,0,0,1,16,0Z"/></svg>';
+  function dessineLignes() {
+    var corps = $("cessions");
+    corps.textContent = "";
+    lignes.forEach(function (l, i) {
+      var tr = document.createElement("tr");
+      var champ = function (k, classe, attrs) {
+        var td = document.createElement("td"); td.className = classe;
+        var el;
+        if (k === "nat") {
+          el = document.createElement("select");
+          Object.keys(NATURES).forEach(function (n) { var o = document.createElement("option"); o.value = n; o.textContent = NATURES[n].nom; el.appendChild(o); });
+        } else { el = document.createElement("input"); el.type = "text"; }
+        Object.keys(attrs || {}).forEach(function (a) { el.setAttribute(a, attrs[a]); });
+        el.value = l[k] || (k === "nat" ? "autre" : "");
+        el.dataset.k = k;
+        el.setAttribute("aria-label", { lib: "Actif cédé", nat: "Nature", acq: "Date d'acquisition", ces: "Date de cession", prix: "Prix de cession", vnc: "Valeur fiscale" }[k] + ", ligne " + (i + 1));
+        el.addEventListener(k === "nat" ? "change" : "input", function () { l[k] = el.value; calcule(); });
+        td.appendChild(el); tr.appendChild(td);
+      };
+      champ("lib", "c-lib");
+      champ("nat", "c-nat");
+      champ("acq", "c-date", { placeholder: "JJ/MM/AAAA", inputmode: "numeric" });
+      champ("ces", "c-date", { placeholder: "JJ/MM/AAAA", inputmode: "numeric" });
+      champ("prix", "c-mt", { inputmode: "decimal", class: "droite" });
+      champ("vnc", "c-mt", { inputmode: "decimal", class: "droite" });
+      var pv = document.createElement("td"); pv.className = "c-pv droite"; tr.appendChild(pv);
+      var td = document.createElement("td"), b = document.createElement("button");
+      b.type = "button"; b.className = "pv-suppr"; b.innerHTML = POUBELLE; b.title = "Retirer cette cession"; b.setAttribute("aria-label", "Retirer la ligne " + (i + 1));
+      b.addEventListener("click", function () { lignes.splice(i, 1); dessineLignes(); calcule(); });
+      td.appendChild(b); tr.appendChild(td);
+      corps.appendChild(tr);
+    });
+  }
+  $("ajouter").addEventListener("click", function () {
+    lignes.push({ lib: "", nat: "tp", acq: "", ces: "", prix: "", vnc: "" });
+    dessineLignes(); calcule();
+    var champ = $("cessions").querySelector('tr:last-child [data-k="lib"]');
+    if (champ) champ.focus();
+  });
+  // Les cessions sont enregistrées avec le dossier (Mes dossiers, export .fa).
+  M.etatDossier({
+    lit: function () { return lignes.map(function (l) { return Object.assign({}, l); }); },
+    ecrit: function (e) { if (Array.isArray(e)) { lignes = e.map(function (l) { return Object.assign({}, l); }); dessineLignes(); } }
+  });
+  document.addEventListener("mini-outils-reinitialise", function () {
+    lignes = EXEMPLE.map(function (l) { return Object.assign({}, l); });
+    dessineLignes(); setTimeout(calcule, 0);
+  });
+
+  // ---------- Calcul ----------
+  function ligneSecteur(corps, libelle, valeur, piste, fort) {
+    var tr = document.createElement("tr"), th = document.createElement("td"), td = document.createElement("td");
+    th.textContent = libelle; td.className = "droite"; td.textContent = valeur;
+    if (fort) { th.style.fontWeight = "700"; td.style.fontWeight = "700"; tr.className = "debut"; }
+    tr.appendChild(th); tr.appendChild(td); corps.appendChild(tr);
+    if (piste) { piste.contexte = "Plus-values à l'IS"; piste.titre = libelle; M.pisteCalcul(td, piste); }
+  }
+  function titreSecteur(corps, texte) {
+    var tr = document.createElement("tr"), td = document.createElement("td");
+    tr.className = "titre"; td.colSpan = 2; td.textContent = texte; tr.appendChild(td); corps.appendChild(tr);
+  }
+
+  function calcule() {
+    var v = {};
+    ids.forEach(function (id) { v[id] = $(id).value.trim(); });
+    var taux = +v.taux || 2500;
+    var mvlt = v.mvlt ? M.centimes(v.mvlt) : 0;
+    var avec238 = v.b238 === "oui", valeur238 = v.valeur238 ? M.centimes(v.valeur238) : NaN;
+    $("champValeur").hidden = !avec238; $("aide238").hidden = !avec238;
+    $("mvlt").classList.toggle("erreur", isNaN(mvlt) || mvlt < 0);
+    $("valeur238").classList.toggle("erreur", avec238 && (isNaN(valeur238) || valeur238 < 0));
+    var alertes = [];
+
+    // Chaque cession : plus ou moins-value, durée de détention, secteur.
+    var trs = $("cessions").querySelectorAll("tr");
+    var S = { ct: [], zero: [], t19: [], t15: [] }, completes = 0, branche = [];
+    lignes.forEach(function (l, i) {
+      var tr = trs[i], cellule = tr ? tr.querySelector(".c-pv") : null;
+      var N = NATURES[l.nat] || NATURES.autre;
+      var dA = M.lireDate(l.acq), dC = M.lireDate(l.ces), prix = M.centimes(l.prix), vnc = M.centimes(l.vnc || "0");
+      if (tr) {
+        var ch = function (k) { return tr.querySelector('[data-k="' + k + '"]'); };
+        ch("acq").classList.toggle("erreur", !!l.acq && !dA);
+        ch("ces").classList.toggle("erreur", !!l.ces && (!dC || (dA && !apresOuEgal(dC, dA))));
+        ch("prix").classList.toggle("erreur", !!l.prix && isNaN(prix));
+        ch("vnc").classList.toggle("erreur", !!l.vnc && isNaN(vnc));
+      }
+      if (!cellule) return;
+      cellule.textContent = "";
+      if (!dA || !dC || isNaN(prix) || isNaN(vnc) || !apresOuEgal(dC, dA)) { cellule.textContent = "—"; return; }
+      completes++;
+      var pv = prix - vnc;
+      var lt = N.lt && apresOuEgal(dC, ajouteAns(dA, N.ans));
+      var secteur = lt ? N.lt : "ct";
+      var regime = lt ? { zero: "Long terme, taux de 0 %", t19: "Long terme, taux de 19 %", t15: "Long terme, taux de 15 %" }[secteur]
+        : N.lt ? "Court terme : détention inférieure à " + N.ans + " ans" : l.nat === "spinc" ? "Court terme : SPI non cotée, exclue du long terme" : "Court terme, taux normal";
+      var nom = l.lib || "Ligne " + (i + 1);
+      var c = { nom: nom, pv: pv, prix: prix, vnc: vnc, duree: dureeTexte(dA, dC), regime: regime, nature: N.nom, secteur: secteur };
+      S[secteur].push(c);
+      if (l.nat === "branche") branche.push(c);
+      var montant = document.createElement("span"); montant.textContent = euros(pv);
+      cellule.appendChild(montant);
+      M.pisteCalcul(montant, { contexte: nom, titre: "Plus ou moins-value", lignes: [["", "Prix de cession", prix], ["−", "Valeur fiscale", vnc], ["=", pv >= 0 ? "Plus-value" : "Moins-value", pv]] });
+      var r = document.createElement("span"); r.className = "pv-regime"; r.textContent = regime + " · " + c.duree; cellule.appendChild(r);
+    });
+
+    var somme = function (l) { return l.reduce(function (s, c) { return s + c.pv; }, 0); };
+    var brutPositif = function (l) { return l.reduce(function (s, c) { return s + Math.max(0, c.pv); }, 0); };
+    var suite = function (l, titre, total) {
+      var x = l.map(function (c, k) { return [k ? (c.pv < 0 ? "−" : "+") : (c.pv < 0 ? "−" : ""), c.nom, Math.abs(c.pv)]; });
+      x.push(["=", titre, total]); return x;
+    };
+
+    // Exonération de l'article 238 quindecies sur les plus-values des lignes « branche complète ».
+    var exo = 0, tauxExo = 0, pvBranche = branche.reduce(function (s, c) { return s + Math.max(0, c.pv); }, 0);
+    if (avec238 && pvBranche > 0 && !isNaN(valeur238)) {
+      tauxExo = valeur238 < 50000000 ? 10000 : valeur238 >= 100000000 ? 0 : Math.round((100000000 - valeur238) / 50000000 * 10000);
+      exo = Math.round(pvBranche * tauxExo / 10000);
+    }
+    if (avec238 && !branche.length) alertes.push("Exonération demandée, mais aucune ligne de nature « Branche complète d'activité ».");
+
+    // Secteur court terme : résultat imposable au taux normal.
+    var ct = somme(S.ct), ctImposable = ct - exo;
+    var impotCt = Math.round(ctImposable * taux / 10000);
+    // Secteur 0 % : compensation ; quote-part de 12 % du brut des plus-values si plus-value nette.
+    var net0 = somme(S.zero), brut0 = brutPositif(S.zero);
+    var qp = net0 > 0 ? Math.round(brut0 * 12 / 100) : 0, impotQp = Math.round(qp * taux / 10000);
+    // Secteurs 15 % et 19 % : compensation entre eux, puis imputation des moins-values antérieures.
+    var net19 = somme(S.t19), net15 = somme(S.t15);
+    if (net15 < 0 && net19 > 0) { var i1 = Math.min(-net15, net19); net19 -= i1; net15 += i1; }
+    if (net19 < 0 && net15 > 0) { var i2 = Math.min(-net19, net15); net15 -= i2; net19 += i2; }
+    var mvltValide = isNaN(mvlt) || mvlt < 0 ? 0 : mvlt, imp19 = Math.min(mvltValide, Math.max(0, net19)), imp15 = Math.min(mvltValide - imp19, Math.max(0, net15));
+    var base19 = Math.max(0, net19) - imp19, base15 = Math.max(0, net15) - imp15;
+    var impot19 = Math.round(base19 * 19 / 100), impot15 = Math.round(base15 * 15 / 100);
+    var mvReportable = Math.max(0, -net19) + Math.max(0, -net15) + (mvltValide - imp19 - imp15);
+    var total = impotCt + impotQp + impot19 + impot15;
+
+    // Affichage.
+    var corps = $("secteurs"); corps.textContent = "";
+    var tx = pourcent(taux);
+    titreSecteur(corps, "Court terme — taux normal (" + tx + ")");
+    if (S.ct.length) ligneSecteur(corps, "Plus ou moins-value nette à court terme", euros(ct), { lignes: suite(S.ct, "Plus ou moins-value nette à court terme", ct) });
+    else ligneSecteur(corps, "Aucune cession à court terme", "—");
+    if (exo) ligneSecteur(corps, "Exonération 238 quindecies (" + pourcent(tauxExo) + ")", euros(-exo),
+      { lignes: [["", "Plus-values de la branche complète", pvBranche], ["×", pourcent(tauxExo) + (tauxExo < 10000 ? " (1 000 000 − " + lisible(M.affiche(valeur238)) + ") ÷ 500 000" : "")], ["=", "Exonération 238 quindecies", exo]] });
+    if (S.ct.length) ligneSecteur(corps, ctImposable < 0 ? "Moins-value déductible du résultat" : "Plus-value imposable au taux normal", euros(ctImposable),
+      exo ? { lignes: [["", "Plus ou moins-value nette à court terme", ct], ["−", "Exonération 238 quindecies", exo], ["=", "Montant retenu", ctImposable]] } : null);
+    if (S.ct.length) ligneSecteur(corps, impotCt < 0 ? "Économie d'impôt" : "Impôt à court terme", euros(impotCt), { lignes: [["", "Montant retenu", ctImposable], ["×", tx], ["=", "Impôt à court terme", impotCt]] });
+
+    titreSecteur(corps, "Long terme — titres de participation, taux de 0 %");
+    if (S.zero.length) {
+      ligneSecteur(corps, "Plus ou moins-value nette à long terme", euros(net0), { lignes: suite(S.zero, "Plus ou moins-value nette à long terme", net0) });
+      if (net0 > 0) {
+        ligneSecteur(corps, "Quote-part de frais et charges (12 % du brut)", euros(qp), { lignes: [["", "Plus-values brutes", brut0], ["×", "12 %"], ["=", "Quote-part de frais et charges", qp]], note: "Les moins-values ne réduisent pas l'assiette de la quote-part." });
+        ligneSecteur(corps, "Impôt sur la quote-part", euros(impotQp), { lignes: [["", "Quote-part de frais et charges", qp], ["×", tx], ["=", "Impôt sur la quote-part", impotQp]] });
+      } else ligneSecteur(corps, "Moins-value nette : ni imposée, ni reportable", "0\u00a0€");
+    } else ligneSecteur(corps, "Aucune cession dans ce secteur", "—");
+
+    if (S.t19.length || S.t15.length || mvltValide) {
+      titreSecteur(corps, "Long terme — taux réduits (19 % et 15 %)");
+      if (S.t19.length) ligneSecteur(corps, "Plus-value nette à 19 % (SPI cotées)", euros(somme(S.t19)), { lignes: suite(S.t19, "Plus-value nette à 19 %", somme(S.t19)) });
+      if (S.t15.length) ligneSecteur(corps, "Plus-value nette à 15 % (FCPR, FPCI, SCR)", euros(somme(S.t15)), { lignes: suite(S.t15, "Plus-value nette à 15 %", somme(S.t15)) });
+      if (imp19 + imp15) ligneSecteur(corps, "Moins-values antérieures imputées", euros(-(imp19 + imp15)));
+      if (impot19) ligneSecteur(corps, "Impôt à 19 %", euros(impot19), { lignes: [["", "Base à 19 %", base19], ["×", "19 %"], ["=", "Impôt à 19 %", impot19]] });
+      if (impot15) ligneSecteur(corps, "Impôt à 15 %", euros(impot15), { lignes: [["", "Base à 15 %", base15], ["×", "15 %"], ["=", "Impôt à 15 %", impot15]] });
+      if (mvReportable) ligneSecteur(corps, "Moins-value à long terme reportable (10 ans)", euros(mvReportable));
+    }
+    var pisteTotal = [];
+    [["Impôt à court terme", impotCt], ["Impôt sur la quote-part", impotQp], ["Impôt à 19 %", impot19], ["Impôt à 15 %", impot15]].forEach(function (x) {
+      if (x[1]) pisteTotal.push([pisteTotal.length ? (x[1] < 0 ? "−" : "+") : (x[1] < 0 ? "−" : ""), x[0], Math.abs(x[1])]);
+    });
+    pisteTotal.push(["=", "Impôt correspondant aux cessions", total]);
+    ligneSecteur(corps, total < 0 ? "Économie d'impôt totale" : "Impôt correspondant aux cessions", euros(total), { lignes: pisteTotal }, true);
+    M.navigationFleches(corps, ".a-piste");
+
+    $("sens").textContent = total < 0 ? "Économie d'impôt" : "Impôt correspondant";
+    $("montant").textContent = lisible(M.affiche(Math.abs(total))).replace(/,00$/, "") + "\u00a0€";
+    $("sousTitre").textContent = completes ? "Hors contribution sociale de 3,3 % (IS supérieur à 763 000 €) et hors autres résultats de l'exercice." : "Renseignez au moins une cession complète.";
+
+    if (taux === 1500) alertes.push("Taux de 15 % : seulement dans la limite de 42 500 € de bénéfice, pour une société dont le chiffre d'affaires est inférieur à 10 M€ et le capital entièrement libéré, détenu à 75 % au moins par des personnes physiques.");
+    if (S.zero.length) alertes.push("Titres de participation : au sens comptable, ou titres ouvrant droit au régime mère-fille (5 % au moins du capital), ou acquis par OPA ou OPE. Depuis la loi de finances pour 2026, le sous-compte « TRPVLT » vaut présomption du long terme. Titres de SPI exclus.");
+    if (lignes.some(function (l) { return l.nat === "branche"; }) && !avec238) alertes.push("Ligne « Branche complète d'activité » : l'exonération de l'article 238 quindecies peut s'appliquer (cadre 02).");
+    var ul = $("alertes"); ul.textContent = "";
+    alertes.forEach(function (t) { var li = document.createElement("li"); li.textContent = t; ul.appendChild(li); });
+
+    // Références.
+    var refs = ["CGI, art. 219, I : taux normal de 25 % ; I-b : taux de 15 % des PME jusqu'à 42 500 € de bénéfice."];
+    if (S.zero.length) refs.push("CGI, art. 219, I-a quinquies : plus-values à long terme sur titres de participation détenus depuis deux ans au moins, taux de 0 %, quote-part de frais et charges de 12 % du montant brut des plus-values (BOI-IS-BASE-20-20-10-20).");
+    if (S.t19.length || lignes.some(function (l) { return l.nat === "spinc"; })) refs.push("CGI, art. 219, I-a : taux de 19 % pour les titres de SPI cotées ; I-a sexies-0 bis : titres de SPI non cotées exclus du long terme (BOI-IS-BASE-20-20-10-30).");
+    if (S.t15.length) refs.push("CGI, art. 219, I-a ter : parts de FCPR et actions de SCR détenues depuis cinq ans au moins, taux de 15 % (BOI-IS-BASE-20-20-30-10 et 20).");
+    if (S.t19.length || S.t15.length || mvltValide) refs.push("Moins-values nettes à long terme des secteurs 15 % et 19 % : reportables sur les plus-values à long terme des dix exercices suivants (BOI-IS-DEF-30).");
+    if (avec238 || branche.length) refs.push("CGI, art. 238 quindecies : exonération totale sous 500 000 €, partielle jusqu'à 1 000 000 € (BOI-BIC-PVMV-40-20-50).");
+    refs.push("CGI, art. 235 ter ZC : contribution sociale de 3,3 % sur l'IS excédant 763 000 €, non calculée ici.");
+    var ulr = $("refs"); ulr.textContent = "";
+    refs.forEach(function (t) { var li = document.createElement("li"); li.textContent = t; ulr.appendChild(li); });
+
+    // Note de calcul et justificatif.
+    note = ""; dernier = null;
+    if (completes) {
+      var cl = M.lireDate(v.cloture);
+      var phr = ["Plus-values de cession de l'exercice" + (cl ? " clos le " + M.dateFr(cl) : "") + " — société à l'IS, taux " + tx + "."];
+      ["ct", "zero", "t19", "t15"].forEach(function (s) { S[s].forEach(function (c) { phr.push(c.nom + " (" + c.nature + ", détenu " + c.duree + ") : " + (c.pv < 0 ? "moins-value" : "plus-value") + " de " + M.affiche(Math.abs(c.pv)) + " Euros, " + c.regime.toLowerCase() + "."); }); });
+      if (exo) phr.push("Exonération de l'article 238 quindecies : " + pourcent(tauxExo) + " des plus-values de la branche complète, soit " + M.affiche(exo) + " Euros.");
+      if (S.ct.length) phr.push("Court terme : " + M.affiche(ctImposable) + " Euros au taux de " + tx + ", soit " + M.affiche(impotCt) + " Euros d'impôt.");
+      if (S.zero.length) phr.push(net0 > 0 ? "Titres de participation : plus-value nette à long terme de " + M.affiche(net0) + " Euros au taux de 0 % ; quote-part de frais et charges de 12 % sur " + M.affiche(brut0) + " Euros de plus-values brutes, soit " + M.affiche(qp) + " Euros imposés à " + tx + " (" + M.affiche(impotQp) + " Euros)."
+        : "Titres de participation : moins-value nette à long terme de " + M.affiche(-net0) + " Euros, ni imposée ni reportable.");
+      if (impot19) phr.push("Taux de 19 % : " + M.affiche(base19) + " Euros, soit " + M.affiche(impot19) + " Euros.");
+      if (impot15) phr.push("Taux de 15 % : " + M.affiche(base15) + " Euros, soit " + M.affiche(impot15) + " Euros.");
+      if (mvReportable) phr.push("Moins-value à long terme reportable : " + M.affiche(mvReportable) + " Euros.");
+      phr.push((total < 0 ? "Économie d'impôt" : "Impôt correspondant aux cessions") + " : " + M.affiche(Math.abs(total)) + " Euros, hors contribution sociale.");
+      note = phr.join(" ");
+      dernier = { dossier: v.dossier, cloture: cl, taux: taux, S: S, ct: ct, exo: exo, tauxExo: tauxExo, ctImposable: ctImposable, impotCt: impotCt, net0: net0, brut0: brut0, qp: qp,
+                  impotQp: impotQp, base19: base19, base15: base15, impot19: impot19, impot15: impot15, mvReportable: mvReportable, total: total, refs: refs };
+    }
+    note = M.aLaLigne(note);
+    M.afficheNote($("note"), note || "La note s'affichera une fois une cession complète saisie.");
+    $("copierNote").disabled = !note;
+    $("pdf").disabled = !dernier;
+    $("etatNote").textContent = "";
+  }
+
+  $("copierNote").addEventListener("click", function () {
+    M.pressePapiers(note, function () { $("etatNote").textContent = "Note copiée"; }, function () { $("etatNote").textContent = "Copie impossible dans ce navigateur"; });
+  });
+  function justificatif(d) {
+    var f = window.MiniPdf.fiche("Plus-values de cession — société à l'IS");
+    f.section("Identification");
+    f.ligne("Dossier", d.dossier).ligne("Clôture de l'exercice", d.cloture ? M.dateFr(d.cloture) : "").ligne("Taux d'IS retenu", pourcent(d.taux));
+    f.section("Cessions");
+    var rangs = [];
+    ["ct", "zero", "t19", "t15"].forEach(function (s) { d.S[s].forEach(function (c) { rangs.push([c.nom, c.regime, c.duree, M.affiche(c.prix), M.affiche(c.vnc), M.affiche(c.pv)]); }); });
+    f.tableau([{ nom: "Actif", largeur: 110 }, { nom: "Régime", largeur: 150 }, { nom: "Détention", largeur: 62 }, { nom: "Prix", largeur: 60, droite: true },
+               { nom: "Valeur", largeur: 60, droite: true }, { nom: "PV / MV", largeur: 57, droite: true }], rangs);
+    f.section("Impôt");
+    if (d.S.ct.length) { f.ligne("Court terme net", M.affiche(d.ct) + " €"); if (d.exo) f.ligne("Exonération 238 quindecies (" + pourcent(d.tauxExo) + ")", "− " + M.affiche(d.exo) + " €"); f.ligne("Impôt à court terme", M.affiche(d.impotCt) + " €"); }
+    if (d.S.zero.length) { f.ligne("Titres de participation, net à 0 %", M.affiche(d.net0) + " €"); if (d.qp) f.ligne("Quote-part de 12 % sur " + M.affiche(d.brut0) + " € brut", M.affiche(d.qp) + " €").ligne("Impôt sur la quote-part", M.affiche(d.impotQp) + " €"); }
+    if (d.impot19) f.ligne("Impôt à 19 % sur " + M.affiche(d.base19) + " €", M.affiche(d.impot19) + " €");
+    if (d.impot15) f.ligne("Impôt à 15 % sur " + M.affiche(d.base15) + " €", M.affiche(d.impot15) + " €");
+    if (d.mvReportable) f.ligne("Moins-value à long terme reportable", M.affiche(d.mvReportable) + " €");
+    f.total(d.total < 0 ? "Économie d'impôt" : "Impôt correspondant aux cessions", M.affiche(Math.abs(d.total)) + " €");
+    f.texte("Hors contribution sociale de 3,3 % et hors autres résultats de l'exercice.");
+    f.section("Références");
+    d.refs.forEach(function (r) { f.texte(r); });
+    return f;
+  }
+  $("pdf").insertAdjacentHTML("afterbegin", M.icone("telecharger", 16));
+  $("pdf").addEventListener("click", function () {
+    if (!dernier) return;
+    justificatif(dernier).telecharger(window.MiniPdf.nomFichier(["Plus-values IS", dernier.cloture ? dernier.cloture.a : "", dernier.dossier].filter(Boolean).join(" ")) + ".pdf");
+    $("etatNote").textContent = "Justificatif téléchargé";
+  });
+  window.justificatifPdf = function () { return dernier ? justificatif(dernier) : null; };
+
+  dessineLignes();
+  ids.forEach(function (id) { $(id).addEventListener("input", calcule); $(id).addEventListener("change", calcule); });
+  calcule();
+})();
+</script>
+</body>
+</html>

@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.152.1";
+  var VERSION = "1.153.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -74,7 +74,8 @@ window.MiniOutils = (function () {
     { fichier: "tvs.html", nom: "Taxes véhicules (ex-TVS)", sous: "Véhicules et avantages", type: "document", mots: "tvs taxe vehicules societes co2" },
     { fichier: "cfe-plafonnement.html", horsCabinet: true, nom: "Plafonnement de la CFE", sous: "Impôts et taxes", type: "document", mots: "cfe 1327 valeur ajoutee 63511 cotisation fonciere" },
     { fichier: "medecins-secteur1.html", nom: "Médecins secteur 1", sous: "Impôts et taxes", type: "calcul", mots: "medecin 2035 bnc csg" },
-    { fichier: "taxes-marque.html", nom: "Taxes de dépôt de marque", sous: "Impôts et taxes", type: "calcul", pro: true, mots: "inpi marque depot" }
+    { fichier: "taxes-marque.html", nom: "Taxes de dépôt de marque", sous: "Impôts et taxes", type: "calcul", pro: true, mots: "inpi marque depot" },
+    { fichier: "plus-values-is.html", nom: "Plus-values à l'IS", sous: "Impôts et taxes", type: "calcul", pro: true, nouveau: "2026-12-22", mots: "plus-value moins-value cession impot societes is long terme court terme titres participation quote-part frais charges 12 % 219 a quinquies spi fcpr scr 15 19 238 quindecies branche complete exoneration" }
   ];
   // Catégorie « Conseil » : aide à la décision du dirigeant et recouvrement.
   var CONSEIL = [
@@ -841,6 +842,7 @@ window.MiniOutils = (function () {
     "indemnites-km.html": "Barème kilométrique fiscal de l'année",
     "interets-courus.html": "CGI, art. 39-1-3°",
     "marchand-de-biens.html": "CGI, art. 257, 261-5 et 268 ; BOI-TVA-IMM-10-20-10",
+    "plus-values-is.html": "CGI, art. 219, I-a, a ter et a quinquies ; art. 238 quindecies",
     "regularisation-tva.html": "CGI, ann. II, art. 207 ; CIBS, art. L. 223-24, L. 231-31 et L. 224-7 à L. 224-9",
     "medecins-secteur1.html": "Barème du groupe III, BOI-BAREME-000025",
     "plafond-vehicule.html": "CGI, art. 39-4 ; BOI-BIC-AMT-20-40-50",
@@ -1087,7 +1089,7 @@ window.MiniOutils = (function () {
         ["Contrôle", ["supervision-tenue.html"]]]],
       ["c-cloture", "Clôture", [["Écritures d'inventaire", ["fnp.html", "interets-courus.html", "decomposition-immeuble.html", "subventions.html", "revalorisation-loyer.html", "avantage-nature.html", "plafond-vehicule.html"]],
         ["Révision", ["lecteur-fec.html", "controle-coherence.html", "analyse-achats.html", "combinaisons.html", "revue-tiers.html", "points-suspens.html"]]]],
-      ["c-liasse", "Liasse", [["Impôts et taxes", ["tva-annee.html", "tvs.html", "cfe-plafonnement.html", "medecins-secteur1.html", "taxes-marque.html"]]]],
+      ["c-liasse", "Liasse", [["Impôts et taxes", ["tva-annee.html", "tvs.html", "cfe-plafonnement.html", "medecins-secteur1.html", "taxes-marque.html", "plus-values-is.html"]]]],
       ["c-restitution", "Restitution", [["", ["note-synthese.html", "reunion-synthese.html", "juridique-annuel.html"]]]],
       ["c-conseil", "Conseil", [["Dirigeant", ["remuneration-dirigeant.html", "recommandations.html", "transmission.html"]], ["Recouvrement", ["penalites-retard.html"]]]]
     ];
@@ -2193,6 +2195,7 @@ window.MiniOutils = (function () {
     "cfe-plafonnement.html": [["pdf", "Justificatif PDF", "Le calcul du plafonnement, pour le dossier", "Interne"]],
     "marchand-de-biens.html": [],
     "regularisation-tva.html": [["pdf", "Justificatif PDF", "Le calcul et ses références", "Interne"]],
+    "plus-values-is.html": [["pdf", "Justificatif PDF", "Le calcul et ses références", "Interne"]],
     "recommandations.html": []
   };
   // Onglet « Dossier » de la barre du bas : « Importer » et « Exporter », les mêmes que dans le menu en haut
