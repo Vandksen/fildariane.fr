@@ -139,11 +139,31 @@
           </div>
           <ul class="alertes" id="alertes"></ul>
         </section>
+
+        <section class="panel">
+          <p class="eyebrow">04 — Comptes</p>
+          <div class="champ">
+            <label for="cptReverse">TVA à reverser<span class="aide">Crédité en cas de reversement</span></label>
+            <input id="cptReverse" type="text" inputmode="numeric" placeholder="445700" value="445700">
+          </div>
+          <div class="champ">
+            <label for="cptDeductible">TVA déductible<span class="aide">Débité en cas de complément</span></label>
+            <input id="cptDeductible" type="text" inputmode="numeric" placeholder="445660" value="445660">
+          </div>
+          <div class="champ">
+            <label for="cptContrepartie">Contrepartie<span class="aide" id="aideContrepartie">Vide : compte proposé selon le cas</span></label>
+            <input id="cptContrepartie" type="text" inputmode="numeric">
+          </div>
+          <div class="champ">
+            <label for="piece">Pièce<span class="aide">Vide : code automatique de 6 caractères</span></label>
+            <input id="piece" type="text">
+          </div>
+        </section>
       </div>
 
       <div class="colonne">
         <section class="panel">
-          <p class="eyebrow">04 — Résultat</p>
+          <p class="eyebrow">05 — Résultat</p>
           <p class="eyebrow" id="sens">Régularisation</p>
           <p class="rt-montant" id="montant">—</p>
           <p class="rt-sens" id="sousTitre"></p>
@@ -157,7 +177,7 @@
 
         <section class="panel">
           <div class="barre">
-            <p class="eyebrow">05 — Note de calcul</p>
+            <p class="eyebrow">06 — Note de calcul</p>
             <div class="actions">
               <span class="etat" id="etatNote" role="status"></span>
               <button class="btn ghost" id="copierNote" type="button">Copier la note</button>
@@ -168,7 +188,29 @@
         </section>
 
         <section class="panel">
-          <p class="eyebrow">06 — Références</p>
+          <div class="barre">
+            <p class="eyebrow">07 — Écriture</p>
+            <div class="actions">
+              <span class="etat" id="etat" role="status"></span>
+              <button class="btn" id="copier" type="button">Copier pour ACDCompta</button>
+            </div>
+          </div>
+          <div class="cadre-table">
+            <table>
+              <thead>
+                <tr>
+                  <th>N°</th><th>Date</th><th>Pièce</th><th>Compte</th><th>Libellé</th>
+                  <th class="droite">Débit</th><th class="droite">Crédit</th>
+                </tr>
+              </thead>
+              <tbody id="lignes"></tbody>
+            </table>
+          </div>
+          <div class="vide" id="vide" hidden></div>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">08 — Références</p>
           <ul class="rt-refs" id="refs"></ul>
           <p class="rt-bascule" id="bascule"></p>
         </section>
@@ -192,7 +234,11 @@
 (function () {
   "use strict";
   var M = window.MiniOutils, $ = M.$;
-  var ids = ["dossier", "cas", "nature", "base", "taux", "tauxAutre", "deduction", "coefInitial", "dateAcq", "dateEvt", "taxee", "tvaCession", "coefNouveau"];
+  var ids = ["dossier", "cas", "nature", "base", "taux", "tauxAutre", "deduction", "coefInitial", "dateAcq", "dateEvt", "taxee", "tvaCession", "coefNouveau",
+             "cptReverse", "cptDeductible", "cptContrepartie", "piece"];
+  // Contrepartie proposée quand le champ est vide : cession, comptes de cession d'éléments d'actif ;
+  // autres cas, charges ou produits divers de gestion courante. Modifiable.
+  function contrepartie(cas, reversement) { return cas === "cession" ? (reversement ? "675000" : "775000") : (reversement ? "658000" : "758000"); }
   var BASCULE = { a: 2027, m: 1, j: 1 };   // entrée en vigueur de la TVA au CIBS (ordonnance n° 2026-671)
   var note = "", dernier = null;
 
@@ -293,7 +339,7 @@
 
     if (blocage) {
       $("sens").textContent = "Régularisation"; $("montant").textContent = "—"; $("sousTitre").textContent = "";
-      finit(alertes, blocage); return;
+      finit(alertes, blocage); M.rendre([], blocage, []); return;
     }
 
     var tvaTotale = Math.round(base * taux / 10000);
@@ -371,7 +417,27 @@
              ? "Coefficient de " + dE.a + " : " + pourcent(coefApres) + ", écart de plus de 10 points avec le coefficient initial. Régularisation d'un " + fraction + " de l'écart : " + M.affiche(Math.abs(regul)) + " Euros. "
              : "Événement du " + M.dateFr(dE) + " : " + ecoulees + " année(s) écoulée(s), " + restantes + " restant à courir ; coefficient retenu pour ces années : " + pourcent(coefApres) + ". Régularisation : " + M.affiche(Math.abs(regul)) + " Euros" + (plafonne ? ", plafonnée à la TVA collectée sur la cession" : "") + ". ") +
              (reversement ? "Reversement de " + M.affiche(declare) + " Euros, ligne 15 de la CA3." : "Complément de déduction de " + M.affiche(declare) + " Euros, ligne 21 de la CA3."));
+
+    // Écriture : reversement, débit de la contrepartie et crédit de la TVA à reverser ; complément,
+    // débit de la TVA déductible et crédit de la contrepartie. Montant déclaré (arrondi à l'euro), à la date de l'événement.
+    var ecritures = [], blocageEcriture = "";
+    var cptRev = v.cptReverse || "445700", cptDed = v.cptDeductible || "445660";
+    var cptCp = v.cptContrepartie || contrepartie(cas, reversement);
+    $("aideContrepartie").textContent = "Vide : " + contrepartie(cas, reversement) + " pour ce cas";
+    if (sansObjet || !declare) blocageEcriture = "Aucune régularisation : pas d'écriture à passer.";
+    else {
+      var piece = v.piece || M.code6(["regtva", cas, v.dateAcq, v.dateEvt, base, taux, coefInit, coefApres, declare].join("|"));
+      var libelle = (reversement ? "Reversement TVA " : "Complément déduction TVA ") + (cas === "annuelle" ? "régul. annuelle " + dE.a : C.titre.toLowerCase());
+      var date = M.dateFr(dE);
+      if (reversement) ecritures.push({ date: date, piece: piece, compte: cptCp, libelle: libelle, debit: declare, credit: null, debut: true },
+                                      { date: date, piece: piece, compte: cptRev, libelle: libelle, debit: null, credit: declare });
+      else ecritures.push({ date: date, piece: piece, compte: cptDed, libelle: libelle, debit: declare, credit: null, debut: true },
+                          { date: date, piece: piece, compte: cptCp, libelle: libelle, debit: null, credit: declare });
+      note += " Écriture : débit " + (reversement ? cptCp : cptDed) + ", crédit " + (reversement ? cptRev : cptCp) + ", pour " + M.affiche(declare) + " Euros.";
+    }
+    d.ecritures = ecritures;
     finit(alertes, "");
+    M.rendre(ecritures, blocageEcriture, []);
   }
 
   function finit(alertes, blocage) {
@@ -408,7 +474,7 @@
     }
     f.section("Références");
     d.refs.forEach(function (r) { f.texte(r); });
-    return f;
+    return d.ecritures && d.ecritures.length ? f.ecritures(d.ecritures, M.affiche) : f;
   }
   $("pdf").insertAdjacentHTML("afterbegin", M.icone("telecharger", 16));
   $("pdf").addEventListener("click", function () {
@@ -418,9 +484,8 @@
   });
   window.justificatifPdf = function () { return dernier ? justificatif(dernier) : null; };
 
-  ids.forEach(function (id) { $(id).addEventListener("input", calcule); $(id).addEventListener("change", calcule); });
   document.addEventListener("mini-outils-reinitialise", function () { setTimeout(calcule, 0); });
-  calcule();
+  M.brancher(ids, calcule);
 })();
 </script>
 </body>
