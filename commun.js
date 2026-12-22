@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.151.26";
+  var VERSION = "1.151.27";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -1077,7 +1077,7 @@ window.MiniOutils = (function () {
     // marques et écouteurs du menu restent valables, et l'outil ouvert ne perd rien de sa saisie.
     var CLE_TRI = "mini-outils-tri-menu";
     var CYCLE = [
-      ["c-mission", "Mission", [["", ["reprise-dossier.html", "resiliation-mission.html"]]]],
+      ["c-mission", "Mission", [["", ["resiliation-mission.html", "reprise-dossier.html"]]]],
       ["c-tenue", "Tenue", [["Banque", ["import-banque.html", "releve-carte.html", "dates-week-end.html"]],
         ["Écritures courantes", ["extournes.html", "abo-mensuel.html"]],
         ["Dirigeant", ["loyer-bureau.html", "rem-gerance.html", "indemnites-km.html", "cotisations-urssaf.html"]],
