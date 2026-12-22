@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.151.21";
+  var VERSION = "1.151.22";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -3795,6 +3795,30 @@ window.MiniOutils = (function () {
     for (var i = 0; i < 9; i++) { var c = +s[8 - i]; if (i % 2) { c *= 2; if (c > 9) c -= 9; } t += c; }
     return t % 10 === 0;
   }
+  // Sigle de la forme juridique d'après la catégorie juridique Insee (4 chiffres), pour l'écrire devant
+  // la dénomination (« SAS MIRABELLE ») ; chaîne vide si la forme n'est pas reconnue (depuis 1.151.22).
+  function sigleForme(nj) {
+    nj = String(nj || "");
+    var exact = { "1000": "EI", "5202": "SNC", "5306": "SCS", "5385": "SELCA", "5485": "SELARL", "5498": "EURL", "5499": "SARL",
+                  "5585": "SELAFA", "5685": "SELAFA", "5710": "SAS", "5720": "SASU", "5785": "SELAS", "6540": "SCI", "6542": "SCI",
+                  "6521": "SCPI", "6585": "SCP", "6588": "SCM" };
+    if (exact[nj]) return exact[nj];
+    if (/^54/.test(nj)) return "SARL";
+    if (/^56/.test(nj)) return "SCA";
+    if (/^55/.test(nj)) return "SA";
+    if (/^57/.test(nj)) return "SAS";
+    if (/^65/.test(nj)) return "SC";
+    if (/^92/.test(nj)) return "Association";
+    return "";
+  }
+  // Dénomination précédée de sa forme, sans la répéter quand la dénomination la porte déjà.
+  function avecForme(forme, nom) {
+    nom = String(nom || "").trim();
+    if (!forme || !nom) return nom;
+    var f = forme.toUpperCase(), n = nom.toUpperCase();
+    if (n.indexOf(f + " ") === 0 || n.slice(-(f.length + 1)) === " " + f || n === f) return nom;
+    return forme + " " + nom;
+  }
   function entrepriseDe(e) {
     var si = e.siege || {}, cp = si.code_postal || "", commune = si.libelle_commune || "";
     var adresse = si.adresse || "", fin = (cp + " " + commune).trim();
@@ -3803,6 +3827,7 @@ window.MiniOutils = (function () {
     return {
       siren: e.siren, nom: e.nom_raison_sociale || e.nom_complet || "", nomComplet: e.nom_complet || e.nom_raison_sociale || "",
       natureJuridique: String(e.nature_juridique || ""), naf: e.activite_principale || "",
+      forme: sigleForme(e.nature_juridique),
       creation: e.date_creation ? e.date_creation.split("-").reverse().join("/") : "",
       adresse: adresse, voie: voie, codePostal: cp, commune: commune, employeur: employeur, cessee: e.etat_administratif === "C",
       dirigeants: (e.dirigeants || []).filter(function (x) { return x.type_dirigeant === "personne physique"; }).map(function (x) {
@@ -3889,7 +3914,7 @@ window.MiniOutils = (function () {
 
   return { VERSION: VERSION, $: $, centimes: centimes, refusMontants: refusMontants, refusDate: refusDate, refusColonnes: refusColonnes, deux: deux, code6: code6, affiche: affiche, lireDate: lireDate,
            decale: decale, dateFr: dateFr, copierTexte: copierTexte, pressePapiers: pressePapiers, fete: fete, tempsGagne: tempsGagne, verifieVersion: verifieVersion, rendre: rendre, texteACopier: texteACopier, brancher: brancher,
-           annuaire: annuaire, sirenValide: sirenLuhn,
+           annuaire: annuaire, sirenValide: sirenLuhn, sigleForme: sigleForme, avecForme: avecForme,
            envoieScanner: envoieScanner, fenetreLocal: fenetreLocal, brancheLocal: brancheLocal, aLaLigne: aLaLigne, afficheNote: afficheNote, calculs: calculs,
            TRACE_COMPTE: TRACE_COMPTE, icone: icone, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, etatPage: function () { return etatDeLaPage; },
            // Outils PRO : { cle (nom de la page sans « .html », utilisé dans la table « acces »), nom, fichier }.

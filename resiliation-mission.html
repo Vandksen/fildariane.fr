@@ -421,7 +421,8 @@
   // ---------- Courrier ----------
   function objet() {
     var d = M.lireDate(val("dateLettre"));
-    return "Résiliation de la lettre de mission" + (d ? " du " + dateLongue(d) : "");
+    // La dénomination en tête, précédée de sa forme juridique (depuis 1.151.22).
+    return societe() + " - Résiliation de la lettre de mission" + (d ? " du " + dateLongue(d) : "");
   }
   // Le courrier en blocs : { t } paragraphe, { liste } liste à puces.
   function corps() {
@@ -590,7 +591,9 @@
     siren: $("siren"),
     remplit: function (e) {
       var verifier = [];
-      if (e.nom) $("societe").value = e.nom;
+      // Forme juridique devant la dénomination (« SAS MIRABELLE »), comme dans l'objet du courrier.
+      if (e.nom) $("societe").value = M.avecForme(e.forme, e.nom);
+      if (e.nom && !e.forme) verifier.push("forme juridique à écrire devant la dénomination");
       if (e.voie || e.commune) $("adresse").value = [e.voie, (e.codePostal + " " + e.commune).trim()].filter(Boolean).join("\n");
       if (e.commune) $("lieu").value = capitale(e.commune);
       // Signataire : le président ou le gérant d'abord, sinon le premier dirigeant déclaré.

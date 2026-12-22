@@ -264,7 +264,15 @@
   }
   function siren() { var s = chiffresSiren(); return /^\d{9}$/.test(s) ? s.replace(/(\d{3})(\d{3})(\d{3})/, "$1 $2 $3") : $("siren").value.trim(); }
   function clientSiren() { return client() + (siren() ? " (SIREN " + siren() + ")" : ""); }
-  function objet() { return clientSiren() + " - Éléments nécessaires à la reprise du dossier"; }
+  // Objet : forme juridique devant la dénomination (« SAS MIRABELLE ») ; la forme précise de l'annuaire
+  // (SASU, EURL…) l'emporte sur celle de la liste tant qu'on ne change pas la liste à la main.
+  var SIGLE_LISTE = { sas: "SAS", sarl: "SARL", sci: "SCI", sc: "SC", ei: "EI", bnc: "EI", asso: "Association" };
+  var formeAnnuaire = "";
+  $("forme").addEventListener("change", function (ev) { if (ev.isTrusted) formeAnnuaire = ""; });
+  function clientObjet() {
+    return M.avecForme(formeAnnuaire || SIGLE_LISTE[$("forme").value] || "", client()) + (siren() ? " (SIREN " + siren() + ")" : "");
+  }
+  function objet() { return clientObjet() + " - Éléments nécessaires à la reprise du dossier"; }
   function appel() { var c = $("civilite").value; return c === "confrere" ? "Cher Confrère," : c === "consoeur" ? "Chère Consœur," : "Bonjour Madame, Bonjour Monsieur,"; }
   // Formule finale entre confrères seulement ; « Madame, Monsieur » : pas de formule, la signature suit.
   function salutation() { return $("civilite").value === "mm" ? "" : "Bien confraternellement,"; }
@@ -389,6 +397,7 @@
       var verifier = [], f = formeDe(e.natureJuridique, e.naf);
       if (e.nom) $("client").value = e.nom;
       if (f.v) choisit("forme", f.v);
+      formeAnnuaire = e.forme || "";
       if (f.verifier) verifier.push(f.verifier);
       // Statut du dirigeant : président de SAS assimilé salarié ; gérant de SARL TNS s'il est majoritaire.
       if (f.v === "sarl") verifier.push("statut du gérant : TNS s'il est majoritaire, assimilé salarié sinon");
