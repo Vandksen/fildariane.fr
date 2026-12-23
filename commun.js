@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.156.0";
+  var VERSION = "1.157.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -1198,20 +1198,7 @@ window.MiniOutils = (function () {
     window.addEventListener("storage", function (e) { if (e.key === "mini-outils-compte") majCompte(); });
     window.addEventListener("mini-outils-compte", majCompte);
     majPile(false);
-    // Page posée en calques sur le menu (voir #feuilles dans commun.css) : décor seul.
-    // Sur téléphone, le même décor est porté par la barre du haut, pour bouger avec elle.
-    var feuilles = document.createElement("div");
-    feuilles.id = "feuilles";
-    feuilles.setAttribute("aria-hidden", "true");
-    feuilles.innerHTML = '<div class="pile-feuilles"><i></i><i></i></div><div class="bord-page"></div>';
-    document.body.appendChild(feuilles);
-    if (barre) {
-      var feuillesBarre = document.createElement("div");
-      feuillesBarre.className = "feuilles-barre";
-      feuillesBarre.setAttribute("aria-hidden", "true");
-      feuillesBarre.innerHTML = feuilles.innerHTML;
-      barre.parentNode.appendChild(feuillesBarre);
-    }
+    // Décor des feuilles empilées retiré depuis 1.157.0 (lot 3 des réglages façon application Mac).
     // Menu réduit sur ordinateur (classe « menu-replie ») : le CSS en fait un bandeau en haut de la
     // page, où chaque catégorie ouvre sa liste au survol ou au clic. C'est l'affichage par défaut depuis
     // la 1.82.3 ; le menu à gauche n'est repris que si on l'a choisi sur ce poste (valeur « 0 »), et ce
@@ -2093,7 +2080,10 @@ window.MiniOutils = (function () {
     var dock = document.createElement("div"); dock.className = "barre-actions"; dock.id = "barreActions";
     dock.innerHTML = '<div class="bulle-sauvegarde" role="status" hidden></div><div class="ba-panneau"><div class="ba-vues"></div><div class="ba-filet"></div></div>' +
       '<div class="ba-barre"><span class="ba-etat" id="nonSauve" hidden>Non sauvegardé</span><span class="ba-etat fait" id="sauve" hidden></span></div>';
-    document.body.appendChild(dock);
+    // Sur ordinateur, dans la barre d'outils de la page (dépliée vers le bas) ; sur téléphone, flottante en bas à droite.
+    var hote = $("barre-page");
+    if (hote && window.matchMedia && matchMedia("(min-width: 821px)").matches) { hote.appendChild(dock); dock.classList.add("dans-barre"); }
+    else document.body.appendChild(dock);
     var panneau = dock.querySelector(".ba-panneau"), vues = dock.querySelector(".ba-vues"), barre = dock.querySelector(".ba-barre"), bulle = dock.querySelector(".bulle-sauvegarde");
     var onglets = [], actif = null, minuteur = null, survol = window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches;
     var DUREE = 340;
@@ -2391,7 +2381,28 @@ window.MiniOutils = (function () {
   // Démos : outils qui ont un GIF de démonstration, rangé dans demos/<page>.gif (réalisé avec le
   // skill gif-outil). Pour en ajouter un : déposer le GIF et ajouter la page ici.
   var DEMOS = ["abo-mensuel.html", "analyse-achats.html", "avantage-nature.html", "cfe-plafonnement.html", "combinaisons.html", "controle-coherence.html", "cotisations-urssaf.html", "dates-week-end.html", "decomposition-immeuble.html", "extournes.html", "fnp.html", "import-banque.html", "indemnites-km.html", "interets-courus.html", "lecteur-fec.html", "loyer-bureau.html", "marchand-de-biens.html", "medecins-secteur1.html", "penalites-retard.html", "plafond-vehicule.html", "points-suspens.html", "recap-ca3.html", "recommandations.html", "releve-carte.html", "releve-factor.html", "rem-gerance.html", "remuneration-dirigeant.html", "reprise-dossier.html", "resiliation-mission.html", "revalorisation-loyer.html", "revue-tiers.html", "subventions.html", "supervision-tenue.html", "taxes-marque.html", "transmission.html", "tva-annee.html", "tva-avantages-nature.html", "tvs.html"];
-  // Bouton « Copier le lien pour le partager », en haut à droite de chaque page : copie
+  // Barre d'outils de la page (lot 3 des réglages façon application Mac, depuis 1.157.0) : collée en haut
+  // au défilement, avec le titre court de la page à gauche, qui apparaît quand le grand titre sort de
+  // l'écran, et les actions à droite (« Démo », « Copier le lien », puis Dossier, PDF et Sauvegarder,
+  // voir barreOutil). Sur téléphone, elle s'efface (display: contents) : boutons et barre flottante
+  // restent à leur place habituelle.
+  function barrePage(contenu) {
+    var barre = document.createElement("div"), titre = document.createElement("span");
+    barre.className = "barre-page"; barre.id = "barre-page";
+    titre.className = "barre-page-titre"; titre.setAttribute("aria-hidden", "true");
+    var h1 = contenu.querySelector("h1");
+    titre.textContent = (document.title || "").split(" — ")[0] || (h1 ? h1.textContent.replace(/\.\s*$/, "") : "");
+    barre.appendChild(titre);
+    var main = contenu.querySelector("main");
+    (main || contenu).insertBefore(barre, (main || contenu).firstChild);
+    if (h1 && window.IntersectionObserver) {
+      new IntersectionObserver(function (e) {
+        barre.classList.toggle("titre-visible", !e[0].isIntersecting && e[0].boundingClientRect.top < 0);
+      }, { rootMargin: "-120px 0px 0px 0px" }).observe(h1);
+    }
+    return barre;
+  }
+  // Bouton « Copier le lien pour le partager », dans la barre d'outils de chaque page : copie
   // l'adresse de la page, sans ses paramètres. Sur téléphone, seule l'icône est affichée.
   function lienPage() {
     var contenu = $("contenu");
@@ -2402,14 +2413,14 @@ window.MiniOutils = (function () {
     bouton.title = "Copier le lien de cette page pour le partager";
     // Le nom du bouton reste annoncé sur téléphone, où son texte est masqué.
     bouton.setAttribute("aria-label", "Copier le lien pour le partager");
-    bouton.innerHTML = ICONE_LIEN + '<span class="texte">Copier le lien pour le partager</span>';
+    bouton.innerHTML = ICONE_LIEN + '<span class="texte">Copier le lien</span>';
     // Les deux boutons du haut de la page, côte à côte : « Voir la démo » (s'il y a un GIF), puis le lien.
     var actions = document.createElement("div");
     actions.id = "actions-page";
     var page = location.pathname.split("/").pop() || "index.html";
     if (DEMOS.indexOf(page) !== -1) actions.appendChild(boutonDemo(page));
     actions.appendChild(bouton);
-    contenu.appendChild(actions);
+    barrePage(contenu).appendChild(actions);
     var message = $("message-copie");
     if (!message) {
       message = document.createElement("div");
