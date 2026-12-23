@@ -168,6 +168,8 @@
     p.then(function (t) {
       var d = typeof t === "string" ? JSON.parse(t) : t;
       mails = (d.mails || []).slice().sort(function (a, b) { return a.titre.localeCompare(b.titre, "fr"); });
+      // Préfixe « 📆 ARIANE EXPERTS x » retiré des titres et objets (depuis 1.157.3) : l'objet commence par le dossier.
+      mails.forEach(function (m) { ["titre", "objet"].forEach(function (k) { if (m[k]) m[k] = String(m[k]).replace(/^\s*(?:📆\s*)?ARIANE EXPERTS\s+x\s+/i, ""); }); });
       dessineTags(); dessineListe();
       var h = decodeURIComponent(location.hash.slice(1));
       var m = mails.filter(function (x) { return x.cle === h; })[0];
