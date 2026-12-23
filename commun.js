@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.155.0";
+  var VERSION = "1.156.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -398,6 +398,7 @@ window.MiniOutils = (function () {
   function placeBulle(el) {
     var b = bulleInfo, r = el.getBoundingClientRect(), piste = el.pisteCalcul;
     b.style.right = b.style.bottom = b.style.maxWidth = "";
+    b.classList.remove("fleche-droite");
     if (piste && window.innerWidth < 820) {
       b.style.left = b.style.right = "8px";
       b.style.top = "auto";
@@ -407,8 +408,12 @@ window.MiniOutils = (function () {
     }
     var l = b.offsetWidth, h = b.offsetHeight;
     if (piste && r.left - l - 12 >= 8) {
+      var haut = Math.max(8, Math.min(r.top + r.height / 2 - h / 2, window.innerHeight - h - 8));
       b.style.left = (r.left - l - 12) + "px";
-      b.style.top = Math.max(8, Math.min(r.top + r.height / 2 - h / 2, window.innerHeight - h - 8)) + "px";
+      b.style.top = haut + "px";
+      // Flèche vers le montant, à sa hauteur (bornée aux coins arrondis de l'encart).
+      b.style.setProperty("--fleche-y", Math.max(14, Math.min(r.top + r.height / 2 - haut, h - 14)) + "px");
+      b.classList.add("fleche-droite");
       return;
     }
     b.style.left = Math.max(8, Math.min(r.left, window.innerWidth - l - 8)) + "px";
@@ -1589,7 +1594,7 @@ window.MiniOutils = (function () {
       totD += e.debit || 0; totC += e.credit || 0;
       var tr = document.createElement("tr");
       if (e.debut) tr.className = "debut";
-      [[deux(i + 1), "num"], [e.date], [e.piece], [e.compte, "compte"], [e.libelle, "lib"],
+      [[deux(i + 1), "num"], [e.date], [e.piece, "code"], [e.compte, "compte"], [e.libelle, "lib"],
        [e.debit === null ? "" : affiche(e.debit), "droite"],
        [e.credit === null ? "" : affiche(e.credit), "droite"]].forEach(function (c) {
         var td = document.createElement("td");
@@ -2367,7 +2372,7 @@ window.MiniOutils = (function () {
         totD += e.debit || 0; totC += e.credit || 0;
         var tr = document.createElement("tr");
         if (i === 0) tr.className = "debut";
-        [[deux(++n), "num"], [e.date], [e.piece], [e.compte, "compte"], [e.libelle, "lib"],
+        [[deux(++n), "num"], [e.date], [e.piece, "code"], [e.compte, "compte"], [e.libelle, "lib"],
          [e.debit === null ? "" : affiche(e.debit), "droite"],
          [e.credit === null ? "" : affiche(e.credit), "droite"]].forEach(function (c) {
           var cel = document.createElement("td");
