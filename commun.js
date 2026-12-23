@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.157.5";
+  var VERSION = "1.157.6";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -2095,7 +2095,13 @@ window.MiniOutils = (function () {
       onglets.forEach(function (x) { x.setAttribute("aria-expanded", String(x === o)); vueDe(x).hidden = x !== o; });
       actif = o;
       dock.classList.add("ouvert");
-      requestAnimationFrame(function () { panneau.style.height = panneau.scrollHeight + "px"; });
+      // Hauteur du contenu affiché, mesurée hauteur libre : en passant d'un onglet long (Dossier) à un court
+      // (PDF), le panneau se resserre au lieu de garder la hauteur précédente.
+      requestAnimationFrame(function () {
+        var avant = panneau.offsetHeight; panneau.style.height = "auto";
+        var h = panneau.scrollHeight; panneau.style.height = avant + "px"; void panneau.offsetHeight;
+        panneau.style.height = h + "px";
+      });
       if (auClavier) { var premier = vueDe(o).querySelector(".ba-ligne:not(:disabled)"); if (premier) setTimeout(function () { premier.focus(); }, 30); }
     }
     function ferme(rendre) {
