@@ -35,6 +35,11 @@
 .mta-liste .t { display: block; font-size: 14px; font-weight: 500; line-height: 1.35; }
 .mta-liste .e { display: block; margin-top: 3px; font-size: 12px; color: var(--muted); }
 .mta-liste mark { background: color-mix(in srgb, var(--attention) 25%, transparent); color: inherit; border-radius: 2px; }
+/* Liste rangée par catégorie (première étiquette du modèle) : un intertitre collé en haut au défilement. */
+.mta-liste .mta-cat { position: sticky; top: -6px; z-index: 1; display: flex; justify-content: space-between; gap: 8px; margin: 6px 0 2px; padding: 8px 12px 6px;
+  background: var(--paper); border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 600; color: var(--blue-texte); }
+.mta-liste .mta-cat:first-child { margin-top: 0; }
+.mta-liste .mta-cat span { font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
 .mta-vide { padding: 18px 12px; color: var(--muted); font-size: 14px; }
 .mta-lecture h2 { font-size: 24px; line-height: 1.2; margin: 0 0 10px; color: var(--blue-texte); font-weight: 500; }
 .mta-ligne { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
@@ -202,13 +207,23 @@
       return mots.every(function (w) { return texte.indexOf(w) >= 0; });
     });
     var ul = $("liste"); ul.textContent = "";
-    vus.forEach(function (m) {
-      var li = document.createElement("li"), b = document.createElement("button");
-      b.type = "button";
-      if (courant && courant.cle === m.cle) b.setAttribute("aria-current", "true");
-      b.innerHTML = '<span class="t">' + surligne(m.titre, mots) + '</span><span class="e">' + echappe(tagsDe(m).join(" · ") || "Sans étiquette") + "</span>";
-      b.addEventListener("click", function () { montre(m); history.replaceState(null, "", "#" + m.cle); });
-      li.appendChild(b); ul.appendChild(li);
+    // Rangement par catégorie : la première étiquette du wiki, « Autres » sans étiquette ; catégories et
+    // titres dans l'ordre alphabétique. Sous le titre, les autres étiquettes seulement.
+    var cat = function (m) { return (m.tags || [])[0] || "Autres"; }, groupes = {};
+    vus.forEach(function (m) { (groupes[cat(m)] = groupes[cat(m)] || []).push(m); });
+    Object.keys(groupes).sort(function (a, b) { return a === "Autres" ? 1 : b === "Autres" ? -1 : a.localeCompare(b, "fr"); }).forEach(function (c) {
+      var h = document.createElement("li");
+      h.className = "mta-cat"; h.setAttribute("role", "presentation");
+      h.innerHTML = echappe(c) + "<span>" + groupes[c].length + "</span>";
+      ul.appendChild(h);
+      groupes[c].sort(function (a, b) { return a.titre.localeCompare(b.titre, "fr"); }).forEach(function (m) {
+        var li = document.createElement("li"), b = document.createElement("button"), autres = tagsDe(m).filter(function (t) { return t !== c; });
+        b.type = "button";
+        if (courant && courant.cle === m.cle) b.setAttribute("aria-current", "true");
+        b.innerHTML = '<span class="t">' + surligne(m.titre, mots) + "</span>" + (autres.length ? '<span class="e">' + echappe(autres.join(" · ")) + "</span>" : "");
+        b.addEventListener("click", function () { montre(m); history.replaceState(null, "", "#" + m.cle); });
+        li.appendChild(b); ul.appendChild(li);
+      });
     });
     if (!vus.length) ul.innerHTML = '<li class="mta-vide">Aucun modèle ne correspond.</li>';
     $("compte").textContent = vus.length + (vus.length > 1 ? " modèles" : " modèle") + (vus.length < mails.length ? " sur " + mails.length : "");
