@@ -97,11 +97,31 @@
           <p class="note" id="aide238" hidden>Exonération sur les lignes « Branche complète d'activité » : totale sous 500 000 €, partielle entre 500 000 € et 1 000 000 €. Conditions à vérifier : activité exercée depuis au moins cinq ans ; société de moins de 250 salariés, chiffre d'affaires inférieur à 50 M€ ou total de bilan inférieur à 43 M€, non détenue à 25 % ou plus par une grande entreprise ; cessionnaire non contrôlé par le cédant. Les biens immobiliers et parts de sociétés à prépondérance immobilière sont exclus.</p>
           <ul class="alertes" id="alertes"></ul>
         </section>
+
+        <section class="panel">
+          <p class="eyebrow">03 — Comptes</p>
+          <div class="champ">
+            <label for="cptCreance">Contrepartie du prix<span class="aide">462 créance sur cession, ou 512 banque</span></label>
+            <input id="cptCreance" type="text" inputmode="numeric" value="462000">
+          </div>
+          <div class="champ">
+            <label for="cptProduit">Produit de cession<span class="aide">Crédité du prix des immobilisations</span></label>
+            <input id="cptProduit" type="text" inputmode="numeric" value="775000">
+          </div>
+          <div class="champ">
+            <label for="cptCharge">Valeur des éléments cédés<span class="aide">Débité de la valeur fiscale</span></label>
+            <input id="cptCharge" type="text" inputmode="numeric" value="675000">
+          </div>
+          <div class="champ">
+            <label for="piece">Pièce<span class="aide">Vide : un code de 6 caractères par cession</span></label>
+            <input id="piece" type="text">
+          </div>
+        </section>
       </div>
 
       <div class="colonne">
         <section class="panel">
-          <p class="eyebrow">03 — Impôt sur les plus-values</p>
+          <p class="eyebrow">04 — Impôt sur les plus-values</p>
           <p class="eyebrow" id="sens">Impôt correspondant</p>
           <p class="pv-montant" id="montant">—</p>
           <p class="note" id="sousTitre"></p>
@@ -116,7 +136,7 @@
 
     <section class="panel">
       <div class="barre">
-        <p class="eyebrow">04 — Cessions de l'exercice</p>
+        <p class="eyebrow">05 — Cessions de l'exercice</p>
         <div class="actions">
           <button class="btn ghost" id="ajouter" type="button">Ajouter une cession</button>
         </div>
@@ -137,7 +157,7 @@
       <div class="colonne">
         <section class="panel">
           <div class="barre">
-            <p class="eyebrow">05 — Note de calcul</p>
+            <p class="eyebrow">06 — Note de calcul</p>
             <div class="actions">
               <span class="etat" id="etatNote" role="status"></span>
               <button class="btn ghost" id="copierNote" type="button">Copier la note</button>
@@ -149,11 +169,34 @@
       </div>
       <div class="colonne">
         <section class="panel">
-          <p class="eyebrow">06 — Références</p>
+          <p class="eyebrow">07 — Références</p>
           <ul class="pv-refs" id="refs"></ul>
         </section>
       </div>
     </div>
+
+    <section class="panel">
+      <div class="barre">
+        <p class="eyebrow">08 — Écritures de cession</p>
+        <div class="actions">
+          <span class="etat" id="etat" role="status"></span>
+          <button class="btn" id="copier" type="button">Copier pour ACDCompta</button>
+        </div>
+      </div>
+      <div class="cadre-table">
+        <table>
+          <thead>
+            <tr>
+              <th>N°</th><th>Date</th><th>Pièce</th><th>Compte</th><th>Libellé</th>
+              <th class="droite">Débit</th><th class="droite">Crédit</th>
+            </tr>
+          </thead>
+          <tbody id="lignes"></tbody>
+        </table>
+      </div>
+      <div class="vide" id="vide" hidden></div>
+      <p class="note">La quote-part de frais et charges, l'exonération de l'article 238 quindecies et le taux réduit ne s'enregistrent pas en comptabilité : ce sont des retraitements extra-comptables sur la 2058-A. Pour une immobilisation amortie, la sortie se ventile entre la valeur brute (crédit du compte 2) et les amortissements (débit du compte 28).</p>
+    </section>
   </div>
 </main>
 
@@ -171,17 +214,17 @@
 (function () {
   "use strict";
   var M = window.MiniOutils, $ = M.$;
-  var ids = ["dossier", "cloture", "taux", "mvlt", "b238", "valeur238"];
+  var ids = ["dossier", "cloture", "taux", "mvlt", "b238", "valeur238", "cptCreance", "cptProduit", "cptCharge", "piece"];
 
   // Natures d'actif et leur régime chez une société à l'IS.
   var NATURES = {
-    tp:     { nom: "Titres de participation", ans: 2, lt: "zero" },
-    spic:   { nom: "Titres de SPI cotées (participation)", ans: 2, lt: "t19" },
-    fcpr:   { nom: "Parts de FCPR, FPCI, actions de SCR", ans: 5, lt: "t15" },
-    spinc:  { nom: "Titres de SPI non cotées", ans: 0, lt: "" },
-    place:  { nom: "Titres de placement", ans: 0, lt: "" },
-    branche:{ nom: "Branche complète d'activité (fonds…)", ans: 0, lt: "" },
-    autre:  { nom: "Autre immobilisation", ans: 0, lt: "" }
+    tp:     { nom: "Titres de participation", ans: 2, lt: "zero", compte: "261000" },
+    spic:   { nom: "Titres de SPI cotées (participation)", ans: 2, lt: "t19", compte: "261000" },
+    fcpr:   { nom: "Parts de FCPR, FPCI, actions de SCR", ans: 5, lt: "t15", compte: "273000" },
+    spinc:  { nom: "Titres de SPI non cotées", ans: 0, lt: "", compte: "261000" },
+    place:  { nom: "Titres de placement", ans: 0, lt: "", compte: "503000" },
+    branche:{ nom: "Branche complète d'activité (fonds…)", ans: 0, lt: "", compte: "207000" },
+    autre:  { nom: "Autre immobilisation", ans: 0, lt: "", compte: "218000" }
   };
   var EXEMPLE = [
     { lib: "Titres FILIALE SAS", nat: "tp", acq: "15/03/2019", ces: "30/06/2026", prix: "250000,00", vnc: "80000,00" },
@@ -280,7 +323,7 @@
 
     // Chaque cession : plus ou moins-value, durée de détention, secteur.
     var trs = $("cessions").querySelectorAll("tr");
-    var S = { ct: [], zero: [], t19: [], t15: [] }, completes = 0, branche = [];
+    var S = { ct: [], zero: [], t19: [], t15: [] }, completes = 0, branche = [], cessionsFaites = [];
     lignes.forEach(function (l, i) {
       var tr = trs[i], cellule = tr ? tr.querySelector(".c-pv") : null;
       var N = NATURES[l.nat] || NATURES.autre;
@@ -302,7 +345,9 @@
       var regime = lt ? { zero: "Long terme, taux de 0 %", t19: "Long terme, taux de 19 %", t15: "Long terme, taux de 15 %" }[secteur]
         : N.lt ? "Court terme : détention inférieure à " + N.ans + " ans" : l.nat === "spinc" ? "Court terme : SPI non cotée, exclue du long terme" : "Court terme, taux normal";
       var nom = l.lib || "Ligne " + (i + 1);
-      var c = { nom: nom, pv: pv, prix: prix, vnc: vnc, duree: dureeTexte(dA, dC), regime: regime, nature: N.nom, secteur: secteur };
+      var c = { nom: nom, pv: pv, prix: prix, vnc: vnc, duree: dureeTexte(dA, dC), regime: regime, nature: N.nom, secteur: secteur,
+               nat: l.nat, compte: N.compte, date: M.dateFr(dC), cle: [l.nat, l.acq, l.ces, l.prix, l.vnc, l.lib].join("|") };
+      cessionsFaites.push(c);
       S[secteur].push(c);
       if (l.nat === "branche") branche.push(c);
       var montant = document.createElement("span"); montant.textContent = euros(pv);
@@ -419,6 +464,30 @@
       dernier = { dossier: v.dossier, cloture: cl, taux: taux, S: S, ct: ct, exo: exo, tauxExo: tauxExo, ctImposable: ctImposable, impotCt: impotCt, net0: net0, brut0: brut0, qp: qp,
                   impotQp: impotQp, base19: base19, base15: base15, impot19: impot19, impot15: impot15, mvReportable: mvReportable, total: total, refs: refs };
     }
+    // Écritures de cession, une par ligne complète, à la date de cession. Immobilisations : prix au
+    // crédit du produit de cession, valeur fiscale au débit de la charge et au crédit du compte d'actif.
+    // Titres de placement (503) : sortie au prix, écart en 767 (gain) ou 667 (perte).
+    var ecritures = [];
+    var cCre = v.cptCreance || "462000", cPro = v.cptProduit || "775000", cCha = v.cptCharge || "675000";
+    cessionsFaites.forEach(function (c) {
+      var piece = v.piece || M.code6(["pvis", c.cle].join("|"));
+      var lib = ("Cession " + c.nom).slice(0, 60);
+      var L = function (compte, debit, credit, debut) { return { date: c.date, piece: piece, compte: compte, libelle: lib, debit: debit, credit: credit, debut: !!debut }; };
+      if (c.nat === "place") {
+        ecritures.push(L(cCre, c.prix, null, true));
+        if (c.pv < 0) ecritures.push(L("667000", -c.pv, null));
+        ecritures.push(L(c.compte, null, c.vnc));
+        if (c.pv > 0) ecritures.push(L("767000", null, c.pv));
+      } else {
+        ecritures.push(L(cCre, c.prix, null, true), L(cPro, null, c.prix));
+        if (c.vnc) ecritures.push(L(cCha, c.vnc, null), L(c.compte, null, c.vnc));
+      }
+    });
+    ecritures = ecritures.filter(function (e) { return (e.debit || 0) + (e.credit || 0) > 0; });
+    if (dernier) dernier.ecritures = ecritures;
+    M.rendre(ecritures, ecritures.length ? "" : "Renseignez au moins une cession complète.", []);
+    if (ecritures.length) note += " Écritures de cession : prix au crédit du " + cPro + " (767 ou 667 pour les titres de placement), valeur fiscale au débit du " + cCha + " ; quote-part, exonération et taux réduits en retraitements extra-comptables.";
+
     note = M.aLaLigne(note);
     M.afficheNote($("note"), note || "La note s'affichera une fois une cession complète saisie.");
     $("copierNote").disabled = !note;
@@ -448,7 +517,7 @@
     f.texte("Hors contribution sociale de 3,3 % et hors autres résultats de l'exercice.");
     f.section("Références");
     d.refs.forEach(function (r) { f.texte(r); });
-    return f;
+    return d.ecritures && d.ecritures.length ? f.ecritures(d.ecritures, M.affiche) : f;
   }
   $("pdf").insertAdjacentHTML("afterbegin", M.icone("telecharger", 16));
   $("pdf").addEventListener("click", function () {
@@ -459,8 +528,7 @@
   window.justificatifPdf = function () { return dernier ? justificatif(dernier) : null; };
 
   dessineLignes();
-  ids.forEach(function (id) { $(id).addEventListener("input", calcule); $(id).addEventListener("change", calcule); });
-  calcule();
+  M.brancher(ids, calcule);
 })();
 </script>
 </body>
