@@ -22,7 +22,7 @@
    fichier du site demandé.
 
    Quand un outil est ajouté, ajouter sa page à FICHIERS et augmenter VERSION. */
-const VERSION = "mini-outils-v506";
+const VERSION = "mini-outils-v507";
 const FICHIERS = [
   "./",
   "index.html",
@@ -164,7 +164,9 @@ const FICHIERS = [
   "polices/space-mono-italique-latin.woff2"
 ];
 self.addEventListener("install", (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FICHIERS)).then(() => self.skipWaiting()));
+  // Copies prises au serveur (cache: "reload") et non dans le cache du navigateur (10 min sur GitHub Pages) :
+  // sinon, juste après une publication, la nouvelle version gardait d'anciennes images (logo d'Ariane, 1.157.7).
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FICHIERS.map((u) => new Request(u, { cache: "reload" })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener("activate", (e) => {
