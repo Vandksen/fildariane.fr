@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.157.3";
+  var VERSION = "1.157.4";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -2393,8 +2393,10 @@ window.MiniOutils = (function () {
     var h1 = contenu.querySelector("h1");
     titre.textContent = (document.title || "").split(" — ")[0] || (h1 ? h1.textContent.replace(/\.\s*$/, "") : "");
     barre.appendChild(titre);
-    var main = contenu.querySelector("main");
-    (main || contenu).insertBefore(barre, (main || contenu).firstChild);
+    var main = contenu.querySelector("main"), hote = main || contenu;
+    hote.insertBefore(barre, hote.firstChild);
+    // La barre remonte dans la marge haute de la page, quelle qu'elle soit (32 px en général, 0 sur le wiki).
+    barre.style.marginTop = -(parseFloat(getComputedStyle(hote).paddingTop) || 0) + "px";
     if (h1 && window.IntersectionObserver) {
       new IntersectionObserver(function (e) {
         barre.classList.toggle("titre-visible", !e[0].isIntersecting && e[0].boundingClientRect.top < 0);
@@ -2420,7 +2422,10 @@ window.MiniOutils = (function () {
     var page = location.pathname.split("/").pop() || "index.html";
     if (DEMOS.indexOf(page) !== -1) actions.appendChild(boutonDemo(page));
     actions.appendChild(bouton);
-    barrePage(contenu).appendChild(actions);
+    var barre = barrePage(contenu);
+    barre.appendChild(actions);
+    // Page qui masque ses boutons (wiki) : sans barre d'actions d'outil, la barre ne s'affiche pas.
+    if (getComputedStyle(actions).display === "none") barre.classList.add("sans-actions");
     var message = $("message-copie");
     if (!message) {
       message = document.createElement("div");
