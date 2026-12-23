@@ -105,12 +105,12 @@
             <input id="cptCreance" type="text" inputmode="numeric" value="462000">
           </div>
           <div class="champ">
-            <label for="cptProduit">Produit de cession<span class="aide">Crédité du prix des immobilisations</span></label>
-            <input id="cptProduit" type="text" inputmode="numeric" value="775000">
+            <label for="cptProduit">Produit de cession<span class="aide">Immobilisations corporelles et incorporelles (757) ; titres : 7671</span></label>
+            <input id="cptProduit" type="text" inputmode="numeric" value="757000">
           </div>
           <div class="champ">
-            <label for="cptCharge">Valeur des éléments cédés<span class="aide">Débité de la valeur fiscale</span></label>
-            <input id="cptCharge" type="text" inputmode="numeric" value="675000">
+            <label for="cptCharge">Valeur des éléments cédés<span class="aide">Immobilisations corporelles et incorporelles (657) ; titres : 6671</span></label>
+            <input id="cptCharge" type="text" inputmode="numeric" value="657000">
           </div>
           <div class="champ">
             <label for="piece">Pièce<span class="aide">Vide : un code de 6 caractères par cession</span></label>
@@ -464,29 +464,32 @@
       dernier = { dossier: v.dossier, cloture: cl, taux: taux, S: S, ct: ct, exo: exo, tauxExo: tauxExo, ctImposable: ctImposable, impotCt: impotCt, net0: net0, brut0: brut0, qp: qp,
                   impotQp: impotQp, base19: base19, base15: base15, impot19: impot19, impot15: impot15, mvReportable: mvReportable, total: total, refs: refs };
     }
-    // Écritures de cession, une par ligne complète, à la date de cession. Immobilisations : prix au
-    // crédit du produit de cession, valeur fiscale au débit de la charge et au crédit du compte d'actif.
-    // Titres de placement (503) : sortie au prix, écart en 767 (gain) ou 667 (perte).
+    // Écritures de cession, une par ligne complète, à la date de cession (PCG modifié par le règlement
+    // ANC 2022-06, exercices ouverts depuis le 1er janvier 2025). Immobilisations corporelles et
+    // incorporelles : prix au 757, valeur comptable au 657 ; immobilisations financières (titres) :
+    // 7671 et 6671 ; titres de placement (503) : sortie au prix, écart en 7673 (gain) ou 6673 (perte).
     var ecritures = [];
-    var cCre = v.cptCreance || "462000", cPro = v.cptProduit || "775000", cCha = v.cptCharge || "675000";
+    var cCre = v.cptCreance || "462000", cPro = v.cptProduit || "757000", cCha = v.cptCharge || "657000";
+    var FINANCIER = { tp: 1, spic: 1, fcpr: 1, spinc: 1 };
     cessionsFaites.forEach(function (c) {
       var piece = v.piece || M.code6(["pvis", c.cle].join("|"));
       var lib = ("Cession " + c.nom).slice(0, 60);
       var L = function (compte, debit, credit, debut) { return { date: c.date, piece: piece, compte: compte, libelle: lib, debit: debit, credit: credit, debut: !!debut }; };
       if (c.nat === "place") {
         ecritures.push(L(cCre, c.prix, null, true));
-        if (c.pv < 0) ecritures.push(L("667000", -c.pv, null));
+        if (c.pv < 0) ecritures.push(L("667300", -c.pv, null));
         ecritures.push(L(c.compte, null, c.vnc));
-        if (c.pv > 0) ecritures.push(L("767000", null, c.pv));
+        if (c.pv > 0) ecritures.push(L("767300", null, c.pv));
       } else {
-        ecritures.push(L(cCre, c.prix, null, true), L(cPro, null, c.prix));
-        if (c.vnc) ecritures.push(L(cCha, c.vnc, null), L(c.compte, null, c.vnc));
+        var fin = FINANCIER[c.nat], pro = fin ? "767100" : cPro, cha = fin ? "667100" : cCha;
+        ecritures.push(L(cCre, c.prix, null, true), L(pro, null, c.prix));
+        if (c.vnc) ecritures.push(L(cha, c.vnc, null), L(c.compte, null, c.vnc));
       }
     });
     ecritures = ecritures.filter(function (e) { return (e.debit || 0) + (e.credit || 0) > 0; });
     if (dernier) dernier.ecritures = ecritures;
     M.rendre(ecritures, ecritures.length ? "" : "Renseignez au moins une cession complète.", []);
-    if (ecritures.length) note += " Écritures de cession : prix au crédit du " + cPro + " (767 ou 667 pour les titres de placement), valeur fiscale au débit du " + cCha + " ; quote-part, exonération et taux réduits en retraitements extra-comptables.";
+    if (ecritures.length) note += " Écritures de cession (plan comptable modifié par le règlement ANC 2022-06) : immobilisations corporelles et incorporelles, prix au crédit du " + cPro + " et valeur comptable au débit du " + cCha + " ; titres immobilisés, 7671 et 6671 ; titres de placement, 7673 ou 6673 ; quote-part, exonération et taux réduits en retraitements extra-comptables.";
 
     note = M.aLaLigne(note);
     M.afficheNote($("note"), note || "La note s'affichera une fois une cession complète saisie.");
