@@ -46,8 +46,15 @@
 .mta-etiquettes .mta-tag button { border: 0; background: none; padding: 0; margin: 0 -3px 0 0; cursor: pointer; color: var(--muted); font-size: 15px; line-height: 1; }
 .mta-ajout { height: 28px; width: 150px; padding: 0 10px; border: 1px dashed var(--trait-champ); border-radius: var(--rayon-pilule); background: transparent; color: var(--ink); font: inherit; font-size: 13px; }
 .mta-note { margin: 14px 0 0; padding: 10px 14px; border-radius: var(--rayon-m); background: var(--voile-attention); color: var(--attention-texte); font-size: 14px; }
-.mta-dossier { display: flex; gap: 10px; align-items: center; margin: 0 0 14px; font-size: 14px; color: var(--muted); }
-.mta-dossier input { height: 34px; width: 240px; padding: 0 12px; border: 1px solid var(--trait-champ); border-radius: var(--rayon-bouton); background: var(--paper); color: var(--ink); font: inherit; }
+/* Références du dossier : saisies une fois en haut de la page, reprises dans tous les modèles. */
+.mta-refs { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: flex-end; margin: 0 0 18px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--rayon-l); background: var(--paper); }
+.mta-refs .champ-ref { display: grid; gap: 4px; font-size: 13px; color: var(--muted); }
+.mta-refs :is(input, select) { height: 34px; padding: 0 10px; border: 1px solid var(--trait-champ); border-radius: var(--rayon-m); background: var(--surface-elevee); color: var(--ink); font: inherit; font-size: 14px; }
+.mta-refs #dossier { width: 240px; }
+.mta-refs #siren { width: 130px; font-variant-numeric: tabular-nums; }
+.mta-refs #civilite { width: 130px; }
+.mta-refs #nomClient { width: 200px; }
+.mta-refs .aide-refs { flex: 1 1 220px; margin: 0; font-size: 13px; color: var(--muted); align-self: center; }
 @media (max-width: 900px) {
   .mta { grid-template-columns: minmax(0, 1fr); }
   .mta-liste { max-height: 320px; }
@@ -71,6 +78,15 @@
 
     <div class="zone-pro" id="zonePro">
       <div class="contenu-pro">
+        <fieldset class="mta-refs" id="refs">
+          <legend class="sr-only">Références du dossier</legend>
+          <label class="champ-ref">Dossier<input id="dossier" type="text" placeholder="Dénomination" autocomplete="off"></label>
+          <label class="champ-ref">SIREN<input id="siren" type="text" inputmode="numeric" placeholder="Facultatif" autocomplete="off"></label>
+          <label class="champ-ref">Civilité<select id="civilite"><option value="">—</option><option>Madame</option><option>Monsieur</option></select></label>
+          <label class="champ-ref">Nom du client<input id="nomClient" type="text" placeholder="Nom" autocomplete="off"></label>
+          <button class="btn ghost" id="effacerRefs" type="button">Effacer</button>
+          <p class="aide-refs">Saisis une fois, repris dans tous les modèles : DOSSIER, DENOMINATION, SIREN et la formule « Bonjour Madame XXX ». Gardés jusqu'à la fermeture de l'onglet.</p>
+        </fieldset>
         <div class="mta-recherche">
           <input id="recherche" type="search" placeholder="Chercher dans les titres, objets et textes" aria-label="Chercher un modèle de mail" autocomplete="off">
           <span class="mta-compte" id="compte" role="status"></span>
@@ -84,10 +100,6 @@
             <p class="eyebrow" id="lectureRubrique">Modèle</p>
             <h2 id="titre">Choisissez un modèle dans la liste</h2>
             <div class="mta-etiquettes" id="etiquettes"></div>
-            <div class="mta-dossier">
-              <label for="dossier">Dossier</label>
-              <input id="dossier" type="text" placeholder="Remplace DOSSIER ou DENOMINATION" autocomplete="off">
-            </div>
             <div class="mta-ligne"><span>Destinataire</span><span id="destinataire">—</span></div>
             <div class="mta-ligne"><span>Objet</span><span id="objet">—</span></div>
             <div class="mta-corps" id="corps">Le texte du mail s'affiche ici.</div>
@@ -203,8 +215,32 @@
   }
 
   // ---------- Lecture d'un modèle ----------
-  // « Dossier » : remplace les repères DOSSIER et DENOMINATION des modèles par le nom saisi.
-  function remplace(s) { var d = $("dossier").value.trim(); return d ? String(s || "").replace(/(^|[^A-Za-zÀ-ÿ])(DOSSIER|D[EÉ]NOMINATION)(?![A-Za-zÀ-ÿ])/g, function (x, a) { return a + d; }) : String(s || ""); }
+  // Références du dossier (bandeau du haut) : DOSSIER et DENOMINATION prennent le nom du dossier, SIREN
+  // le numéro saisi, et la formule d'appel (« Bonjour Madame XXX, [ ou ] Bonjour Monsieur XXX, »,
+  // « Bonjour Madame/Monsieur XXX, », « Bonjour Madame, [ ou ] Bonjour Monsieur, ») la civilité et le nom.
+  // Les formules adressées à plusieurs personnes (« Bonjour Madame, Monsieur, ») restent telles quelles.
+  var MOT = "(^|[^A-Za-zÀ-ÿ])", FIN = "(?![A-Za-zÀ-ÿ])";
+  var APPEL_NOM = /Bonjour Madame(?: XXX,\s*\[ ou \]\s*Bonjour Monsieur XXX| ?\/ ?Monsieur XXX| ou Monsieur X),/g;
+  var APPEL_SEUL = /Bonjour Madame,\s*\[ ou \]\s*Bonjour Monsieur,/g;
+  function remplace(s) {
+    var d = $("dossier").value.trim(), n = $("siren").value.trim(), civ = $("civilite").value, nom = $("nomClient").value.trim();
+    s = String(s || "");
+    if (d) s = s.replace(new RegExp(MOT + "(DOSSIER|D[EÉ]NOMINATION)" + FIN, "g"), function (x, a) { return a + d; });
+    if (n) s = s.replace(new RegExp(MOT + "SIREN" + FIN, "g"), function (x, a) { return a + n; });
+    if (civ || nom) s = s.replace(APPEL_NOM, function (x) {
+      return civ ? "Bonjour " + civ + (nom ? " " + nom : "") + "," : x.replace(/ XXX| X,/g, function (y) { return y === " X," ? " " + nom + "," : " " + nom; });
+    });
+    if (civ) s = s.replace(APPEL_SEUL, "Bonjour " + civ + ",");
+    return s;
+  }
+  // Gardées le temps de l'onglet (sessionStorage) : une saisie par dossier, rien de durable sur le poste.
+  var CLE_REFS = "fil-ariane-mta-references", REFS = ["dossier", "siren", "civilite", "nomClient"];
+  try { var lu = JSON.parse(sessionStorage.getItem(CLE_REFS) || "{}") || {}; REFS.forEach(function (id) { if (lu[id]) $(id).value = lu[id]; }); } catch (e) { /* stockage refusé */ }
+  function majRefs() {
+    var o = {}; REFS.forEach(function (id) { o[id] = $(id).value; });
+    try { sessionStorage.setItem(CLE_REFS, JSON.stringify(o)); } catch (e) { /* stockage refusé */ }
+    if (courant) { $("objet").textContent = remplace(courant.objet) || "—"; $("corps").textContent = remplace(courant.corps) || "Ce modèle n'a pas de texte dans le wiki."; }
+  }
   function montre(m) {
     courant = m;
     $("lectureRubrique").textContent = (m.tags || [])[0] || "Modèle";
@@ -276,7 +312,8 @@
     location.href = url;
   });
   $("recherche").addEventListener("input", dessineListe);
-  $("dossier").addEventListener("input", function () { if (courant) { $("objet").textContent = remplace(courant.objet) || "—"; $("corps").textContent = remplace(courant.corps) || "Ce modèle n'a pas de texte dans le wiki."; } });
+  REFS.forEach(function (id) { $(id).addEventListener("input", majRefs); $(id).addEventListener("change", majRefs); });
+  $("effacerRefs").addEventListener("click", function () { REFS.forEach(function (id) { $(id).value = ""; }); majRefs(); $("dossier").focus(); });
 
   if (LOCAL) charge();
   else window.MiniCompte.verrouPro(OUTIL, $("zonePro"), charge);
