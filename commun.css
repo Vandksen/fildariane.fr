@@ -60,7 +60,7 @@
   --voile-rouge: color-mix(in srgb, var(--rouge) 8%, transparent);         /* fond d'un champ ou d'un message en erreur */
   --trait-bleu: color-mix(in srgb, var(--blue) 35%, transparent);          /* contour des boutons secondaires */
   --trait-rouge: color-mix(in srgb, var(--rouge) 40%, transparent);
-  --rouge-sur-bleu: #FFD2CC;
+  --rouge-sur-bleu: #FFD2CC;                                                /* message d'erreur écrit sur le fond bleu */
   /* Couleurs de sens, communes à tous les outils (jamais en dur dans une page) :
      succès (vert : lettré, équilibré, gain), attention (ambre : à vérifier, écart modéré). */
   --succes: #1E6B3A;                                                        /* texte et trait vert, 6,9:1 sur le papier */
@@ -71,9 +71,11 @@
   --attention-texte: #7A4300;                                               /* ambre foncé pour le texte : 8:1 */
   --voile-attention: color-mix(in srgb, var(--attention) 12%, var(--paper));
   --trait-attention: color-mix(in srgb, var(--attention) 45%, var(--paper));
-  --surface-elevee: #FFFFFF;                                                /* carte posée dans un cadre (chiffres clés) */                                                /* message d'erreur écrit sur le fond bleu */
+  --surface-elevee: #FFFFFF;                                                /* carte posée dans un cadre (chiffres clés) */
   /* Trois ombres : cadre posé sur la page, bulle ou liste ouverte, bouton flottant. */
-  --ombre-cadre: 0 30px 60px -30px color-mix(in srgb, var(--blue) 32%, transparent), 0 2px 6px color-mix(in srgb, var(--ink) 5%, transparent);
+  --ombre-cadre: 0 1px 2px color-mix(in srgb, var(--ink) 6%, transparent), 0 4px 12px color-mix(in srgb, var(--ink) 6%, transparent);
+  /* Halo de sélection unique (clavier), commun à tous les éléments de la page posés sur le papier. */
+  --anneau: 0 0 0 3px color-mix(in srgb, var(--blue) 45%, transparent);
   --ombre-bulle: 0 10px 28px color-mix(in srgb, var(--ink) 18%, transparent);
   --ombre-flottant: 0 8px 22px color-mix(in srgb, var(--bleu-nuit) 30%, transparent);
   /* Rayons : petit (champ dense), moyen (champ, encart), grand (bulle, fenêtre, bouton flottant) ; bouton, pour tout ce
@@ -351,7 +353,7 @@ body { --menu: 276px; display: grid; grid-template-columns: var(--menu) minmax(0
 #menu .pied span span { display: inline; }
 #menu .pied span span[hidden] { display: none; }
 #menu .pied .compte-email { color: var(--on-blue); text-decoration: none; }
-#menu .pied .compte-email::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: #5fd38d; }
+#menu .pied .compte-email::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px; border-radius: 50%; background: var(--succes); }
 #menu .pied .compte-email:hover { text-decoration: underline; text-underline-offset: 3px; }
 /* ---------- Écritures empilées (bloc du menu, au-dessus du bouton d'installation) ----------
    Encadré à bords arrondis, sans image. */
@@ -394,7 +396,7 @@ body { --menu: 276px; display: grid; grid-template-columns: var(--menu) minmax(0
   display: block; width: 100%; height: 32px; padding: 0 14px; cursor: pointer; border: 0; border-radius: var(--rayon-bouton);
   background: var(--cream); color: var(--blue-texte); font-family: var(--sans); font-size: 13px; font-weight: 500;
 }
-.pile-copier:hover { background: #ffffff; }
+.pile-copier:hover { background: var(--surface-elevee); }
 .pile-etat { display: block; margin-top: 6px; font-family: var(--mono); font-size: 12px; color: var(--on-blue-muted); }
 .pile-etat:empty { display: none; }
 .pile-nombre {
@@ -412,10 +414,10 @@ body { --menu: 276px; display: grid; grid-template-columns: var(--menu) minmax(0
 /* Listing des écritures empilées : fenêtre au-dessus de la page. */
 .pile-dialogue {
   width: min(1100px, calc(100vw - 32px)); max-height: calc(100vh - 64px); padding: 24px 26px 26px; color: var(--ink);
-  background: var(--paper); border: 1px solid var(--blue); border-radius: 10px;
-  box-shadow: 0 30px 60px -20px color-mix(in srgb, var(--blue) 45%, transparent);
+  background: var(--paper); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: var(--ombre-bulle);
 }
-.pile-dialogue::backdrop { background: color-mix(in srgb, var(--ink) 45%, transparent); }
+.pile-dialogue::backdrop { background: color-mix(in srgb, var(--ink) 25%, transparent); }
 .pile-dialogue .eyebrow { display: flex; align-items: center; gap: 8px; font-weight: 700; }
 .pile-dialogue .eyebrow svg { width: 16px; height: 16px; }
 .pile-fermer {
@@ -424,16 +426,16 @@ body { --menu: 276px; display: grid; grid-template-columns: var(--menu) minmax(0
 .pile-fermer:hover { color: var(--ink); }
 .pile-lot td { background: var(--chip); font-weight: 500; }
 .pile-lot span { margin-right: 12px; }
-.pile-lot /* Trois hauteurs de bouton seulement : 32 (petit, secondaire), 40 (courant), 48 (grand). */
-.btn.ghost { height: 32px; padding: 0 10px; font-size: 12px; }
+/* Trois hauteurs de bouton seulement : 32 (petit, secondaire), 40 (courant), 48 (grand). */
+.pile-lot .btn.ghost { height: 32px; padding: 0 10px; font-size: 12px; }
 .pile-dialogue tfoot td { font-family: var(--mono); font-size: 12px; font-weight: 700; border-top: 1px solid var(--line); padding-top: 10px; }
 /* Fenêtre de confirmation au style du site (vider la pile). */
 .confirmation {
   width: min(400px, calc(100vw - 32px)); padding: 26px 26px 22px; text-align: center; color: var(--ink);
-  background: var(--paper); border: 1px solid var(--blue); border-radius: 10px;
-  box-shadow: 0 30px 60px -20px color-mix(in srgb, var(--blue) 45%, transparent);
+  background: var(--paper); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: var(--ombre-bulle);
 }
-.confirmation::backdrop { background: color-mix(in srgb, var(--ink) 45%, transparent); }
+.confirmation::backdrop { background: color-mix(in srgb, var(--ink) 25%, transparent); }
 .confirmation-icone { display: inline-grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--blue); color: var(--on-blue); }
 .confirmation-icone svg { width: 24px; height: 24px; }
 .confirmation-titre { margin: 14px 0 6px; font-size: 19px; font-weight: 500; letter-spacing: -0.02em; color: var(--blue-texte); }
@@ -742,14 +744,14 @@ dialog.fenetre.fenetre-demo { width: min(1040px, calc(100vw - 32px)); max-height
 .mobile-seul, #avis-mobile, #barre-resultat { display: none; }
 #fond { display: none; }
 
-main { padding: 56px 0 72px; }
+main { padding: 32px 0 72px; }
 .eyebrow {
   font-family: var(--mono); font-size: 12px; text-transform: uppercase;
   letter-spacing: 0.08em; color: var(--blue-texte); margin: 0 0 14px;
 }
 h1 {
-  font-size: clamp(38px, 5.2vw, 60px); line-height: 1.02; font-weight: 500;
-  letter-spacing: -0.035em; color: var(--blue-texte); margin: 0 0 16px;
+  font-size: clamp(28px, 3vw, 34px); line-height: 1.08; font-weight: 500;
+  letter-spacing: -0.02em; color: var(--blue-texte); margin: 0 0 16px;
 }
 h1 em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-spacing: calc(-0.01em + var(--serif-approche)); font-size: calc(1.08em * var(--serif-echelle)); }
 .lead { font-size: 18px; margin: 0 0 12px; }
@@ -759,11 +761,12 @@ h1 em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-
 .grille { display: grid; grid-template-columns: 380px minmax(0, 1fr); gap: 32px; align-items: start; }
 .colonne { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; } /* un contenu large ne peut pas élargir la colonne */
 
-/* Tous les cadres des outils portent le liseré bleu, saisie comme résultats. */
+/* Cadres des outils (depuis 1.155.0, réglages façon application Mac) : trait gris fin et ombre courte ;
+   le bleu reste réservé à ce qui se clique. */
 .panel {
   background: var(--paper);
-  border: 1px solid var(--blue);
-  border-radius: 10px;
+  border: 1px solid var(--line);
+  border-radius: var(--rayon-l);
   box-shadow: var(--ombre-cadre);
   padding: 24px 26px 26px;
 }
@@ -938,13 +941,14 @@ div.segments button:focus-visible { outline: 2px solid var(--blue-texte); outlin
   background: var(--blue); color: var(--on-blue); border: 1px solid var(--blue);
   transition: background .15s, color .15s;
 }
-.btn:hover:not(:disabled) { background: var(--ink); border-color: var(--ink); }
-:where(html.theme-sombre) .btn:hover:not(:disabled) { background: var(--blue-texte); border-color: var(--blue-texte); color: var(--cream); }   /* même raison qu'en copie réussie */
+.btn:hover:not(:disabled) { filter: brightness(1.08); }   /* même survol que la barre d'actions */
+.btn.ghost:hover:not(:disabled) { filter: none; }
 .btn.ghost { height: 32px; padding: 0 14px; font-size: 13px; background: transparent; color: var(--blue-texte); border-color: var(--trait-bleu); }
 /* Côte à côte dans une barre d'actions, les deux boutons ont la même taille. */
 .barre .actions .btn.ghost { height: 40px; padding: 0 18px; font-size: 14px; }
 .btn.ghost:hover:not(:disabled) { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
 .btn:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 2px; }
+#contenu :not(.final, .bandeau-bleu, .tete-tempete, .final *, .bandeau-bleu *, .tete-tempete *):focus-visible { outline: none; box-shadow: var(--anneau); }
 .btn:disabled { background: transparent; color: var(--muted); border-color: var(--line); cursor: not-allowed; }
 .etat { font-family: var(--mono); font-size: 12px; color: var(--muted); }
 /* Choix du logiciel de destination, à gauche du bouton de copie (commun.js, choixLogiciel). */
@@ -994,11 +998,11 @@ div.segments button:focus-visible { outline: 2px solid var(--blue-texte); outlin
    dans .fenetre-corps, pour qu'un clic sur le fond, hors du cadre, la ferme. */
 dialog.fenetre {
   width: min(620px, calc(100vw - 32px)); max-height: min(82vh, 760px); padding: 0; overflow: hidden;
-  border: 1px solid var(--blue); border-radius: 10px; background: var(--paper); color: var(--ink);
-  box-shadow: 0 30px 60px -20px color-mix(in srgb, var(--blue) 45%, transparent);
+  border: 1px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink);
+  box-shadow: var(--ombre-bulle);
 }
 dialog.fenetre[open] { display: flex; flex-direction: column; }
-dialog.fenetre::backdrop { background: color-mix(in srgb, var(--ink) 40%, transparent); }
+dialog.fenetre::backdrop { background: color-mix(in srgb, var(--ink) 25%, transparent); }
 .fenetre-corps { display: flex; flex-direction: column; min-height: 0; padding: 22px 26px 18px; }
 .fenetre-corps .eyebrow { margin: 0; font-weight: 700; }
 .fenetre-corps .segments { margin: 4px 0 10px; }
@@ -1053,6 +1057,8 @@ table.choix tr.exclu td:first-child { opacity: 1; }
 tbody tr.retenu td { color: var(--blue-texte); font-weight: 700; }
 .vide { background: var(--cream); border-radius: 8px; padding: 18px 20px; margin-top: 12px; }
 
+/* Montant principal d'un outil (Plus-values à l'IS, Régularisation de TVA). */
+.montant-principal { font-size: clamp(34px, 5vw, 48px); font-weight: 500; letter-spacing: -0.02em; margin: 4px 0 2px; font-variant-numeric: tabular-nums; }
 .resultat { font-size: clamp(44px, 6vw, 68px); line-height: 1; font-weight: 500; letter-spacing: -0.035em; color: var(--blue-texte); margin: 6px 0 22px; }
 /* Note de calcul : les retours à la ligne du texte (une phrase, un élément de liste par ligne) sont affichés. */
 .note { background: var(--cream); border-radius: 8px; padding: 18px 20px; margin: 0; font-size: 16px; white-space: pre-line; }
@@ -1106,7 +1112,7 @@ a.btn { display: inline-flex; align-items: center; text-decoration: none; }
 .accueil section > p + .cartes-titre { margin-top: 28px; }
 .carte {
   display: flex; flex-direction: column; gap: 6px; padding: 20px 22px 18px; text-decoration: none; color: var(--ink);
-  background: var(--paper); border: 1px solid rgba(255, 255, 255, .8); border-radius: 10px;
+  background: var(--paper); border: 1px solid var(--line); border-radius: var(--rayon-l);
   box-shadow: 0 20px 40px -28px color-mix(in srgb, var(--blue) 32%, transparent), 0 2px 6px color-mix(in srgb, var(--ink) 5%, transparent);
   transition: box-shadow .15s, transform .15s;
 }
@@ -1259,7 +1265,7 @@ a.carte .num, a.carte .suite { display: none; }   /* numéro sans signification 
 @media (prefers-reduced-motion: reduce) { .suite-tempete svg { animation: none; } }
 @media (max-width: 820px) { .tete-tempete { height: calc(85svh / var(--zoom) - 87px); min-height: 420px; } }   /* sous la barre du haut, le titre reste visible */
 .tete-tempete .eyebrow { color: var(--on-blue-muted); }
-.tete-tempete h1 { color: var(--on-blue); }
+.tete-tempete h1 { color: var(--on-blue); font-size: clamp(38px, 5.2vw, 60px); letter-spacing: -0.035em; }   /* titre d'affiche, gardé grand */
 .tete-tempete .lead { color: var(--on-blue); font-size: 20px; max-width: 620px; }
 /* Encart du bas du manifeste : sans image, la tempête étant déjà en tête de page. */
 .final.final-sans-image { background-image: none; min-height: 0; }
@@ -1680,8 +1686,8 @@ tr.piste-detail td { padding-top: 0 !important; padding-bottom: 12px !important;
 .message { display: flex; gap: 8px; align-items: flex-start; margin: 12px 0 0; padding: 10px 14px; border-radius: var(--rayon-m); font-size: 14px; line-height: 1.5; }
 .message svg.icone { margin-top: 2px; vertical-align: 0; }
 .message.erreur { background: var(--voile-rouge); color: var(--rouge); }
-.message.alerte { background: var(--chip); color: var(--ink); }
-.message.succes { background: var(--voile-bleu); color: var(--blue-texte); }
+.message.alerte { background: var(--voile-attention); color: var(--attention-texte); }
+.message.succes { background: var(--voile-succes); color: var(--succes); }
 /* Pastille d'état (« Retenue », « À confirmer »…). */
 .pastille-etat { display: inline-flex; align-items: center; gap: 4px; padding: 2px 9px; border-radius: var(--rayon-pilule);
   font-family: var(--mono); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; background: var(--chip); color: var(--ink); }
@@ -1811,5 +1817,5 @@ dialog.raccourcis kbd { display: inline-block; min-width: 24px; padding: 2px 7px
 @keyframes siren-pulse { 50% { opacity: .3; } }
 .annuaire-fiche { margin: 8px 0 0; padding: 10px 12px; border-radius: var(--rayon-m); background: var(--chip); font-size: 13px; line-height: 1.5; color: var(--ink); }
 .annuaire-fiche[hidden] { display: none; }
-.annuaire-fiche .annuaire-verifier { display: block; margin-top: 4px; color: var(--orange-texte, #8a5200); }
-.annuaire-fiche.erreur { background: #fdecea; color: #9b1c1c; }
+.annuaire-fiche .annuaire-verifier { display: block; margin-top: 4px; color: var(--attention-texte); }
+.annuaire-fiche.erreur { background: var(--voile-rouge); color: var(--rouge); }
