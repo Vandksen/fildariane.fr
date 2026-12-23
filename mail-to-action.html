@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Mail-to-Action : modèles de mails du cabinet, à chercher, filtrer par étiquette, copier ou ouvrir dans la messagerie. Réservé aux comptes PRO.">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Mail-to-Action — Le Fil d’Ariane</title>
+<link rel="canonical" href="https://fildariane.fr/mail-to-action.html">
+<link rel="stylesheet" href="commun.css">
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* Les modèles de mails font partie du wiki : cette page n'en contient aucun. Une fois l'accès
+   vérifié, ils sont lus dans la table protégée wiki_pages (page « donnees-mail-to-action »). */
+.mta { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 24px; align-items: start; }
+.mta-recherche { display: flex; gap: 10px; align-items: center; margin: 0 0 12px; }
+.mta-recherche input { flex: 1; height: 40px; padding: 0 14px; border: 1px solid var(--trait-champ); border-radius: var(--rayon-bouton); background: var(--paper); color: var(--ink); font: inherit; }
+.mta-compte { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.mta-tags { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 18px; }
+.mta-tag { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 11px; border: 1px solid var(--line); border-radius: var(--rayon-pilule);
+  background: var(--paper); color: var(--ink); font: inherit; font-size: 13px; cursor: pointer; }
+.mta-tag .n { font-size: 12px; color: var(--muted); }
+.mta-tag[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
+.mta-tag[aria-pressed="true"] .n { color: var(--on-blue-muted); }
+.mta-tag.perso { border-style: dashed; }
+.mta-liste { list-style: none; margin: 0; padding: 6px; border: 1px solid var(--line); border-radius: var(--rayon-l); background: var(--paper); max-height: calc(100dvh - 300px); min-height: 320px; overflow: auto; }
+.mta-liste li button { display: block; width: 100%; text-align: left; padding: 10px 12px; border: 0; border-radius: var(--rayon-bouton); background: transparent; color: var(--ink); font: inherit; cursor: pointer; }
+.mta-liste li button:hover { background: var(--chip); }
+.mta-liste li button[aria-current="true"] { background: var(--voile-bleu); }
+.mta-liste .t { display: block; font-size: 14px; font-weight: 500; line-height: 1.35; }
+.mta-liste .e { display: block; margin-top: 3px; font-size: 12px; color: var(--muted); }
+.mta-liste mark { background: color-mix(in srgb, var(--attention) 25%, transparent); color: inherit; border-radius: 2px; }
+.mta-vide { padding: 18px 12px; color: var(--muted); font-size: 14px; }
+.mta-lecture h2 { font-size: 24px; line-height: 1.2; margin: 0 0 10px; color: var(--blue-texte); font-weight: 500; }
+.mta-ligne { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.mta-ligne > span:first-child { color: var(--muted); }
+.mta-corps { white-space: pre-wrap; font-size: 15px; line-height: 1.6; margin: 16px 0 0; padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--rayon-m); background: var(--surface-elevee); }
+.mta-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 18px 0 0; }
+.mta-etiquettes { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 0 0 6px; }
+.mta-etiquettes .mta-tag { cursor: default; }
+.mta-etiquettes .mta-tag button { border: 0; background: none; padding: 0; margin: 0 -3px 0 0; cursor: pointer; color: var(--muted); font-size: 15px; line-height: 1; }
+.mta-ajout { height: 28px; width: 150px; padding: 0 10px; border: 1px dashed var(--trait-champ); border-radius: var(--rayon-pilule); background: transparent; color: var(--ink); font: inherit; font-size: 13px; }
+.mta-note { margin: 14px 0 0; padding: 10px 14px; border-radius: var(--rayon-m); background: var(--voile-attention); color: var(--attention-texte); font-size: 14px; }
+.mta-dossier { display: flex; gap: 10px; align-items: center; margin: 0 0 14px; font-size: 14px; color: var(--muted); }
+.mta-dossier input { height: 34px; width: 240px; padding: 0 12px; border: 1px solid var(--trait-champ); border-radius: var(--rayon-bouton); background: var(--paper); color: var(--ink); font: inherit; }
+@media (max-width: 900px) {
+  .mta { grid-template-columns: minmax(0, 1fr); }
+  .mta-liste { max-height: 320px; }
+}
+</style>
+</head>
+<body>
+<script src="avant.js"></script>
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+<main>
+  <div class="conteneur">
+    <p class="eyebrow">Wiki du cabinet — modèles de mails</p>
+    <h1>Mail-to-<em>Action.</em></h1>
+    <p class="lead">Les modèles de mails du cabinet, rédigés pour un simple copier-coller. Cherchez un modèle, filtrez par étiquette, puis copiez-le ou ouvrez-le directement dans votre messagerie.</p>
+
+    <div class="zone-pro" id="zonePro">
+      <div class="contenu-pro">
+        <div class="mta-recherche">
+          <input id="recherche" type="search" placeholder="Chercher dans les titres, objets et textes" aria-label="Chercher un modèle de mail" autocomplete="off">
+          <span class="mta-compte" id="compte" role="status"></span>
+        </div>
+        <div class="mta-tags" id="tags" role="group" aria-label="Filtrer par étiquette"></div>
+
+        <div class="mta">
+          <ul class="mta-liste" id="liste" aria-label="Modèles de mails"></ul>
+
+          <section class="panel mta-lecture" id="lecture" aria-live="polite">
+            <p class="eyebrow" id="lectureRubrique">Modèle</p>
+            <h2 id="titre">Choisissez un modèle dans la liste</h2>
+            <div class="mta-etiquettes" id="etiquettes"></div>
+            <div class="mta-dossier">
+              <label for="dossier">Dossier</label>
+              <input id="dossier" type="text" placeholder="Remplace DOSSIER ou DENOMINATION" autocomplete="off">
+            </div>
+            <div class="mta-ligne"><span>Destinataire</span><span id="destinataire">—</span></div>
+            <div class="mta-ligne"><span>Objet</span><span id="objet">—</span></div>
+            <div class="mta-corps" id="corps">Le texte du mail s'affiche ici.</div>
+            <div class="mta-note" id="notes" hidden></div>
+            <div class="mta-actions">
+              <button class="btn" id="ouvrirMail" type="button" disabled>Ouvrir dans la messagerie</button>
+              <button class="btn ghost" id="copierTout" type="button" disabled>Copier objet et texte</button>
+              <button class="btn ghost" id="copierCorps" type="button" disabled>Copier le texte</button>
+              <span class="etat" id="etat" role="status"></span>
+            </div>
+          </section>
+        </div>
+      </div>
+      <div class="verrou-pro" hidden></div>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Modèles issus du wiki du cabinet, réservés aux comptes PRO.</span>
+    <span>Vos étiquettes personnelles restent sur ce poste.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script src="compte.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, $ = function (id) { return document.getElementById(id); };
+  var OUTIL = "wiki";
+  var PAGE = "donnees-mail-to-action";
+  var LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+  // Étiquettes ajoutées par l'utilisateur : { cle: ["étiquette", …] }, gardées sur ce poste.
+  var CLE_TAGS = "fil-ariane-mta-etiquettes";
+  var mails = [], filtres = [], courant = null, perso = lirePerso();
+
+  function lirePerso() { try { return JSON.parse(localStorage.getItem(CLE_TAGS) || "{}") || {}; } catch (e) { return {}; } }
+  function ecrirePerso() { try { localStorage.setItem(CLE_TAGS, JSON.stringify(perso)); } catch (e) { /* stockage plein ou refusé */ } }
+  function sans(s) { return String(s || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+  function tagsDe(m) { return (m.tags || []).concat((perso[m.cle] || []).filter(function (t) { return (m.tags || []).indexOf(t) < 0; })); }
+  function echappe(s) { return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+  function surligne(texte, mots) {
+    var h = echappe(texte);
+    mots.forEach(function (m) {
+      if (m.length < 2) return;
+      var s = sans(h), out = "", i = 0, k;
+      while ((k = s.indexOf(m, i)) >= 0) { out += h.slice(i, k) + "<mark>" + h.slice(k, k + m.length) + "</mark>"; i = k + m.length; }
+      h = out + h.slice(i);
+    });
+    return h;
+  }
+
+  // ---------- Lecture des modèles ----------
+  function charge() {
+    var p = LOCAL ? fetch("prive/mail-to-action/mails.json", { cache: "no-store" }).then(function (r) { if (!r.ok) throw new Error("fichier absent"); return r.text(); })
+                  : window.MiniCompte.pageWiki(PAGE);
+    $("compte").textContent = "Chargement…";
+    p.then(function (t) {
+      var d = typeof t === "string" ? JSON.parse(t) : t;
+      mails = (d.mails || []).slice().sort(function (a, b) { return a.titre.localeCompare(b.titre, "fr"); });
+      dessineTags(); dessineListe();
+      var h = decodeURIComponent(location.hash.slice(1));
+      var m = mails.filter(function (x) { return x.cle === h; })[0];
+      if (m) montre(m);
+    }).catch(function () {
+      $("compte").textContent = "Modèles indisponibles : vérifiez votre accès au wiki.";
+    });
+  }
+
+  // ---------- Filtres ----------
+  function dessineTags() {
+    var compte = {};
+    mails.forEach(function (m) { tagsDe(m).forEach(function (t) { compte[t] = (compte[t] || 0) + 1; }); });
+    var tous = Object.keys(compte).sort(function (a, b) { return a.localeCompare(b, "fr"); });
+    filtres = filtres.filter(function (t) { return compte[t]; });
+    var z = $("tags"); z.textContent = "";
+    tous.forEach(function (t) {
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "mta-tag" + (mails.every(function (m) { return (m.tags || []).indexOf(t) < 0; }) ? " perso" : "");
+      b.setAttribute("aria-pressed", filtres.indexOf(t) >= 0 ? "true" : "false");
+      b.innerHTML = echappe(t) + ' <span class="n">' + compte[t] + "</span>";
+      b.addEventListener("click", function () {
+        var i = filtres.indexOf(t);
+        if (i >= 0) filtres.splice(i, 1); else filtres.push(t);
+        b.setAttribute("aria-pressed", i >= 0 ? "false" : "true");
+        dessineListe();
+      });
+      z.appendChild(b);
+    });
+  }
+  function dessineListe() {
+    var mots = sans($("recherche").value).split(/\s+/).filter(Boolean);
+    var vus = mails.filter(function (m) {
+      var tg = tagsDe(m);
+      if (filtres.some(function (f) { return tg.indexOf(f) < 0; })) return false;
+      var texte = sans([m.titre, m.objet, m.corps, tg.join(" ")].join(" "));
+      return mots.every(function (w) { return texte.indexOf(w) >= 0; });
+    });
+    var ul = $("liste"); ul.textContent = "";
+    vus.forEach(function (m) {
+      var li = document.createElement("li"), b = document.createElement("button");
+      b.type = "button";
+      if (courant && courant.cle === m.cle) b.setAttribute("aria-current", "true");
+      b.innerHTML = '<span class="t">' + surligne(m.titre, mots) + '</span><span class="e">' + echappe(tagsDe(m).join(" · ") || "Sans étiquette") + "</span>";
+      b.addEventListener("click", function () { montre(m); history.replaceState(null, "", "#" + m.cle); });
+      li.appendChild(b); ul.appendChild(li);
+    });
+    if (!vus.length) ul.innerHTML = '<li class="mta-vide">Aucun modèle ne correspond.</li>';
+    $("compte").textContent = vus.length + (vus.length > 1 ? " modèles" : " modèle") + (vus.length < mails.length ? " sur " + mails.length : "");
+  }
+
+  // ---------- Lecture d'un modèle ----------
+  // « Dossier » : remplace les repères DOSSIER et DENOMINATION des modèles par le nom saisi.
+  function remplace(s) { var d = $("dossier").value.trim(); return d ? String(s || "").replace(/(^|[^A-Za-zÀ-ÿ])(DOSSIER|D[EÉ]NOMINATION)(?![A-Za-zÀ-ÿ])/g, function (x, a) { return a + d; }) : String(s || ""); }
+  function montre(m) {
+    courant = m;
+    $("lectureRubrique").textContent = (m.tags || [])[0] || "Modèle";
+    $("titre").textContent = m.titre;
+    $("destinataire").textContent = m.destinataire || "—";
+    $("objet").textContent = remplace(m.objet) || "—";
+    $("corps").textContent = remplace(m.corps) || "Ce modèle n'a pas de texte dans le wiki.";
+    var notes = [m.notes].concat((m.pieces || []).length ? ["Pièces jointes restées dans le wiki d'origine : " + m.pieces.join(", ") + "."] : []).filter(Boolean);
+    $("notes").hidden = !notes.length; $("notes").textContent = notes.join(" ");
+    ["ouvrirMail", "copierTout", "copierCorps"].forEach(function (id) { $(id).disabled = !m.corps && !m.objet; });
+    $("etat").textContent = "";
+    dessineEtiquettes();
+    [].forEach.call($("liste").querySelectorAll("button"), function (b, i) { b.removeAttribute("aria-current"); });
+    dessineListe();
+  }
+  function dessineEtiquettes() {
+    var z = $("etiquettes"); z.textContent = "";
+    if (!courant) return;
+    var m = courant;
+    tagsDe(m).forEach(function (t) {
+      var s = document.createElement("span"), estPerso = (m.tags || []).indexOf(t) < 0;
+      s.className = "mta-tag" + (estPerso ? " perso" : "");
+      s.textContent = t;
+      if (estPerso) {
+        var x = document.createElement("button");
+        x.type = "button"; x.textContent = "×"; x.setAttribute("aria-label", "Retirer l'étiquette " + t);
+        x.addEventListener("click", function () {
+          perso[m.cle] = (perso[m.cle] || []).filter(function (y) { return y !== t; });
+          if (!perso[m.cle].length) delete perso[m.cle];
+          ecrirePerso(); dessineEtiquettes(); dessineTags(); dessineListe();
+        });
+        s.appendChild(x);
+      }
+      z.appendChild(s);
+    });
+    var champ = document.createElement("input");
+    champ.className = "mta-ajout"; champ.type = "text"; champ.placeholder = "+ Ajouter une étiquette"; champ.setAttribute("aria-label", "Ajouter une étiquette à ce modèle");
+    champ.addEventListener("keydown", function (e) {
+      if (e.key !== "Enter") return;
+      var t = champ.value.trim().replace(/\s+/g, " ");
+      if (!t || tagsDe(m).indexOf(t) >= 0) { champ.value = ""; return; }
+      (perso[m.cle] = perso[m.cle] || []).push(t);
+      ecrirePerso(); dessineEtiquettes(); dessineTags(); dessineListe();
+      var c = $("etiquettes").querySelector(".mta-ajout"); if (c) c.focus();
+    });
+    z.appendChild(champ);
+  }
+
+  // ---------- Copier, ouvrir dans la messagerie ----------
+  function dit(t) { $("etat").textContent = t; }
+  $("copierCorps").addEventListener("click", function () {
+    if (courant) M.pressePapiers(remplace(courant.corps), function () { dit("Texte copié"); }, function () { dit("Copie impossible"); });
+  });
+  $("copierTout").addEventListener("click", function () {
+    if (courant) M.pressePapiers("Objet : " + remplace(courant.objet) + "\n\n" + remplace(courant.corps), function () { dit("Objet et texte copiés"); }, function () { dit("Copie impossible"); });
+  });
+  $("ouvrirMail").addEventListener("click", function () {
+    if (!courant) return;
+    var a = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(courant.destinataire || "") ? courant.destinataire : "";
+    var sujet = "subject=" + encodeURIComponent(remplace(courant.objet));
+    var url = "mailto:" + encodeURIComponent(a).replace(/%40/g, "@") + "?" + sujet + "&body=" + encodeURIComponent(remplace(courant.corps));
+    // Une adresse mailto trop longue est refusée par certaines messageries : le texte est alors
+    // copié et le mail s'ouvre avec l'objet seul.
+    if (url.length > 1900) {
+      M.pressePapiers(remplace(courant.corps), function () {}, function () {});
+      url = "mailto:" + encodeURIComponent(a).replace(/%40/g, "@") + "?" + sujet;
+      dit("Texte long : copié, collez-le dans le mail ouvert");
+    } else dit("Mail ouvert dans la messagerie");
+    location.href = url;
+  });
+  $("recherche").addEventListener("input", dessineListe);
+  $("dossier").addEventListener("input", function () { if (courant) { $("objet").textContent = remplace(courant.objet) || "—"; $("corps").textContent = remplace(courant.corps) || "Ce modèle n'a pas de texte dans le wiki."; } });
+
+  if (LOCAL) charge();
+  else window.MiniCompte.verrouPro(OUTIL, $("zonePro"), charge);
+})();
+</script>
+</body>
+</html>

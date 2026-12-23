@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.153.1";
+  var VERSION = "1.154.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -128,7 +128,9 @@ window.MiniOutils = (function () {
   var WIKI = [
     { fichier: "wiki.html", nom: "Accueil du wiki", pro: true, nouveau: "2026-12-20", mots: "wiki procedures fiches rubriques cabinet bibliotheque base documentaire documents formations" },
     { fichier: "wiki.html#sci", nom: "Sociétés civiles immobilières", mots: "wiki sci fiche" },
-    { fichier: "wiki.html#lmnp", nom: "Loueur meublé non professionnel", mots: "wiki lmnp location meublee fiche" }
+    { fichier: "wiki.html#lmnp", nom: "Loueur meublé non professionnel", mots: "wiki lmnp location meublee fiche" },
+    // Mail-to-Action : modèles de mails du wiki, même accès « wiki » (données dans wiki_pages).
+    { fichier: "mail-to-action.html", nom: "Mail-to-Action", pro: true, nouveau: "2026-12-23", mots: "mail modele courrier client relance copier messagerie etiquette" }
   ];
   var WIKI_OUTIL = [{ fichier: "wiki.html", nom: "Wiki du cabinet", pro: true, nouveau: "2026-12-20", mots: "wiki procedures fiches base documentaire sci lmnp formations" }];
   var REFERENTIEL = [
