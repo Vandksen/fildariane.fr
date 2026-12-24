@@ -65,7 +65,10 @@
 .compte-gl .cadre-table { padding: 0 16px 12px; }
 /* Mêmes largeurs de colonnes d'un compte à l'autre. */
 .compte-gl table { table-layout: fixed; width: 100%; min-width: 860px; }
-.compte-gl th:nth-child(1) { width: 100px; } .compte-gl th:nth-child(2) { width: 56px; } .compte-gl th:nth-child(3) { width: 110px; }
+.compte-gl th:nth-child(1) { width: 100px; } .compte-gl th:nth-child(2) { width: 56px; } .compte-gl th:nth-child(3) { width: 140px; }
+.compte-gl td:nth-child(3):not([colspan]) { padding-right: 14px; }
+.copie-compte { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 16px 4px; }
+.copie-compte[hidden] { display: none; }
 .compte-gl th:nth-child(5), .compte-gl th:nth-child(6) { width: 115px; } .compte-gl th:nth-child(7) { width: 175px; }
 .compte-gl td { overflow-wrap: anywhere; }
 .puce { font-size: 12px; padding: 3px 9px; border-radius: var(--rayon-pilule); background: var(--chip); white-space: nowrap; }
@@ -302,7 +305,9 @@
     "70": "Ventes", "71": "Production stockée", "72": "Production immobilisée", "73": "Produits nets partiels", "74": "Subventions", "75": "Autres produits de gestion",
     "76": "Produits financiers", "77": "Produits exceptionnels", "78": "Reprises", "79": "Transferts de charges" };
   var MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
-  var PEU = 1500;              // jusqu'à ce nombre de lignes, tous les comptes s'ouvrent au départ
+  // Gros FEC : dessiner toutes les lignes bloquait la page plusieurs secondes. Les comptes ne s'ouvrent d'office que
+  // jusqu'à PEU lignes en tout, un compte montre ses lignes par PAGE, et les écritures s'arrêtent à MAX_ECRITURES.
+  var PEU = 300, PAGE = 100, MAX_ECRITURES = 300, limites = {}, prises = {}, nbAttendues = PAGE;
 
   // fec : { nom, exemple, lignes (6, 7 et 488, sans les écritures de clôture), rejets, resume }
   var fec = null, comptes = [], faits = [], ouverts = {}, choix = {}, reglages = null;
@@ -373,8 +378,11 @@
     Object.keys(choixPrev).forEach(function (c) { if (choixPrev[c].refus) refus[c] = true; });
     attentes = C.attendues(a, precedent ? C.analyse(precedent.lignes, reglages.cloture.a - 1) : null, Object.assign({ refus: refus }, reglages));
     // Estimation en attente dont la facture N-1 n'est pas connue : montrée quand même, à solder ou à compléter.
+    var connues = {};
+    a.lignes.forEach(function (x) { if (x.estimation) connues[x.estimation] = true; });
+    attentes.forEach(function (p) { p.codes.forEach(function (c) { connues[c] = true; }); });
     faits.forEach(function (e) {
-      if (!e.prevu || !e.attente || attentes.some(function (p) { return p.codes.indexOf(e.code) !== -1; }) || a.lignes.some(function (x) { return x.estimation === e.code; })) return;
+      if (!e.prevu || !e.attente || connues[e.code]) return;
       attentes.push({ code: e.code, codes: [e.code], source: null, compte: e.compte, compteLib: "", tiersLib: "", libelle: e.libelle, montantN1: 0, montant: 0, debut: null, fin: null, lue: true, recue: false, factures: [], estimation: e });
     });
     a.lignes.forEach(function (x) {
@@ -396,7 +404,7 @@
     comptes.forEach(function (k) {
       k.lignes.sort(function (x, y) { return C.rang(x.l.date) - C.rang(y.l.date) || x.l.ligne - y.l.ligne; });
       calculeCompte(k);
-      if (ouverts[k.compte] === undefined) ouverts[k.compte] = a.lignes.length <= PEU || k.lignes.some(function (x) { return x.propose; });
+      if (ouverts[k.compte] === undefined) ouverts[k.compte] = "auto";
     });
   }
   // Facture attendue avec les choix de l'utilisateur. enAttente : ni facture reçue ni ligne qui reprend l'estimation.
@@ -499,6 +507,7 @@
     majTotaux();
   }
   function majAttente(p) {
+    if (!p.z) return;
     var z = p.z, e = z.effet, r = p.r;
     z.zone.classList.toggle("non", !p.on);
     z.coche.checked = p.on;
@@ -597,14 +606,25 @@
   function afficheAttendues() {
     var zone = $("attendues"), l = enCours(), recues = attentes.length - l.length, ouvert = !!zone.querySelector(".a-examiner[open]");
     zone.textContent = "";
-    l.filter(function (p) { return p.lue; }).forEach(function (p) { zone.appendChild(ficheAttente(p)); });
+    var lues = l.filter(function (p) { return p.lue; });
+    lues.slice(0, nbAttendues).forEach(function (p) { zone.appendChild(ficheAttente(p)); });
+    if (lues.length > nbAttendues) {
+      var plus = el("button", "btn ghost petit", "Afficher " + Math.min(PAGE, lues.length - nbAttendues) + " factures de plus (" + (lues.length - nbAttendues) + " restantes)");
+      plus.type = "button";
+      plus.style.marginTop = "12px";
+      plus.addEventListener("click", function () { nbAttendues += PAGE; afficheAttendues(); });
+      zone.appendChild(plus);
+    }
     var ex = l.filter(function (p) { return !p.lue; });
     if (ex.length) {
       var d = el("details", "groupe-attendues a-examiner");
       d.open = ouvert || ex.some(function (p) { return p.on; });
       d.appendChild(el("summary", "", pluriel(ex.length, "autre facture unique en N-1, sans période dans son libellé", "autres factures uniques en N-1, sans période dans leur libellé")));
       d.appendChild(el("p", "legende", "Cochez les abonnements annuels. Vérifiez la période : par défaut, tout l'exercice."));
-      ex.forEach(function (p) { d.appendChild(ficheAttente(p)); });
+      // Fiches dessinées à l'ouverture seulement.
+      var remplit = function () { if (d.rempli || !d.open) return; d.rempli = true; ex.forEach(function (p) { d.appendChild(ficheAttente(p)); }); M.navigationFleches(d, ".a-piste"); };
+      d.addEventListener("toggle", remplit);
+      remplit();
       zone.appendChild(d);
     }
     // Factures retrouvées : listées, pour corriger un mauvais rapprochement.
@@ -652,7 +672,8 @@
       if (cycleActif && k.cycle !== cycleActif) return;
       var entier = !q || (/^\d{1,8}$/.test(numero) && k.compte.indexOf(numero) === 0) || sansAccent(k.nom).indexOf(q) !== -1;
       var l = k.lignes.filter(function (x) { return garde(x) && (entier || cherche(x, q)); });
-      if (l.length) r.push({ k: k, lignes: l, filtre: l.length < k.lignes.length });
+      // Compte sans ligne dans ce FEC, mais avec une facture attendue estimée : montré aussi, pour copier ses écritures.
+      if (l.length || (!suivi && entier && k.attentes.some(function (p) { return p.on && p.r.ecritures.length; }))) r.push({ k: k, lignes: l, filtre: l.length < k.lignes.length });
     });
     return r;
   }
@@ -735,7 +756,7 @@
   // Estimations en attente que cette ligne peut reprendre : même compte, pas déjà reprises par une autre.
   function estimationsPour(x) {
     return x.montant <= 0 ? [] : faits.filter(function (e) {
-      return e.prevu && e.attente && e.compte === x.compte && (e.code === x.estimation || e.code === x.est || !toutes(function (y) { return y !== x && y.on && y.est === e.code; }).length);
+      return e.prevu && e.attente && e.compte === x.compte && (e.code === x.estimation || e.code === x.est || !prises[e.code]);
     });
   }
   function zoneEtalement(x) {
@@ -810,7 +831,7 @@
     trT.lastChild.setAttribute("aria-label", "Étalement");
     tete.appendChild(trT);
     var sit = C.rang(reglages.cloture);
-    s.lignes.forEach(function (x) {
+    var ligne = function (x) {
       var tr = el("tr", C.rang(x.l.date) > sit ? "apres-cloture" : "");
       if (tr.className) tr.title = "Écriture postérieure à la clôture : hors du solde affiché";
       [[F.dateFr(x.l.date), ""], [x.l.journal, ""], [x.l.piece, ""]].forEach(function (c) { tr.appendChild(el("td", c[1], c[0])); });
@@ -836,16 +857,53 @@
       tr.appendChild(td);
       corps.appendChild(tr);
       if (x.propose) corps.appendChild(zoneEtalement(x));
-    });
+    };
+    // Lignes par tranches : la suite se dessine à la demande.
+    var faites = 0, suite = el("tr"), tdS = el("td"), plus = el("button", "btn ghost petit");
+    tdS.colSpan = 7;
+    plus.type = "button";
+    tdS.appendChild(plus);
+    suite.appendChild(tdS);
+    var dessine = function (jusque) {
+      if (suite.parentNode) corps.removeChild(suite);
+      s.lignes.slice(faites, jusque).forEach(ligne);
+      faites = Math.min(jusque, s.lignes.length);
+      if (faites === s.lignes.length) return;
+      plus.textContent = "Afficher " + Math.min(PAGE, s.lignes.length - faites) + " lignes de plus (" + (s.lignes.length - faites) + " restantes)";
+      corps.appendChild(suite);
+    };
+    plus.addEventListener("click", function () { limites[k.compte] = faites + PAGE; dessine(faites + PAGE); });
+    dessine(limites[k.compte] || PAGE);
     d.pied = pied;
+    // Écritures de ce compte seul : ses étalements retenus et ses estimations, avec leurs lignes 4886.
+    var zc = d.copie = el("div", "copie-compte"), bc = d.boutonCopie = el("button", "btn petit"), ec = d.etatCopie = el("span", "etat");
+    bc.type = "button";
+    ec.setAttribute("role", "status");
+    bc.addEventListener("click", function () {
+      var le = ecrituresDe(k);
+      M.pressePapiers(M.texteLignes(le), function () { ec.textContent = le.length + " lignes copiées"; }, function () { ec.textContent = "Copie impossible dans ce navigateur"; });
+    });
+    zc.appendChild(bc);
+    zc.appendChild(ec);
+    d.appendChild(zc);
     [tete, corps, pied].forEach(function (e) { table.appendChild(e); });
     cadre.appendChild(table);
     d.appendChild(cadre);
     majPied(k, d);
   }
+  function ecrituresDe(k) {
+    var l = [];
+    k.lignes.forEach(function (x) { if (x.on) l = l.concat(x.r.ecritures); });
+    k.attentes.forEach(function (p) { if (p.on) l = l.concat(p.r.ecritures); });
+    return l;
+  }
   // Pied du compte : solde du FEC, étalements retenus, solde après étalement.
   function majPied(k, d) {
     if (!d.pied) return;
+    var nbE = ecrituresDe(k).length;
+    d.copie.hidden = !nbE;
+    d.boutonCopie.textContent = "Copier les écritures du compte " + k.compte + " (" + nbE + " lignes)";
+    d.etatCopie.textContent = "";
     var quand = C.dateFr(reglages.cloture), solde = nature(k.compte, k.solde), effet = nature(k.compte, k.effet), produit = /^7/.test(k.compte);
     d.pied.textContent = "";
     var ligne = function (nom, mt, p, total) {
@@ -884,7 +942,9 @@
     zone.textContent = "";
     refs = new Map();
     comptes.forEach(function (k) { k.fiche = null; });
-    var force = !!($("recherche").value.trim() || suivi);
+    var budget = PEU;
+    prises = {};
+    toutes(function (x) { return x.on && x.est; }).forEach(function (x) { prises[x.est] = true; });
     sel.forEach(function (s) {
       var k = s.k, d = el("details", "compte-gl"), t = el("summary");
       nbL += s.lignes.length;
@@ -901,13 +961,12 @@
       d.appendChild(t);
       k.fiche = d;
       d.selection = s;
-      if (ouverts[k.compte] || (force && s.filtre && ouverts[k.compte] !== null)) { remplitCompte(d, s); d.open = true; }
-      d.addEventListener("toggle", function () {
-        if (d.open) remplitCompte(d, s);
-        // null : réduit à la main, le reste même quand un filtre ouvrirait le compte.
-        ouverts[k.compte] = d.open ? true : null;
-        lettreEnCours();
-      });
+      // "auto" : ouvert tant que la page reste légère ; true et null : ouvert ou réduit à la main.
+      var auto = ouverts[k.compte] === "auto" && budget > 0;
+      if (auto) budget -= Math.min(s.lignes.length, PAGE);
+      if (ouverts[k.compte] === true || auto) { remplitCompte(d, s); d.open = true; }
+      t.addEventListener("click", function () { ouverts[k.compte] = d.open ? null : true; });
+      d.addEventListener("toggle", function () { if (d.open) remplitCompte(d, s); lettreEnCours(); });
       majCompte(k);
       zone.appendChild(d);
     });
@@ -1011,7 +1070,7 @@
     $("texteAbsents").textContent = absents.length > 1 ? "Comptes sans écriture dans ce FEC, à créer s'ils n'existent pas dans le dossier : " + absents.join(", ") + "."
       : "Compte sans écriture dans ce FEC, à créer s'il n'existe pas dans le dossier : " + absents.join("") + ".";
     $("etatComptes").textContent = "";
-    M.rendre(ecritures, !fec ? "Déposez un FEC." : !reglages ? "Complétez les dates du cadre 01." : !ecritures.length ? "Aucune écriture à passer." : "", alertes);
+    M.rendre(ecritures, !fec ? "Déposez un FEC." : !reglages ? "Complétez les dates du cadre 01." : !ecritures.length ? "Aucune écriture à passer." : "", alertes, MAX_ECRITURES);
   }
   $("copierComptes").addEventListener("click", function () {
     var j = C.dateFr(reglages.cloture), l = [];
@@ -1039,7 +1098,7 @@
   function prepare(nom, lignes, alertes, exemple) {
     var existe = {};
     lignes.forEach(function (l) { if (/^488/.test(l.compte)) existe[l.compte] = true; });
-    ouverts = {}; suivi = ""; cycleActif = "";
+    ouverts = {}; limites = {}; nbAttendues = PAGE; suivi = ""; cycleActif = "";
     return { nom: nom, exemple: exemple, lignes: lignes, alertes: alertes, comptes: existe };
   }
   function utiles(lignes) { return F.sansCloture(C.poseTiers(lignes)).filter(function (l) { return /^([67]|488)/.test(l.compte); }); }
@@ -1092,7 +1151,10 @@
     if (!f) return;
     $(depot).classList.add("occupe");
     $(etat).textContent = "Lecture en cours…";
-    f.arrayBuffer().then(function (t) { lit(f.name, decode(t)); }, function () { $(etat).textContent = "Lecture impossible : le fichier n'a pas pu être ouvert."; })
+    f.arrayBuffer().then(function (t) {
+      try { lit(f.name, decode(t)); }
+      catch (e) { $(etat).textContent = "Le fichier est lu, mais son analyse a échoué (" + e.message + ")."; }
+    }, function () { $(etat).textContent = "Lecture impossible : le fichier n'a pas pu être ouvert."; })
       .then(function () { $(depot).classList.remove("occupe"); });
   }
   [["fichier", "depot", "etatLecture", charge], ["fichierN1", "depotN1", "etatLectureN1", chargeN1]].forEach(function (z) {
@@ -1196,8 +1258,9 @@
   document.addEventListener("mini-outils-reinitialise", chargeExemple);
 
   // ---------- Commandes ----------
-  $("recherche").addEventListener("input", afficheRevue);
-  function plie(oui) { fiches().forEach(function (d) { if (oui) remplitCompte(d, d.selection); d.open = oui; }); }
+  var frappe = null;
+  $("recherche").addEventListener("input", function () { clearTimeout(frappe); frappe = setTimeout(afficheRevue, 150); });
+  function plie(oui) { fiches().forEach(function (d) { if (oui) remplitCompte(d, d.selection); d.open = oui; ouverts[d.selection.k.compte] = oui ? true : null; }); }
   $("toutDeplier").addEventListener("click", function () { plie(true); });
   $("toutReduire").addEventListener("click", function () { plie(false); });
   function coche(oui) {

@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.159.0";
+  var VERSION = "1.159.1";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -1571,7 +1571,8 @@ window.MiniOutils = (function () {
   // Affiche les écritures {date, piece, compte, libelle, debit, credit, debut}
   // (montants en centimes ou null), les totaux, l'équilibre et les alertes.
   // Tous les outils copient au même format à 6 colonnes : leurs écritures s'empilent ensemble.
-  function rendre(liste, blocage, alertes) {
+  // max, facultatif : nombre de lignes dessinées ; les suivantes sont comptées et copiées, mais pas affichées.
+  function rendre(liste, blocage, alertes, max) {
     ecritures = liste;
     alertes = alertes || [];
     var corps = $("lignes");
@@ -1579,6 +1580,7 @@ window.MiniOutils = (function () {
     var totD = 0, totC = 0;
     ecritures.forEach(function (e, i) {
       totD += e.debit || 0; totC += e.credit || 0;
+      if (max && i >= max) return;
       var tr = document.createElement("tr");
       if (e.debut) tr.className = "debut";
       [[deux(i + 1), "num"], [e.date], [e.piece, "code"], [e.compte, "compte"], [e.libelle, "lib"],
@@ -1591,6 +1593,13 @@ window.MiniOutils = (function () {
       });
       corps.appendChild(tr);
     });
+    if (max && ecritures.length > max) {
+      var suite = document.createElement("tr"), dit = document.createElement("td");
+      dit.colSpan = 7; dit.className = "lib";
+      dit.textContent = "Les " + max + " premières lignes sont affichées. Les " + (ecritures.length - max) + " suivantes sont copiées avec elles.";
+      suite.appendChild(dit);
+      corps.appendChild(suite);
+    }
 
     var equilibre = totD === totC, desequilibre = ecritures.length && !equilibre;
 

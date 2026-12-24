@@ -372,10 +372,12 @@
         a.codes.push(code6(a.base + "|" + rang(a.debut)));
       });
       var part = function (a, c) { return c.reduce(function (t, q) { return t + commun(a, q); }, 0) / (jours(a.fin) - jours(a.debut) + 1); };
+      var parCompte = {};
+      liste.forEach(function (a) { (parCompte[a.compte] = parCompte[a.compte] || []).push(a); });
       var rapproche = function (x, deN) {
-        if (!facture(x)) return;
+        if (!parCompte[x.compte] || !facture(x)) return;
         var q = x.periode && !x.periode.incoherente ? x.periode : null, meilleur = null, note = 0;
-        liste.forEach(function (a) {
+        parCompte[x.compte].forEach(function (a) {
           if (a.source === x || (deN && o.refus && o.refus[a.codes[0]]) || (!q && (!deN || a.factures.length)) || part(a, a.couvre) >= 0.9) return;
           var s = semblable(a, x), c = q ? commun(a, q) : 0;
           if (s < 0 || (q && !c)) return;
