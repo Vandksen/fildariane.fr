@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.164.0";
+  var VERSION = "1.164.1";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -1044,6 +1044,10 @@ window.MiniOutils = (function () {
       'placeholder="Chercher un outil ' + RACCOURCI + '" aria-label="Rechercher un outil dans le menu" aria-keyshortcuts="Control+K Meta+K" title="Ctrl+K ou ⌘K">' +
       '<button type="button" id="effacer-recherche" class="effacer-recherche" aria-label="Annuler la recherche" title="Annuler la recherche" hidden>' +
       ICONE_EFFACER + '</button></div>' +
+      '<a class="lien-pcg" id="lien-pcg" href="pcg.html?fenetre" target="_blank" title="Plan de comptes : ouvrir dans une fenêtre à part, pour lire les libellés des comptes">' +
+      icone("listeNumeros", 14) + '<span>Plan de comptes</span>' +
+      // Phosphor Arrow Square Out : s'ouvre à part.
+      '<svg width="13" height="13" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M224,104a8,8,0,0,1-16,0V59.32l-66.33,66.34a8,8,0,0,1-11.32-11.32L196.68,48H152a8,8,0,0,1,0-16h64a8,8,0,0,1,8,8Zm-40,24a8,8,0,0,0-8,8v72H48V80h72a8,8,0,0,0,0-16H48A16,16,0,0,0,32,80V208a16,16,0,0,0,16,16H176a16,16,0,0,0,16-16V136A8,8,0,0,0,184,128Z"/></svg></a>' +
       // Résultats de la recherche : sous le champ dans le bandeau, à la place des catégories à gauche.
       '<div class="resultats-bandeau" id="resultats-bandeau" hidden></div>' +
       '<div class="defile">' +
@@ -3627,7 +3631,9 @@ window.MiniOutils = (function () {
     // Plan de comptes : fenêtre à part, réutilisée si elle est déjà ouverte ; sans fenêtre possible
     // (bloqueur, téléphone), la page s'ouvre dans un nouvel onglet.
     document.addEventListener("click", function (e) {
-      if (!e.target.closest || !e.target.closest("#ouvrir-pcg")) return;
+      if (!e.target.closest || !e.target.closest("#ouvrir-pcg, #lien-pcg")) return;
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;   // le navigateur ouvre le lien comme demandé
+      e.preventDefault();
       var l = 560, h = Math.min(900, screen.availHeight - 60), x = Math.max(0, screen.availWidth - l - 20);
       var f = window.open("pcg.html?fenetre", "plan-de-comptes", "popup=yes,width=" + l + ",height=" + h + ",left=" + x + ",top=30");
       if (f) f.focus(); else window.open("pcg.html?fenetre", "_blank");
