@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.159.2";
+  var VERSION = "1.160.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -43,7 +43,7 @@ window.MiniOutils = (function () {
     { fichier: "abo-mensuel.html", nom: "Abonnement mensuel", sous: "Écritures courantes", type: "calcul", mots: "abonnement charges constatees avance cca 486 etalement loyer 613 pca 487" },
     { fichier: "loyer-bureau.html", nom: "Loyer du bureau à domicile", sous: "Dirigeant", type: "calcul", mots: "domicile loyer quote-part bureau" },
     { fichier: "rem-gerance.html", nom: "Rémunération gérance", sous: "Dirigeant", type: "calcul", mots: "gerant remuneration 644 108 compte courant 455" },
-    { fichier: "indemnites-km.html", nom: "Indemnités kilométriques", sous: "Dirigeant", type: "calcul", mots: "ik kilometres kilometriques bareme frais vehicule deplacement 6251" },
+    { fichier: "indemnites-km.html", nom: "Indemnités kilométriques", sous: "Dirigeant", type: "calcul", mots: "ik km kilometres kilometriques bareme frais vehicule deplacement 6251" },
     { fichier: "cotisations-urssaf.html", nom: "Cotisations Urssaf", sous: "Dirigeant", type: "document", nouveau: "2026-12-14", mots: "urssaf cotisations sociales regularisation provisionnelles definitives artiste auteur tns csg crds cfp 431 646 6378" },
     { fichier: "import-banque.html", nom: "Import banque", sous: "Banque", type: "detail", mots: "releve banque 512 csv import rapprochement bancaire" },
     { fichier: "releve-carte.html", nom: "Relevé de carte différée", sous: "Banque", type: "document", nouveau: "2026-12-15", mots: "releve carte bancaire cb debit differe 467 467cb 467relcb paiements carte regroupement banque" }
@@ -722,6 +722,11 @@ window.MiniOutils = (function () {
     }
     zoneAnnonceAccueil.textContent = t;
   }
+  // Barre de titre de l'application installée : la teinte du menu, claire ou sombre selon le thème (avant.js fait de même au chargement).
+  function couleurFenetre() {
+    var m = document.querySelector('meta[name="theme-color"]'), c = getComputedStyle(document.documentElement).getPropertyValue("--chip").trim();
+    if (m && c && $("menu")) m.content = c;
+  }
   // Apparence claire, sombre ou automatique (réglage de l'ordinateur) : choix gardé sur le poste.
   // avant.js pose la classe avant l'affichage ; ici, l'interrupteur du menu et le suivi du réglage.
   function apparence() {
@@ -730,6 +735,7 @@ window.MiniOutils = (function () {
     var applique = function () {
       var c = choix(), sombre = c === "sombre" || (c !== "clair" && !!(media && media.matches));
       document.documentElement.classList.toggle("theme-sombre", sombre);
+      couleurFenetre();
       Array.prototype.forEach.call(document.querySelectorAll(".choix-apparence button[data-apparence]"), function (b) {
         b.setAttribute("aria-pressed", String(b.getAttribute("data-apparence") === c));
       });
@@ -758,6 +764,20 @@ window.MiniOutils = (function () {
     a.textContent = "Aller au contenu";
     a.addEventListener("click", function (e) { e.preventDefault(); main.focus(); main.scrollIntoView(); });
     document.body.insertBefore(a, document.body.firstChild);
+  }
+  // Classement d'un résultat de recherche, du plus probable (0) au moins probable : nom qui commence par
+  // ce qui est tapé, mot entier du nom, début d'un mot du nom, mot-clé entier, mot-clé partiel, puis le
+  // reste (catégorie). « nom » et « cles » sont déjà en minuscules, sans accents.
+  function rangRecherche(mots, nom, cles) {
+    var tape = mots.join(" "), n = nom.split(/[^a-z0-9]+/), c = cles.split(/\s+/);
+    var tous = function (f) { return mots.every(f); };
+    if (n.join(" ").indexOf(tape) === 0) return 0;
+    if (tous(function (m) { return n.indexOf(m) !== -1; })) return 1;
+    if (tous(function (m) { return n.some(function (x) { return x.indexOf(m) === 0; }); })) return 2;
+    if (tous(function (m) { return nom.indexOf(m) !== -1; })) return 3;
+    if (tous(function (m) { return n.indexOf(m) !== -1 || c.indexOf(m) !== -1; })) return 4;
+    if (tous(function (m) { return nom.indexOf(m) !== -1 || cles.indexOf(m) !== -1; })) return 5;
+    return 6;
   }
   function rechercheAccueil() {
     var nombre = OUTILS.concat(ANALYSE, DASHBOARD).filter(function (o) { return !(o.horsCabinet && estCabinet()); }).length;
@@ -800,7 +820,8 @@ window.MiniOutils = (function () {
         if (o.horsCabinet && estCabinet()) return false;
         var t = simple(o.nom + " " + (o.mots || ""));
         return mots.every(function (m) { return t.indexOf(m) !== -1; });
-      }).slice(0, 8);
+      }).map(function (o, k) { return { o: o, rang: rangRecherche(mots, simple(o.nom), simple(o.mots || "")), k: k }; })
+        .sort(function (x, y) { return x.rang - y.rang || x.k - y.k; }).map(function (x) { return x.o; }).slice(0, 8);
       active = 0;
       dessine();
     };
@@ -825,6 +846,19 @@ window.MiniOutils = (function () {
     champ.addEventListener("focus", function () { if (champ.value.trim()) cherche(); });
   }
 
+  // Coupe un paragraphe après sa première phrase : renvoie un paragraphe avec la suite (même classe), ou null.
+  function apresPremierePhrase(p) {
+    for (var n = p.firstChild; n; n = n.nextSibling) {
+      var m = n.nodeType === 3 && /[^.\s]{3,}[.!?]\s+(?=[A-ZÀ-Ý«])/.exec(n.data);
+      if (!m) continue;
+      var suite = p.cloneNode(false), reste = n.splitText(m.index + m[0].length);
+      n.data = n.data.replace(/\s+$/, "");
+      while (reste) { var apres = reste.nextSibling; suite.appendChild(reste); reste = apres; }
+      suite.removeAttribute("id");
+      return suite;
+    }
+    return null;
+  }
   // En-tête court : sur un outil, le titre et une phrase. Les paragraphes d'introduction suivants
   // (mode d'emploi) passent dans un bloc « Comment ça marche », replié, juste dessous.
   function enteteCourt() {
@@ -833,8 +867,10 @@ window.MiniOutils = (function () {
     if (!h1) return;
     var premier = h1.nextElementSibling;
     if (!premier || premier.tagName !== "P") return;
-    var suite = [], el = premier.nextElementSibling;
+    // Introduction : la première phrase reste sous le titre ; la fin du paragraphe rejoint le mode d'emploi.
+    var suite = [], fin = apresPremierePhrase(premier), el = premier.nextElementSibling;
     while (el && el.tagName === "P" && !el.classList.contains("eyebrow")) { suite.push(el); el = el.nextElementSibling; }
+    if (fin) suite.unshift(fin);
     if (!suite.length) return;
     var bloc = document.createElement("details");
     bloc.className = "mode-emploi";
@@ -941,7 +977,10 @@ window.MiniOutils = (function () {
 
   // Remplit <nav id="menu"> et branche l'ouverture du menu sur petit écran.
   // Raccourci de la recherche du menu, écrit comme sur le clavier du poste : ⌘K sur Mac, Ctrl+K ailleurs.
-  var RACCOURCI = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent) ? "⌘K" : "Ctrl+K";
+  var SUR_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
+  var RACCOURCI = SUR_MAC ? "⌘K" : "Ctrl+K";
+  // Un raccourci cité dans un texte (« Ctrl+S », « Ctrl S ») : « ⌘S » sur Mac.
+  function touches(texte) { return SUR_MAC ? String(texte).replace(/Ctrl[+ ]([A-Z])\b/g, "⌘$1") : texte; }
   // Bouton qui réduit ou rouvre le menu de gauche sur ordinateur : Square Half (Phosphor, graisse Fill).
   var ICONE_REPLIER = '<svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M200,40H56A16,16,0,0,0,40,56V200a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V56A16,16,0,0,0,200,40ZM56,56h72V200H56Z"/></svg>';
   var replieMenu = function () {};
@@ -990,10 +1029,13 @@ window.MiniOutils = (function () {
       // de l'outil pour lire les libellés des comptes.
       '<div class="recherche-menu"><button type="button" id="ouvrir-pcg" class="ouvrir-pcg" aria-label="Plan de comptes" ' +
       'title="Plan de comptes : ouvrir dans une fenêtre à part, pour lire les libellés des comptes">' + icone("listeNumeros", 16) + '</button>' +
+      '<svg class="loupe" width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"/></svg>' +
       '<input id="recherche-menu" type="search" autocomplete="off" spellcheck="false" ' +
       'placeholder="Chercher un outil ' + RACCOURCI + '" aria-label="Rechercher un outil dans le menu" aria-keyshortcuts="Control+K Meta+K" title="Ctrl+K ou ⌘K">' +
       '<button type="button" id="effacer-recherche" class="effacer-recherche" aria-label="Annuler la recherche" title="Annuler la recherche" hidden>' +
       ICONE_EFFACER + '</button></div>' +
+      // Résultats de la recherche : sous le champ dans le bandeau, à la place des catégories à gauche.
+      '<div class="resultats-bandeau" id="resultats-bandeau" hidden></div>' +
       '<div class="defile">' +
       // Accueil, manifeste, compte et dossiers : toujours affichés dans le menu de gauche, sans titre ;
       // dans le bandeau, une liste comme les autres, sous une icône de maison.
@@ -1025,6 +1067,10 @@ window.MiniOutils = (function () {
                ' title="' + o.nom + '"' + (o.mots ? ' data-mots="' + o.mots + '"' : '') + '><span class="lib">' + o.nom + '</span></a>';
       }).join(""), "outil")) +
       // Référentiel : entrées rangées par sous-catégorie (champ « sous »), comme les catégories d'outils.
+      // Bandeau : Wiki, Référentiel et À propos se rangent sous « Plus », côte à côte dans une même liste.
+      // Dans le menu de gauche et sur téléphone, l'enveloppe s'efface (commun.css) : rien n'y change.
+      '<h2 class="titre-plus"><button type="button" class="rubrique" data-cle="plus" aria-expanded="false" aria-controls="rubrique-plus"><span>Plus</span>' + CHEVRON + '</button></h2>' +
+      '<div class="groupe groupe-plus" id="rubrique-plus" hidden>' +
       rubrique("wiki", "Wiki", entreesOutils(WIKI, "entree")) +
       rubrique("referentiel", "Référentiel", entreesOutils(REFERENTIEL, "entree")) +
       rubrique("a-propos", "À propos", [
@@ -1039,7 +1085,7 @@ window.MiniOutils = (function () {
       }).join("") +
       '<a class="entree" href="ressources.html"' + (page === "ressources.html" ? ' aria-current="page"' : '') +
       ' title="Kit de communication"><span class="num">' + ICONE_GOODIES + '</span>' +
-      '<span class="lib">Kit de communication</span></a>') +
+      '<span class="lib">Kit de communication</span></a>') + '</div>' +
       // Réglages (depuis 1.151.20) : dans le bandeau, un bouton à part, après « À propos », qui ouvre
       // l'apparence et le rangement des outils ; dans le menu de gauche, le bloc reste en fin de liste.
       '<h2 class="titre-site titre-reglages"><button type="button" class="rubrique" data-cle="reglages" aria-expanded="false" aria-controls="rubrique-reglages" ' +
@@ -1068,8 +1114,6 @@ window.MiniOutils = (function () {
       // Dans le bandeau, ce bloc s'ouvre sous un bouton qui porte le nombre de lignes empilées.
       '<button type="button" class="pile-bandeau" id="pile-bandeau" aria-expanded="false" aria-controls="pile-zone" hidden></button>' +
       '<div class="pile-zone" id="pile-zone" hidden></div>' +
-      // Bandeau : résultats de la recherche, sous le champ.
-      '<div class="resultats-bandeau" id="resultats-bandeau" hidden></div>' +
       '<div class="pied">' +
       '<button id="installer" type="button">Installer l’application</button>' +
       '<span id="installer-info" role="status" hidden></span>' +
@@ -1087,6 +1131,7 @@ window.MiniOutils = (function () {
       if (n) n.insertAdjacentHTML("beforeend", PASTILLE_NOUVEAU);
     });
     marqueHorsCabinet(nav);
+    if (nav.querySelector("#rubrique-plus .rubrique.ici")) nav.querySelector('.rubrique[data-cle="plus"]').classList.add("ici");
     // Rangement des outils : par catégorie (le menu tel que construit ci-dessus) ou dans l'ordre du
     // cycle comptable d'un dossier. Les entrées existantes sont déplacées, pas recréées : pastilles,
     // marques et écouteurs du menu restent valables, et l'outil ouvert ne perd rien de sa saisie.
@@ -1200,18 +1245,23 @@ window.MiniOutils = (function () {
     majPile(false);
     // Décor des feuilles empilées retiré depuis 1.157.0 (lot 3 des réglages façon application Mac).
     // Menu réduit sur ordinateur (classe « menu-replie ») : le CSS en fait un bandeau en haut de la
-    // page, où chaque catégorie ouvre sa liste au survol ou au clic. C'est l'affichage par défaut depuis
-    // la 1.82.3 ; le menu à gauche n'est repris que si on l'a choisi sur ce poste (valeur « 0 »), et ce
-    // choix vaut pour toutes les pages. Sur petit écran, le menu reste un volet dans les deux cas.
+    // page, où chaque catégorie ouvre sa liste au survol ou au clic. Sans choix gardé sur ce poste, le
+    // menu est à gauche dès 1 440 px de large, comme dans une application Mac, et en bandeau en dessous.
+    // Un clic sur le bouton garde le choix (« 0 » à gauche, « 1 » en bandeau) pour toutes les pages.
+    // Même règle dans avant.js. Sur petit écran, le menu reste un volet dans les deux cas.
     var CLE_REPLIE = "mini-outils-menu-replie", boutonReplier = $("replier-menu"), boutonPile = $("pile-bandeau");
     var petit = window.matchMedia("(max-width: 820px)");
     var enBandeau = function () { return document.body.classList.contains("menu-replie") && !petit.matches; };
+    // Titres qui portent des entrées : sans « Plus », dont les trois listes sont déjà comptées.
     var rubriques = function () { return Array.prototype.slice.call(nav.querySelectorAll(".rubrique")); };
+    var rubriquesSeules = function () { return rubriques().filter(function (b) { return b.getAttribute("data-cle") !== "plus"; }); };
+    // Titres placés dans « Plus » : de simples intertitres quand le menu est en bandeau.
+    var dansPlus = function (b) { return !!b.closest("#rubrique-plus"); };
     // Déplie une seule catégorie (aucune sans « cle ») et replie les autres.
     var deplie = function (cle) {
       rubriques().forEach(function (b) {
         var oui = b.getAttribute("data-cle") === cle;
-        b.setAttribute("aria-expanded", String(oui));
+        if (b.getAttribute("aria-disabled") !== "true") b.setAttribute("aria-expanded", String(oui));
         $("rubrique-" + b.getAttribute("data-cle")).hidden = !oui;
       });
     };
@@ -1242,13 +1292,15 @@ window.MiniOutils = (function () {
     };
     // Catégories dans leur état de départ : fermées dans le bandeau ; à gauche, celle de la page dépliée.
     var remetRubriques = function () {
-      var ici = nav.querySelector(".rubrique.ici:not([data-cle='site'])");
+      var ici = nav.querySelector(".rubrique.ici:not([data-cle='site']):not([data-cle='plus'])");
       deplie(!enBandeau() && ici ? ici.getAttribute("data-cle") : undefined);
       $("resultats-bandeau").hidden = true;
       // Téléphone : Référentiel et À propos restent dépliés (commun.css) ; leurs titres le disent.
       Array.prototype.forEach.call(nav.querySelectorAll("h2:not(.outil) .rubrique"), function (b) {
-        if (petit.matches) { b.setAttribute("aria-expanded", "true"); b.setAttribute("aria-disabled", "true"); }
+        var fixe = petit.matches || (enBandeau() && dansPlus(b));
+        if (fixe) { b.setAttribute("aria-expanded", "true"); b.setAttribute("aria-disabled", "true"); }
         else b.removeAttribute("aria-disabled");
+        b.tabIndex = enBandeau() && dansPlus(b) ? -1 : 0;
       });
     };
     replieMenu = function (etat, memorise) {
@@ -1257,11 +1309,17 @@ window.MiniOutils = (function () {
       boutonReplier.title = etat ? "Remettre le menu à gauche" : "Réduire le menu en bandeau";
       boutonReplier.setAttribute("aria-label", boutonReplier.title);
       remetRubriques();
-      if (memorise) try { if (etat) localStorage.removeItem(CLE_REPLIE); else localStorage.setItem(CLE_REPLIE, "0"); } catch (e) {}
+      if (memorise) try { localStorage.setItem(CLE_REPLIE, etat ? "1" : "0"); } catch (e) {}
     };
-    var replieAuDepart = true;
-    try { replieAuDepart = localStorage.getItem(CLE_REPLIE) !== "0"; } catch (e) {}
-    replieMenu(replieAuDepart, false);
+    var large = window.matchMedia("(min-width: 1440px)");
+    var placeChoisie = function () { try { return localStorage.getItem(CLE_REPLIE); } catch (e) { return null; } };
+    var enBandeauVoulu = function () { var c = placeChoisie(); return c ? c !== "0" : !large.matches; };
+    replieMenu(enBandeauVoulu(), false);
+    // Fenêtre élargie ou rétrécie : le menu suit, tant qu'aucune place n'a été choisie.
+    if (large.addEventListener) large.addEventListener("change", function () {
+      if (placeChoisie()) return;
+      vide(); replieMenu(enBandeauVoulu(), false); majRecherche();
+    });
     boutonReplier.addEventListener("click", function () {
       vide();   // une recherche en cours n'a pas le même affichage des deux côtés
       replieMenu(!document.body.classList.contains("menu-replie"), true);
@@ -1291,7 +1349,7 @@ window.MiniOutils = (function () {
       if (!survole(e)) return;
       clearTimeout(minuteur);
       var b = e.target.closest(".rubrique");
-      if (b && $("resultats-bandeau").hidden) ouvreListe(b);
+      if (b && b.getAttribute("aria-disabled") !== "true" && $("resultats-bandeau").hidden) ouvreListe(b);
     });
     nav.addEventListener("pointerleave", function (e) {
       if (!survole(e)) return;
@@ -1311,21 +1369,21 @@ window.MiniOutils = (function () {
     document.addEventListener("pointerdown", function (e) { if (!nav.contains(e.target) && !e.target.closest("dialog")) fermeListes(); });
     nav.addEventListener("focusout", function (e) { if (e.relatedTarget && !nav.contains(e.relatedTarget) && !e.relatedTarget.closest("dialog")) fermeListes(); });
     nav.addEventListener("keydown", function (e) {
-      if (e.key === "Escape" && nav.classList.contains("pile-ouverte") && !nav.querySelector(".rubrique[aria-expanded='true']")) {
+      if (e.key === "Escape" && nav.classList.contains("pile-ouverte") && !nav.querySelector(".rubrique[aria-expanded='true']:not([aria-disabled='true'])")) {
         var bp = $("pile-bandeau"); if (bp) bp.click(); if (bp) bp.focus(); return;
       }
       if (e.key !== "Escape" || !enBandeau() || e.target === champ) return;
-      var b = nav.querySelector(".rubrique[aria-expanded='true']");
+      var b = nav.querySelector(".rubrique[aria-expanded='true']:not([aria-disabled='true'])");
       fermeListes();
       if (b) b.focus();
     });
 
-    // Recherche du menu : elle filtre les entrées à la frappe, toutes catégories confondues.
+    // Recherche du menu : elle liste les entrées à la frappe, toutes catégories confondues, la plus
+    // probable en tête (rangRecherche : nom qui commence par le mot, nom, mots-clés, catégorie).
     // Chaque mot saisi doit se retrouver dans le nom de la page, dans celui de sa catégorie
-    // ou dans ses mots-clés (sigles, comptes : « IK », « 408 »), sans tenir compte des accents ni des majuscules. Les catégories qui ont
-    // un résultat se déplient, les autres disparaissent ; vider le champ remet le menu
-    // comme il était. Entrée ouvre le premier résultat, Échap vide le champ.
-    var champ = $("recherche-menu"), avant = null;
+    // ou dans ses mots-clés (sigles, comptes : « IK », « 408 »), sans tenir compte des accents ni des majuscules. Vider le champ
+    // remet le menu comme il était. Entrée ouvre le premier résultat, Échap vide le champ.
+    var champ = $("recherche-menu"), noteEntree = $("menu-entree");
     var simple = function (t) { return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); };
     var correspond = function (mots, texte) { return mots.every(function (m) { return texte.indexOf(m) !== -1; }); };
     // Outil masqué en mode cabinet : jamais dans les résultats.
@@ -1338,18 +1396,25 @@ window.MiniOutils = (function () {
     nav.appendChild(zoneAnnonce);
     var annonce = function (t) { zoneAnnonce.textContent = t; };
     var resultats = function (mots) {
-      var zone = $("resultats-bandeau");
+      var zone = $("resultats-bandeau"), trouves = [];
       fermeListes();
+      zone.hidden = true;
       zone.textContent = "";
+      nav.classList.toggle("en-recherche", !!mots.length);
       if (!mots.length) return;
-      rubriques().forEach(function (b) {
+      rubriquesSeules().forEach(function (b) {
         var titre = simple(b.textContent);
         Array.prototype.forEach.call($("rubrique-" + b.getAttribute("data-cle")).querySelectorAll(".entree"), function (a) {
-          if (cachee(a) || !correspond(mots, titre + " " + simple(a.querySelector(".lib").textContent + " " + (a.getAttribute("data-mots") || "")))) return;
-          var copie = a.cloneNode(true);
-          copie.removeAttribute("id");
-          zone.appendChild(copie);
+          var nom = simple(a.querySelector(".lib").textContent), cles = simple(a.getAttribute("data-mots") || "");
+          if (cachee(a) || a.id === "entree-installer" || !correspond(mots, titre + " " + nom + " " + cles)) return;
+          trouves.push({ entree: a, rang: rangRecherche(mots, nom, cles), ordre: trouves.length });
         });
+      });
+      trouves.sort(function (x, y) { return x.rang - y.rang || x.ordre - y.ordre; });
+      trouves.forEach(function (t) {
+        var copie = t.entree.cloneNode(true);
+        copie.removeAttribute("id");
+        zone.appendChild(copie);
       });
       if (!zone.firstChild) {
         var rien = $("menu-aucun").cloneNode(true);
@@ -1358,60 +1423,28 @@ window.MiniOutils = (function () {
         zone.appendChild(rien);
       }
       zone.hidden = false;
+      astuce(zone);
       annonce(zone.querySelector(".entree") ? zone.querySelectorAll(".entree").length + (zone.querySelectorAll(".entree").length > 1 ? " outils trouvés" : " outil trouvé") : "Aucun outil trouvé");
       // Sous le champ, comme les listes des catégories sous leur titre : bord gauche aligné sur le
       // champ, au moins aussi large que lui, sans sortir du bandeau à droite.
+      if (!enBandeau()) return;
       var r = champ.getBoundingClientRect(), n = nav.getBoundingClientRect();
       zone.style.setProperty("--l", Math.max(290, r.width) + "px");
       zone.style.setProperty("--x", Math.max(8, Math.min(r.left - n.left, nav.clientWidth - zone.offsetWidth - 8)) + "px");
     };
-    var premierResultat = function () { return nav.querySelector((enBandeau() ? "#resultats-bandeau" : ".defile") + " .entree:not([hidden])"); };
-    var filtre = function () {
-      var mots = simple(champ.value).split(/\s+/).filter(Boolean);
-      var titres = nav.querySelectorAll(".rubrique");
-      if (enBandeau()) { resultats(mots); return; }
-      if (!mots.length) {
-        if (!avant) return;
-        Array.prototype.forEach.call(nav.querySelectorAll(".defile .entree"), function (a) { a.hidden = false; });
-        Array.prototype.forEach.call(titres, function (b) {
-          b.parentNode.hidden = false;
-          b.setAttribute("aria-expanded", String(avant[b.getAttribute("data-cle")]));
-          $("rubrique-" + b.getAttribute("data-cle")).hidden = !avant[b.getAttribute("data-cle")];
-        });
-        $("menu-aucun").hidden = true;
-        astuce();
-        avant = null;
-        return;
-      }
-      if (!avant) {
-        avant = {};
-        Array.prototype.forEach.call(titres, function (b) { avant[b.getAttribute("data-cle")] = b.getAttribute("aria-expanded") === "true"; });
-      }
-      var trouves = 0;
-      Array.prototype.forEach.call(titres, function (b) {
-        var groupe = $("rubrique-" + b.getAttribute("data-cle")), titre = simple(b.textContent), nombre = 0;
-        Array.prototype.forEach.call(groupe.querySelectorAll(".entree"), function (a) {
-          a.hidden = cachee(a) || !correspond(mots, titre + " " + simple(a.querySelector(".lib").textContent + " " + (a.getAttribute("data-mots") || "")));
-          if (!a.hidden) nombre++;
-        });
-        b.parentNode.hidden = !nombre;
-        b.setAttribute("aria-expanded", String(nombre > 0));
-        groupe.hidden = !nombre;
-        trouves += nombre;
-      });
-      $("menu-aucun").hidden = trouves > 0;
-      astuce();
-    };
-    // Note sous les résultats : la touche Entrée ouvre le premier, dont le nom est rappelé.
-    var astuce = function () {
-      var note = $("menu-entree"), premier = champ.value.trim() && nav.querySelector(".defile .entree:not([hidden])");
-      note.hidden = !premier;
+    var premierResultat = function () { return nav.querySelector("#resultats-bandeau .entree"); };
+    var filtre = function () { resultats(simple(champ.value).split(/\s+/).filter(Boolean)); };
+    // Note sous les résultats (menu de gauche) : la touche Entrée ouvre le premier, dont le nom est rappelé.
+    var astuce = function (zone) {
+      var note = noteEntree, premier = premierResultat();
+      note.hidden = !premier || enBandeau();
       note.textContent = "";
-      if (!premier) return;
+      if (note.hidden) return;
       var touche = document.createElement("kbd"), nom = document.createElement("strong");
       touche.textContent = "Entrée ↵";
-      nom.textContent = (premier.querySelector(".lib") || premier).textContent.trim();
+      nom.textContent = premier.querySelector(".lib").textContent.trim();
       note.append("Appuyez sur ", touche, " pour ouvrir « ", nom, " », le premier résultat.");
+      zone.appendChild(note);
     };
     // La croix crème au bout du champ n'apparaît que s'il y a du texte ; elle vide le champ
     // comme Échap et y laisse le curseur.
@@ -1432,7 +1465,7 @@ window.MiniOutils = (function () {
         if (premier && champ.value.trim()) location.href = premier.getAttribute("href");
       }
       // Bandeau : Tab ou flèche bas mène droit aux résultats, sans traverser les catégories et la pile.
-      if (enBandeau() && !$("resultats-bandeau").hidden && ((e.key === "Tab" && !e.shiftKey) || e.key === "ArrowDown")) {
+      if (!$("resultats-bandeau").hidden && ((e.key === "Tab" && !e.shiftKey && enBandeau()) || e.key === "ArrowDown")) {
         var p1 = premierResultat();
         if (p1) { e.preventDefault(); p1.focus(); }
       }
@@ -1446,6 +1479,43 @@ window.MiniOutils = (function () {
         e.preventDefault();
         (liens[i - 1] && e.key === "ArrowUp" ? liens[i - 1] : champ).focus();
       } else if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); champ.focus(); vide(); }
+    });
+
+    // Flèches dans le menu, hors du champ de recherche. Bandeau : gauche et droite d'une catégorie à
+    // l'autre, bas pour entrer dans sa liste. À gauche : haut et bas d'une ligne visible à l'autre,
+    // droite pour déplier une catégorie, gauche pour la replier.
+    var visibles = function (selecteur, dans) {
+      return Array.prototype.filter.call((dans || nav).querySelectorAll(selecteur), function (x) { return x.offsetParent && x.getAttribute("tabindex") !== "-1"; });
+    };
+    nav.addEventListener("keydown", function (e) {
+      if (petit.matches || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !/^Arrow/.test(e.key)) return;
+      var ici = e.target.closest(".rubrique, .entree");
+      if (!ici || ici.closest("#resultats-bandeau")) return;
+      var va = function (x) { if (x) { e.preventDefault(); x.focus(); } };
+      var titre = ici.classList.contains("rubrique"), pas = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : -1, l;
+      if (enBandeau()) {
+        l = visibles(".rubrique").filter(function (b) { return !dansPlus(b); });
+        if (/Left|Right/.test(e.key)) {
+          var b = titre ? ici : nav.querySelector(".rubrique[aria-expanded='true']:not([aria-disabled='true'])"), suivant = l[(l.indexOf(b) + pas + l.length) % l.length];
+          va(suivant);
+          if (!titre && suivant) { ouvreListe(suivant); va(visibles(".entree", $("rubrique-" + suivant.getAttribute("data-cle")))[0]); }
+        } else if (titre) {
+          if (pas > 0) { ouvreListe(ici); va(visibles(".entree", $("rubrique-" + ici.getAttribute("data-cle")))[0]); }
+        } else {
+          var liste = ici.closest("#rubrique-plus") || ici.closest(".groupe"), e2 = visibles(".entree", liste), i = e2.indexOf(ici) + pas;
+          va(i < 0 ? nav.querySelector('.rubrique[aria-controls="' + liste.id + '"]') : e2[Math.min(i, e2.length - 1)]);
+        }
+        return;
+      }
+      if (/Left|Right/.test(e.key)) {
+        var cible = titre ? ici : ici.closest(".groupe") && nav.querySelector('.rubrique[aria-controls="' + ici.closest(".groupe").id + '"]');
+        if (!cible || !cible.offsetParent) return;
+        if (titre && (ici.getAttribute("aria-expanded") === "true") !== (pas > 0)) { e.preventDefault(); ici.click(); }
+        else if (!titre && pas < 0) va(cible);
+        return;
+      }
+      l = visibles(".defile .rubrique, .defile .entree");
+      va(l[l.indexOf(ici) + pas]);
     });
 
     var ouvrir = $("ouvrir"), fond = $("fond"), fermer = $("fermer-menu");
@@ -1468,7 +1538,7 @@ window.MiniOutils = (function () {
     fermer.addEventListener("click", function () { bascule(false); });
     // Petit écran : pas de raccourci clavier.
     var majRecherche = function () {
-      champ.placeholder = petit.matches ? "Chercher un outil" : enBandeau() ? "Chercher un outil " + RACCOURCI : "Chercher un outil " + RACCOURCI;
+      champ.placeholder = petit.matches ? "Chercher un outil" : enBandeau() ? "Chercher " + RACCOURCI : "Chercher un outil " + RACCOURCI;
     };
     majRecherche();
     inertes();
@@ -1484,7 +1554,7 @@ window.MiniOutils = (function () {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (touche === "k" || e.code === "KeyK")) {
         e.preventDefault();
         bascule(true);
-        champ.focus();
+        champ.focus({ preventScroll: true });
         champ.select();
       }
     }, true);
@@ -1861,8 +1931,7 @@ window.MiniOutils = (function () {
   // champ) ouvre la liste des raccourcis.
   var fenetreRaccourcis = null;
   function raccourcisClavier() {
-    var mac = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-    var mod = mac ? "⌘" : "Ctrl";
+    var mod = SUR_MAC ? "⌘" : "Ctrl";
     document.addEventListener("keydown", function (e) {
       if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key === "Enter") {
         var b = $("copier");
@@ -1877,7 +1946,9 @@ window.MiniOutils = (function () {
         fenetreRaccourcis = document.createElement("dialog");
         fenetreRaccourcis.className = "confirmation raccourcis";
         fenetreRaccourcis.setAttribute("aria-labelledby", "raccourcis-titre");
-        var lignes = [[mod + " K", "Chercher un outil"], [mod + " Entrée", "Copier les écritures de l'outil"],
+        var lignes = [[mod + " K", "Chercher un outil"], [mod + " S", "Sauvegarder dans vos dossiers"], [mod + " Entrée", "Copier les écritures de l'outil"],
+                      [mod + " Z", "Rétablir les saisies, juste après « Vider », « Remettre l'exemple » ou un import"],
+                      ["← ↑ ↓ →", "Se déplacer dans le menu, ses listes et les panneaux de la barre"],
                       ["Échap", "Fermer une fenêtre, une liste ou la pile"], ["Tab", "Passer au champ suivant ; le premier Tab propose « Aller au contenu »"],
                       ["?", "Afficher cette liste"]];
         fenetreRaccourcis.innerHTML = '<p class="confirmation-titre" id="raccourcis-titre">Raccourcis clavier</p><dl></dl>' +
@@ -2060,15 +2131,69 @@ window.MiniOutils = (function () {
       confirmer("Vider les écritures empilées ?",
         "Les " + lignes.length + " lignes empilées seront retirées de la pile. Celles déjà collées dans votre logiciel comptable ne sont pas touchées.",
         "Vider la pile", function () {
+          var avant = litPile();
           ecritPile({ lots: [] });
           majPile(false);
           majListePile();
+          annulable("Pile vidée.", function () { ecritPile(avant); majPile(false); majListePile(); }, "Écritures remises dans la pile.");
           // Le bouton « Vider » a disparu avec la pile : le focus va à la recherche du menu.
           setTimeout(function () { if ($("recherche-menu")) $("recherche-menu").focus(); }, 0);
         });
     });
     zone.appendChild(bloc);
   }
+
+  // Message bref en bas de l'écran, avec un bouton facultatif (« Annuler ») : un seul à la fois, le
+  // dernier remplace le précédent. Texte vide : il se referme. options : { bouton, action, erreur, duree }.
+  var bref = null, finBref = 0;
+  function notifie(texte, options) {
+    var o = options || {};
+    clearTimeout(finBref);
+    if (!bref) {
+      if (!texte) return;
+      bref = document.createElement("div");
+      bref.id = "message-bref";
+      bref.innerHTML = '<span role="status"></span><button type="button" hidden></button>';
+      document.body.appendChild(bref);
+      bref.addEventListener("mouseenter", function () { clearTimeout(finBref); });
+      bref.addEventListener("mouseleave", function () { finBref = setTimeout(function () { notifie(""); }, 4000); });
+    }
+    var b = bref.querySelector("button");
+    if (!texte) { bref.classList.remove("visible"); b.hidden = true; return; }
+    bref.querySelector("span").textContent = texte;
+    bref.classList.toggle("erreur", !!o.erreur);
+    b.hidden = !o.bouton;
+    b.textContent = o.bouton || "";
+    b.onclick = function () { notifie(""); if (o.action) o.action(); };
+    bref.classList.add("visible");
+    finBref = setTimeout(function () { notifie(""); }, o.duree || (o.erreur ? 12000 : 6000));
+  }
+  // Action qui se rattrape : le message porte « Annuler », et Ctrl+Z (⌘Z) fait de même tant que rien n'a
+  // été retapé ; ensuite, Ctrl+Z redevient celui du navigateur, dans le champ. « defaire » remet l'état d'avant.
+  var retour = null, finRetour = 0;
+  function annulable(texte, defaire, fait) {
+    var annule = function () { retour = null; defaire(); notifie(fait || "Saisies rétablies."); };
+    retour = annule;
+    clearTimeout(finRetour);
+    finRetour = setTimeout(function () { if (retour === annule) retour = null; }, 300000);
+    notifie(texte, { bouton: "Annuler", action: annule, duree: 12000 });
+  }
+  document.addEventListener("input", function (e) { if (e.isTrusted) retour = null; }, true);
+  document.addEventListener("change", function (e) { if (e.isTrusted) retour = null; }, true);
+  document.addEventListener("keydown", function (e) {
+    if (!retour || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || (e.key || "").toLowerCase() !== "z") return;
+    if (document.querySelector("dialog[open]")) return;
+    e.preventDefault();
+    retour();
+  });
+  // « Vider » et « Remettre l'exemple » : l'état de l'outil est relevé avant (en capture sur la fenêtre,
+  // donc avant les écouteurs des pages), et proposé à l'annulation s'il a changé.
+  window.addEventListener("click", function (e) {
+    var b = e.target.closest && e.target.closest("#vider, #reinit"), D = window.MiniDossiers;
+    if (!b || !D || !D.instantane || !D.outilPresent()) return;
+    var s = D.instantane(), texte = b.id === "reinit" && /exemple/.test(b.textContent) ? "Exemple remis." : "Saisies effacées.";
+    setTimeout(function () { if (D.differeDe(s)) annulable(texte, function () { D.rappelle(s); }); }, 0);
+  }, true);
 
   // Fenêtre de confirmation au style du site, à la place de celle du navigateur.
   // « faire » n'est appelé que si l'on confirme ; Échap, « Annuler » ou un clic sur le fond annulent.
@@ -2084,8 +2209,9 @@ window.MiniOutils = (function () {
   //   b.bouton("sauvegarder", "Sauvegarder", "Sauvegarder (Ctrl+S)", "", action, true);
   //   b.invite(texte) affiche la bulle « Connectez-vous … » ; b.pose(element, trace) pose une icône.
   // Un onglet désactivé (bouton.disabled) ne s'ouvre pas ; une ligne se désactive de même.
+  var barreCourante = null;
   function barreActions() {
-    var svg = function (trace, t) { return trace ? '<svg class="icone" width="' + t + '" height="' + t + '" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" focusable="false"><path d="' + (TRACES[trace] || trace) + '"/></svg>' : ""; };
+    var svg = function (trace, t) { if (/^<svg/.test(trace || "")) return trace; return trace ? '<svg class="icone" width="' + t + '" height="' + t + '" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true" focusable="false"><path d="' + (TRACES[trace] || trace) + '"/></svg>' : ""; };
     var dock = document.createElement("div"); dock.className = "barre-actions"; dock.id = "barreActions";
     dock.innerHTML = '<div class="bulle-sauvegarde" role="status" hidden></div><div class="ba-panneau"><div class="ba-vues"></div><div class="ba-filet"></div></div>' +
       '<div class="ba-barre"><span class="ba-etat" id="nonSauve" hidden>Non sauvegardé</span><span class="ba-etat fait" id="sauve" hidden></span></div>';
@@ -2094,13 +2220,15 @@ window.MiniOutils = (function () {
     if (hote && window.matchMedia && matchMedia("(min-width: 821px)").matches) { hote.appendChild(dock); dock.classList.add("dans-barre"); }
     else document.body.appendChild(dock);
     var panneau = dock.querySelector(".ba-panneau"), vues = dock.querySelector(".ba-vues"), barre = dock.querySelector(".ba-barre"), bulle = dock.querySelector(".bulle-sauvegarde");
-    var onglets = [], actif = null, minuteur = null, survol = window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches;
+    var onglets = [], actif = null, ouvertA = 0, minuteur = null, survol = window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches;
     var DUREE = 340;
     function vueDe(o) { return document.getElementById(o.getAttribute("aria-controls")); }
     function ouvre(o, auClavier) {
       clearTimeout(minuteur);
       if (o.disabled || actif === o) { if (auClavier && actif === o) { var p = vueDe(o).querySelector(".ba-ligne:not(:disabled)"); if (p) p.focus(); } return; }
       bulle.hidden = true;
+      if (o.actualise) o.actualise();
+      ouvertA = Date.now();
       onglets.forEach(function (x) { x.setAttribute("aria-expanded", String(x === o)); vueDe(x).hidden = x !== o; });
       actif = o;
       dock.classList.add("ouvert");
@@ -2144,7 +2272,7 @@ window.MiniOutils = (function () {
       pose: function (el, trace) { var t = el.classList.contains("ba-pastille") ? 20 : 18; var cible = el.querySelector(".ba-icone"); if (cible) cible.innerHTML = svg(trace, t); },
       bouton: function (id, libelle, titre, trace, action, principal) {
         var b = document.createElement("button");
-        b.type = "button"; b.id = id; b.className = "ba-onglet" + (principal ? " principal" : ""); b.title = titre;
+        b.type = "button"; b.id = id; b.className = "ba-onglet" + (principal ? " principal" : ""); b.title = touches(titre);
         b.innerHTML = '<span class="ba-icone">' + svg(trace, 18) + '</span><span class="ba-libelle"></span>';
         b.querySelector(".ba-libelle").textContent = libelle;
         b.addEventListener("click", function () { ferme(false); action(); });
@@ -2160,18 +2288,27 @@ window.MiniOutils = (function () {
         b.setAttribute("aria-controls", vue.id);
         var faits = lignes.map(function (c) {
           var l = document.createElement("button");
-          l.type = "button"; l.className = "ba-ligne"; l.setAttribute("role", "menuitem"); if (c.id) l.id = c.id;
+          l.type = "button"; l.className = "ba-ligne" + (c.separe ? " separe" : "") + (c.danger ? " danger" : ""); l.setAttribute("role", "menuitem"); if (c.id) l.id = c.id;
           l.innerHTML = '<span class="ba-pastille' + (c.plein ? "" : " claire") + '"><span class="ba-icone">' + svg(c.icone, 20) + '</span></span><span class="ba-texte"><strong></strong><small></small></span>' + (c.etiquette ? '<span class="ba-etiquette"></span>' : "");
           l.querySelector("strong").textContent = c.titre;
           l.querySelector("small").textContent = c.texte || "";
-          if (c.etiquette) l.querySelector(".ba-etiquette").textContent = c.etiquette;
+          if (c.etiquette) l.querySelector(".ba-etiquette").textContent = touches(c.etiquette);
           l.addEventListener("click", function () { if (l.disabled) return; ferme(false); c.action(); });
           vue.appendChild(l);
           return l;
         });
+        b.actualise = function () {
+          lignes.forEach(function (c, i) {
+            var s = c.source && document.getElementById(c.source);
+            if (!c.source) return;
+            faits[i].hidden = !s || getComputedStyle(s).display === "none";
+            if (s) { faits[i].querySelector("strong").textContent = s.textContent.trim(); faits[i].querySelector("small").textContent = s.title; }
+          });
+        };
         vues.appendChild(vue);
-        b.addEventListener("click", function (e) { actif === b ? ferme(false) : ouvre(b, e.detail === 0); });
-        b.addEventListener("keydown", function (e) { if (e.key === "ArrowUp") { e.preventDefault(); ouvre(b, true); } });
+        // Le survol vient d'ouvrir le panneau : le clic qui suit ne le referme pas.
+        b.addEventListener("click", function (e) { if (actif !== b) ouvre(b, e.detail === 0); else if (Date.now() - ouvertA > 500) ferme(false); });
+        b.addEventListener("keydown", function (e) { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); ouvre(b, true); } });
         if (survol) b.addEventListener("mouseenter", function () { clearTimeout(minuteur); if (!b.disabled) minuteur = setTimeout(function () { ouvre(b, false); }, actif ? 0 : 120); });
         onglets.push(b);
         b.lignes = faits;
@@ -2190,6 +2327,7 @@ window.MiniOutils = (function () {
         bulle.hidden = false;
       }
     };
+    barreCourante = api;
     return api;
   }
 
@@ -2215,13 +2353,21 @@ window.MiniOutils = (function () {
   };
   // Tout autre outil dont le contenu s'enregistre dans un dossier : son justificatif PDF, s'il en a un (depuis 1.159.0).
   var BARRE_DEFAUT = [["pdf", "Justificatif PDF", "Le calcul, pour le dossier", "Interne"]];
-  // Onglet « Dossier » de la barre du bas : « Importer » et « Exporter », les mêmes que dans le menu en haut
-  // de l'outil (boutons posés par dossiers.js), à la suite de Ouvrir et Sauvegarder (depuis 1.151.24).
+  // Onglet « Dossier » : la suite des commandes, après Ouvrir et Sauvegarder. Elles cliquent sur les
+  // boutons posés par dossiers.js, masqués depuis que la barre les porte tous (l'encadré bleu « Menu »
+  // a disparu). « source » : bouton dont la ligne reprend le texte et la présence à chaque ouverture
+  // (« Remettre l'exemple » s'appelle « Nouvelle note » ou « Nouvelle liste » sur certains outils).
   function lignesFichier() {
     var clic = function (id) { return function () { var b = document.getElementById(id); if (b && !b.disabled) b.click(); }; };
     return [
+      { titre: "Enregistrer sous", texte: "Dans un nouveau dossier", icone: "enregistrerSous", action: function () {
+          var D = window.MiniDossiers;
+          if (D && D.sauvegarderSous() === "connexion" && barreCourante) barreCourante.invite(D.adresseConnexion(), "pour enregistrer dans vos dossiers. « Exporter » garde le contenu dans un fichier, sans compte.");
+        } },
       { titre: "Importer", texte: "Un fichier .ariane ou un PDF du Fil d’Ariane", icone: "importer", action: clic("importer-dossier") },
-      { titre: "Exporter", texte: "Le contenu dans un fichier .ariane", icone: "telecharger", action: clic("exporter-dossier") }
+      { titre: "Exporter", texte: "Le contenu dans un fichier .ariane", icone: "telecharger", action: clic("exporter-dossier") },
+      { titre: "Remettre l'exemple", texte: "Les données de départ", icone: ICONE_REINIT, source: "reinit", separe: true, action: clic("reinit") },
+      { titre: "Vider", texte: "Effacer toutes les saisies", icone: "supprimer", source: "vider", danger: true, action: clic("vider") }
     ];
   }
   function barreOutil() {
@@ -2234,7 +2380,7 @@ window.MiniOutils = (function () {
       if (document.getElementById("barreActions")) return;
       var barre = barreActions();
       var sauvegarder = function () {
-        if (D.sauvegarder() === "connexion") barre.invite(D.adresseConnexion(), "pour sauvegarder dans vos dossiers. La page n'enregistre rien d'elle-même ; l'export en fichier .ariane reste possible depuis le menu en haut de page.");
+        if (D.sauvegarder() === "connexion") barre.invite(D.adresseConnexion(), "pour sauvegarder dans vos dossiers. La page n'enregistre rien d'elle-même ; l'export en fichier .ariane reste possible dans l'onglet « Dossier ».");
       };
       barre.onglet("ongletDossier", "Dossier", D.TRACE_OUVRIR, [
         { titre: "Ouvrir un dossier", texte: "Reprendre un enregistrement", etiquette: "Mes dossiers", icone: D.TRACE_OUVRIR,
@@ -2260,7 +2406,7 @@ window.MiniOutils = (function () {
       }
       var principal = barre.bouton("sauvegarderBarre", "Sauvegarder", "Sauvegarder (Ctrl+S)", D.TRACE_ENREGISTRER, sauvegarder, true);
       var titre = function () {
-        principal.title = D.connecte() ? "Sauvegarder dans vos dossiers (Ctrl+S)" : "Sauvegarder (Ctrl+S) : connectez-vous pour enregistrer dans vos dossiers";
+        principal.title = touches(D.connecte() ? "Sauvegarder dans vos dossiers (Ctrl+S)" : "Sauvegarder (Ctrl+S) : connectez-vous pour enregistrer dans vos dossiers");
         if (D.connecte()) barre.bulle.hidden = true;
       };
       titre();
@@ -2282,7 +2428,8 @@ window.MiniOutils = (function () {
     })(0);
   }
 
-  function confirmer(titre, texte, action, faire) {
+  // sansIcone : question qui n'efface rien (ouvrir, importer), sans le balai.
+  function confirmer(titre, texte, action, faire, sansIcone) {
     if (!fenetreConfirmation) {
       fenetreConfirmation = document.createElement("dialog");
       fenetreConfirmation.className = "confirmation";
@@ -2307,6 +2454,7 @@ window.MiniOutils = (function () {
     fenetreConfirmation.querySelector(".confirmation-titre").textContent = titre;
     fenetreConfirmation.querySelector(".confirmation-texte").textContent = texte;
     fenetreConfirmation.querySelector('[data-choix="oui"]').textContent = action;
+    fenetreConfirmation.querySelector(".confirmation-icone").hidden = !!sansIcone;
     confirme = faire;
     fenetreConfirmation.showModal();
     // Le choix prudent a le focus : Entrée par réflexe ne vide pas la pile.
@@ -2365,11 +2513,12 @@ window.MiniOutils = (function () {
       retirer.textContent = "Retirer";
       retirer.title = "Retirer ces écritures de la pile";
       retirer.addEventListener("click", function () {
-        var q = litPile();
+        var q = litPile(), avant = litPile();
         q.lots.splice(k, 1);
         ecritPile(q);
         majPile(false);
         majListePile();
+        annulable("Écritures retirées de la pile.", function () { ecritPile(avant); majPile(false); majListePile(); }, "Écritures remises dans la pile.");
       });
       td.append(nom, retirer);
       tete.appendChild(td);
@@ -2409,6 +2558,10 @@ window.MiniOutils = (function () {
     var h1 = contenu.querySelector("h1");
     titre.textContent = (document.title || "").split(" — ")[0] || (h1 ? h1.textContent.replace(/\.\s*$/, "") : "");
     barre.appendChild(titre);
+    // Enregistrement ouvert (dossier — libellé), rempli par dossiers.js : toujours lisible à gauche de la barre.
+    var dossier = document.createElement("span");
+    dossier.id = "barre-page-dossier"; dossier.hidden = true;
+    barre.appendChild(dossier);
     var main = contenu.querySelector("main"), hote = main || contenu;
     hote.insertBefore(barre, hote.firstChild);
     // La barre remonte dans la marge haute de la page, quelle qu'elle soit (32 px en général, 0 sur le wiki).
@@ -2767,7 +2920,7 @@ window.MiniOutils = (function () {
     var etiquette = document.createElement("span");
     etiquette.className = "pastille-exemple";
     etiquette.textContent = "Exemple";
-    etiquette.title = "Les champs contiennent des données d'exemple : remplacez-les ou cliquez sur « Vider ».";
+    etiquette.title = "Les champs contiennent des données d'exemple : remplacez-les, ou choisissez « Vider » dans l'onglet « Dossier ».";
     titre.appendChild(etiquette);
     // Première visite de cet outil sur ce poste : une ligne dit comment s'en servir, une seule fois.
     var CLE_VU = "mini-outils-outils-vus", vus = {};
@@ -3144,10 +3297,12 @@ window.MiniOutils = (function () {
         Promise.resolve(invite.userChoice).then(function () { invite = null; });
         return;
       }
+      var safari = /Safari\//.test(navigator.userAgent) && !/Chrom(e|ium)\/|Edg\/|OPR\//.test(navigator.userAgent) && /Mac/.test(navigator.platform || "") && !(navigator.maxTouchPoints > 1);
       var enApplication = (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches) ||
                           navigator.standalone === true;
       info.textContent = enApplication
         ? "L’application est déjà installée : vous l’utilisez en ce moment."
+        : safari ? "Dans Safari : menu Fichier, puis « Ajouter au Dock ». L’application a son propre stockage : exportez d’abord vos dossiers depuis « Mes dossiers », puis importez-les dans l’application."
         : "Déjà installée sur ce poste, ou installation non proposée par ce navigateur. " +
           "Sinon, ouvrez le menu du navigateur puis « Installer le Fil d’Ariane ».";
       info.hidden = false;
@@ -3757,6 +3912,19 @@ window.MiniOutils = (function () {
   }
   window.addEventListener("load", function () { setTimeout(noteActivite, 0); });
 
+  // Tableaux marqués « data-suivie » : quand ils tiennent dans leur cadre, le cadre cesse de défiler et
+  // leurs en-têtes suivent la page (classe « table-suivie », commun.css).
+  function tablesSuivies() {
+    if (!window.ResizeObserver) return;
+    Array.prototype.forEach.call(document.querySelectorAll(".cadre-table[data-suivie]"), function (cadre) {
+      var table = cadre.querySelector("table");
+      var mesure = function () { cadre.classList.toggle("table-suivie", table.offsetWidth <= cadre.clientWidth + 1); };
+      var obs = new ResizeObserver(mesure);
+      obs.observe(cadre); obs.observe(table);
+      mesure();
+    });
+  }
+
   function chargeDossiers() {
     if (!outilPage()) return;   // dossiers.html demande ce fichier elle-même
     var s = document.createElement("script");
@@ -3789,6 +3957,7 @@ window.MiniOutils = (function () {
   etapeSuivante();
   reinitialisation();
   menusRecherche();
+  tablesSuivies();
   // Fenêtre « Calcul en local », ouverte par le repère « Local » d'un outil. Même style que les
   // fenêtres de confirmation (et que « pensez aux indésirables » de la connexion) : elle explique
   // que le calcul se fait sur le poste et invite à le vérifier en coupant internet. Elle reste
@@ -3974,7 +4143,7 @@ window.MiniOutils = (function () {
            decale: decale, dateFr: dateFr, copierTexte: copierTexte, pressePapiers: pressePapiers, fete: fete, tempsGagne: tempsGagne, verifieVersion: verifieVersion, rendre: rendre, texteACopier: texteACopier, texteLignes: texteLignes, brancher: brancher,
            annuaire: annuaire, sirenValide: sirenLuhn, sigleForme: sigleForme, avecForme: avecForme,
            envoieScanner: envoieScanner, fenetreLocal: fenetreLocal, brancheLocal: brancheLocal, aLaLigne: aLaLigne, afficheNote: afficheNote, calculs: calculs,
-           TRACE_COMPTE: TRACE_COMPTE, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, etatPage: function () { return etatDeLaPage; },
+           TRACE_COMPTE: TRACE_COMPTE, touches: touches, notifie: notifie, annulable: annulable, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, etatPage: function () { return etatDeLaPage; },
            // Outils PRO : { cle (nom de la page sans « .html », utilisé dans la table « acces »), nom, fichier }.
            outilsPro: OUTILS.concat(ANALYSE, DASHBOARD, REFERENTIEL, WIKI_OUTIL).filter(function (o) { return o.pro; }).map(function (o) {
              return { cle: o.fichier.replace(/\.html$/, ""), nom: o.nom, fichier: o.fichier };

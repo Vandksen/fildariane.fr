@@ -6,10 +6,15 @@
   try {
     var s = JSON.parse(localStorage.getItem("mini-outils-compte") || "null");
     if (s && s.email && s.categorie === "cabinet") document.documentElement.classList.add("categorie-cabinet");
-    if (localStorage.getItem("mini-outils-menu-replie") !== "0" && document.body) document.body.classList.add("menu-replie");
+    // Menu : le choix gardé sur ce poste (« 1 » en bandeau, « 0 » à gauche) ; sinon à gauche dès 1 440 px de large.
+    var place = localStorage.getItem("mini-outils-menu-replie");
+    if ((place ? place !== "0" : !matchMedia("(min-width: 1440px)").matches) && document.body) document.body.classList.add("menu-replie");
     // Apparence : « clair », « sombre » ou rien (auto : le réglage de l'ordinateur).
     var a = localStorage.getItem("mini-outils-apparence");
     var sombre = a === "sombre" || (a !== "clair" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
     document.documentElement.classList.toggle("theme-sombre", sombre);
+    // Barre de titre de l'application installée : la teinte du menu (couleurFenetre, commun.js).
+    var titre = document.querySelector('meta[name="theme-color"]'), teinte = getComputedStyle(document.documentElement).getPropertyValue("--chip").trim();
+    if (titre && teinte && document.querySelector('link[href="manifest.webmanifest"]')) titre.content = teinte;
   } catch (e) { /* stockage indisponible : commun.js s'en charge */ }
 })();

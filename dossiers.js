@@ -6,7 +6,7 @@
      - le stockage : une « fiche » par enregistrement, { id, dossier, outil, nomOutil, libelle,
        champs, etat, creeLe, modifieLe } ; un dossier est le nom que partagent plusieurs fiches ;
      - le relevé et la restauration des champs d'un outil, sans code propre à chaque page ;
-     - sur chaque outil, un encadré « Menu » avec les boutons « Ouvrir », « Enregistrer »,
+     - sur chaque outil, les commandes de l'onglet « Dossier » de la barre : « Ouvrir », « Enregistrer »,
        « Enregistrer sous », « Importer » et « Exporter », à côté de « Réinitialiser ».
        Le premier « Enregistrer » demande le dossier ; les suivants écrivent dans le même
        enregistrement, sans fenêtre. « Enregistrer sous » crée un nouvel enregistrement.
@@ -244,6 +244,13 @@ window.MiniDossiers = (function () {
     var ok = connecte();
     ["ouvrir-dossier", "enregistrer-dossier", "enregistrer-sous-dossier"].forEach(function (id) { if ($(id)) $(id).disabled = !ok; });
     r.textContent = "";
+    // Nom de l'enregistrement ouvert, dans la barre d'outils de la page (barrePage, commun.js).
+    var nom = $("barre-page-dossier");
+    if (nom) {
+      nom.hidden = !ok || !courante;
+      nom.textContent = nom.hidden ? "" : titreFiche(courante);
+      nom.title = nom.hidden ? "" : "Dossier ouvert : " + titreFiche(courante) + ", enregistré le " + jourFr(courante.modifieLe);
+    }
     if (!ok) {
       r.classList.add("sans-fiche");
       var lien = document.createElement("a");
@@ -263,6 +270,12 @@ window.MiniDossiers = (function () {
     majRappel();
   }
 
+  // État de l'outil gardé en mémoire avant une action qui remplace tout (Vider, Remettre l'exemple,
+  // Importer, Ouvrir), pour pouvoir l'annuler (M.annulable, commun.js) : champs, état et enregistrement ouvert.
+  function instantane() { var r = releve(); return { champs: r.champs, etat: r.etat, courante: courante, texte: JSON.stringify([r.champs, r.etat]) }; }
+  function differeDe(s) { var r = releve(); return JSON.stringify([r.champs, r.etat]) !== s.texte; }
+  function rappelle(s) { var c = JSON.parse(s.texte); restaure({ champs: c[0], etat: c[1] }); courante = s.courante; majRappel(); }
+
   // « Enregistrer » : une fois l'outil enregistré (ou rouvert), écrit dans le même enregistrement,
   // sans fenêtre. Sinon, demande le dossier comme « Enregistrer sous ».
   function enregistrer() {
@@ -276,7 +289,7 @@ window.MiniDossiers = (function () {
               signale("enregistre");
               // Sans fenêtre, l'heure du rappel peut ne pas changer : une confirmation, effacée après 3 s.
               var texte = "Enregistré dans « " + titreFiche(f) + " ».";
-              messageOutil(texte);
+              messageOutil(texte, false, true);
               setTimeout(function () { if ($("message-outil") && $("message-outil").textContent === texte) messageOutil(""); }, 3000);
             },
             function (e) { messageOutil("L'enregistrement a échoué (" + (e && e.message || "erreur") + ").", true); });
@@ -373,7 +386,7 @@ window.MiniDossiers = (function () {
         nom.textContent = titreFiche(f);
         date.textContent = jourFr(f.modifieLe);
         b.append(nom, date);
-        b.addEventListener("click", function () { fenetreOuvrir.close(); ouvreFiche(f); });
+        b.addEventListener("click", function () { fenetreOuvrir.close(); var s = instantane(); ouvreFiche(f); M.annulable("« " + titreFiche(f) + " » ouvert.", function () { rappelle(s); }); });
         li.appendChild(b);
         // Supprimer l'enregistrement depuis la liste, après confirmation.
         var s = document.createElement("button");
@@ -408,12 +421,13 @@ window.MiniDossiers = (function () {
     $("ouvrir-recherche").focus();
   }
 
-  // Message sous les boutons de l'outil (export, import).
-  function messageOutil(texte, erreur) {
+  // Message d'export, d'import ou d'erreur : en bas de l'écran (M.notifie). « discret » : la barre
+  // d'actions l'affiche déjà (« Sauvegardé à … »).
+  function messageOutil(texte, erreur, discret) {
     var m = $("message-outil");
     if (!m) return;
     m.textContent = texte;
-    m.classList.toggle("erreur", !!erreur);
+    if (!discret) M.notifie(texte, { erreur: erreur });
   }
   // Exporte le contenu affiché par l'outil dans un fichier « .ariane », sans rien enregistrer sur le
   // poste. Si une fiche est ouverte, le fichier garde son identité (dossier, libellé) : importé,
@@ -435,13 +449,82 @@ window.MiniDossiers = (function () {
     messageOutil("Contenu exporté dans « " + nom + " ».");
     signale("exporte");
   }
+  // Contenu lu d'un fichier « .ariane » ou PDF, et ses enregistrements valides.
+  function contenuDe(fichier) {
+    return lisFichier(fichier).then(function (t) { try { return JSON.parse(t); } catch (e) { throw new Error("fichier illisible"); } });
+  }
+  function fichesDe(contenu) { return contenu && contenu.format === FORMAT && Array.isArray(contenu.fiches) ? contenu.fiches.filter(ficheValide) : []; }
+  // Ouvre un enregistrement d'un fichier dans son outil, depuis une autre page. Avec un compte, il rejoint
+  // les dossiers du poste (une version locale plus récente est gardée) ; sans compte, il passe par la
+  // mémoire de l'onglet, lue puis effacée par l'outil, et rien n'est enregistré.
+  var CLE_A_OUVRIR = "mini-outils-a-ouvrir";
+  function versOutil(contenu, f) {
+    var note = function (o) { try { sessionStorage.setItem(CLE_A_OUVRIR, JSON.stringify(o)); return true; } catch (e) { return false; } };
+    if (connecte()) return importe(contenu).then(function () { return lit(f.id); }).then(function (g) {
+      note({ message: g && g.modifieLe > f.modifieLe ? "La version de ce poste est plus récente que celle du fichier : c'est elle qui est ouverte." : "Enregistrement importé et ouvert." });
+      location.href = f.outil + "?fiche=" + encodeURIComponent(f.id);
+    });
+    if (!note({ fiche: f })) return Promise.reject(new Error("fichier trop volumineux ; ouvrez l'outil, puis « Importer »"));
+    location.href = f.outil;
+    return Promise.resolve();
+  }
+  function aOuvrir() {
+    var o = null;
+    try { o = JSON.parse(sessionStorage.getItem(CLE_A_OUVRIR) || "null"); sessionStorage.removeItem(CLE_A_OUVRIR); } catch (e) {}
+    if (!o) return;
+    if (o.message) { messageOutil(o.message); return; }
+    if (!ficheValide(o.fiche) || o.fiche.outil !== outil.fichier) return;
+    restaure(o.fiche);
+    courante = null;
+    majRappel();
+    messageOutil("Fichier ouvert" + (o.fiche.dossier ? " (« " + titreFiche(o.fiche) + " »)" : "") + ". " + (connecte() ? "« Sauvegarder » le garde dans vos dossiers." : "Connectez-vous pour l'enregistrer dans vos dossiers."));
+  }
+  // Fichier « .ariane » (ou .fa, .mo) déposé n'importe où dans la page : un voile l'annonce, puis
+  // « faire » le reçoit. Le nom n'est pas connu pendant le survol : le voile ne paraît que pour un
+  // fichier unique au type inconnu du navigateur, jamais pour un PDF, une image, un texte ou un
+  // tableur, que les zones de dépôt des outils attendent. Tout autre fichier suit son chemin habituel.
+  function depotFichier(faire) {
+    var voile = null, fin = 0;
+    var cache = function () { clearTimeout(fin); if (voile) voile.hidden = true; };
+    var possible = function (e) {
+      var t = e.dataTransfer, l = t && t.items ? Array.prototype.filter.call(t.items, function (i) { return i.kind === "file"; }) : [];
+      return l.length === 1 && (l[0].type === "" || /mini-outils|gettext|x-mo\b/.test(l[0].type));
+    };
+    window.addEventListener("dragover", function (e) {
+      if (!possible(e) || document.querySelector("dialog[open]")) return;
+      e.preventDefault();
+      if (!voile) {
+        voile = document.createElement("div");
+        voile.className = "voile-depot";
+        voile.innerHTML = "<p>" + M.icone("importer", 24) + "<span><strong>Déposer pour ouvrir</strong><small>Fichier .ariane du Fil d’Ariane</small></span></p>";
+        document.body.appendChild(voile);
+      }
+      voile.hidden = false;
+      clearTimeout(fin);
+      fin = setTimeout(cache, 400);   // dragover se répète tant que le fichier est au-dessus de la page
+    }, true);
+    window.addEventListener("drop", function (e) {
+      cache();
+      var l = e.dataTransfer && e.dataTransfer.files;
+      if (!l || l.length !== 1 || !/\.(ariane|fa|mo)$/i.test(l[0].name) || document.querySelector("dialog[open]")) return;
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      faire(l[0]);
+    }, true);
+  }
   // Importe un fichier « .ariane » (ou un ancien « .json ») : ses enregistrements rejoignent les dossiers
   // du poste, et celui de cet outil est ouvert. S'il y en a plusieurs, la fenêtre « Ouvrir » les propose.
   function importeOutil(fichier) {
     messageOutil("");
-    lisFichier(fichier).then(function (t) {
-      var contenu;
-      try { contenu = JSON.parse(t); } catch (e) { throw new Error("fichier illisible"); }
+    contenuDe(fichier).then(function (contenu) {
+      var s = instantane(), annule = function (texte) { $("message-outil").textContent = texte; M.annulable(texte, function () { rappelle(s); }); };
+      // Un seul enregistrement, d'un autre outil : cet outil s'ouvre avec lui, après accord.
+      var valides = fichesDe(contenu);
+      if (valides.length === 1 && valides[0].outil !== outil.fichier) {
+        M.confirmer("Ouvrir un autre outil ?", "Ce fichier vient de l'outil « " + (valides[0].nomOutil || valides[0].outil) + " ». La saisie en cours ici reste proposée à la reprise.",
+          "Ouvrir", function () { versOutil(contenu, valides[0]).catch(function (e) { messageOutil("Ouverture impossible : " + (e && e.message || "erreur") + ".", true); }); }, true);
+        return;
+      }
       // Sans compte : l'outil est rempli avec l'enregistrement le plus récent du fichier, rien
       // n'est ajouté aux dossiers du poste.
       if (!connecte()) {
@@ -451,7 +534,7 @@ window.MiniDossiers = (function () {
         restaure(ici[0]);
         courante = null;
         majRappel();
-        messageOutil("Contenu importé" + (ici[0].dossier ? " (« " + titreFiche(ici[0]) + " »)" : "") +
+        annule("Contenu importé" + (ici[0].dossier ? " (« " + titreFiche(ici[0]) + " »)" : "") +
           (ici.length > 1 ? ", le plus récent des " + ici.length + " enregistrements du fichier" : "") +
           ". Connectez-vous pour l'enregistrer dans vos dossiers.");
         return;
@@ -464,7 +547,11 @@ window.MiniDossiers = (function () {
           return;
         }
         if (ici.length > 1) { messageOutil(ici.length + " enregistrements importés pour cet outil : choisissez celui à ouvrir."); ouvrir(); return; }
-        return lit(ici[0].id).then(function (f) { if (f) { ouvreFiche(f); messageOutil("Enregistrement importé et ouvert."); } });
+        return lit(ici[0].id).then(function (f) {
+          if (!f) return;
+          ouvreFiche(f);
+          annule(f.modifieLe > ici[0].modifieLe ? "La version de ce poste est plus récente que celle du fichier : c'est elle qui est ouverte." : "Enregistrement importé et ouvert.");
+        });
       });
     }).catch(function (e) { messageOutil("Import impossible : " + (e && e.message || "erreur") + ".", true); });
   }
@@ -476,6 +563,14 @@ window.MiniDossiers = (function () {
     if (!outil) return "";
     if (!connecte()) return "connexion";
     enregistrer();
+    return "enregistrer";
+  }
+
+  // « Enregistrer sous » pour la barre d'actions ; sans compte connecté, renvoie "connexion".
+  function sauvegarderSous() {
+    if (!outil) return "";
+    if (!connecte()) return "connexion";
+    enregistrerSous();
     return "enregistrer";
   }
 
@@ -503,11 +598,12 @@ window.MiniDossiers = (function () {
     var reinit = $("reinit");
     if (!reinit || !window.indexedDB || !champsPage().length) return;
     outil = o;
-    // Encadré à part, sur toute la largeur, au-dessus des cadres de l'outil : à gauche la fiche
-    // ouverte (majRappel), à droite les trois boutons. « Réinitialiser » quitte le titre du premier cadre.
+    // Les commandes se trouvent dans l'onglet « Dossier » de la barre d'actions (lignesFichier, commun.js),
+    // qui clique sur les boutons posés ici, masqués (dossiers.css). Il ne reste à l'écran que le nom de
+    // l'enregistrement ouvert, sur téléphone ; sur ordinateur, il est dans la barre d'outils.
     var premier = reinit.closest(".panel"), repere = premier.closest(".grille") || premier;
     var cadre = document.createElement("div"), actions = document.createElement("div");
-    cadre.className = "panel cadre-dossier";
+    cadre.className = "cadre-dossier";
     actions.className = "actions-dossier";
     // Icônes des boutons : Folder Open, Floppy Disk, File Arrow Up et File Arrow Down (Phosphor, graisse Fill).
     var icone = function (trace) { return '<svg width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="' + trace + '"/></svg>'; };
@@ -545,14 +641,7 @@ window.MiniDossiers = (function () {
     info.id = "message-outil";
     info.className = "message-dossier";
     info.setAttribute("role", "status");
-    // À gauche : le titre « Menu » et, dessous, l'enregistrement ouvert.
-    var gauche = document.createElement("div"), titre = document.createElement("p");
-    gauche.className = "tete-dossier";
-    titre.className = "titre-dossier";
-    titre.textContent = "Menu";
-    gauche.appendChild(titre);
-    gauche.appendChild(rappel);
-    cadre.appendChild(gauche);
+    cadre.appendChild(rappel);
     cadre.appendChild(actions);
     cadre.appendChild(choix);
     cadre.appendChild(info);
@@ -562,6 +651,8 @@ window.MiniDossiers = (function () {
     // « Réinitialiser » revient aux données de départ : plus de fiche ouverte.
     document.addEventListener("mini-outils-reinitialise", function () { if (!enRestauration) { courante = null; majRappel(); messageOutil(""); } });
 
+    depotFichier(importeOutil);
+    setTimeout(aOuvrir, 0);   // après la reprise de la dernière saisie, qui relève l'état de départ
     var id = new URLSearchParams(location.search).get("fiche");
     if (!id || !connecte()) return;
     history.replaceState(null, "", location.pathname);
@@ -610,7 +701,7 @@ window.MiniDossiers = (function () {
       ferme();
       garde();
     });
-    // Juste sous l'encadré « Menu » (ses boutons Ouvrir, Enregistrer…), sinon au-dessus des cadres.
+    // Au-dessus des cadres de l'outil, après l'enregistrement ouvert.
     var menu = document.querySelector("main .cadre-dossier"), grille = document.querySelector("main .conteneur .grille");
     if (menu) menu.parentNode.insertBefore(bandeau, menu.nextSibling);
     else if (grille) grille.parentNode.insertBefore(bandeau, grille);
@@ -632,5 +723,7 @@ window.MiniDossiers = (function () {
   return { toutes: toutes, liste: liste, lit: lit, enregistre: enregistre, supprime: supprime, supprimeDossier: supprimeDossier, renommeDossier: renommeDossier,
            exporte: exporte, importe: importe, lisFichier: lisFichier, contenuOutil: contenuOutil, telecharge: telecharge, nomExport: nomExport, jourFr: jourFr, titreFiche: titreFiche,
            releve: releve, restaure: restaure, fenetre: fenetre, ouvreFiche: ouvreFiche,
+           instantane: instantane, differeDe: differeDe, rappelle: rappelle, sauvegarderSous: sauvegarderSous,
+           contenuDe: contenuDe, fichesDe: fichesDe, versOutil: versOutil, depotFichier: depotFichier,
            connecte: connecte, adresseConnexion: adresseConnexion, surCompte: surCompte, sauvegarder: sauvegarder, ouvrirDossier: ouvrirDossier, dossierOuvert: dossierOuvert, outilPresent: outilPresent, exporteOutil: exporteOutil, fermerDossier: fermerDossier, TRACE_ENREGISTRER: TRACE_ENREGISTRER, TRACE_OUVRIR: TRACE_OUVRIR };
 })();

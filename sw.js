@@ -22,12 +22,14 @@
    fichier du site demandé.
 
    Quand un outil est ajouté, ajouter sa page à FICHIERS et augmenter VERSION. */
-const VERSION = "mini-outils-v515";
+const VERSION = "mini-outils-v516";
 const FICHIERS = [
   "./",
   "index.html",
   "manifeste.html",
   "fnp.html",
+  "hors-connexion.html",
+  "mini-scanner.html",
   "abo-mensuel.html",
   "loyer-bureau.html",
   "loyers-communes-exemple.js",
@@ -236,5 +238,5 @@ function reseau(req, url) {
     .catch(() => caches.match(req)
       .then((exacte) => exacte || caches.match(url.origin + url.pathname))
       .then((enCache) => enCache || caches.match(req, { ignoreSearch: true }))
-      .then((enCache) => enCache || (req.mode === "navigate" ? caches.match("fnp.html") : Response.error())));
+      .then((enCache) => enCache || (req.mode === "navigate" ? caches.match("hors-connexion.html") : Response.error())));
 }

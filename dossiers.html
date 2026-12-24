@@ -164,7 +164,7 @@
     if (!fiches.length) {
       var vide = document.createElement("p");
       vide.className = "aide-bloc";
-      vide.textContent = "Aucun dossier pour l'instant. Ouvrez un outil, renseignez-le, puis cliquez sur « Enregistrer » en tête de son premier cadre.";
+      vide.textContent = "Aucun dossier pour l'instant. Ouvrez un outil, renseignez-le, puis cliquez sur « Sauvegarder » en haut de la page.";
       zone.appendChild(vide);
     } else if (!ordre.length) {
       var rien = document.createElement("p");
@@ -221,22 +221,40 @@
     if (f) importeFichier(f);
   });
   // Application installée (Chrome ou Edge, sur ordinateur) : un double-clic sur un fichier « .ariane »
-  // ouvre cette page (file_handlers du manifeste) et remet le fichier ici. L'import est proposé,
-  // pas lancé d'office.
+  // ouvre cette page (file_handlers du manifeste) et remet le fichier ici. Un seul enregistrement :
+  // son outil s'ouvre avec lui, même sans compte. Plusieurs : import proposé avec un compte, sinon
+  // liste où choisir celui à ouvrir.
+  function echecOuverture(e) { M.notifie("Ouverture impossible : " + (e && e.message || "erreur") + ".", { erreur: true }); }
+  function ouvreFichier(f) {
+    D.contenuDe(f).then(function (contenu) {
+      var l = D.fichesDe(contenu);
+      if (!l.length) throw new Error("ce fichier ne contient aucun enregistrement du Fil d’Ariane");
+      if (l.length === 1) return D.versOutil(contenu, l[0]);
+      if (D.connecte()) {
+        M.confirmer("Importer ce fichier ?", "« " + f.name + " » : ses " + l.length + " enregistrements seront ajoutés à vos dossiers. Un enregistrement déjà présent n'est remplacé que si celui du fichier est plus récent.",
+          "Importer", function () { importeFichier(f); }, true);
+        return;
+      }
+      var d = D.fenetre("fenetre-fichier", "Choisir l'enregistrement à ouvrir", '<ul class="liste-fiches"></ul><p class="aide-dossier">Sans compte, rien n\'est ajouté à vos dossiers.</p>'), ul = d.querySelector("ul");
+      l.forEach(function (x) {
+        var li = document.createElement("li"), b = document.createElement("button"), nom = document.createElement("strong"), outil = document.createElement("span");
+        b.type = "button"; nom.textContent = D.titreFiche(x); outil.textContent = x.nomOutil || x.outil;
+        b.append(nom, outil);
+        b.addEventListener("click", function () { D.versOutil(contenu, x).catch(echecOuverture); });
+        li.appendChild(b); ul.appendChild(li);
+      });
+      d.addEventListener("close", function () { d.remove(); });
+      d.showModal();
+    }).catch(echecOuverture);
+  }
   if (window.launchQueue) {
     window.launchQueue.setConsumer(function (lancement) {
       var poignee = lancement.files && lancement.files[0];
-      if (!poignee) return;
-      if (!D.connecte()) return;
-      poignee.getFile().then(function (f) {
-        M.confirmer("Importer ce fichier ?", "« " + f.name + " » : ses enregistrements seront ajoutés à vos dossiers. Un enregistrement déjà présent n'est remplacé que si celui du fichier est plus récent.",
-          "Importer", function () { importeFichier(f); });
-        // La fenêtre de confirmation porte un balai, fait pour les suppressions : il est masqué le temps de celle-ci.
-        var fenetre = document.querySelector("dialog.confirmation"), balai = fenetre && fenetre.querySelector(".confirmation-icone");
-        if (balai) { balai.style.display = "none"; fenetre.addEventListener("close", function () { balai.style.display = ""; }, { once: true }); }
-      }, function () { message("Import impossible : fichier illisible.", true); });
+      if (poignee) poignee.getFile().then(ouvreFichier).catch(echecOuverture);
     });
   }
+  // Fichier déposé sur la page : avec un compte, il rejoint les dossiers ; sinon, il s'ouvre dans son outil.
+  D.depotFichier(function (f) { if (D.connecte()) importeFichier(f); else ouvreFichier(f); });
   D.surCompte(charge);
   charge();
 })();
