@@ -31,7 +31,7 @@
   <div class="conteneur prose">
     <p class="eyebrow">Sur ce poste</p>
     <h1>Mes <em>dossiers.</em></h1>
-    <p class="lead">Retrouvez ici, dossier par dossier, ce que vous avez enregistré depuis les outils. Vous pouvez le rouvrir, le renommer, le supprimer ou l'emporter sur un autre poste.</p>
+    <p class="lead">Retrouvez ici, dossier par dossier, ce que vous avez enregistré depuis les outils. Vous pouvez le rouvrir, le renommer, le supprimer ou l'emporter sur un autre poste.<span class="aide-clavier"> Au clavier : flèches pour choisir, Entrée pour ouvrir ; le clic droit donne les autres actions.</span></p>
     <p class="avis-dossiers">Vos dossiers sont gardés <strong>dans ce navigateur, sur ce poste</strong> : ils ne sont jamais envoyés. Effacer les données de navigation les supprime. Pour les conserver ou les retrouver ailleurs, <strong>exportez-les</strong> dans un fichier « .ariane », puis importez ce fichier sur l'autre poste.</p>
 
     <div class="connexion-dossiers" id="connexionDossiers" hidden>
@@ -106,6 +106,183 @@
     });
   }
 
+  // ---------- Actions d'un dossier et d'un enregistrement ----------
+  function exporteDossier(nom) {
+    D.exporte(nom).then(function (c) { D.telecharge(c, D.nomExport(nom || "sans-dossier")); message("Dossier « " + (nom || "Sans dossier") + " » exporté."); }, echec);
+  }
+  function exporteFiche(f) {
+    D.telecharge(D.paquet([f]), D.nomExport([f.dossier, f.libelle].filter(Boolean).join(" ") || "sans-dossier"));
+    message("« " + D.titreFiche(f) + " » exporté.");
+  }
+  // Une suppression se rattrape : les enregistrements effacés sont gardés le temps du message, et remis tels quels.
+  function efface(l, texte, suivant) {
+    Promise.all(l.map(function (f) { return D.supprime(f.id); })).then(function () {
+      message("");
+      choisi = suivant || "";
+      M.annulable(texte, function () { D.remet(l).then(function () { choisi = cleDe(l[0]); aFocaliser = true; return charge(); }).catch(echec); }, l.length > 1 ? "Enregistrements rétablis." : "Enregistrement rétabli.");
+      return charge();
+    }).catch(echec);
+  }
+  function supprimeDossier(nom) {
+    var l = fiches.filter(function (f) { return f.dossier === nom; });
+    M.confirmer("Supprimer ce dossier ?", "« " + (nom || "Sans dossier") + " » et ses " + pluriel(l.length, "enregistrement") + " seront effacés de ce poste. Vous pourrez annuler juste après ; ensuite, sans export, ils ne pourront pas être retrouvés.",
+      "Supprimer", function () { efface(l, "« " + (nom || "Sans dossier") + " » supprimé."); });
+  }
+  function supprimeFiche(f) {
+    var suivant = voisine(cleDe(f));
+    M.confirmer("Supprimer cet enregistrement ?", "« " + D.titreFiche(f) + " » (" + (f.nomOutil || f.outil) + ") sera effacé de ce poste. Vous pourrez annuler juste après.",
+      "Supprimer", function () { aFocaliser = true; efface([f], "« " + D.titreFiche(f) + " » supprimé.", suivant); });
+  }
+  function dupliqueFiche(f) {
+    D.dupliqueFiche(f.id).then(function (g) {
+      choisi = cleDe(g); aFocaliser = true;
+      message("Copie enregistrée : « " + D.titreFiche(g) + " ».");
+      return charge();
+    }).catch(echec);
+  }
+
+  // ---------- Choix au clavier et menu ----------
+  // Comme dans une liste de fichiers : une seule ligne est dans la tabulation ; les flèches haut et bas passent d'une
+  // ligne à l'autre (dossiers et enregistrements), droite et gauche déplient et replient, Entrée ouvre, F2 renomme,
+  // ⌫ supprime ; le clic droit et le bouton « … » ouvrent le menu de la ligne.
+  var choisi = "", aFocaliser = false, menuLigne = null, retourMenu = null;
+  function cleDe(f) { return "f:" + f.id; }
+  function lignesListe() {
+    return Array.prototype.filter.call($("liste").querySelectorAll("[data-ligne]"), function (x) { return x.tagName === "SUMMARY" || x.closest("details").open; });
+  }
+  function voisine(cle) {
+    var l = lignesListe(), i = l.findIndex(function (x) { return x.getAttribute("data-ligne") === cle; }), v = l[i + 1] || l[i - 1];
+    return v ? v.getAttribute("data-ligne") : "";
+  }
+  function choisit(ligne, focus) {
+    choisi = ligne ? ligne.getAttribute("data-ligne") : "";
+    Array.prototype.forEach.call($("liste").querySelectorAll("[data-ligne]"), function (x) {
+      x.tabIndex = x === ligne ? 0 : -1;
+      x.classList.toggle("choisie", x === ligne);
+    });
+    if (ligne && focus) ligne.focus();
+  }
+  // Après un nouvel affichage : la ligne choisie reste choisie ; sinon, la première entre dans la tabulation.
+  function remetChoix() {
+    var l = lignesListe(), ligne = l.filter(function (x) { return x.getAttribute("data-ligne") === choisi; })[0];
+    if (ligne) choisit(ligne, aFocaliser);
+    else { choisi = ""; if (l[0]) { l[0].tabIndex = 0; if (aFocaliser) l[0].focus(); } }
+    aFocaliser = false;
+  }
+  function fermeMenu(rendFocus) {
+    if (!menuLigne || menuLigne.hidden) return;
+    menuLigne.hidden = true;
+    if (rendFocus && retourMenu && retourMenu.isConnected) retourMenu.focus();
+  }
+  function ouvreMenu(entrees, x, y, retour) {
+    if (!menuLigne) {
+      menuLigne = document.createElement("div");
+      menuLigne.className = "menu-ligne";
+      menuLigne.setAttribute("role", "menu");
+      menuLigne.hidden = true;
+      document.body.appendChild(menuLigne);
+      menuLigne.addEventListener("contextmenu", function (e) { e.preventDefault(); });
+      menuLigne.addEventListener("keydown", function (e) {
+        var l = Array.prototype.slice.call(menuLigne.querySelectorAll("button")), i = l.indexOf(document.activeElement);
+        if (e.key === "ArrowDown") l[(i + 1) % l.length].focus();
+        else if (e.key === "ArrowUp") l[(i - 1 + l.length) % l.length].focus();
+        else if (e.key === "Home") l[0].focus();
+        else if (e.key === "End") l[l.length - 1].focus();
+        else if (e.key === "Escape" || e.key === "Tab") fermeMenu(true);
+        else return;
+        e.preventDefault();
+      });
+      document.addEventListener("pointerdown", function (e) { if (!menuLigne.contains(e.target)) fermeMenu(false); }, true);
+      window.addEventListener("scroll", function () { fermeMenu(false); }, true);
+      window.addEventListener("resize", function () { fermeMenu(false); });
+    }
+    retourMenu = retour;
+    menuLigne.textContent = "";
+    entrees.forEach(function (e) {
+      var b = document.createElement("button"), nom = document.createElement("span");
+      b.type = "button"; b.setAttribute("role", "menuitem"); b.tabIndex = -1;
+      if (e.danger) b.className = "danger";
+      nom.textContent = e.nom;
+      b.appendChild(nom);
+      if (e.touche) { var k = document.createElement("kbd"); k.textContent = e.touche; k.setAttribute("aria-hidden", "true"); b.appendChild(k); }
+      b.addEventListener("click", function () { fermeMenu(true); e.faire(); });
+      menuLigne.appendChild(b);
+    });
+    menuLigne.hidden = false;
+    menuLigne.style.left = Math.max(8, Math.min(x, window.innerWidth - menuLigne.offsetWidth - 8)) + "px";
+    menuLigne.style.top = Math.max(8, Math.min(y, window.innerHeight - menuLigne.offsetHeight - 8)) + "px";
+    menuLigne.querySelector("button").focus({ preventScroll: true });
+  }
+  function entreesDe(cle) {
+    if (cle.indexOf("d:") === 0) {
+      var nom = cle.slice(2);
+      return [{ nom: "Renommer", touche: "F2", faire: function () { renomme(nom); } },
+              { nom: "Exporter", faire: function () { exporteDossier(nom); } },
+              { nom: "Supprimer", touche: "⌫", danger: true, faire: function () { supprimeDossier(nom); } }];
+    }
+    var f = fiches.filter(function (x) { return cleDe(x) === cle; })[0];
+    if (!f) return [];
+    return [{ nom: "Ouvrir", touche: "Entrée", faire: function () { location.href = adresse(f); } },
+            { nom: "Renommer", touche: "F2", faire: function () { renomme(f); } },
+            { nom: "Dupliquer", faire: function () { dupliqueFiche(f); } },
+            { nom: "Exporter", faire: function () { exporteFiche(f); } },
+            { nom: "Supprimer", touche: "⌫", danger: true, faire: function () { supprimeFiche(f); } }];
+  }
+  function lance(cle, nom) { entreesDe(cle).forEach(function (e) { if (e.nom === nom) e.faire(); }); }
+  function adresse(f) { return f.outil + "?fiche=" + encodeURIComponent(f.id); }
+  // Bouton « … » d'une ligne, sur ordinateur : le menu du clic droit, visible sans le connaître.
+  function boutonMenu(cle, titre) {
+    var b = bouton("…", "Actions : " + titre, function () {
+      var r = b.getBoundingClientRect(), ligne = b.closest("[data-ligne]");
+      choisit(ligne);
+      ouvreMenu(entreesDe(cle), r.right - 200, r.bottom + 4, b);
+    }, "plus-actions");
+    b.setAttribute("aria-label", "Actions pour « " + titre + " »");
+    b.setAttribute("aria-haspopup", "menu");
+    return b;
+  }
+  $("liste").addEventListener("contextmenu", function (e) {
+    var ligne = e.target.closest("[data-ligne]");
+    if (!ligne) return;
+    e.preventDefault();
+    choisit(ligne);
+    // Touche « Menu » ou Maj+F10 : pas de pointeur, le menu s'ouvre sous la ligne.
+    var r = ligne.getBoundingClientRect(), souris = e.clientX || e.clientY;
+    ouvreMenu(entreesDe(ligne.getAttribute("data-ligne")), souris ? e.clientX : r.left + 24, souris ? e.clientY : r.bottom, ligne);
+  });
+  $("liste").addEventListener("click", function (e) {
+    var ligne = e.target.closest("[data-ligne]");
+    if (ligne && !e.target.closest("a, button")) choisit(ligne, true);
+  });
+  $("liste").addEventListener("dblclick", function (e) {
+    var ligne = e.target.closest("tr[data-ligne]");
+    if (ligne && !e.target.closest("a, button")) lance(ligne.getAttribute("data-ligne"), "Ouvrir");
+  });
+  $("liste").addEventListener("focusin", function (e) {
+    var ligne = e.target.closest("[data-ligne]");
+    if (ligne && ligne.getAttribute("data-ligne") !== choisi) choisit(ligne);
+  });
+  $("liste").addEventListener("keydown", function (e) {
+    var ligne = e.target;
+    if (!ligne.hasAttribute("data-ligne") || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+    var l = lignesListe(), i = l.indexOf(ligne), cle = ligne.getAttribute("data-ligne"), d = ligne.closest("details"), titre = ligne.tagName === "SUMMARY";
+    if (e.key === "ArrowDown") { if (l[i + 1]) choisit(l[i + 1], true); }
+    else if (e.key === "ArrowUp") { if (l[i - 1]) choisit(l[i - 1], true); else $("recherche").focus(); }
+    else if (e.key === "Home") choisit(l[0], true);
+    else if (e.key === "End") choisit(l[l.length - 1], true);
+    else if (e.key === "ArrowRight") { if (titre && !d.open) d.open = true; else if (titre && l[i + 1]) choisit(l[i + 1], true); }
+    else if (e.key === "ArrowLeft") { if (titre) d.open = false; else choisit(d.querySelector("summary"), true); }
+    else if (e.key === "Enter" && !titre) lance(cle, "Ouvrir");
+    else if (e.key === "F2") lance(cle, "Renommer");
+    else if (e.key === "Backspace" || e.key === "Delete") lance(cle, "Supprimer");
+    else return;   // sur un titre, Entrée et Espace le déplient, comme le navigateur le fait déjà
+    e.preventDefault();
+  });
+  $("recherche").addEventListener("keydown", function (e) {
+    var l = lignesListe();
+    if (e.key === "ArrowDown" && l[0]) { e.preventDefault(); choisit(l[0], true); }
+  });
+
   // Un cadre dépliable par dossier, du plus récemment modifié au plus ancien.
   function affiche() {
     var q = $("recherche").value.trim().toLowerCase(), zone = $("liste"), groupes = {}, ordre = [];
@@ -114,44 +291,41 @@
       if (!groupes[f.dossier]) { groupes[f.dossier] = []; ordre.push(f.dossier); }
       groupes[f.dossier].push(f);
     });
+    fermeMenu(false);
     zone.textContent = "";
+    // Un enregistrement choisi (copie, suppression annulée) est montré : son dossier est déplié.
+    fiches.forEach(function (f) { if (aFocaliser && cleDe(f) === choisi) ouverts[f.dossier] = true; });
     ordre.forEach(function (nom) {
       var d = document.createElement("details"), s = document.createElement("summary");
       d.className = "un-dossier";
       d.open = !!ouverts[nom] || !!q || ordre.length === 1;
       d.addEventListener("toggle", function () { ouverts[nom] = d.open; });
+      s.setAttribute("data-ligne", "d:" + nom); s.tabIndex = -1;
       var titre = document.createElement("span"), nb = document.createElement("span"), actions = document.createElement("span");
       titre.className = "nom-dossier"; titre.textContent = nom || "Sans dossier";
       nb.className = "nb-fiches"; nb.textContent = pluriel(groupes[nom].length, "enregistrement");
       actions.className = "actions-dossier";
       actions.append(
         bouton("Renommer", "Renommer ce dossier", function () { renomme(nom); }),
-        bouton("Exporter", "Exporter ce dossier dans un fichier", function () {
-          D.exporte(nom).then(function (c) { D.telecharge(c, D.nomExport(nom || "sans-dossier")); message("Dossier « " + (nom || "Sans dossier") + " » exporté."); }, echec);
-        }),
-        bouton("Supprimer", "Supprimer ce dossier et ses enregistrements", function () {
-          M.confirmer("Supprimer ce dossier ?", "« " + (nom || "Sans dossier") + " » et ses " + pluriel(groupes[nom].length, "enregistrement") + " seront effacés de ce poste. Sans export, ils ne pourront pas être retrouvés.",
-            "Supprimer", function () { D.supprimeDossier(nom).then(function () { message("Dossier supprimé."); return charge(); }, echec); });
-        }, "danger"));
+        bouton("Exporter", "Exporter ce dossier dans un fichier", function () { exporteDossier(nom); }),
+        bouton("Supprimer", "Supprimer ce dossier et ses enregistrements", function () { supprimeDossier(nom); }, "danger"));
       s.insertAdjacentHTML("afterbegin", M.icone("caret", 16, "caret-dossier"));
-      s.append(titre, nb, actions);
+      s.append(titre, nb, actions, boutonMenu("d:" + nom, nom || "Sans dossier"));
       d.appendChild(s);
       var cadre = document.createElement("div"), table = document.createElement("table"), corps = document.createElement("tbody");
       cadre.className = "cadre-table";
       table.innerHTML = "<thead><tr><th>Outil</th><th>Libellé</th><th>Modifié le</th><th></th></tr></thead>";
       groupes[nom].forEach(function (f) {
         var tr = document.createElement("tr"), lien = document.createElement("a");
-        lien.href = f.outil + "?fiche=" + encodeURIComponent(f.id);
+        tr.setAttribute("data-ligne", cleDe(f)); tr.tabIndex = -1;
+        lien.href = adresse(f);
         lien.textContent = f.nomOutil || f.outil;
         cellule(tr, lien);
         cellule(tr, f.libelle || "—");
         cellule(tr, D.jourFr(f.modifieLe), "date");
         var a = cellule(tr, "", "action"), ouvrir = document.createElement("a");
         ouvrir.className = "btn ghost"; ouvrir.href = lien.href; ouvrir.textContent = "Ouvrir";
-        a.append(ouvrir, bouton("Supprimer", "Supprimer cet enregistrement", function () {
-          M.confirmer("Supprimer cet enregistrement ?", "« " + D.titreFiche(f) + " » (" + (f.nomOutil || f.outil) + ") sera effacé de ce poste.",
-            "Supprimer", function () { D.supprime(f.id).then(function () { message("Enregistrement supprimé."); return charge(); }, echec); });
-        }, "danger"));
+        a.append(ouvrir, bouton("Supprimer", "Supprimer cet enregistrement", function () { supprimeFiche(f); }, "danger"), boutonMenu(cleDe(f), D.titreFiche(f)));
         corps.appendChild(tr);
       });
       table.appendChild(corps);
@@ -159,6 +333,7 @@
       d.appendChild(cadre);
       zone.appendChild(d);
     });
+    remetChoix();
     $("compteur").textContent = fiches.length ? pluriel(ordre.length, "dossier") + (q ? " trouvé" + (ordre.length > 1 ? "s" : "") : "") : "";
     $("exporter").disabled = !fiches.length;
     if (!fiches.length) {
@@ -174,27 +349,43 @@
     }
   }
 
-  function renomme(nom) {
+  // « quoi » : le nom d'un dossier, ou un enregistrement (son libellé change).
+  function renomme(quoi) {
     if (!fenetreNom) {
-      fenetreNom = D.fenetre("fenetre-renommer", "Renommer le dossier",
-        '<form class="form-dossier" autocomplete="off"><label for="nouveau-nom">Nouveau nom</label>' +
-        '<input id="nouveau-nom" type="text" maxlength="120" required>' +
-        '<p class="aide-dossier">Si un dossier porte déjà ce nom, les deux sont réunis.</p>' +
+      fenetreNom = D.fenetre("fenetre-renommer", "Renommer",
+        '<form class="form-dossier" autocomplete="off"><label for="nouveau-nom"></label>' +
+        '<input id="nouveau-nom" type="text" maxlength="120">' +
+        '<p class="aide-dossier"></p>' +
         '<div class="actions-fenetre"><button class="btn" type="submit">Renommer</button></div></form>');
       fenetreNom.querySelector("form").addEventListener("submit", function (e) {
         e.preventDefault();
-        var nouveau = $("nouveau-nom").value.trim();
+        var nouveau = $("nouveau-nom").value.trim(), avant = aRenommer;
         fenetreNom.close();
-        if (!nouveau || nouveau === aRenommer) return;
-        D.renommeDossier(aRenommer, nouveau).then(function () {
-          ouverts[nouveau] = ouverts[aRenommer];
+        if (typeof avant !== "string") {
+          if (nouveau === (avant.libelle || "")) return;
+          D.renommeFiche(avant.id, nouveau).then(function () {
+            choisi = cleDe(avant); aFocaliser = true;
+            message("Enregistrement renommé.");
+            return charge();
+          }).catch(echec);
+          return;
+        }
+        if (!nouveau || nouveau === avant) return;
+        D.renommeDossier(avant, nouveau).then(function () {
+          ouverts[nouveau] = ouverts[avant];
+          choisi = "d:" + nouveau; aFocaliser = true;
           message("Dossier renommé en « " + nouveau + " ».");
           return charge();
-        }, echec);
+        }).catch(echec);
       });
     }
-    aRenommer = nom;
-    $("nouveau-nom").value = nom;
+    var dossier = typeof quoi === "string";
+    aRenommer = quoi;
+    fenetreNom.querySelector(".eyebrow").textContent = dossier ? "Renommer le dossier" : "Renommer l'enregistrement";
+    fenetreNom.querySelector("label").textContent = dossier ? "Nouveau nom" : "Libellé";
+    fenetreNom.querySelector(".aide-dossier").textContent = dossier ? "Si un dossier porte déjà ce nom, les deux sont réunis." : "L'enregistrement reste dans « " + (quoi.dossier || "Sans dossier") + " ».";
+    $("nouveau-nom").required = dossier;
+    $("nouveau-nom").value = dossier ? quoi : quoi.libelle || "";
     fenetreNom.showModal();
     $("nouveau-nom").select();
   }

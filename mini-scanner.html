@@ -292,7 +292,9 @@
   // Un fichier lâché à côté de la zone ne doit pas remplacer la page.
   window.addEventListener("dragover", function (e) { e.preventDefault(); });
   window.addEventListener("drop", function (e) { if (!$("depot").contains(e.target)) e.preventDefault(); });
-  document.addEventListener("mini-outils-reinitialise", function () { doc = null; $("etatLecture").textContent = ""; affiche(); });
+  // « Remettre l'exemple » et « Vider » oublient la carte grise lue ; M.etatDossier la rend à l'annulation.
+  ["mini-outils-reinitialise", "mini-outils-vide"].forEach(function (t) { document.addEventListener(t, function () { doc = null; $("etatLecture").textContent = ""; affiche(); }); });
+  M.etatDossier({ lit: function () { return [doc, $("etatLecture").textContent]; }, ecrit: function (e) { doc = e[0]; $("etatLecture").textContent = e[1]; affiche(); } });
   affiche();
 })();
 </script>

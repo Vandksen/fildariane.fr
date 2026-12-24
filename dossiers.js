@@ -78,6 +78,23 @@ window.MiniDossiers = (function () {
       return magasin("readwrite", function (m) { l.forEach(function (f) { m.delete(f.id); }); }).then(function () { return l.length; });
     });
   }
+  // Remet des enregistrements supprimés tels qu'ils étaient, dates comprises (annulation).
+  function remet(l) { return magasin("readwrite", function (m) { l.forEach(function (f) { m.put(f); }); }); }
+  function renommeFiche(id, libelle) {
+    return lit(id).then(function (f) { if (!f) throw new Error("enregistrement introuvable"); f.libelle = libelle; return remet([f]); });
+  }
+  // Copie dans le même dossier : « Clôture 2026 (copie) », puis « (copie 2) ».
+  function dupliqueFiche(id) {
+    return lit(id).then(function (f) {
+      if (!f) throw new Error("enregistrement introuvable");
+      return liste({ outil: f.outil, dossier: f.dossier }).then(function (l) {
+        var base = (f.libelle || "").replace(/ ?\(copie(?: \d+)?\)$/, ""), k = 1, nom = "";
+        do { nom = (base ? base + " " : "") + "(copie" + (k > 1 ? " " + k : "") + ")"; k++; }
+        while (l.some(function (x) { return (x.libelle || "") === nom; }));
+        return enregistre({ dossier: f.dossier, outil: f.outil, nomOutil: f.nomOutil, libelle: nom, champs: f.champs, etat: f.etat });
+      });
+    });
+  }
   function renommeDossier(ancien, nouveau) {
     return liste({ dossier: ancien }).then(function (l) {
       return magasin("readwrite", function (m) { l.forEach(function (f) { f.dossier = nouveau; m.put(f); }); }).then(function () { return l.length; });
@@ -107,10 +124,9 @@ window.MiniDossiers = (function () {
   // Fichier « .ariane » (comme le Fil d’Ariane) : du JSON, sous une extension propre au site. Les exports
   // d'avant, en « .fa » (jusqu'à 1.157.8), en « .mo » (jusqu'à 1.151.6) ou en « .json », ont le même contenu et s'importent toujours.
   function exporte(dossier) {
-    return liste(dossier === undefined ? {} : { dossier: dossier }).then(function (l) {
-      return { format: FORMAT, version: 1, exporteLe: new Date().toISOString(), fiches: l };
-    });
+    return liste(dossier === undefined ? {} : { dossier: dossier }).then(paquet);
   }
+  function paquet(l) { return { format: FORMAT, version: 1, exporteLe: new Date().toISOString(), fiches: l }; }
   function ficheValide(f) {
     return f && typeof f.id === "string" && f.id && typeof f.dossier === "string" && /^[a-z0-9-]+\.html$/.test(f.outil || "") &&
            f.champs && typeof f.champs === "object" && typeof f.modifieLe === "string";
@@ -239,6 +255,7 @@ window.MiniDossiers = (function () {
   var outil = null, courante = null, fenetreEnregistrer = null, fenetreOuvrir = null;
 
   function majRappel() {
+    if (M.noteDernierOutil) M.noteDernierOutil(courante ? courante.id : "");   // reprise au lancement de l'application
     var r = $("rappel-dossier");
     if (!r) return;
     var ok = connecte();
@@ -396,12 +413,26 @@ window.MiniDossiers = (function () {
         s.setAttribute("aria-label", "Supprimer l'enregistrement « " + titreFiche(f) + " »");
         s.innerHTML = M.icone("supprimer", 18);
         s.addEventListener("click", function () {
-          M.confirmer("Supprimer cet enregistrement ?", "« " + titreFiche(f) + " », enregistré le " + jourFr(f.modifieLe) + ", sera supprimé de ce poste. Cette action est définitive.",
+          M.confirmer("Supprimer cet enregistrement ?", "« " + titreFiche(f) + " », enregistré le " + jourFr(f.modifieLe) + ", sera supprimé de ce poste. Vous pourrez annuler juste après.",
             "Supprimer", function () {
               supprime(f.id).then(function () {
                 fiches = fiches.filter(function (x) { return x.id !== f.id; });
-                if (courante && courante.id === f.id) { courante = null; majRappel(); }
+                var ouverte = courante && courante.id === f.id ? courante : null;
+                if (ouverte) { courante = null; majRappel(); }
                 remplit();
+                // La fenêtre est devant le message du bas de l'écran : « Annuler » est donc proposé ici.
+                var p = $("ouvrir-vide"), a = document.createElement("button");
+                a.type = "button"; a.className = "btn ghost petit"; a.textContent = "Annuler";
+                a.addEventListener("click", function () {
+                  remet([f]).then(function () {
+                    fiches.push(f); fiches.sort(parDate);
+                    if (ouverte && !courante) { courante = ouverte; majRappel(); }
+                    remplit();
+                  }, function () { p.textContent = "L'enregistrement n'a pas pu être rétabli."; });
+                });
+                p.textContent = "« " + titreFiche(f) + " » supprimé. ";
+                p.appendChild(a);
+                a.focus();
               }, function () { $("ouvrir-vide").textContent = "La suppression a échoué."; });
             });
         });
@@ -656,7 +687,11 @@ window.MiniDossiers = (function () {
     var id = new URLSearchParams(location.search).get("fiche");
     if (!id || !connecte()) return;
     history.replaceState(null, "", location.pathname);
-    lit(id).then(function (f) { if (f && f.outil === outil.fichier) ouvreFiche(f); }, function () {});
+    lit(id).then(function (f) {
+      var bon = f && f.outil === outil.fichier, repris = M.repris && M.repris();
+      if (bon) { ouvreFiche(f); if (repris) M.notifie("Repris là où vous étiez."); }
+      else if (repris) location.replace("index.html");   // lancement de l'application, enregistrement supprimé depuis : l'accueil
+    }, function () {});
   }
 
   // ---------- Reprise de la dernière saisie ----------
@@ -720,7 +755,7 @@ window.MiniDossiers = (function () {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", pret); else pret();
   }
 
-  return { toutes: toutes, liste: liste, lit: lit, enregistre: enregistre, supprime: supprime, supprimeDossier: supprimeDossier, renommeDossier: renommeDossier,
+  return { toutes: toutes, liste: liste, lit: lit, enregistre: enregistre, supprime: supprime, remet: remet, renommeFiche: renommeFiche, dupliqueFiche: dupliqueFiche, paquet: paquet, supprimeDossier: supprimeDossier, renommeDossier: renommeDossier,
            exporte: exporte, importe: importe, lisFichier: lisFichier, contenuOutil: contenuOutil, telecharge: telecharge, nomExport: nomExport, jourFr: jourFr, titreFiche: titreFiche,
            releve: releve, restaure: restaure, fenetre: fenetre, ouvreFiche: ouvreFiche,
            instantane: instantane, differeDe: differeDe, rappelle: rappelle, sauvegarderSous: sauvegarderSous,

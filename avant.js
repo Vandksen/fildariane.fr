@@ -3,6 +3,19 @@
    ne saute pas au chargement (colonne bleue qui devient bandeau, bleu qui passe à l'orange).
    commun.js reste la référence : il repose ou retire ces classes ensuite. */
 (function () {
+  // Application installée : elle s'ouvre sur « index.html?reprendre » (manifest.webmanifest) et rend le dernier outil
+  // affiché, avec son dossier (gardés sur ce poste par commun.js, noteDernierOutil). Rien de gardé : l'accueil.
+  try {
+    if (location.search === "?reprendre") {
+      var d = JSON.parse(localStorage.getItem("mini-outils-dernier-outil") || "null");
+      if (d && /^[a-z0-9-]+\.html$/.test(d.page || "")) {
+        sessionStorage.setItem("mini-outils-repris", "1");
+        location.replace(d.page + (d.fiche ? "?fiche=" + encodeURIComponent(d.fiche) : ""));
+        return;
+      }
+      history.replaceState(null, "", location.pathname);
+    }
+  } catch (e) { /* stockage indisponible : l'accueil */ }
   try {
     var s = JSON.parse(localStorage.getItem("mini-outils-compte") || "null");
     if (s && s.email && s.categorie === "cabinet") document.documentElement.classList.add("categorie-cabinet");

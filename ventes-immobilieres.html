@@ -335,6 +335,17 @@
     $("plus").textContent = "Afficher les " + Math.min(PAGE, filtrees.length - affichees) + " ventes suivantes";
   }
   $("plus").addEventListener("click", plus);
+  // « Vider » et « Remettre l'exemple » (commun.js) oublient la commune ; M.etatDossier la rend à l'annulation.
+  function videCommune() {
+    communeActive = null; ventesCommune = []; filtrees = []; proposees = [];
+    $("synthese").hidden = $("cadreVentes").hidden = $("plus").hidden = true;
+    $("ventes").textContent = "";
+    $("etatDvf").textContent = INVITE;
+    afficheChoix();
+  }
+  ["mini-outils-reinitialise", "mini-outils-vide"].forEach(function (t) { document.addEventListener(t, videCommune); });
+  M.etatDossier({ lit: function () { return [communeActive, ventesCommune]; },
+                  ecrit: function (e) { proposees = []; afficheChoix(); communeActive = e[0]; ventesCommune = e[1]; filtre(); } });
   ["nature", "surfaceMin", "surfaceMax", "piecesMin", "piecesMax", "adresse"].forEach(function (id) {
     $(id).addEventListener("input", filtre);
     $(id).addEventListener("change", filtre);

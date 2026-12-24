@@ -29,10 +29,10 @@
 /* Le récapitulatif reprend les colonnes de l'onglet CTRL du « Tableau de contrôle de TVA » :
    il prend toute la largeur, sous la grille. */
 .pleine-largeur { margin-top: 32px; }
-#recap { min-width: 1180px; }
+#recap { min-width: 1120px; }
 /* Lignes retenues (04) : mêmes colonnes que le récapitulatif, une ligne par formulaire ; les
    listes longues vont à la ligne. */
-#tCorrespondance { min-width: 1180px; table-layout: fixed; }
+#tCorrespondance { min-width: 1120px; table-layout: fixed; }
 #tCorrespondance thead th { padding-right: 8px; white-space: normal; vertical-align: top; line-height: 1.35;
                             font-family: var(--sans); font-size: 12px; text-transform: none; letter-spacing: 0; hyphens: auto; }
 #tCorrespondance thead th .lettre { display: block; color: var(--blue-texte); font-weight: 700; font-size: 12px; }
@@ -53,11 +53,11 @@
 #cadreRecap.grand-ecran #recap thead th { font-size: 12px; }
 #cadreRecap:fullscreen { background: var(--paper); }
 body.grand-ecran-ouvert { overflow: hidden; }
-#recap thead th { padding-right: 8px; white-space: nowrap; }
+#recap thead th { padding-right: 7px; white-space: nowrap; }
 #recap thead tr.groupes th { border-bottom: 0; padding-bottom: 0; color: var(--ink); }
 #recap thead th .lignes { display: block; margin-top: 2px; font-size: 10px; color: var(--blue-texte); text-transform: none; letter-spacing: 0; }
-#recap tbody td { padding-right: 8px; }
-#recap tbody td.droite, #recap thead th.droite { padding-left: 8px; }
+#recap tbody td { padding-right: 7px; }
+#recap tbody td.droite, #recap thead th.droite { padding-left: 7px; }
 #recap tbody tr.vide td { color: var(--muted); }
 #recap tbody tr.tva td { color: var(--blue-texte); }
 #recap td.lib.alerte, td .alerte { color: var(--rouge); }
@@ -370,9 +370,17 @@ body.grand-ecran-ouvert { overflow: hidden; }
   window.addEventListener("drop", function (e) { if (!$("depot").contains(e.target)) e.preventDefault(); });
   $("toutRetirer").addEventListener("click", function () {
     M.confirmer("Retirer toutes les déclarations ?", "Le récapitulatif sera vidé. Les fichiers déposés ne sont pas touchés.", "Tout retirer", function () {
-      decls = []; videAlertes(); $("etatLecture").textContent = ""; dessine();
+      var avant = etatLu();
+      videTout();
+      M.annulable("Déclarations retirées.", function () { remetLu(avant); }, "Déclarations rétablies.");
     });
   });
+  // « Vider » et « Remettre l'exemple » (commun.js) retirent les déclarations lues ; M.etatDossier les rend à l'annulation.
+  function etatLu() { return [decls.slice(), alertes.slice(), $("etatLecture").textContent]; }
+  function remetLu(e) { decls = e[0].slice(); alertes = e[1].slice(); $("etatLecture").textContent = e[2]; afficheAlertes(); dessine(); }
+  function videTout() { decls = []; videAlertes(); $("etatLecture").textContent = ""; dessine(); }
+  ["mini-outils-reinitialise", "mini-outils-vide"].forEach(function (t) { document.addEventListener(t, videTout); });
+  M.etatDossier({ lit: etatLu, ecrit: remetLu });
 
   // ---------- Liste des déclarations ----------
   function dessineDeclarations() {
@@ -418,7 +426,11 @@ body.grand-ecran-ouvert { overflow: hidden; }
       var act = el("td", "actions-ligne"), b = el("button", "btn ghost petit danger", "Retirer");
       b.type = "button";
       b.insertAdjacentHTML("afterbegin", M.icone("supprimer", 16));
-      b.addEventListener("click", function () { decls.splice(i, 1); dessine(); });
+      b.addEventListener("click", function () {
+        var avant = etatLu();
+        decls.splice(i, 1); dessine();
+        M.annulable("Déclaration retirée.", function () { remetLu(avant); }, "Déclaration rétablie.");
+      });
       act.appendChild(b);
       tr.appendChild(act);
       tb.appendChild(tr);

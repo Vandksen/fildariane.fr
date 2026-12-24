@@ -434,6 +434,8 @@
   // « Vider » et « Remettre l'exemple » (commun.js) retirent aussi les bordereaux déposés.
   document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("#vider, #reinit")) { bordereaux = []; rendBordereaux(); } }, true);
 
+  M.etatDossier({ lit: function () { return [bordereaux.slice(), resultat]; }, ecrit: function (e) { bordereaux = e[0].slice(); relance(); } });
+
   // ---------- Affichage ----------
   function tag(methode) {
     var cls = methode === "remise LCR" ? " m-remise" : /montant|somme/.test(methode) ? " m-montant" : methode === "journée" ? " m-journee" : methode === "existant" ? " m-existant" : "";
@@ -645,7 +647,10 @@
 
   // ---------- Saisie ----------
   $("lettrer").addEventListener("click", calcule);
-  $("effacer").addEventListener("click", function () { $("colle").value = ""; resultat = null; bordereaux = []; rendBordereaux(); etat(""); rend(); $("colle").focus(); });
+  $("effacer").addEventListener("click", function () {
+    var colle = $("colle").value, avant = bordereaux.slice();
+    if (colle || avant.length) M.annulable("Compte et bordereaux effacés.", function () { $("colle").value = colle; bordereaux = avant; relance(); });
+    $("colle").value = ""; resultat = null; bordereaux = []; rendBordereaux(); etat(""); rend(); $("colle").focus(); });
   ["garder", "comparer", "premierCode"].forEach(function (id) { $(id).addEventListener("change", function () { if (resultat) calcule(); }); });
   $("colle").addEventListener("paste", function () { setTimeout(calcule, 0); });
 

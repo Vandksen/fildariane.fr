@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.160.3";
+  var VERSION = "1.161.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -284,6 +284,7 @@ window.MiniOutils = (function () {
     disquette: "M208,32H83.31A15.86,15.86,0,0,0,72,36.69L36.69,72A15.86,15.86,0,0,0,32,83.31V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM128,184a32,32,0,1,1,32-32A32,32,0,0,1,128,184ZM172,80a4,4,0,0,1-4,4H88a4,4,0,0,1-4-4V48h88Z",
     listeNumeros: "M208,32H48A16,16,0,0,0,32,48V208a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V48A16,16,0,0,0,208,32ZM56.84,75.58a8,8,0,0,1,3.58-10.74l16-8A8,8,0,0,1,88,64v48a8,8,0,0,1-16,0V76.94l-4.42,2.22A8,8,0,0,1,56.84,75.58ZM92,180a8,8,0,0,1,0,16H68a8,8,0,0,1-6.4-12.8l21.67-28.89A3.92,3.92,0,0,0,84,152a4,4,0,0,0-7.77-1.33,8,8,0,0,1-15.09-5.34,20,20,0,1,1,35,18.53L84,180Zm100,4H120a8,8,0,0,1,0-16h72a8,8,0,0,1,0,16Zm0-48H120a8,8,0,0,1,0-16h72a8,8,0,0,1,0,16Zm0-48H120a8,8,0,0,1,0-16h72a8,8,0,0,1,0,16Z",
     robot: "M200,48H136V16a8,8,0,0,0-16,0V48H56A32,32,0,0,0,24,80V192a32,32,0,0,0,32,32H200a32,32,0,0,0,32-32V80A32,32,0,0,0,200,48ZM172,96a12,12,0,1,1-12,12A12,12,0,0,1,172,96ZM96,184H80a16,16,0,0,1,0-32H96ZM84,120a12,12,0,1,1,12-12A12,12,0,0,1,84,120Zm60,64H112V152h32Zm32,0H160V152h16a16,16,0,0,1,0,32Z",
+    dossier: "M245,110.64A16,16,0,0,0,232,104H216V88a16,16,0,0,0-16-16H130.67L102.94,51.2a16.14,16.14,0,0,0-9.6-3.2H40A16,16,0,0,0,24,64V208h0a8,8,0,0,0,8,8H211.1a8,8,0,0,0,7.59-5.47l28.49-85.47A16.05,16.05,0,0,0,245,110.64ZM93.34,64,123.2,86.4A8,8,0,0,0,128,88h72v16H69.77a16,16,0,0,0-15.18,10.94L40,158.7V64Z",
     commande: "M180,140H164V116h16a40,40,0,1,0-40-40V92H116V76a40,40,0,1,0-40,40H92v24H76a40,40,0,1,0,40,40V164h24v16a40,40,0,1,0,40-40ZM164,76a16,16,0,1,1,16,16H164ZM60,76a16,16,0,0,1,32,0V92H76A16,16,0,0,1,60,76ZM92,180a16,16,0,1,1-16-16H92Zm24-64h24v24H116Zm64,80a16,16,0,0,1-16-16V164h16a16,16,0,0,1,0,32Z",
     securite: "M208,40H48A16,16,0,0,0,32,56v56c0,52.72,25.52,84.67,46.93,102.19,23.06,18.86,46,25.26,47,25.53a8,8,0,0,0,4.2,0c1-.27,23.91-6.67,47-25.53C198.48,196.67,224,164.72,224,112V56A16,16,0,0,0,208,40Zm-34.32,69.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z",
     aide: "M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,168a12,12,0,1,1,12-12A12,12,0,0,1,128,192Zm8-48.72V144a8,8,0,0,1-16,0v-8a8,8,0,0,1,8-8c13.23,0,24-9,24-20s-10.77-20-24-20-24,9-24,20v4a8,8,0,0,1-16,0v-4c0-19.85,17.94-36,40-36s40,16.15,40,36C168,125.38,154.24,139.93,136,143.28Z",
@@ -798,6 +799,7 @@ window.MiniOutils = (function () {
         a.href = o.fichier;
         a.tabIndex = -1;
         a.textContent = o.nom;
+        if (o.dossier) { var s = document.createElement("small"); s.textContent = o.dossier; a.appendChild(s); }
         if (o.pro) { var p = document.createElement("span"); p.className = "pastille-pro"; p.textContent = "PRO"; a.appendChild(p); }
         li.appendChild(a);
         liste.appendChild(li);
@@ -810,7 +812,7 @@ window.MiniOutils = (function () {
       }
       liste.hidden = !champ.value.trim();
       champ.setAttribute("aria-expanded", String(!liste.hidden));
-      annonceAccueil(liste.hidden ? "" : trouves.length ? trouves.length + (trouves.length > 1 ? " outils trouvés" : " outil trouvé") : "Aucun outil trouvé");
+      annonceAccueil(liste.hidden ? "" : trouves.length ? trouves.length + (trouves.length > 1 ? " résultats" : " résultat") : "Aucun résultat");
       if (trouves.length && !liste.hidden) champ.setAttribute("aria-activedescendant", "resultat-accueil-" + active);
       else champ.removeAttribute("aria-activedescendant");
     };
@@ -822,6 +824,8 @@ window.MiniOutils = (function () {
         return mots.every(function (m) { return t.indexOf(m) !== -1; });
       }).map(function (o, k) { return { o: o, rang: rangRecherche(mots, simple(o.nom), simple(o.mots || "")), k: k }; })
         .sort(function (x, y) { return x.rang - y.rang || x.k - y.k; }).map(function (x) { return x.o; }).slice(0, 8);
+      // À la suite : les enregistrements de « Mes dossiers », avec un compte connecté.
+      trouves = trouves.concat(chercheFiches(mots, 5).map(function (f) { return { fichier: f.adresse, nom: f.titre, dossier: f.sous }; }));
       active = 0;
       dessine();
     };
@@ -843,7 +847,7 @@ window.MiniOutils = (function () {
     // Le clic sur un résultat ne fait pas perdre le focus au champ : la liste reste ouverte jusqu'au lien.
     liste.addEventListener("mousedown", function (e) { e.preventDefault(); });
     champ.addEventListener("blur", function () { liste.hidden = true; champ.setAttribute("aria-expanded", "false"); });
-    champ.addEventListener("focus", function () { if (champ.value.trim()) cherche(); });
+    champ.addEventListener("focus", function () { if (champ.value.trim()) cherche(); chargeFiches(function () { if (champ.value.trim() && document.activeElement === champ) cherche(); }); });
   }
 
   // Coupe un paragraphe après sa première phrase : renvoie un paragraphe avec la suite (même classe), ou null.
@@ -1430,6 +1434,46 @@ window.MiniOutils = (function () {
     zoneAnnonce.setAttribute("role", "status");
     nav.appendChild(zoneAnnonce);
     var annonce = function (t) { zoneAnnonce.textContent = t; };
+    // Deux groupes suivent les outils trouvés : les enregistrements de « Mes dossiers », puis les commandes de
+    // l'outil ouvert (les lignes de sa barre d'actions, « Vider » ou « Exporter »).
+    var ligneResultat = function (e, trace, titre, sous) {
+      e.className = "entree entree-trouvee";
+      e.innerHTML = '<span class="num">' + icone(trace, 14) + '</span><span class="lib"><span class="nom-trouve"></span><small></small></span>';
+      e.querySelector(".nom-trouve").textContent = titre;
+      e.querySelector("small").textContent = sous || "";
+      e.title = titre + (sous ? " — " + sous : "");
+      return e;
+    };
+    var groupeResultats = function (zone, titre, lignes) {
+      if (!lignes.length) return;
+      var g = document.createElement("div"), t = document.createElement("span");
+      g.className = "sous-menu";
+      g.setAttribute("role", "group");
+      g.setAttribute("aria-label", titre);
+      t.className = "sous-menu-titre";
+      t.textContent = titre;
+      t.setAttribute("aria-hidden", "true");
+      g.appendChild(t);
+      lignes.forEach(function (l) { g.appendChild(l); });
+      zone.appendChild(g);
+    };
+    var commandes = function (mots) {
+      var l = [];
+      if (mots.join("").length < 2) return l;
+      Array.prototype.forEach.call(document.querySelectorAll("#barreActions .ba-barre button[aria-controls]"), function (onglet) {
+        if (onglet.disabled) return;
+        if (onglet.actualise) onglet.actualise();
+        Array.prototype.forEach.call(document.querySelectorAll("#" + onglet.getAttribute("aria-controls") + " .ba-ligne"), function (ligne) {
+          var titre = ligne.querySelector("strong").textContent;
+          if (ligne.disabled || ligne.hidden || !correspond(mots, simple(titre + " " + onglet.textContent))) return;
+          var b = document.createElement("button");
+          b.type = "button";
+          b.addEventListener("click", function () { vide(); champ.blur(); bascule(false); ligne.click(); });
+          l.push(ligneResultat(b, "commande", titre, ligne.querySelector("small").textContent));
+        });
+      });
+      return l;
+    };
     var resultats = function (mots) {
       var zone = $("resultats-bandeau"), trouves = [];
       fermeListes();
@@ -1451,6 +1495,12 @@ window.MiniOutils = (function () {
         copie.removeAttribute("id");
         zone.appendChild(copie);
       });
+      groupeResultats(zone, "Mes dossiers", chercheFiches(mots, 8).map(function (f) {
+        var a = document.createElement("a");
+        a.href = f.adresse;
+        return ligneResultat(a, "dossier", f.titre, f.sous);
+      }));
+      groupeResultats(zone, "Dans cet outil", commandes(mots));
       if (!zone.firstChild) {
         var rien = $("menu-aucun").cloneNode(true);
         rien.removeAttribute("id");
@@ -1459,7 +1509,8 @@ window.MiniOutils = (function () {
       }
       zone.hidden = false;
       astuce(zone);
-      annonce(zone.querySelector(".entree") ? zone.querySelectorAll(".entree").length + (zone.querySelectorAll(".entree").length > 1 ? " outils trouvés" : " outil trouvé") : "Aucun outil trouvé");
+      var n = zone.querySelectorAll(".entree").length;
+      annonce(n ? n + (n > 1 ? " résultats" : " résultat") : "Aucun résultat");
       // Sous le champ, comme les listes des catégories sous leur titre : bord gauche aligné sur le
       // champ, au moins aussi large que lui, sans sortir du bandeau à droite.
       if (!enBandeau()) return;
@@ -1477,8 +1528,8 @@ window.MiniOutils = (function () {
       if (note.hidden) return;
       var touche = document.createElement("kbd"), nom = document.createElement("strong");
       touche.textContent = "Entrée ↵";
-      nom.textContent = premier.querySelector(".lib").textContent.trim();
-      note.append("Appuyez sur ", touche, " pour ouvrir « ", nom, " », le premier résultat.");
+      nom.textContent = (premier.querySelector(".nom-trouve") || premier.querySelector(".lib")).textContent.trim();
+      note.append("Appuyez sur ", touche, premier.tagName === "BUTTON" ? " pour lancer « " : " pour ouvrir « ", nom, " », le premier résultat.");
       zone.appendChild(note);
     };
     // La croix crème au bout du champ n'apparaît que s'il y a du texte ; elle vide le champ
@@ -1487,6 +1538,7 @@ window.MiniOutils = (function () {
     var croix = function () { effacer.hidden = !champ.value; };
     var vide = function () { champ.value = ""; filtre(); croix(); };
     champ.addEventListener("input", function () { filtre(); croix(); });
+    champ.addEventListener("focus", function () { chargeFiches(function () { if (champ.value) filtre(); }); });
     champ.addEventListener("focus", function () { if (enBandeau()) filtre(); });   // bandeau : retrouve les résultats refermés
     effacer.addEventListener("click", function () { vide(); champ.focus(); });
     champ.addEventListener("keydown", function (e) {
@@ -1497,7 +1549,7 @@ window.MiniOutils = (function () {
       }
       if (e.key === "Enter") {
         var premier = premierResultat();
-        if (premier && champ.value.trim()) location.href = premier.getAttribute("href");
+        if (premier && champ.value.trim()) premier.click();
       }
       // Bandeau : Tab ou flèche bas mène droit aux résultats, sans traverser les catégories et la pile.
       if (!$("resultats-bandeau").hidden && ((e.key === "Tab" && !e.shiftKey && enBandeau()) || e.key === "ArrowDown")) {
@@ -1982,8 +2034,8 @@ window.MiniOutils = (function () {
         fenetreRaccourcis = document.createElement("dialog");
         fenetreRaccourcis.className = "confirmation raccourcis";
         fenetreRaccourcis.setAttribute("aria-labelledby", "raccourcis-titre");
-        var lignes = [[mod + " K", "Chercher un outil"], [mod + " S", "Sauvegarder dans vos dossiers"], [mod + " Entrée", "Copier les écritures de l'outil"],
-                      [mod + " Z", "Rétablir les saisies, juste après « Vider », « Remettre l'exemple » ou un import"],
+        var lignes = [[mod + " K", "Chercher un outil, un dossier ou une commande"], [mod + " S", "Sauvegarder dans vos dossiers"], [mod + " Entrée", "Copier les écritures de l'outil"],
+                      [mod + " Z", "Rétablir les saisies, juste après « Vider », « Remettre l'exemple », un import ou une suppression"],
                       ["← ↑ ↓ →", "Se déplacer dans le menu, ses listes et les panneaux de la barre"],
                       ["Échap", "Fermer une fenêtre, une liste ou la pile"], ["Tab", "Passer au champ suivant ; le premier Tab propose « Aller au contenu »"],
                       ["?", "Afficher cette liste"]];
@@ -2222,13 +2274,47 @@ window.MiniOutils = (function () {
     e.preventDefault();
     retour();
   });
+  // Outil sans dossier (Mini-scanner, Récapitulatif des CA3, taux, espace client) : même filet, sans dossiers.js. Les champs
+  // de la page, et ce qu'elle garde hors de ses champs (fichiers déjà lus), déclaré par M.etatDossier : « lit » rend un
+  // tableau d'objets de la page, comparés un à un, et « ecrit » le remet.
+  function pareil(a, b) {
+    if (!Array.isArray(a) || !Array.isArray(b)) return a === b;
+    return a.length === b.length && a.every(function (x, i) { return pareil(x, b[i]); });
+  }
+  var SANS_DOSSIER = {
+    champs: function () { return Array.prototype.filter.call(document.querySelectorAll("#contenu input[id], #contenu select[id], #contenu textarea[id]"), function (c) { return c.type !== "file"; }); },
+    valeur: function (c) { return c.type === "checkbox" || c.type === "radio" ? c.checked : c.value; },
+    pose: function (c, v) { if (typeof v === "boolean") c.checked = v; else c.value = v; },
+    instantane: function () {
+      return { champs: SANS_DOSSIER.champs().map(function (c) { return [c, SANS_DOSSIER.valeur(c)]; }), etat: etatDeLaPage && etatDeLaPage.lit ? etatDeLaPage.lit() : null };
+    },
+    differeDe: function (s) {
+      return s.champs.some(function (x) { return SANS_DOSSIER.valeur(x[0]) !== x[1]; }) || !pareil(etatDeLaPage && etatDeLaPage.lit ? etatDeLaPage.lit() : null, s.etat);
+    },
+    rappelle: function (s) {
+      s.champs.forEach(function (x) { SANS_DOSSIER.pose(x[0], x[1]); });
+      document.dispatchEvent(new Event("mini-outils-reinitialise"));
+      s.champs.forEach(function (x) {
+        x[0].dispatchEvent(new Event("input", { bubbles: true }));
+        if (x[0].tagName === "SELECT" || typeof x[1] === "boolean") x[0].dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      // Champs qu'un automatisme de la page a réécrits au passage.
+      s.champs.forEach(function (x) {
+        if (SANS_DOSSIER.valeur(x[0]) === x[1]) return;
+        SANS_DOSSIER.pose(x[0], x[1]);
+        x[0].dispatchEvent(new Event("input", { bubbles: true }));
+      });
+      if (etatDeLaPage && etatDeLaPage.ecrit) etatDeLaPage.ecrit(s.etat);
+    }
+  };
   // « Vider » et « Remettre l'exemple » : l'état de l'outil est relevé avant (en capture sur la fenêtre,
   // donc avant les écouteurs des pages), et proposé à l'annulation s'il a changé.
   window.addEventListener("click", function (e) {
     var b = e.target.closest && e.target.closest("#vider, #reinit"), D = window.MiniDossiers;
-    if (!b || !D || !D.instantane || !D.outilPresent()) return;
-    var s = D.instantane(), texte = b.id === "reinit" && /exemple/.test(b.textContent) ? "Exemple remis." : "Saisies effacées.";
-    setTimeout(function () { if (D.differeDe(s)) annulable(texte, function () { D.rappelle(s); }); }, 0);
+    if (!b) return;
+    var A = D && D.instantane && D.outilPresent() ? D : SANS_DOSSIER;
+    var s = A.instantane(), texte = b.id === "reinit" && /exemple/.test(b.textContent) ? "Exemple remis." : "Saisies effacées.";
+    setTimeout(function () { if (A.differeDe(s)) annulable(texte, function () { A.rappelle(s); }); }, 0);
   }, true);
 
   // Fenêtre de confirmation au style du site, à la place de celle du navigateur.
@@ -2923,7 +3009,8 @@ window.MiniOutils = (function () {
   // Ces valeurs sont relevées une fois la page chargée, après que son propre script a rempli
   // ses champs. Une page qui garde un choix en mémoire hors des champs (ligne ou journal
   // cochés dans un tableau) écoute l'évènement « mini-outils-reinitialise », envoyé quand les
-  // champs ont repris leurs valeurs et avant que le calcul soit relancé.
+  // champs ont repris leurs valeurs et avant que le calcul soit relancé. « Vider » envoie de même
+  // « mini-outils-vide », une fois les champs effacés.
   function reinitialisation() {
     var champs = document.querySelectorAll("#contenu input, #contenu select, #contenu textarea");
     if (!champs.length) return;
@@ -2994,6 +3081,7 @@ window.MiniOutils = (function () {
         c.dispatchEvent(new Event("input", { bubbles: true }));
         c.dispatchEvent(new Event("change", { bubbles: true }));
       });
+      document.dispatchEvent(new Event("mini-outils-vide"));
       majEtiquette();
       var premier = Array.prototype.filter.call(champs, function (c) { return c.offsetParent && !c.readOnly && c.tagName !== "SELECT"; })[0];
       if (premier) premier.focus();
@@ -3952,21 +4040,74 @@ window.MiniOutils = (function () {
   // leurs en-têtes suivent la page (classe « table-suivie », commun.css).
   function tablesSuivies() {
     if (!window.ResizeObserver) return;
-    Array.prototype.forEach.call(document.querySelectorAll(".cadre-table[data-suivie]"), function (cadre) {
-      var table = cadre.querySelector("table");
-      var mesure = function () { cadre.classList.toggle("table-suivie", table.offsetWidth <= cadre.clientWidth + 1); };
-      var obs = new ResizeObserver(mesure);
-      obs.observe(cadre); obs.observe(table);
-      mesure();
-    });
+    Array.prototype.forEach.call(document.querySelectorAll(".cadre-table[data-suivie]"), suisTable);
+  }
+  // Un cadre créé après le chargement (Transmission) : à appeler une fois son tableau en place.
+  function suisTable(cadre) {
+    var table = cadre.querySelector("table");
+    if (!window.ResizeObserver || !table) return;
+    var mesure = function () { cadre.classList.toggle("table-suivie", table.offsetWidth <= cadre.clientWidth + 1); };
+    var obs = new ResizeObserver(mesure);
+    obs.observe(cadre); obs.observe(table);
+    mesure();
   }
 
   function chargeDossiers() {
     if (!outilPage()) return;   // dossiers.html demande ce fichier elle-même
-    var s = document.createElement("script");
-    s.src = "dossiers.js";
-    document.head.appendChild(s);
+    demandeDossiers();
   }
+  // Charge dossiers.js s'il ne l'est pas déjà, puis « fait » (facultatif).
+  var scriptDossiers = null;
+  function demandeDossiers(fait) {
+    if (window.MiniDossiers) { if (fait) fait(); return; }
+    if (!scriptDossiers) {
+      scriptDossiers = document.createElement("script");
+      scriptDossiers.src = "dossiers.js";
+      document.head.appendChild(scriptDossiers);
+    }
+    if (fait) scriptDossiers.addEventListener("load", fait);
+  }
+
+  // Enregistrements du poste, pour les recherches du menu et de l'accueil : relus à chaque entrée dans le
+  // champ, seulement avec un compte connecté. Rien n'est envoyé.
+  var fichesPoste = [];
+  function chargeFiches(fait) {
+    if (!compteConnecte()) { fichesPoste = []; return; }
+    demandeDossiers(function () {
+      window.MiniDossiers.toutes().then(function (l) {
+        fichesPoste = l.map(function (f) {
+          return { titre: f.libelle || f.nomOutil || f.outil, sous: (f.dossier || "Sans dossier") + (f.libelle ? ", " + (f.nomOutil || f.outil) : ""), outil: f.nomOutil || f.outil, adresse: f.outil + "?fiche=" + encodeURIComponent(f.id), nom: f.dossier + " " + (f.libelle || "") };
+        });
+        fait();
+      }, function () {});
+    });
+  }
+  // Un mot au moins doit être dans le nom ou le libellé : « tva » ne ramène pas tous les dossiers de l'outil TVA.
+  function chercheFiches(mots, max) {
+    if (!compteConnecte() || mots.join("").length < 2) return [];
+    var simple = function (t) { return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); };
+    return fichesPoste.filter(function (f) {
+      var nom = simple(f.nom), tout = nom + " " + simple(f.outil);
+      return mots.some(function (m) { return nom.indexOf(m) !== -1; }) && mots.every(function (m) { return tout.indexOf(m) !== -1; });
+    }).slice(0, max);
+  }
+
+  // Dernier outil affiché dans l'application installée, et son dossier ouvert : gardés sur ce poste, rouverts au
+  // lancement (avant.js, « index.html?reprendre »). Le navigateur, lui, garde ses onglets.
+  var CLE_DERNIER = "mini-outils-dernier-outil", repris = false;
+  function noteDernierOutil(fiche) {
+    var page = location.pathname.split("/").pop();
+    if (!enApplication() || !OUTILS.concat(ANALYSE, DASHBOARD, REFERENTIEL).some(function (o) { return o.fichier === page; })) return;
+    try { localStorage.setItem(CLE_DERNIER, JSON.stringify({ page: page, fiche: fiche || "" })); } catch (e) {}
+  }
+  function repriseOutil() {
+    try { repris = sessionStorage.getItem("mini-outils-repris") === "1" && !/(^|\/)(index\.html)?$/.test(location.pathname); if (repris) sessionStorage.removeItem("mini-outils-repris"); } catch (e) {}
+    var fiche = new URLSearchParams(location.search).get("fiche");
+    if (!fiche) noteDernierOutil("");
+    // Avec un dossier, dossiers.js l'annonce une fois rouvert, ou revient à l'accueil s'il n'existe plus.
+    if (repris && !(fiche && compteConnecte())) setTimeout(annonceReprise, 900);
+  }
+  function annonceReprise() { if (!document.querySelector(".reprise-saisie")) notifie("Repris là où vous étiez."); }
 
   segments();
   selectionCollage();
@@ -3994,6 +4135,7 @@ window.MiniOutils = (function () {
   reinitialisation();
   menusRecherche();
   tablesSuivies();
+  repriseOutil();
   // Fenêtre « Calcul en local », ouverte par le repère « Local » d'un outil. Même style que les
   // fenêtres de confirmation (et que « pensez aux indésirables » de la connexion) : elle explique
   // que le calcul se fait sur le poste et invite à le vérifier en coupant internet. Elle reste
@@ -4179,7 +4321,7 @@ window.MiniOutils = (function () {
            decale: decale, dateFr: dateFr, copierTexte: copierTexte, pressePapiers: pressePapiers, fete: fete, tempsGagne: tempsGagne, verifieVersion: verifieVersion, rendre: rendre, texteACopier: texteACopier, texteLignes: texteLignes, brancher: brancher,
            annuaire: annuaire, sirenValide: sirenLuhn, sigleForme: sigleForme, avecForme: avecForme,
            envoieScanner: envoieScanner, fenetreLocal: fenetreLocal, brancheLocal: brancheLocal, aLaLigne: aLaLigne, afficheNote: afficheNote, calculs: calculs,
-           TRACE_COMPTE: TRACE_COMPTE, touches: touches, notifie: notifie, annulable: annulable, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, etatPage: function () { return etatDeLaPage; },
+           TRACE_COMPTE: TRACE_COMPTE, touches: touches, notifie: notifie, annulable: annulable, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, etatPage: function () { return etatDeLaPage; },
            // Outils PRO : { cle (nom de la page sans « .html », utilisé dans la table « acces »), nom, fichier }.
            outilsPro: OUTILS.concat(ANALYSE, DASHBOARD, REFERENTIEL, WIKI_OUTIL).filter(function (o) { return o.pro; }).map(function (o) {
              return { cle: o.fichier.replace(/\.html$/, ""), nom: o.nom, fichier: o.fichier };
