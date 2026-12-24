@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.167.0";
+  var VERSION = "1.168.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -87,8 +87,11 @@ window.MiniOutils = (function () {
   var OUTILS = ONBOARDING.concat(PRODUCTION, CLOTURE, FISCALITE, CONSEIL);
   // Outils retirés du site mais gardés pour un usage en local : absents du menu et de l'accueil,
   // ils gardent l'encadré « Menu » des dossiers (outilPage).
-  // Pour en retirer un : sa ligne de OUTILS vient ici. Vide pour l'instant.
-  var HORS_MENU = [];
+  // Pour en retirer un : sa ligne de OUTILS vient ici.
+  // Contrôle de cohérence : remplacé par Minotaure en 1.168.0 ; la page reste pour rouvrir les dossiers sauvegardés.
+  var HORS_MENU = [
+    { fichier: "controle-coherence.html", nom: "Contrôle de cohérence", sous: "Contrôles", type: "balance", mots: "balance controle anomalies" }
+  ];
   // horsCabinet: true : outil masqué en mode cabinet (html.categorie-cabinet, comptes du domaine
   // du cabinet) : absent du menu, de l'accueil, des recherches et des « Étape suivante ».
   // Le masquage passe par la classe « hors-cabinet » (commun.css), posée par marqueHorsCabinet sur
@@ -104,7 +107,6 @@ window.MiniOutils = (function () {
   // Catégorie « Analyse » du menu : contrôles et revues à partir de données collées.
   // Pour y ajouter une page : une ligne ici, de la même forme que dans OUTILS.
   var ANALYSE = [
-    { fichier: "controle-coherence.html", nom: "Contrôle de cohérence", sous: "Contrôles", type: "balance", mots: "balance controle anomalies" },
     { fichier: "supervision-tenue.html", nom: "Supervision de la tenue", sous: "Contrôles", type: "detail", nouveau: "2026-12-14", mots: "supervision tenue fec provisoire doublons lettrage caisse attente 471 tva od paie numerotation factures cabinet" },
     { fichier: "dates-week-end.html", nom: "Dates de week-end", sous: "Contrôles", type: "detail", mots: "dimanche ferie dates" },
     { fichier: "lecteur-fec.html", nom: "Lecteur de FEC", sous: "Lecture des données", type: "detail", mots: "fec fichier ecritures" },
@@ -950,7 +952,7 @@ window.MiniOutils = (function () {
     "avantage-nature.html": ["tva-avantages-nature.html", "Calculez la TVA collectée sur ces avantages."],
     "plafond-vehicule.html": ["tvs.html", "Préparez aussi les taxes annuelles du véhicule."],
     "tva-annee.html": ["recap-ca3.html", "Rapprochez avec les déclarations CA3 déposées."],
-    "lecteur-fec.html": ["controle-coherence.html", "Contrôlez la balance comparative."],
+    "lecteur-fec.html": ["minotaure.html", "Passez ce FEC au contrôle avant la clôture."],
     "rem-gerance.html": ["remuneration-dirigeant.html", "Pour choisir entre salaire et dividendes, comparez les scénarios."],
     "remuneration-dirigeant.html": ["rem-gerance.html", "Rémunération décidée : préparez ses écritures."],
     "recommandations.html": ["remuneration-dirigeant.html", "Pour chiffrer la rémunération elle-même, comparez salaire et dividendes."]
@@ -1170,7 +1172,7 @@ window.MiniOutils = (function () {
         ["TVA", ["recap-ca3.html", "tva-avantages-nature.html", "marchand-de-biens.html", "regularisation-tva.html"]],
         ["Contrôle", ["supervision-tenue.html"]], ["Tableau de bord", ["cutoff.html"]]]],
       ["c-cloture", "Clôture", [["Écritures d'inventaire", ["fnp.html", "interets-courus.html", "decomposition-immeuble.html", "subventions.html", "revalorisation-loyer.html", "avantage-nature.html", "plafond-vehicule.html"]],
-        ["Révision", ["lecteur-fec.html", "minotaure.html", "minotaure.html#controles", "controle-coherence.html", "analyse-achats.html", "combinaisons.html", "revue-tiers.html", "points-suspens.html"]]]],
+        ["Révision", ["lecteur-fec.html", "minotaure.html", "minotaure.html#controles", "analyse-achats.html", "combinaisons.html", "revue-tiers.html", "points-suspens.html"]]]],
       ["c-liasse", "Liasse", [["Impôts et taxes", ["tva-annee.html", "tvs.html", "cfe-plafonnement.html", "medecins-secteur1.html", "taxes-marque.html", "plus-values-is.html"]]]],
       ["c-restitution", "Restitution", [["", ["note-synthese.html", "reunion-synthese.html", "juridique-annuel.html"]]]],
       ["c-conseil", "Conseil", [["Dirigeant", ["remuneration-dirigeant.html", "recommandations.html", "transmission.html"]], ["Recouvrement", ["penalites-retard.html"]]]]

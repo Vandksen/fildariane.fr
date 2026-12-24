@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#1136DB">
-<meta name="description" content="Lecteur de FEC : déposez le fichier des écritures comptables, la page contrôle sa forme, recalcule la balance et le grand livre de chaque compte, et les ouvre dans les autres outils (Contrôle de cohérence, TVA de l'année, Intérêts courus, Chercheur de combinaisons…). Gratuit, sans envoi de vos fichiers.">
+<meta name="description" content="Lecteur de FEC : déposez le fichier des écritures comptables, la page contrôle sa forme, recalcule la balance et le grand livre de chaque compte, et les ouvre dans les autres outils (TVA de l'année, Intérêts courus, Chercheur de combinaisons…). Gratuit, sans envoi de vos fichiers.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icones/icone-m-180.png">
 <title>Lecteur de FEC — Le Fil d’Ariane</title>
@@ -119,7 +119,7 @@ tr.ecart td { color: var(--rouge, #B42318); }
             <div class="actions">
               <span class="etat" id="etatBalance" role="status"></span>
               <button class="btn ghost" id="copierBalance" type="button">Copier la balance</button>
-              <button class="btn" id="versCoherence" type="button" hidden>Ouvrir dans le Contrôle de cohérence</button>
+              <a class="btn" href="minotaure.html">Contrôler avec Minotaure</a>
             </div>
           </div>
           <div class="cadre-table long compact">
@@ -341,7 +341,7 @@ tr.ecart td { color: var(--rouge, #B42318); }
       if (c.sansValidation) puce(controles, pluriel(c.sansValidation, "ligne sans date de validation (ValidDate)", "lignes sans date de validation (ValidDate)") + " : écritures en brouillard, non validées.");
       if (c.apresCloture) puce(controles, pluriel(c.apresCloture, "ligne datée", "lignes datées") + " après la clôture du " + F.dateFr(n.r.cloture) + " lue dans le nom du fichier.");
       if (c.cloture.ecritures) puce(controles, pluriel(c.cloture.ecritures, "écriture de clôture", "écritures de clôture") +
-        " (détermination du résultat ou bilan de clôture) : écartée" + (c.cloture.ecritures > 1 ? "s" : "") + " du résultat affiché et de la balance transmise au Contrôle de cohérence.");
+        " (détermination du résultat ou bilan de clôture) : écartée" + (c.cloture.ecritures > 1 ? "s" : "") + " du résultat affiché et de la balance copiée.");
       if (!n.r.cloture) puce(controles, "Le nom du fichier ne suit pas la forme SIRENFECAAAAMMJJ : la date de clôture n'en est pas tirée.");
       if (!controles.children.length) puce(controles, "Aucune anomalie de forme : écritures équilibrées, numérotées et validées.");
     }
@@ -368,14 +368,12 @@ tr.ecart td { color: var(--rouge, #B42318); }
       if (p) cellules(tr, [[b.compte in soldesP ? M.affiche(soldesP[b.compte]) : "", "droite colP"]]);
       corpsB.appendChild(tr);
     });
-    // Balance transmise au Contrôle de cohérence : hors écritures de clôture, qui solderaient les
+    // Balance comparative à copier : hors écritures de clôture, qui solderaient les
     // classes 6 et 7.
     texteBalance = ok ? F.texteBalanceComparative(F.balance(F.sansCloture(n.r.lignes)), p ? F.balance(F.sansCloture(p.r.lignes)) : [],
                                                    n.r.cloture || c.derniere) : "";
     $("copierBalance").disabled = !ok;
-    // Le Contrôle de cohérence compare deux exercices : il n'est proposé qu'avec le FEC de N-1.
-    $("versCoherence").hidden = !(ok && p);
-    $("aideCoherence").textContent = ok && !p ? "Déposez aussi le FEC de l'exercice précédent pour ouvrir la balance comparative dans le Contrôle de cohérence." : "";
+    $("aideCoherence").textContent = ok && !p ? "Déposez aussi le FEC de l'exercice précédent pour copier une balance comparative sur deux ans." : "";
     $("etatBalance").textContent = "";
     afficheGrandLivre();
   }
@@ -432,9 +430,6 @@ tr.ecart td { color: var(--rouge, #B42318); }
       ouvre(dest.page, [{ id: "source", valeur: texteGL }].concat(dest.champs ? dest.champs(compte) : []), "etatGrandLivre", n.nom + ", compte " + compte);
     });
     $("envois").appendChild(b);
-  });
-  $("versCoherence").addEventListener("click", function () {
-    if (texteBalance && p) ouvre("controle-coherence.html", [{ id: "source", valeur: texteBalance }], "etatBalance", n.nom + (p ? " et " + p.nom : ""));
   });
   $("copierBalance").addEventListener("click", function () { copie(texteBalance, "etatBalance", "Balance copiée"); });
   $("copierGrandLivre").addEventListener("click", function () { copie(texteGL, "etatGrandLivre", "Grand livre copié"); });
