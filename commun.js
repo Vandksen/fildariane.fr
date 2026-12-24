@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.158.3";
+  var VERSION = "1.158.4";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -2184,7 +2184,7 @@ window.MiniOutils = (function () {
     return api;
   }
 
-  // Barre d'actions posée d'office sur les outils longs, où l'on fait défiler la page (depuis 1.151.18) :
+  // Actions du menu-up. Barre d'actions posée d'office sur les outils longs, où l'on fait défiler la page (depuis 1.151.18) :
   // « Dossier » (Ouvrir, Sauvegarder), « PDF » (les boutons PDF de la page, avec leur disponibilité)
   // et « Sauvegarder » ; Ctrl+S (Cmd+S) sauvegarde. Revue des tiers, Note de synthèse et Points en
   // suspens posent la leur eux-mêmes. Une ligne PDF : [id du bouton, titre, texte, étiquette].
@@ -2201,6 +2201,7 @@ window.MiniOutils = (function () {
     "taxes-marque.html": [["pdf", "Justificatif PDF", "Le calcul des taxes, pour le dossier", "Interne"]],
     "cfe-plafonnement.html": [["pdf", "Justificatif PDF", "Le calcul du plafonnement, pour le dossier", "Interne"]],
     "marchand-de-biens.html": [],
+    "cutoff.html": [],
     "regularisation-tva.html": [["pdf", "Justificatif PDF", "Le calcul et ses références", "Interne"]],
     "plus-values-is.html": [["pdf", "Justificatif PDF", "Le calcul et ses références", "Interne"]],
     "recommandations.html": []
@@ -2387,7 +2388,7 @@ window.MiniOutils = (function () {
   // Démos : outils qui ont un GIF de démonstration, rangé dans demos/<page>.gif (réalisé avec le
   // skill gif-outil). Pour en ajouter un : déposer le GIF et ajouter la page ici.
   var DEMOS = ["abo-mensuel.html", "analyse-achats.html", "avantage-nature.html", "cfe-plafonnement.html", "combinaisons.html", "controle-coherence.html", "cotisations-urssaf.html", "dates-week-end.html", "decomposition-immeuble.html", "extournes.html", "fnp.html", "import-banque.html", "indemnites-km.html", "interets-courus.html", "lecteur-fec.html", "loyer-bureau.html", "marchand-de-biens.html", "medecins-secteur1.html", "penalites-retard.html", "plafond-vehicule.html", "points-suspens.html", "recap-ca3.html", "recommandations.html", "releve-carte.html", "releve-factor.html", "rem-gerance.html", "remuneration-dirigeant.html", "reprise-dossier.html", "resiliation-mission.html", "revalorisation-loyer.html", "revue-tiers.html", "subventions.html", "supervision-tenue.html", "taxes-marque.html", "transmission.html", "tva-annee.html", "tva-avantages-nature.html", "tvs.html"];
-  // Barre d'outils de la page (lot 3 des réglages façon application Mac, depuis 1.157.0) : collée en haut
+  // « Menu-up » (nom donné par Simon) : barre d'outils de la page (lot 3 des réglages façon application Mac, depuis 1.157.0) : collée en haut
   // au défilement, avec le titre court de la page à gauche, qui apparaît quand le grand titre sort de
   // l'écran, et les actions à droite (« Démo », « Copier le lien », puis Dossier, PDF et Sauvegarder,
   // voir barreOutil). Sur téléphone, elle s'efface (display: contents) : boutons et barre flottante

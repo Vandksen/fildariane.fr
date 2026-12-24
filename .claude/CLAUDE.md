@@ -30,3 +30,8 @@ Le dépôt est publié tel quel sur fildariane.fr à chaque push sur `main`.
 41. Source : dossier Google Drive `documentation.klaudette` (ID `1W3ryj_8Av04pPX8GFrdT3jk3pF_7WFts`). L'index `CLAUDE.md` de ce dossier se retrouve par recherche, jamais par un ID mémorisé ; les chapitres sont dans le sous-dossier `chapitres` (ID `1Y5X0JHBVHHXkkAwGb_xDObtZNsae0ZNX`).
 42. Copies locales : `documentation/reference/`, avec le registre `_registre.md`. Le dossier `documentation/` est exclu du dépôt (`.gitignore`) : il n'est jamais publié sur le site.
 43. Avant d'utiliser une copie, lancer le contrôle de fraîcheur de la skill documentation-klaudette (section 50).
+
+## 50. Menu-up (depuis 1.158.4)
+
+51. « Menu-up » désigne la barre d'actions en haut à droite d'un outil : Démo, Copier le lien, Dossier, PDF, Sauvegarder. Sur téléphone, Dossier, PDF et Sauvegarder passent dans la barre flottante du bas.
+52. Code : `barrePage()` et `barreOutil()` dans commun.js, styles `.barre-page` et `.barre-actions` dans commun.css. Pour l'ajouter à un outil : une ligne dans `BARRE_OUTILS` avec ses boutons PDF, ou `[]` sans PDF. « Démo » n'apparaît que si le GIF de l'outil existe (`DEMOS`).
