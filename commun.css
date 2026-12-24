@@ -259,6 +259,21 @@ body { --menu: 260px; display: grid; grid-template-columns: var(--menu) minmax(0
 /* Recherche du menu : un champ sous le logo, qui filtre les entrées à la frappe. */
 .recherche-menu { position: relative; display: flex; gap: 6px; padding: 0 20px 16px; }
 .recherche-menu .loupe { display: none; }
+/* Catégorie dépliée : titre et entrées sur un même fond, un peu plus foncé que le menu. Menu de gauche et
+   téléphone ; le bandeau a ses propres listes, et sur téléphone les catégories toujours ouvertes n'en ont pas. */
+#menu { --fond-ouvert: color-mix(in srgb, #000 6%, var(--chip)); }
+html.theme-sombre #menu { --fond-ouvert: color-mix(in srgb, #000 22%, var(--chip)); }
+html.theme-sombre #menu :is(.groupe.outil, .pliable.deplie) .entree[aria-current="page"] { background: color-mix(in srgb, var(--blue-texte) 18%, transparent); }
+@media (min-width: 821px) {
+  body:not(.menu-replie) #menu h2:has(> .rubrique[aria-expanded="true"]) { margin: 6px 0 0; padding: 3px 10px 2px; border-radius: var(--rayon-m) var(--rayon-m) 0 0; background: var(--fond-ouvert); }
+  body:not(.menu-replie) #menu h2:has(> .rubrique[aria-expanded="true"]) + .groupe { display: flow-root; padding: 0 2px 6px; border-radius: 0 0 var(--rayon-m) var(--rayon-m); background: var(--fond-ouvert); }
+  body:not(.menu-replie) #menu .pliable.deplie { padding: 3px 0 4px; border-radius: var(--rayon-m); background: var(--fond-ouvert); }
+}
+@media (max-width: 820px) {
+  #menu h2.outil:has(> .rubrique[aria-expanded="true"]) { margin: 6px 0 0; padding: 0 12px; border-radius: var(--rayon-m) var(--rayon-m) 0 0; background: var(--fond-ouvert); }
+  #menu h2.outil:has(> .rubrique[aria-expanded="true"]) + .groupe { display: flow-root; padding-bottom: 6px; border-radius: 0 0 var(--rayon-m) var(--rayon-m); background: var(--fond-ouvert); }
+  #menu .pliable.deplie { border-radius: var(--rayon-m); background: var(--fond-ouvert); }
+}
 /* « Plus » (Wiki, Référentiel, À propos) : une liste du bandeau seulement ; ailleurs, l'enveloppe s'efface. */
 #menu h2.titre-plus { display: none; }
 #menu .groupe-plus, #menu .groupe-plus[hidden] { display: contents !important; }

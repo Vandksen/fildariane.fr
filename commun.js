@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.163.2";
+  var VERSION = "1.163.3";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -1024,8 +1024,8 @@ window.MiniOutils = (function () {
              '" aria-expanded="' + ouverte + '" aria-controls="rubrique-' + cle + '"><span>' + titre + '</span>' + CHEVRON + '</button></h2>' +
              '<div class="groupe' + (classe ? ' ' + classe : '') + '" id="rubrique-' + cle + '"' + (ouverte ? '' : ' hidden') + '>' + contenu + '</div>';
     };
-    // Site, Mon espace et Réglages : titre qui déplie ses entrées, repliées à chaque chargement, dans le menu
-    // de gauche et sur téléphone. Dans le bandeau, la liste s'ouvre déjà sous son icône : simple intertitre.
+    // Site, Mon espace et Réglages : titre qui déplie ses entrées, repliées au chargement sauf celui de la page
+    // affichée (voir remetRubriques), dans le menu de gauche et sur téléphone. Dans le bandeau, la liste s'ouvre déjà sous son icône : simple intertitre.
     var pli = function (titre) {
       return '<button type="button" class="sous-menu-titre pli" aria-expanded="false"><span>' + titre + '</span>' + CHEVRON + '</button>';
     };
@@ -1314,19 +1314,13 @@ window.MiniOutils = (function () {
       $("resultats-bandeau").hidden = true;
     };
     // Catégories dans leur état de départ : fermées dans le bandeau ; à gauche, celle de la page dépliée.
-    // Site et Mon espace : le bloc de la page affichée reste déplié, comme une catégorie. Exception : l'accueil,
-    // où Site reste replié, sauf si l'on y vient par ce menu (noté dans l'onglet au clic, lu une fois).
-    var CLE_BLOC = "mini-outils-bloc-menu", parLeMenu = false;
-    try { parLeMenu = sessionStorage.getItem(CLE_BLOC) === page; sessionStorage.removeItem(CLE_BLOC); } catch (e) {}
-    nav.addEventListener("click", function (e) {
-      var a = e.target.closest(".pliable a.entree");
-      if (a && !enBandeau() && !e.ctrlKey && !e.metaKey && !e.shiftKey) try { sessionStorage.setItem(CLE_BLOC, a.getAttribute("href")); } catch (er) {}
-    });
+    // Site et Mon espace : le bloc de la page affichée est déplié, comme une catégorie. L'accueil compris :
+    // Site est donc déplié à l'ouverture du site.
     var remetRubriques = function () {
       var ici = nav.querySelector(".rubrique.ici:not([data-cle='site']):not([data-cle='plus'])");
       deplie(!enBandeau() && ici ? ici.getAttribute("data-cle") : undefined);
       var courante = nav.querySelector('.pliable a[aria-current="page"]');
-      if (courante && !enBandeau() && (page !== "index.html" || parLeMenu)) deplieBloc(courante.closest(".pliable").querySelector(".pli"));
+      if (courante && !enBandeau()) deplieBloc(courante.closest(".pliable").querySelector(".pli"));
       $("resultats-bandeau").hidden = true;
       // Téléphone : Référentiel et À propos restent dépliés (commun.css) ; leurs titres le disent.
       Array.prototype.forEach.call(nav.querySelectorAll("h2:not(.outil) .rubrique"), function (b) {
