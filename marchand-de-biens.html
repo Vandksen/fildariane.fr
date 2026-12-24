@@ -44,7 +44,7 @@
 .comparaison .statut.option { background: var(--voile-bleu); color: var(--blue-texte); }
 .comparaison .statut.reserve { background: var(--voile-attention); color: var(--ink); }
 .comparaison .statut.exclu { background: var(--chip); color: var(--muted); }
-.comparaison td.exclu { color: var(--muted); opacity: .55; }
+.comparaison td.exclu { color: var(--muted); }
 .comparaison tr.fort td { font-weight: 700; }
 .comparaison td.meilleur { color: var(--blue-texte); }
 /* Piste de calcul : le montant survolé s'éclaire. */
@@ -566,7 +566,7 @@
     return faux ? NaN : c;
   }
   function lirePct(id, defaut) {
-    var c = M.centimes($(id).value.trim() || defaut);
+    var c = M.taux($(id).value.trim() || defaut);
     var faux = isNaN(c) || c < 0 || c > 10000;
     $(id).classList.toggle("erreur", faux);
     return faux ? NaN : c;
@@ -599,7 +599,7 @@
   function proposeQp() {
     var reste = 10000, auto = [];
     LOTS.forEach(function (i) {
-      if (qpSaisi[i]) { var q = M.centimes($("qp" + i).value); if (!isNaN(q)) reste -= q; return; }
+      if (qpSaisi[i]) { var q = M.taux($("qp" + i).value); if (!isNaN(q)) reste -= q; return; }
       var p = M.centimes($("prix" + i).value);
       auto.push({ i: i, prix: isNaN(p) || p < 0 ? 0 : p });
     });
@@ -663,7 +663,7 @@
     // Lots.
     var lots = [], sommeQp = 0, lotFaux = false;
     LOTS.forEach(function (i) {
-      var prix = M.centimes(v["prix" + i]), qp = M.centimes(v["qp" + i]);
+      var prix = M.centimes(v["prix" + i]), qp = M.taux(v["qp" + i]);
       var prixFaux = isNaN(prix) || prix < 0, qpFaux = isNaN(qp) || qp < 0 || qp > 10000;
       $("prix" + i).classList.toggle("erreur", prixFaux);
       $("qp" + i).classList.toggle("erreur", qpFaux);

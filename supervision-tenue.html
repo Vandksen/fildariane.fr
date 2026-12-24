@@ -291,6 +291,10 @@ details.lignes td.droite, details.lignes th.droite { text-align: right; font-fam
   window.addEventListener("drop", function (e) { e.preventDefault(); });
 
   // ---------- Analyse ----------
+  function plafondCaisse() {
+    var t = $("plafondCaisse").value.trim(), c = M.centimes(t);
+    return t === "" || isNaN(c) || c < 0 ? 500000 : c;
+  }
   function nombre(id, defaut) {
     var v = parseFloat(String($(id).value).replace(/\s/g, "").replace(",", "."));
     return isFinite(v) && v >= 0 ? v : defaut;
@@ -299,7 +303,7 @@ details.lignes td.droite, details.lignes th.droite { text-align: right; font-fam
     if (!lecture) { resultat = null; affiche(); return; }
     resultat = S.analyser(lecture, {
       regimeTva: $("regimeTva").value, salaries: $("salaries").value, methode: $("methode").value,
-      plafondCaisse: Math.round(nombre("plafondCaisse", 5000) * 100), delaiLettrage: Math.round(nombre("delaiLettrage", 60))
+      plafondCaisse: plafondCaisse(), delaiLettrage: Math.round(nombre("delaiLettrage", 60))
     });
     var ex = resultat.exercice || {};
     $("nomFichier").textContent = nomLu;

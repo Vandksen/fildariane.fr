@@ -292,7 +292,7 @@
   }
   // Part du terrain saisie, en centièmes de pour cent (10 % par défaut) ; null si elle n'est pas valide.
   function tauxSaisi() {
-    var t = M.centimes($("tauxTerrain").value.trim() || "10");
+    var t = M.taux($("tauxTerrain").value.trim() || "10");
     return isNaN(t) || t < 0 || t > 10000 ? null : t;
   }
   function saisiePct(c) { return String(c / 100).replace(".", ","); }
@@ -372,7 +372,7 @@
 
     var d = M.lireDate(v.date);
     var valeur = M.centimes(v.valeur), droits = M.centimes(v.droits), honoraires = M.centimes(v.honoraires);
-    var taux = M.centimes(v.tauxTerrain);   // en centièmes de pour cent : 10 % -> 1000
+    var taux = M.taux(v.tauxTerrain);   // en centièmes de pour cent : 10 % -> 1000
     var tauxValide = !isNaN(taux) && taux >= 0 && taux <= 10000;
     $("date").classList.toggle("erreur", !d);
     [["valeur", valeur], ["droits", droits], ["honoraires", honoraires]].forEach(function (p) {
@@ -388,7 +388,7 @@
     // Composants saisis : une ligne entièrement vide est ignorée.
     var composants = [], somme = 0, invalide = false;
     RANGS.forEach(function (i) {
-      var pct = M.centimes(v["pct" + i]);
+      var pct = M.taux(v["pct" + i]);
       var duree = v["dur" + i] === "" ? 0 : (/^\d+$/.test(v["dur" + i]) ? parseInt(v["dur" + i], 10) : NaN);
       var pctFaux = isNaN(pct) || pct < 0, dureeFausse = isNaN(duree);
       $("pct" + i).classList.toggle("erreur", pctFaux);
@@ -570,7 +570,7 @@
     var cle = $("typeBien").value;
     if (!BOFIP.types[cle] || tauxPrecedent === null || tauxSaisi() === null) return;
     var m = moyennes(cle, tauxPrecedent);
-    var suit = m.every(function (l, k) { var i = k + 1; return $("nom" + i).value.trim() === l.nom && M.centimes($("pct" + i).value.trim()) === l.pct; });
+    var suit = m.every(function (l, k) { var i = k + 1; return $("nom" + i).value.trim() === l.nom && M.taux($("pct" + i).value.trim()) === l.pct; });
     if (suit) appliqueType();
   });
   // Valeurs remises par le navigateur au retour sur la page, selon l'ancienne règle (composants
@@ -579,7 +579,7 @@
     var cle = $("typeBien").value, taux = tauxSaisi();
     if (!BOFIP.types[cle] || !taux) return;
     var anciens = moyennes(cle, 0);
-    if (anciens.every(function (l, k) { var i = k + 1; return $("nom" + i).value.trim() === l.nom && M.centimes($("pct" + i).value.trim()) === l.pct; })) appliqueType();
+    if (anciens.every(function (l, k) { var i = k + 1; return $("nom" + i).value.trim() === l.nom && M.taux($("pct" + i).value.trim()) === l.pct; })) appliqueType();
   })();
   M.brancher(ids, calcule);
 })();

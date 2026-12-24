@@ -22,7 +22,7 @@
    fichier du site demandé.
 
    Quand un outil est ajouté, ajouter sa page à FICHIERS et augmenter VERSION. */
-const VERSION = "mini-outils-v525";
+const VERSION = "mini-outils-v526";
 const FICHIERS = [
   "./",
   "index.html",
@@ -201,7 +201,10 @@ self.addEventListener("fetch", (e) => {
                        // qu'elle, ses nouveaux éléments s'affichaient sans style juste après une publication.
                        /\/(commun\.css|commun\.js|avant\.js)$/.test(url.pathname) ||
                        req.cache === "reload" || req.cache === "no-store" || req.cache === "no-cache";
-  if (reseauDabord) { e.respondWith(reseau(req, url)); return; }
+  // Demande qui exige le serveur, ou annonce de version : aucune copie plus ancienne ne convient.
+  const exigeServeur = /\/(version|veille)\.json$/.test(url.pathname) ||
+                       (req.mode !== "navigate" && ["reload", "no-store", "no-cache"].includes(req.cache));
+  if (reseauDabord) { e.respondWith(exigeServeur ? reseau(req, url) : reseauOuCopie(e, req, url)); return; }
 
   // Cache d'abord pour le reste (styles, scripts, polices, images, données) : la copie gardée
   // est servie aussitôt, et le serveur est consulté en arrière-plan pour la page suivante.
@@ -215,12 +218,32 @@ self.addEventListener("fetch", (e) => {
   );
 });
 
+// Réseau d'abord, mais sans attendre un réseau muet (Wi-Fi d'hôtel, VPN coupé) : passé DELAI_RESEAU
+// sans réponse du serveur, la copie gardée est servie, et le téléchargement finit en arrière-plan.
+// Une page et ses fichiers communs restent de la même version : c'est la page qui décide. Servie de sa
+// copie, son script et ses styles le sont aussi, sans attendre ; venue du serveur, ils l'attendent.
+const DELAI_RESEAU = 2000, pagesEnCopie = new Set();
+function reseauOuCopie(e, req, url) {
+  const page = req.mode === "navigate", suite = !page && pagesEnCopie.has(e.clientId);
+  if (!page && !suite) return reseau(req, url);
+  let repondu = false;
+  const direct = telecharge(req, url, () => { repondu = true; });
+  e.waitUntil(direct.catch(() => {}));
+  const copie = () => caches.match(req).then((c) => c || caches.match(url.origin + url.pathname));
+  const notee = (c) => { if (page && e.resultingClientId) pagesEnCopie.add(e.resultingClientId); return c; };
+  const secours = new Promise((ok) => setTimeout(ok, suite ? 0 : DELAI_RESEAU))
+    .then(() => (repondu ? null : copie())).then((c) => (c && !repondu ? notee(c) : direct));
+  return Promise.race([direct, secours]).catch(() => copieOuHorsLigne(req, url).then(notee));
+}
+
 // Télécharge le fichier en revalidant auprès du serveur (cache: "no-cache"), pour ne pas
 // reprendre la copie que le navigateur garde 10 minutes, et range une copie dans le cache.
 // La réponse n'est rendue qu'une fois la copie rangée : après rechargeFrais, la page
 // rechargée trouve ainsi les nouveaux fichiers dans le cache, et non les anciens.
-function telecharge(req, url) {
+// « des » (facultatif) : appelé dès que le serveur répond, avant la fin du téléchargement.
+function telecharge(req, url, des) {
   return fetch(req.url, { cache: "no-cache" }).then((rep) => {
+    if (des) des();
     if (!rep.ok) return rep;
     const copie = rep.clone(), sansParametre = url.search ? rep.clone() : null;
     return caches.open(VERSION).then((c) => Promise.all([
@@ -233,10 +256,10 @@ function telecharge(req, url) {
 }
 
 // Réseau, puis hors ligne : la copie exacte d'abord, sinon celle du même fichier sans paramètre.
-function reseau(req, url) {
-  return telecharge(req, url)
-    .catch(() => caches.match(req)
-      .then((exacte) => exacte || caches.match(url.origin + url.pathname))
-      .then((enCache) => enCache || caches.match(req, { ignoreSearch: true }))
-      .then((enCache) => enCache || (req.mode === "navigate" ? caches.match("hors-connexion.html") : Response.error())));
+function reseau(req, url) { return telecharge(req, url).catch(() => copieOuHorsLigne(req, url)); }
+function copieOuHorsLigne(req, url) {
+  return caches.match(req)
+    .then((exacte) => exacte || caches.match(url.origin + url.pathname))
+    .then((enCache) => enCache || caches.match(req, { ignoreSearch: true }))
+    .then((enCache) => enCache || (req.mode === "navigate" ? caches.match("hors-connexion.html") : Response.error()));
 }

@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.162.3";
+  var VERSION = "1.163.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -1649,8 +1649,25 @@ window.MiniOutils = (function () {
     }, true);
   }
 
-  // Montant saisi "1 234,56" -> centimes (entier). Vide -> 0. Invalide -> NaN.
-  function centimes(txt) {
+  // Écriture d'un montant ramenée à « -1234,56 » : point des milliers (« 12.000 », « 1.250,00 »),
+  // négatif entre parenthèses, avec le signe à la fin ou le signe typographique, € ou EUR. Deux
+  // cellules collées ensemble (tabulation ou retour de ligne entre deux montants) ne sont jamais réunies :
+  // la valeur est rendue telle quelle, donc refusée.
+  function ecritureMontant(txt) {
+    var brut = String(txt).trim();
+    if (/[\t\r\n]/.test(brut)) return "illisible";
+    var s = brut.replace(/[\s\u00a0\u202f€]/g, "").replace(/^EUR|EUR$/i, "").replace(/[\u2212\u2013]/g, "-");
+    var p = /^\(([\d.,]+)\)$/.exec(s), m = /^([\d.,]+)-$/.exec(s);
+    if (p) s = "-" + p[1]; else if (m) s = "-" + m[1];
+    // Trois chiffres après chaque point : des milliers. « 0.125 » reste un nombre décimal.
+    if (/^-?[1-9]\d{0,2}(\.\d{3})+(,\d*)?$/.test(s)) s = s.replace(/\./g, "");
+    return s;
+  }
+  // Montant saisi « 1 234,56 » -> centimes (entier). Vide -> 0. Invalide -> NaN.
+  function centimes(txt) { return centiemes(ecritureMontant(txt)); }
+  // Taux, quote-part, coefficient ou surface -> centièmes (« 4,125 % » -> 413). Le point y est toujours
+  // la virgule décimale : « 4.125 » vaut 4,125 et non 4 125. À employer pour tout ce qui n'est pas en euros.
+  function centiemes(txt) {
     var s = String(txt).replace(/[\s  €%]/g, "").replace(",", ".");
     if (s === "") return 0;
     if (!/^-?\d*\.?\d*$/.test(s) || s === "." || s === "-") return NaN;
@@ -1663,8 +1680,7 @@ window.MiniOutils = (function () {
   function refusMontant(nom, v) {
     v = String(v == null ? "" : v).trim();
     var motif = nom + " " + cite(v) + " n'est pas un nombre";
-    if (/^-?\d{1,3}(\.\d{3})+(,\d+)?$/.test(v.replace(/\s/g, ""))) return motif + " (retirez le point des milliers)";
-    if (/^\(.*\)$/.test(v)) return motif + " (écrivez un négatif avec un signe moins)";
+    if (/^-?\d{1,3}(,\d{3})+\.\d+$/.test(v.replace(/\s/g, ""))) return motif + " (écrivez la décimale avec une virgule)";
     if (/[a-z]/i.test(v) && /\d/.test(v)) return motif + " (lettre mêlée aux chiffres)";
     return motif;
   }
@@ -1718,6 +1734,12 @@ window.MiniOutils = (function () {
     }
     if (!r || r.m < 1 || r.m > 12 || r.j < 1 || r.j > new Date(r.a, r.m, 0).getDate()) return null;
     return r;
+  }
+  // Date tapée avec une année sur deux chiffres (JJ/MM/AA ou JJMMAA) -> {a, m, j}, ou null. Le siècle est toujours
+  // 20. Réservé à la saisie au clavier : dans un collage de tableau, une telle date reste refusée (lireDate).
+  function dateCourte(txt) {
+    var d = /^(\d{1,2})[\/.\-](\d{1,2})[\/.\-](\d{2})$/.exec(String(txt).trim()) || /^(\d{2})(\d{2})(\d{2})$/.exec(String(txt).trim());
+    return d ? lireDate(deux(+d[1]) + "/" + deux(+d[2]) + "/20" + d[3]) : null;
   }
   // Décale de k mois : même jour, ramené à la fin du mois si besoin.
   function decale(d, k) {
@@ -3066,14 +3088,21 @@ window.MiniOutils = (function () {
       depart = Array.prototype.map.call(champs, function (c) { return c.type === "checkbox" || c.type === "radio" ? c.checked : c.value; });
     };
     var valeur = function (c) { return c.type === "checkbox" || c.type === "radio" ? c.checked : c.value; };
+    // Un fichier déposé remplace l'exemple, même si aucun champ n'a changé.
+    var depot = false;
     var majEtiquette = function () {
       if (!depart) return;
-      etiquette.hidden = Array.prototype.some.call(champs, function (c, k) { return c.type !== "file" && valeur(c) !== depart[k]; });
+      etiquette.hidden = depot || Array.prototype.some.call(champs, function (c, k) { return c.type !== "file" && valeur(c) !== depart[k]; });
     };
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", releve);
     else setTimeout(releve, 0);
     document.addEventListener("input", majEtiquette);
     document.addEventListener("change", majEtiquette);
+    document.addEventListener("mini-outils-depot", function () {
+      depot = etiquette.hidden = true;
+      var aide = document.querySelector(".premiers-pas");
+      if (aide) aide.remove();
+    });
     vider.addEventListener("click", function () {
       Array.prototype.forEach.call(champs, function (c) {
         if (c.tagName === "SELECT" || c.type === "checkbox" || c.type === "radio" || c.type === "hidden" || c.readOnly || c.disabled) return;
@@ -3095,7 +3124,7 @@ window.MiniOutils = (function () {
         else c.value = depart[k];
       });
       document.dispatchEvent(new Event("mini-outils-reinitialise"));
-      etiquette.hidden = false;
+      depot = etiquette.hidden = false;
       Array.prototype.forEach.call(champs, function (c) {
         c.dispatchEvent(new Event("input", { bubbles: true }));
         if (c.tagName === "SELECT" || c.type === "checkbox" || c.type === "radio") c.dispatchEvent(new Event("change", { bubbles: true }));
@@ -3267,14 +3296,29 @@ window.MiniOutils = (function () {
   // Mise à jour automatique : à l'ouverture et à chaque retour sur la page, on compare
   // la version chargée à celle du serveur. Si elle a changé, la page se recharge seule,
   // sauf si une saisie est en cours : dans ce cas un bandeau propose la mise à jour.
-  var saisieEnCours = false;
+  // Un fichier déposé ou choisi compte aussi : il ne survit pas à un rechargement.
+  var saisieEnCours = false, fichierDepose = false;
   document.addEventListener("input", function () { saisieEnCours = true; }, true);
+  function noteDepot(fichiers) {
+    // Un fichier « .ariane » est un enregistrement : il remplit les champs, rien ne sera à redéposer.
+    if (!Array.prototype.some.call(fichiers || [], function (f) { return !/\.(ariane|fa|mo|json)$/i.test(f.name); })) return;
+    saisieEnCours = fichierDepose = true;
+    document.dispatchEvent(new Event("mini-outils-depot"));
+    var b = document.querySelector(".maj");
+    if (b) b.firstChild.textContent = texteMaj(b.getAttribute("data-version"));
+  }
+  document.addEventListener("drop", function (e) {
+    if (e.dataTransfer && e.target.closest && e.target.closest("#contenu, dialog")) noteDepot(e.dataTransfer.files);
+  }, true);
+  document.addEventListener("change", function (e) { if (e.target.type === "file") noteDepot(e.target.files); }, true);
+  function texteMaj(version) { return "Version " + version + " disponible" + (fichierDepose ? ". Le fichier déposé pourra être à redéposer." : ""); }
   function proposeMaj(version) {
     if (document.querySelector(".maj")) return;
     var b = document.createElement("div");
     b.className = "maj";
     b.setAttribute("role", "status");
-    b.appendChild(document.createTextNode("Version " + version + " disponible"));
+    b.setAttribute("data-version", version);
+    b.appendChild(document.createTextNode(texteMaj(version)));
     var bouton = document.createElement("button");
     bouton.type = "button";
     bouton.textContent = "Mettre à jour";
@@ -3735,7 +3779,7 @@ window.MiniOutils = (function () {
     sel.classList.add("menu-remplace");
     sel.tabIndex = -1;
 
-    var proposees = [], active = -1;
+    var proposees = [], active = -1, choix = false;   // choix : une frappe ou une flèche a désigné un choix
     var texte = function () { var o = sel.options[DESC_INDEX.get.call(sel)]; return o ? o.textContent.trim() : ""; };
     var tous = function () {
       return Array.prototype.filter.call(sel.options, function (o) { return !o.disabled && !o.hidden; })
@@ -3785,9 +3829,11 @@ window.MiniOutils = (function () {
       proposees = tous();
       active = Math.max(0, proposees.map(function (c) { return c.valeur; }).indexOf(DESC_VALEUR.get.call(sel)));
       ul.hidden = false;
+      choix = false;
       montre();
     };
     var filtre = function () {
+      choix = !!champ.value.trim();
       // Tous les mots tapés doivent se retrouver, dans n'importe quel ordre.
       var mots = simplifie(champ.value.trim()).split(/\s+/).filter(Boolean);
       proposees = tous().filter(function (c) { var t = simplifie(c.nom + " " + c.valeur + " " + c.groupe + " " + c.recherche); return mots.every(function (m) { return t.indexOf(m) !== -1; }); });
@@ -3814,8 +3860,11 @@ window.MiniOutils = (function () {
       if ((e.key === "ArrowDown" || e.key === "ArrowUp") && proposees.length) {
         e.preventDefault();
         active = (active + (e.key === "ArrowDown" ? 1 : -1) + proposees.length) % proposees.length;
+        choix = true;
         montre();
-      } else if (e.key === "Enter") { e.preventDefault(); if (active >= 0 && proposees[active]) choisit(proposees[active]); }
+      // Tab garde le choix désigné, puis passe au champ suivant ; sans frappe ni flèche, rien ne change.
+      } else if (e.key === "Tab") { if (choix && proposees[active]) choisit(proposees[active]); }
+      else if (e.key === "Enter") { e.preventDefault(); if (active >= 0 && proposees[active]) choisit(proposees[active]); }
       else if (e.key === "Escape") { e.stopPropagation(); champ.value = texte(); ferme(); }
     });
     champ.addEventListener("blur", function () { champ.value = texte(); ferme(); });
@@ -3880,6 +3929,55 @@ window.MiniOutils = (function () {
       accorde();
       liste.hidden = true;
       liste.parentNode.insertBefore(groupe, liste.nextSibling);
+    });
+  }
+
+  // Champs de montant et de date : saisie à la souris et au clavier, sur tous les outils.
+  var CHAMP_DATE = ".date-champ input, input[placeholder='jj/mm/aaaa' i]";
+  function saisieChamps() {
+    var insere = function (champ, texte) {
+      // insertText garde l'annulation du navigateur (Ctrl+Z) et prévient l'outil comme une frappe.
+      if (document.execCommand && document.execCommand("insertText", false, texte)) return;
+      champ.setRangeText(texte, champ.selectionStart, champ.selectionEnd, "end");
+      champ.dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    // Premier clic dans un montant ou une date : tout est sélectionné, la frappe remplace. Un second clic place
+    // le curseur ; un glissé garde la sélection faite.
+    var entree = null;
+    document.addEventListener("pointerdown", function (e) {
+      var c = e.target.closest && e.target.closest("input[inputmode=decimal], " + CHAMP_DATE);
+      entree = c && e.pointerType === "mouse" && e.button === 0 && c !== document.activeElement && !c.readOnly && !c.disabled ? c : null;
+      // Sélection laissée par la visite précédente : retirée, sinon un glissé déplacerait le texte au lieu de le sélectionner.
+      if (entree && entree.selectionStart !== entree.selectionEnd) { entree.focus({ preventScroll: true }); entree.setSelectionRange(entree.value.length, entree.value.length); }
+    }, true);
+    document.addEventListener("click", function (e) {
+      var c = entree;
+      entree = null;
+      if (c && e.target === c && document.activeElement === c && c.value && c.selectionStart === c.selectionEnd) c.select();
+    });
+    // Date collée avec des espaces autour ou dedans : nettoyée avant la limite de dix caractères du champ.
+    // Plusieurs montants collés dans une seule case : la valeur est refusée, jamais réunie en un seul nombre.
+    document.addEventListener("paste", function (e) {
+      var c = e.target, colle = e.clipboardData && e.clipboardData.getData("text/plain");
+      if (!colle || !c.matches || c.readOnly || c.disabled) return;
+      if (c.matches(CHAMP_DATE)) {
+        var t = colle.replace(/[\s\u00a0\u202f]/g, ""), d = lireDate(t) || dateCourte(t);
+        if (!d) return;
+        e.preventDefault();
+        c.select();
+        insere(c, dateFr(d));
+      } else if (c.matches("input[inputmode=decimal]") && /[\t\r\n]/.test(colle.trim())) {
+        e.preventDefault();
+        insere(c, colle.trim().split(/\s*[\t\r\n]+\s*/).join(" / "));
+      }
+    });
+    // JJ/MM/AA ou JJMMAA : l'année est complétée en quittant la case.
+    document.addEventListener("focusout", function (e) {
+      var c = e.target, d = c.matches && c.matches(CHAMP_DATE) && !lireDate(c.value) ? dateCourte(c.value) : null;
+      if (!d) return;
+      c.value = dateFr(d);
+      c.dispatchEvent(new Event("input", { bubbles: true }));
+      c.dispatchEvent(new Event("change", { bubbles: true }));
     });
   }
 
@@ -4112,6 +4210,7 @@ window.MiniOutils = (function () {
 
   segments();
   selectionCollage();
+  saisieChamps();
   calendrier();
   menu();
   avisMobile();
@@ -4318,7 +4417,7 @@ window.MiniOutils = (function () {
   document.addEventListener("DOMContentLoaded", recoitScanner);
   chargeDossiers();
 
-  return { VERSION: VERSION, $: $, centimes: centimes, refusMontants: refusMontants, refusDate: refusDate, refusColonnes: refusColonnes, deux: deux, code6: code6, affiche: affiche, lireDate: lireDate,
+  return { VERSION: VERSION, $: $, centimes: centimes, taux: centiemes, ecritureMontant: ecritureMontant, refusMontants: refusMontants, refusDate: refusDate, refusColonnes: refusColonnes, deux: deux, code6: code6, affiche: affiche, lireDate: lireDate,
            decale: decale, dateFr: dateFr, copierTexte: copierTexte, pressePapiers: pressePapiers, fete: fete, tempsGagne: tempsGagne, verifieVersion: verifieVersion, rendre: rendre, texteACopier: texteACopier, texteLignes: texteLignes, brancher: brancher,
            annuaire: annuaire, sirenValide: sirenLuhn, sigleForme: sigleForme, avecForme: avecForme,
            envoieScanner: envoieScanner, fenetreLocal: fenetreLocal, brancheLocal: brancheLocal, aLaLigne: aLaLigne, afficheNote: afficheNote, calculs: calculs,

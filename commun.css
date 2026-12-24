@@ -26,6 +26,7 @@
 @font-face { font-family: 'JetBrains Mono'; font-style: normal; font-weight: 700; font-display: swap; src: url(polices/jetbrains-mono-latin.woff2) format('woff2'); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
 :root {
   --blue: #1136DB;
+  --voile-fenetre: color-mix(in srgb, var(--ink) 25%, transparent);   /* derrière une fenêtre ouverte */
   --ink: #1B2450;
   --muted: #565D78;
   --cream: #F4EFE3;
@@ -104,11 +105,13 @@ html.categorie-cabinet .final:not(.final-sans-image), html.categorie-cabinet .te
   background-image: url("images/fond-tempete-cabinet.webp"); background-color: #2A2B2C; }
 html.categorie-cabinet .tete-tempete { background-color: #2A2B2C; }
 html.categorie-cabinet .final .btn:not(.ghost), html.categorie-cabinet .final .btn.ghost:hover:not(:disabled) { color: var(--blue-texte); }
+html.theme-sombre.categorie-cabinet .final .btn:not(.ghost), html.theme-sombre.categorie-cabinet .final .btn.ghost:hover:not(:disabled) { color: #2A2B2C; }   /* fond crème : le gris clair du mode sombre s'y perdait */
 /* Mode sombre (classe posée par avant.js et commun.js, d'après le choix « Clair · Sombre · Auto » du menu).
    Seules les teintes changent : fonds en bleu nuit, texte crème, accents éclaircis pour rester lisibles.
    Les remplissages bleus (menu, boutons) gardent le bleu d'origine ; les PDF ne sont pas concernés. */
 html.theme-sombre {
   color-scheme: dark;
+  --voile-fenetre: rgba(0, 0, 0, .5);   /* un voile clair éclaircissait la page au lieu de l'assombrir */
   --ink: #E9E6DC;
   --muted: #A7ADC4;
   --cream: #0E1328;
@@ -474,7 +477,7 @@ body { --menu: 260px; display: grid; grid-template-columns: var(--menu) minmax(0
   background: var(--paper); border: 1px solid var(--line); border-radius: 12px;
   box-shadow: var(--ombre-bulle);
 }
-.pile-dialogue::backdrop { background: color-mix(in srgb, var(--ink) 25%, transparent); }
+.pile-dialogue::backdrop { background: var(--voile-fenetre); }
 .pile-dialogue .eyebrow { display: flex; align-items: center; gap: 8px; font-weight: 700; }
 .pile-dialogue .eyebrow svg { width: 16px; height: 16px; }
 .pile-fermer {
@@ -492,7 +495,7 @@ body { --menu: 260px; display: grid; grid-template-columns: var(--menu) minmax(0
   background: var(--paper); border: 1px solid var(--line); border-radius: 12px;
   box-shadow: var(--ombre-bulle);
 }
-.confirmation::backdrop { background: color-mix(in srgb, var(--ink) 25%, transparent); }
+.confirmation::backdrop { background: var(--voile-fenetre); }
 .confirmation-icone { display: inline-grid; place-items: center; width: 48px; height: 48px; border-radius: 50%; background: var(--blue); color: var(--on-blue); }
 .confirmation-icone svg { width: 24px; height: 24px; }
 .confirmation-titre { margin: 14px 0 6px; font-size: 19px; font-weight: 500; letter-spacing: -0.02em; color: var(--blue-texte); }
@@ -1074,7 +1077,7 @@ dialog.fenetre {
   box-shadow: var(--ombre-bulle);
 }
 dialog.fenetre[open] { display: flex; flex-direction: column; }
-dialog.fenetre::backdrop { background: color-mix(in srgb, var(--ink) 25%, transparent); }
+dialog.fenetre::backdrop { background: var(--voile-fenetre); }
 .fenetre-corps { display: flex; flex-direction: column; min-height: 0; padding: 22px 26px 18px; }
 .fenetre-corps .eyebrow { margin: 0; font-weight: 700; }
 .fenetre-corps .segments { margin: 4px 0 10px; }
@@ -1103,6 +1106,8 @@ tbody tr:hover td { background: color-mix(in srgb, var(--blue) 4%, transparent);
 tbody td.num { color: var(--muted); }
 tbody td.compte { color: var(--blue-texte); }
 tbody td.lib { font-family: var(--sans); font-size: 15px; }
+/* Écran d'ordinateur portable, menu à gauche : le libellé passe à la ligne, les montants restent visibles. */
+@media (min-width: 821px) and (max-width: 1439px) { .cadre-table tbody td.lib, .cadre-table tbody td.libelle { white-space: normal; } }
 tbody tr.debut td { border-top: 1px solid var(--line); }
 tbody tr:first-child.debut td { border-top: 0; }
 th.droite, td.droite { text-align: right; padding-right: 0; padding-left: 12px; }
@@ -1124,8 +1129,7 @@ table.choix input[type="checkbox"]:checked {
 table.choix input[type="checkbox"]:hover { background-color: var(--ink); }
 table.choix input[type="checkbox"]:checked:hover { background-color: var(--blue); }
 table.choix input[type="checkbox"]:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 2px; }
-table.choix tr.exclu td { color: var(--muted); opacity: .55; }
-table.choix tr.exclu td:first-child { opacity: 1; }
+table.choix tr.exclu td { color: var(--muted); }
 /* Ligne mise en avant dans un tableau de référence (par exemple le taux retenu). */
 tbody tr.retenu td { color: var(--blue-texte); font-weight: 700; }
 .vide { background: var(--cream); border-radius: 8px; padding: 18px 20px; margin-top: 12px; }
@@ -1658,7 +1662,7 @@ body.avec-filtres { grid-template-columns: var(--menu) 300px minmax(0, 1fr); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media print {
   body { display: block; }
-  #avis-mobile, #barre-resultat { display: none !important; }
+  #avis-mobile, #barre-resultat, .consentement { display: none !important; }
   #menu, #barre-mobile, .btn { display: none !important; }
   /* Rien d'interactif ni de passager sur le papier. */
   #nouveautes, #avis-outil, .reprise-saisie, .evitement, .bulle-aide, .choix-apparence, .pastille-nouveau,
@@ -1666,6 +1670,11 @@ body.avec-filtres { grid-template-columns: var(--menu) 300px minmax(0, 1fr); }
   /* Tableaux : en-tête répété sur chaque page, aucune ligne coupée en deux. */
   thead { display: table-header-group; }
   tr, .carte { break-inside: avoid; }
+  /* Tableaux larges : la page elle-même défile sur l'écran, pas sur le papier. */
+  .cadre-table { overflow: visible; }
+  .cadre-table tbody td.lib, .cadre-table tbody td.libelle { white-space: normal; }
+  /* Un interrupteur sans sa couleur ne dirait plus s'il est activé. */
+  input[type="checkbox"].bascule, table.choix input[type="checkbox"] { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   h2, h3 { break-after: avoid; }
 }
 

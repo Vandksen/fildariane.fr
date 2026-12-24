@@ -46,6 +46,13 @@
     if (s === "" || !/^-?\d*\.?\d*$/.test(s) || s === "." || s === "-") return null;
     return parseFloat(s);
   }
+  // Même lecture pour un montant en euros : le point des milliers est admis (« 12.000 », « 1.250,00 »).
+  function litMontant(txt) {
+    if (nombre(txt)) return txt;
+    var s = String(txt === undefined || txt === null ? "" : txt).replace(/[\s\u00a0\u202f€]/g, "").replace(/[\u2212\u2013]/g, "-");
+    if (/^-?[1-9]\d{0,2}(\.\d{3})+(,\d*)?$/.test(s)) s = s.replace(/\./g, "");
+    return lit(s);
+  }
   function arrondi(x) { return Math.round(x); }
 
   // Moyenne pondérée des seules valeurs renseignées : le diviseur est la somme des pondérations
@@ -231,6 +238,7 @@
     var s = String(t).replace(/[\s  €]/g, "");
     if (/^\(.*\)$/.test(s)) s = "-" + s.slice(1, -1);
     if (/^-?[\d.]*,\d+$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");
+    else if (/^-?[1-9]\d{0,2}(\.\d{3})+-?$/.test(s)) s = s.replace(/\./g, "");
     else s = s.replace(/,/g, "");
     if (/-$/.test(s)) s = "-" + s.slice(0, -1);
     return s !== "" && /^-?\d*\.?\d+$/.test(s) ? parseFloat(s) : NaN;
@@ -481,7 +489,7 @@
     BAREME_LIGNE_DIRECTE: BAREME_LIGNE_DIRECTE, ABATTEMENT_ENFANT: ABATTEMENT_ENFANT, RAPPEL_FISCAL_ANS: RAPPEL_FISCAL_ANS,
     BAREME_EMOLUMENTS_DONATION: BAREME_EMOLUMENTS_DONATION, TVA: TVA, NUE_PROPRIETE: NUE_PROPRIETE, TAUX_DUTREIL: TAUX_DUTREIL,
     AGE_REDUCTION_790: AGE_REDUCTION_790,
-    lit: lit, arrondi: arrondi, moyennePonderee: moyennePonderee, parTranches: parTranches, tauxNuePropriete: tauxNuePropriete,
+    lit: lit, litMontant: litMontant, arrondi: arrondi, moyennePonderee: moyennePonderee, parTranches: parTranches, tauxNuePropriete: tauxNuePropriete,
     valoriseExploitation: valoriseExploitation, valoriseImmobiliere: valoriseImmobiliere, valoriseHolding: valoriseHolding,
     donation: donation, emoluments: emoluments, lireBalance: lireBalance, agregats: agregats, montant: montant,
     LIASSE: LIASSE, lireLiasse: lireLiasse

@@ -481,7 +481,7 @@
   // Recherche de l'énergie (P.3) : le champ filtre la liste par code ou par nom (« gaz », « hybride
   // gazole », « GL ») ; le choix est porté par le menu caché #energie, que lisent la fiche et le calcul.
   function rechercheEnergie() {
-    var sel = $("energie"), champ = $("energieRecherche"), ul = $("choixEnergies"), proposees = [], active = -1;
+    var sel = $("energie"), champ = $("energieRecherche"), ul = $("choixEnergies"), proposees = [], active = -1, choix = false;
     var tous = Array.prototype.map.call(sel.options, function (o) { return { code: o.value, nom: o.value ? T.ENERGIES[o.value] : "Non lue" }; });
     var libelle = function () { return sel.value ? sel.value + " — " + T.ENERGIES[sel.value] : ""; };
     var montre = function () {
@@ -518,15 +518,18 @@
       champ.value = libelle();
       ferme();
     };
-    champ.addEventListener("focus", function () { champ.select(); proposees = tous.slice(); active = Math.max(0, tous.map(function (c) { return c.code; }).indexOf(sel.value)); ul.hidden = false; montre(); });
+    champ.addEventListener("focus", function () { champ.select(); proposees = tous.slice(); active = Math.max(0, tous.map(function (c) { return c.code; }).indexOf(sel.value)); ul.hidden = false; choix = false; montre(); });
+    champ.addEventListener("input", function () { choix = !!champ.value.trim(); });
     champ.addEventListener("input", filtre);
     champ.addEventListener("keydown", function (e) {
       if (ul.hidden || !proposees.length) return;
       if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
         active = (active + (e.key === "ArrowDown" ? 1 : -1) + proposees.length) % proposees.length;
+        choix = true;
         montre();
-      } else if (e.key === "Enter" && active >= 0) { e.preventDefault(); choisit(proposees[active]); }
+      } else if (e.key === "Tab") { if (choix && proposees[active]) choisit(proposees[active]); }   // Tab garde le choix désigné
+      else if (e.key === "Enter" && active >= 0) { e.preventDefault(); choisit(proposees[active]); }
       else if (e.key === "Escape") { e.stopPropagation(); champ.value = libelle(); ferme(); }
     });
     champ.addEventListener("blur", function () { champ.value = libelle(); ferme(); });

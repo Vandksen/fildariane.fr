@@ -25,12 +25,12 @@
   function deux(n) { return (n < 10 ? "0" : "") + n; }
   // "1 234,56", "1.234,56", "1234.56", "(1 234,56)", "1 234,56-" -> centimes ; vide -> 0 ; sinon NaN.
   function centimes(txt) {
-    var s = String(txt === undefined || txt === null ? "" : txt).replace(/[\s  €]/g, "");
+    var s = String(txt === undefined || txt === null ? "" : txt).replace(/[\s  €]/g, "").replace(/EUR$/i, "").replace(/[\u2212\u2013]/g, "-");
     if (s === "") return 0;
     var negatif = false;
     if (/^\(.*\)$/.test(s)) { negatif = true; s = s.slice(1, -1); }
     if (/-$/.test(s)) { negatif = true; s = s.slice(0, -1); }
-    if (s.indexOf(",") !== -1) s = s.replace(/\./g, "").replace(",", ".");
+    if (s.indexOf(",") !== -1 || /^-?[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");
     if (!/^-?\d*\.?\d*$/.test(s) || s === "." || s === "-" || s === "") return NaN;
     var c = Math.round(parseFloat(s) * 100);
     return negatif ? -c : c;

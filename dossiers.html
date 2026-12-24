@@ -40,6 +40,10 @@
     </div>
 
     <div id="zoneDossiers">
+    <div class="etat-sauvegarde" id="etatSauvegarde" hidden>
+      <p><strong id="derniereSauvegarde"></strong> <span id="depuisSauvegarde"></span><small id="stockageDossiers" hidden>Ce navigateur ne garantit pas la conservation de ces dossiers : il peut les effacer s'il manque de place.</small></p>
+      <button class="btn" id="toutSauvegarder" type="button">Sauvegarder tout</button>
+    </div>
     <div class="outils-dossiers">
       <input id="recherche" class="recherche-dossier" type="search" placeholder="Chercher un dossier ou un outil" aria-label="Chercher un dossier ou un outil" autocomplete="off" spellcheck="false">
       <span class="compteur" id="compteur" role="status"></span>
@@ -101,7 +105,7 @@
 
   function charge() {
     if (!acces()) { fiches = []; $("liste").textContent = ""; return Promise.resolve(); }
-    return D.toutes().then(function (l) { fiches = l; affiche(); }, function () {
+    return D.toutes().then(function (l) { fiches = l; affiche(); etatSauvegarde(); }, function () {
       message("Ce navigateur ne permet pas d'enregistrer des dossiers (stockage indisponible, par exemple en navigation privée).", true);
     });
   }
@@ -391,9 +395,34 @@
   }
 
   $("recherche").addEventListener("input", affiche);
-  $("exporter").addEventListener("click", function () {
-    D.exporte().then(function (c) { D.telecharge(c, D.nomExport()); message(pluriel(c.fiches.length, "enregistrement") + " exporté" + (c.fiches.length > 1 ? "s" : "") + "."); }, echec);
-  });
+  // Sauvegarde complète : un fichier « .ariane » avec tous les dossiers, téléchargé sur le poste. Sa date est gardée
+  // dans ce navigateur, pour dire ce qui a changé depuis.
+  var CLE_SAUVEGARDE = "mini-outils-sauvegarde-complete", RAPPEL_JOURS = 30;
+  function toutExporter() {
+    D.exporte().then(function (c) {
+      D.telecharge(c, D.nomExport());
+      try { localStorage.setItem(CLE_SAUVEGARDE, c.exporteLe); } catch (e) {}
+      etatSauvegarde();
+      message(pluriel(c.fiches.length, "enregistrement") + " exporté" + (c.fiches.length > 1 ? "s" : "") + " dans un fichier « .ariane ».");
+    }, echec);
+  }
+  function etatSauvegarde() {
+    var quand = "";
+    try { quand = localStorage.getItem(CLE_SAUVEGARDE) || ""; } catch (e) {}
+    $("etatSauvegarde").hidden = !fiches.length;
+    if (!fiches.length) return;
+    var n = fiches.filter(function (f) { return !quand || f.modifieLe > quand; }).length;
+    // Le rappel compte depuis la dernière sauvegarde ; sans aucune, depuis le plus ancien enregistrement.
+    var debut = quand || fiches.reduce(function (t, f) { var c = f.creeLe || f.modifieLe; return c < t ? c : t; }, new Date().toISOString());
+    var tard = n > 0 && Date.now() - new Date(debut).getTime() > RAPPEL_JOURS * 86400000;
+    $("derniereSauvegarde").textContent = quand ? "Dernière sauvegarde complète : " + D.jourFr(quand).split(" à ")[0] + "." : "Aucune sauvegarde complète depuis ce navigateur.";
+    $("depuisSauvegarde").textContent = (quand ? (n ? pluriel(n, "enregistrement") + " modifié" + (n > 1 ? "s" : "") + " depuis." : "Rien n'a changé depuis.")
+      : pluriel(n, "enregistrement") + " à sauvegarder.") + (tard ? " Plus de " + RAPPEL_JOURS + " jours : pensez à sauvegarder." : "");
+    $("etatSauvegarde").classList.toggle("en-retard", tard);
+    if (navigator.storage && navigator.storage.persisted) navigator.storage.persisted().then(function (ok) { $("stockageDossiers").hidden = ok; }, function () {});
+  }
+  $("exporter").addEventListener("click", toutExporter);
+  $("toutSauvegarder").addEventListener("click", toutExporter);
   $("importer").insertAdjacentHTML("afterbegin", M.icone("importer", 16));
   $("importer").addEventListener("click", function () { $("fichier").click(); });
   function importeFichier(f) {

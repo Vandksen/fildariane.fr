@@ -303,15 +303,18 @@ main section.panel + section.panel { margin-top: 32px; }
   function nouvelId() { compteur += 1; return "p" + Date.now().toString(36) + compteur; }
   // Montant saisi -> centimes (null si vide, NaN si illisible).
   // Nombre saisi (virgule ou point, espaces, signe moins typographique admis) ; null si vide.
-  function nb(t) {
-    t = String(t == null ? "" : t).replace(/[\s\u00a0\u202f€]/g, "").replace(/\u2212/g, "-").replace(",", ".");
+  // « enEuros » : le point des milliers est admis (« 12.000 ») ; en k€, « 1.250 » reste 1,25.
+  function nb(t, enEuros) {
+    t = String(t == null ? "" : t).replace(/[\s\u00a0\u202f€]/g, "").replace(/[\u2212\u2013]/g, "-");
+    if (enEuros || /[(),]|-$/.test(t)) t = M.ecritureMontant(t);
+    t = t.replace(",", ".");
     if (!t) return null;
     return /^-?\d*\.?\d*$/.test(t) && t !== "." && t !== "-" ? parseFloat(t) : NaN;
   }
-  function lit(t) { var x = nb(t); return x == null || isNaN(x) ? x : Math.round(x * 100); }
+  function lit(t) { var x = nb(t, !enK()); return x == null || isNaN(x) ? x : Math.round(x * 100); }
   // Montant d'un point, en centimes d'euro : il se saisit dans l'unité de la note (k€ ou €).
   function enK() { return $("unite").value === "k"; }
-  function val(t) { var x = nb(t); return x == null || isNaN(x) ? x : Math.round(x * (enK() ? 1000 : 1) * 100); }
+  function val(t) { var x = nb(t, !enK()); return x == null || isNaN(x) ? x : Math.round(x * (enK() ? 1000 : 1) * 100); }
   function uniteSaisie() { return enK() ? " (k€)" : " (€)"; }
   function nombre(c, dec) {
     var v = (c / 100).toFixed(dec).split(".");
@@ -538,7 +541,7 @@ main section.panel + section.panel { margin-top: 32px; }
     var b = el("label", "ns-montant"); b.appendChild(document.createTextNode(libelle));
     var i = el("input"); i.type = "text"; i.inputMode = "decimal"; i.value = valeur || "";
     i.addEventListener("input", function () { i.classList.toggle("erreur", isNaN(lit(i.value))); quand(i.value); });
-    i.addEventListener("change", function () { var x = nb(i.value); if (x != null && !isNaN(x)) i.value = ecrit(x); quand(i.value); });
+    i.addEventListener("change", function () { var x = nb(i.value, !enK()); if (x != null && !isNaN(x)) i.value = ecrit(x); quand(i.value); });
     b.appendChild(i);
     return b;
   }
@@ -628,8 +631,8 @@ main section.panel + section.panel { margin-top: 32px; }
       ["n", "n1"].forEach(function (cote) {
         var td = el("td"), i = el("input"); i.type = "text"; i.inputMode = "decimal"; i.value = etat.eco[x[0] + "_" + cote] || "";
         i.setAttribute("aria-label", x[1] + (cote === "n" ? " N" : " N-1"));
-        i.addEventListener("input", function () { i.classList.toggle("erreur", isNaN(nb(i.value))); etat.eco[x[0] + "_" + cote] = i.value; majVar(); majNote(); });
-        i.addEventListener("change", function () { var y = nb(i.value); if (y != null && !isNaN(y)) i.value = ecrit(y); etat.eco[x[0] + "_" + cote] = i.value; majVar(); majNote(); });
+        i.addEventListener("input", function () { i.classList.toggle("erreur", isNaN(nb(i.value, !x[2] && !enK()))); etat.eco[x[0] + "_" + cote] = i.value; majVar(); majNote(); });
+        i.addEventListener("change", function () { var y = nb(i.value, !x[2] && !enK()); if (y != null && !isNaN(y)) i.value = ecrit(y); etat.eco[x[0] + "_" + cote] = i.value; majVar(); majNote(); });
         td.appendChild(i); tr.appendChild(td);
       });
       tr.appendChild(cv); corps.appendChild(tr);
@@ -1153,7 +1156,7 @@ main section.panel + section.panel { margin-top: 32px; }
   setInterval(function () {
     var D = window.MiniDossiers;
     if (!D || !D.dossierOuvert || !D.dossierOuvert() || !D.connecte() || !nonSauvegarde() || document.querySelector("dialog[open]")) return;
-    D.sauvegarder();
+    D.sauvegarder(true);
   }, 30 * 1000);
   document.addEventListener("keydown", function (e) {
     if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === "s" || e.key === "S")) { e.preventDefault(); sauvegarder(); }

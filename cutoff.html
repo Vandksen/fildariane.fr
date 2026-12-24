@@ -67,6 +67,13 @@
 .compte-gl table { table-layout: fixed; width: 100%; min-width: 860px; }
 .compte-gl th:nth-child(1) { width: 100px; } .compte-gl th:nth-child(2) { width: 56px; } .compte-gl th:nth-child(3) { width: 140px; }
 .compte-gl td:nth-child(3):not([colspan]) { padding-right: 14px; }
+/* Papier : en paysage, colonnes ramenées à la largeur de la feuille, le libellé passe à la ligne. */
+@media print {
+  @page { size: A4 landscape; margin: 12mm; }
+  .compte-gl table { min-width: 0; }
+  .compte-gl td { white-space: normal; }
+  .compte-gl td.droite { white-space: nowrap; overflow-wrap: normal; }
+}
 .copie-compte { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 10px 16px 4px; }
 .copie-compte[hidden] { display: none; }
 .compte-gl th:nth-child(5), .compte-gl th:nth-child(6) { width: 115px; } .compte-gl th:nth-child(7) { width: 175px; }
@@ -328,7 +335,7 @@
   function sansAccent(t) { return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").toLowerCase(); }
 
   function pourcent(t) { t = String(t).replace(/[\s%]/g, "").replace(",", "."); return t === "" ? 0 : /^[+-]?\d+(\.\d+)?$/.test(t) && Math.abs(+t) <= 100 ? +t : null; }
-  function centimes(t) { t = String(t).replace(/[\s€]/g, "").replace(",", "."); return /^\d+(\.\d{1,2})?$/.test(t) ? Math.round(+t * 100) : null; }
+  function centimes(t) { var c = String(t).trim() === "" ? NaN : M.centimes(t); return isNaN(c) || c < 0 ? null : c; }
 
   // ---------- Réglages et choix de l'utilisateur ----------
   function litReglages() {

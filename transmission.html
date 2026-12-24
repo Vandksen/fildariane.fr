@@ -422,6 +422,7 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
   function nb(x) { return (Math.round(x * 100) / 100).toString().replace(".", ","); }
   // Saisie en % (« 20 ») -> fraction (0,2), ou valeur par défaut.
   function fraction(txt, defaut) { var v = T.lit(txt); return v === null ? defaut : v / 100; }
+  function somme(txt, defaut) { var v = T.litMontant(txt); return v === null ? (defaut === undefined ? null : defaut) : v; }   // montant en euros
   function valeur(txt, defaut) { var v = T.lit(txt); return v === null ? (defaut === undefined ? null : defaut) : v; }
   function el(tag, classe, texte) {
     var e = document.createElement(tag);
@@ -706,7 +707,7 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
   function exercicesMoteur(s) {
     return s.exercices.map(function (x) {
       var o = { poids: valeur(x.poids, 0) };
-      Object.keys(x.v).forEach(function (k) { o[k] = valeur(x.v[k]); });
+      Object.keys(x.v).forEach(function (k) { o[k] = somme(x.v[k]); });
       return o;
     });
   }
@@ -716,8 +717,8 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
       return T.valoriseExploitation({ exercices: ex, coefReel: valeur(s.coefReel), coefNorm: valeur(s.coefNorm),
         mEbe: valeur(s.mEbe, 0), mRex: valeur(s.mRex, 0), mCa: valeur(s.mCa, 0), methode: s.methode, decote: fraction(s.decote, 0) });
     }
-    return T.valoriseImmobiliere({ exercices: ex, valeurBrute: valeur(s.valeurBrute), loyer: valeur(s.loyer), taux: fraction(s.taux, null),
-      expertise: valeur(s.expertise), methode: s.methode, plancher: !!s.plancher, decote: fraction(s.decote, 0) });
+    return T.valoriseImmobiliere({ exercices: ex, valeurBrute: somme(s.valeurBrute), loyer: somme(s.loyer), taux: fraction(s.taux, null),
+      expertise: somme(s.expertise), methode: s.methode, plancher: !!s.plancher, decote: fraction(s.decote, 0) });
   }
 
   // ---------- Icônes de la nature d'une société (dictionnaire commun) : usine, maison ----------
@@ -1186,7 +1187,7 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
     bloc2.appendChild(el("strong", "", euros(r.valeur)));
     bloc2.appendChild(document.createTextNode("Part de la holding (" + pct(det, 2) + ") : "));
     bloc2.appendChild(el("strong", "", euros(r.valeur === null ? null : r.valeur * det)));
-    var vides = s.exercices.filter(function (x) { return !Object.keys(x.v).some(function (c) { return T.lit(x.v[c]) !== null; }); }).length;
+    var vides = s.exercices.filter(function (x) { return !Object.keys(x.v).some(function (c) { return T.litMontant(x.v[c]) !== null; }); }).length;
     if (vides && vides < NB_EX) alertes.push(nom + " : " + vides + " exercice" + (vides > 1 ? "s" : "") + " sans donnée, écarté" + (vides > 1 ? "s" : "") + " des moyennes.");
     if (r.valeur === null) alertes.push(nom + " : la méthode retenue ne donne pas de valeur (données manquantes).");
     return r.valeur === null ? 0 : r.valeur * det;
@@ -1206,9 +1207,9 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
 
     // 03 — Holding.
     var actifs = participations.map(function (p, k) { return { libelle: "Participation : " + p.societe.nom, montant: p.montant, eligible: p.societe.eligible, ref: "s" + k }; })
-      .concat(etat.actifs.map(function (a, k) { return { libelle: a.libelle || "Autre actif", montant: valeur(a.montant, 0), eligible: a.eligible, ref: "a" + k }; }));
+      .concat(etat.actifs.map(function (a, k) { return { libelle: a.libelle || "Autre actif", montant: somme(a.montant, 0), eligible: a.eligible, ref: "a" + k }; }));
     participations.forEach(function (p, k) { var e = document.querySelector('[data-sortie-participation="' + k + '"]'); if (e) e.textContent = euros(p.montant); });
-    var totalPassif = etat.passifs.reduce(function (t, a) { return t + valeur(a.montant, 0); }, 0);
+    var totalPassif = etat.passifs.reduce(function (t, a) { return t + somme(a.montant, 0); }, 0);
     $("totalPassif").textContent = euros(totalPassif);
     $("totalActif").textContent = euros(actifs.reduce(function (t, a) { return t + (a.montant || 0); }, 0));
     var h = T.valoriseHolding({ actifs: actifs, dettes: totalPassif, decote: fraction($("decoteHolding").value, 0), pctTransmis: fraction($("pctTransmis").value, 1) });
@@ -1258,7 +1259,7 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
     var bareme = [6500, 17000, 60000, Infinity].map(function (j, i) { var v = T.lit($("emol" + (i + 1)).value); return { jusqua: j, taux: v === null ? T.BAREME_EMOLUMENTS_DONATION[i].taux : v / 100 }; });
     var remise = Math.min(0.2, fraction($("remise").value, 0));
     var base = { quotePart: h.quotePart, dutreil: dutreil, ratio: h.ratioDutreil, tauxDutreil: fraction($("tauxDutreil").value, T.TAUX_DUTREIL), age: age, enfants: enfants,
-                 anterieur: $("anterieurs").checked ? valeur($("anterieur").value, 0) : 0, baremeEmoluments: bareme, remise: remise };
+                 anterieur: $("anterieurs").checked ? somme($("anterieur").value, 0) : 0, baremeEmoluments: bareme, remise: remise };
     var np = T.donation(Object.assign({}, base, { mode: "np" })), pp = T.donation(Object.assign({}, base, { mode: "pp" }));
     var cond = function (d) {
       if (d.mode === "np") return "exclue : démembrement";
@@ -1299,7 +1300,7 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
     });
     if (age === null) alertes.push("Renseignez l'âge du donateur : il fixe la valeur de la nue-propriété et la réduction de l'article 790.");
     if (pp.conditions790.dutreil && age !== null && age >= 65 && age < 70) alertes.push("Le donateur a " + age + " ans : la réduction de l'article 790 en pleine propriété n'est possible que jusqu'à ses 70 ans.");
-    if ($("anterieurs").checked && !valeur($("anterieur").value)) alertes.push("Rappel fiscal coché, mais aucun montant de donation antérieure n'est saisi.");
+    if ($("anterieurs").checked && !somme($("anterieur").value)) alertes.push("Rappel fiscal coché, mais aucun montant de donation antérieure n'est saisi.");
     if (dutreil) alertes.push("Dutreil : engagement individuel de conservation de 6 ans pour les transmissions depuis le 21 février 2026 (loi de finances pour 2026). Vérifiez le texte en vigueur à la date de l'acte.");
 
     var ul = $("alertes");
@@ -1382,7 +1383,7 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
      .ligne("Date d'évaluation", date)
      .ligne("Âge du donateur", d.age === null ? "" : d.age + " ans")
      .ligne("Enfants donataires", String(d.enfants))
-     .ligne("Donations de moins de 15 ans", $("anterieurs").checked ? "Oui : " + euros(valeur($("anterieur").value, 0)) : "Non");
+     .ligne("Donations de moins de 15 ans", $("anterieurs").checked ? "Oui : " + euros(somme($("anterieur").value, 0)) : "Non");
 
     d.participations.forEach(function (p, k) {
       var s = p.societe, r = p.resultat, bloc = document.querySelector('[data-societe="' + k + '"]');
@@ -1398,7 +1399,7 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
         if (rb.titre) { titre = [rb.titre]; titre.gras = true; return; }
         var vals = s.exercices.map(function (x, i) {
           if (rb.calcule) return texteCellule(bloc, rb.cle + "." + i);
-          var v = valeur(x.v[rb.cle]);
+          var v = somme(x.v[rb.cle]);
           return v === null ? "" : sansMoins(euros(v));
         });
         if (!vals.some(Boolean)) return;
@@ -1416,7 +1417,7 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
         return l;
       });
       if (s.type === "exploitation") f.ligne("Multiples", "EBE " + (s.mEbe || "0") + " ; REX " + (s.mRex || "0") + " ; CA " + (s.mCa || "0"));
-      else f.ligne("Paramètres", "loyer " + (s.loyer ? euros(valeur(s.loyer, 0)) : "dernier CA") + " ; rendement " + (s.taux || "") + " % ; expertise " + (s.expertise ? euros(valeur(s.expertise, 0)) : "non renseignée"));
+      else f.ligne("Paramètres", "loyer " + (s.loyer ? euros(somme(s.loyer, 0)) : "dernier CA") + " ; rendement " + (s.taux || "") + " % ; expertise " + (s.expertise ? euros(somme(s.expertise, 0)) : "non renseignée"));
       f.tableau([{ nom: "Méthode", largeur: 190, taille: 8 }, { nom: "Calcul", largeur: 219, taille: 7.5 }, { nom: "Valeur", largeur: 90, droite: true }], meth);
       decotePdf(f, s.typeDecote, valeur(s.decote, 0));
       f.ligne("Valeur avant décote", sansMoins(euros(r.avantDecote)))
@@ -1429,7 +1430,7 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
     var tActif = d.actifs.map(function (a) { return [a.libelle, sansMoins(euros(a.montant))]; });
     var totA = ["Total des actifs", sansMoins(euros(d.h.totalActifs))]; totA.gras = true;
     f.tableau([{ nom: "Actif", largeur: 389 }, { nom: "Montant", largeur: 110, droite: true }], tActif.concat([totA]));
-    var tPassif = etat.passifs.map(function (a) { return [a.libelle || "Dette", sansMoins(euros(valeur(a.montant, 0)))]; });
+    var tPassif = etat.passifs.map(function (a) { return [a.libelle || "Dette", sansMoins(euros(somme(a.montant, 0)))]; });
     var totP = ["Total des dettes", sansMoins(euros(d.h.dettes))]; totP.gras = true;
     f.tableau([{ nom: "Passif", largeur: 389 }, { nom: "Montant", largeur: 110, droite: true }], tPassif.concat([totP]));
     decotePdf(f, $("typeDecoteHolding").value, valeur($("decoteHolding").value, 0));

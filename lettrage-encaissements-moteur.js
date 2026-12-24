@@ -25,6 +25,7 @@
     if (!s) return 0;
     if (/^-?\d+(\.\d{3})*,\d+$/.test(s)) s = s.replace(/\./g, "").replace(",", ".");
     else if (/^-?\d+,\d+$/.test(s)) s = s.replace(",", ".");
+    else if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(s)) s = s.replace(/\./g, "");   // « 12.000 » : point des milliers
     else s = s.replace(/,/g, "");
     var n = Number(s);
     return isFinite(n) ? Math.round(n * 100) : NaN;
