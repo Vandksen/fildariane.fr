@@ -1,7 +1,7 @@
 # Image « Le document lu » d'un GIF : extraits du PDF lu par l'outil, recadrés et masqués,
-# posés sur une page 1280 x 760 aux couleurs du site.
+# posés sur une page 1280 x 653 aux couleurs du site.
 #
-# Usage : python3 cadre-document.py cadre.json
+# Usage : python3 cadre-document.py cadre.json [dossier des images]
 # cadre.json : {
 #   "pdf": "chemin du PDF", "dpi": 110, "sortie": "dossier (relatif au JSON)",
 #   "titre": "Le document lu : …", "sous_titre": "…",
@@ -17,7 +17,7 @@ from PIL import Image, ImageDraw
 conf_path = os.path.abspath(sys.argv[1])
 base = os.path.dirname(conf_path)
 c = json.load(open(conf_path, encoding="utf-8"))
-sortie = os.path.join(base, c.get("sortie", "images"))
+sortie = os.path.abspath(sys.argv[2]) if len(sys.argv) > 2 else os.path.join(base, c.get("sortie", "images"))
 os.makedirs(sortie, exist_ok=True)
 dpi = str(c.get("dpi", 110))
 pdf = os.path.join(base, c["pdf"]) if not os.path.isabs(c["pdf"]) else c["pdf"]
@@ -43,13 +43,13 @@ for k, e in enumerate(c["extraits"]):
 police = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", "..", "polices", "inter-tight-latin.woff2"))
 html = """<!DOCTYPE html><html><head><meta charset="utf-8"><style>
 @font-face{font-family:IT;src:url(%s)}
-body{margin:0;width:1280px;height:760px;background:#F3EFE6;font-family:IT,sans-serif;color:#1B2450;overflow:hidden}
-h2{margin:0;padding:26px 40px 6px;font-size:26px;color:#1136DB}
-p.s{margin:0 40px 18px;font-size:16px;color:#4a5275}
+body{margin:0;width:1280px;height:653px;background:#F3EFE6;font-family:IT,sans-serif;color:#1B2450;overflow:hidden}
+h2{margin:0;padding:26px 40px 6px;font-size:32px;color:#1136DB}
+p.s{margin:0 40px 18px;font-size:20px;color:#4a5275}
 .pages{display:flex;gap:26px;padding:0 40px;align-items:flex-start}
 .page{background:#fff;box-shadow:0 10px 30px rgba(17,26,58,.18);border-radius:4px;padding:8px;flex:1}
 .page img{width:100%%;display:block}
-.page span{display:block;font-size:13px;color:#4a5275;padding:6px 4px 2px}
+.page span{display:block;font-size:17px;color:#4a5275;padding:6px 4px 2px}
 </style></head><body>
 <h2>%s</h2><p class="s">%s</p>
 <div class="pages">%s</div></body></html>""" % (police, c["titre"], c.get("sous_titre", ""), "".join(cases))

@@ -14,7 +14,8 @@ Exemple de référence : le GIF de « Relevé de carte différée » (releve-car
 - **Deux usages** : un GIF pour Simon (scratchpad, envoyé avec SendUserFile), ou la démo publiée sur la page de l'outil (section 60). Dans les deux cas, pas de commit sans l'accord de Simon (règles de `.claude/CLAUDE.md`).
 - **Démo publiée : données fictives seulement.** L'exemple de départ de la page, ou un document fictif fabriqué pour l'occasion (noms fictifs habituels : MIRABELLE ENTREPRISE, MARCHAL GLOBAL, Henri MARCHAL…). Jamais un document de client, même anonymisé.
 - **Pas de données de client visibles** : dans l'extrait du document, garder le titre et le tableau utile, laisser de côté l'en-tête (société, adresse, conseiller, numéro de compte) et masquer les noms de personnes (porteur de carte, gérant). Dans la page, retirer un nom de personne d'un message de lecture (action `remplace-texte`). Les noms de commerçants, montants et dates peuvent rester. Si Simon dit que le document est déjà anonymisé, ne pas y revenir.
-- **Rythme** : Simon a d'abord demandé « plus rapide » (0,6 fois les durées du scénario), puis 15 % de délai en plus entre les images. Montage par défaut à 0,69 fois les durées du scénario, 2,1 s au moins par image (environ 2,1 à 3,1 s par image, 20 à 25 s en tout).
+- **Style didactique** (24 décembre 2026, demande de Simon : « le plus didactique ») : carte d'ouverture « Vous apportez → L'outil → Vous obtenez », puis pour chaque étape le geste du curseur (« Vous faites ») et son effet (« L'outil répond »), zoom sur l'élément, reste de l'écran assombri, montants modifiés surlignés, légende sous l'écran, carte « À retenir » en trois points.
+- **Rythme** : durées calées sur le temps de lecture de la légende (2,1 s au moins, 35 à 55 s en tout). Pour aller plus vite : 3e argument de `montage.sh` (0.8 = 20 % plus rapide), sans refaire le tournage.
 - **Logiciel** : ACDCompta (CADOR est le même logiciel, ne pas le présenter à part).
 
 ## 10. Préparer
@@ -37,7 +38,11 @@ Exemple de référence : le GIF de « Relevé de carte différée » (releve-car
 
 ## 30. Scénario (`scenario.json`)
 
-Une étape = une image du GIF. Champs : `num` (numéro en jaune : titre de l'outil, puis 0 pour le document, puis 1, 2, 3… comme les panneaux de l'outil), `texte` (la légende), `cible` (sélecteur encadré en jaune, amené en haut de l'écran), `duree` (secondes avant le coefficient du montage), `actions` (faites avant la capture), `marge` (position de la cible sous le haut de la fenêtre, 90 px par défaut), `cadre` (image fixe : chemin du cadre.html).
+Une étape = un ou plusieurs plans. Champs : `num` (numéro du panneau de l'outil, affiché « Cadre 3 » ; titre de l'outil pour la première étape, qui devient la carte d'ouverture ; 0 pour le document), `texte` (la légende), `cible` (élément éclairé), `actions` (faites avant la capture), `marge` (position de la cible, 170 px au moins), `cadre` (image fixe : `images/cadre.html`).
+
+Champs facultatifs : `legendeGeste` (légende pendant le geste, si elle diffère du résultat), `cadrage` (largeur imposée, calée à gauche, pour un élément trop large : 860 par exemple), `largeur` (dézoom minimum), `vue: "haut"` (ne pas descendre dans un élément haut), `gestes` (nombre de gestes montrés, 2 par défaut). Sur une action, `montrer: false` tait un geste de service ou de remise en état.
+
+Champs de tête : `intro` (`apport`, `outil`, `obtient` : 85 caractères au plus chacun) et `retenir` (trois phrases courtes).
 
 Champs du scénario : `page` (fichier de l'outil), `serveur` (adresse du serveur local, `http://127.0.0.1:8765/` par défaut ; un port par tournage s'il y en a plusieurs en parallèle), `pro: true` pour un outil PRO (une session de démonstration lève le flou du verrou), `sortie` (dossier des images).
 
@@ -51,7 +56,7 @@ Pièges connus (tournage des 36 démos, décembre 2026) :
 - Les champs de date du site se remplissent en JJ/MM/AAAA.
 - Le tournage fixe la langue (fr-FR), coupe le réseau et marque la fenêtre d'avis comme déjà vue.
 
-Trame à suivre, 9 à 12 images :
+Trame à suivre, 6 à 9 étapes après la carte d'ouverture :
 31. Titre de l'outil : ce qu'il fait en une ligne (« Du relevé de carte bancaire à l'écriture 467CB / 467RELCB »).
 32. 0 : le document lu (cadre).
 33. 1 : la zone de dépôt (« lu dans le navigateur, jamais envoyé »), puis le message de lecture (ce qui a été trouvé, en chiffres).
@@ -66,9 +71,9 @@ Légendes : une phrase, 110 caractères au plus, vocabulaire de la page (mêmes 
 
 ```bash
 node .claude/skills/gif-outil/tournage.js "$T/scenario.json"
-bash .claude/skills/gif-outil/montage.sh "$T/images" "<scratchpad>/<outil>-demo.gif"      # 3e argument : vitesse, 0.69 par défaut
+bash .claude/skills/gif-outil/montage.sh "$T/images" "<scratchpad>/<outil>-demo.gif"      # 3e argument : vitesse, 1 par défaut
 ```
-Le tournage signale les erreurs JavaScript de la page : il ne doit y en avoir aucune. Le montage donne la taille et la durée, et une planche de toutes les images (`images/planche.png`).
+Le tournage accepte un dossier d'images et une adresse de serveur en 2e et 3e arguments. Il signale les erreurs JavaScript de la page, les cibles invisibles et les pistes non ouvertes : il ne doit y en avoir aucune. Le montage donne la taille et la durée, et une planche de toutes les images (`images/planche.png`).
 
 ## 50. Contrôler, puis envoyer
 

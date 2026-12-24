@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.163.0";
+  var VERSION = "1.163.1";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -2794,7 +2794,7 @@ window.MiniOutils = (function () {
         fenetre.innerHTML = '<div class="fenetre-corps"><div class="demo-tete"><p class="eyebrow" id="demo-titre"></p>' +
           '<button class="fermer" type="button" aria-label="Fermer">' + icone("fermer", 18) + '</button></div>' +
           '<img class="demo-image" alt="">' +
-          '<div class="demo-pied"><p class="demo-note">Animation d\u2019une vingtaine de secondes, qui repart au début. Les données montrées sont des exemples.</p>' +
+          '<div class="demo-pied"><p class="demo-note">Animation de moins d\u2019une minute, qui repart au début. Les données montrées sont des exemples.</p>' +
           '<a class="demo-lien" href="" title="Cliquer pour copier le lien de la démo (Ctrl ou ⌘ + clic pour l\u2019ouvrir)">' + ICONE_LIEN + '<span class="texte"></span></a></div></div>';
         fenetre.querySelector("#demo-titre").textContent = "Démo — " + nom;
         fenetre.querySelector(".demo-image").alt = "Démonstration animée de l'outil " + nom + ", étape par étape";
