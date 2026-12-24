@@ -21,7 +21,7 @@ Le dépôt est publié tel quel sur fildariane.fr à chaque push sur `main`.
 
 ## 30. PDF : contenu de l'outil en pièce jointe (depuis 1.116.0)
 
-31. Principe : un justificatif PDF porte en pièce jointe le contenu de l'outil (« mini-outils.mo », même contenu qu'un export .mo), pour être réimporté avec « Importer ».
+31. Principe : un justificatif PDF porte en pièce jointe le contenu de l'outil (« fil-ariane.ariane », même contenu qu'un export .ariane), pour être réimporté avec « Importer ».
 32. Code : `doc.joindre = true` sur le document (pdf.js) ; `MiniPdf.fiche()` le pose déjà. Le contenu vient de `MiniDossiers.contenuOutil()`, la lecture de `MiniDossiers.lisFichier()`.
 33. Règle : jamais de pièce jointe dans un document destiné au client (PDF client de la Revue des tiers, Points en suspens, tout courrier ou liste à envoyer). Seuls les justificatifs et documents internes (supervision) en portent.
 

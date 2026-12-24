@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.157.8";
+  var VERSION = "1.158.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -110,13 +110,13 @@ window.MiniOutils = (function () {
     { fichier: "lecteur-fec.html", nom: "Lecteur de FEC", sous: "Lecture des données", type: "detail", mots: "fec fichier ecritures" },
     { fichier: "analyse-achats.html", nom: "Analyse des achats et ventes", sous: "Lecture des données", type: "detail", mots: "achats ventes fournisseurs clients" }
   ];
-  // Catégorie « Dashboard » du menu : outils qui s'appuient sur les comptes 4886 et 4887
+  // Catégorie « Tableau de bord » du menu : outils qui s'appuient sur les comptes 4886 et 4887
   // tenus par cycle. Pour y ajouter une page :
   // une ligne ici, de la même forme que dans OUTILS.
-  // Vide depuis le retrait de « Cutter » (rangé dans anciens-outils, à reprendre plus tard) :
-  // la catégorie n'est alors affichée ni dans le menu ni sur l'accueil. Pour le remettre :
-  //   { fichier: "etalement.html", nom: "Cutter", type: "calcul" }
-  var DASHBOARD = [];
+  // « Cutoff » reprend « Cutter » (rangé dans anciens-outils) à partir d'un FEC.
+  var DASHBOARD = [
+    { fichier: "cutoff.html", nom: "Cutoff", type: "detail", nouveau: "2026-12-24", mots: "cutoff cut-off cutter etalement etaler charges periodiques produits periode 4886 fec situation intermediaire tableau de bord dashboard" }
+  ];
   // Catégorie « Référentiel » du menu : pages de consultation, lisibles aussi sur téléphone.
   // Pour y ajouter une page : une ligne ici, de la même forme que dans OUTILS.
   // pro: true (dans n'importe quelle catégorie) : outil PRO, réservé aux comptes qui y ont accès
@@ -1020,7 +1020,7 @@ window.MiniOutils = (function () {
       rubrique("fiscalite", "Fiscalité", entreesOutils(FISCALITE), "outil") +
       rubrique("conseil", "Conseil", entreesOutils(CONSEIL), "outil") +
       rubrique("analyse", "Analyse", entreesOutils(ANALYSE), "outil") +
-      (!DASHBOARD.length ? "" : rubrique("dashboard", "Dashboard", DASHBOARD.map(function (o, i) {
+      (!DASHBOARD.length ? "" : rubrique("dashboard", "Tableau de bord", DASHBOARD.map(function (o, i) {
         return '<a class="entree outil" href="' + o.fichier + '"' + (o.fichier === page ? ' aria-current="page"' : '') +
                ' title="' + o.nom + '"' + (o.mots ? ' data-mots="' + o.mots + '"' : '') + '><span class="lib">' + o.nom + '</span></a>';
       }).join(""), "outil")) +
@@ -1097,7 +1097,7 @@ window.MiniOutils = (function () {
         ["Écritures courantes", ["extournes.html", "abo-mensuel.html"]],
         ["Dirigeant", ["loyer-bureau.html", "rem-gerance.html", "indemnites-km.html", "cotisations-urssaf.html"]],
         ["TVA", ["recap-ca3.html", "tva-avantages-nature.html", "marchand-de-biens.html", "regularisation-tva.html"]],
-        ["Contrôle", ["supervision-tenue.html"]]]],
+        ["Contrôle", ["supervision-tenue.html"]], ["Tableau de bord", ["cutoff.html"]]]],
       ["c-cloture", "Clôture", [["Écritures d'inventaire", ["fnp.html", "interets-courus.html", "decomposition-immeuble.html", "subventions.html", "revalorisation-loyer.html", "avantage-nature.html", "plafond-vehicule.html"]],
         ["Révision", ["lecteur-fec.html", "controle-coherence.html", "analyse-achats.html", "combinaisons.html", "revue-tiers.html", "points-suspens.html"]]]],
       ["c-liasse", "Liasse", [["Impôts et taxes", ["tva-annee.html", "tvs.html", "cfe-plafonnement.html", "medecins-secteur1.html", "taxes-marque.html", "plus-values-is.html"]]]],
@@ -2210,8 +2210,8 @@ window.MiniOutils = (function () {
   function lignesFichier() {
     var clic = function (id) { return function () { var b = document.getElementById(id); if (b && !b.disabled) b.click(); }; };
     return [
-      { titre: "Importer", texte: "Un fichier .fa ou un PDF du Fil d’Ariane", icone: "importer", action: clic("importer-dossier") },
-      { titre: "Exporter", texte: "Le contenu dans un fichier .fa", icone: "telecharger", action: clic("exporter-dossier") }
+      { titre: "Importer", texte: "Un fichier .ariane ou un PDF du Fil d’Ariane", icone: "importer", action: clic("importer-dossier") },
+      { titre: "Exporter", texte: "Le contenu dans un fichier .ariane", icone: "telecharger", action: clic("exporter-dossier") }
     ];
   }
   function barreOutil() {
@@ -2224,7 +2224,7 @@ window.MiniOutils = (function () {
       if (document.getElementById("barreActions")) return;
       var barre = barreActions();
       var sauvegarder = function () {
-        if (D.sauvegarder() === "connexion") barre.invite(D.adresseConnexion(), "pour sauvegarder dans vos dossiers. La page n'enregistre rien d'elle-même ; l'export en fichier .fa reste possible depuis le menu en haut de page.");
+        if (D.sauvegarder() === "connexion") barre.invite(D.adresseConnexion(), "pour sauvegarder dans vos dossiers. La page n'enregistre rien d'elle-même ; l'export en fichier .ariane reste possible depuis le menu en haut de page.");
       };
       barre.onglet("ongletDossier", "Dossier", D.TRACE_OUVRIR, [
         { titre: "Ouvrir un dossier", texte: "Reprendre un enregistrement", etiquette: "Mes dossiers", icone: D.TRACE_OUVRIR,
@@ -2993,13 +2993,13 @@ window.MiniOutils = (function () {
     bouton.addEventListener("click", rechargeFrais);
     // Sur la page d'un outil : « Sauvegarder et mettre à jour ». Connecté, le contenu est
     // enregistré dans Mes dossiers (le nom est demandé s'il n'est pas encore enregistré), puis
-    // la page se recharge ; sans compte, il est exporté dans un fichier « .fa » avant le rechargement.
+    // la page se recharge ; sans compte, il est exporté dans un fichier « .ariane » avant le rechargement.
     var D = window.MiniDossiers;
     if (D && D.outilPresent && D.outilPresent()) {
       var sauve = document.createElement("button");
       sauve.type = "button";
       sauve.textContent = "Sauvegarder et mettre à jour";
-      sauve.title = D.connecte() ? "Enregistrer dans vos dossiers, puis mettre à jour" : "Exporter le contenu dans un fichier .fa, puis mettre à jour";
+      sauve.title = D.connecte() ? "Enregistrer dans vos dossiers, puis mettre à jour" : "Exporter le contenu dans un fichier .ariane, puis mettre à jour";
       sauve.addEventListener("click", function () {
         var apres = function (e) {
           if (!e.detail || (e.detail.type !== "enregistre" && e.detail.type !== "exporte")) return;
@@ -3324,7 +3324,7 @@ window.MiniOutils = (function () {
 
   // Calcul local, dit au moment où l'on s'inquiète : sous chaque zone où l'on dépose un fichier
   // ou colle des données (relevé, grand livre, balance), une ligne rappelle qu'ils restent sur le
-  // poste. Pas pour l'import d'un dossier « .fa », qui est déjà le sien.
+  // poste. Pas pour l'import d'un dossier « .ariane », qui est déjà le sien.
   function rappelLocal() {
     var contenu = $("contenu");
     if (!outilPage() || !contenu) return;
@@ -3335,7 +3335,7 @@ window.MiniOutils = (function () {
       return p;
     };
     contenu.querySelectorAll('input[type="file"]').forEach(function (f) {
-      if (/\.(fa|mo)\b/.test(f.accept || "")) return;
+      if (/\.(ariane|fa|mo)\b/.test(f.accept || "")) return;
       var zone = f.closest(".lecteur-depot, .depot, .depot-referentiel, .depot-liasse") || f.parentNode;
       if (zone.nextElementSibling && zone.nextElementSibling.classList.contains("fichier-local")) return;
       zone.parentNode.insertBefore(ligne(f.multiple ? "Ces fichiers sont lus sur votre poste. Ils ne sont envoyés nulle part."
@@ -3961,7 +3961,7 @@ window.MiniOutils = (function () {
   chargeDossiers();
 
   return { VERSION: VERSION, $: $, centimes: centimes, refusMontants: refusMontants, refusDate: refusDate, refusColonnes: refusColonnes, deux: deux, code6: code6, affiche: affiche, lireDate: lireDate,
-           decale: decale, dateFr: dateFr, copierTexte: copierTexte, pressePapiers: pressePapiers, fete: fete, tempsGagne: tempsGagne, verifieVersion: verifieVersion, rendre: rendre, texteACopier: texteACopier, brancher: brancher,
+           decale: decale, dateFr: dateFr, copierTexte: copierTexte, pressePapiers: pressePapiers, fete: fete, tempsGagne: tempsGagne, verifieVersion: verifieVersion, rendre: rendre, texteACopier: texteACopier, texteLignes: texteLignes, brancher: brancher,
            annuaire: annuaire, sirenValide: sirenLuhn, sigleForme: sigleForme, avecForme: avecForme,
            envoieScanner: envoieScanner, fenetreLocal: fenetreLocal, brancheLocal: brancheLocal, aLaLigne: aLaLigne, afficheNote: afficheNote, calculs: calculs,
            TRACE_COMPTE: TRACE_COMPTE, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, etatPage: function () { return etatDeLaPage; },
