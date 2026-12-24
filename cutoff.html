@@ -4,14 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#1136DB">
-<meta name="description" content="Cutoff : déposez le FEC, l'outil lit les périodes dans les libellés des charges et des produits, propose leur étalement mois par mois par un compte 4886 et génère les écritures. Gratuit, sans envoi de vos fichiers.">
+<meta name="description" content="Abonnement : déposez le FEC, l'outil lit les périodes dans les libellés des charges et des produits, propose leur étalement mois par mois par un compte 4886 et génère les écritures. Gratuit, sans envoi de vos fichiers.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icones/icone-m-180.png">
-<title>Cutoff — Le Fil d’Ariane</title>
+<title>Abonnement — Le Fil d’Ariane</title>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Le Fil d’Ariane">
 <meta property="og:locale" content="fr_FR">
-<meta property="og:title" content="Cutoff — Le Fil d’Ariane">
+<meta property="og:title" content="Abonnement — Le Fil d’Ariane">
 <meta property="og:description" content="Déposez le FEC, l'outil lit les périodes dans les libellés des charges et des produits, propose leur étalement mois par mois par un compte 4886 et génère les écritures.">
 <meta property="og:url" content="https://fildariane.fr/cutoff.html">
 <link rel="canonical" href="https://fildariane.fr/cutoff.html">
@@ -72,8 +72,8 @@
 .puce.verifier { background: var(--voile-attention); color: var(--attention-texte); }
 .compte-gl mark { background: color-mix(in srgb, var(--blue) 14%, var(--paper)); color: inherit; border-radius: 3px; padding: 0 2px; }
 .compte-gl td.suivi { text-align: right; white-space: nowrap; }
-.compte-gl tr.apres-situation td { color: var(--muted); }
-/* Ligne d'étalement, sous la pièce : case, période et effet à la date de situation. */
+.compte-gl tr.apres-cloture td { color: var(--muted); }
+/* Ligne d'étalement, sous la pièce : case, période et effet sur l'exercice. */
 .compte-gl tr.etalement > td { padding: 0 0 10px; border-top: 0; white-space: normal; }
 .etaler { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 9px 12px; border-left: 3px solid var(--blue); border-radius: 0 var(--rayon-m) var(--rayon-m) 0; background: color-mix(in srgb, var(--blue) 6%, var(--paper)); font-family: var(--sans); font-size: 13px; }
 .etaler.non { border-left-color: var(--trait-champ); background: var(--cream); }
@@ -122,7 +122,7 @@
 <main>
   <div class="conteneur">
     <p class="eyebrow">Tableau de bord — charges et produits étalés</p>
-    <h1>Cut<em>off.</em></h1>
+    <h1>Abonne<em>ment.</em></h1>
     <p class="lead">Cet outil lit le FEC du dossier et repère, dans les libellés des comptes 6 et 7, les périodes comme « 01.01.26 au 31.12.26 ». Il propose de déplacer ces montants dans un compte 4886 et de les répartir mois par mois, pour que chaque mois porte sa juste part.</p>
     <p class="lead">Relisez les propositions : décochez celles à laisser de côté, corrigez les périodes, puis copiez les écritures.</p>
 
@@ -146,10 +146,6 @@
             <input id="dossier" type="text" value="MIRABELLE ENTREPRISE">
           </div>
           <div class="champ">
-            <label for="situation">Date de situation</label>
-            <input id="situation" type="date" value="2026-09-30">
-          </div>
-          <div class="champ">
             <label for="ouverture">Début de l'exercice</label>
             <input id="ouverture" type="date" value="2026-01-01">
           </div>
@@ -171,7 +167,7 @@
 
       <div class="colonne">
         <section class="panel">
-          <p class="eyebrow">02 — Résultat à la date de situation</p>
+          <p class="eyebrow">02 — Résultat de l'exercice</p>
           <div class="chiffres">
             <div><strong id="nbComptes">—</strong><span>comptes 6 et 7</span></div>
             <div><strong id="nbProposes">—</strong><span>étalements proposés</span></div>
@@ -196,7 +192,7 @@
             </table>
           </div>
           <div class="vide" id="videFaits" hidden></div>
-          <p class="legende">Reconnus à leur code de six caractères, en pièce ou en fin de libellé. Leurs pièces d'origine ne sont plus proposées. Montants de tout le fichier, sans tenir compte de la date de situation.</p>
+          <p class="legende">Reconnus à leur code de six caractères, en pièce ou en fin de libellé. Leurs pièces d'origine ne sont plus proposées. Montants de tout le fichier.</p>
         </section>
       </div>
 
@@ -281,12 +277,11 @@
 
   // ---------- Réglages et choix de l'utilisateur ----------
   function litReglages() {
-    var s = M.lireDate($("situation").value), o = M.lireDate($("ouverture").value), c = M.lireDate($("cloture").value);
-    $("situation").classList.toggle("erreur", !s);
+    var o = M.lireDate($("ouverture").value), c = M.lireDate($("cloture").value);
     $("ouverture").classList.toggle("erreur", !o);
     $("cloture").classList.toggle("erreur", !c || (!!o && C.rang(c) < C.rang(o)));
-    if (!s || !o || !c || C.rang(c) < C.rang(o)) return null;
-    return { situation: s, ouverture: o, cloture: c, finMois: $("finMois").checked, apres: $("apres").checked };
+    if (!o || !c || C.rang(c) < C.rang(o)) return null;
+    return { ouverture: o, cloture: c, finMois: $("finMois").checked, apres: $("apres").checked };
   }
   // Étalement d'une ligne avec la période retenue : celle du libellé, ou celle corrigée par l'utilisateur.
   // choix[code] : { on, debut, fin } ; debut ou fin nul : saisie incomplète.
@@ -300,10 +295,10 @@
     x.r = x.valide ? C.etale(x, x.debut, x.fin, reglages) : null;
     x.propose = !x.etalement && !x.dejaEtalee && (x.touche || x.verifier || !!(x.r && !x.r.sansEffet));
     x.on = x.propose && !!x.r && !x.r.sansEffet && (c && c.on !== undefined ? c.on : true);
-    x.effet = x.r ? C.effet(x, x.r, reglages.situation) : { transfert: 0, repris: 0, net: 0 };
+    x.effet = x.r ? C.effet(x, x.r, reglages.cloture) : { transfert: 0, repris: 0, net: 0 };
   }
   function calculeCompte(k) {
-    var s = C.rang(reglages.situation);
+    var s = C.rang(reglages.cloture);
     k.debit = 0; k.credit = 0; k.effet = 0;
     k.lignes.forEach(function (x) {
       if (C.rang(x.l.date) <= s) { k.debit += x.l.debit; k.credit += x.l.credit; }
@@ -335,8 +330,8 @@
   }
   function toutes(f) { var l = []; comptes.forEach(function (k) { k.lignes.forEach(function (x) { if (f(x)) l.push(x); }); }); return l; }
 
-  // ---------- 02 : résultat à la date de situation ----------
-  function piste(td, p) { p.contexte = p.contexte || "Situation au " + C.dateFr(reglages.situation); M.pisteCalcul(td, p); return td; }
+  // ---------- 02 : résultat de l'exercice ----------
+  function piste(td, p) { p.contexte = p.contexte || "Exercice clos le " + C.dateFr(reglages.cloture); M.pisteCalcul(td, p); return td; }
   function afficheResultat() {
     var corps = $("resultat");
     corps.textContent = "";
@@ -374,13 +369,13 @@
       return l ? { titre: titre, lignes: l } : { titre: titre, texte: vide };
     };
     [["6", "Charges"], ["7", "Produits"]].forEach(function (c) {
-      ligne(c[1], c[0], tot[c[0]].solde, tot[c[0]].effet, detail(c[0], c[1], "solde", c[1] + ", solde du FEC", "Aucune écriture à cette date."),
-        detail(c[0], c[1], "effet", c[1] + ", étalements retenus", "Aucun étalement retenu n'a d'effet à cette date."));
+      ligne(c[1], c[0], tot[c[0]].solde, tot[c[0]].effet, detail(c[0], c[1], "solde", c[1] + ", solde du FEC", "Aucune écriture sur l'exercice."),
+        detail(c[0], c[1], "effet", c[1] + ", étalements retenus", "Aucun étalement retenu ne change le résultat de l'exercice."));
     });
     var res = function (champ, titre, s) { return { titre: "Résultat, " + titre, lignes: [op(tot["7"][champ], "Produits", true), op(-tot["6"][champ], "Charges").map(function (v, i) { return i ? v : tot["6"][champ] < 0 ? "+" : "−"; }), ["=", "Résultat", tot["7"][champ] - tot["6"][champ]]], sources: ["7" + s, "6" + s] }; };
     ligne("Résultat", "R", tot["7"].solde - tot["6"].solde, tot["7"].effet - tot["6"].effet, res("solde", "solde du FEC", "S"), res("effet", "étalements retenus", "E"), true);
     M.navigationFleches(corps, ".a-piste");
-    $("legendeResultat").textContent = "Écritures du FEC et des étalements datées jusqu'au " + C.dateFr(reglages.situation) + " compris. Un étalement négatif retire une charge ou un produit de la situation.";
+    $("legendeResultat").textContent = "Écritures du FEC et des étalements datées jusqu'au " + C.dateFr(reglages.cloture) + " compris. Un étalement négatif retire de l'exercice la part qui revient au suivant.";
   }
 
   // ---------- 03 : étalements déjà comptabilisés ----------
@@ -466,14 +461,14 @@
     if (!x.r) { e.textContent = x.debut && x.fin ? "La fin doit suivre le début, sur 120 mois au plus." : "Saisissez le début et la fin de la période."; return; }
     if (x.r.sansEffet) { e.textContent = "Rien à étaler : la période tombe dans le mois de l'écriture."; return; }
     var total = nature(x.compte, x.montant), n = C.duree(x.debut, x.fin), mot = /^7/.test(x.compte) ? "produit" : "charge";
-    var s = C.rang(reglages.situation), quand = C.dateFr(reglages.situation), ctx = "Étalement " + x.code;
+    var s = C.rang(reglages.cloture), quand = C.dateFr(reglages.cloture), ctx = "Étalement " + x.code;
     var montant = function (mt, p) { var b = el("b", "", M.affiche(mt)); p.contexte = ctx; e.appendChild(b); M.pisteCalcul(b, p); };
     var dit = function (t) { e.appendChild(document.createTextNode(t)); };
     if (n >= 1 && n % 1 === 0) {
       montant(Math.round(total / n), { titre: "Part mensuelle", lignes: [["", "Montant de la pièce", total], ["÷", "Mois de la période", String(n)], ["=", "Part mensuelle", Math.round(total / n)]], note: "Le dernier mois absorbe l'arrondi." });
       dit(" par mois. ");
     }
-    dit("Au " + quand + " : ");
+    dit("Sur l'exercice : ");
     var repris = nature(x.compte, x.effet.repris), transfere = nature(x.compte, x.effet.transfert);
     var parts = x.r.parts.filter(function (p) { return C.rang(p.date) <= s; }), l;
     if (parts.length <= 12) l = parts.map(function (p, i) { return op(nature(x.compte, p.montant), MOIS[p.m - 1] + " " + p.a, !i); });
@@ -483,11 +478,6 @@
     dit(" en " + mot + ", ");
     montant(transfere - repris, { titre: "Solde en " + x.r.contrepartie + " au " + quand, lignes: [op(transfere, "Transféré", true), op(-repris, "Repris en " + mot).map(function (v, i) { return i ? v : repris < 0 ? "+" : "−"; }), ["=", "Solde en " + x.r.contrepartie, transfere - repris]] });
     dit(" en " + x.r.contrepartie + ".");
-    if (x.r.posterieur) {
-      dit(" Après la clôture : ");
-      montant(nature(x.compte, x.r.posterieur), { titre: "Part après la clôture", texte: "Mois de la période postérieurs au " + C.dateFr(reglages.cloture) + (reglages.apres ? ", écrits sur l'exercice suivant." : ", laissés en " + x.r.contrepartie + " à la clôture.") });
-      dit(".");
-    }
   }
 
   // Une période a changé : seuls la ligne, le pied du compte et les totaux sont recalculés, pour ne pas
@@ -560,10 +550,10 @@
     ["Date", "Jnl", "Pièce", "Libellé", "Débit", "Crédit", ""].forEach(function (t, i) { trT.appendChild(el("th", i === 4 || i === 5 ? "droite" : "", t)); });
     trT.lastChild.setAttribute("aria-label", "Étalement");
     tete.appendChild(trT);
-    var sit = C.rang(reglages.situation);
+    var sit = C.rang(reglages.cloture);
     s.lignes.forEach(function (x) {
-      var tr = el("tr", C.rang(x.l.date) > sit ? "apres-situation" : "");
-      if (tr.className) tr.title = "Écriture postérieure à la date de situation : hors du solde affiché";
+      var tr = el("tr", C.rang(x.l.date) > sit ? "apres-cloture" : "");
+      if (tr.className) tr.title = "Écriture postérieure à la clôture : hors du solde affiché";
       [[F.dateFr(x.l.date), ""], [x.l.journal, ""], [x.l.piece, ""]].forEach(function (c) { tr.appendChild(el("td", c[1], c[0])); });
       tr.appendChild(libelleMarque(x));
       tr.appendChild(el("td", "droite", x.l.debit ? M.affiche(x.l.debit) : ""));
@@ -597,7 +587,7 @@
   // Pied du compte : solde du FEC, étalements retenus, solde après étalement.
   function majPied(k, d) {
     if (!d.pied) return;
-    var quand = C.dateFr(reglages.situation), solde = nature(k.compte, k.solde), effet = nature(k.compte, k.effet), produit = /^7/.test(k.compte);
+    var quand = C.dateFr(reglages.cloture), solde = nature(k.compte, k.solde), effet = nature(k.compte, k.effet), produit = /^7/.test(k.compte);
     d.pied.textContent = "";
     var ligne = function (nom, mt, p, total) {
       var tr = el("tr", total ? "total-ligne" : ""), a = el("td", "lib", nom), b = el("td", "droite", M.affiche(mt));
@@ -613,7 +603,7 @@
     if (k.lignes.some(function (x) { return x.propose; })) {
       var l = on.slice(0, on.length > 10 ? 9 : 10).map(function (x, i) { return op(nature(k.compte, x.effet.net), C.libelleBase(x.l.libelle, x.periode), !i); });
       if (on.length > 10) l.push(op(on.slice(9).reduce(function (t, x) { return t + nature(k.compte, x.effet.net); }, 0), "Autres étalements (" + (on.length - 9) + ")"));
-      ligne(nomE, effet, l.length ? { cle: "E", lignes: l.concat([["=", nomE, effet]]) } : { cle: "E", texte: "Aucun étalement retenu n'a d'effet à cette date." });
+      ligne(nomE, effet, l.length ? { cle: "E", lignes: l.concat([["=", nomE, effet]]) } : { cle: "E", texte: "Aucun étalement retenu ne change le résultat de l'exercice." });
       ligne(nomA, solde + effet, { lignes: [op(solde, nomS, true), op(effet, nomE), ["=", nomA, solde + effet]], sources: ["S", "E"] }, true);
     }
     M.navigationFleches(d.pied, ".a-piste");
@@ -646,7 +636,7 @@
       t.appendChild(el("span", "puce", C.nomCycle(k.cycle))).title = C.contrepartie(k.compte) + " — " + C.intitule(k.cycle);
       d.puce = t.appendChild(el("span", "puce propose"));
       d.soldeTete = t.appendChild(el("span", "solde"));
-      d.soldeTete.title = "Solde au " + C.dateFr(reglages.situation) + ", étalements retenus compris";
+      d.soldeTete.title = "Solde au " + C.dateFr(reglages.cloture) + ", étalements retenus compris";
       d.appendChild(t);
       k.fiche = d;
       d.selection = s;
@@ -743,7 +733,6 @@
     var somme = function (champ) { return on.reduce(function (t, x) { return t + Math.abs(x.r[champ]); }, 0); };
     if (fec) {
       alertes = fec.alertes.slice();
-      if (reglages && C.rang(reglages.situation) < C.rang(reglages.ouverture)) alertes.push("La date de situation précède le début de l'exercice.");
       if (on.length && somme("anterieur")) alertes.push(M.affiche(somme("anterieur")) + " € se rapportent à l'exercice précédent : regroupés sur le premier mois de l'exercice.");
       if (on.length && somme("posterieur") && !reglages.apres) alertes.push(M.affiche(somme("posterieur")) + " € se rapportent à l'exercice suivant : ils restent en 4886 à la clôture, à reclasser en 486 ou 487.");
       var av = toutes(function (x) { return x.verifier; }).length;
@@ -757,7 +746,7 @@
     M.rendre(ecritures, !fec ? "Déposez un FEC." : !reglages ? "Complétez les dates du cadre 01." : !on.length ? "Aucun étalement retenu." : "", alertes);
   }
   $("copierComptes").addEventListener("click", function () {
-    var j = C.dateFr(reglages.situation), l = [];
+    var j = C.dateFr(reglages.cloture), l = [];
     absents.forEach(function (c) {
       var nom = C.intitule(c.slice(4));
       [[100, null], [null, 100]].forEach(function (m) { l.push({ date: j, piece: "PCGDASH", compte: c, libelle: nom, debit: m[0], credit: m[1] }); });
@@ -795,14 +784,9 @@
     $("recherche").value = "";
     var ouverture = { a: c.premiere.a, m: c.premiere.m, j: 1 };
     var cloture = r.cloture || C.finApres(ouverture, 12);
-    // Date de situation : fin du dernier mois écrit, hors étalements passés d'avance jusqu'à la clôture.
-    var lignes = utiles(r.lignes), codes = C.reconnait(lignes).codes, derniere = null;
-    lignes.forEach(function (l) { if (!codes.has(l) && C.rang(l.date) > C.rang(derniere)) derniere = l.date; });
-    var situation = C.finDeMois(derniere || c.derniere);
-    if (C.rang(situation) > C.rang(cloture)) situation = cloture;
+    var lignes = utiles(r.lignes);
     pose("ouverture", C.dateFr(ouverture));
     pose("cloture", C.dateFr(cloture));
-    pose("situation", C.dateFr(situation));
     pose("dossier", "");
     pose("siren", r.siren);
     fec = prepare(nom, lignes, alertes, false);
@@ -908,7 +892,7 @@
 
   fec = prepare("exemple", exemple(), [], true);
   $("etatLecture").textContent = "Exemple fictif affiché : déposez votre FEC pour le remplacer.";
-  M.brancher(["situation", "ouverture", "cloture", "finMois", "apres"], calcule);
+  M.brancher(["ouverture", "cloture", "finMois", "apres"], calcule);
   window.cutoff = function () { return { fec: fec, comptes: comptes, faits: faits, choix: choix, reglages: reglages }; };   // pour les contrôles
 })();
 </script>

@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.158.1";
+  var VERSION = "1.158.2";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -113,9 +113,9 @@ window.MiniOutils = (function () {
   // Catégorie « Tableau de bord » du menu : outils qui s'appuient sur les comptes 4886 et 4887
   // tenus par cycle. Pour y ajouter une page :
   // une ligne ici, de la même forme que dans OUTILS.
-  // « Cutoff » reprend « Cutter » (rangé dans anciens-outils) à partir d'un FEC.
+  // « Abonnement » (cutoff.html, ex-Cutoff) reprend « Cutter » (rangé dans anciens-outils) à partir d'un FEC.
   var DASHBOARD = [
-    { fichier: "cutoff.html", nom: "Cutoff", type: "detail", nouveau: "2026-12-24", mots: "cutoff cut-off cutter etalement etaler charges periodiques produits periode 4886 fec situation intermediaire tableau de bord dashboard" }
+    { fichier: "cutoff.html", nom: "Abonnement", type: "detail", nouveau: "2026-12-24", mots: "abonnement cutoff cut-off cutter etalement etaler charges periodiques produits periode 4886 fec tableau de bord dashboard" }
   ];
   // Catégorie « Référentiel » du menu : pages de consultation, lisibles aussi sur téléphone.
   // Pour y ajouter une page : une ligne ici, de la même forme que dans OUTILS.

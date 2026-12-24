@@ -1,4 +1,4 @@
-// Contrôles du moteur de l'outil Cutoff (cutoff-moteur.js).
+// Contrôles du moteur de l'outil Abonnement (cutoff-moteur.js).
 // À lancer depuis la racine du dépôt : node scripts/controle-cutoff.js
 "use strict";
 var fs = require("fs"), path = require("path"), vm = require("vm");

@@ -1,4 +1,4 @@
-// Moteur de l'outil Cutoff (cutoff.html) : périodes lues dans les libellés d'un FEC, répartition des
+// Moteur de l'outil Abonnement (ex-Cutoff, cutoff.html) : périodes lues dans les libellés d'un FEC, répartition des
 // charges et des produits mois par mois par un compte 4886 propre à chaque cycle, et reconnaissance
 // des étalements déjà comptabilisés. Reprend les règles de « Cutter » (anciens-outils/etalement.html) :
 // comptes 4886 par cycle, libellés « Transfert - … - CODE » et « … - AAAA/MM - CODE », code en pièce.
@@ -234,9 +234,9 @@
     return r;
   }
   // Effet des écritures sur le compte de charge ou de produit, jusqu'à une date comprise.
-  function effet(x, r, situation) {
+  function effet(x, r, limite) {
     if (r.sansEffet) return { transfert: 0, repris: 0, net: 0 };
-    var s = rang(situation), t = rang(x.l.date) <= s ? x.montant : 0;
+    var s = rang(limite), t = rang(x.l.date) <= s ? x.montant : 0;
     var repris = r.parts.reduce(function (c, p) { return c + (rang(p.date) <= s ? p.montant : 0); }, 0);
     return { transfert: t, repris: repris, net: repris - t };
   }
