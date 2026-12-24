@@ -189,6 +189,10 @@
             <input id="hausse" type="text" inputmode="decimal" value="0">
           </div>
           <div class="champ">
+            <label for="seuil">Ne pas étaler sous (€)<span class="aide">Montant hors taxes de la facture</span></label>
+            <input id="seuil" type="text" inputmode="decimal" value="250">
+          </div>
+          <div class="champ">
             <label for="finMois">Dater en fin de mois</label>
             <input id="finMois" type="checkbox" class="bascule" role="switch">
           </div>
@@ -331,11 +335,13 @@
     var o = M.lireDate($("ouverture").value), c = M.lireDate($("cloture").value);
     $("ouverture").classList.toggle("erreur", !o);
     $("cloture").classList.toggle("erreur", !c || (!!o && C.rang(c) < C.rang(o)));
+    var u = $("seuil").value.trim() === "" ? 0 : centimes($("seuil").value);
+    $("seuil").classList.toggle("erreur", u === null);
     var q = M.lireDate($("jusqua").value), h = pourcent($("hausse").value);
     $("jusqua").classList.toggle("erreur", !q);
     $("hausse").classList.toggle("erreur", h === null);
-    if (!o || !c || C.rang(c) < C.rang(o) || !q || h === null) return null;
-    return { jusqua: C.finDeMois(q), hausse: h, ouverture: o, cloture: c, finMois: $("finMois").checked, apres: $("apres").checked };
+    if (!o || !c || C.rang(c) < C.rang(o) || !q || h === null || u === null) return null;
+    return { jusqua: C.finDeMois(q), hausse: h, seuil: u, ouverture: o, cloture: c, finMois: $("finMois").checked, apres: $("apres").checked };
   }
   // Étalement d'une ligne avec la période retenue : celle du libellé, ou celle corrigée par l'utilisateur.
   // choix[code] : { on, debut, fin } ; debut ou fin nul : saisie incomplète.
@@ -352,7 +358,10 @@
     x.verifier = !x.touche && !!(x.periode && x.periode.incoherente);
     x.valide = !!(x.debut && x.fin) && C.rang(x.fin) >= C.rang(x.debut) && C.mois(x.fin) - C.mois(x.debut) < 120;
     x.r = x.valide ? C.etale(x, x.debut, x.fin, reglages, x.est ? parCode[x.est] : null) : null;
-    x.propose = !x.etalement && !x.dejaEtalee && (x.touche || x.verifier || !!x.est || !!(x.r && !x.r.sansEffet));
+    // Petite facture : pas proposée, sauf période saisie à la main ou estimation à régulariser.
+    x.sousSeuil = !x.touche && !x.est && !x.etalement && !x.dejaEtalee && !!x.periode && (x.verifier || !!(x.r && !x.r.sansEffet)) && C.montantFacture(x.l) < reglages.seuil;
+    if (x.sousSeuil) x.verifier = false;
+    x.propose = !x.sousSeuil && !x.etalement && !x.dejaEtalee && (x.touche || x.verifier || !!x.est || !!(x.r && !x.r.sansEffet));
     x.on = x.propose && !!x.r && !x.r.sansEffet && (c && c.on !== undefined ? c.on : true);
     x.effet = x.r ? C.effet(x, x.r, reglages.cloture) : { transfert: 0, repris: 0, net: 0 };
   }
@@ -376,7 +385,9 @@
     parCode = a.parCode;
     var refus = {};
     Object.keys(choixPrev).forEach(function (c) { if (choixPrev[c].refus) refus[c] = true; });
-    attentes = C.attendues(a, precedent ? C.analyse(precedent.lignes, reglages.cloture.a - 1) : null, Object.assign({ refus: refus }, reglages));
+    attentes = C.attendues(a, precedent ? C.analyse(precedent.lignes, reglages.cloture.a - 1) : null, Object.assign({ refus: refus }, reglages)).filter(function (p) {
+      return p.recue || (p.estimation && p.estimation.attente) || C.montantFacture(p.source.l) >= reglages.seuil;
+    });
     // Estimation en attente dont la facture N-1 n'est pas connue : montrée quand même, à solder ou à compléter.
     var connues = {};
     a.lignes.forEach(function (x) { if (x.estimation) connues[x.estimation] = true; });
@@ -662,6 +673,7 @@
     ["propose", "Étalement proposé", function (x) { return x.propose; }],
     ["non", "Décochés", function (x) { return x.propose && !x.on; }],
     ["verifier", "Dates à vérifier", function (x) { return x.verifier; }],
+    ["seuil", "Sous le seuil", function (x) { return x.sousSeuil; }],
     ["fait", "Déjà étalés", function (x) { return !!(x.dejaEtalee || x.etalement); }]
   ];
   // Comptes et lignes à montrer, d'après la recherche, le suivi et le cycle.
@@ -1250,10 +1262,10 @@
       calcule();
     }
   });
-  function compacte(l) { return [C.rang(l.date), l.journal, l.compte, l.compteLib, l.piece, l.libelle, l.debit, l.credit, l.ligne, l.tiers || "", l.tiersLib || "", l.regul ? 1 : 0]; }
+  function compacte(l) { return [C.rang(l.date), l.journal, l.compte, l.compteLib, l.piece, l.libelle, l.debit, l.credit, l.ligne, l.tiers || "", l.tiersLib || "", l.regul ? 1 : 0, typeof l.facture === "number" ? l.facture : null]; }
   function etend(l) {
     return { date: { a: Math.floor(l[0] / 10000), m: Math.floor(l[0] / 100) % 100, j: l[0] % 100 }, journal: l[1], compte: l[2], compteLib: l[3], piece: l[4], libelle: l[5], debit: l[6], credit: l[7], ligne: l[8],
-      tiers: l[9] || "", tiersLib: l[10] || "", regul: !!l[11] };
+      tiers: l[9] || "", tiersLib: l[10] || "", regul: !!l[11], facture: l[12] };
   }
   document.addEventListener("mini-outils-reinitialise", chargeExemple);
 
@@ -1279,7 +1291,7 @@
   $("toutDecocher").addEventListener("click", function () { coche(false); });
 
   poseExemple();
-  M.brancher(["ouverture", "cloture", "jusqua", "hausse", "finMois", "apres"], calcule);
+  M.brancher(["ouverture", "cloture", "jusqua", "hausse", "seuil", "finMois", "apres"], calcule);
   window.cutoff = function () { return { fec: fec, comptes: comptes, faits: faits, attentes: attentes, choix: choix, reglages: reglages }; };   // pour les contrôles
 })();
 </script>

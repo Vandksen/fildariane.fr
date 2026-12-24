@@ -107,6 +107,9 @@ var tq = C.poseTiers([{ journal: "AC", num: "1", date: d(1, 1, 2026), compte: "6
   { journal: "OD", num: "2", date: d(1, 1, 2026), compte: "616000" }, { journal: "OD", num: "2", date: d(1, 1, 2026), compte: "486000" }]);
 verifie("fournisseur et régularisation lus dans l'écriture", [tq[0].tiers, tq[0].regul, tq[2].tiers, tq[2].regul], ["AXA", false, "", true]);
 
+var tf = C.poseTiers([ligne({ num: "1", debit: 20000 }), ligne({ num: "1", compte: "613000", debit: 20000 }), ligne({ num: "2", piece: "F2", debit: 1915 }), ligne({ num: "3", piece: "", debit: 5000 }), ligne({ num: "3", piece: "", debit: 7000 })]);
+verifie("montant de la facture, ventilée ou non", tf.map(C.montantFacture), [40000, 40000, 1915, 5000, 7000]);
+
 // Exemple donné à Simon : 1 200 en N-1, facture de 1 260 reçue en juin.
 var at = attend([], [n1({})]).l[0];
 var es = C.estime(at, at.montant, at.debut, at.fin, d(31, 5, 2026), EX5, "");

@@ -289,7 +289,11 @@
       } else if (/^(5|42|45|46)/.test(l.compte)) e.reel = true;
       else if (/^(408|48[678])/.test(l.compte)) e.regul = true;
     });
+    // Montant de la facture : ses lignes 6 et 7 réunies, hors taxes (une facture se ventile sur plusieurs comptes).
+    var totaux = {}, cleF = function (l) { return l.piece ? l.journal + "\u0001" + rang(l.date) + "\u0001" + l.piece : ""; };
+    lignes.forEach(function (l) { if (/^[67]/.test(l.compte) && cleF(l)) totaux[cleF(l)] = (totaux[cleF(l)] || 0) + l.debit - l.credit; });
     lignes.forEach(function (l) {
+      if (/^[67]/.test(l.compte)) l.facture = Math.abs(cleF(l) ? totaux[cleF(l)] : l.debit - l.credit);
       var e = par[cle(l)], t = Object.keys(e.tiers);
       l.tiers = t.length === 1 ? t[0] : "";
       l.tiersLib = l.tiers ? e.tiers[l.tiers] : "";
@@ -326,6 +330,8 @@
   var ABONNES = /^(611|612|613|614|6156|616|618|626|628|651)/;
 
   // Ligne N-1 utile à la recherche : une période, ou un compte d'abonnement.
+  // Montant de la facture d'une ligne ; à défaut (dossier enregistré avant la 1.160.0), celui de la ligne.
+  function montantFacture(l) { return typeof l.facture === "number" ? l.facture : Math.abs(l.debit - l.credit); }
   function utileN1(l, centre) { return ABONNES.test(l.compte) || !!periode(l.libelle, centre); }
   function semblable(p, x) {
     if (p.compte !== x.compte || (p.montantN1 > 0) !== (x.montant > 0)) return -1;
@@ -478,7 +484,7 @@
 
   var api = { CYCLES: CYCLES, cycle: cycle, nomCycle: nomCycle, intitule: intitule, contrepartie: contrepartie, dates: dates, periode: periode,
               poids: poids, duree: duree, finApres: finApres, repartit: repartit, code6: code6, libelleBase: libelleBase,
-              reconnait: reconnait, analyse: analyse, etale: etale, poseTiers: poseTiers, ressemble: ressemble, attendues: attendues, utileN1: utileN1, estime: estime, effet: effet, rang: rang, mois: mois, finDeMois: finDeMois, dateFr: dateFr };
+              reconnait: reconnait, analyse: analyse, etale: etale, poseTiers: poseTiers, ressemble: ressemble, attendues: attendues, utileN1: utileN1, montantFacture: montantFacture, estime: estime, effet: effet, rang: rang, mois: mois, finDeMois: finDeMois, dateFr: dateFr };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else racine.MoteurCutoff = api;
 })(typeof window !== "undefined" ? window : this);
