@@ -182,6 +182,8 @@
       else { e.repris += mt; e.mois++; e.parMois[mois(l.date)] = (e.parMois[mois(l.date)] || 0) + mt; }
       if (!e.libelle) e.libelle = l.libelle.replace(/^(Transfert|Estimation|Reprise estimation) - /, "").replace(/\s-\s*[A-Z0-9]{6}\s*$/, "").replace(/\s-\s*\d{4}\/\d{2}\s*$/, "");
     });
+    // Facture étalée sous le code de son estimation : l'étalement est réel, plus rien n'est en attente de facture.
+    liste.forEach(function (e) { if (e.transfert) e.prevu = false; });
     return { liste: liste, codes: codes, parCode: parCode };
   }
 
@@ -254,8 +256,10 @@
     r.sansEffet = !r.estimation && ( x.montant === 0 || (r.parts.length === 1 && r.parts[0].montant === x.montant && r.parts[0].n === mois(x.l.date)));
     r.contrepartie = cp;
     r.ecritures = [];
+    // Une seule pièce par étalement : la facture reprend le code de son estimation, s'il y en a une.
+    var code = r.code = r.estimation ? est.code : x.code;
     if (r.sansEffet) return r;
-    var ecrit = function (date, libelle, mt, premier, second) { paire(r.ecritures, x.code, date, libelle, mt, premier, second); };
+    var ecrit = function (date, libelle, mt, premier, second) { paire(r.ecritures, code, date, libelle, mt, premier, second); };
     ecrit(x.l.date, "Transfert - " + base, x.montant, cp, x.compte);
     if (r.estimation) r.estimation.reprises.forEach(function (p) { paire(r.ecritures, est.code, p.date, "Reprise estimation - " + (est.libelle || base), p.montant, cp, x.compte); });
     r.parts.forEach(function (p) { ecrit(p.date, base + " - " + p.a + "/" + deux(p.m), p.montant, x.compte, cp); });
@@ -418,6 +422,7 @@
     liste.forEach(function (a) {
       a.codes.forEach(function (c) {
         var e = n.parCode[c];
+        if (e && e.transfert) a.recue = true;            // facture déjà étalée sous ce code
         if (!e || !e.prevu) return;
         if (c === a.code) a.estimation = e;
         var x = a.factures.filter(function (y) { return !y.dejaEtalee && !y.estimation; }).pop();

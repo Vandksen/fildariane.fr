@@ -124,7 +124,13 @@ verifie("charge de chaque mois", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(fun
 verifie("4886 soldé, aucune écriture avant la réception", [solde(livre, "4886D1"), rf.ecritures.filter(function (e) { return C.rang(e.jour) < 20260610; }).length], [0, 0]);
 verifie("effet : la charge finale est la facture", 176000 + C.effet(xf, rf, EX5.cloture).net, 126000);
 var q4 = attend(livre, [n1({})]);
-verifie("FEC suivant : facture étalée, estimation soldée", [q4.n.lignes[0].dejaEtalee, q4.n.lignes[0].estimation, q4.n.etalements.map(function (e) { return [e.prevu, e.attente]; })], [xf.code, "", [[true, 0], [false, 0]]]);
+verifie("FEC suivant : facture étalée sous le code de l'estimation", [q4.n.lignes[0].dejaEtalee, q4.n.lignes[0].estimation, q4.l[0].recue, q4.n.etalements.map(function (e) { return [e.prevu, e.transfert, e.repris, e.attente]; })], [at.code, "", true, [[false, 126000, 126000, 0]]]);
+function pieces(l) { return l.map(function (e) { return e.piece; }).filter(function (v, i, t) { return t.indexOf(v) === i; }); }
+verifie("une seule pièce par étalement", [pieces(e0.r.ecritures), pieces(es.ecritures.concat(rf.ecritures))], [[e0.x.code], [at.code]]);
+// Étalements passés avec la version 1.159.1 : estimation et facture sous deux codes.
+var ancien = livre.map(function (l) { return l.piece === at.code && !/^(Estimation|Reprise estimation) - /.test(l.libelle) ? Object.assign({}, l, { piece: xf.code, libelle: l.libelle.replace(at.code, xf.code) }) : l; });
+var q5 = attend(ancien, [n1({})]);
+verifie("ancien format à deux codes toujours reconnu", [q5.n.lignes[0].dejaEtalee, q5.l[0].recue, q5.n.etalements.map(function (e) { return [e.prevu, e.attente]; })], [xf.code, true, [[true, 0], [false, 0]]]);
 var sans = C.analyse([fa].concat(fecDe(es.ecritures)), 2026); C.attendues(sans, null, EX5);
 verifie("sans le FEC N-1, l'estimation est quand même rattachée", sans.lignes[0].estimation, at.code);
 // Estimations écrites au-delà de la réception
