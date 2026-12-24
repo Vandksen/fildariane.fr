@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.165.0";
+  var VERSION = "1.166.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -2492,7 +2492,7 @@ window.MiniOutils = (function () {
     "juridique-annuel.html": [["pdf", "PDF justificatif", "Capitaux propres, affectation, comptes courants", "Interne"]],
     "resiliation-mission.html": [["pdf", "Courrier PDF", "La lettre de résiliation", "Client"]],
     "reunion-synthese.html": [["pdf", "PDF client", "Compte rendu à envoyer au client", "Client"], ["pdfInterne", "PDF interne", "Document interne au cabinet", "Interne"]],
-    "minotaure.html": [["exportPdf", "PDF de contrôle", "Les points relevés et les contrôles menés", "Interne"]],
+    "minotaure.html": [["exportPdf", "PDF de contrôle", "Les points relevés et les pièces à vérifier", "Interne"], ["exportRapport", "Rapport de passage", "Chaque contrôle : données lues, vérification faite, résultat", "Interne"]],
     "supervision-tenue.html": [["exportPdf", "PDF de supervision", "Les constats de la supervision", "Interne"]],
     "analyse-achats.html": [["pdf", "Justificatif PDF", "L'analyse, pour le dossier", "Interne"]],
     "controle-coherence.html": [["pdf", "Justificatif PDF", "Le contrôle, pour le dossier", "Interne"]],
