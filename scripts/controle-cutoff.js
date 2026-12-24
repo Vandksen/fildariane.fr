@@ -81,5 +81,61 @@ verifie("une seule des deux lignes identiques est étalée", a.lignes.slice(0, 2
 verifie("pièce ordinaire de six caractères non reconnue", C.reconnait([ligne({ compte: "488600", piece: "ABC123", libelle: "Divers" })]).liste.length, 0);
 verifie("SIREN et clôture lus dans le nom", [F.lireNom("123456789FEC20261231.txt").siren, C.dateFr(F.lireNom("123456789FEC20261231.txt").cloture)], ["123456789", "31/12/2026"]);
 
+// 60. Factures attendues d'après N-1, estimation mensuelle, régularisation à la réception
+var EX5 = { ouverture: d(1, 1, 2026), cloture: d(31, 12, 2026) };
+function n1(o) { return ligne(Object.assign({ date: d(10, 6, 2025), piece: "A25", libelle: "Assurance cyber 01.01.25 au 31.12.25", tiers: "AXA" }, o)); }
+function attend(lN, lP) { var n = C.analyse(lN, 2026); return { n: n, l: C.attendues(n, C.analyse(lP, 2025), EX5) }; }
+function vues(q) { return q.l.map(function (a) { return [C.dateFr(a.debut), C.dateFr(a.fin), a.montant, a.recue]; }); }
+verifie("facture annuelle attendue", vues(attend([], [n1({})])), [["01/01/2026", "31/12/2026", 120000, false]]);
+verifie("contrat à cheval : attendu au renouvellement", vues(attend([], [n1({ libelle: "Assurance 15.03.25 au 14.03.26" })])), [["15/03/2026", "14/03/2027", 120000, false]]);
+verifie("contrat sur deux ans encore en cours : rien d'attendu", vues(attend([], [n1({ libelle: "Licence 01.01.25 au 31.12.26" })])), []);
+verifie("période d'un mois : rien d'attendu", vues(attend([], [n1({ libelle: "Loyer 01.01.25 au 31.01.25" })])), []);
+verifie("exercice déjà couvert par une facture de décembre N-1", vues(attend([], [n1({}), n1({ date: d(15, 12, 2025), piece: "A26", libelle: "Assurance cyber 01.01.26 au 31.12.26" })])).map(function (v) { return v[3]; }), [true]);
+verifie("facture reçue", vues(attend([ligne({ tiers: "AXA", libelle: "Assurance cyber 01.01.26 au 31.12.26" })], [n1({})]))[0][3], true);
+verifie("facture reçue sans période", vues(attend([ligne({ tiers: "AXA", libelle: "Prime cyber" })], [n1({})]))[0][3], true);
+verifie("petit avenant : la facture reste attendue", vues(attend([ligne({ tiers: "AXA", debit: 3500, libelle: "Avenant 01.04.26 au 31.12.26" })], [n1({})]))[0][3], false);
+verifie("autre fournisseur : la facture reste attendue", vues(attend([ligne({ tiers: "MAAF", libelle: "Assurance cyber 01.01.26 au 31.12.26" })], [n1({})]))[0][3], false);
+verifie("facturation devenue trimestrielle : attente réduite", vues(attend([ligne({ tiers: "AXA", debit: 30000, libelle: "Assurance cyber 01.01.26 au 31.03.26" })], [n1({})])), [["01/04/2026", "31/12/2026", 90000, false]]);
+verifie("deux contrats semblables, une seule facture reçue", vues(attend([ligne({ tiers: "AXA" })], [n1({ piece: "V1" }), n1({ piece: "V2" })])).map(function (v) { return v[3]; }).sort(), [false, true]);
+verifie("facture unique sans période : à examiner", attend([], [n1({ libelle: "Cotisation annuelle syndicat", compte: "628100" })]).l.map(function (a) { return [a.lue, C.dateFr(a.debut)]; }), [[false, "01/01/2026"]]);
+verifie("sans fournisseur, « véhicule » n'est pas « cyber »", vues(attend([ligne({ libelle: "Assurance véhicule 01.01.26 au 31.12.26" })], [n1({ tiers: "" })]))[0][3], false);
+var refus = C.analyse([ligne({ tiers: "AXA" })], 2026), pr = C.analyse([n1({})], 2025), cr = C.attendues(refus, pr, EX5)[0].codes[0], o5 = Object.assign({ refus: {} }, EX5);
+o5.refus[cr] = true;
+verifie("rapprochement refusé : la facture reste attendue", [C.attendues(refus, pr, o5)[0].recue, C.attendues(refus, pr, o5)[0].code], [false, cr]);
+verifie("régularisation N-1 écartée", vues(attend([], [n1({ regul: true })])), []);
+var tq = C.poseTiers([{ journal: "AC", num: "1", date: d(1, 1, 2026), compte: "616000" }, { journal: "AC", num: "1", date: d(1, 1, 2026), compte: "401000", aux: "AXA", auxLib: "AXA FRANCE" },
+  { journal: "OD", num: "2", date: d(1, 1, 2026), compte: "616000" }, { journal: "OD", num: "2", date: d(1, 1, 2026), compte: "486000" }]);
+verifie("fournisseur et régularisation lus dans l'écriture", [tq[0].tiers, tq[0].regul, tq[2].tiers, tq[2].regul], ["AXA", false, "", true]);
+
+// Exemple donné à Simon : 1 200 en N-1, facture de 1 260 reçue en juin.
+var at = attend([], [n1({})]).l[0];
+var es = C.estime(at, at.montant, at.debut, at.fin, d(31, 5, 2026), EX5, "");
+verifie("estimation de janvier à mai", [es.parts.length, es.nouveau, solde(es.ecritures, "616000"), solde(es.ecritures, "4886D1")], [5, 50000, 50000, -50000]);
+var q2 = attend(fecDe(es.ecritures), [n1({})]);
+var es2 = C.estime(q2.l[0], 120000, q2.l[0].debut, q2.l[0].fin, d(30, 6, 2026), EX5, "");
+verifie("mois déjà écrits non repris", [es2.parts.length, es2.nouveau, es2.deja, es2.total], [1, 10000, 50000, 60000]);
+var fa = ligne({ date: d(10, 6, 2026), piece: "A26", tiers: "AXA", debit: 126000, libelle: "Assurance cyber 01.01.26 au 31.12.26" });
+var livre = [fa].concat(fecDe(es.ecritures)), q3 = attend(livre, [n1({})]), xf = q3.n.lignes[0];
+verifie("estimation rattachée à la facture", [q3.l[0].recue, xf.estimation], [true, at.code]);
+var rf = C.etale(xf, xf.periode.debut, xf.periode.fin, EX5, q3.n.parCode[xf.estimation]);
+livre = livre.concat(fecDe(rf.ecritures));
+function charge(l, m) { return l.filter(function (x) { return x.compte === "616000" && x.date.m === m; }).reduce(function (t, x) { return t + x.debit - x.credit; }, 0); }
+verifie("charge de chaque mois", [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(function (m) { return charge(livre, m); }), [10000, 10000, 10000, 10000, 10000, 13000, 10500, 10500, 10500, 10500, 10500, 10500]);
+verifie("4886 soldé, aucune écriture avant la réception", [solde(livre, "4886D1"), rf.ecritures.filter(function (e) { return C.rang(e.jour) < 20260610; }).length], [0, 0]);
+verifie("effet : la charge finale est la facture", 176000 + C.effet(xf, rf, EX5.cloture).net, 126000);
+var q4 = attend(livre, [n1({})]);
+verifie("FEC suivant : facture étalée, estimation soldée", [q4.n.lignes[0].dejaEtalee, q4.n.lignes[0].estimation, q4.n.etalements.map(function (e) { return [e.prevu, e.attente]; })], [xf.code, "", [[true, 0], [false, 0]]]);
+var sans = C.analyse([fa].concat(fecDe(es.ecritures)), 2026); C.attendues(sans, null, EX5);
+verifie("sans le FEC N-1, l'estimation est quand même rattachée", sans.lignes[0].estimation, at.code);
+// Estimations écrites au-delà de la réception
+var e9 = C.estime(at, at.montant, at.debut, at.fin, d(30, 9, 2026), EX5, ""), l9 = [fa].concat(fecDe(e9.ecritures)), q9 = attend(l9, [n1({})]), x9 = q9.n.lignes[0];
+l9 = l9.concat(fecDe(C.etale(x9, x9.periode.debut, x9.periode.fin, EX5, q9.n.parCode[x9.estimation]).ecritures));
+verifie("estimé jusqu'en septembre : charge de chaque mois", [5, 6, 7, 9, 10].map(function (m) { return charge(l9, m); }).concat(solde(l9, "4886D1")), [10000, 13000, 10500, 10500, 10500, 0]);
+var fn = C.estime(at, at.montant, at.debut, at.fin, d(31, 12, 2026), EX5, "fnp");
+verifie("facture non parvenue à la clôture", [solde(fn.ecritures, "616000"), solde(fn.ecritures, "4886D1"), solde(fn.ecritures, "408100")], [120000, 0, -120000]);
+var an = C.estime(q2.l[0], 120000, at.debut, at.fin, d(30, 6, 2026), EX5, "annule");
+verifie("estimation annulée", [an.net, solde(an.ecritures, "616000"), solde(an.ecritures, "4886D1")], [-50000, -50000, 50000]);
+[rf.ecritures, es.ecritures, fn.ecritures, an.ecritures].forEach(function (l, i) { verifie("équilibre " + (i + 1), l.reduce(function (t, e) { return t + (e.debit || 0) - (e.credit || 0); }, 0), 0); });
+
 console.log(echecs ? echecs + " échec(s)" : "Tous les contrôles passent.");
 process.exit(echecs ? 1 : 0);

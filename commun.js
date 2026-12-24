@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.158.4";
+  var VERSION = "1.159.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -2184,7 +2184,7 @@ window.MiniOutils = (function () {
     return api;
   }
 
-  // Actions du menu-up. Barre d'actions posée d'office sur les outils longs, où l'on fait défiler la page (depuis 1.151.18) :
+  // Actions du menu-up. Barre d'actions posée d'office sur tous les outils qui s'enregistrent dans un dossier (depuis 1.159.0) :
   // « Dossier » (Ouvrir, Sauvegarder), « PDF » (les boutons PDF de la page, avec leur disponibilité)
   // et « Sauvegarder » ; Ctrl+S (Cmd+S) sauvegarde. Revue des tiers, Note de synthèse et Points en
   // suspens posent la leur eux-mêmes. Une ligne PDF : [id du bouton, titre, texte, étiquette].
@@ -2200,12 +2200,12 @@ window.MiniOutils = (function () {
     "tvs.html": [["pdf", "Justificatif PDF", "Le calcul des taxes, pour le dossier", "Interne"]],
     "taxes-marque.html": [["pdf", "Justificatif PDF", "Le calcul des taxes, pour le dossier", "Interne"]],
     "cfe-plafonnement.html": [["pdf", "Justificatif PDF", "Le calcul du plafonnement, pour le dossier", "Interne"]],
-    "marchand-de-biens.html": [],
-    "cutoff.html": [],
     "regularisation-tva.html": [["pdf", "Justificatif PDF", "Le calcul et ses références", "Interne"]],
     "plus-values-is.html": [["pdf", "Justificatif PDF", "Le calcul et ses références", "Interne"]],
-    "recommandations.html": []
+    "revue-tiers.html": null, "note-synthese.html": null, "points-suspens.html": null
   };
+  // Tout autre outil dont le contenu s'enregistre dans un dossier : son justificatif PDF, s'il en a un (depuis 1.159.0).
+  var BARRE_DEFAUT = [["pdf", "Justificatif PDF", "Le calcul, pour le dossier", "Interne"]];
   // Onglet « Dossier » de la barre du bas : « Importer » et « Exporter », les mêmes que dans le menu en haut
   // de l'outil (boutons posés par dossiers.js), à la suite de Ouvrir et Sauvegarder (depuis 1.151.24).
   function lignesFichier() {
@@ -2216,7 +2216,7 @@ window.MiniOutils = (function () {
     ];
   }
   function barreOutil() {
-    var nom = (location.pathname.split("/").pop() || "index.html"), pdfs = BARRE_OUTILS[nom];
+    var nom = (location.pathname.split("/").pop() || "index.html"), pdfs = nom in BARRE_OUTILS ? BARRE_OUTILS[nom] : BARRE_DEFAUT;
     if (!pdfs || !document.getElementById("contenu") || document.getElementById("barreActions")) return;
     (function quandDossiers(essais) {
       var D = window.MiniDossiers;

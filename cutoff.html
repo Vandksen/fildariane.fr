@@ -26,7 +26,7 @@
 .cadre-table.long { max-height: 460px; overflow-y: auto; }
 .cadre-table.long thead th { position: sticky; top: 0; background: var(--paper); z-index: 1; }
 /* Résultat : quatre chiffres côte à côte. */
-.chiffres { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 4px 0 16px; }
+.chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; margin: 4px 0 16px; }
 .chiffres div { background: var(--cream); border-radius: var(--rayon-l); padding: 12px 14px; }
 .chiffres strong { display: block; font-family: var(--mono); font-size: 20px; color: var(--blue-texte); }
 .chiffres span { font-size: 12px; color: var(--muted); }
@@ -89,6 +89,20 @@
 .etaler input.erreur { border-color: var(--rouge); background: var(--voile-rouge); }
 .effet-etalement { flex: 1 1 260px; line-height: 1.6; }
 .effet-etalement b { font-family: var(--mono); font-weight: 600; }
+.etaler select { height: 32px; padding: 0 6px; font: 13px var(--sans); color: var(--ink); background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: var(--rayon-m); }
+.etaler label.large { max-width: 100%; }
+.etaler label.large input[type="text"] { width: 270px; max-width: 100%; font-family: var(--sans); }
+.etaler input.montant { width: 110px; text-align: right; }
+/* Factures attendues : une fiche par facture N-1, sa ligne d'estimation dessous. */
+.attendue { margin-top: 12px; border: 1px solid color-mix(in srgb, var(--trait-champ) 65%, var(--paper)); border-radius: 12px; overflow: hidden; }
+.attendue .tete { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; padding: 10px 14px; }
+.attendue .numero { font-family: var(--mono); font-weight: 700; color: var(--blue-texte); }
+.attendue .nom { font-weight: 500; overflow-wrap: anywhere; }
+.attendue .origine { margin-left: auto; font-size: 13px; color: var(--muted); }
+.attendue .etaler { border-radius: 0; }
+.groupe-attendues > summary { margin-top: 16px; cursor: pointer; font-weight: 600; color: var(--blue-texte); }
+.groupe-attendues li { margin: 6px 0; }
+.depot-n1 { margin-top: 12px; }
 /* Index à droite : les racines de comptes, dans une colonne réservée du cadre. */
 .panel.avec-index { position: relative; padding-right: 66px; }
 .index-alpha { position: absolute; z-index: 15; top: 0; bottom: 0; right: 16px; width: 32px; }
@@ -104,8 +118,9 @@
   .panel.avec-index { padding-right: 50px; }
   .index-alpha { right: 9px; }
   .barre-filtre { position: static; }
+  .attendue .origine { margin-left: 0; }
   /* La ligne d'étalement tient dans l'écran, sans faire défiler le tableau. */
-  .etaler { position: sticky; left: 0; box-sizing: border-box; width: calc(100vw - 122px); }
+  .compte-gl .etaler { position: sticky; left: 0; box-sizing: border-box; width: calc(100vw - 122px); }
   .compte-gl { --haut-filtre: 0px; }
 }
 </style>
@@ -127,6 +142,7 @@
     <h1>Abonne<em>ment.</em></h1>
     <p class="lead">Cet outil lit le FEC du dossier et repère, dans les libellés des comptes 6 et 7, les périodes comme « 01.01.26 au 31.12.26 ». Il propose de déplacer ces montants dans un compte 4886 et de les répartir mois par mois, pour que chaque mois porte sa juste part.</p>
     <p class="lead">Relisez les propositions : décochez celles à laisser de côté, corrigez les périodes, puis copiez les écritures.</p>
+    <p class="lead">Ajoutez le FEC N-1 pour les factures annuelles qui arrivent en cours d'année : l'outil passe une estimation chaque mois, puis la régularise à l'arrivée de la facture.</p>
 
     <div class="grille">
 
@@ -139,6 +155,12 @@
             <span class="lecteur-sous">ou cliquer pour choisir — fichier lu dans votre navigateur, jamais envoyé</span>
           </label>
           <div class="lecteur-suivi"><p class="lecteur-etat" id="etatLecture" role="status"></p></div>
+          <label class="lecteur-depot depot-n1" id="depotN1">
+            <input id="fichierN1" class="lecteur-fichier" type="file" accept=".txt,.csv,.tsv,text/plain">
+            <span class="lecteur-titre">FEC N-1, facultatif</span>
+            <span class="lecteur-sous">pour estimer les factures annuelles pas encore reçues</span>
+          </label>
+          <div class="lecteur-suivi"><p class="lecteur-etat" id="etatLectureN1" role="status"></p></div>
           <div class="champ">
             <label for="siren">SIREN<span class="aide">Lu dans le nom du fichier</span></label>
             <input id="siren" type="text" inputmode="numeric" maxlength="11" autocomplete="off" value="">
@@ -154,6 +176,14 @@
           <div class="champ">
             <label for="cloture">Clôture de l'exercice</label>
             <input id="cloture" type="date" value="2026-12-31">
+          </div>
+          <div class="champ">
+            <label for="jusqua">Abonner jusqu'au<span class="aide">Dernier mois à estimer, compté en entier</span></label>
+            <input id="jusqua" type="date" value="2026-09-30">
+          </div>
+          <div class="champ">
+            <label for="hausse">Hausse estimée (%)<span class="aide">Sur les montants N-1</span></label>
+            <input id="hausse" type="text" inputmode="decimal" value="0">
           </div>
           <div class="champ">
             <label for="finMois">Dater en fin de mois</label>
@@ -174,11 +204,12 @@
             <div><strong id="nbComptes">—</strong><span>comptes 6 et 7</span></div>
             <div><strong id="nbProposes">—</strong><span>étalements proposés</span></div>
             <div><strong id="nbRetenus">—</strong><span>étalements retenus</span></div>
+            <div><strong id="nbPrevues">—</strong><span>factures attendues estimées</span></div>
             <div><strong id="nbFaits">—</strong><span>déjà comptabilisés</span></div>
           </div>
           <div class="cadre-table">
             <table id="tableResultat">
-              <thead><tr><th></th><th class="droite">Solde du FEC</th><th class="droite">Étalements retenus</th><th class="droite">Après étalement</th></tr></thead>
+              <thead><tr><th></th><th class="droite">Solde du FEC</th><th class="droite">Écritures proposées</th><th class="droite">Après étalement</th></tr></thead>
               <tbody id="resultat"></tbody>
             </table>
           </div>
@@ -186,7 +217,7 @@
         </section>
 
         <section class="panel">
-          <p class="eyebrow">03 — Étalements déjà comptabilisés</p>
+          <p class="eyebrow">03 — Étalements et estimations déjà comptabilisés</p>
           <div class="cadre-table long" id="cadreFaits">
             <table id="tableFaits">
               <thead><tr><th>Code</th><th>Compte</th><th>Libellé</th><th class="droite">Transféré</th><th class="droite">Repris</th><th class="droite">Reste en 4886</th></tr></thead>
@@ -194,14 +225,21 @@
             </table>
           </div>
           <div class="vide" id="videFaits" hidden></div>
-          <p class="legende">Reconnus à leur code de six caractères, en pièce ou en fin de libellé. Leurs pièces d'origine ne sont plus proposées. Montants de tout le fichier.</p>
+          <p class="legende">Reconnus à leur code de six caractères, en pièce ou en fin de libellé. Leurs pièces d'origine ne sont plus proposées. Une estimation reste créditrice en 4886 jusqu'à l'arrivée de sa facture. Montants de tout le fichier.</p>
         </section>
       </div>
 
     </div>
 
+    <section class="panel plein">
+      <p class="eyebrow">04 — Factures attendues</p>
+      <div id="attendues"></div>
+      <div class="vide" id="videAttendues" hidden></div>
+      <p class="legende" id="legendeAttendues"></p>
+    </section>
+
     <section class="panel cadre-revue plein" id="cadreRevue">
-      <p class="eyebrow">04 — Grand livre des comptes 6 et 7</p>
+      <p class="eyebrow">05 — Grand livre des comptes 6 et 7</p>
       <div class="barre-filtre" id="barreFiltre">
         <div class="ligne-filtre">
           <input class="recherche-revue" id="recherche" type="search" placeholder="Compte, libellé, pièce, montant (1 250,40)…" aria-label="Chercher un compte, un libellé, une pièce ou un montant" autocomplete="off" spellcheck="false">
@@ -222,7 +260,7 @@
 
     <section class="panel plein">
       <div class="barre">
-        <p class="eyebrow">05 — Écritures d'étalement</p>
+        <p class="eyebrow">06 — Écritures d'étalement et d'estimation</p>
         <div class="actions">
           <span class="etat" id="etat" role="status"></span>
           <button class="btn" id="copier" type="button">Copier pour ACDCompta</button>
@@ -268,6 +306,9 @@
 
   // fec : { nom, exemple, lignes (6, 7 et 488, sans les écritures de clôture), rejets, resume }
   var fec = null, comptes = [], faits = [], ouverts = {}, choix = {}, reglages = null;
+  // precedent : FEC N-1 { nom, exemple, lignes } ; attentes : factures attendues ; parCode : étalements et
+  // estimations du FEC par code ; choixPrev[code] : { on, montant, debut, fin, sort }.
+  var precedent = null, attentes = [], parCode = {}, choixPrev = {};
   var suivi = "", cycleActif = "", refs = new Map();
 
   function el(balise, classe, texte) { var e = document.createElement(balise); if (classe) e.className = classe; if (texte !== undefined) e.textContent = texte; return e; }
@@ -277,31 +318,43 @@
   function op(mt, libelle, premier) { return [mt < 0 ? "−" : premier ? "" : "+", libelle, Math.abs(mt)]; }
   function sansAccent(t) { return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/\s+/g, " ").toLowerCase(); }
 
+  function pourcent(t) { t = String(t).replace(/[\s%]/g, "").replace(",", "."); return t === "" ? 0 : /^[+-]?\d+(\.\d+)?$/.test(t) && Math.abs(+t) <= 100 ? +t : null; }
+  function centimes(t) { t = String(t).replace(/[\s€]/g, "").replace(",", "."); return /^\d+(\.\d{1,2})?$/.test(t) ? Math.round(+t * 100) : null; }
+
   // ---------- Réglages et choix de l'utilisateur ----------
   function litReglages() {
     var o = M.lireDate($("ouverture").value), c = M.lireDate($("cloture").value);
     $("ouverture").classList.toggle("erreur", !o);
     $("cloture").classList.toggle("erreur", !c || (!!o && C.rang(c) < C.rang(o)));
-    if (!o || !c || C.rang(c) < C.rang(o)) return null;
-    return { ouverture: o, cloture: c, finMois: $("finMois").checked, apres: $("apres").checked };
+    var q = M.lireDate($("jusqua").value), h = pourcent($("hausse").value);
+    $("jusqua").classList.toggle("erreur", !q);
+    $("hausse").classList.toggle("erreur", h === null);
+    if (!o || !c || C.rang(c) < C.rang(o) || !q || h === null) return null;
+    return { jusqua: C.finDeMois(q), hausse: h, ouverture: o, cloture: c, finMois: $("finMois").checked, apres: $("apres").checked };
   }
   // Étalement d'une ligne avec la période retenue : celle du libellé, ou celle corrigée par l'utilisateur.
   // choix[code] : { on, debut, fin } ; debut ou fin nul : saisie incomplète.
   function calculeLigne(x) {
     var c = choix[x.code];
     x.touche = !!(c && c.debut !== undefined);
-    x.debut = x.touche ? c.debut : x.periode && x.periode.debut;
-    x.fin = x.touche ? c.fin : x.periode && x.periode.fin;
+    // Facture attendue reçue sans période dans son libellé : celle de N-1, décalée d'un an.
+    var lue = x.periode || x.attendue;
+    x.debut = x.touche ? c.debut : lue && lue.debut;
+    x.fin = x.touche ? c.fin : lue && lue.fin;
+    // Estimation à reprendre : celle rattachée par l'outil, ou celle choisie.
+    var est = c && c.est !== undefined ? c.est : x.estimation;
+    x.est = est && parCode[est] && parCode[est].attente && !annulee(est) ? est : "";
     x.verifier = !x.touche && !!(x.periode && x.periode.incoherente);
     x.valide = !!(x.debut && x.fin) && C.rang(x.fin) >= C.rang(x.debut) && C.mois(x.fin) - C.mois(x.debut) < 120;
-    x.r = x.valide ? C.etale(x, x.debut, x.fin, reglages) : null;
-    x.propose = !x.etalement && !x.dejaEtalee && (x.touche || x.verifier || !!(x.r && !x.r.sansEffet));
+    x.r = x.valide ? C.etale(x, x.debut, x.fin, reglages, x.est ? parCode[x.est] : null) : null;
+    x.propose = !x.etalement && !x.dejaEtalee && (x.touche || x.verifier || !!x.est || !!(x.r && !x.r.sansEffet));
     x.on = x.propose && !!x.r && !x.r.sansEffet && (c && c.on !== undefined ? c.on : true);
     x.effet = x.r ? C.effet(x, x.r, reglages.cloture) : { transfert: 0, repris: 0, net: 0 };
   }
   function calculeCompte(k) {
     var s = C.rang(reglages.cloture);
-    k.debit = 0; k.credit = 0; k.effet = 0;
+    k.debit = 0; k.credit = 0; k.effet = 0; k.estime = 0;
+    k.attentes.forEach(function (a) { if (a.on) k.estime += a.r.net; });
     k.lignes.forEach(function (x) {
       if (C.rang(x.l.date) <= s) { k.debit += x.l.debit; k.credit += x.l.credit; }
       if (x.on) k.effet += x.effet.net;
@@ -310,18 +363,34 @@
   }
 
   function analyse() {
-    comptes = []; faits = [];
+    comptes = []; faits = []; attentes = []; parCode = {};
     reglages = litReglages();
     if (!fec || !reglages) return;
     var a = C.analyse(fec.lignes, reglages.cloture.a), par = {};
     faits = a.etalements;
+    parCode = a.parCode;
+    var refus = {};
+    Object.keys(choixPrev).forEach(function (c) { if (choixPrev[c].refus) refus[c] = true; });
+    attentes = C.attendues(a, precedent ? C.analyse(precedent.lignes, reglages.cloture.a - 1) : null, Object.assign({ refus: refus }, reglages));
+    // Estimation en attente dont la facture N-1 n'est pas connue : montrée quand même, à solder ou à compléter.
+    faits.forEach(function (e) {
+      if (!e.prevu || !e.attente || attentes.some(function (p) { return p.codes.indexOf(e.code) !== -1; }) || a.lignes.some(function (x) { return x.estimation === e.code; })) return;
+      attentes.push({ code: e.code, codes: [e.code], source: null, compte: e.compte, compteLib: "", tiersLib: "", libelle: e.libelle, montantN1: 0, montant: 0, debut: null, fin: null, lue: true, recue: false, factures: [], estimation: e });
+    });
     a.lignes.forEach(function (x) {
       calculeLigne(x);
       var k = par[x.compte];
-      if (!k) comptes.push(k = par[x.compte] = { compte: x.compte, nom: x.l.compteLib, cycle: C.cycle(x.compte), lignes: [] });
+      if (!k) comptes.push(k = par[x.compte] = { compte: x.compte, nom: x.l.compteLib, cycle: C.cycle(x.compte), lignes: [], attentes: [] });
       k.nom = k.nom || x.l.compteLib;
       x.dans = k;
       k.lignes.push(x);
+    });
+    attentes.forEach(function (p) {
+      var k = par[p.compte];
+      if (!k) comptes.push(k = par[p.compte] = { compte: p.compte, nom: p.compteLib, cycle: C.cycle(p.compte), lignes: [], attentes: [] });
+      p.dans = k;
+      k.attentes.push(p);
+      calculeAttente(p);
     });
     comptes.sort(function (x, y) { return x.compte < y.compte ? -1 : 1; });
     comptes.forEach(function (k) {
@@ -330,6 +399,25 @@
       if (ouverts[k.compte] === undefined) ouverts[k.compte] = a.lignes.length <= PEU || k.lignes.some(function (x) { return x.propose; });
     });
   }
+  // Facture attendue avec les choix de l'utilisateur. enAttente : ni facture reçue ni ligne qui reprend l'estimation.
+  function annulee(code) { var c = choixPrev[code]; return !!(c && c.on !== false && (c.sort === "annule" || (c.sort === "fnp" && aLaCloture()))); }
+  function aLaCloture() { return C.mois(reglages.jusqua) >= C.mois(reglages.cloture); }
+  function calculeAttente(p) {
+    var c = choixPrev[p.code] || {};
+    p.montantRetenu = c.montant !== undefined ? c.montant : Math.round(p.montant * (1 + reglages.hausse / 100));
+    p.du = c.debut !== undefined ? c.debut : p.debut;
+    p.au = c.fin !== undefined ? c.fin : p.fin;
+    p.touche = c.montant !== undefined || c.debut !== undefined;
+    var seule = !p.source;                                             // estimation reconnue sans son FEC N-1
+    p.sort = c.sort === "annule" && p.estimation && p.estimation.attente ? "annule" : c.sort === "fnp" && aLaCloture() ? "fnp" : "";
+    p.valide = seule || (p.montantRetenu > 0 && !!p.du && !!p.au && C.rang(p.au) >= C.rang(p.du) && C.mois(p.au) - C.mois(p.du) < 120);
+    var ici = { a: reglages.ouverture.a, m: reglages.ouverture.m, j: 1 };
+    p.r = p.valide ? C.estime(p, seule ? 0 : p.montantRetenu, seule ? ici : p.du, seule ? ici : p.au, reglages.jusqua, reglages, p.sort) : null;
+    // Une estimation déjà soldée (annulée ou passée en FNP) n'est pas reproposée d'office.
+    p.soldee = !!(p.estimation && !p.estimation.attente);
+    p.on = !p.recue && !!p.r && (c.on !== undefined ? c.on : p.lue && !p.soldee);
+  }
+  function enCours() { return attentes.filter(function (p) { return !p.recue; }); }
   function toutes(f) { var l = []; comptes.forEach(function (k) { k.lignes.forEach(function (x) { if (f(x)) l.push(x); }); }); return l; }
 
   // ---------- 02 : résultat de l'exercice ----------
@@ -337,10 +425,11 @@
   function afficheResultat() {
     var corps = $("resultat");
     corps.textContent = "";
-    var ok = !!(fec && reglages), props = toutes(function (x) { return x.propose; }), on = props.filter(function (x) { return x.on; });
+    var ok = !!(fec && reglages), props = toutes(function (x) { return x.propose; }), on = props.filter(function (x) { return x.on; }), prevues = enCours();
     $("nbComptes").textContent = ok ? comptes.length : "—";
     $("nbProposes").textContent = ok ? props.length : "—";
     $("nbRetenus").textContent = ok ? on.length : "—";
+    $("nbPrevues").textContent = ok ? prevues.filter(function (p) { return p.on; }).length + " / " + prevues.length : "—";
     $("nbFaits").textContent = ok ? faits.length : "—";
     $("legendeResultat").textContent = "";
     if (!ok) return;
@@ -350,7 +439,7 @@
       comptes.forEach(function (k) {
         if (k.compte.charAt(0) !== c[0]) return;
         var r = k.compte.slice(0, 2), x = g[r] = g[r] || { solde: 0, effet: 0 };
-        [["solde", nature(k.compte, k.solde)], ["effet", nature(k.compte, k.effet)]].forEach(function (v) { x[v[0]] += v[1]; t[v[0]] += v[1]; });
+        [["solde", nature(k.compte, k.solde)], ["effet", nature(k.compte, k.effet + k.estime)]].forEach(function (v) { x[v[0]] += v[1]; t[v[0]] += v[1]; });
       });
       t.lignes = function (champ, nom) {
         var l = Object.keys(g).sort().filter(function (r) { return g[r][champ]; }).map(function (r, i) { return op(g[r][champ], r + " " + (RACINES[r] || ""), !i); });
@@ -363,7 +452,7 @@
       var ajoute = function (mt, suffixe, p) { var td = el("td", "droite", M.affiche(mt)); p.cle = cle + suffixe; tr.appendChild(piste(td, p)); };
       ajoute(solde, "S", pSolde);
       ajoute(effet, "E", pEffet);
-      ajoute(solde + effet, "A", { titre: nom + ", après étalement", lignes: [op(solde, "Solde du FEC", true), op(effet, "Étalements retenus"), ["=", "Après étalement", solde + effet]], sources: [cle + "S", cle + "E"] });
+      ajoute(solde + effet, "A", { titre: nom + ", après étalement", lignes: [op(solde, "Solde du FEC", true), op(effet, "Écritures proposées"), ["=", "Après étalement", solde + effet]], sources: [cle + "S", cle + "E"] });
       corps.appendChild(tr);
     };
     var detail = function (c, nom, champ, titre, vide) {
@@ -372,12 +461,13 @@
     };
     [["6", "Charges"], ["7", "Produits"]].forEach(function (c) {
       ligne(c[1], c[0], tot[c[0]].solde, tot[c[0]].effet, detail(c[0], c[1], "solde", c[1] + ", solde du FEC", "Aucune écriture sur l'exercice."),
-        detail(c[0], c[1], "effet", c[1] + ", étalements retenus", "Aucun étalement retenu ne change le résultat de l'exercice."));
+        detail(c[0], c[1], "effet", c[1] + ", écritures proposées", "Aucune écriture proposée ne change le résultat de l'exercice."));
     });
     var res = function (champ, titre, s) { return { titre: "Résultat, " + titre, lignes: [op(tot["7"][champ], "Produits", true), op(-tot["6"][champ], "Charges").map(function (v, i) { return i ? v : tot["6"][champ] < 0 ? "+" : "−"; }), ["=", "Résultat", tot["7"][champ] - tot["6"][champ]]], sources: ["7" + s, "6" + s] }; };
-    ligne("Résultat", "R", tot["7"].solde - tot["6"].solde, tot["7"].effet - tot["6"].effet, res("solde", "solde du FEC", "S"), res("effet", "étalements retenus", "E"), true);
+    ligne("Résultat", "R", tot["7"].solde - tot["6"].solde, tot["7"].effet - tot["6"].effet, res("solde", "solde du FEC", "S"), res("effet", "écritures proposées", "E"), true);
     M.navigationFleches(corps, ".a-piste");
-    $("legendeResultat").textContent = "Écritures du FEC et des étalements datées jusqu'au " + C.dateFr(reglages.cloture) + " compris. Un étalement négatif retire de l'exercice la part qui revient au suivant.";
+    $("legendeResultat").textContent = "Écritures du FEC, étalements et estimations datés jusqu'au " + C.dateFr(reglages.cloture) + " compris. Un étalement négatif retire de l'exercice la part qui revient au suivant." +
+      (prevues.some(function (p) { return p.on; }) ? " Les factures attendues ne sont estimées que jusqu'au " + C.dateFr(reglages.jusqua) + "." : "");
   }
 
   // ---------- 03 : étalements déjà comptabilisés ----------
@@ -386,20 +476,162 @@
     corps.textContent = "";
     $("cadreFaits").hidden = !faits.length;
     $("videFaits").hidden = faits.length > 0;
-    $("videFaits").textContent = fec ? "Aucun étalement de l'outil dans ce FEC." : "Déposez un FEC.";
+    $("videFaits").textContent = fec ? "Aucune écriture de l'outil dans ce FEC." : "Déposez un FEC.";
     faits.forEach(function (e) {
-      var tr = el("tr"), ctx = "Étalement " + e.code;
-      [[e.code, "code"], [e.compte || "—", "compte"], [e.libelle, "lib"]].forEach(function (c) { tr.appendChild(el("td", c[1], c[0])); });
+      var tr = el("tr"), ctx = (e.prevu ? "Estimation " : "Étalement ") + e.code;
+      [[e.code, "code"], [e.compte || "—", "compte"], [(e.prevu ? "Estimation - " : "") + e.libelle + (e.fnp ? " (passée en FNP)" : ""), "lib"]].forEach(function (c) { tr.appendChild(el("td", c[1], c[0])); });
       var a = function (mt, p) { var td = el("td", "droite", M.affiche(mt)); p.contexte = ctx; M.pisteCalcul(td, p); tr.appendChild(td); };
-      a(nature(e.compte, e.transfert), { titre: "Transféré", texte: e.transfert ? "Lignes « Transfert » du compte " + e.compte + (e.source ? ", pièce " + (e.source.l.piece || "sans numéro") + " du " + C.dateFr(e.source.l.date) : "") + "." : "Aucun transfert dans ce fichier : il est sur un autre exercice." });
-      a(nature(e.compte, e.repris), { titre: "Repris", texte: pluriel(e.mois, "reprise mensuelle comptabilisée", "reprises mensuelles comptabilisées") + " sur le compte " + e.compte + "." });
+      a(nature(e.compte, e.transfert), { titre: "Transféré", texte: e.prevu ? "Estimation passée avant la facture : rien n'est transféré." : e.transfert ? "Lignes « Transfert » du compte " + e.compte + (e.source ? ", pièce " + (e.source.l.piece || "sans numéro") + " du " + C.dateFr(e.source.l.date) : "") + "." : "Aucun transfert dans ce fichier : il est sur un autre exercice." });
+      a(nature(e.compte, e.repris), { titre: "Repris", texte: e.prevu ? pluriel(e.mois, "estimation mensuelle comptabilisée", "estimations mensuelles comptabilisées") + ", reprises déduites." : pluriel(e.mois, "reprise mensuelle comptabilisée", "reprises mensuelles comptabilisées") + " sur le compte " + e.compte + "." });
       a(nature(e.compte, e.attente), { titre: "Reste en 4886", texte: "Solde des lignes de cet étalement sur le compte " + e.contrepartie + "." });
       corps.appendChild(tr);
     });
     if (faits.length) M.navigationFleches(corps, ".a-piste");
   }
 
-  // ---------- 04 : grand livre ----------
+  // ---------- 04 : factures attendues ----------
+  function changeAttente(p, c) {
+    choixPrev[p.code] = Object.assign({}, choixPrev[p.code], c);
+    calculeAttente(p);
+    calculeCompte(p.dans);
+    majAttente(p);
+    majCompte(p.dans);
+    majTotaux();
+  }
+  function majAttente(p) {
+    var z = p.z, e = z.effet, r = p.r;
+    z.zone.classList.toggle("non", !p.on);
+    z.coche.checked = p.on;
+    z.coche.disabled = !r;
+    if (z.montant) {
+      z.montant.classList.toggle("erreur", !(p.montantRetenu > 0));
+      z.debut.classList.toggle("erreur", !p.du);
+      z.fin.classList.toggle("erreur", !p.au || (!!p.du && C.rang(p.au) < C.rang(p.du)));
+      z.retablir.hidden = !p.touche;
+    }
+    e.textContent = "";
+    if (!r) { e.textContent = p.montantRetenu > 0 ? "Vérifiez le début et la fin de la période, sur 120 mois au plus." : "Saisissez un montant."; return; }
+    var dit = function (t) { e.appendChild(document.createTextNode(t)); };
+    var montant = function (mt, q) { var b = el("b", "", M.affiche(mt)); q.contexte = "Estimation " + p.code; e.appendChild(b); M.pisteCalcul(b, q); };
+    if (p.source) {
+      var n = C.duree(p.du, p.au);
+      if (n >= 1 && n % 1 === 0) {
+        montant(Math.round(p.montantRetenu / n), { titre: "Part mensuelle", lignes: [["", "Montant estimé", p.montantRetenu], ["÷", "Mois de la période", String(n)], ["=", "Part mensuelle", Math.round(p.montantRetenu / n)]] });
+        dit(" par mois. ");
+      }
+    }
+    if (p.estimation && p.estimation.attente) {
+      var k = Object.keys(p.estimation.parMois).map(Number).sort(function (a, b) { return a - b; });
+      dit("Déjà passé : ");
+      montant(r.deja, k.length <= 12 ? { titre: "Estimation déjà passée", lignes: k.map(function (m, i) { return op(p.estimation.parMois[m], MOIS[m % 12] + " " + Math.floor(m / 12), !i); }).concat(
+        k.reduce(function (t, m) { return t + p.estimation.parMois[m]; }, 0) === r.deja ? [["=", "Déjà passé", r.deja]] : [op(r.deja - k.reduce(function (t, m) { return t + p.estimation.parMois[m]; }, 0), "Reprises"), ["=", "Déjà passé", r.deja]]) }
+        : { titre: "Estimation déjà passée", texte: k.length + " mois comptabilisés." });
+      dit(". ");
+    } else if (p.soldee) dit(p.estimation.fnp ? "Déjà passée en facture non parvenue. " : "Estimation déjà reprise. ");
+    if (!p.source) dit("Déposez le FEC N-1 pour estimer les mois suivants. ");
+    if (p.sort === "annule") { dit("À reprendre : "); montant(-r.net, { titre: "Estimation annulée", texte: "Tout ce qui est déjà passé est repris au " + C.dateFr(C.rang(reglages.jusqua) > C.rang(reglages.cloture) ? reglages.cloture : reglages.jusqua) + "." }); dit("."); return; }
+    if (r.parts.length) {
+      dit("À passer : ");
+      montant(r.nouveau, r.parts.length <= 13 ? { titre: "Estimation à passer", lignes: r.parts.map(function (q, i) { return op(q.montant, MOIS[q.m - 1] + " " + q.a, !i); }).concat([["=", "À passer", r.nouveau]]) } : { titre: "Estimation à passer", texte: r.parts.length + " mois." });
+      dit(", " + (r.parts.length > 1 ? "de " + MOIS[r.parts[0].m - 1] + " à " + MOIS[r.parts[r.parts.length - 1].m - 1] : "pour " + MOIS[r.parts[0].m - 1]) + ".");
+    } else if (p.source) dit("Rien à passer jusqu'au " + C.dateFr(reglages.jusqua) + ".");
+    if (p.sort === "fnp") { dit(" En 408100 à la clôture : "); montant(r.total, { titre: "Facture non parvenue", lignes: [op(r.deja, "Déjà passé", true), op(r.nouveau, "À passer"), ["=", "En 408100", r.total]], note: "Montant hors taxes : ajoutez la TVA si elle est déductible." }); dit(", hors taxes."); }
+  }
+  function ficheAttente(p) {
+    var f = el("div", "attendue"), t = el("div", "tete"), z = el("div", "etaler"), l = p.source && p.source.l;
+    t.appendChild(el("span", "numero", p.compte));
+    t.appendChild(el("span", "nom", (p.tiersLib ? p.tiersLib + " — " : "") + p.libelle));
+    t.appendChild(el("span", "origine", l ? "N-1 : " + M.affiche(p.source.montant) + " € le " + C.dateFr(l.date) + (l.piece ? ", pièce " + l.piece : "") : "Estimation " + p.code));
+    f.appendChild(t);
+    p.z = { zone: z };
+    var lab = el("label", "choix"), coche = el("input");
+    coche.type = "checkbox";
+    lab.appendChild(coche);
+    lab.appendChild(document.createTextNode("Estimer"));
+    lab.title = "Décochez si le contrat est arrêté ou si la facture est comptabilisée ailleurs";
+    z.appendChild(lab);
+    coche.addEventListener("change", function () { changeAttente(p, { on: coche.checked }); });
+    p.z.coche = coche;
+    if (p.source) {
+      var champ = function (nom, classe, valeur, aide) {
+        var lb = el("label", "", nom), i = el("input", classe);
+        i.type = "text"; i.inputMode = classe ? "decimal" : "numeric"; i.autocomplete = "off"; i.value = valeur;
+        if (!classe) { i.placeholder = "jj/mm/aaaa"; i.maxLength = 10; }
+        i.setAttribute("aria-label", aide + ", " + p.libelle);
+        lb.appendChild(i);
+        z.appendChild(lb);
+        return i;
+      };
+      var mt = p.z.montant = champ("montant", "montant", M.affiche(p.montantRetenu), "Montant estimé"), du = p.z.debut = champ("du", "", C.dateFr(p.du), "Début"), au = p.z.fin = champ("au", "", C.dateFr(p.au), "Fin");
+      mt.addEventListener("input", function () { changeAttente(p, { montant: centimes(mt.value) }); });
+      mt.addEventListener("blur", function () { if (p.montantRetenu > 0) mt.value = M.affiche(p.montantRetenu); });
+      [du, au].forEach(function (i) {
+        i.addEventListener("input", function () { changeAttente(p, { debut: M.lireDate(du.value), fin: M.lireDate(au.value) }); });
+        i.addEventListener("blur", function () { var d = M.lireDate(i.value); if (d) i.value = C.dateFr(d); });
+      });
+    }
+    var sorts = [["", "Attendre la facture"]];
+    if (aLaCloture()) sorts.push(["fnp", "Passer en facture non parvenue"]);
+    if (p.estimation && p.estimation.attente) sorts.push(["annule", "Annuler l'estimation"]);
+    if (sorts.length > 1) {
+      var ls = el("label", "large", "puis"), se = el("select");
+      se.setAttribute("aria-label", "Suite donnée, " + p.libelle);
+      sorts.forEach(function (v) { var o = el("option", "", v[1]); o.value = v[0]; se.appendChild(o); });
+      se.value = p.sort;
+      se.addEventListener("change", function () { changeAttente(p, { sort: se.value }); });
+      ls.appendChild(se);
+      z.appendChild(ls);
+    }
+    p.z.effet = z.appendChild(el("div", "effet-etalement"));
+    if (p.source) {
+      var b = p.z.retablir = el("button", "btn ghost petit", "Rétablir");
+      b.type = "button";
+      b.title = "Revenir au montant et à la période repris de N-1";
+      b.addEventListener("click", function () { var c = choixPrev[p.code]; delete c.montant; delete c.debut; delete c.fin; calcule(); });
+      z.appendChild(b);
+    }
+    f.appendChild(z);
+    majAttente(p);
+    return f;
+  }
+  function afficheAttendues() {
+    var zone = $("attendues"), l = enCours(), recues = attentes.length - l.length, ouvert = !!zone.querySelector(".a-examiner[open]");
+    zone.textContent = "";
+    l.filter(function (p) { return p.lue; }).forEach(function (p) { zone.appendChild(ficheAttente(p)); });
+    var ex = l.filter(function (p) { return !p.lue; });
+    if (ex.length) {
+      var d = el("details", "groupe-attendues a-examiner");
+      d.open = ouvert || ex.some(function (p) { return p.on; });
+      d.appendChild(el("summary", "", pluriel(ex.length, "autre facture unique en N-1, sans période dans son libellé", "autres factures uniques en N-1, sans période dans leur libellé")));
+      d.appendChild(el("p", "legende", "Cochez les abonnements annuels. Vérifiez la période : par défaut, tout l'exercice."));
+      ex.forEach(function (p) { d.appendChild(ficheAttente(p)); });
+      zone.appendChild(d);
+    }
+    // Factures retrouvées : listées, pour corriger un mauvais rapprochement.
+    if (recues) {
+      var dr = el("details", "groupe-attendues"), ul = el("ul", "legende");
+      dr.appendChild(el("summary", "", pluriel(recues, "facture de N-1 déjà retrouvée ou couverte", "factures de N-1 déjà retrouvées ou couvertes")));
+      attentes.filter(function (p) { return p.recue; }).forEach(function (p) {
+        var li = el("li", "", p.compte + " — " + (p.tiersLib ? p.tiersLib + ", " : "") + p.libelle + (p.factures.length ? " : " + p.factures.map(function (x) { return "« " + x.l.libelle + " » du " + C.dateFr(x.l.date) + ", " + M.affiche(x.montant) + " €"; }).join(" ; ") : " : couverte par une facture de N-1") + " ");
+        if (p.factures.length && p.source && !p.estimation) {
+          var b = el("button", "btn ghost petit", "Pas la même facture");
+          b.type = "button";
+          b.addEventListener("click", function () { choixPrev[p.codes[0]] = Object.assign({}, choixPrev[p.codes[0]], { refus: true }); calcule(); });
+          li.appendChild(b);
+        }
+        ul.appendChild(li);
+      });
+      dr.appendChild(ul);
+      zone.appendChild(dr);
+    }
+    $("videAttendues").hidden = l.length > 0;
+    $("videAttendues").textContent = !fec ? "Déposez un FEC." : !reglages ? "Complétez les dates du cadre 01." : !precedent ? "Déposez le FEC N-1 dans le cadre 01 : les factures annuelles pas encore reçues s'afficheront ici." : "Aucune facture annuelle de N-1 n'est en attente.";
+    $("legendeAttendues").textContent = !precedent ? "" :
+      "Une facture N-1 qui couvre plusieurs mois est attendue un an plus tard. À son arrivée, l'écart avec l'estimation est passé sur le mois de réception : les mois précédents ne changent pas.";
+    if (l.length) M.navigationFleches(zone, ".a-piste");
+  }
+
+  // ---------- 05 : grand livre ----------
   function cherche(x, q) {
     if (!q) return true;
     if (!x.texte) x.texte = sansAccent([x.l.libelle, x.l.piece, x.l.journal, M.affiche(x.l.debit || x.l.credit), F.brut(x.l.debit || x.l.credit), x.code, x.dejaEtalee, x.etalement].join(" "));
@@ -441,7 +673,7 @@
     return td;
   }
   function puceLigne(x) {
-    var p = x.etalement ? ["fait", "Étalement " + x.etalement] : x.dejaEtalee ? ["fait", "Déjà étalée " + x.dejaEtalee] : x.verifier ? ["verifier", "Dates à vérifier"] : null;
+    var p = x.etalement ? ["fait", (x.prevu ? "Estimation " : "Étalement ") + x.etalement] : x.dejaEtalee ? ["fait", "Déjà étalée " + x.dejaEtalee] : x.verifier ? ["verifier", "Dates à vérifier"] : null;
     if (!p) return null;
     var s = el("span", "puce " + p[0], p[1]);
     if (x.verifier) s.title = "La fin de la période précède son début : corrigez-la pour étaler la ligne.";
@@ -480,6 +712,15 @@
     dit(" en " + mot + ", ");
     montant(transfere - repris, { titre: "Solde en " + x.r.contrepartie + " au " + quand, lignes: [op(transfere, "Transféré", true), op(-repris, "Repris en " + mot).map(function (v, i) { return i ? v : repris < 0 ? "+" : "−"; }), ["=", "Solde en " + x.r.contrepartie, transfere - repris]] });
     dit(" en " + x.r.contrepartie + ".");
+    if (x.r.estimation) {
+      var g = x.r.estimation, moisR = MOIS[x.l.date.m - 1];
+      dit(" Estimation " + g.code + " reprise : ");
+      montant(g.total, { titre: "Estimation reprise", lignes: g.reprises.map(function (p, i) { return op(p.montant, "Reprise de " + MOIS[p.date.m - 1] + " " + p.date.a, !i); }).concat([["=", "Estimation reprise", g.total]]) });
+      dit(". Régularisation en " + moisR + " : ");
+      montant(g.cumul - g.repriseReception, { titre: "Charge nette de " + moisR, lignes: [op(g.cumul, "Réel cumulé à fin " + moisR, true), ["−", "Estimation déjà passée", g.repriseReception], ["=", "Charge nette de " + moisR, g.cumul - g.repriseReception]] });
+      dit(".");
+    }
+    if (!x.periode && !x.touche && x.attendue) dit(" Période absente du libellé, reprise de l'an dernier : à vérifier.");
   }
 
   // Une période a changé : seuls la ligne, le pied du compte et les totaux sont recalculés, pour ne pas
@@ -490,6 +731,12 @@
     majEffet(x);
     majCompte(x.dans);
     majTotaux();
+  }
+  // Estimations en attente que cette ligne peut reprendre : même compte, pas déjà reprises par une autre.
+  function estimationsPour(x) {
+    return x.montant <= 0 ? [] : faits.filter(function (e) {
+      return e.prevu && e.attente && e.compte === x.compte && (e.code === x.estimation || e.code === x.est || !toutes(function (y) { return y !== x && y.on && y.est === e.code; }).length);
+    });
   }
   function zoneEtalement(x) {
     var tr = el("tr", "etalement"), td = el("td"), z = el("div", "etaler");
@@ -513,6 +760,16 @@
     var debut = champ("du", "", C.dateFr(x.debut), "Début"), fin = champ("au", "", C.dateFr(x.fin), "Fin");
     var nb = champ("soit", "nb-mois", dureeDe(), "Nombre de mois");
     nb.parentNode.appendChild(document.createTextNode("mois"));
+    var dispo = estimationsPour(x);
+    if (dispo.length) {
+      var le = el("label", "large", "reprend"), se = el("select");
+      se.setAttribute("aria-label", "Estimation à reprendre, " + x.l.libelle);
+      [["", "aucune estimation"]].concat(dispo.map(function (e) { return [e.code, e.libelle + " (" + M.affiche(-e.attente) + ")"]; })).forEach(function (v) { var opt = el("option", "", v[1]); opt.value = v[0]; se.appendChild(opt); });
+      se.value = x.est;
+      se.addEventListener("change", function () { choix[x.code] = Object.assign({}, choix[x.code], { est: se.value }); calcule(); });
+      le.appendChild(se);
+      z.appendChild(le);
+    }
     var retablir = el("button", "btn ghost petit", x.periode ? "Rétablir la période lue" : "Retirer");
     retablir.type = "button";
     var effet = el("div", "effet-etalement");
@@ -602,11 +859,13 @@
     var nomS = "Solde du FEC au " + quand, nomE = "Étalements retenus", nomA = "Solde après étalement";
     ligne(nomS, solde, { cle: "S", lignes: [["", produit ? "Crédit" : "Débit", produit ? k.credit : k.debit], ["−", produit ? "Débit" : "Crédit", produit ? k.debit : k.credit], ["=", nomS, solde]] });
     var on = k.lignes.filter(function (x) { return x.on && x.effet.net; });
-    if (k.lignes.some(function (x) { return x.propose; })) {
+    if (k.lignes.some(function (x) { return x.propose; }) || k.estime) {
       var l = on.slice(0, on.length > 10 ? 9 : 10).map(function (x, i) { return op(nature(k.compte, x.effet.net), C.libelleBase(x.l.libelle, x.periode), !i); });
       if (on.length > 10) l.push(op(on.slice(9).reduce(function (t, x) { return t + nature(k.compte, x.effet.net); }, 0), "Autres étalements (" + (on.length - 9) + ")"));
       ligne(nomE, effet, l.length ? { cle: "E", lignes: l.concat([["=", nomE, effet]]) } : { cle: "E", texte: "Aucun étalement retenu ne change le résultat de l'exercice." });
-      ligne(nomA, solde + effet, { lignes: [op(solde, nomS, true), op(effet, nomE), ["=", nomA, solde + effet]], sources: ["S", "E"] }, true);
+      var pr = k.attentes.filter(function (a) { return a.on && a.r.net; }), nomP = "Estimations des factures attendues";
+      if (pr.length) ligne(nomP, k.estime, { cle: "P", lignes: pr.map(function (a, i) { return op(a.r.net, a.libelle, !i); }).concat([["=", nomP, k.estime]]) });
+      ligne(nomA, solde + effet + k.estime, { lignes: [op(solde, nomS, true), op(effet, nomE)].concat(pr.length ? [op(k.estime, nomP)] : [], [["=", nomA, solde + effet + k.estime]]), sources: ["S", "E", "P"] }, true);
     }
     M.navigationFleches(d.pied, ".a-piste");
   }
@@ -616,7 +875,7 @@
     var nb = k.lignes.filter(function (x) { return x.propose; }).length, on = k.lignes.filter(function (x) { return x.on; }).length;
     d.puce.hidden = !nb;
     d.puce.textContent = on + " sur " + pluriel(nb, "étalement", "étalements");
-    d.soldeTete.textContent = M.affiche(nature(k.compte, k.solde + k.effet)) + " €";
+    d.soldeTete.textContent = M.affiche(nature(k.compte, k.solde + k.effet + k.estime)) + " €";
     majPied(k, d);
   }
 
@@ -638,7 +897,7 @@
       t.appendChild(el("span", "puce", C.nomCycle(k.cycle))).title = C.contrepartie(k.compte) + " — " + C.intitule(k.cycle);
       d.puce = t.appendChild(el("span", "puce propose"));
       d.soldeTete = t.appendChild(el("span", "solde"));
-      d.soldeTete.title = "Solde au " + C.dateFr(reglages.cloture) + ", étalements retenus compris";
+      d.soldeTete.title = "Solde au " + C.dateFr(reglages.cloture) + ", écritures proposées comprises";
       d.appendChild(t);
       k.fiche = d;
       d.selection = s;
@@ -726,11 +985,13 @@
   window.addEventListener("scroll", function () { if (attente) return; attente = true; requestAnimationFrame(function () { attente = false; lettreEnCours(); }); }, { passive: true });
   window.addEventListener("resize", function () { document.documentElement.style.setProperty("--haut-filtre", $("barreFiltre").offsetHeight + "px"); });
 
-  // ---------- 05 : écritures ----------
+  // ---------- 06 : écritures ----------
   var absents = [];
   function majTotaux() {
     var on = toutes(function (x) { return x.on; }), ecritures = [], alertes = [], cp = {};
     on.forEach(function (x) { ecritures = ecritures.concat(x.r.ecritures); cp[x.r.contrepartie] = true; });
+    var prevues = enCours().filter(function (p) { return p.on; });
+    prevues.forEach(function (p) { ecritures = ecritures.concat(p.r.ecritures); if (p.r.ecritures.length) cp[p.r.contrepartie] = true; });
     afficheResultat();
     var somme = function (champ) { return on.reduce(function (t, x) { return t + Math.abs(x.r[champ]); }, 0); };
     if (fec) {
@@ -738,6 +999,11 @@
       if (on.length && somme("anterieur")) alertes.push(M.affiche(somme("anterieur")) + " € se rapportent à l'exercice précédent : regroupés sur le premier mois de l'exercice.");
       if (on.length && somme("posterieur") && !reglages.apres) alertes.push(M.affiche(somme("posterieur")) + " € se rapportent à l'exercice suivant : ils restent en 4886 à la clôture, à reclasser en 486 ou 487.");
       var av = toutes(function (x) { return x.verifier; }).length;
+      if (precedent) alertes = alertes.concat(alertesN1());
+      var oubli = toutes(function (x) { return x.est && !x.on; }).length;
+      if (oubli) alertes.push(pluriel(oubli, "facture reçue n'est pas étalée alors que son estimation est", "factures reçues ne sont pas étalées alors que leur estimation est") + " déjà passée : la charge compte deux fois.");
+      var fin = reglages && aLaCloture() ? prevues.filter(function (p) { return !p.sort && p.r.total; }).length : 0;
+      if (fin) alertes.push(pluriel(fin, "facture attendue n'est pas reçue", "factures attendues ne sont pas reçues") + " à la clôture : dans le cadre 04, passez-" + (fin > 1 ? "les" : "la") + " en facture non parvenue ou annulez l'estimation.");
       if (av) alertes.push(pluriel(av, "période dont la fin précède le début", "périodes dont la fin précède le début") + " : voir le filtre « Dates à vérifier ».");
     }
     absents = fec ? Object.keys(cp).sort().filter(function (c) { return !fec.comptes[c]; }) : [];
@@ -745,7 +1011,7 @@
     $("texteAbsents").textContent = absents.length > 1 ? "Comptes sans écriture dans ce FEC, à créer s'ils n'existent pas dans le dossier : " + absents.join(", ") + "."
       : "Compte sans écriture dans ce FEC, à créer s'il n'existe pas dans le dossier : " + absents.join("") + ".";
     $("etatComptes").textContent = "";
-    M.rendre(ecritures, !fec ? "Déposez un FEC." : !reglages ? "Complétez les dates du cadre 01." : !on.length ? "Aucun étalement retenu." : "", alertes);
+    M.rendre(ecritures, !fec ? "Déposez un FEC." : !reglages ? "Complétez les dates du cadre 01." : !ecritures.length ? "Aucune écriture à passer." : "", alertes);
   }
   $("copierComptes").addEventListener("click", function () {
     var j = C.dateFr(reglages.cloture), l = [];
@@ -756,7 +1022,13 @@
     M.pressePapiers(M.texteLignes(l), function () { $("etatComptes").textContent = l.length + " lignes copiées"; }, function () { $("etatComptes").textContent = "Copie impossible dans ce navigateur"; });
   });
 
-  function calcule() { analyse(); afficheFaits(); afficheRevue(); majTotaux(); }
+  function calcule() { analyse(); afficheFaits(); afficheAttendues(); afficheRevue(); majTotaux(); }
+  function alertesN1() {
+    var l = precedent.alertes.slice(), s = $("siren").value.replace(/\s/g, "");
+    if (precedent.siren && s && precedent.siren !== s) l.push("Le FEC N-1 porte un autre SIREN (" + precedent.siren + ") que le dossier.");
+    if (precedent.cloture && reglages && C.mois(precedent.cloture) !== C.mois(reglages.ouverture) - 1) l.push("Le FEC N-1 s'arrête au " + C.dateFr(precedent.cloture) + " : ce n'est pas l'exercice qui précède.");
+    return l;
+  }
 
   // ---------- Lecture du FEC ----------
   function decode(tampon) {
@@ -770,7 +1042,7 @@
     ouverts = {}; suivi = ""; cycleActif = "";
     return { nom: nom, exemple: exemple, lignes: lignes, alertes: alertes, comptes: existe };
   }
-  function utiles(lignes) { return F.sansCloture(lignes).filter(function (l) { return /^([67]|488)/.test(l.compte); }); }
+  function utiles(lignes) { return F.sansCloture(C.poseTiers(lignes)).filter(function (l) { return /^([67]|488)/.test(l.compte); }); }
   function charge(nom, texte) {
     var r = F.lire(texte, nom);
     if (r.manquantes.length || !r.lignes.length) {
@@ -782,6 +1054,8 @@
     if (!r.siren) alertes.push("Le nom du fichier ne contient pas de SIREN : saisissez-le, ou renseignez le nom du dossier.");
     if (!r.cloture) alertes.push("Le nom du fichier ne donne pas la clôture : vérifiez les dates de l'exercice.");
     choix = {};
+    // Un FEC N-1 déposé avant reste s'il porte le même SIREN, avec les choix faits sur ses factures.
+    if (precedent && (precedent.exemple || !r.siren || precedent.siren !== r.siren)) oublieN1();
     fec = null;                    // les champs changent un à un : un seul calcul, à la fin
     $("recherche").value = "";
     var ouverture = { a: c.premiere.a, m: c.premiere.m, j: 1 };
@@ -789,6 +1063,11 @@
     var lignes = utiles(r.lignes);
     pose("ouverture", C.dateFr(ouverture));
     pose("cloture", C.dateFr(cloture));
+    // Dernier mois saisi, hors écritures passées d'avance par l'outil.
+    var codes = C.reconnait(lignes).codes, derniere = null;
+    lignes.forEach(function (l) { if (!codes.has(l) && C.rang(l.date) > C.rang(derniere)) derniere = l.date; });
+    derniere = C.finDeMois(derniere || c.derniere);
+    pose("jusqua", C.dateFr(C.rang(derniere) > C.rang(cloture) ? cloture : derniere));
     pose("dossier", "");
     pose("siren", r.siren);
     fec = prepare(nom, lignes, alertes, false);
@@ -796,19 +1075,35 @@
     calcule();
     if (r.siren && M.sirenValide(r.siren)) $("siren").parentNode.querySelector(".siren-loupe").click();
   }
-  function lisFichier(f) {
-    if (!f) return;
-    $("depot").classList.add("occupe");
-    $("etatLecture").textContent = "Lecture en cours…";
-    f.arrayBuffer().then(function (t) { charge(f.name, decode(t)); }, function () { $("etatLecture").textContent = "Lecture impossible : le fichier n'a pas pu être ouvert."; })
-      .then(function () { $("depot").classList.remove("occupe"); });
+  function oublieN1() { precedent = null; choixPrev = {}; $("etatLectureN1").textContent = ""; }
+  function chargeN1(nom, texte) {
+    var r = F.lire(texte, nom), etat = $("etatLectureN1");
+    if (r.manquantes.length || !r.lignes.length) { etat.textContent = "« " + nom + " » n'est pas un FEC lisible. Les données affichées n'ont pas changé."; return; }
+    if (!fec || fec.exemple) { etat.textContent = "Déposez d'abord le FEC de l'exercice en cours."; return; }
+    // Seules les lignes utiles sont gardées, pour un dossier enregistré léger.
+    var c = F.controle(r), cloture = r.cloture || C.finDeMois(c.derniere);
+    precedent = { nom: nom, exemple: false, siren: r.siren, cloture: cloture, lignes: utiles(r.lignes).filter(function (l) { return /^(6|488)/.test(l.compte) && C.utileN1(l, cloture.a); }),
+      alertes: r.rejets.length ? [pluriel(r.rejets.length, "ligne illisible écartée", "lignes illisibles écartées") + " du FEC N-1."] : [] };
+    choixPrev = {};
+    etat.textContent = "FEC N-1 lu : " + nom + ", " + pluriel(r.lignes.length, "ligne", "lignes") + ".";
+    calcule();
   }
-  $("fichier").addEventListener("change", function () { lisFichier(this.files && this.files[0]); this.value = ""; });
-  ["dragenter", "dragover"].forEach(function (t) { $("depot").addEventListener(t, function (e) { e.preventDefault(); $("depot").classList.add("survol"); }); });
-  ["dragleave", "drop"].forEach(function (t) { $("depot").addEventListener(t, function () { $("depot").classList.remove("survol"); }); });
-  $("depot").addEventListener("drop", function (e) { e.preventDefault(); lisFichier(e.dataTransfer.files[0]); });
+  function lisFichier(f, depot, etat, lit) {
+    if (!f) return;
+    $(depot).classList.add("occupe");
+    $(etat).textContent = "Lecture en cours…";
+    f.arrayBuffer().then(function (t) { lit(f.name, decode(t)); }, function () { $(etat).textContent = "Lecture impossible : le fichier n'a pas pu être ouvert."; })
+      .then(function () { $(depot).classList.remove("occupe"); });
+  }
+  [["fichier", "depot", "etatLecture", charge], ["fichierN1", "depotN1", "etatLectureN1", chargeN1]].forEach(function (z) {
+    var d = $(z[1]), lis = function (f) { lisFichier(f, z[1], z[2], z[3]); };
+    $(z[0]).addEventListener("change", function () { lis(this.files && this.files[0]); this.value = ""; });
+    ["dragenter", "dragover"].forEach(function (t) { d.addEventListener(t, function (e) { e.preventDefault(); d.classList.add("survol"); }); });
+    ["dragleave", "drop"].forEach(function (t) { d.addEventListener(t, function () { d.classList.remove("survol"); }); });
+    d.addEventListener("drop", function (e) { e.preventDefault(); lis(e.dataTransfer.files[0]); });
+  });
   window.addEventListener("dragover", function (e) { e.preventDefault(); });
-  window.addEventListener("drop", function (e) { if (!$("depot").contains(e.target)) e.preventDefault(); });
+  window.addEventListener("drop", function (e) { if (!$("depot").contains(e.target) && !$("depotN1").contains(e.target)) e.preventDefault(); });
 
   // Nom du dossier depuis l'annuaire des entreprises : seul le SIREN est envoyé.
   M.annuaire({ siren: $("siren"), remplit: function (e) { if (e.nom) pose("dossier", M.avecForme(e.forme, e.nom).toUpperCase()); return []; } });
@@ -834,42 +1129,70 @@
     t.push(l(20, 5, "623000", "Publicité", "P55", "Salon professionnel 01.09.26 au 31.08.26", 1500));
     t.push(l(15, 2, "628100", "Cotisations", "C09", "Cotisation syndicat 01/01/26 au 31/12/26", 600));
     t.push(l(10, 7, "706000", "Prestations de services", "V310", "Contrat d'entretien 01.07.26 au 30.06.27", 0, 4800));
+    // La facture de l'éditeur est arrivée en juin : ses cinq mois d'estimation sont dans le fichier.
+    t.push(l(10, 6, "651100", "Licences de logiciels", "ED26", "Licence de paie 01.01.26 au 31.12.26", 1260));
+    t[t.length - 1].tiers = "EDPAIE"; t[t.length - 1].tiersLib = "ÉDITEUR PAIE";
     // La cotisation est déjà étalée : ses écritures sont dans le fichier.
     var o = { ouverture: { a: 2026, m: 1, j: 1 }, cloture: { a: 2026, m: 12, j: 31 } };
     var x = C.analyse(t, 2026).lignes.filter(function (y) { return y.compte === "628100"; })[0];
     C.etale(x, x.periode.debut, x.periode.fin, o).ecritures.forEach(function (e) {
       t.push({ ligne: ++n, date: e.jour, compte: e.compte, compteLib: e.compte === "628100" ? "Cotisations" : C.intitule("D1"), journal: "OD", piece: e.piece, libelle: e.libelle, debit: e.debit || 0, credit: e.credit || 0 });
     });
+    var bornes = Object.assign({ finMois: false }, o), paie = C.attendues(C.analyse([], 2026), C.analyse(exempleN1(), 2025), o).filter(function (a) { return a.compte === "651100"; })[0];
+    C.estime(paie, paie.montant, paie.debut, paie.fin, { a: 2026, m: 5, j: 31 }, bornes, "").ecritures.forEach(function (e) {
+      t.push({ ligne: ++n, date: e.jour, compte: e.compte, compteLib: e.compte === "651100" ? "Licences de logiciels" : C.intitule("D1"), journal: "OD", piece: e.piece, libelle: e.libelle, debit: e.debit || 0, credit: e.credit || 0 });
+    });
     return t;
   }
-  function chargeExemple() {
-    choix = {};
-    $("recherche").value = "";
+  function exempleN1() {
+    return [[10, 6, "651100", "Licences de logiciels", "EDPAIE", "ÉDITEUR PAIE", "ED25", "Licence de paie 01.01.25 au 31.12.25", 1200],
+      [14, 10, "616000", "Primes d'assurance", "ASCYB", "ASSUREUR CYBER", "CY25", "Assurance cyber 01.01.25 au 31.12.25", 1440],
+      [20, 11, "615600", "Maintenance", "ASCEN", "ASCENSEURS VOSGES", "MA25", "Maintenance ascenseur 01.07.25 au 30.06.26", 1800],
+      [12, 1, "616000", "Primes d'assurance", "", "", "AS25", "Assurance multirisque 01.01.25 au 31.12.25", 1720],
+      [4, 9, "628100", "Cotisations", "CLUB", "CLUB DES COMMERÇANTS", "CL25", "Adhésion annuelle", 350]].map(function (v, i) {
+      return { ligne: i + 1, date: { a: 2025, m: v[1], j: v[0] }, journal: "AC", compte: v[2], compteLib: v[3], tiers: v[4], tiersLib: v[5], piece: v[6], libelle: v[7], debit: v[8] * 100, credit: 0 };
+    });
+  }
+  function poseExemple() {
     fec = prepare("exemple", exemple(), [], true);
+    precedent = { nom: "exemple", exemple: true, siren: "", cloture: { a: 2025, m: 12, j: 31 }, lignes: exempleN1(), alertes: [] };
     $("etatLecture").textContent = "Exemple fictif affiché : déposez votre FEC pour le remplacer.";
+    $("etatLectureN1").textContent = "Exemple fictif, lui aussi.";
+  }
+  function chargeExemple() {
+    choix = {}; choixPrev = {};
+    $("recherche").value = "";
+    poseExemple();
     calcule();
   }
 
   // ---------- Dossier enregistré : lignes utiles du FEC et choix de l'utilisateur ----------
   M.etatDossier({
     lit: function () {
-      return { nom: fec.nom, exemple: fec.exemple, alertes: fec.alertes, choix: choix, lignes: fec.exemple ? null : fec.lignes.map(function (l) {
-        return [C.rang(l.date), l.journal, l.compte, l.compteLib, l.piece, l.libelle, l.debit, l.credit, l.ligne];
-      }) };
+      return { nom: fec.nom, exemple: fec.exemple, alertes: fec.alertes, choix: choix, choixPrev: choixPrev, lignes: fec.exemple ? null : fec.lignes.map(compacte),
+        precedent: precedent && !precedent.exemple ? { nom: precedent.nom, siren: precedent.siren, cloture: precedent.cloture, alertes: precedent.alertes, lignes: precedent.lignes.map(compacte) } : null };
     },
     ecrit: function (e) {
       if (!e) return;
-      var c = e.choix || {};
+      var c = e.choix || {}, cp = e.choixPrev || {};
       if (e.lignes) {
-        fec = prepare(e.nom, e.lignes.map(function (l) {
-          return { date: { a: Math.floor(l[0] / 10000), m: Math.floor(l[0] / 100) % 100, j: l[0] % 100 }, journal: l[1], compte: l[2], compteLib: l[3], piece: l[4], libelle: l[5], debit: l[6], credit: l[7], ligne: l[8] };
-        }), e.alertes || [], false);
+        fec = prepare(e.nom, e.lignes.map(etend), e.alertes || [], false);
         $("etatLecture").textContent = "FEC du dossier : " + e.nom + ".";
+        oublieN1();
+        if (e.precedent) {
+          precedent = Object.assign({}, e.precedent, { exemple: false, lignes: e.precedent.lignes.map(etend) });
+          $("etatLectureN1").textContent = "FEC N-1 du dossier : " + precedent.nom + ".";
+        }
       }
-      choix = c;
+      choix = c; choixPrev = cp;
       calcule();
     }
   });
+  function compacte(l) { return [C.rang(l.date), l.journal, l.compte, l.compteLib, l.piece, l.libelle, l.debit, l.credit, l.ligne, l.tiers || "", l.tiersLib || "", l.regul ? 1 : 0]; }
+  function etend(l) {
+    return { date: { a: Math.floor(l[0] / 10000), m: Math.floor(l[0] / 100) % 100, j: l[0] % 100 }, journal: l[1], compte: l[2], compteLib: l[3], piece: l[4], libelle: l[5], debit: l[6], credit: l[7], ligne: l[8],
+      tiers: l[9] || "", tiersLib: l[10] || "", regul: !!l[11] };
+  }
   document.addEventListener("mini-outils-reinitialise", chargeExemple);
 
   // ---------- Commandes ----------
@@ -892,10 +1215,9 @@
   $("toutCocher").addEventListener("click", function () { coche(true); });
   $("toutDecocher").addEventListener("click", function () { coche(false); });
 
-  fec = prepare("exemple", exemple(), [], true);
-  $("etatLecture").textContent = "Exemple fictif affiché : déposez votre FEC pour le remplacer.";
-  M.brancher(["ouverture", "cloture", "finMois", "apres"], calcule);
-  window.cutoff = function () { return { fec: fec, comptes: comptes, faits: faits, choix: choix, reglages: reglages }; };   // pour les contrôles
+  poseExemple();
+  M.brancher(["ouverture", "cloture", "jusqua", "hausse", "finMois", "apres"], calcule);
+  window.cutoff = function () { return { fec: fec, comptes: comptes, faits: faits, attentes: attentes, choix: choix, reglages: reglages }; };   // pour les contrôles
 })();
 </script>
 </body>
