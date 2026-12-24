@@ -20,7 +20,19 @@
 <link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
-  .pv-table input, .pv-table select { width: 100%; min-width: 0; box-sizing: border-box; font: inherit; }
+  /* Cadres pleine largeur sous la grille : même écart qu'entre les cadres des colonnes. */
+  .pv-suite { margin-top: 32px; }
+  .pv-suite > .note { margin-top: 16px; }
+  #etatNote:empty { position: absolute; }   /* message vide : ne décale pas les boutons */
+  /* Champs du tableau : ceux du site, en hauteur réduite. */
+  .pv-table { min-width: 1000px; }
+  .pv-table td { padding-top: 6px; padding-bottom: 6px; }
+  .pv-table .menu-liste { position: relative; }
+  .pv-table input { width: 100%; min-width: 0; height: 34px; padding: 0 10px; font-family: var(--sans); font-size: 13.5px; font-variant-numeric: tabular-nums; color: var(--ink);
+                    background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: var(--rayon-bouton); }
+  .pv-table .menu-liste input { padding-right: 28px; }
+  .pv-table input:focus { outline: 2px solid var(--blue-texte); outline-offset: 1px; border-color: var(--blue-texte); box-shadow: 0 0 0 4px var(--voile-bleu); }
+  .pv-table input.erreur { border-color: var(--rouge); background: var(--voile-rouge); }
   .pv-table td { vertical-align: middle; }
   .pv-table .c-lib { min-width: 150px; }
   .pv-table .c-nat { min-width: 190px; }
@@ -128,12 +140,24 @@
             </table>
           </div>
         </section>
+
+        <section class="panel">
+          <div class="barre">
+            <p class="eyebrow">05 — Note de calcul</p>
+            <div class="actions">
+              <span class="etat" id="etatNote" role="status"></span>
+              <button class="btn ghost" id="copierNote" type="button">Copier la note</button>
+              <button class="btn ghost" id="pdf" type="button">Télécharger le justificatif PDF</button>
+            </div>
+          </div>
+          <p class="note" id="note"></p>
+        </section>
       </div>
     </div>
 
-    <section class="panel">
+    <section class="panel pv-suite">
       <div class="barre">
-        <p class="eyebrow">05 — Cessions de l'exercice</p>
+        <p class="eyebrow">06 — Cessions de l'exercice</p>
         <div class="actions">
           <button class="btn ghost" id="ajouter" type="button">Ajouter une cession</button>
         </div>
@@ -150,31 +174,9 @@
       <p class="note">Valeur fiscale : valeur nette comptable, ou prix de revient pour des titres. Durée de détention : deux ans au moins pour le long terme des titres de participation, cinq ans pour les parts de FCPR, FPCI et actions de SCR.</p>
     </section>
 
-    <div class="grille">
-      <div class="colonne">
-        <section class="panel">
-          <div class="barre">
-            <p class="eyebrow">06 — Note de calcul</p>
-            <div class="actions">
-              <span class="etat" id="etatNote" role="status"></span>
-              <button class="btn ghost" id="copierNote" type="button">Copier la note</button>
-              <button class="btn ghost" id="pdf" type="button">Télécharger le justificatif PDF</button>
-            </div>
-          </div>
-          <p class="note" id="note"></p>
-        </section>
-      </div>
-      <div class="colonne">
-        <section class="panel">
-          <p class="eyebrow">07 — Références</p>
-          <ul class="pv-refs" id="refs"></ul>
-        </section>
-      </div>
-    </div>
-
-    <section class="panel">
+    <section class="panel pv-suite">
       <div class="barre">
-        <p class="eyebrow">08 — Écritures de cession</p>
+        <p class="eyebrow">07 — Écritures de cession</p>
         <div class="actions">
           <span class="etat" id="etat" role="status"></span>
           <button class="btn" id="copier" type="button">Copier pour ACDCompta</button>
@@ -193,6 +195,11 @@
       </div>
       <div class="vide" id="vide" hidden></div>
       <p class="note">La quote-part de frais et charges, l'exonération de l'article 238 quindecies et le taux réduit ne s'enregistrent pas en comptabilité : ce sont des retraitements extra-comptables sur la 2058-A. Pour une immobilisation amortie, la sortie se ventile entre la valeur brute (crédit du compte 2) et les amortissements (débit du compte 28).</p>
+    </section>
+
+    <section class="panel pv-suite">
+      <p class="eyebrow">08 — Références</p>
+      <ul class="pv-refs" id="refs"></ul>
     </section>
   </div>
 </main>
