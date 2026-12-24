@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.160.1";
+  var VERSION = "1.160.2";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -1309,9 +1309,19 @@ window.MiniOutils = (function () {
       $("resultats-bandeau").hidden = true;
     };
     // Catégories dans leur état de départ : fermées dans le bandeau ; à gauche, celle de la page dépliée.
+    // Site et Mon espace : le bloc de la page affichée reste déplié, comme une catégorie. Exception : l'accueil,
+    // où Site reste replié, sauf si l'on y vient par ce menu (noté dans l'onglet au clic, lu une fois).
+    var CLE_BLOC = "mini-outils-bloc-menu", parLeMenu = false;
+    try { parLeMenu = sessionStorage.getItem(CLE_BLOC) === page; sessionStorage.removeItem(CLE_BLOC); } catch (e) {}
+    nav.addEventListener("click", function (e) {
+      var a = e.target.closest(".pliable a.entree");
+      if (a && !enBandeau() && !e.ctrlKey && !e.metaKey && !e.shiftKey) try { sessionStorage.setItem(CLE_BLOC, a.getAttribute("href")); } catch (er) {}
+    });
     var remetRubriques = function () {
       var ici = nav.querySelector(".rubrique.ici:not([data-cle='site']):not([data-cle='plus'])");
       deplie(!enBandeau() && ici ? ici.getAttribute("data-cle") : undefined);
+      var courante = nav.querySelector('.pliable a[aria-current="page"]');
+      if (courante && !enBandeau() && (page !== "index.html" || parLeMenu)) deplieBloc(courante.closest(".pliable").querySelector(".pli"));
       $("resultats-bandeau").hidden = true;
       // Téléphone : Référentiel et À propos restent dépliés (commun.css) ; leurs titres le disent.
       Array.prototype.forEach.call(nav.querySelectorAll("h2:not(.outil) .rubrique"), function (b) {
