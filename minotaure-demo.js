@@ -31,12 +31,14 @@
       ec("BQ", dt(m, 28), "FB" + c2(m), "Frais de tenue de compte", [["627000", 2500], ["512000", 0, 2500]]);
       ec("BQ", dt(m, 8), "GER" + c2(m), "Rémunération du gérant", [["644000", 200000], ["512000", 0, 200000]]);
       ec("BQ", dt(m, 15), "URS" + c2(m), "Urssaf du mois précédent", [["431000", urPrec], ["512000", 0, urPrec]]);
+      ec("BQ", dt(m, 10), "MUT" + c2(m), "Mutuelle santé du personnel", [["645200", 5000], ["512000", 0, 5000]]); ec("BQ", dt(m, 10), "PRV" + c2(m), "Prévoyance du personnel", [["645300", 3000], ["512000", 0, 3000]]);
       ec("BQ", dt(m, 20), "TVA" + c2(m), "Paiement TVA", [["445510", tvaPrec], ["512000", 0, tvaPrec]]);
       ec("OD", dt(m, fdm), "PAIE" + c2(m), "Salaires", [["641100", 210000], ["645000", 48000], ["431000", 0, 90000], ["442100", 0, 5000], ["421000", 0, 163000]]); urPrec = 90000;
       ec("BQ", dt(m, fdm), "SAL" + c2(m), "Virement des salaires", [["421000", 163000], ["442100", 5000], ["512000", 0, 168000]]);
       if (m === 12) { ec("OD", dt(12, 31), "FNP", "Facture non parvenue Énergie", [["606100", 55000], ["445860", 11000], ["408000", 0, 66000]]); }
       ec("OD", dt(m, fdm), "CA3-" + c2(m), "Liquidation TVA", [["445710", col], ["445660", 0, ded]].concat(im ? [["445620", 0, im]] : []).concat([["445510", 0, col - ded - im]])); tvaPrec = col - ded - im;
     }
+    ec("BQ", dt(1, 20), "MRP", "Multirisque professionnelle, responsabilité civile comprise", [["616100", 96000], ["512000", 0, 96000]]);
     ec("BQ", dt(12, 15), "CFE", "Cotisation foncière des entreprises", [["635110", 45000], ["512000", 0, 45000]]);
     ec("OD", dt(12, 31), "DOT", "Dotations aux amortissements", [["681100", 415000], ["281830", 0, 415000]]);
     ec("OD", dt(12, 31), "STK", "Variation du stock", [["370000", 0, 1500000], ["370000", 1620000], ["603700", 0, 120000]]);
