@@ -85,6 +85,6 @@ Le tournage accepte un dossier d'images et une adresse de serveur en 2e et 3e ar
 ## 60. Publier la démo sur la page de l'outil
 
 61. Le GIF va dans `demos/<page sans .html>.gif` (ex. `demos/releve-carte.gif`), monté avec `montage.sh` (1 000 px, environ 1 Mo). Il n'entre pas dans la liste du service worker : il n'est chargé qu'à l'ouverture de la fenêtre.
-62. Ajouter la page à la liste `DEMOS` de `commun.js` : le bouton « Voir la démo » apparaît à gauche de « Copier le lien pour le partager », en haut à droite de la page, et ouvre le GIF dans une fenêtre (Échap ou clic sur le fond pour fermer).
+62. Ajouter la page à la liste `DEMOS` de `commun.js` : le bouton « Voir la démo » apparaît à gauche de « Copier le lien pour le partager », en haut à droite de la page, et ouvre le GIF dans une fenêtre (Échap ou clic sur le fond pour fermer). Le lien à partager est `<page>.html#demo` : il ouvre l'outil avec sa démo.
 63. Un GIF à refaire (outil modifié) : relancer tournage et montage avec le même scénario, gardé dans `exemples/<page>/` du skill.
 64. Publication : sur accord de Simon, avec la montée de version habituelle.

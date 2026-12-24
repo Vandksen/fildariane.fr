@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.163.1";
+  var VERSION = "1.163.2";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -2801,8 +2801,11 @@ window.MiniOutils = (function () {
         fenetre.querySelector(".fermer").addEventListener("click", function () { fenetre.close(); });
         fenetre.addEventListener("click", function (e) { if (e.target === fenetre) fenetre.close(); });
         // Fermée, l'image est retirée : à la réouverture, l'animation repart du début.
-        fenetre.addEventListener("close", function () { fenetre.querySelector(".demo-image").removeAttribute("src"); });
-        // Lien du GIF : un clic le copie pour le partager ; Ctrl, ⌘ ou clic du milieu l'ouvrent.
+        fenetre.addEventListener("close", function () {
+          fenetre.querySelector(".demo-image").removeAttribute("src");
+          if (location.hash === "#demo") history.replaceState(history.state, "", location.pathname + location.search);
+        });
+        // Lien de la démo (page de l'outil, fenêtre ouverte : adresse en #demo) : un clic le copie pour le partager ; Ctrl, ⌘ ou clic du milieu l'ouvrent.
         var lien = fenetre.querySelector(".demo-lien"), fin = null;
         lien.addEventListener("click", function (e) {
           if (e.ctrlKey || e.metaKey || e.shiftKey || e.button) return;
@@ -2828,12 +2831,16 @@ window.MiniOutils = (function () {
         document.body.appendChild(fenetre);
       }
       var gif = "demos/" + page.replace(/\.html$/, "") + ".gif", lienGif = fenetre.querySelector(".demo-lien");
-      lienGif.href = new URL(gif, location.href).href;
+      lienGif.href = location.origin + location.pathname + "#demo";
       lienGif.querySelector(".texte").textContent = lienGif.href.replace(/^https?:\/\//, "");
       lienGif.classList.remove("fait");
       fenetre.querySelector(".demo-image").src = gif;
-      fenetre.showModal();
+      if (!fenetre.open) fenetre.showModal();
     });
+    // Adresse partagée, en « #demo » : la démo s'ouvre d'elle-même sur la page de l'outil.
+    var surAdresse = function () { if (location.hash === "#demo") b.click(); };
+    window.addEventListener("hashchange", surAdresse);
+    setTimeout(surAdresse, 0);
     return b;
   }
 
