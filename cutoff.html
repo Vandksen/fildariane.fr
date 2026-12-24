@@ -643,7 +643,7 @@
       t.appendChild(chevron);
       t.appendChild(el("span", "numero", k.compte));
       t.appendChild(el("span", "nom", k.nom || "Sans intitulé"));
-      t.appendChild(el("span", "puce", C.nomCycle(k.cycle)));
+      t.appendChild(el("span", "puce", C.nomCycle(k.cycle))).title = C.contrepartie(k.compte) + " — " + C.intitule(k.cycle);
       d.puce = t.appendChild(el("span", "puce propose"));
       d.soldeTete = t.appendChild(el("span", "solde"));
       d.soldeTete.title = "Solde au " + C.dateFr(reglages.situation) + ", étalements retenus compris";
@@ -759,7 +759,7 @@
   $("copierComptes").addEventListener("click", function () {
     var j = C.dateFr(reglages.situation), l = [];
     absents.forEach(function (c) {
-      var nom = "DASH - Cycle " + c.slice(4, 5) + ". " + C.nomCycle(c.slice(4));
+      var nom = C.intitule(c.slice(4));
       [[100, null], [null, 100]].forEach(function (m) { l.push({ date: j, piece: "PCGDASH", compte: c, libelle: nom, debit: m[0], credit: m[1] }); });
     });
     M.pressePapiers(M.texteLignes(l), function () { $("etatComptes").textContent = l.length + " lignes copiées"; }, function () { $("etatComptes").textContent = "Copie impossible dans ce navigateur"; });
@@ -852,7 +852,7 @@
     var o = { ouverture: { a: 2026, m: 1, j: 1 }, cloture: { a: 2026, m: 12, j: 31 } };
     var x = C.analyse(t, 2026).lignes.filter(function (y) { return y.compte === "628100"; })[0];
     C.etale(x, x.periode.debut, x.periode.fin, o).ecritures.forEach(function (e) {
-      t.push({ ligne: ++n, date: e.jour, compte: e.compte, compteLib: e.compte === "628100" ? "Cotisations" : "Charges périodiques", journal: "OD", piece: e.piece, libelle: e.libelle, debit: e.debit || 0, credit: e.credit || 0 });
+      t.push({ ligne: ++n, date: e.jour, compte: e.compte, compteLib: e.compte === "628100" ? "Cotisations" : C.intitule("D1"), journal: "OD", piece: e.piece, libelle: e.libelle, debit: e.debit || 0, credit: e.credit || 0 });
     });
     return t;
   }

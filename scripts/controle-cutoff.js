@@ -59,6 +59,10 @@ var bac = { window: {} };
 vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../anciens-outils/etalement-donnees.js"), "utf8"), bac);
 var table = bac.window.ETALEMENT.contreparties;
 verifie("comptes 4886 identiques à « Cutter »", Object.keys(table).filter(function (k) { return C.contrepartie(k + "000") !== table[k]; }), []);
+verifie("comptes et intitulés du cabinet", C.CYCLES.map(function (c) { return "4886" + c[0] + " " + C.intitule(c[0]); }), [
+  "4886B1 DASH - Cycle B. Trésorerie", "4886C1 DASH - Cycle C. Achats", "4886D1 DASH - Cycle D. Charges", "4886E1 DASH - Cycle E. Ventes",
+  "4886F1 DASH - Cycle F. Stocks", "4886G1 DASH - Cycle G. Immobilisations", "4886H1 DASH - Cycle H1. Personnel", "4886H2 DASH - Cycle H2. Direction",
+  "4886I1 DASH - Cycle I. État", "4886J1 DASH - Cycle J. Capitaux", "4886K1 DASH - Cycle K. Autres"]);
 
 // 50. Reconnaissance au FEC suivant
 function fecDe(ec) { return ec.map(function (e) { return { date: e.jour, compte: e.compte, journal: "OD", piece: e.piece, libelle: e.libelle, debit: e.debit || 0, credit: e.credit || 0 }; }); }

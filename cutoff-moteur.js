@@ -10,21 +10,24 @@
 
   // Cycle du compte, d'après ses 3 premiers chiffres (table de « Cutter ») ; K par défaut.
   var CYCLES = [
-    ["B1", "Trésorerie", "627 658 661 664 665 666 667 668 686"],
-    ["C1", "Achats", "601 602 604 605 607 608 609"],
-    ["D1", "Charges", "606 611 612 613 614 615 616 617 618 619 622 623 624 625 626 628 629 651"],
-    ["E1", "Ventes", "654 701 702 703 704 705 706 707 708 709 740 741 742 751 752 753 755 758 761 762 763 764 765 766 767 768 771 772 775 777 778 781 786 787 791 796 797"],
-    ["F1", "Stocks", "603 713"],
-    ["G1", "Immobilisations", "675 681 721 722"],
-    ["H1", "Personnel", "621 631 633 641 645 647 648 691"],
-    ["H2", "Direction", "644 646 653"],
-    ["I1", "État", "635 637 695 696 698 699"],
-    ["K1", "Autres", "655 671 672 678 687"]
+    ["B1", "B. Trésorerie", "627 658 661 664 665 666 667 668 686"],
+    ["C1", "C. Achats", "601 602 604 605 607 608 609"],
+    ["D1", "D. Charges", "606 611 612 613 614 615 616 617 618 619 622 623 624 625 626 628 629 651"],
+    ["E1", "E. Ventes", "654 701 702 703 704 705 706 707 708 709 740 741 742 751 752 753 755 758 761 762 763 764 765 766 767 768 771 772 775 777 778 781 786 787 791 796 797"],
+    ["F1", "F. Stocks", "603 713"],
+    ["G1", "G. Immobilisations", "675 681 721 722"],
+    ["H1", "H1. Personnel", "621 631 633 641 645 647 648 691"],
+    ["H2", "H2. Direction", "644 646 653"],
+    ["I1", "I. État", "635 637 695 696 698 699"],
+    ["J1", "J. Capitaux", ""],                       // aucun compte 6 ou 7 : gardé pour la liste complète
+    ["K1", "K. Autres", "655 671 672 678 687"]
   ];
   var PAR_RACINE = {}, NOMS = {};
-  CYCLES.forEach(function (c) { NOMS[c[0]] = c[1]; c[2].split(" ").forEach(function (r) { PAR_RACINE[r] = c[0]; }); });
+  CYCLES.forEach(function (c) { NOMS[c[0]] = c[1]; c[2].split(" ").filter(Boolean).forEach(function (r) { PAR_RACINE[r] = c[0]; }); });
   function cycle(compte) { return PAR_RACINE[String(compte).slice(0, 3)] || "K1"; }
-  function nomCycle(c) { return NOMS[c] || "Autres"; }
+  function nomCycle(c) { return NOMS[c] || NOMS.K1; }
+  // Intitulé du compte 4886 d'un cycle dans les dossiers : « DASH - Cycle D. Charges ».
+  function intitule(c) { return "DASH - Cycle " + nomCycle(c); }
   function contrepartie(compte) { return "4886" + cycle(compte); }
 
   // ---------- Dates ----------
@@ -238,7 +241,7 @@
     return { transfert: t, repris: repris, net: repris - t };
   }
 
-  var api = { CYCLES: CYCLES, cycle: cycle, nomCycle: nomCycle, contrepartie: contrepartie, dates: dates, periode: periode,
+  var api = { CYCLES: CYCLES, cycle: cycle, nomCycle: nomCycle, intitule: intitule, contrepartie: contrepartie, dates: dates, periode: periode,
               poids: poids, duree: duree, finApres: finApres, repartit: repartit, code6: code6, libelleBase: libelleBase,
               reconnait: reconnait, analyse: analyse, etale: etale, effet: effet, rang: rang, mois: mois, finDeMois: finDeMois, dateFr: dateFr };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
