@@ -139,6 +139,15 @@ html.theme-sombre .reste-clair { color-scheme: light; --ink: #1B2450; --muted: #
 /* Safari sur iPhone grossit de lui-même le texte des blocs plus larges que l'écran (tableaux défilants) : on le lui interdit. */
 html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 [hidden] { display: none !important; }
+/* Chevron du site, vers le bas (même tracé que « caret » dans commun.js) : posé en masque, il prend la couleur du fond. */
+:root { --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M216.49,104.49l-80,80a12,12,0,0,1-17,0l-80-80a12,12,0,0,1,17-17L128,159l71.51-71.52a12,12,0,0,1,17,17Z'/%3E%3C/svg%3E"); }
+/* Blocs dépliables sans dessin propre : le chevron remplace le triangle du navigateur. */
+:where(details) > summary { list-style: none; }
+:where(details) > summary::-webkit-details-marker { display: none; }
+:where(details:not(.explication, .compte-gl, .un-dossier, .bloc-alertes, .detail-cotisations, .ecartees, .mode-emploi, .faq *, .lexique *)) > summary::before {
+  content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 7px; vertical-align: -1px; background: currentColor;
+  -webkit-mask: var(--chevron) center / contain no-repeat; mask: var(--chevron) center / contain no-repeat; transform: rotate(-90deg); transition: transform .15s; }
+:where(details[open]:not(.explication, .compte-gl, .un-dossier, .bloc-alertes, .detail-cotisations, .ecartees, .mode-emploi, .faq *, .lexique *)) > summary::before { transform: none; }
 body {
   margin: 0;
   background: var(--cream);
@@ -359,8 +368,8 @@ body { --menu: 260px; display: grid; grid-template-columns: var(--menu) minmax(0
 .mode-emploi { margin: -4px 0 24px; }
 .mode-emploi summary { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; font-size: 15px; font-weight: 500; color: var(--blue-texte); list-style: none; }
 .mode-emploi summary::-webkit-details-marker { display: none; }
-.mode-emploi summary::before { content: "›"; display: inline-block; font-size: 18px; line-height: 1; transition: transform .15s; }
-.mode-emploi[open] summary::before { transform: rotate(90deg); }
+.mode-emploi summary::before { content: ""; width: 12px; height: 12px; background: currentColor; -webkit-mask: var(--chevron) center / contain no-repeat; mask: var(--chevron) center / contain no-repeat; transform: rotate(-90deg); transition: transform .15s; }
+.mode-emploi[open] summary::before { transform: none; }
 .mode-emploi summary:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 3px; border-radius: 4px; }
 .mode-emploi > p { margin: 10px 0 0; }
 /* Ligne de confiance en bas d'un outil (commun.js, ligneConfiance). */
@@ -1371,7 +1380,7 @@ a.carte .num, a.carte .suite { display: none; }   /* numéro sans signification 
 .faq summary::after {
   flex: none;
   content: ""; width: 16px; height: 16px; margin-top: 3px; background-color: var(--blue);
-  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,48,88H208a8,8,0,0,1,5.66,13.66Z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 256 256'%3E%3Cpath d='M213.66,101.66l-80,80a8,8,0,0,1-11.32,0l-80-80A8,8,0,0,1,48,88H208a8,8,0,0,1,5.66,13.66Z'/%3E%3C/svg%3E") center / contain no-repeat;
+  -webkit-mask: var(--chevron) center / contain no-repeat; mask: var(--chevron) center / contain no-repeat;
   transform: rotate(-90deg); transition: transform .15s;
 }
 .faq details[open] summary::after { transform: none; }
@@ -1680,8 +1689,8 @@ select.menu-remplace { display: none !important; }
 .menu-liste input { width: 100%; padding-right: 30px; cursor: pointer; text-overflow: ellipsis; }
 .menu-liste input:focus { cursor: text; }
 /* Chevron : le champ ouvre une liste. */
-.menu-liste::after { content: ""; position: absolute; right: 12px; top: 50%; width: 7px; height: 7px; margin-top: -5px; pointer-events: none;
-                     border-right: 1.5px solid var(--blue); border-bottom: 1.5px solid var(--blue); transform: rotate(45deg); }
+.menu-liste::after { content: ""; position: absolute; right: 10px; top: 50%; width: 12px; height: 12px; margin-top: -6px; pointer-events: none;
+                     background: var(--blue-texte); -webkit-mask: var(--chevron) center / contain no-repeat; mask: var(--chevron) center / contain no-repeat; }
 .menu-liste[hidden] { display: none; }
 
 /* ---------- Composants communs (cohérence graphique, 1.68) ---------- */
