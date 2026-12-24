@@ -11,12 +11,14 @@ in_list = None
 def inline(s):
     s = re.sub(r'<span color="([a-z_]+)">', r'<span class="c-\1">', s)
     s = re.sub(r'<mention url="[^"]*">(.*?)</mention>', r'\1', s)  # page non copiée : texte seul
+    s = re.sub(r'\s*<mention[^>]*/>', '', s)  # page introuvable : rien
     s = re.sub(r'<file source="[^"]*"\s*/>', '', s)
     s = re.sub(r'<image source="[^"]*"\s*/>', '', s)
     s = re.sub(r'<video source="[^"]*"\s*/>', '', s)
     s = re.sub(r'<unknown [^>]*/>', '', s)
     s = re.sub(r'\[([^\]]+)\]\((https?://[^)]+)\)', r'<a class="externe" href="\2" target="_blank" rel="noopener">\1 ↗</a>', s)
     s = re.sub(r'\[([^\]]+)\]\((/p/[^)]+)\)', r'\1', s)  # page non copiée : texte seul
+    s = re.sub(r'\\([\\`*_{}\[\]()#+\-.!|~<>$])', r'\1', s)  # échappements Markdown de Notion
     return s
 def close_list():
     global in_list
@@ -26,6 +28,34 @@ while i < n:
     raw = lines[i]; l = raw.strip(); i += 1
     if not l or l == '<p />' or l in ('<table>','</table>') and False: 
         continue
+    if l.startswith('```'):
+        close_list(); bloc = []
+        while i < n and not lines[i].strip().startswith('```'):
+            bloc.append(lines[i].rstrip()); i += 1
+        i += 1
+        out.append('<pre class="code">' + html.escape('\n'.join(bloc)) + '</pre>'); continue
+    m = re.match(r'<h([1-3])>$', l)
+    if m:
+        close_list(); titre = []
+        while i < n and lines[i].strip() != '</h%s>' % m.group(1):
+            titre.append(lines[i].strip()); i += 1
+        i += 1
+        out.append('<h%d>%s</h%d>' % (int(m.group(1)) + 2, inline(' '.join(titre).strip()), int(m.group(1)) + 2)); continue
+    m = re.match(r'# (.*)', l)
+    if m: close_list(); out.append(f'<h3>{inline(m.group(1))}</h3>'); continue
+    if l.startswith('|') and l.endswith('|'):
+        close_list(); rangs = [l]
+        while i < n and lines[i].strip().startswith('|') and lines[i].strip().endswith('|'):
+            rangs.append(lines[i].strip()); i += 1
+        cellules = lambda r: [c.strip() for c in re.split(r'(?<!\\)\|', r[1:-1])]
+        sep = len(rangs) > 1 and all(re.fullmatch(r':?-{2,}:?', c) for c in cellules(rangs[1]))
+        out.append('<div class="tableau"><table%s>' % (' class="entete"' if sep else ''))
+        for k, r in enumerate(rangs):
+            if sep and k == 1: continue
+            out.append('<tr>' + ''.join('<td>%s</td>' % inline(c) for c in cellules(r)) + '</tr>')
+        out.append('</table></div>'); continue
+    if l == '<quote>': close_list(); out.append('<blockquote class="citation">'); continue
+    if l == '</quote>': close_list(); out.append('</blockquote>'); continue
     m = re.match(r'<toggle(?: heading="h(\d)")?>$', l)
     if m:
         close_list()
@@ -74,6 +104,7 @@ while i < n:
         while i < n and lines[i].strip() != '</page>': i += 1
         i += 1
         continue  # sous-page non copiée : pas affichée
+    if l.startswith('<table-of-contents'): continue  # le wiki a son propre sommaire
     if l.startswith('<table'):
         close_list(); hdr = 'header-row="true"' in l
         out.append('<div class="tableau"><table%s>' % (' class="entete"' if hdr else '')); continue
@@ -88,6 +119,7 @@ while i < n:
     m = re.match(r'<li(?: color="([a-z_]+)")?>$', l)
     if m: out.append('<li class="c-%s">' % m.group(1) if m.group(1) else '<li>'); continue
     if l in ('<p>','</p>'): out.append(l); continue
+    l = re.sub(r'^- \[ \] ', '- ☐ ', l); l = re.sub(r'^- \[x\] ', '- ☑ ', l)
     m = re.match(r'- (.*)', l); m2 = re.match(r'\d+\. (.*)', l)
     if (m or m2) and not raw.startswith('  '):
         tag = 'ul' if m else 'ol'
@@ -96,6 +128,7 @@ while i < n:
         out.append(inline((m or m2).group(1))); continue
     if raw.startswith('  ') and in_list:
         if l.startswith('- '): out.append('<div class="sous-puce">' + inline(l[2:]) + '</div>')
+        elif re.match(r'\d+\. ', l): out.append('<div class="sous-puce sous-num">' + inline(re.sub(r'^\d+\. ', '', l)) + '</div>')
         else: out.append(inline(l))
         continue
     close_list()
@@ -120,6 +153,8 @@ while True:
     corps = re.sub(r'<details class="tg[^"]*"[^>]*><summary><span>[^<]*</span></summary><div class="tg-body">' + VIDE + r'</div></details>', '', corps)
     corps = re.sub(r'<section class="sec" id="s\d+"><h2>[^<]*</h2>' + VIDE + r'(?:<hr>' + VIDE + r')*</section>', '', corps)
     corps = re.sub(r'<div class="tableau"><table[^>]*>' + VIDE + r'(?:</?tr>' + VIDE + r')*</table></div>', '', corps)
+    corps = re.sub(r'<div class="onglet" data-label="[^"]*">' + VIDE + r'</div>', '', corps)
+    corps = re.sub(r'<div class="onglets">' + VIDE + r'</div>', '', corps)
     corps = re.sub(r'(</section>)\s*<hr>', r'\1', corps)
     corps = re.sub(r'<hr>\s*(<section)', r'\1', corps)
     corps = re.sub(r'\n{2,}', '\n', corps)
