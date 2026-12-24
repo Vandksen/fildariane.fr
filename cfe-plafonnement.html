@@ -331,16 +331,32 @@
              "dateEcriture", "piece", "cptEtat", "cptCfe"].concat(postes.map(function (x) { return "p_" + x.id; }));
   var note = "";
   var dernier = null;   // dernier calcul valide, repris par le justificatif PDF
-  var avisLus = [];     // avis déposés : { nom, avis (lisAvis), doc }
+  var avisLus = [];     // avis déposés : { cle, nom, avis (lisAvis), doc, etat, nonReporte, anneeAvant, anneeGarde }
+  // Avis lus depuis l'ouverture de la page, par clé : « Annuler » les retrouve après « Vider ».
+  // Seules les clés vont dans l'état de l'outil : le contenu d'un avis n'est jamais enregistré.
+  var avisParCle = {};
+  function poseAvis(liste) {
+    avisLus = liste;
+    $("etatLecture").textContent = liste.length ? liste[liste.length - 1].etat : "";
+  }
+  M.etatDossier({
+    lit: function () { return { avis: avisLus.map(function (x) { return x.cle; }) }; },
+    ecrit: function (e) { if (e && Array.isArray(e.avis)) poseAvis(e.avis.map(function (k) { return avisParCle[k]; }).filter(Boolean)); }
+  });
+  // Exemple remis, dossier rouvert ou « Vider » : les avis déposés partent avec les champs.
+  document.addEventListener("mini-outils-reinitialise", function () { poseAvis([]); });
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest || !e.target.closest("#vider")) return;
+    poseAvis([]); calcule();
+  });
 
   function euros(n) { return M.affiche(Math.round(n) * 100) + " €"; }
   function eurosTxt(n) { return M.affiche(Math.round(n) * 100) + " Euros"; }
   // Montant saisi en euros (« 4 820 », « 4820,00 ») ; vide : 0 ; illisible : NaN.
-  function montant(id) {
-    var t = $(id).value.trim();
-    if (t === "") return 0;
-    var c = M.centimes(t);
-    $(id).classList.toggle("erreur", isNaN(c));
+  // positif : un montant négatif est aussi marqué en erreur (le moteur refuse alors le calcul).
+  function montant(id, positif) {
+    var t = $(id).value.trim(), c = M.centimes(t);
+    $(id).classList.toggle("erreur", isNaN(c) || (!!positif && c < 0));
     return isNaN(c) ? NaN : c / 100;
   }
   function el(tag, classe, texte) {
@@ -348,6 +364,21 @@
     if (classe) e.className = classe;
     if (texte !== undefined) e.textContent = texte;
     return e;
+  }
+
+  // Champ de la valeur ajoutée : poste (« p_… »), ou champ propre au régime (vaDirecte, recettesMicro).
+  function champVa(id) { return $("p_" + id) || $(id); }
+  // Postes qui portent encore le montant de l'exemple.
+  function postesExemple() {
+    return Object.keys(EXEMPLE).filter(function (id) { return M.centimes(champVa(id).value) === M.centimes(EXEMPLE[id]); });
+  }
+
+  // Une valeur ajoutée est-elle saisie, dans le régime choisi ?
+  function vaSaisie() {
+    var r = $("regime").value;
+    var champs = r === "micro" ? ["recettesMicro", "achatsMicro", "retroMicro"] : r === "directe" ? ["vaDirecte"]
+      : postes.filter(function (x) { return x.regime === r; }).map(function (x) { return "p_" + x.id; });
+    return champs.some(function (id) { return !!$(id).value.trim() && M.centimes($(id).value) !== 0; });
   }
 
   // ---------- Contrôle de l'avis ----------
@@ -381,8 +412,26 @@
         corps.appendChild(tr);
       });
       var nom = avisLus.length > 1 ? "Avis « " + x.nom + " » : " : "";
+      if (x.nonReporte) {
+        messages.push(nom + "trois établissements au plus : cet avis n'a pas été reporté dans le tableau. Le calcul ne le compte que si vous ajoutez à la main son total de CFE" +
+          (a.totalCfe !== undefined ? " (" + euros(a.totalCfe) + ")" : "") + " à celui d'un autre établissement" +
+          (a.baseMinimum || a.cotisationMinimum !== undefined ? ", et vérifiez la base minimum et la cotisation minimum" : "") + ".");
+      }
+      if (x.anneeAvant) messages.push(nom + "l'année d'imposition est passée de " + x.anneeAvant + " à " + a.annee + ", celle de cet avis : vérifiez que " + x.anneeGarde.join(" et ") + (x.anneeGarde[0] === "la valeur ajoutée" ? " déjà saisie porte" : " déjà saisis portent") + " sur la même année.");
+      if (x.exempleVa && $("regime").value === "reel") {
+        var restent = postesExemple().filter(function (id) { return x.exempleVa.indexOf(id) >= 0; }).map(function (id) {
+          return "« " + C.REEL.filter(function (p) { return p.id === id; })[0].libelle + " » (" + euros(Number(EXEMPLE[id])) + ")";
+        });
+        if (restent.length) messages.push(nom + "des montants de l'exemple restent dans la valeur ajoutée : " + restent.join(", ") + ". Remplacez-les par ceux du dossier, ou videz-les.");
+      }
       if (a.annee !== annee) messages.push(nom + "avis de " + a.annee + ", alors que le calcul porte sur la CET " + annee + ".");
       if (a.totalCfe === undefined) messages.push(nom + "total de la CFE non lu : saisissez-le dans le tableau des établissements.");
+      // Rubrique absente du texte lu : « Non » reste affiché, et la cotisation minimum serait plafonnée à tort.
+      if (a.baseMinimum === undefined) messages.push(nom + "imposition sur la base minimum non lue : si c'est l'avis de l'établissement principal, vérifiez-la (ligne 9) et indiquez Oui ou Non au cadre 02.");
+      if (a.baseMinimum && a.cotisationMinimum === undefined) messages.push(nom + "cotisation minimum non lue : si c'est l'avis de l'établissement principal, saisissez-la au cadre 02.");
+      if (x.doc.ocr) a.aVerifier.forEach(function (r) {
+        messages.push(nom + "« " + r.libelle + " » : " + euros(r.valeur) + " lu sans séparateur de milliers sur un document scanné. Vérifiez ce montant sur l'avis.");
+      });
       if (a.ecartTotal !== undefined) {
         if (a.ecartTotal) messages.push(nom + "le total de la CFE (" + euros(a.totalCfe) + ") ne correspond pas aux cotisations lissées plus les frais de gestion (" + euros(a.cotisationsLissees + a.frais) + ") : relisez l'avis.");
         else messages.push(nom + "total de la CFE cohérent : cotisations " + euros(a.cotisationsLissees) + " + frais de gestion " + euros(a.frais) + ".");
@@ -392,8 +441,9 @@
           (a.trancheCa ? ", tranche de chiffre d'affaires « " + a.trancheCa + " »" : "") + ". Vérifiez la tranche avec le chiffre d'affaires de l'avant-dernière année.");
         var ca = montant("caBaseMin"), t = C.tranche(a.trancheCa);
         if (ca > 0 && t) {
-          if (t.min !== null && ca <= t.min) messages.push(nom + "le chiffre d'affaires de référence saisi (" + euros(ca) + ") relève d'une tranche inférieure à celle de l'avis : la base minimum est peut-être trop élevée. À réclamer.");
-          else if (t.max !== null && ca > t.max) messages.push(nom + "le chiffre d'affaires de référence saisi (" + euros(ca) + ") relève d'une tranche supérieure à celle de l'avis : vérifiez le chiffre d'affaires déclaré, la base minimum pourrait être rehaussée.");
+          var place = C.placeTranche(t, ca);
+          if (place < 0) messages.push(nom + "le chiffre d'affaires de référence saisi (" + euros(ca) + ") relève d'une tranche inférieure à celle de l'avis : la base minimum est peut-être trop élevée. À réclamer.");
+          else if (place > 0) messages.push(nom + "le chiffre d'affaires de référence saisi (" + euros(ca) + ") relève d'une tranche supérieure à celle de l'avis : vérifiez le chiffre d'affaires déclaré, la base minimum pourrait être rehaussée.");
           else messages.push(nom + "le chiffre d'affaires de référence saisi est bien dans la tranche de l'avis.");
         }
         if (ca > 0 && ca <= 5000) messages.push(nom + "chiffre d'affaires de référence d'au plus 5 000 € : l'entreprise n'est pas redevable de la cotisation minimum (CGI, art. 1647 D). À réclamer.");
@@ -441,9 +491,11 @@
 
     var v = { postes: {} }, invalide = false;
     ["e1mt", "e1d6", "e2mt", "e2d6", "e3mt", "e3d6", "minimum", "cvae", "vaDirecte", "recettesMicro", "achatsMicro", "retroMicro", "caBaseMin"].forEach(function (id) {
-      v[id] = montant(id);
+      v[id] = montant(id, /^e\d(mt|d6)$|^minimum$|^cvae$/.test(id) || (micro && /Micro$/.test(id)));
       if (isNaN(v[id])) invalide = true;
     });
+    // Base minimum : la cotisation minimum est obligatoire (ligne 2), le moteur refuse le calcul sans elle.
+    if ($("baseMin").value === "oui" && !(Math.round(v.minimum) > 0)) $("minimum").classList.add("erreur");
     postes.forEach(function (x) {
       var m = montant("p_" + x.id);
       if (isNaN(m)) invalide = true;
@@ -462,7 +514,10 @@
         etablissements: [1, 2, 3].map(function (i) { return { libelle: $("e" + i + "lib").value.trim(), montant: v["e" + i + "mt"], degrevBase: v["e" + i + "d6"], degrevAutres: 0 }; }),
         assujettiMinimum: $("baseMin").value === "oui", cotisationMinimum: v.minimum, cvae: v.cvae
       });
-      if (r.erreur) { blocage = r.erreur; r = null; }
+      // Valeur ajoutée non saisie : elle ne vaut pas zéro, le dégrèvement serait égal à toute la CFE.
+      var manque = r.erreur ? null : C.vaManquante(regime, annee, function (id) { return !!champVa(id).value.trim(); });
+      if (manque) champVa(manque.champ).classList.add("erreur");
+      if (r.erreur || manque) { blocage = r.erreur || manque.message; r = null; }
     }
 
     afficheAvis(annee);
@@ -528,11 +583,13 @@
       $("demande").textContent = euros(r.demande);
 
       // Alertes du calcul.
+      if (regime === "bnc" && !champVa("recettes").value.trim()) alertes.push("Recettes non renseignées (ligne 29) : la valeur ajoutée ne tient compte que des autres postes, et le dégrèvement peut être surévalué. Saisissez les recettes, ou 0 s'il n'y en a pas.");
       if (r.limiteMinimum) alertes.push("Dégrèvement limité : la CET ne peut descendre sous la cotisation minimum de " + euros(r.l62) + " (CGI, art. 1647 B sexies, IV).");
       if (r.limiteCfe) alertes.push("Dégrèvement limité aux cotisations de CFE de la ligne 3 (" + euros(r.l3) + ") : la CVAE n'est pas dégrevée (renvoi 15 du formulaire).");
       if (!r.assujettiMinimum && !v.minimum) alertes.push("Cotisation minimum non renseignée : la limitation du cadre G n'est pas appliquée. Reprenez-la de l'avis de l'établissement principal (ligne " + lignesAvis.minimum + ").");
-      if (va.corrigee !== null) alertes.push("Valeur ajoutée limitée à " + va.pctCa + " % du chiffre d'affaires (renvoi 9 du formulaire).");
-      if (va.anneePleine !== null) alertes.push("Période de référence de " + va.mois + " mois : valeur ajoutée ramenée à une année pleine (BOFiP, BOI-IF-CFE-40-30-20-30, § 160).");
+      // Régimes micro et valeur ajoutée connue : ni limitation ni année pleine, champs absents.
+      if (va.corrigee != null) alertes.push("Valeur ajoutée limitée à " + va.pctCa + " % du chiffre d'affaires (renvoi 9 du formulaire).");
+      if (va.anneePleine != null) alertes.push("Période de référence de " + va.mois + " mois : valeur ajoutée ramenée à une année pleine (BOFiP, BOI-IF-CFE-40-30-20-30, § 160).");
       if (r.demande > 0) {
         alertes.push("À déposer au plus tard le " + M.dateFr(r.delai) + " : formulaire " + r.formulaire + " au service des impôts des entreprises de l'établissement principal, une fois les comptes " + annee + " clos.");
         alertes.push("Le solde de la CFE " + annee + " peut être réduit du dégrèvement attendu, sous la responsabilité de l'entreprise, par une déclaration datée et signée remise au comptable public ; l'acompte de CFE " + (annee + 1) + " peut l'être de la moitié, soit " + euros(r.reductionAcompte) + " (BOFiP, § 240 et 260).");
@@ -594,7 +651,7 @@
   // ---------- Justificatif PDF ----------
   function nomPdf(d) { return ["Plafonnement CET", d.annee, d.dossier].filter(Boolean).join(" "); }
   function justificatif(d) {
-    var f = window.MiniPdf.fiche("Plafonnement de la CET en fonction de la valeur ajoutée");
+    var f = window.MiniPdf.fiche("Plafonnement CET selon la valeur ajoutée");
     f.section("Dossier");
     f.ligne("Dossier", d.dossier).ligne("Année d'imposition", String(d.annee)).ligne("Formulaire", d.r.formulaire);
     f.ligne("Taux de plafonnement", String(d.r.taux).replace(".", ",") + " % de la valeur ajoutée");
@@ -626,24 +683,38 @@
     x.value = String(valeur);
     (x.closest(".champ") || x.closest("td") || x).classList.add("prerempli");
   }
-  // Un avis remplit la première ligne d'établissement libre ; le premier avis déposé remplace
-  // l'exemple.
-  function reporte(a, nom) {
+  // Un avis remplit la première ligne d'établissement libre (libellé et montants vides : un avis dont
+  // le total n'a pas été lu garde sa ligne, à compléter). Il remplace l'exemple si le tableau le porte
+  // encore, valeur ajoutée comprise ; une saisie ou un dossier rouvert sont gardés. L'avis reconnu qui ne trouve plus de ligne
+  // libre est marqué « nonReporte » et ne change rien au calcul, année comprise.
+  function reporte(lu) {
+    var a = lu.avis, nom = lu.nom;
     if (!a.reconnu) return;
-    var annee = String(a.annee);
-    if (Array.prototype.some.call($("annee").options, function (o) { return o.value === annee; })) $("annee").value = annee;
-    var i = [1, 2, 3].filter(function (k) { return !$("e" + k + "mt").value.trim(); })[0];
-    if (avisLus.filter(function (x) { return x.avis.reconnu; }).length === 1) {
-      // Premier avis : on efface l'exemple.
-      [1, 2, 3].forEach(function (k) { ["lib", "mt", "d6"].forEach(function (c) { $("e" + k + c).value = ""; }); });
-      $("dossier").value = "";
-      $("minimum").value = "";
-      $("baseMin").value = "non";
-      i = 1;
+    var cases = [];
+    [1, 2, 3].forEach(function (k) { ["lib", "mt", "d6"].forEach(function (c) { cases.push($("e" + k + c)); }); });
+    var intact = function (c) { return c.value === c.defaultValue; }, vide = function (c) { return !c.value.trim(); };
+    var debut = cases.every(intact) || cases.every(vide);
+    if (debut) {
+      cases.forEach(function (c) { c.value = ""; });
+      if (intact($("dossier"))) $("dossier").value = "";
+      if (intact($("minimum")) || vide($("minimum"))) { $("minimum").value = ""; $("baseMin").value = "non"; }
     }
-    if (!i) {
-      $("etatLecture").textContent = "Trois établissements au plus : « " + nom + " » n'est pas reporté.";
-      return;
+    // Valeur ajoutée de l'exemple : retirée si elle est intacte, même quand le tableau est déjà saisi ;
+    // modifiée en partie, elle est gardée et les postes encore à l'exemple sont signalés avec l'avis.
+    var restent = postesExemple();
+    if (postes.every(function (x) { return champVa(x.id).value.trim() === "" ? !EXEMPLE[x.id] : restent.indexOf(x.id) >= 0; })) {
+      restent.forEach(function (id) { champVa(id).value = ""; });
+    } else if (debut && restent.length) lu.exempleVa = restent;
+    var i = [1, 2, 3].filter(function (k) { return cases.slice(3 * k - 3, 3 * k).every(vide); })[0];
+    lu.nonReporte = !i;
+    if (!i) return;
+    var annee = String(a.annee), avant = $("annee").value;
+    if (annee !== avant && Array.prototype.some.call($("annee").options, function (o) { return o.value === annee; })) {
+      $("annee").value = annee;
+      // Seulement ce que l'avis n'a pas remplacé : établissements d'avant lui, valeur ajoutée gardée.
+      var garde = debut ? [] : ["les établissements"];
+      if (vaSaisie()) garde.push("la valeur ajoutée");
+      if (garde.length) { lu.anneeAvant = avant; lu.anneeGarde = garde; }
     }
     pose("e" + i + "lib", nom.replace(/\.(pdf|jpe?g|png|webp)$/i, ""));
     if (a.totalCfe !== undefined) pose("e" + i + "mt", M.affiche(a.totalCfe * 100));
@@ -664,14 +735,17 @@
     fichiers.forEach(function (fichier) {
       suite = suite.then(function () {
         lecture = L.lireDocument(fichier, {
+          effacerCadres: true,   // avis scanné : les traits du tableau empêchent de lire les montants
           etat: function (e) { $("etatLecture").textContent = e; },
           assez: function (partiel) { var a = C.lisAvis(partiel.lignes); return a.reconnu && a.totalCfe !== undefined && a.baseMinimum !== undefined; }
         });
         return lecture.then(function (doc) {
           var a = C.lisAvis(doc.lignes);
-          avisLus.push({ nom: doc.nom, avis: a, doc: doc });
-          reporte(a, doc.nom);
-          $("etatLecture").textContent = "« " + doc.nom + " » " + (a.reconnu ? "lu." : "lu, mais ce n'est pas un avis de CFE reconnu.");
+          var lu = { cle: Date.now().toString(36) + "-" + Object.keys(avisParCle).length, nom: doc.nom, avis: a, doc: doc };
+          avisParCle[lu.cle] = lu;
+          avisLus.push(lu);
+          reporte(lu);
+          $("etatLecture").textContent = lu.etat = lu.nonReporte ? "Trois établissements au plus : « " + doc.nom + " » n'est pas reporté." : "« " + doc.nom + " » " + (a.reconnu ? "lu." : "lu, mais ce n'est pas un avis de CFE reconnu.");
         }, function (e) {
           $("etatLecture").textContent = "« " + fichier.name + " » : " + (e && e.message ? e.message : "lecture impossible.");
         });

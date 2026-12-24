@@ -30,6 +30,12 @@
     frais: { taux: 1000, min: 50900, max: 1455500 },
     // Contribution exceptionnelle sur les hauts revenus (CGI, art. 223 sexies) : 3 % puis 4 %.
     cehr: { seul: [25000000, 50000000], couple: [50000000, 100000000], taux: [300, 400] },
+    // Contribution différentielle sur les hauts revenus (CGI, art. 224 ; BOI-IR-CDHR-10) : complète l'impôt
+    // sur le revenu et la contribution exceptionnelle jusqu'à 20 % du revenu de référence. Décote jusqu'à
+    // « finDecote » : le minimum est limité à 82,5 % de la part au-delà du seuil. L'impôt déjà dû est majoré de
+    // 12 500 € pour un couple ; la majoration de 1 500 € par personne à charge n'est pas comptée (non saisie).
+    cdhr: { seuil: { seul: 25000000, couple: 50000000 }, finDecote: { seul: 33000000, couple: 66000000 },
+            taux: 2000, tauxDecote: 8250, majorationCouple: 1250000 },
 
     // Plan d'épargne retraite individuel du dirigeant : versements déductibles du revenu imposable dans
     // la limite d'un plafond. Assimilé salarié (CGI, art. 163 quatervicies) : 10 % des revenus d'activité
@@ -154,7 +160,8 @@
       if (d.sansDemiParts - d.avantageMax > d.brut) { d.brut = d.sansDemiParts - d.avantageMax; d.plafonne = true; }
     }
     var dc = couple ? B.decote.couple : B.decote.seul;
-    d.decote = d.brut > 0 ? borne(dc - taux(d.brut, B.decote.taux), 0, d.brut) : 0;
+    d.decoteFormule = dc - taux(d.brut, B.decote.taux);          // avant limite, pour le calcul posé
+    d.decote = d.brut > 0 ? borne(d.decoteFormule, 0, d.brut) : 0;
     d.impot = d.brut - d.decote;
     return d;
   }
@@ -167,7 +174,12 @@
   }
   // Tranche où tombe le revenu imposable du foyer : taux, bornes pour le foyer (borne par part ×
   // parts), taux de la tranche suivante et marge avant d'y entrer (null dans la dernière tranche).
-  function trancheDetail(revenu, parts) {
+  // Avec « couple » (vrai ou faux), le plafonnement du quotient familial est pris en compte : au-delà d'un
+  // certain revenu, l'impôt est celui des parts de référence (1 ou 2) moins un forfait, et le dernier euro
+  // est taxé au taux lu sur ces parts.
+  function trancheDetail(revenu, parts, couple) {
+    var reference = couple ? 200 : 100;
+    if (couple !== undefined && parts > reference) return trancheFoyer(Math.max(0, revenu), parts, reference);
     var q = Math.max(0, revenu) * 100 / parts, i = 0;
     while (i < B.ir.length - 1 && q > B.ir[i][0]) i++;
     var foyer = function (borneParPart) { return Math.round(borneParPart * parts / 100); };
@@ -176,9 +188,57 @@
     t.marge = t.haut === null ? null : Math.max(0, t.haut - Math.max(0, revenu));
     return t;
   }
+  // Revenu du foyer à partir duquel l'avantage des demi-parts est plafonné : l'écart entre l'impôt sur les
+  // parts de référence et l'impôt avec toutes les parts ne fait que croître, un seul point l'atteint.
+  // Infinity : jamais atteint.
+  var memoTranches = {};
+  function debutPlafonnement(parts, reference) {
+    var max = B.quotient.plafond * (parts - reference) / 50;
+    var atteint = function (r) { return (baremeParPart(r * 100 / reference) * reference - baremeParPart(r * 100 / parts) * parts) / 100 > max; };
+    var bas = 0, haut = Math.round(B.ir[B.ir.length - 2][0] * parts / 100);
+    if (!atteint(haut)) return Infinity;
+    while (haut - bas > 1) { var m = Math.floor((bas + haut) / 2); if (atteint(m)) haut = m; else bas = m; }
+    return bas;
+  }
+  // Tranches du foyer : celles de toutes les parts jusqu'au plafonnement, puis celles des parts de référence.
+  function trancheFoyer(r, parts, reference) {
+    var cle = parts + "|" + reference, l = memoTranches[cle];
+    if (!l) {
+      var debut = debutPlafonnement(parts, reference);
+      l = memoTranches[cle] = [];
+      var ajoute = function (taux, haut, plafonne) {
+        var d = l[l.length - 1];
+        if (d && d.taux === taux) { d.haut = haut; d.plafonne = plafonne; } else l.push({ taux: taux, bas: d ? d.haut : 0, haut: haut, plafonne: plafonne });
+      };
+      var bornes = function (p, plafonne) {
+        B.ir.forEach(function (t) {
+          var h = t[0] === Infinity ? Infinity : Math.round(t[0] * p / 100);
+          if (plafonne ? h > debut : !l.length || l[l.length - 1].haut < debut) ajoute(t[1], plafonne ? h : Math.min(h, debut), plafonne);
+        });
+      };
+      bornes(parts, false);
+      if (debut !== Infinity) bornes(reference, true);
+      l.debut = debut;
+    }
+    var i = 0;
+    while (r > l[i].haut) i++;
+    var x = l[i], s = l[i + 1];
+    return { taux: x.taux, bas: x.bas, haut: s ? x.haut : null, suivant: s ? s.taux : null, marge: s ? x.haut - r : null,
+             plafonne: r > l.debut, reference: reference, debutPlafonnement: l.debut };
+  }
   function hautsRevenus(revenuReference, couple) {
     var s = couple ? B.cehr.couple : B.cehr.seul, r = Math.max(0, revenuReference);
     return taux(borne(r - s[0], 0, s[1] - s[0]), B.cehr.taux[0]) + taux(Math.max(0, r - s[1]), B.cehr.taux[1]);
+  }
+  // Contribution différentielle : revenu de référence, impôt sur le revenu et contribution exceptionnelle du foyer.
+  function differentielle(reference, ir, cehr, couple) {
+    var c = B.cdhr, qui = couple ? "couple" : "seul", r = Math.max(0, reference);
+    var d = { reference: r, ir: ir, cehr: cehr, majoration: couple ? c.majorationCouple : 0, minimum: 0, decote: 0, montant: 0 };
+    if (r <= c.seuil[qui]) return d;
+    d.minimum = taux(r, c.taux);
+    if (r <= c.finDecote[qui]) d.decote = Math.max(0, d.minimum - taux(r - c.seuil[qui], c.tauxDecote));
+    d.montant = Math.max(0, d.minimum - d.decote - ir - cehr - d.majoration);
+    return d;
   }
   function impotSocietes(benefice, reduit) {
     if (benefice <= 0) return 0;
@@ -277,7 +337,7 @@
     r.imposable = r.net + r.csgNonDeductible;
     return r;
   }
-  // Salaire brut qui coûte exactement « cout » à la société, charges patronales comprises.
+  // Plus grand salaire brut dont le coût pour la société, charges patronales comprises, ne dépasse pas « cout ».
   function bulletinPourCout(cout, tauxAccidents, sansPrevoyance) {
     if (cout <= 0) return bulletin(0, tauxAccidents, sansPrevoyance);
     var bas = 0, haut = cout;
@@ -359,7 +419,11 @@
     } else {
       s.soumis = 0;
       s.detail = bulletinMemo(s.cout, p.tauxAccidents, p.prevoyance === false);
-      // Le brut est trouvé au centime : le centime de coût qui peut manquer est un arrondi de charges patronales.
+      // Le brut est trouvé au centime : les quelques centimes de coût qui peuvent manquer (un par ligne au plus) sont
+      // un arrondi de charges patronales. Au-delà, aucun brut n'a ce coût : la contribution d'équilibre technique
+      // porte sur tout le salaire dès qu'il dépasse le plafond, le coût saute alors d'une centaine d'euros. Ce que
+      // le bulletin ne coûte pas n'est dû à aucun organisme : il reste dans le bénéfice.
+      if (s.cout - s.detail.cout > s.detail.lignes.length) charge(s.detail.cout - decide);
       s.detail.patronales += s.cout - s.detail.cout;
       s.detail.cout = s.cout;
       s.brut = s.detail.brut;
@@ -376,48 +440,79 @@
     // le moins élevé des deux (l'option pour le barème vaut pour tous les revenus de capitaux du foyer).
     var autres = p.autres || 0;
     var activite = imposableRemuneration - deductionFrais(imposableRemuneration);   // revenu d'activité net de frais
-    var imposable = autres + activite;
-    // La contribution sur les hauts revenus porte sur le revenu fiscal de référence, où les versements
-    // sur un plan d'épargne retraite déduits sont réintégrés : elle se calcule sans eux.
-    s.cehr = hautsRevenus(imposable + s.dividende, p.couple) - hautsRevenus(autres, p.couple);
-    var socle = s.cehr - impotRevenu(autres, p.parts, p.couple);
-    var dividendeImposable = Math.max(0, s.dividende - taux(s.dividende, d.abattement) - taux(basePS, d.csgDeductible));
+    // Versement sur un plan d'épargne retraite. Gérant : il se déduit de la rémunération, avant la déduction de
+    // 10 %, qui baisse donc aussi (CGI, art. 62 et 154 bis ; BOI-RSA-GER-20, § 220). Président : il se déduit du
+    // revenu global, après la déduction de 10 % (CGI, art. 163 quatervicies).
+    var fraisApres = function (ded) { return deductionFrais(imposableRemuneration - (forme === "sarl" ? ded : 0)); };
+    var revenuNet = function (ded) { return autres + imposableRemuneration - ded - fraisApres(ded); };
+    // Les contributions sur les hauts revenus portent sur le revenu fiscal de référence. Les versements déduits
+    // du revenu global (art. 163 quatervicies) y sont réintégrés ; ceux déduits de la rémunération du gérant
+    // (art. 154 bis) n'y sont pas réintégrés : une charge déductible ne l'est que si la loi la cite (BOI-IR-CDHR-10).
+    // Texte de l'article 1417 non lu. L'abattement de 40 % est réintégré aussi, mais pas la CSG déductible des dividendes au barème (CGI, art. 1417, IV).
+    var csgDividende = taux(basePS, d.csgDeductible);
+    var dividendeImposable = Math.max(0, s.dividende - taux(s.dividende, d.abattement) - csgDividende);
+    var irAutres = impotRevenu(autres, p.parts, p.couple), cehrAutres = hautsRevenus(autres, p.couple);
+    var cdhrAutres = differentielle(autres, irAutres, cehrAutres, p.couple).montant;
+    // Impôt dû en plus de celui des autres revenus : impôt sur le revenu et les deux contributions. Le revenu
+    // de référence de la contribution différentielle ne réintègre pas l'abattement de 40 % (CGI, art. 224, II).
+    var option = function (ir, refCehr, refCdhr) {
+      var cehr = hautsRevenus(refCehr, p.couple), cdhr = differentielle(refCdhr, ir, cehr, p.couple);
+      return { total: ir + cehr + cdhr.montant - irAutres - cehrAutres - cdhrAutres, cehr: cehr - cehrAutres, cdhr: cdhr.montant - cdhrAutres, detail: cdhr };
+    };
     // Impôt sur le revenu pour une déduction donnée au titre du plan d'épargne retraite.
     var calculeIR = function (ded) {
-      var base = imposable - ded, r = {};
-      r.auForfait = impotRevenu(base, p.parts, p.couple) + taux(s.dividende, d.pfu) + socle;
-      r.auBareme = impotRevenu(base + dividendeImposable, p.parts, p.couple) + socle;
+      var base = revenuNet(ded), imposable = forme === "sarl" ? base : revenuNet(0), r = {};
+      var forfait = option(impotRevenu(base, p.parts, p.couple) + taux(s.dividende, d.pfu), imposable + s.dividende, imposable + s.dividende);
+      var bareme = option(impotRevenu(base + dividendeImposable, p.parts, p.couple), imposable + s.dividende - csgDividende, imposable + dividendeImposable);
+      r.auForfait = forfait.total;
+      r.auBareme = bareme.total;
       r.bareme = p.imposition === "bareme" || (p.imposition === "mieux" && r.auBareme < r.auForfait);
       r.ir = r.bareme ? r.auBareme : r.auForfait;
+      r.retenue = r.bareme ? bareme : forfait;
       r.imposable = Math.max(0, base + (r.bareme ? dividendeImposable : 0));
       return r;
     };
     // Plan d'épargne retraite : le versement sort du revenu disponible en entier, sa part déductible
     // réduit le revenu imposable.
-    var per = { versement: Math.max(0, Math.round(p.per || 0)), plafond: plafondPER(forme, activite), activite: activite };
+    var per = { versement: Math.max(0, Math.round(p.per || 0)), plafond: plafondPER(forme, activite), activite: activite, fraisPlafond: deductionFrais(imposableRemuneration) };
     per.deductible = Math.min(per.versement, per.plafond);
     var ir = calculeIR(per.deductible);
     per.economie = calculeIR(0).ir - ir.ir;
     s.per = per;
     s.bareme = ir.bareme;
-    s.ir = ir.ir;
+    s.ir = ir.ir;                                              // contributions sur les hauts revenus comprises
+    s.cehr = ir.retenue.cehr;
+    s.cdhr = ir.retenue.cdhr;
+    s.cdhrDetail = ir.retenue.detail;                          // calcul pour tout le foyer
+    s.cdhrAutres = cdhrAutres;
     var auForfait = ir.auForfait, auBareme = ir.auBareme;
     // Éléments du calcul, pour l'affichage : base des prélèvements sociaux, revenu soumis au barème
     // (autres revenus du foyer compris) et impôt dans chacune des deux options.
     s.basePS = basePS;
     s.imposableRemuneration = imposableRemuneration;
-    s.deduction = deductionFrais(imposableRemuneration);
+    s.deduction = fraisApres(per.deductible);
     s.dividendeImposable = s.bareme ? dividendeImposable : 0;
-    s.irAutres = impotRevenu(autres, p.parts, p.couple);
+    s.irAutres = irAutres;
     s.imposable = ir.imposable;
-    s.tmi = tauxMarginal(s.imposable, p.parts);
-    s.tranche = trancheDetail(s.imposable, p.parts);
+    s.tranche = trancheDetail(s.imposable, p.parts, !!p.couple);
+    s.tmi = s.tranche.taux;
     // Versement qui ramènerait le foyer dans la tranche inférieure : déduction en plus pour descendre
-    // au début de la tranche, et l'impôt qu'elle économise.
+    // au début de la tranche, et l'impôt qu'elle économise. Pour un gérant, la déduction de 10 % baisse avec le
+    // versement : il faut verser plus que l'écart de revenu imposable (plus petit versement qui suffit).
     if (s.tranche.taux > 0 && s.imposable > s.tranche.bas) {
-      var enPlus = s.imposable - s.tranche.bas, apres = calculeIR(per.deductible + enPlus);
-      if (trancheDetail(apres.imposable, p.parts).taux < s.tranche.taux) {
-        per.versTranche = { enPlus: enPlus, total: per.deductible + enPlus, taux: trancheDetail(apres.imposable, p.parts).taux,
+      var ecart = s.imposable - s.tranche.bas, enPlus = ecart;
+      if (forme === "sarl") {
+        var vise = revenuNet(per.deductible) - ecart, trop = -1;
+        enPlus = ecart + s.deduction;                          // suffit toujours
+        while (enPlus - trop > 1) {
+          var milieu = Math.floor((trop + enPlus) / 2);
+          if (revenuNet(per.deductible + milieu) <= vise) enPlus = milieu; else trop = milieu;
+        }
+      }
+      var apres = calculeIR(per.deductible + enPlus);
+      var trancheApres = trancheDetail(apres.imposable, p.parts, !!p.couple).taux;
+      if (trancheApres < s.tranche.taux) {
+        per.versTranche = { ecart: ecart, enPlus: enPlus, total: per.deductible + enPlus, taux: trancheApres,
                             economie: s.ir - apres.ir, dansPlafond: per.deductible + enPlus <= per.plafond };
       }
     }
@@ -455,8 +550,10 @@
       r.cotisationPoints = taux(tranche(s.brut, "t1"), D.agirc.taux1) + taux(tranche(s.brut, "t2"), D.agirc.taux2);
       r.points = r.cotisationPoints / (D.agirc.achat * 100);
       r.valeurPoint = D.agirc.service;
-      var plafondMois = D.ijSalarie.plafondSmic / 100 * B.smicActuel * D.ijSalarie.heuresMois;
-      r.ij = s.brut >= D.ijSalarie.heuresOuverture * B.smic ? Math.round(Math.min(s.brut / 12, plafondMois) * 3 / 91.25 * D.ijSalarie.taux / 10000) : 0;
+      // Salaire du mois et plafond arrondis au centime, comme sur le bulletin de paie : la piste part du même montant.
+      var plafondMois = Math.round(D.ijSalarie.plafondSmic / 100 * B.smicActuel * D.ijSalarie.heuresMois);
+      r.salaireIj = Math.min(Math.round(s.brut / 12), plafondMois);
+      r.ij = s.brut >= D.ijSalarie.heuresOuverture * B.smic ? Math.round(r.salaireIj * 3 / 91.25 * D.ijSalarie.taux / 10000) : 0;
     }
     r.trimestres = Math.min(4, Math.floor(r.revenu / seuil));
     r.plafonne = Math.min(r.revenu, P);
@@ -497,6 +594,9 @@
   }
   // Classement de deux points : avec une cible, d'abord l'atteindre, puis laisser le plus dans la
   // société, en valeur nette pour le dirigeant ; sinon le revenu disponible le plus élevé.
+  // Rémunération décidée : le coût sans les cotisations sur dividendes prises en charge par la société. C'est
+  // elle, et non le coût, que point() et repartition() attendent.
+  function decidee(s) { return s.cout - (s.priseEnCharge || 0); }
   function vaut(s, p) { return p.cible && s.atteint ? 1e15 + s.reserveNette : s.net; }
   // En dessous de cet écart (100 €), un optimum ne justifie pas une répartition plus compliquée.
   var MATERIALITE = 10000;
@@ -525,13 +625,13 @@
       };
       points.forEach(essaie);
       for (var tour = 0; choisi && tour < 2; tour++) {
-        var centre = choisi.cout;
+        var centre = decidee(choisi);
         largeur /= 10;
         for (i = -10; i <= 10; i++) if (i) essaie(point(forme, centre + i * largeur, p));
       }
       if (!choisi) {                                       // contrainte hors de portée : tout en rémunération
         choisi = points[PAS];
-        choisi = point(forme, choisi.cout, p);
+        choisi = point(forme, decidee(choisi), p);
         choisi.horsPortee = true;
       }
       // Maximum de net : si tout en dividendes ou tout en rémunération fait presque aussi bien
@@ -541,7 +641,7 @@
           var ecart = vaut(choisi, p) - vaut(x, p);
           if (x !== choisi && ecart >= 0 && ecart < MATERIALITE && (!choisi.ecartOptimum || ecart < choisi.ecartOptimum)) {
             var optimum = choisi;
-            choisi = point(forme, x.cout, p);
+            choisi = point(forme, decidee(x), p);
             choisi.ecartOptimum = ecart;
             choisi.optimum = optimum;
           }
@@ -597,7 +697,7 @@
     return r;
   }
 
-  var api = { BAREMES: B, taux: taux, tauxProgressif: tauxProgressif, impotRevenu: impotRevenu, impotDetail: impotDetail, tauxMarginal: tauxMarginal, trancheDetail: trancheDetail, hautsRevenus: hautsRevenus, impotSocietes: impotSocietes, plafondPER: plafondPER,
+  var api = { BAREMES: B, taux: taux, tauxProgressif: tauxProgressif, impotRevenu: impotRevenu, impotDetail: impotDetail, tauxMarginal: tauxMarginal, trancheDetail: trancheDetail, hautsRevenus: hautsRevenus, differentielle: differentielle, decidee: decidee, impotSocietes: impotSocietes, plafondPER: plafondPER,
               assietteTNS: assietteTNS, cotisationsTNS: cotisationsTNS, bulletin: bulletin, bulletinPourCout: bulletinPourCout,
               repartition: repartition, scenario: scenario, droits: droits, point: point, analyse: analyse, etude: etude, STRATEGIES: STRATEGIES };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

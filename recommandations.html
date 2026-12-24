@@ -1335,7 +1335,8 @@
   // ---------- Le mail ----------
   // Blocs : { p: texte } paragraphe ; { titre: texte } titre de recommandation ;
   // { puces: [{ titre, texte, sous: [textes] }] } liste à puces.
-  function minuscule(t) { return t.charAt(0).toLowerCase() + t.slice(1); }
+  // Un sigle en tête (PEE, SCI, TVA) garde ses capitales.
+  function minuscule(t) { return /^[A-Z]{2}/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1); }
   function blocsMail() {
     var cartes = etat.main.map(function (k) { return CARTES[k].carte; });
     if (!cartes.length) return [];
@@ -1742,7 +1743,7 @@
     poseJour(dateDansMois(6));
     majDelai();
   }
-  function echappeIcs(t) { return String(t).replace(/\\/g, "\\\\").replace(/;/g, "\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n"); }
+  function echappeIcs(t) { return String(t).replace(/\\/g, "\\\\").replace(/;/g, "\\;").replace(/,/g, "\\,").replace(/\r?\n/g, "\\n"); }
   function plieIcs(ligne) {   // lignes de 75 octets au plus, suites précédées d'une espace
     var sortie = [], courant = "", taille = 0;
     Array.from(ligne).forEach(function (c) {

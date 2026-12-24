@@ -297,16 +297,41 @@ D&#9;626000&#9;Frais postaux et télécommunications&#9;&#9;&#9;1 320,00&#9;1 29
 
   // Lit le collage : une ligne par compte ou par sous-total. Les montants sont pris en fin
   // de ligne (solde N, solde N-1, puis variation et pourcentage s'ils sont collés) ; le
-  // compte est la première cellule faite de chiffres.
-  function lire(texte) {
-    var comptes = [], sousTotaux = [], rejets = 0, exercice = "";
+  // compte est la première cellule faite de chiffres. Un solde laissé vide vaut zéro : sa colonne
+  // est lue dans l'en-tête, ou retrouvée par la variation (solde N moins solde N-1). Une ligne aussi
+  // longue que l'en-tête s'y tient toujours : un intitulé fait de chiffres n'y est pas pris pour un solde.
+  // Un numéro de compte suivi de lettres (455DUPONT) est admis dans la colonne « Compte ».
+  // toutComptes : la balance vient d'un FEC, sans sous-total.
+  function colonneSoldes(c, iCompte, iEntete, nEntete) {
+    var lu = function (x) { return x === "" ? 0 : montant(x); };
+    var vide = function (i) { return (c[i] === "") !== (c[i + 1] === "") && !isNaN(lu(c[i])) && !isNaN(lu(c[i + 1])); };
+    if (iEntete > iCompte && c.length >= nEntete && c[iEntete] + c[iEntete + 1] !== "" && !isNaN(lu(c[iEntete])) && !isNaN(lu(c[iEntete + 1]))) return iEntete;
+    if (iEntete > iCompte) return iEntete + 1 < c.length && vide(iEntete) ? iEntete : -1;
+    for (var i = iCompte + 1; i + 2 < c.length; i++) {
+      if (!vide(i) || c[i + 2] === "" || lu(c[i]) - lu(c[i + 1]) !== montant(c[i + 2])) continue;
+      if (c[i] !== "") return i;
+      // Solde N vide : à écarter si les trois montants suivants se lisent déjà N, N-1 et variation,
+      // ou s'il n'y en a que deux (N et N-1 de signes opposés).
+      if (i + 3 < c.length && !isNaN(montant(c[i + 3])) && montant(c[i + 1]) - montant(c[i + 2]) !== montant(c[i + 3])) return i;
+    }
+    return -1;
+  }
+  function lire(texte, toutComptes) {
+    var comptes = [], sousTotaux = [], rejets = 0, exercice = "", iEntete = -1, nEntete = 0, iColCompte = toutComptes ? 0 : -1;
     texte.split(/\r?\n/).forEach(function (ligne) {
       if (!ligne.trim()) return;
       var c = ligne.split(ligne.indexOf("\t") !== -1 ? "\t" : ";").map(function (x) { return x.trim(); });
       var iCompte = -1;
+      if (iColCompte >= 0 && (toutComptes ? /^\d/ : /^\d{3}[0-9A-Z]*$/i).test(c[iColCompte] || "")) iCompte = iColCompte;
       for (var i = 0; i < c.length && iCompte < 0; i++) if (/^\d{1,12}$/.test(c[i])) iCompte = i;
       if (iCompte < 0) {
-        // Ligne d'en-tête : on y lit la date du solde N (« Sld. 31/10/2026 »).
+        // Ligne d'en-tête : on y lit la date du solde N (« Sld. 31/10/2026 ») et la place des soldes.
+        for (var k = 0; k + 1 < c.length && iEntete < 0; k++) if (/^(sld|solde)/i.test(c[k]) && /^(sld|solde)/i.test(c[k + 1])) {
+          iEntete = k;
+          nEntete = c.length;
+          while (nEntete && c[nEntete - 1] === "") nEntete--;
+          c.forEach(function (x, q) { if (iColCompte < 0 && /^(n°\s*(de\s*)?)?compte$/i.test(x)) iColCompte = q; });
+        }
         var d = /(\d{2}\/\d{2}\/\d{4})/.exec(ligne);
         if (d && !exercice) exercice = d[1];
         else if (!/compte|intitul/i.test(ligne)) rejets++;
@@ -316,13 +341,20 @@ D&#9;626000&#9;Frais postaux et télécommunications&#9;&#9;&#9;1 320,00&#9;1 29
       while (fin > iCompte + 1 && c[fin - 1] === "") fin--;
       var debut = fin;
       while (debut > iCompte + 1 && !isNaN(montant(c[debut - 1]))) debut--;
-      var nb = fin - debut;
-      if (nb < 2) { rejets++; return; }
-      var n = montant(c[debut]), p = montant(c[debut + 1]);
+      var iVide = colonneSoldes(c, iCompte, iEntete, nEntete);
+      if (iVide >= 0) debut = iVide;
+      else if (fin - debut < 2) { rejets++; return; }
+      var n = c[debut] === "" ? 0 : montant(c[debut]), p = c[debut + 1] === "" ? 0 : montant(c[debut + 1]);
       var intitule = c.slice(iCompte + 1, debut).filter(Boolean)[0] || "";
       var cycle = iCompte > 0 ? c[iCompte - 1] : "";
       var l = { compte: c[iCompte], intitule: intitule, n: n, p: p };
-      if ((!intitule && !cycle) || c[iCompte].length <= 3) sousTotaux.push(l); else comptes.push(l);
+      if (!toutComptes && ((!intitule && !cycle) || c[iCompte].length <= 2)) sousTotaux.push(l); else comptes.push(l);
+    });
+    // Un numéro à trois chiffres est un sous-total si le collage détaille ses comptes, un compte sinon.
+    if (!toutComptes) comptes = comptes.filter(function (l) {
+      if (l.compte.length > 3 || !comptes.some(function (x) { return x !== l && x.compte.length > 3 && x.compte.indexOf(l.compte) === 0; })) return true;
+      sousTotaux.push(l);
+      return false;
     });
     return { comptes: comptes, sousTotaux: sousTotaux, rejets: rejets, exercice: exercice };
   }
@@ -347,7 +379,9 @@ D&#9;626000&#9;Frais postaux et télécommunications&#9;&#9;&#9;1 320,00&#9;1 29
     l.pct = l.p !== 0 ? l.v / Math.abs(l.p) * 100 : null;
     var constats = [];
     var assez = l.v > 0 && l.v >= seuils.min;
-    var enPct = assez && (l.pct === null || l.pct > seuils.pct);
+    // Comparaison en entiers (centimes et centièmes de %) : un seuil atteint exactement n'est pas dépassé.
+    // Seuil infini (ligne de total) : aucun constat, même quand le solde N-1 est nul.
+    var enPct = assez && isFinite(seuils.pct) && (l.pct === null || l.v * 10000 > seuils.pct * Math.abs(l.p));
     var enValeur = assez && seuils.euros > 0 && l.v > seuils.euros;
     if (enPct) {
       constats.push(l.p === 0 ? (poste ? "Nouveau poste" : "Nouveau compte")
@@ -397,17 +431,19 @@ D&#9;626000&#9;Frais postaux et télécommunications&#9;&#9;&#9;1 320,00&#9;1 29
       }
     });
     // Capitaux propres inférieurs à la moitié du capital (Code de commerce, L223-42 et L225-248) :
-    // calculés seulement si la balance contient le capital (101) et des produits (classe 7).
-    var capital = 0, propres = 0, avecCapital = false, avecProduits = false;
+    // calculés seulement si la balance contient le capital (101) et des produits (classe 7). Le 109 (capital
+    // souscrit non appelé) se présente à l'actif du bilan (PCG, art. 821-1) : il ne réduit pas les capitaux propres.
+    var capital = 0, propres = 0, nonAppele = 0, avecCapital = false, avecProduits = false;
     comptes.forEach(function (l) {
       if (/^101/.test(l.compte)) { capital -= l.n; avecCapital = true; }
       if (/^7/.test(l.compte)) avecProduits = true;
-      if (/^1[0-4]/.test(l.compte) || /^[67]/.test(l.compte)) propres -= l.n;
+      if (/^109/.test(l.compte)) nonAppele += l.n;
+      else if (/^1[0-4]/.test(l.compte) || /^[67]/.test(l.compte)) propres -= l.n;
     });
     if (avecCapital && avecProduits && capital > 0 && propres < capital / 2) {
       liste.push({ compte: "10 à 14", intitule: "Capitaux propres, résultat de l'exercice compris", n: -propres,
                    constat: "Capitaux propres inférieurs à la moitié du capital",
-                   explication: "Capitaux propres de " + M.affiche(propres) + " € pour un capital de " + M.affiche(capital) + " €. L'assemblée doit décider dans les 4 mois de l'approbation des comptes s'il y a lieu de dissoudre la société (Code de commerce, L223-42 et L225-248)." });
+                   explication: "Capitaux propres de " + M.affiche(propres) + " € pour un capital de " + M.affiche(capital) + " €" + (nonAppele ? ", sans déduire le capital non appelé (109) de " + M.affiche(nonAppele) + " €, présenté à l'actif" : "") + ". L'assemblée doit décider dans les 4 mois de l'approbation des comptes s'il y a lieu de dissoudre la société (Code de commerce, L223-42 et L225-248)." });
     }
     return liste;
   }
@@ -445,7 +481,7 @@ D&#9;626000&#9;Frais postaux et télécommunications&#9;&#9;&#9;1 320,00&#9;1 29
     $("seuilTotal").classList.toggle("erreur", isNaN(sTotal) || sTotal < 0);
     $("ecartMin").classList.toggle("erreur", isNaN(min) || min < 0);
 
-    var r = lire($("source").value);
+    var r = lire($("source").value, !!fec);
     if (!r.comptes.length) blocage = "Collez la balance comparative copiée depuis ACDCompta ou Sage Génération Experts.";
     else if (isNaN(sPct) || sPct < 0 || isNaN(sTotal) || sTotal < 0) blocage = "Un seuil n'est pas un nombre valide.";
     else if (isNaN(min) || min < 0) blocage = "L'écart minimal n'est pas un nombre valide.";
@@ -467,7 +503,7 @@ D&#9;626000&#9;Frais postaux et télécommunications&#9;&#9;&#9;1 320,00&#9;1 29
       var baseN = 0, totalN = 0, totalP = 0;
       r.comptes.forEach(function (l) { baseN += Math.abs(l.n); totalN += l.n; totalP += l.p; });
       var texte = function (c) { return M.affiche(c).replace(/,00$/, "") + " %"; };
-      seuils = { pct: sPct / 100, pctTexte: texte(sPct), euros: Math.round(baseN * sTotal / 10000), totalTexte: texte(sTotal), min: min };
+      seuils = { pct: sPct, pctTexte: texte(sPct), euros: Math.round(baseN * sTotal / 10000), totalTexte: texte(sTotal), min: min };
       r.comptes.forEach(function (l) { analyse(l, seuils, false); });
       var anormaux = soldesAnormaux(r.comptes);
       anormaux.forEach(function (a) {
@@ -668,6 +704,7 @@ D&#9;626000&#9;Frais postaux et télécommunications&#9;&#9;&#9;1 320,00&#9;1 29
                   r.gras = c.statut === "anomalie";
                   return r;
                 }));
+      if (alerteCloture()) f.texte("Attention : " + alerteCloture());
       triesFec(a).forEach(function (c) {
         if (c.statut === "conforme" || c.statut === "sansobjet") return;
         f.texte(c.num + " - " + c.titre + " (" + CF.STATUTS[c.statut].toLowerCase() + ") : " + c.message + (c.action ? " Action : " + c.action : ""));
@@ -768,7 +805,9 @@ D&#9;626000&#9;Frais postaux et télécommunications&#9;&#9;&#9;1 320,00&#9;1 29
     var a = CF.analyse(fec.n.r, fec.p ? fec.p.r : null, { debut: debut, fin: fin, seuil: isNaN(min) ? 0 : min, taux: tauxMax });
     if (!a) { $("videFec").hidden = false; $("videFec").textContent = "Aucune écriture lisible dans le FEC."; return ""; }
     analyseFec = a;
-    $("videFec").hidden = true;
+    var alerte = alerteCloture();
+    $("videFec").hidden = !alerte;
+    $("videFec").textContent = alerte;
     ["anomalie", "justifier", "info", "conforme", "sansobjet"].forEach(function (s) {
       var span = document.createElement("span");
       span.className = "compteur";
@@ -805,7 +844,7 @@ D&#9;626000&#9;Frais postaux et télécommunications&#9;&#9;&#9;1 320,00&#9;1 29
     return "Contrôles du FEC" + (fec.p ? " N et N-1" : " N") + ", exercice du " + F.dateFr(a.exercice.debut) + " au " + F.dateFr(a.exercice.fin) + " : " +
       [a.compte.anomalie ? a.compte.anomalie + " anomalie(s)" : "", a.compte.justifier ? a.compte.justifier + " point(s) à justifier" : "",
        a.compte.info ? a.compte.info + " information(s)" : "", a.compte.conforme + " contrôle(s) conforme(s)", a.compte.sansobjet ? a.compte.sansobjet + " sans objet" : ""].filter(Boolean).join(", ") +
-      ".\n" + lignes.join("\n");
+      ".\n" + (alerte ? "Attention : " + alerte + "\n" : "") + lignes.join("\n");
   }
 
   // ---------- Import d'un FEC ----------
@@ -816,6 +855,11 @@ D&#9;626000&#9;Frais postaux et télécommunications&#9;&#9;&#9;1 320,00&#9;1 29
   function decode(tampon) {
     try { return new TextDecoder("utf-8", { fatal: true }).decode(tampon); }
     catch (e) { return new TextDecoder("windows-1252").decode(tampon); }
+  }
+  // Charges et produits tous soldés à zéro dans un fichier : son écriture de clôture n'a pas été reconnue.
+  function alerteCloture() {
+    var noms = [[fec.n, "N"], [fec.p, "N-1"]].filter(function (x) { return x[0] && x[0].c.gestionSoldee; }).map(function (x) { return x[0].nom + " (" + x[1] + ")"; });
+    return noms.length ? "Tous les comptes 6 et 7 se soldent à zéro dans " + noms.join(" et ") + " : une écriture de clôture n'a sans doute pas été reconnue. Les charges, les produits et le résultat lus à zéro, et les contrôles qui en dépendent, sont à vérifier." : "";
   }
   function lisFec(liste) {
     var fichiers = Array.prototype.slice.call(liste || []).slice(0, 2);
@@ -840,7 +884,7 @@ D&#9;626000&#9;Frais postaux et télécommunications&#9;&#9;&#9;1 320,00&#9;1 29
       var clo = n.c.cloture.ecritures + (p ? p.c.cloture.ecritures : 0);
       $("etatFec").textContent = (p ? "Deux FEC lus : " + n.nom + " (N) et " + p.nom + " (N-1)" : "FEC lu : " + n.nom + " (sans N-1, les soldes N-1 sont à zéro)") +
         " — " + n.b.length + " comptes." + (n.r.rejets.length ? " " + n.r.rejets.length + " ligne(s) illisible(s) écartée(s)." : "") +
-        (clo ? " " + clo + (clo > 1 ? " écritures de clôture écartées." : " écriture de clôture écartée.") : "") + " Contrôles du FEC en 08.";
+        (clo ? " " + clo + (clo > 1 ? " écritures de clôture écartées." : " écriture de clôture écartée.") : "") + (alerteCloture() ? " " + alerteCloture() : "") + " Contrôles du FEC en 08.";
       calcule();
     }, function () {
       $("etatFec").textContent = "Lecture impossible : le fichier n'a pas pu être ouvert.";

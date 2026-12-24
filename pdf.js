@@ -132,7 +132,7 @@
   var SPECIAUX = {
     "€": [128, 556, 556], "’": [146, 222, 278], "‘": [145, 222, 278], "“": [147, 333, 500], "”": [148, 333, 500],
     "–": [150, 556, 556], "—": [151, 1000, 1000], "…": [133, 1000, 1000], "œ": [156, 944, 944], "Œ": [140, 1000, 1000],
-    "«": [171, 556, 556], "»": [187, 556, 556], "°": [176, 400, 400], "×": [215, 584, 584], "·": [183, 278, 278],
+    "«": [171, 556, 556], "»": [187, 556, 556], "°": [176, 400, 400], "×": [215, 584, 584], "·": [183, 278, 278], "§": [167, 556, 556],
     // Signe moins (U+2212) des montants : écrit comme le trait d'union, absent du jeu WinAnsi.
     "−": [45, 333, 333]
   };
@@ -202,6 +202,34 @@
       lignes.push(ligne);
     });
     return lignes;
+  }
+  // Comme couper(), sans jamais séparer les chiffres d'un montant ni son signe € ou %, et en
+  // coupant un mot plus large que la place.
+  function couperNet(texte, max, taille, gras) {
+    var lignes = [];
+    couper(String(texte).replace(/(\d) (?=\d{3}(?!\d))/g, "$1\u00a0").replace(/ (?=[€%])/g, "\u00a0"), max, taille, gras).forEach(function (l) {
+      while (l.length > 1 && largeur(l, taille, gras) > max) {
+        var n = l.length - 1;
+        while (n > 1 && largeur(l.slice(0, n), taille, gras) > max) n--;
+        lignes.push(l.slice(0, n));
+        l = l.slice(n);
+      }
+      lignes.push(l);
+    });
+    return lignes;
+  }
+  // Plus grand corps, de « taille » à « mini », qui fait tenir le texte dans la largeur.
+  function corpsPour(texte, max, taille, mini, gras) {
+    var l = largeur(String(texte), taille, gras);
+    return l <= max ? taille : Math.max(mini, Math.floor(taille * max / l * 20) / 20);
+  }
+  // Titre d'un justificatif : corps réduit s'il est long, puis sur plusieurs lignes. Renvoie la
+  // hauteur ajoutée par les lignes en plus.
+  function ecritTitre(doc, y, titre, taille, mini, couleur) {
+    var max = LARGEUR - 96, t = corpsPour(titre, max, taille, mini, true), pas = t * 1.25;
+    var lignes = couperNet(titre, max, t, true);
+    lignes.forEach(function (l, k) { doc.texte(48, y + k * pas, l, { taille: t, gras: true, couleur: couleur }); });
+    return (lignes.length - 1) * pas;
   }
 
   function creer() {
@@ -519,15 +547,19 @@
     doc.texte(D - lw, 52, "Strasbourg, le ", { taille: 10, couleur: "noir", align: "droite" });
     var ref = refDossier();
     if (ref) {
-      var rw = largeur(ref, 10), sw = largeur("/", 10), uw = largeur("_", 10, true);
-      doc.texte(D - rw, 66, ref, { taille: 10, couleur: "noir" });
+      // Entre le logo et la marge droite : corps réduit jusqu'à 7 si le nom est long, puis passage à la ligne
+      // (quatre lignes au plus, pour rester au-dessus du titre).
+      var sw = largeur("/", 10), uw = largeur("_", 10, true), max = D - (G + 150 + 12) - sw - uw - largeur("Réf", 10);
+      var t = corpsPour(ref, max, 10, 7), lignes = couperNet(ref, max, t), rw = largeur(lignes[0], t);
+      if (lignes.length > 4) { lignes.length = 4; lignes[3] = lignes[3].slice(0, -2) + "…"; }
+      lignes.forEach(function (l, k) { doc.texte(D, 66 + k * t * 1.25, l, { taille: t, couleur: "noir", align: "droite" }); });
       doc.texte(D - rw - sw, 66, "/", { taille: 10, couleur: "noir" });
       doc.texte(D - rw - sw - uw, 66, "_", { taille: 10, gras: true, couleur: "orange" });
       doc.texte(D - rw - sw - uw, 66, "Réf", { taille: 10, couleur: "noir", align: "droite" });
     }
-    if (titre) doc.texte(G, 112, titre, { taille: 16, gras: true, couleur: "noir" });
-    doc.texte(G, 128, mention, { taille: 10, couleur: "grisCharte" });
-    doc.debutCorps = 132;
+    var plus = titre ? ecritTitre(doc, 112, titre, 16, 12, "noir") : 0;
+    doc.texte(G, 128 + plus, mention, { taille: 10, couleur: "grisCharte" });
+    doc.debutCorps = 132 + plus;
     return doc;
   }
   function entete(doc, mention, titre) {
@@ -537,7 +569,7 @@
     doc.rectangle(0, 0, LARGEUR, 5, "bleu");
     doc.iconeM(G - 2, 26, 22).lien(G - 2, 26, 22, 22, SITE);
     doc.texte(D, 44, mention, { taille: 8, couleur: "gris", align: "droite" });
-    if (titre) doc.texte(G, 78, titre, { taille: 22, gras: true });
+    if (titre) doc.debutCorps += ecritTitre(doc, 78, titre, 22, 15);
     return doc;
   }
   function numeroteCabinet(doc) {
@@ -601,12 +633,12 @@
       doc.nouvellePage();
       if (cabinet()) {
         if (logoJpeg) doc.image(G, 26, 90, 90 * logoJpeg.hauteur / logoJpeg.largeur, logoJpeg);
-        doc.texte(D, 38, titre + " (suite)", { taille: 8, couleur: "grisCharte", align: "droite" });
+        doc.texte(D, 38, ajuste(titre, D - G - 140, 8) + " (suite)", { taille: 8, couleur: "grisCharte", align: "droite" });
         y = 66;
       } else {
         doc.rectangle(0, 0, LARGEUR, 5, "bleu");
         doc.iconeM(G - 2, 22, 16).lien(G - 2, 22, 16, 16, SITE);
-        doc.texte(D, 36, titre + " (suite)", { taille: 8, couleur: "gris", align: "droite" });
+        doc.texte(D, 36, ajuste(titre, D - G - 70, 8) + " (suite)", { taille: 8, couleur: "gris", align: "droite" });
         y = 48;
       }
     };
@@ -620,12 +652,22 @@
       while (texte.length > 1 && largeur(texte + "…", taille, gras) > max) texte = texte.slice(0, -1);
       return texte + "…";
     };
+    // Corps d'une cellule chiffrée : réduit jusqu'à ce que le montant tienne, car un montant
+    // tronqué serait faux (10 000 000,00 et plus dans une écriture).
+    var corpsMontant = function (texte, max, taille, gras) { return corpsPour(texte, max, taille, 5, gras); };
+    // Texte qui contient un montant ou un taux (« Total sur une assiette de 2 437 522,00 € ») : il ne
+    // peut pas être raccourci sans fausser le chiffre.
+    var porteMontant = function (texte) { return /\d\s?[€%]|\d,\d/.test(String(texte)); };
     var f = {
       doc: doc,
       section: function (texte) {
         place(60);   // le titre de section ne reste pas seul en bas de page
         y += 30;
-        doc.texte(G, y, texte.toUpperCase(), { taille: 8, gras: true, couleur: "bleu" });
+        var titreSection = texte.toUpperCase(), tSection = corpsPour(titreSection, D - G, 8, 6.5, true);
+        couperNet(titreSection, D - G, tSection, true).forEach(function (t, k) {
+          if (k) y += 10;
+          doc.texte(G, y, t, { taille: tSection, gras: true, couleur: "bleu" });
+        });
         y += 7;
         doc.trait(G, y, D, y, cabinet() ? "orange" : "bleu", 0.8);
         y += 6;
@@ -634,42 +676,79 @@
       // Une ligne dont la valeur est vide n'est pas écrite.
       ligne: function (nom, valeur, o) {
         if (valeur === "" || valeur === null || valeur === undefined) return f;
-        place(17);
+        nom = String(nom); valeur = String(valeur);
+        var gras = o && o.gras, W = D - G - 16, lNom = largeur(nom, 10), lVal = largeur(valeur, 10, gras), noms = [nom], valeurs = [valeur];
+        // Trop long pour une ligne : le libellé passe à la ligne et laisse sa place à la valeur ;
+        // une valeur plus large que la moitié de la page passe aussi à la ligne. Rien n'est coupé.
+        if (lNom + lVal > W) {
+          var maxVal = Math.max(W / 2, W - lNom);
+          valeurs = couperNet(valeur, maxVal, 10, gras);
+          if (lNom > W - Math.min(lVal, maxVal) + 0.01) noms = couperNet(nom, W - Math.min(lVal, maxVal), 10);
+        }
+        var n = Math.max(noms.length, valeurs.length);
+        place(17 + (n - 1) * 13);
         y += 17;
-        doc.texte(G, y, nom, { couleur: "gris" });
-        doc.texte(D, y, ajuste(valeur, D - G - largeur(nom, 10) - 16, 10, o && o.gras), { align: "droite", gras: o && o.gras, couleur: o && o.couleur });
+        noms.forEach(function (t, k) { doc.texte(G, y + k * 13, t, { couleur: "gris" }); });
+        valeurs.forEach(function (t, k) { doc.texte(D, y + k * 13, t, { align: "droite", gras: gras, couleur: o && o.couleur }); });
+        y += (n - 1) * 13;
         doc.trait(G, y + 6, D, y + 6);
         return f;
       },
       total: function (nom, valeur) {
-        place(46);
+        // Libellé long : corps réduit, puis à la ligne dans un cadre plus haut, jamais sous le montant.
+        var tVal = corpsPour(valeur, 300, 15, 9, true), max = D - G - 24 - 12 - largeur(String(valeur), tVal, true);
+        var tNom = corpsPour(nom, max, 11, 9, true), noms = couperNet(nom, max, tNom, true), plus = (noms.length - 1) * 13;
+        place(46 + plus);
         y += 12;
-        doc.rectangle(G, y, D - G, 34, "fond");
-        doc.texte(G + 12, y + 21, nom, { taille: 11, gras: true });
-        doc.texte(D - 12, y + 22, valeur, { taille: 15, gras: true, couleur: "bleu", align: "droite" });
-        y += 34;
+        doc.rectangle(G, y, D - G, 34 + plus, "fond");
+        noms.forEach(function (t, k) { doc.texte(G + 12, y + 21 + k * 13, t, { taille: tNom, gras: true }); });
+        doc.texte(D - 12, y + 22 + plus / 2, valeur, { taille: tVal, gras: true, couleur: "bleu", align: "droite" });
+        y += 34 + plus;
         return f;
       },
       // colonnes : [{ nom, largeur (en points, 499 au total), droite }]. lignes : tableaux de
       // textes ; une ligne peut porter la propriété gras (ligne de total). Une colonne peut
-      // préciser sa taille de caractères (9 par défaut).
+      // préciser sa taille de caractères (9 par défaut), ou code : true (numéro à écrire en entier).
       tableau: function (colonnes, lignes) {
         var x = G, bords = colonnes.map(function (c) { var debut = x; x += c.largeur; return c.droite ? x : debut; });
-        var ecrit = function (cellules, o) {
-          y += 15;
-          cellules.forEach(function (t, k) {
-            if (t === "" || t === null || t === undefined) return;
-            var c = colonnes[k], taille = o.entete ? o.taille : (c.taille || o.taille);
-            doc.texte(bords[k], y, ajuste(t, c.largeur - 6, taille, o.gras), { taille: taille, gras: o.gras, couleur: o.couleur, align: c.droite ? "droite" : "" });
+        // Lignes et corps de chaque cellule : un texte seul est raccourci ; un montant réduit son
+        // corps ; un texte qui porte un montant réduit son corps, puis passe à la ligne.
+        var prepare = function (cellules, o) {
+          return cellules.map(function (t, k) {
+            if (t === "" || t === null || t === undefined) return null;
+            var c = colonnes[k], max = c.largeur - 6, taille = o.entete ? o.taille : (c.taille || o.taille);
+            // Code (pièce, compte) : jamais raccourci ; corps réduit, puis suite à la ligne.
+            if (c.code && !o.entete) {
+              taille = corpsPour(t, max, taille, 6, o.gras);
+              return { taille: taille, lignes: couperNet(t, max, taille, o.gras) };
+            }
+            if (c.droite && !o.entete && /^[\s\d.,+\-−€%()]+$/.test(String(t))) taille = corpsMontant(t, max, taille, o.gras);
+            else if (!o.entete && porteMontant(t)) {
+              taille = corpsPour(t, max, taille, Math.min(taille, 7), o.gras);
+              if (largeur(String(t), taille, o.gras) > max) return { taille: taille, lignes: couperNet(t, max, taille, o.gras) };
+            }
+            return { taille: taille, lignes: [ajuste(t, max, taille, o.gras)] };
           });
+        };
+        var enPlus = function (p) { return (Math.max.apply(null, p.map(function (c) { return c ? c.lignes.length : 1; }).concat(1)) - 1) * 10; };
+        var ecrit = function (cellules, o) {
+          var p = prepare(cellules, o);
+          y += 15;
+          p.forEach(function (c, k) {
+            if (c) c.lignes.forEach(function (t, i) {
+              doc.texte(bords[k], y + i * 10, t, { taille: c.taille, gras: o.gras, couleur: o.couleur, align: colonnes[k].droite ? "droite" : "" });
+            });
+          });
+          y += enPlus(p);
           doc.trait(G, y + 5, D, y + 5);
         };
         var entete = function () { ecrit(colonnes.map(function (c) { return c.nom; }), { taille: 8, gras: true, couleur: "gris", entete: true }); };
         place(30);
         entete();
         lignes.forEach(function (l) {
-          if (y + 15 > BAS) { saut(); entete(); }
-          ecrit(l, { taille: 9, gras: !!l.gras });
+          var style = { taille: 9, gras: !!l.gras };
+          if (y + 15 + enPlus(prepare(l, style)) > BAS) { saut(); entete(); }
+          ecrit(l, style);
         });
         return f;
       },
@@ -705,15 +784,21 @@
         var l = liste.map(function (e) {
           return [e.date, e.piece, e.compte, e.libelle, e.debit === null ? "" : affiche(e.debit), e.credit === null ? "" : affiche(e.credit)];
         });
-        return f.tableau([{ nom: "Date", largeur: 58 }, { nom: "Pièce", largeur: 46 }, { nom: "Compte", largeur: 50 },
+        return f.tableau([{ nom: "Date", largeur: 58 }, { nom: "Pièce", largeur: 46, code: true }, { nom: "Compte", largeur: 50, code: true },
                           { nom: "Libellé", largeur: 221 }, { nom: "Débit", largeur: 62, droite: true }, { nom: "Crédit", largeur: 62, droite: true }], l);
       },
       // Annexe sur une page à part, à la fin : une image de page (img, voir doc.image), réduite
       // pour tenir entre l'en-tête de suite et le pied de page, avec son titre en haut.
       annexe: function (titreAnnexe, img) {
         saut();
-        if (cabinet()) { doc.texte(G, 62, ajuste("Annexe — " + titreAnnexe, D - G, 8, true), { taille: 8, gras: true, couleur: "noir" }); y = 74; }
-        else doc.texte(G + 24, 36, "Annexe — " + titreAnnexe, { taille: 8, gras: true, couleur: "bleu" });
+        // Titre entier, sur ses propres lignes sous l'en-tête de suite : corps réduit, puis à la ligne.
+        var t = "Annexe — " + titreAnnexe, tTitre = corpsPour(t, D - G, 8, 6.5, true);
+        y = cabinet() ? 62 : 54;
+        couperNet(t, D - G, tTitre, true).forEach(function (l, k) {
+          if (k) y += 10;
+          doc.texte(G, y, l, { taille: tTitre, gras: true, couleur: cabinet() ? "noir" : "bleu" });
+        });
+        y += 12;
         var hMax = BAS - y, l = D - G, h = l * img.hauteur / img.largeur;
         if (h > hMax) { h = hMax; l = h * img.largeur / img.hauteur; }
         var x = G + (D - G - l) / 2;

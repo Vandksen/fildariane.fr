@@ -33,6 +33,12 @@
   }
   function deux(n) { return (n < 10 ? "0" : "") + n; }
 
+  // Montant en euros -> centimes, demi-centime à l'écart de zéro. Le produit par 100 est ramené à
+  // 14 chiffres : 1,005 × 100 vaut 100,49999999999999 en binaire, et doit donner 101.
+  function enCentimes(v) {
+    var n = Math.round(Number((Math.abs(v) * 100).toPrecision(14)));
+    return v < 0 && n ? -n : n;
+  }
   // « 1234,56 », « 1234.56 », « -12,5 », « 1 234,56 », « 1.234,56 », « 1,234.56 » -> centimes ;
   // vide -> 0 ; illisible -> NaN. Quand le point et la virgule sont tous deux présents, le dernier
   // des deux est la décimale et l'autre sépare les milliers ; un même signe répété (« 1.234.567 »)
@@ -49,7 +55,7 @@
       s = s.split(sep).length > 2 ? s.split(sep).join("") : s.replace(sep, ".");
     }
     if (!/^[-+]?\d*\.?\d+$/.test(s)) return NaN;
-    return Math.round(parseFloat(s) * 100);
+    return enCentimes(parseFloat(s));
   }
   // AAAAMMJJ, JJ/MM/AAAA ou AAAA-MM-JJ -> {a, m, j} ; vide ou invalide -> null. Une heure qui
   // suit la date (« 20261231 00:00:00 », « 31/12/2026 00:00 ») est ignorée.
@@ -131,26 +137,68 @@
         validDate: lireDate(v("validDate")), validTexte: v("validDate")
       });
     }
+    marqueEcritures(r.lignes);
     return r;
   }
 
-  // Écriture d'à-nouveaux : journal AN, RAN, ANO ou A-NOUV, ou libellé « à nouveau ».
-  function estAN(l) {
-    return /^(AN|RAN|A-?NOUV|ANO)$/i.test(l.journal) || /a.?nouveau|report a nouveau|à nouveau/i.test(l.journalLib + " " + l.libelle);
+  // Numéro repris chaque mois : sépare les écritures d'un même journal et d'un même numéro, dans l.repere.
+  // Une date équilibrée, puis un mois équilibré, est une écriture à part. Les mois qui restent sont des
+  // écritures distinctes s'ils portent chacun un débit et un crédit ; sinon c'est une seule écriture étalée
+  // (606 au débit le 31/01, 401 au crédit le 01/02).
+  function marqueEcritures(lignes) {
+    var par = {};
+    var cumule = function (t, k, l) { var x = t[k] = t[k] || { debit: 0, credit: 0 }; x.debit += l.debit; x.credit += l.credit; };
+    var equilibre = function (x) { return x.debit !== 0 && x.debit === x.credit; };
+    var mois = function (l) { return l.date.a * 100 + l.date.m; };
+    var numerotees = lignes.filter(function (l) { return l.num; });
+    numerotees.forEach(function (l) { var k = cleEcriture(l); cumule((par[k] = par[k] || { jours: {}, mois: {} }).jours, rang(l.date), l); });
+    numerotees.forEach(function (l) { var e = par[cleEcriture(l)]; if (!equilibre(e.jours[rang(l.date)])) cumule(e.mois, mois(l), l); });
+    Object.keys(par).forEach(function (k) {
+      var e = par[k], reste = Object.keys(e.mois).map(function (m) { return e.mois[m]; }).filter(function (x) { return x.debit !== x.credit; });
+      e.plusieurs = Object.keys(e.jours).length > 1;
+      e.distincts = reste.length > 1 && reste.every(function (x) { return x.debit && x.credit; });
+    });
+    numerotees.forEach(function (l) {
+      var k = cleEcriture(l), e = par[k], m = e.mois[mois(l)];
+      if (!e.plusieurs) return;
+      if (equilibre(e.jours[rang(l.date)])) l.repere = k + "\u0001" + rang(l.date);
+      else if (equilibre(m) || e.distincts && m.debit !== m.credit) l.repere = k + "\u0001" + mois(l);
+    });
   }
-  // Clé d'une écriture : journal et numéro (la date quand le numéro manque).
-  function cleEcriture(l) { return l.journal + "\u0001" + (l.num || rang(l.date)); }
+
+  // Écriture d'à-nouveaux : journal AN, RAN, ANO ou A-NOUV, ou libellé « à nouveau » en mots entiers :
+  // « LA NOUVEAUTE », « SA NOUVEAU MONDE », « S.A. NOUVEAU » ou « VILLA NOUVEAU PORT » n'en sont pas.
+  function estAN(l) {
+    if (/^(AN|RAN|A-?NOUV|ANO)$/i.test(l.journal)) return true;
+    var t = l.journalLib + " | " + l.libelle;
+    if (!/nouveau/i.test(t)) return false;
+    t = t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/(^|[^a-z0-9])s[. ]+a(?![a-z0-9])/g, "$1sa");
+    return /(^|[^a-z0-9])a[^a-z0-9|]*nouveaux?([^a-z]|$)/.test(t);
+  }
+  // Clé d'une écriture : journal et numéro (la date quand le numéro manque), ou le repère posé par
+  // marqueEcritures() quand le numéro sert à plusieurs écritures.
+  function cleEcriture(l) { return l.repere || l.journal + "\u0001" + (l.num || rang(l.date)); }
+  // Clé d'une écriture pour reconnaître la clôture, tirée des lignes du fichier entier : la date en plus,
+  // car un numéro repris chaque mois mêlerait la clôture à une écriture plus ancienne du journal. Sans
+  // numéro, la pièce aussi, quand ses lignes du jour s'équilibrent ; les autres lignes du jour restent ensemble.
+  function clesDatees(lignes) {
+    var soldes = {};
+    var clePiece = function (l) { return cleEcriture(l) + "\u0001" + rang(l.date) + "\u0001" + l.piece; };
+    lignes.forEach(function (l) { if (!l.num && l.piece) { var k = clePiece(l); soldes[k] = (soldes[k] || 0) + l.debit - l.credit; } });
+    return function (l) { return !l.num && l.piece && soldes[clePiece(l)] === 0 ? clePiece(l) : cleEcriture(l) + "\u0001" + rang(l.date); };
+  }
   // Écritures de clôture, à écarter de toute analyse :
   // - détermination du résultat : toutes les lignes sur les classes 6 et 7, le compte 12 ou un 89,
   //   dont au moins une ligne de classe 6 ou 7 ; sans elle, charges et produits seraient soldés et le
   //   résultat lu serait nul ;
   // - bilan de clôture : écriture du dernier jour qui touche un 89, sans classe 6 ni 7 ; sans elle,
   //   tous les comptes de bilan seraient soldés.
-  // Les à-nouveaux n'en sont jamais. Renvoie { cles: { cle: true }, ecritures, lignes }.
+  // Les à-nouveaux n'en sont jamais. Renvoie { cles: { cle: true }, cle, ecritures, lignes } ;
+  // cle(l) donne la clé d'une ligne du fichier.
   function ecrituresCloture(lignes) {
-    var parCle = {}, ordre = [], max = 0;
+    var parCle = {}, ordre = [], max = 0, cle = clesDatees(lignes);
     lignes.forEach(function (l) {
-      var k = cleEcriture(l), e = parCle[k];
+      var k = cle(l), e = parCle[k];
       if (!e) { e = parCle[k] = { an: false, autres: false, gestion: false, resultat: false, bilan89: false, date: 0, nb: 0 }; ordre.push(k); }
       e.nb++;
       if (estAN(l)) e.an = true;
@@ -160,7 +208,7 @@
       e.date = Math.max(e.date, rang(l.date));
       max = Math.max(max, rang(l.date));
     });
-    var r = { cles: {}, ecritures: 0, lignes: 0 };
+    var r = { cles: {}, cle: cle, ecritures: 0, lignes: 0 };
     ordre.forEach(function (k) {
       var e = parCle[k];
       if (e.an) return;
@@ -173,7 +221,15 @@
   // Lignes du fichier sans les écritures de clôture.
   function sansCloture(lignes, clo) {
     clo = clo || ecrituresCloture(lignes);
-    return clo.ecritures ? lignes.filter(function (l) { return !clo.cles[cleEcriture(l)]; }) : lignes;
+    return clo.ecritures ? lignes.filter(function (l) { return !clo.cles[clo.cle(l)]; }) : lignes;
+  }
+
+  // Lignes d'un grand livre à copier ou à ouvrir dans un autre outil : sans les écritures de clôture
+  // du fichier, qui solderaient les comptes. Les comptes 12 et 89, qu'elles alimentent, les gardent.
+  // toutes : lignes du fichier entier, où ces écritures se reconnaissent.
+  function lignesAEnvoyer(lignes, toutes) {
+    var clo = ecrituresCloture(toutes);
+    return clo.ecritures ? lignes.filter(function (l) { return !clo.cles[clo.cle(l)] || /^(12|89)/.test(l.compte); }) : lignes;
   }
 
   // Balance des comptes généraux : [{ compte, libelle, debit, credit, solde }] triée par compte.
@@ -192,14 +248,43 @@
     return liste.sort(function (a, b) { return a.compte < b.compte ? -1 : (a.compte > b.compte ? 1 : 0); });
   }
 
+  // Pièces sans numéro d'écriture étalées sur plusieurs dates, pour le contrôle d'équilibre. cle(l) : clé d'une
+  // ligne du jour. Une pièce d'un même journal est une seule écriture si ses lignes s'équilibrent sur le mois,
+  // ou sur l'ensemble des mois quand l'un d'eux n'a qu'un débit ou qu'un crédit : deux mois qui portent chacun les
+  // deux sont plutôt une référence de pièce reprise, dont les écarts ne doivent pas se compenser. Seules les
+  // lignes des jours déséquilibrés sont en jeu. Renvoie une fonction : clé de la pièce étalée, ou "".
+  function piecesEtalees(lignes, cle) {
+    var jours = {}, par = {};
+    var clePiece = function (l) { return l.journal + "\u0001\u0001" + l.piece; }, mois = function (l) { return l.date.a * 100 + l.date.m; };
+    var sansNum = lignes.filter(function (l) { return !l.num; });
+    sansNum.forEach(function (l) { jours[cle(l)] = (jours[cle(l)] || 0) + l.debit - l.credit; });
+    var concernee = function (l) { return !l.num && l.piece; };
+    sansNum.filter(concernee).forEach(function (l) {
+      var p = par[clePiece(l)] = par[clePiece(l)] || { mois: {} }, m = p.mois[mois(l)] = p.mois[mois(l)] || { debit: 0, credit: 0 };
+      // Un jour déjà équilibré ne bouge pas : la pièce n'est alors réunie que sur ses autres jours.
+      if (!jours[cle(l)]) return;
+      m.debit += l.debit; m.credit += l.credit;
+    });
+    Object.keys(par).forEach(function (k) {
+      var p = par[k], reste = Object.keys(p.mois).map(function (m) { return p.mois[m]; }).filter(function (x) { return x.debit !== x.credit; });
+      p.entiere = reste.length > 1 && reste.reduce(function (t, x) { return t + x.debit - x.credit; }, 0) === 0 && reste.some(function (x) { return !x.debit || !x.credit; });
+    });
+    return function (l) {
+      if (!concernee(l) || !jours[cle(l)]) return "";
+      var k = clePiece(l), p = par[k], m = p.mois[mois(l)];
+      return m.debit === m.credit ? k + "\u0001" + mois(l) : p.entiere ? k : "";
+    };
+  }
+
   // Contrôles de forme et chiffres clés.
   function controle(r) {
     var c = { nbLignes: r.lignes.length, totalDebit: 0, totalCredit: 0, journaux: [], premiere: null, derniere: null,
-              desequilibrees: [], sansNum: 0, sansValidation: 0, apresCloture: 0, resultat: 0, nbEcritures: 0, cloture: null };
+              desequilibrees: [], sansNum: 0, sansValidation: 0, apresCloture: 0, resultat: 0, nbEcritures: 0, cloture: null, gestionSoldee: false };
     var parJournal = {}, parEcriture = {}, ordre = [];
     // Le résultat est lu hors écritures de clôture, qui soldent les classes 6 et 7.
     var clo = ecrituresCloture(r.lignes);
     c.cloture = { ecritures: clo.ecritures, lignes: clo.lignes };
+    var etalee = piecesEtalees(r.lignes, clo.cle);
     r.lignes.forEach(function (l) {
       c.totalDebit += l.debit;
       c.totalCredit += l.credit;
@@ -211,15 +296,22 @@
       if (!l.num) c.sansNum++;
       if (!l.validDate) c.sansValidation++;
       if (r.cloture && rang(l.date) > rang(r.cloture)) c.apresCloture++;
-      if (/^[67]/.test(l.compte) && !clo.cles[cleEcriture(l)]) c.resultat += l.credit - l.debit;
-      // Une écriture : même journal et même numéro.
-      var cle = l.journal + "\u0001" + l.num;
+      if (/^[67]/.test(l.compte) && !clo.cles[clo.cle(l)]) c.resultat += l.credit - l.debit;
+      // Une écriture : même journal et même numéro, séparés quand le numéro est repris chaque mois.
+      // Sans numéro : même journal, même date et même pièce équilibrée, le reste du jour ensemble (Supervision) ;
+      // une pièce étalée sur plusieurs dates est réunie quand elle s'équilibre.
+      var cle = l.num ? cleEcriture(l) : etalee(l) || clo.cle(l);
       var e = parEcriture[cle];
-      if (!e) { e = parEcriture[cle] = { journal: l.journal, num: l.num, date: l.date, debit: 0, credit: 0, nb: 0 }; ordre.push(e); }
+      if (!e) { e = parEcriture[cle] = { journal: l.journal, num: l.num, piece: l.piece, date: l.date, debit: 0, credit: 0, nb: 0 }; ordre.push(e); }
+      if (l.piece !== e.piece) e.piece = "";   // plusieurs pièces : aucune ne désigne l'écriture
       e.debit += l.debit; e.credit += l.credit; e.nb++;
     });
     c.nbEcritures = ordre.length;
-    c.desequilibrees = ordre.filter(function (e) { return e.num && e.debit !== e.credit; });
+    // Tous les comptes 6 et 7 mouvementés sont à zéro : une écriture de clôture n'a pas été reconnue
+    // (numéros d'écriture et de pièce absents, par exemple) et le résultat lu est nul à tort.
+    var gestion = balance(sansCloture(r.lignes, clo)).filter(function (b) { return /^[67]/.test(b.compte) && (b.debit || b.credit); });
+    c.gestionSoldee = gestion.length > 0 && gestion.every(function (b) { return !b.solde; });
+    c.desequilibrees = ordre.filter(function (e) { return e.debit !== e.credit; });
     c.journaux.sort(function (a, b) { return a.code < b.code ? -1 : 1; });
     return c;
   }
@@ -266,7 +358,7 @@
   var api = { lire: lire, lireNom: lireNom, lireDate: lireDate, centimes: centimes, balance: balance, controle: controle,
               lignesDe: lignesDe, texteGrandLivre: texteGrandLivre, texteBalanceComparative: texteBalanceComparative,
               dateFr: dateFr, rang: rang, brut: brut, estAN: estAN, cleEcriture: cleEcriture,
-              ecrituresCloture: ecrituresCloture, sansCloture: sansCloture };
+              ecrituresCloture: ecrituresCloture, sansCloture: sansCloture, lignesAEnvoyer: lignesAEnvoyer };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else racine.MoteurFec = api;
 })(typeof window !== "undefined" ? window : this);

@@ -271,8 +271,14 @@
     var marque = function (id, faux) { $(id).classList.toggle("erreur", !!faux); return !!faux; };
     var montant = function (id) { var n = M.centimes(v[id]); marque(id, isNaN(n) || n < 0); return n; };
     var recettes = montant("recettes"), conv = montant("conv"), permanence = montant("permanence"), salaires = montant("salaires");
-    var qp = M.taux(v.quotePart || "100");
-    marque("quotePart", isNaN(qp) || qp <= 0 || qp > 10000);
+    // Quote-part avec toutes ses décimales (« 33,3333 » pour un tiers des parts) : un entier et
+    // le diviseur qui le ramène à une fraction de 1.
+    var qpLue = isNaN(M.centimes(v.quotePart || "100")) ? "" : (v.quotePart || "100").replace(/[\s€%]/g, "").replace(",", ".");
+    var qpDec = (qpLue.split(".")[1] || "").replace(/0+$/, ""), qpDiv = 100 * Math.pow(10, qpDec.length);
+    var qpNum = qpLue ? parseInt(qpLue.split(".")[0].replace("-", "") + qpDec || "0", 10) : NaN;
+    var qpFausse = !(qpNum > 0 && qpNum <= qpDiv) || qpLue.charAt(0) === "-";
+    var qpTexte = qpFausse ? "" : parseInt(qpLue.split(".")[0] || "0", 10) + (qpDec ? "," + qpDec + (qpDec.length === 1 ? "0" : "") : "");
+    marque("quotePart", qpFausse);
     var debut = v.debut ? M.lireDate(v.debut) : null, fin = v.fin ? M.lireDate(v.fin) : null;
     marque("debut", v.debut && (!debut || debut.a !== annee));
     marque("fin", v.fin && (!fin || fin.a !== annee));
@@ -290,7 +296,7 @@
     if (isNaN(annee)) blocage = "Renseignez l'année sur quatre chiffres.";
     else if (v.remplacant) blocage = "Un médecin remplaçant n'adhère pas personnellement à la convention : il ne peut pas pratiquer ces déductions.";
     else if ([recettes, conv, permanence, salaires].some(function (n) { return isNaN(n) || n < 0; })) blocage = "Un montant n'est pas un nombre positif valide.";
-    else if (isNaN(qp) || qp <= 0 || qp > 10000) blocage = "La quote-part doit être comprise entre 0 et 100 %.";
+    else if (qpFausse) blocage = "La quote-part doit être comprise entre 0 et 100 %.";
     else if (v.debut && (!debut || debut.a !== annee)) blocage = "La date de début d'activité doit tomber dans l'année " + v.annee + ".";
     else if (v.fin && (!fin || fin.a !== annee)) blocage = "La date de fin d'activité doit tomber dans l'année " + v.annee + ".";
     else if (debut && fin && rang360(fin) < rang360(debut)) blocage = "La fin d'activité précède son début.";
@@ -311,7 +317,7 @@
     var rangTranche = -1;
     if (!blocage) {
       // Société de personnes : la déduction se calcule sur la part des recettes qui revient à l'associé.
-      var part = function (c) { return Math.round(c * qp / 10000); };
+      var part = function (c) { return Math.round(c * qpNum / qpDiv); };
       var rec = part(recettes), base = part(conv - permanence);
       var deductions = [];
 
@@ -333,10 +339,13 @@
         rangTranche = 0;
         while (rangTranche < cat.seuils.length && lecture > cat.seuils[rangTranche] * 100) rangTranche++;
         var forfait = FORFAITS[rangTranche] * 100, dh = forfait, etapes = [entier(FORFAITS[rangTranche]) + " €"];
-        if (jours < 360) { dh = Math.round(dh * jours / 360); etapes.push("x " + jours + " / 360 jours"); }
-        if (salaires) { dh = Math.round(dh * annuelle / lecture); etapes.push("x " + M.affiche(annuelle) + " / " + M.affiche(lecture)); }
-        if (!base) dh = 0;
-        deductions.push({ cas: "DH", nom: "Forfait du groupe III", calcul: etapes.join(" "), montant: dh });
+        // Un seul arrondi, sur le produit des deux proratas : arrondir après chacun décalerait le centime.
+        var numerateur = forfait, diviseur = 1;
+        if (jours < 360) { numerateur *= jours; diviseur *= 360; etapes.push("x " + jours + " / 360 jours"); }
+        if (salaires) { numerateur *= annuelle; diviseur *= lecture; etapes.push("x " + M.affiche(annuelle) + " / " + M.affiche(lecture)); }
+        dh = Math.round(numerateur / diviseur);
+        if (!base) { dh = 0; etapes = ["sans objet : base nulle"]; }
+        deductions.push({ cas: "DH", nom: "Forfait du groupe III", calcul: etapes.join(" "), montant: dh, sansObjet: !base });
         g3 = { jours: jours, annuelle: annuelle, lecture: lecture, forfait: forfait, tranche: tranche(cat.seuils, rangTranche) };
         alertes.push("La déduction de 3 % (case DG) est réintégrée dans le revenu brut social du cadre 8 de la 2035-B ; le groupe III et les 2 % ne réduisent que le résultat fiscal.");
       }
@@ -344,13 +353,15 @@
         alertes.push("Avec l'abattement de 2 %, les frais réels qu'il couvre ne sont plus déductibles : représentation, réception, prospection, cadeaux, " +
                      "travaux de recherche, blanchissage et petits déplacements. Ne cumulez pas avec le forfait blanchisserie.");
       }
-      if (qp < 10000) alertes.push("Quote-part de " + M.affiche(qp).replace(/,00$/, "") + " % appliquée aux recettes de la société.");
+      if (qpNum < qpDiv) alertes.push("Quote-part de " + qpTexte + " % appliquée aux recettes de la société.");
 
       var total = deductions.reduce(function (s, d) { return s + d.montant; }, 0);
+      // La 2035 se remplit en euros entiers : la ligne 43 additionne les cases arrondies.
+      var declare = deductions.reduce(function (s, d) { return s + Math.round(d.montant / 100) * 100; }, 0);
       deductions.concat([{ cas: "", nom: "Total ligne 43 « divers à déduire »", calcul: "", montant: total, total: true }]).forEach(function (d) {
         var tr = document.createElement("tr");
         if (d.total) tr.className = "debut";
-        [[d.cas, "compte"], [d.nom, "lib"], [d.calcul, "lib"], [M.affiche(d.montant), "droite"], [euros(d.montant), "droite"]].forEach(function (c) {
+        [[d.cas, "compte"], [d.nom, "lib"], [d.calcul, "lib"], [M.affiche(d.montant), "droite"], [euros(d.total ? declare : d.montant), "droite"]].forEach(function (c) {
           var td = document.createElement("td");
           td.textContent = c[0];
           td.className = c[1];
@@ -358,14 +369,14 @@
         });
         corps.appendChild(tr);
       });
-      $("resultat").textContent = euros(total);
+      $("resultat").textContent = euros(declare);
       $("baseG3").textContent = g3 ? M.affiche(g3.lecture) + " €" : "—";
 
       note = "Médecin conventionné du secteur 1 (" + cat.nom.toLowerCase() + "), année " + annee + " : " +
-             deductions.map(function (d) { return d.nom.toLowerCase() + " (case " + d.cas + ") " + d.calcul + " = " + M.affiche(d.montant) + " Euros"; }).join(" ; ") +
+             deductions.map(function (d) { return d.nom.toLowerCase() + " (case " + d.cas + ") " + (d.sansObjet ? M.affiche(d.montant) + " Euros, " + d.calcul : d.calcul + " = " + M.affiche(d.montant) + " Euros"); }).join(" ; ") +
              (g3 ? ". Groupe III : honoraires conventionnels " + (g3.jours < 360 ? "ramenés à l'année " : "") + (salaires ? "et salaires médicaux " : "") +
                    "de " + M.affiche(g3.lecture) + " Euros, tranche " + g3.tranche : "") +
-             ". Total porté ligne 43 de la 2035 : " + euros(total).replace(" €", " Euros") + ".";
+             ". Total porté ligne 43 de la 2035 : " + euros(declare).replace(" €", " Euros") + (deductions.length > 1 ? ", somme des cases arrondies à l'euro" : "") + ".";
 
       if (v.option2 && frais.length) {
         var totalFrais = frais.reduce(function (s, f) { return s + f.montant; }, 0);
@@ -377,8 +388,8 @@
         });
         note += " Frais réels couverts par l'abattement de 2 % (" + M.affiche(totalFrais) + " Euros) reclassés au compte " + v.cptExploitant + ".";
       }
-      dernier = { dossier: v.dossier, annee: annee, categorie: cat.nom, deductions: deductions, total: total, g3: g3, salaires: salaires,
-                  qp: qp, seuils: cat.seuils, rang: rangTranche, ecritures: ecritures };
+      dernier = { dossier: v.dossier, annee: annee, categorie: cat.nom, deductions: deductions, total: total, declare: declare, g3: g3, salaires: salaires,
+                  quotePart: qpNum < qpDiv ? qpTexte : "", seuils: cat.seuils, rang: rangTranche, ecritures: ecritures };
     } else {
       $("resultat").textContent = "—";
       $("baseG3").textContent = "—";
@@ -413,14 +424,20 @@
     var f = window.MiniPdf.fiche("Médecin du secteur 1 " + d.annee);
     f.section("Identification");
     f.ligne("Dossier", d.dossier).ligne("Année", String(d.annee)).ligne("Catégorie", d.categorie);
-    if (d.qp < 10000) f.ligne("Quote-part dans la société", M.affiche(d.qp).replace(/,00$/, "") + " %");
+    if (d.quotePart) f.ligne("Quote-part dans la société", d.quotePart + " %");
     f.section("Déductions de la ligne 43");
-    var corps = d.deductions.map(function (x) { return [x.cas, x.nom, x.calcul, M.affiche(x.montant)]; });
-    var total = ["", "Total ligne 43", "", M.affiche(d.total)];
+    // Un calcul plus long que sa colonne (199 points, corps 9) continue sur la ligne suivante.
+    var corps = [];
+    d.deductions.forEach(function (x) {
+      window.MiniPdf.couper(x.calcul, 193, 9).forEach(function (t, k) {
+        corps.push(k ? ["", "", t, "", ""] : [x.cas, x.nom, t, M.affiche(x.montant), euros(x.montant)]);
+      });
+    });
+    var total = ["", "Total ligne 43", "", M.affiche(d.total), euros(d.declare)];
     total.gras = true;
-    f.tableau([{ nom: "Case", largeur: 40 }, { nom: "Déduction", largeur: 170 }, { nom: "Calcul", largeur: 199 },
-               { nom: "Montant", largeur: 90, droite: true }], corps.concat([total]));
-    f.total("Total à porter ligne 43 en " + d.annee, euros(d.total));
+    f.tableau([{ nom: "Case", largeur: 32 }, { nom: "Déduction", largeur: 149 }, { nom: "Calcul", largeur: 199 },
+               { nom: "Montant", largeur: 58, droite: true }, { nom: "Sur la 2035", largeur: 61, droite: true }], corps.concat([total]));
+    f.total("Total à porter ligne 43 en " + d.annee, euros(d.declare));
     if (d.g3) {
       f.section("Barème du groupe III");
       f.ligne("Honoraires retenus pour lire le barème", M.affiche(d.g3.lecture) + " €");

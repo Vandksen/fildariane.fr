@@ -119,6 +119,55 @@ verifie("Taxe polluants 2026 : 125,15 € arrondi à 125 €", r.taxePolluants, 
 verifie("0,50 € compte pour 1 : 125,50 € donne 126 €", T.arrondiEuro(12550), 12600);
 verifie("0,49 € est négligé : 125,49 € donne 125 €", T.arrondiEuro(12549), 12500);
 
+// Un seul arrondi, du montant exact à l'euro : 66 x 47 / 365 = 8,4986 donne 8 €, pas 8,50 € puis 9 €.
+r = T.calcule(vp({ b: { a: 2014, m: 6, j: 12 }, energie: "GO", co2: 50, periodes: [{ debut: { a: 2026, m: 1, j: 1 }, fin: { a: 2026, m: 2, j: 16 } }] }));
+verifie("NEDC 50 g, 47 jours : 8,4986 € arrondi à 8 €", r.taxeCO2, 800);
+var affiche = function (c) { return (c / 100).toFixed(2).replace(".", ","); };
+verifie("… montant exact affiché avec 4 décimales", T.texteExact(r.fractionCO2[0], r.fractionCO2[1], affiche), "8,4986");
+verifie("Montant exact courant : 2 décimales", T.texteExact(19300 * 340, 36500, affiche), "179,78");
+var faux = 0;
+for (var tf = 1; tf <= 3000; tf++) for (var jj = 1; jj <= 365; jj += 7) {
+  // Reste entier de la division : 0,5 € et plus compte pour 1.
+  var n = tf * jj, attendu = (n - n % 365) / 365 + (2 * (n % 365) >= 365 ? 1 : 0);
+  if (T.texteExact(n, 365, affiche) !== affiche(Math.round(n * 100 / 365)) && Math.abs(n / 365 - Math.floor(n / 365) - 0.5) > 0.006) faux++;
+  if (Math.floor((2 * n + 365) / 730) !== attendu) faux++;
+}
+verifie("Arrondi à l'euro sur 159 000 cas : sans écart", faux, 0);
+
+// --- Hybride électricité-hydrogène : exonéré, sans l'alerte des hybrides taxés (BOI-AIS-MOB-10-10 § 410) ---
+["HE", "HH"].forEach(function (c) {
+  r = T.calcule(vp({ energie: c, co2: 0 }));
+  verifie("Énergie " + c + " : 0 € et aucune alerte", r.total + "/" + r.alertes.length, "0/0");
+});
+verifie("Hybride essence (EE) : alerte de fin d'exonération conservée", T.calcule(vp({ energie: "EE" })).alertes.length, 1);
+
+// --- Camion hors route N1G (BOI-AIS-MOB-10-10 § 120 et 150) ---
+r = T.calcule(vp({ categorie: "N1G", genre: "CTTE", carrosserie: "CAMION", places: 5, b: { a: 2026, m: 2, j: 1 }, energie: "GO", co2: 200,
+                   periodes: [{ debut: { a: 2026, m: 2, j: 1 }, fin: null }] }));
+verifie("N1G « Camion » de 5 places de 2026 : soumis, rien à vérifier", r.soumis.oui + "/" + r.soumis.aVerifier, "true/false");
+verifie("N1G de 5 places immatriculé en 2025 : non soumis", T.soumis({ categorie: "N1G", genre: "CTTE", carrosserie: "CAMION", places: 5, b: { a: 2025, m: 12, j: 31 } }).oui, false);
+
+// --- Camion pick-up saisi par son code J.2 (BOI-AIS-MOB-10-10 § 110) ---
+["N1", "N1G"].forEach(function (j) {
+  verifie(j + ", J.2 = BE, 5 places : soumis", T.soumis(vp({ categorie: j, genre: "CTTE", carrosserie: "BE", places: 5 })).oui, true);
+  verifie(j + ", J.2 = BE, 3 places : non soumis", T.soumis(vp({ categorie: j, genre: "CTTE", carrosserie: "BE", places: 3 })).oui, false);
+});
+
+// --- Véhicules M1 à usage spécial (BOI-AIS-MOB-10-10 § 40, 60 et 90) ---
+["SA", "SB", "SC", "SD", "SG"].forEach(function (code) {
+  r = T.calcule(vp({ genre: "VASP", carrosserie: code, energie: "GO", co2: 180 }));
+  verifie("M1 à usage spécial, J.2 = " + code + " : non soumis, 0 €", r.soumis.oui + "/" + r.total, "false/0");
+});
+r = T.calcule(vp({ genre: "VASP", carrosserie: "SH", energie: "GO", co2: 180 }));
+verifie("M1 accessible en fauteuil roulant (SH) : véhicule de tourisme exonéré", r.soumis.oui + "/" + r.total + "/" + !!r.exoneration, "true/0/true");
+["AMBULANCE", "CARAVANE", "FG FUNER", ""].forEach(function (j3) {
+  r = T.calcule(vp({ genre: "VASP", carrosserie: j3, energie: "GO", co2: 180 }));
+  verifie("M1 VASP « " + j3 + " », J.2 inconnue : J.2 à vérifier", r.soumis.oui + "/" + r.soumis.aVerifier, "true/true");
+});
+verifie("M1 VASP « DERIV VP » : toujours non soumis", T.soumis(vp({ genre: "VASP", carrosserie: "DERIV VP" })).oui, false);
+r = T.calcule(vp({ carrosserie: "CI" }));
+verifie("M1 VP « CI » : soumis, rien à vérifier", r.soumis.oui + "/" + !!r.soumis.aVerifier, "true/false");
+
 // --- Champs nécessaires au calcul non renseignés ---
 r = T.calcule(vp({ co2: "" }));
 verifie("CO2 vide (barème WLTP) : champ manquant co2", r.manquants.join(","), "co2");
@@ -128,6 +177,14 @@ r = T.calcule(vp({ b: null, energie: "" }));
 verifie("Date B et énergie vides : champs manquants b et energie", r.manquants.join(","), "b,energie");
 r = T.calcule(vp({ energie: "EL", co2: "" }));
 verifie("Électrique sans CO2 renseigné : rien ne manque, taxe nulle", r.manquants.length + "/" + r.total, "0/0");
+// Exonéré ou non soumis : la taxe est nulle sans le CO2, l'énergie ou la puissance ; la date B reste demandée.
+r = T.calcule(vp({ co2: "", energie: "GO", exoneration: "transport" }));
+verifie("Taxi sans CO2 : exonéré, rien ne manque", [r.blocage, r.manquants.length, r.total, r.soumis.oui].join("/"), "/0/0/true");
+r = T.calcule(vp({ co2: "", energie: "GO", categorie: "N1", genre: "CTTE", carrosserie: "FOURGON", places: "3" }));
+verifie("Fourgon N1 sans CO2 : non soumis, rien ne manque", [r.blocage, r.manquants.length, r.total, r.soumis.oui].join("/"), "/0/0/false");
+r = T.calcule(vp({ co2: "", b: null, categorie: "N1G", genre: "CTTE", carrosserie: "CAMION", places: "5" }));
+verifie("N1G de 5 places sans date B : toujours incomplet", r.manquants.join(","), "b");
+verifie("Taxi avec CO2 : montant exonéré toujours chiffré", T.calcule(vp({ exoneration: "transport" })).exonereCO2, 38300);
 
 // --- Véhicules de salariés ---
 r = T.calcule(vp({ detention: "salarie", km: 20000 }));
@@ -139,6 +196,22 @@ verifie("… taxe polluants 2026, catégorie 1 : 130 x 184 / 365 x 50 % (montant
 var t = T.parc([r, T.calcule(vp())]);
 verifie("Parc : abattement de 15 000 € absorbe la part du salarié", t.abattement, r.total);
 verifie("Parc : taxe CO2 déclarée arrondie à l'euro", t.co2Declare, 38300);
+
+// --- Dates d'affectation contradictoires : signalées, calcul inchangé ---
+var d2026 = function (j, m, an) { return { a: an || 2026, m: m, j: j }; };
+var go = { b: d2026(1, 7), energie: "GO", co2: 180 };
+r = T.calcule(vp(Object.assign({}, go, { periodes: [{ debut: null, fin: null }] })));
+verifie("B au 01/07/2026, période vide : alerte, 4 234 €", r.datesAVerifier.length + "/" + r.alertes.length + "/" + r.total, "1/1/423400");
+r = T.calcule(vp(Object.assign({}, go, { periodes: [{ debut: d2026(1, 7), fin: null }] })));
+verifie("… début au 01/07/2026 : aucune alerte, 2 147 €", r.alertes.length + "/" + r.total, "0/214700");
+r = T.calcule(vp(Object.assign({}, go, { b: d2026(5, 1, 2027), periodes: [] })));
+verifie("B postérieure à l'année : alerte", r.datesAVerifier.length, 1);
+verifie("B au 1er janvier de l'année, période vide : aucune alerte", T.calcule(vp({ b: d2026(1, 1) })).alertes.length, 0);
+verifie("Électrique immatriculé en cours d'année (0 €) : aucune alerte", T.calcule(vp({ b: d2026(1, 7), energie: "EL" })).alertes.length, 0);
+r = T.calcule(vp({ b: d2026(1, 1, 2022), energie: "GO", co2: 180, periodes: [{ debut: d2026(1, 1), fin: d2026(31, 3) }, { debut: d2026(1, 9), fin: d2026(31, 12, 2025) }] }));
+verifie("Période 2 inversée : alerte, 90 jours", r.datesAVerifier.length + "/" + r.jours, "1/90");
+r = T.calcule(vp({ detention: "salarie", km: 50000, periodes: [{ debut: d2026(1, 9), fin: d2026(31, 3) }] }));
+verifie("Salarié, seule période inversée : alerte de dates et aucun jour", r.datesAVerifier.length + "/" + r.alertes.length + "/" + r.total, "1/2/0");
 
 console.log(echecs ? "\n" + echecs + " contrôle(s) en échec." : "\nTous les contrôles sont bons.");
 process.exitCode = echecs ? 1 : 0;

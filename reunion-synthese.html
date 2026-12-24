@@ -360,6 +360,11 @@
   }
 
   // ---------- Actions ----------
+  // Une ligne sans libellé n'est pas encore une action : elle ne compte ni dans sa rubrique, ni dans le total.
+  function decompte(liste) {
+    var l = liste.filter(function (a) { return a.libelle.trim(); }), faites = l.filter(function (a) { return a.fait; }).length;
+    return l.length ? l.length + " action" + (l.length > 1 ? "s" : "") + " dont " + faites + " réalisée" + (faites > 1 ? "s" : "") : "Aucune action";
+  }
   function rendRubriques() {
     var zone = $("rubriques"), focus = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.focus : null;
     zone.textContent = "";
@@ -368,8 +373,8 @@
       var bloc = el("div", "rubrique-actions" + (liste.length ? "" : " sans-action"));
       var tete = el("div", "tete");
       tete.appendChild(el("h3", "", r[1]));
-      var faites = liste.filter(function (a) { return a.fait; }).length;
-      tete.appendChild(el("span", "compteur", liste.length ? liste.length + " action" + (liste.length > 1 ? "s" : "") + " dont " + faites + " réalisée" + (faites > 1 ? "s" : "") : "Aucune action"));
+      var compteur = el("span", "compteur", decompte(liste)); compteur.dataset.rubrique = cle;
+      tete.appendChild(compteur);
       var ajout = el("button", "btn ghost", "+ Ajouter une action"); ajout.type = "button";
       ajout.addEventListener("click", function () { ajouteAction(cle, liste.length); });
       tete.appendChild(ajout);
@@ -392,7 +397,7 @@
   }
   function duplique(cle, k) {
     var o = etat.actions[cle][k];
-    var a = { id: nouvelId(), libelle: o.libelle, resp: o.resp, echeance: o.echeance, fait: false, urgent: !!o.urgent };
+    var a = { id: nouvelId(), libelle: o.libelle, resp: o.resp, echeance: o.echeance, refusee: o.refusee, fait: false, urgent: !!o.urgent };
     etat.actions[cle].splice(k + 1, 0, a);
     rendRubriques(); majRecap();
     var c = $("rubriques").querySelector('[data-focus="' + a.id + '"]'); if (c) { c.focus(); c.select(); }
@@ -435,10 +440,14 @@
     resp.addEventListener("change", function () { a.resp = resp.value; majRecap(); });
     var ech = el("input", "echeance"); ech.type = "text"; ech.inputMode = "numeric"; ech.maxLength = 10; ech.placeholder = "jj/mm/aaaa"; ech.title = "Échéance (facultative)";
     ech.value = dateFr(a.echeance); ech.setAttribute("aria-label", "Échéance (facultative)");
+    // Une saisie refusée reste affichée en rouge quand la liste est redessinée.
+    if (a.refusee) { ech.value = a.refusee; ech.classList.add("erreur"); }
     ech.addEventListener("change", function () {
-      var v = ech.value.trim(), d = v ? M.lireDate(v) : null;
+      // Année à deux chiffres : 05/01/27 vaut 05/01/2027.
+      var v = ech.value.trim(), d = v ? M.lireDate(v.replace(/^(\d{1,2}[\/.\-]\d{1,2}[\/.\-])(\d{2})$/, function (m, jm, an) { return jm + "20" + an; })) : null;
       ech.classList.toggle("erreur", !!v && !d);
-      if (v && !d) return;
+      a.refusee = v && !d ? v : "";
+      if (v && !d) { a.echeance = ""; majRecap(); return; }
       a.echeance = d ? M.dateFr(d) : ""; ech.value = a.echeance; majRecap();
     });
     var urg = el("button", "urgent", "!"); urg.type = "button"; urg.title = "Urgent"; urg.setAttribute("aria-label", "Urgent"); urg.setAttribute("aria-pressed", String(!!a.urgent));
@@ -539,6 +548,7 @@
     var morceaux = [(a.urgent && !a.fait ? "URGENT — " : "") + (a.libelle.trim() || "(sans libellé)")];
     if (a.resp) morceaux.push(a.resp === "CLIENT" ? "client" : a.resp);
     if (a.echeance) morceaux.push("avant le " + dateFr(a.echeance));
+    else if (a.refusee) morceaux.push("échéance à corriger");
     morceaux.push(a.fait ? "fait" : "à faire");
     return morceaux.join(" — ");
   }
@@ -598,9 +608,9 @@
     var texte = texteRecap();
     $("apercu").textContent = texte;
     var toutes = [];
-    RUBRIQUES.forEach(function (r) { etat.actions[r[0]].forEach(function (a) { if (a.libelle.trim()) toutes.push(a); }); });
-    var faites = toutes.filter(function (a) { return a.fait; }).length;
-    $("resume").textContent = toutes.length ? toutes.length + " action" + (toutes.length > 1 ? "s" : "") + " dont " + faites + " réalisée" + (faites > 1 ? "s" : "") : "Aucune action";
+    RUBRIQUES.forEach(function (r) { toutes = toutes.concat(etat.actions[r[0]]); });
+    $("resume").textContent = decompte(toutes);
+    Array.prototype.forEach.call($("rubriques").querySelectorAll(".compteur"), function (c) { c.textContent = decompte(etat.actions[c.dataset.rubrique]); });
     var avec = etat.participants.filter(function (p) { return p.email; }), sans = etat.participants.filter(function (p) { return !p.email; });
     $("destinataires").textContent = !etat.participants.length ? "Ajoutez les participants pour préparer l'envoi." :
       "Destinataires : " + (avec.length ? avec.map(function (p) { return p.email; }).join(", ") : "aucun") +
@@ -619,10 +629,11 @@
     var ouverte = D.dossierOuvert ? D.dossierOuvert() : "";
     D.liste({ outil: "reunion-synthese.html" }).then(function (l) {
       var cible = nom.toLowerCase(), dateCourante = $("dateReunion").value;
+      // La liste arrive par date de modification : la réunion précédente est la plus récente par sa date de réunion.
       var f = l.filter(function (x) {
         var c = x.champs || {};
         return String(c.dossier || x.dossier || "").trim().toLowerCase() === cible && D.titreFiche(x) !== ouverte && (!triable(dateCourante) || !triable(c.dateReunion) || triable(c.dateReunion) < triable(dateCourante));
-      })[0];
+      }).sort(function (x, y) { return triable((y.champs || {}).dateReunion) - triable((x.champs || {}).dateReunion); })[0];
       if (!f || !f.etat || !f.etat.actions) return;
       var ouvertes = [];
       RUBRIQUES.forEach(function (r) { (f.etat.actions[r[0]] || []).forEach(function (a) { if (!a.fait && String(a.libelle || "").trim()) ouvertes.push([r[0], a]); }); });
@@ -744,7 +755,7 @@
   M.etatDossier({
     lit: function () {
       var c = JSON.parse(JSON.stringify(etat));
-      RUBRIQUES.forEach(function (r) { c.actions[r[0]].forEach(function (a) { delete a.id; }); });
+      RUBRIQUES.forEach(function (r) { c.actions[r[0]].forEach(function (a) { delete a.id; delete a.refusee; }); });
       c.recos.forEach(function (r) { delete r.id; }); c.decisions.forEach(function (d) { delete d.id; });
       return c;
     },

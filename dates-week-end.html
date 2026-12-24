@@ -70,7 +70,7 @@
 
         <section class="panel">
           <p class="eyebrow">02 — Contenu du compte</p>
-          <p class="aide-bloc">Dans ACDCompta ou Sage Génération Experts, ouvrez le détail du compte en mode grand livre, copiez son contenu avec Ctrl+C puis collez-le dans cette zone avec Ctrl+V (la ligne de titres peut être copiée ou non).</p>
+          <p class="aide-bloc">Dans ACDCompta ou Sage Génération Experts, ouvrez le détail du compte en mode grand livre, copiez son contenu avec Ctrl+C puis collez-le dans cette zone avec Ctrl+V, ligne de titres comprise. Sans elle, la page demande quelle colonne est le débit et laquelle est le crédit.</p>
           <textarea id="source" class="saisie" spellcheck="false" wrap="off" aria-label="Contenu du compte à coller"></textarea>
         </section>
       </div>
@@ -173,12 +173,6 @@
     return [l[0], l[1], l[2], l[3], l[4], l[5], "", "0,00", M.affiche(cumul).replace(/\s/g, ""), "20", "R", "E", "1", l[5], l[5], "", ""];
   })).map(function (l) { return l.join(TAB); }).join(SAUT);
 
-  // Place des colonnes (à partir de 0) ; -1 : colonne absente.
-  // Format court : date, journal, compte, pièce, libellé, débit, crédit.
-  var SEPT_COLONNES = { date: 0, journal: 1, piece: 3, facture: -1, libelle: 4, debit: 5, credit: 6 };
-  // Consultation de compte ACD : Date>, Jnl, Pièce, Facture, Libellé, Débit, Lettrage, Crédit, Solde cumulé…
-  var CONSULTATION_ACD = { date: 0, journal: 1, piece: 2, facture: 3, libelle: 4, debit: 5, credit: 7 };
-
   // Lit une ligne de titres et repère chaque colonne par son nom, quel que soit l'ordre.
   function lireTitres(c) {
     var p = { date: -1, journal: -1, piece: -1, facture: -1, libelle: -1, debit: -1, credit: -1 };
@@ -189,8 +183,8 @@
       else if (p.piece === -1 && /^(piece|n piece|numero de piece)$/.test(n)) p.piece = k;
       else if (p.facture === -1 && /^facture/.test(n)) p.facture = k;
       else if (p.libelle === -1 && /^libelle/.test(n)) p.libelle = k;
-      else if (p.debit === -1 && n === "debit") p.debit = k;
-      else if (p.credit === -1 && n === "credit") p.credit = k;
+      else if (p.debit === -1 && /^(montant )?(au )?debit( eur| euros?)?$/.test(n)) p.debit = k;
+      else if (p.credit === -1 && /^(montant )?(au )?credit( eur| euros?)?$/.test(n)) p.credit = k;
     });
     return p;
   }
@@ -206,20 +200,30 @@
   function calcule() {
     var dossier = $("dossier").value.trim(), compte = $("compte").value.trim();
     var vise = { 6: $("samedi").checked, 0: $("dimanche").checked };
-    var alertes = [], lues = 0, ignorees = 0, lignes = [], titres = null;
-
-    $("source").value.split(/\r?\n/).forEach(function (ligne, i) {
+    var alertes = [], lues = 0, ignorees = 0, lignes = [], titres = null, manque = "", collees = $("source").value.split(/\r?\n/);
+    var sansTitres = M.titresCollage($("source"), ["date", "journal", "piece", "facture", "libelle", "debit", "credit"]);
+    collees.forEach(function (ligne, i) {
       if (!ligne.trim()) return;
       var c = ligne.split(TAB).map(function (x) { return x.trim(); });
       // Ligne de titres (« Date », « Date> » dans ACD) : elle donne la place de chaque colonne.
-      if (/^date\b/i.test(c[0])) { titres = lireTitres(c); return; }
+      if (M.estTitres(c)) {
+        titres = lireTitres(c);
+        // Colonne de montants non reconnue : on le dit, plutôt que de compter 0,00.
+        manque = titres.debit === -1 && titres.credit === -1 ? "tout" : titres.debit === -1 ? "débit" : titres.credit === -1 ? "crédit" : "";
+        if (manque) alertes.push("Ligne " + (i + 1) + " : " + (manque === "tout" ? "aucune colonne « Débit » ni « Crédit » n'est reconnue dans les titres. Les lignes qui suivent ne sont pas lues"
+          : "la colonne de " + manque + " n'est pas reconnue dans les titres. Ses montants ne sont pas lus") + " : renommez " + (manque === "tout" ? "les titres" : "le titre") + " en « " + (manque === "crédit" ? "Crédit" : "Débit") + " »" + (manque === "tout" ? " et « Crédit »" : "") + ".");
+        return;
+      }
       // Lignes de total ou de report, sans date : elles ne sont pas des écritures.
       if (/^(total|report|solde|cumul)/i.test(c[0])) return;
+      if (sansTitres || !titres) return;   // en-tête du compte, ou colonnes à indiquer
       lues++;
-      var p = titres || (c.length >= 8 ? CONSULTATION_ACD : SEPT_COLONNES);
+      if (manque === "tout") return;
+      var p = titres;
       var date = M.lireDate(c[p.date] || "");
       var debit = p.debit === -1 ? 0 : M.centimes(c[p.debit] || ""), credit = p.credit === -1 ? 0 : M.centimes(c[p.credit] || "");
-      var refus = !date ? M.refusDate(c[p.date]) : (isNaN(debit) || isNaN(credit) ? M.refusMontants(c[p.debit], c[p.credit]) : "");
+      var refus = !date ? M.refusDate(c[p.date]) : (isNaN(debit) || isNaN(credit) ? M.refusMontants(c[p.debit], c[p.credit]) : manque && !debit && !credit ? "colonne de " + manque + " non reconnue"
+                : !c[p.debit] && !c[p.credit] ? "aucun montant au débit ni au crédit" : "");
       if (refus) {
         ignorees++;
         if (ignorees <= 5) alertes.push("Ligne " + (i + 1) + " ignorée : " + refus + ".");
@@ -247,8 +251,9 @@
     reperees.forEach(function (l) { totD += l.debit; totC += l.credit; if (l.jour === 6) nbSam++; else nbDim++; });
 
     var blocage = "";
-    if (!lues) blocage = "Collez le contenu du compte dans le cadre « Contenu du compte ».";
-    else if (!lignes.length) blocage = "Aucune ligne exploitable : vérifiez le format collé.";
+    if (sansTitres) blocage = sansTitres;
+    else if (!lues) blocage = "Collez le contenu du compte dans le cadre « Contenu du compte ».";
+    else if (!lignes.length) blocage = manque ? "Aucune ligne lue : une colonne de montants n'est pas reconnue dans la ligne de titres." : "Aucune ligne exploitable : vérifiez le format collé.";
     else if (!vise[6] && !vise[0]) blocage = "Choisissez les samedis, les dimanches ou les deux.";
     var joursVises = [vise[6] ? "samedi" : "", vise[0] ? "dimanche" : ""].filter(Boolean).join(" ou ");
     if (!blocage && !reperees.length) blocage = "Aucune écriture datée d'un " + joursVises + " parmi les " + pluriel(lignes.length, "ligne") + " lues.";
@@ -280,8 +285,8 @@
     });
 
     var periode = premiere ? "du " + M.dateFr(premiere) + " au " + M.dateFr(derniere) : "";
-    var montant = function (l) { return l.debit && l.credit ? M.affiche(l.debit) + " au débit et " + M.affiche(l.credit) + " au crédit"
-                                                             : M.affiche(l.debit || l.credit) + (l.credit ? " au crédit" : ""); };
+    var montant = function (l) { return l.debit && l.credit ? M.affiche(l.debit) + " Euros au débit et " + M.affiche(l.credit) + " Euros au crédit"
+                                                             : M.affiche(l.debit || l.credit) + " Euros" + (l.credit ? " au crédit" : ""); };
     note = ""; copie = ""; dernier = null;
     if (lignes.length) {
       var objet = "Compte" + (compte ? " " + compte : "") + (dossier ? " - " + dossier : "");
@@ -291,7 +296,7 @@
                  (vise[6] && vise[0] ? " (" + nbSam + " le samedi, " + nbDim + " le dimanche)" : "") + ", pour " + M.affiche(totD) + " Euros au débit" +
                  (totC ? " et " + M.affiche(totC) + " Euros au crédit" : "") + " : " +
                  reperees.map(function (l) {
-                   return M.dateFr(l.date) + " (" + JOURS[l.jour] + ")" + (l.piece ? " pièce " + l.piece : "") + (l.libelle ? " " + l.libelle : "") + " " + montant(l) + " Euros";
+                   return M.dateFr(l.date) + " (" + JOURS[l.jour] + ")" + (l.piece ? " pièce " + l.piece : "") + (l.libelle ? " " + l.libelle : "") + " " + montant(l);
                  }).join(" ; ") + ". Merci de nous préciser l'objet professionnel de ces dépenses."
                : "Aucune écriture datée d'un " + joursVises + ".");
       copie = [["Date", "Jour", "Journal", "Pièce", "Facture", "Libellé", "Débit", "Crédit"].join(TAB)].concat(reperees.map(function (l) {
@@ -306,8 +311,8 @@
     $("resultat").textContent = lignes.length && (vise[6] || vise[0]) ? pluriel(reperees.length, "ligne") : "—";
     $("nbSamedi").textContent = vise[6] && lignes.length ? String(nbSam) : "—";
     $("nbDimanche").textContent = vise[0] && lignes.length ? String(nbDim) : "—";
-    $("totDebit").textContent = reperees.length ? M.affiche(totD) : "—";
-    $("totCredit").textContent = reperees.length ? M.affiche(totC) : "—";
+    $("totDebit").textContent = reperees.length && manque !== "débit" ? M.affiche(totD) : "—";
+    $("totCredit").textContent = reperees.length && manque !== "crédit" ? M.affiche(totC) : "—";
     $("nbLues").textContent = String(lues);
     $("periode").textContent = periode || "—";
     $("vide").hidden = !blocage;
@@ -342,7 +347,8 @@
                 r.gras = !!d.vise[k];
                 return r;
               }));
-    f.total("Écritures du week-end : " + d.reperees.length, M.affiche(d.totD) + " €");
+    f.total("Écritures du week-end : " + d.reperees.length + ", au débit", M.affiche(d.totD) + " €");
+    if (d.totC) f.total("Écritures du week-end : " + d.reperees.length + ", au crédit", M.affiche(d.totC) + " €");
     if (d.reperees.length) {
       f.section("Lignes repérées");
       var l = d.reperees.slice(0, MAX_PDF).map(function (x) {

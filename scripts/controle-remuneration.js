@@ -40,8 +40,10 @@ verifie("Allocations familiales à 125 % du PASS : taux de 1,55 %", M.cotisation
 verifie("Maladie à 3 PASS : 8,50 %", M.cotisationsTNS(14418000).maladie, 1225530);
 verifie("Impôt sur le revenu, 50 000 € imposables, 1 part", M.impotRevenu(5000000, 100), 810399);
 verifie("Impôt sur les sociétés, 100 000 € au taux réduit", M.impotSocietes(10000000, true), 637500 + 1437500);
-verifie("Tout dividendes SAS, 500 000 € : PFU, prélèvements sociaux et hauts revenus",
-        M.scenario("sas", 0, hypotheses(500000)).net, 37500000 - 4800000 - 6975000 - 375000);
+// Revenu de référence 375 000 € : minimum de 20 % = 75 000 €, déjà payés 48 000 + 3 750 €, reste 23 250 €.
+// (La valeur attendue avant décembre 2026 oubliait cette contribution différentielle.)
+verifie("Tout dividendes SAS, 500 000 € : PFU, prélèvements sociaux et contributions sur les hauts revenus",
+        M.scenario("sas", 0, hypotheses(500000)).net, 37500000 - 4800000 - 6975000 - 375000 - 2325000);
 
 var sansSeuil = M.scenario("sarl", 0, hypotheses(80000)), sousSeuil = hypotheses(80000);
 sousSeuil.base = 100000000;   // 10 % de 1 000 000 € : tout le dividende reste sous le seuil
@@ -56,6 +58,13 @@ verifie("« mieux » retient le moins élevé du forfait et du barème", M.scena
 // --- 2 bis. Décote, quotient familial, droits acquis, réserve et revenu visé ---
 verifie("Décote, personne seule : impôt de 1 000 € ramené à 1 000 − (897 − 452,50)", M.impotRevenu(1160000 + 909091, 100), 100000 - (89700 - 45250));
 verifie("Pas de décote au-delà de 1 982 € d'impôt", M.impotRevenu(5000000, 100), 810399);
+// Décote limitée à l'impôt : la formule (affichée dans la piste) et le montant retenu sont tous deux rendus.
+var dl = M.impotDetail(1160000 + 137982, 100);
+verifie("Décote limitée : impôt au barème de 151,78 €", dl.brut, 15178);
+verifie("Décote limitée : formule 897 − 151,78 × 45,25 % = 828,32", dl.decoteFormule, 82832);
+verifie("Décote limitée : montant retenu 151,78, impôt nul", dl.decote === 15178 && dl.impot === 0, true);
+var dn = M.impotDetail(1160000 + 909091, 100);
+verifie("Décote non limitée : la formule est le montant retenu", dn.decoteFormule, dn.decote);
 var qf = M.impotDetail(10000000, 300, true);
 verifie("Quotient familial plafonné : 2 demi-parts, avantage limité à 3 614 €", qf.impot, qf.sansDemiParts - 361400);
 var salarie = M.repartition("sas", M.bulletin(4806000).cout, hypotheses(200000), 0);
@@ -137,6 +146,46 @@ verifie("Tranche : revenu pile à la borne, reste dans la tranche avec une marge
 var rt = M.repartition("sas", 4000000, { enveloppe: 8000000, base: 0, parts: 100, couple: false, autres: 0, imposition: "mieux", isReduit: true, tauxAccidents: 100 }, 0);
 verifie("Répartition : la tranche suivie est celle du taux marginal", rt.tranche.taux, rt.tmi);
 
+// Tranche avec quotient familial plafonné : elle doit être la pente réelle de l'impôt, de part et d'autre de chaque borne.
+var tp = M.trancheDetail(10000000, 400, true);
+verifie("Tranche : couple, 4 parts, 100 000 €, quotient plafonné, 30 %", tp.taux + "/" + tp.plafonne, "3000/true");
+verifie("Tranche : 1 000 € de plus coûtent bien 300 €", M.impotRevenu(10100000, 400, true) - M.impotRevenu(10000000, 400, true), 30000);
+[[150, false], [250, false], [250, true], [300, true], [400, true], [600, true], [2000, true], [2000, false]].forEach(function (x) {
+  var faux = 0, r;
+  for (r = 5000000; r < 300000000; r += 1234567) {
+    var t = M.trancheDetail(r, x[0], x[1]), d0 = M.impotDetail(r, x[0], x[1]);
+    if (d0.decote || (t.marge !== null && t.marge < 100000)) continue;
+    if (Math.abs(M.impotRevenu(r + 100000, x[0], x[1]) - d0.impot - t.taux * 10) > 2) faux++;
+    if (t.suivant !== null && t.suivant <= t.taux) faux++;
+  }
+  verifie("Tranche : " + x[0] / 100 + " parts" + (x[1] ? ", couple" : "") + ", le taux est la pente réelle de l'impôt", faux, 0);
+});
+
+// Contributions sur les hauts revenus. Exemple du BOFiP (BOI-IR-CDHR-10, § 380), sans l'enfant à charge
+// (1 500 € de majoration, non saisi dans l'outil) : 31 074 + 1 500 €.
+verifie("Contribution différentielle : exemple du BOFiP", M.differentielle(74000000, 9460100, 832500, true).montant, 3107400 + 150000);
+verifie("Contribution différentielle : rien au seuil de 250 000 €", M.differentielle(25000000, 0, 0, false).montant, 0);
+verifie("Contribution différentielle : décote à 300 000 €, 82,5 % de 50 000 €", M.differentielle(30000000, 3840000, 150000, false).montant, 4125000 - 3840000 - 150000);
+var pc = { enveloppe: 50000000, base: 0, parts: 100, couple: false, autres: 0, imposition: "mieux", isReduit: true, tauxAccidents: 100 };
+var tb = M.repartition("sas", 0, Object.assign({}, pc, { imposition: "bareme" }), 0);
+verifie("Dividendes au barème : CSG déductible retirée du revenu fiscal de référence, (379 250 − 25 789 − 250 000) × 3 %", tb.cehr, 310383);
+verifie("Dividendes au forfait : contribution différentielle de 23 428,50 €", M.repartition("sas", 0, Object.assign({}, pc, { imposition: "pfu" }), 0).cdhr, 2342850);
+
+// SARL, prise en charge par la société : les points sont recalculés à partir de la rémunération décidée.
+[[4500000, 3000000], [8000000, 0], [15000000, 0]].forEach(function (x) {
+  var q = { enveloppe: x[0], base: 1000000, parts: 100, couple: false, autres: x[1], imposition: "mieux", isReduit: true, cotisDivSociete: true };
+  var an = M.analyse("sarl", q), net = an.scenarios.net, max = 0, plafond = null, c, s;
+  for (c = 0; c <= x[0]; c += 10000) {
+    s = M.repartition("sarl", c, q, 0);
+    max = Math.max(max, s.net);
+    if (!plafond && s.droits.auPlafond) plafond = s;
+  }
+  verifie("SARL " + euros(x[0]) + " € : le maximum de net est à moins de 100 € du balayage", net.net > max - 10000 - 100, true);
+  if (net.optimum) verifie("SARL " + euros(x[0]) + " € : l'écart annoncé avec l'optimum est celui des montants affichés", net.optimum.net - net.net, net.ecartOptimum);
+  else verifie("SARL " + euros(x[0]) + " € : l'optimum est celui du balayage, à 1 € près", net.net >= max - 100, true);
+  if (plafond) verifie("SARL " + euros(x[0]) + " € : « jusqu'au plafond » est le plus petit coût, à 10 € près", an.scenarios.plafond.cout <= plafond.cout + 1000, true);
+});
+
 // Plan d'épargne retraite individuel.
 verifie("PER, président : plancher de 10 % du PASS 2025", M.plafondPER("sas", 1000000), 471000);
 verifie("PER, président : 10 % de 60 000 €", M.plafondPER("sas", 6000000), 600000);
@@ -149,7 +198,8 @@ var pPer = { enveloppe: 12000000, base: 0, parts: 100, couple: false, autres: 0,
   var sp = M.repartition(forme, 7000000, pPer, 0), s0 = M.repartition(forme, 7000000, Object.assign({}, pPer, { per: 0 }), 0);
   verifie("PER " + forme + " : net + cotisations + IS + PS + IR + versement = enveloppe", sp.net + sp.cotisations + sp.is + sp.ps + sp.ir + sp.per.versement, pPer.enveloppe);
   verifie("PER " + forme + " : 3 000 € versés, déductibles en entier, l'impôt baisse de l'économie annoncée", [sp.per.deductible, s0.ir - sp.ir].join("/"), [300000, sp.per.economie].join("/"));
-  verifie("PER " + forme + " : le revenu imposable baisse du versement déductible", s0.imposable - sp.imposable, sp.bareme === s0.bareme ? 300000 : s0.imposable - sp.imposable);
+  // Gérant (art. 154 bis) : le versement réduit aussi la déduction de 10 %, le revenu imposable ne baisse que de 90 % du versement.
+  verifie("PER " + forme + " : baisse du revenu imposable", s0.imposable - sp.imposable, sp.bareme === s0.bareme ? (forme === "sarl" ? 270000 : 300000) : s0.imposable - sp.imposable);
   var t = sp.per.versTranche;
   if (t && t.dansPlafond) {
     var sT = M.repartition(forme, 7000000, Object.assign({}, pPer, { per: t.total }), 0);
@@ -167,6 +217,51 @@ if (vt) {
 }
 var pGros = Object.assign({}, pPer, { per: 10000000 }), sg = M.repartition("sas", 7000000, pGros, 0);
 verifie("PER : au-delà du plafond, le versement n'est déductible qu'à hauteur du plafond", sg.per.deductible, sg.per.plafond);
+
+// Gérant à 90 000 € de rémunération, 6 000 € versés : retrait avant la déduction de 10 % (BOI-RSA-GER-20, § 10 et 220).
+var pGer = { enveloppe: 9000000, base: 1000000, parts: 100, couple: false, autres: 0, imposition: "pfu", isReduit: true, per: 600000 };
+var sGer = M.repartition("sarl", 9000000, pGer, 0);
+verifie("PER, gérant : plafond / économie / revenu imposable / impôt", [sGer.per.plafond, sGer.per.economie, sGer.imposable, sGer.ir].join("/"), "708796/162000/5178784/864034");
+var tGer = sGer.per.versTranche, sGer2 = M.repartition("sarl", 9000000, Object.assign({}, pGer, { per: 0 }), 0), tGer2 = sGer2.per.versTranche;
+[[sGer, tGer], [sGer2, tGer2]].forEach(function (x) {
+  // Déduction inchangée au plafond près : on revérifie le versement suggéré à la main (90 % du versement ramène au début de la tranche).
+  verifie("PER, gérant : versement suggéré = plus petit versement qui ramène au début de la tranche",
+          Math.abs(Math.round((x[0].imposableRemuneration - x[1].total) * 0.9) - x[0].tranche.bas) <= 1, true);
+});
+// Autres revenus de 250 000 € : (250 000 + 51 787,84 − 250 000) × 3 % = 1 553,64 € ; avec les 6 000 € réintégrés, 1 715,64 €.
+verifie("PER, gérant : contribution exceptionnelle sans réintégration du versement", M.repartition("sarl", 9000000, Object.assign({}, pGer, { autres: 25000000 }), 0).cehr, 155364);
+verifie("PER, gérant : même versement total suggéré avec ou sans versement déjà fait", tGer.total, tGer2.total);
+// Contribution sur les hauts revenus : le versement du gérant (art. 154 bis) réduit le revenu de référence, celui du président non.
+var pHr = { enveloppe: 80000000, base: 0, parts: 100, couple: false, autres: 0, imposition: "pfu", isReduit: false, tauxAccidents: 100, per: 1000000 };
+["sarl", "sas"].forEach(function (forme) {
+  var avec = M.repartition(forme, 80000000, pHr, 0), sans = M.repartition(forme, 80000000, Object.assign({}, pHr, { per: 0 }), 0);
+  verifie("PER " + forme + " : baisse du revenu de référence", sans.cdhrDetail.reference - avec.cdhrDetail.reference, forme === "sarl" ? 1000000 : 0);
+});
+
+// Président, coût demandé entre 66 852,42 € (brut de 48 060,00 €) et 66 953,36 € (brut de 48 060,01 €, contribution
+// d'équilibre technique due sur tout le salaire) : aucun brut n'a ce coût, le reste va au bénéfice et non aux cotisations.
+var pCet = { enveloppe: 8000000, base: 0, parts: 100, couple: false, autres: 0, imposition: "mieux", isReduit: true, tauxAccidents: 100 };
+[6685242, 6690242, 6695335].forEach(function (cout) {
+  var s = M.repartition("sas", cout, pCet, 0);
+  verifie("SAS, coût demandé " + cout / 100 + " € : brut / part patronale / cotisations / coût / bénéfice",
+          [s.brut, s.detail.patronales, s.cotisations, s.cout, s.is + s.dividende].join("/"), "4806000/1879242/2888971/6685242/1314758");
+  verifie("SAS, coût demandé " + cout / 100 + " € : net + cotisations + IS + PS + IR = enveloppe", s.net + s.cotisations + s.is + s.ps + s.ir, pCet.enveloppe);
+});
+verifie("SAS, premier coût au-dessus du plafond : brut de 48 060,01 €", M.repartition("sas", 6695336, pCet, 0).brut, 4806001);
+var ecartMax = 0;
+for (var coutTest = 0; coutTest <= 60000000; coutTest += 98765) {
+  var sTest = M.repartition("sas", coutTest, Object.assign({}, pCet, { enveloppe: 60000000 }), 0);
+  ecartMax = Math.max(ecartMax, sTest.detail.patronales - sTest.detail.lignes.reduce(function (t, x) { return t + x.patronale; }, 0));
+}
+verifie("SAS : la part patronale ne s'écarte des lignes du bulletin que de l'arrondi (17 centimes au plus)", ecartMax <= 17, true);
+verifie("SAS 900 000 €, PER 20 000 €, « jusqu'au plafond » : cotisations d'un brut de 48 060 €",
+        M.analyse("sas", Object.assign({}, pCet, { enveloppe: 90000000, per: 2000000 })).scenarios.plafond.cotisations, 2888971);
+
+// Indemnité journalière du président : elle part du salaire mensuel arrondi au centime, comme sa piste de calcul.
+[[2441488, 203457, 3344], [2442944, 203579, 3347]].forEach(function (c) {
+  var d = M.droits({ forme: "sas", brut: c[0], assiette: 0 });
+  verifie("SAS, brut " + c[0] / 100 + " € : salaire mensuel retenu / indemnité journalière", d.salaireIj + "/" + d.ij, c[1] + "/" + c[2]);
+});
 
 // --- 3. Hypothèses de la présentation (1 part, pas d'autre revenu, impôt sur les sociétés à 25 %,
 // dividendes imposés au plus favorable du forfait et du barème) ---

@@ -89,7 +89,7 @@
 
         <section class="panel">
           <p class="eyebrow">02 — Contenu du compte</p>
-          <p class="aide-bloc">Dans ACDCompta ou Sage Génération Experts, ouvrez le détail du compte en mode grand livre, copiez son contenu avec Ctrl+C puis collez-le dans cette zone avec Ctrl+V (la ligne de titres peut être copiée ou non). Les lignes antérieures au début du calcul forment le solde d'ouverture.</p>
+          <p class="aide-bloc">Dans ACDCompta ou Sage Génération Experts, ouvrez le détail du compte en mode grand livre, copiez son contenu avec Ctrl+C puis collez-le dans cette zone avec Ctrl+V, ligne de titres comprise. Sans elle, la page demande quelle colonne est le débit et laquelle est le crédit. Les lignes antérieures au début du calcul forment le solde d'ouverture.</p>
           <textarea id="source" class="saisie" spellcheck="false" wrap="off" aria-label="Contenu du compte à coller"></textarea>
         </section>
 
@@ -122,7 +122,7 @@
 
         <section class="panel">
           <p class="eyebrow">04 — Calcul par période</p>
-          <p class="aide-bloc">Le solde change à la date de chaque ligne : chaque période porte intérêts au taux annuel, sur le nombre de jours de la période rapporté à 365 jours.</p>
+          <p class="aide-bloc">Le solde change à la date de chaque ligne : chaque période porte intérêts au taux annuel, sur le nombre de jours de la période rapporté à 365 jours, même dans une année bissextile : 366 jours portent alors un peu plus que le taux annuel.</p>
           <div class="cadre-table">
             <table>
               <thead>
@@ -215,7 +215,7 @@
       ["15/10/2026", "BQ", "512500", "VIR03", "Versement sur compte à terme", "5000,00", ""]
     ]
   };
-  var exemple = function (nature) { return EXEMPLES[nature].map(function (l) { return l.join(TAB); }).join(SAUT); };
+  var exemple = function (nature) { return [["Date", "Journal", "Compte", "Pièce", "Libellé", "Débit", "Crédit"]].concat(EXEMPLES[nature]).map(function (l) { return l.join(TAB); }).join(SAUT); };
   $("source").value = exemple($("nature").value);
   // Changer de nature remplace l'exemple de l'autre nature, sans toucher à un collage de
   // l'utilisateur : sinon l'exemple, lu dans le mauvais sens, donne un solde négatif et 0 €.
@@ -224,12 +224,6 @@
     if ($("source").value.trim() === exemple(autre).trim()) $("source").value = exemple($("nature").value);
   });
 
-  // Place des colonnes (à partir de 0) ; -1 : colonne absente.
-  // Format de l'outil : date, journal, compte, pièce, libellé, débit, crédit.
-  var SEPT_COLONNES = { date: 0, compte: 2, debit: 5, credit: 6 };
-  // Consultation de compte ACD : Date>, Jnl, Pièce, Facture, Libellé, Débit, Lettrage, Crédit, Solde cumulé…
-  var CONSULTATION_ACD = { date: 0, compte: -1, debit: 5, credit: 7 };
-
   // Lit une ligne de titres et repère chaque colonne par son nom, quel que soit l'ordre.
   function lireTitres(c) {
     var p = { date: -1, compte: -1, debit: -1, credit: -1, manque: "" };
@@ -237,8 +231,8 @@
       var n = t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z ]/g, "").trim();
       if (p.date === -1 && /^date/.test(n)) p.date = k;
       else if (p.compte === -1 && /^(compte|comptes|n compte|numero de compte)$/.test(n)) p.compte = k;
-      else if (p.debit === -1 && n === "debit") p.debit = k;
-      else if (p.credit === -1 && n === "credit") p.credit = k;
+      else if (p.debit === -1 && /^(montant )?(au )?debit( eur| euros?)?$/.test(n)) p.debit = k;
+      else if (p.credit === -1 && /^(montant )?(au )?credit( eur| euros?)?$/.test(n)) p.credit = k;
     });
     p.manque = p.debit === -1 ? "Débit" : (p.credit === -1 ? "Crédit" : "");
     return p;
@@ -252,7 +246,28 @@
     var s = String(txt).replace(/[\s  %]/g, "").replace(",", ".");
     return /^\d+(\.\d+)?$/.test(s) ? parseFloat(s) : NaN;
   }
-  function pct(x) { return x.toFixed(2).replace(".", ",") + " %"; }
+  // Deux décimales au moins, et toutes celles du taux saisi : « 4,00 % », « 4,335 % ».
+  function pct(x) { return x.toFixed(10).replace(/(\.\d\d\d*?)0+$/, "$1").replace(".", ",") + " %"; }
+  // Premier jour des douze mois clos à cette date. Une clôture au dernier jour du mois suit une
+  // clôture au dernier jour du même mois : après une clôture au 29/02, l'exercice commence le 01/03.
+  function debutDouzeMois(cloture) {
+    var p = M.decale(cloture, -12), finDuMois = function (d) { return new Date(d.a, d.m, 0).getDate(); };
+    if (cloture.j === finDuMois(cloture)) p.j = finDuMois(p);
+    return deJour(jour(p) + 1);
+  }
+  // Décimales d'un nombre saisi : 2 pour 4,45. Les calculs multiplient des entiers et ne divisent
+  // qu'une fois : un demi-centime exact s'arrondit alors toujours au centime supérieur.
+  function decimales(x) { return (x.toFixed(10).split(".")[1] || "").replace(/0+$/, "").length; }
+  // solde en centimes x taux en % x jours / 365.
+  function interetsPeriode(solde, t, jours, base) {
+    var unite = Math.pow(10, decimales(t));
+    return Math.round(solde * Math.round(t * unite) * jours / (100 * unite * base));
+  }
+  // Part des intérêts au-delà du taux maximal : intérêts x (taux - taux maximal) / taux.
+  function partNonDeductible(interets, t, max) {
+    var unite = Math.pow(10, Math.max(decimales(t), decimales(max))), n = Math.round(t * unite);
+    return Math.round(interets * (n - Math.round(max * unite)) / n);
+  }
   function solde(c) { return (c < 0 ? "-" : "") + M.affiche(Math.abs(c)); }
   function cellule(tr, texte, classe) {
     var td = document.createElement("td");
@@ -305,23 +320,26 @@
 
     var alertes = [], blocage = "", ecritures = [];
     var cloture = M.lireDate(v.cloture), t = taux(v.taux), base = 365;   // base de calcul fixe : 365 jours
-    var debut = v.debut ? M.lireDate(v.debut) : (cloture ? deJour(jour(M.decale(cloture, -12)) + 1) : null);
+    var debut = v.debut ? M.lireDate(v.debut) : (cloture ? debutDouzeMois(cloture) : null);
     if (!cloture) blocage = "Indiquez la date de clôture.";
     else if (!debut) blocage = "La date de début du calcul est illisible.";
     else if (jour(debut) > jour(cloture)) blocage = "Le début du calcul doit précéder la date de clôture.";
     else if (isNaN(t)) blocage = "Indiquez le taux annuel, par exemple 4,00.";
 
     // Lecture du collage.
+    // Sans ligne de titres, rien n'est lu : la page demande le rôle de chaque colonne.
+    var sansTitres = M.titresCollage($("source"), ["date", "compte", "debit", "credit"]);
+    if (sansTitres) blocage = blocage || sansTitres;
     var lues = 0, ignorees = 0, apres = 0, lignes = [], comptes = {}, titres = null;
     v.source.split(/\r?\n/).forEach(function (ligne, i) {
       if (!ligne.trim()) return;
       var c = ligne.split(TAB).map(function (x) { return x.trim(); });
-      if (/^date\b/i.test(c[0])) { titres = lireTitres(c); return; }
+      if (M.estTitres(c)) { titres = lireTitres(c); return; }
+      if (sansTitres || !titres) return;   // en-tête du compte, ou colonnes à indiquer
       lues++;
-      var p = titres || (c.length >= 8 ? CONSULTATION_ACD : SEPT_COLONNES);
+      var p = titres;
       var d = M.lireDate(c[p.date] || ""), refus = "";
-      if (titres && titres.manque) refus = "colonne « " + titres.manque + " » absente de la ligne de titres";
-      else if (!titres && c.length < 6) refus = M.refusColonnes(c.length, 7);
+      if (titres.manque) refus = "colonne « " + titres.manque + " » absente de la ligne de titres";
       else if (!d) refus = M.refusDate(c[p.date]);
       else if (isNaN(M.centimes(c[p.debit] || "")) || isNaN(M.centimes(c[p.credit] || ""))) refus = M.refusMontants(c[p.debit], c[p.credit]);
       if (refus) {
@@ -356,7 +374,7 @@
         if (n > curseur) {
           // Intérêts de la période arrondis au centime : le total est la somme des montants
           // affichés, et le tableau tombe juste.
-          var jours = n - curseur, interets = soldeCourant > 0 ? Math.round(soldeCourant * t / 100 * jours / base) : 0;
+          var jours = n - curseur, interets = soldeCourant > 0 ? interetsPeriode(soldeCourant, t, jours, base) : 0;
           if (soldeCourant < 0) negatif = true;
           periodes.push({ du: deJour(curseur), au: deJour(n - 1), jours: jours, solde: soldeCourant, interets: interets });
           total += interets; cumulJours += jours * soldeCourant;
@@ -372,13 +390,13 @@
     tableauTauxMax(max);
     if (cca && !blocage) {
       var mois = (jour(cloture) - jour(debut) + 1);
-      var douze = iso(debut) === iso(deJour(jour(M.decale(cloture, -12)) + 1));
+      var douze = iso(debut) === iso(debutDouzeMois(cloture));
       if (!douze) alertes.push("La période de calcul ne couvre pas 12 mois (" + mois + " jours) : le taux maximal publié vaut pour un exercice de 12 mois.");
       if (!max) alertes.push("Aucun taux maximal déductible publié dans la liste pour une clôture au " + M.dateFr(cloture) + ".");
       else {
         if (max.provisoire) alertes.push("Le taux maximal des clôtures au " + M.dateFr(cloture) + " n'est pas encore publié : la page retient le dernier connu, " + pct(max.taux) + ", à titre provisoire.");
         if (t > max.taux) {
-          nonDeductible = Math.round(total * (t - max.taux) / t);
+          nonDeductible = partNonDeductible(total, t, max.taux);
           alertes.push("Le taux de " + pct(t) + " dépasse le taux maximal déductible de " + pct(max.taux) + " : " + M.affiche(nonDeductible) + " € d'intérêts sont à réintégrer.");
         }
       }

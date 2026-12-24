@@ -148,12 +148,107 @@ verifie("Avis 2026 : total 341 €", lu26.totalCfe, 341);
 verifie("Avis 2026 : cotisation minimum 341 €", lu26.cotisationMinimum, 341);
 verifie("Autre document : non reconnu", C.lisAvis(["CERTIFICAT D'IMMATRICULATION", "Total 341"]).reconnu, false);
 
+// --- Montants qui ne peuvent pas être négatifs (cadres B et C) : calcul refusé ---
+function refuse(champs) {
+  return !!C.calcule(Object.assign({ annee: 2026, etablissements: etab(9000), assujettiMinimum: false, cotisationMinimum: 500, cvae: 300,
+    regime: "directe", vaDirecte: 100000 }, champs)).erreur;
+}
+verifie("Montants positifs : calcul fait", refuse({}), false);
+verifie("CFE négative d'un second établissement : refusée", refuse({ etablissements: [{ montant: 9000 }, { montant: -500 }] }), true);
+verifie("Dégrèvement négatif : refusé", refuse({ etablissements: etab(9000, -100) }), true);
+verifie("Cotisation minimum négative : refusée", refuse({ cotisationMinimum: -50 }), true);
+verifie("CVAE négative : refusée", refuse({ cvae: -300 }), true);
+verifie("CVAE négative au régime micro, sans objet : calcul fait", refuse({ cvae: -300, regime: "micro", recettesMicro: 100000 }), false);
+
+// --- Micro (1327-S, cadre C) : recettes, achats et rétrocessions en positif ---
+function refuseMicro(champs) { return refuse(Object.assign({ regime: "micro", recettesMicro: 60000, achatsMicro: 20000 }, champs)); }
+verifie("Micro : montants positifs, calcul fait", refuseMicro({}), false);
+verifie("Micro : recettes négatives refusées", refuseMicro({ recettesMicro: -40000 }), true);
+verifie("Micro : achats négatifs refusés", refuseMicro({ achatsMicro: -20000 }), true);
+verifie("Micro : rétrocessions négatives refusées", refuseMicro({ retroMicro: -10000 }), true);
+verifie("Autre régime : achats micro négatifs sans objet", refuse({ achatsMicro: -20000 }), false);
+verifie("Variation de stock BNC négative : acceptée", refuse({ regime: "bnc", postes: { recettes: 100000, stockBnc: -5000 } }), false);
+verifie("Valeur ajoutée connue négative : acceptée", refuse({ vaDirecte: -20000 }), false);
+var micro20 = C.calcule({ annee: 2026, etablissements: etab(1500), assujettiMinimum: false, cotisationMinimum: 300, regime: "micro",
+  recettesMicro: 60000, achatsMicro: 20000 });
+verifie("Micro : 40 000 × 80 % × 1,531 % = 490 €", micro20.plafond, 490);
+verifie("Micro : dégrèvement 1 010 €", micro20.demande, 1010);
+
+// --- Base minimum : cotisation minimum obligatoire (ligne 2) ---
+verifie("Base minimum sans cotisation minimum : refusée", refuse({ assujettiMinimum: true, cotisationMinimum: 0 }), true);
+verifie("Base minimum avec cotisation minimum : calcul fait", refuse({ assujettiMinimum: true, cotisationMinimum: 500 }), false);
+verifie("Hors base minimum, cotisation minimum vide : calcul fait", refuse({ cotisationMinimum: 0 }), false);
+
+// --- Valeur ajoutée non saisie : signalée, jamais comptée à zéro ; un 0 saisi compte ---
+function manque(regime, annee, saisis) {
+  var m = C.vaManquante(regime, annee, function (id) { return saisis.indexOf(id) >= 0; });
+  return m ? m.champ : null;
+}
+[["reel", [], "ventes"], ["reel", ["achats"], "ventes"], ["reel", ["ventes"], null], ["reel", ["redevances", "achats"], null],
+ ["bnc", [], "recettes"], ["bnc", ["achatsBnc", "tvaDed", "tvaRecettes"], "recettes"], ["bnc", ["recettes"], null], ["bnc", ["gains"], null],
+ ["micro", [], "recettesMicro"], ["micro", ["achatsMicro"], "recettesMicro"], ["micro", ["recettesMicro"], null],
+ ["directe", [], "vaDirecte"], ["directe", ["ventes"], "vaDirecte"], ["directe", ["vaDirecte"], null]].forEach(function (x) {
+  verifie("Valeur ajoutée, régime " + x[0] + ", saisis [" + x[1].join(", ") + "]", manque(x[0], 2026, x[1]), x[2]);
+});
+verifie("Refacturations seules, CET 2025 : chiffre d'affaires renseigné", manque("reel", 2025, ["refact"]), null);
+verifie("Refacturations seules, CET 2026 (poste absent) : ventes demandées", manque("reel", 2026, ["refact"]), "ventes");
+
 // --- Tranches de chiffre d'affaires ---
 var t1 = C.tranche("<= 32 600"), t2 = C.tranche("> 32 600 et <= 100 000");
 verifie("Tranche « <= 32 600 » : maximum", t1.max, 32600);
 verifie("Tranche « <= 32 600 » : pas de minimum", t1.min, null);
 verifie("Tranche « > 32 600 et <= 100 000 » : minimum", t2.min, 32600);
 verifie("Tranche « > 32 600 et <= 100 000 » : maximum", t2.max, 100000);
+// Chiffre d'affaires égal à la borne : le signe décide (« > » et « <= » des avis, « >= » et « < »).
+[["> 500 000 et <= 1 000 000", 500000, -1], ["> 500 000 et <= 1 000 000", 1000000, 0], ["> 500 000 et <= 1 000 000", 1000000.5, 1],
+ [">= 500 000,00 et < 1 000 000,00", 499999, -1], [">= 500 000,00 et < 1 000 000,00", 500000, 0], [">= 500 000,00 et < 1 000 000,00", 1000000, 1],
+ ["<= 10 000", 10000, 0], ["< 10 000", 10000, 1], ["> 500 000", 500000, -1], [">= 500 000", 500000, 0]].forEach(function (x) {
+  verifie("Tranche « " + x[0] + " », chiffre d'affaires " + x[1], C.placeTranche(C.tranche(trancheAvis(x[0])), x[1]), x[2]);
+});
+// Tranche lue sur l'avis : nombre sans espace de milliers lu en entier, jamais tronqué.
+function trancheAvis(texte) {
+  return C.lisAvis(["AVIS D'IMPOT 2026", "COTISATION FONCIERE DES ENTREPRISES",
+    "10 - Chiffre d'affaires retenu pour la base minimum (2) " + texte]).trancheCa;
+}
+var t3 = C.tranche(trancheAvis("> 100000 et <= 250000")), t4 = C.tranche(trancheAvis("> 100.000 et <= 250.000"));
+verifie("Avis, tranche sans espace : minimum 100 000", t3 && t3.min, 100000);
+verifie("Avis, tranche sans espace : maximum 250 000", t3 && t3.max, 250000);
+verifie("Avis, tranche avec points : minimum 100 000", t4 && t4.min, 100000);
+verifie("Avis, tranche avec points : maximum 250 000", t4 && t4.max, 250000);
+verifie("Avis, tranche avec espaces insécables", trancheAvis("> 32\u00a0600 et <= 100\u202f000"), "> 32 600 et <= 100 000");
+verifie("Avis, première tranche", trancheAvis("<= 10 000 11 - Autre rubrique"), "<= 10 000");
+verifie("Avis, dernière tranche", trancheAvis("> 500000"), "> 500000");
+verifie("Avis, nombre mal formé : tranche non lue", trancheAvis("> 100 0000 et <= 250 000"), undefined);
+verifie("Avis, seconde borne mal formée : tranche non lue", trancheAvis("> 100 000 et <= 250 0000"), undefined);
+
+// --- Montants de l'avis : espace des milliers perdue, nombre mal formé ---
+function montantsAvis(total, suite) {
+  return C.lisAvis(["AVIS D'IMPOT 2026", "COTISATION FONCIERE DES ENTREPRISES",
+    "23 - Total de cotisation foncière des entreprises " + total].concat(suite || []));
+}
+verifie("Avis, total « 13540 »", montantsAvis("13540").totalCfe, 13540);
+verifie("Avis, total « 1254,00 € »", montantsAvis("1254,00 €").totalCfe, 1254);
+verifie("Avis, total « 13 540 »", montantsAvis("13 540").totalCfe, 13540);
+verifie("Avis, total « 1.254 »", montantsAvis("1.254").totalCfe, 1254);
+verifie("Avis, total suivi d'une autre rubrique", montantsAvis("1 217 24 - Autre rubrique 37").totalCfe, 1217);
+["12 5400", "1254 0000", "1 254,5", "1254,5"].forEach(function (t) {
+  verifie("Avis, total mal formé « " + t + " » : non lu", montantsAvis(t).totalCfe, undefined);
+});
+verifie("Avis, cotisation minimum « 6121 » sans séparateur : à vérifier",
+  montantsAvis("5 000", ["183 - INFORMATION : COTISATION MINIMUM CFE (28) 6121"]).aVerifier.map(function (r) { return r.cle; }).join(), "cotisationMinimum");
+verifie("Avis, total « 13 540 » : rien à vérifier", montantsAvis("13 540").aVerifier.length, 0);
+verifie("Avis, total « 13540 » confirmé par l'addition : rien à vérifier",
+  montantsAvis("13540", ["21 - Total des cotisations 2026 lissées de la ligne 19 13146 22 - Frais de gestion (18) 394"]).aVerifier.length, 0);
+// Colonne suivante serrée contre le montant : son numéro de ligne à trois chiffres n'est pas un groupe de milliers.
+[["612", 612], ["1 254", 1254], ["612,00", 612], ["13540", 13540], ["1 183", 1183]].forEach(function (x) {
+  var serre = montantsAvis(x[0] + " 183 - INFORMATION : COTISATION MINIMUM CFE (28) " + x[0] + " 186 - MONTANT DE VOTRE IMPÔT " + x[0]);
+  verifie("Avis, total « " + x[0] + " 183 - … »", serre.totalCfe, x[1]);
+  verifie("Avis, cotisation minimum « " + x[0] + " 186 - … »", serre.cotisationMinimum, x[1]);
+  verifie("Avis, montant de l'impôt « " + x[0] + " » en fin de ligne", serre.montantImpot, x[1]);
+});
+verifie("Avis, total « 612 183 » sans libellé : milliers", montantsAvis("612 183").totalCfe, 612183);
+verifie("Avis, total « 612 183 24 - … » : milliers", montantsAvis("612 183 24 - Autre rubrique 37").totalCfe, 612183);
+verifie("Avis sans la rubrique : base minimum non lue, et non « Non »", montantsAvis("612").baseMinimum, undefined);
 
 console.log(echecs ? "\n" + echecs + " contrôle(s) en échec." : "\nTous les contrôles sont bons.");
 process.exit(echecs ? 1 : 0);

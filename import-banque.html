@@ -73,7 +73,7 @@
 
         <section class="panel">
           <p class="eyebrow">02 — Relevé</p>
-          <p class="aide-bloc">Une ligne par opération, sur 4 colonnes séparées par des tabulations : date, libellé, débit, crédit. La contrepartie par défaut est utilisée ; une 5e colonne facultative peut porter un autre compte de contrepartie pour l'opération.</p>
+          <p class="aide-bloc">Une ligne par opération, sur 4 colonnes séparées par des tabulations : date, libellé, débit, crédit. La contrepartie par défaut est utilisée ; une 5e colonne facultative peut porter un autre compte de contrepartie pour l'opération. Une ligne datée sans montant (« Solde au 31/12 ») donne une écriture à 0,00 : retirez-la du relevé.</p>
           <textarea id="source" class="saisie" spellcheck="false" wrap="off" aria-label="Relevé à coller"></textarea>
         </section>
 
@@ -145,7 +145,7 @@
     var creditSortie = $("sens").value === "credit";
     $("banque").classList.toggle("erreur", !banque);
 
-    var alertes = [], ops = [], parDate = {}, ignorees = 0, nbDefaut = 0;
+    var alertes = [], ops = [], parDate = {}, ignorees = 0, nbDefaut = 0, signes = [], positives = 0;
     $("source").value.split(/\r?\n/).forEach(function (ligne, i) {
       if (!ligne.trim()) return;
       var c = ligne.split(TAB).map(function (x) { return x.trim(); });
@@ -157,21 +157,36 @@
         alertes.push("Ligne " + (i + 1) + " ignorée : " + M.refusMontants(c[2], c[3]) + ".");
         return;
       }
+      // Certaines banques mettent un signe moins devant les sorties : le montant est pris sans son signe. Un moins dans la colonne
+      // des entrées peut être une sortie ou une correction : la ligne est laissée de côté.
+      var sortie = creditSortie ? cre : deb, entree = creditSortie ? deb : cre;
+      if (entree < 0) {
+        alertes.push("Ligne " + (i + 1) + " ignorée : le " + (creditSortie ? "débit" : "crédit") + " " + M.affiche(entree) + " porte un signe moins dans la colonne des entrées d'argent. Mettez le montant dans la bonne colonne, sans signe.");
+        return;
+      }
+      if (sortie < 0) { signes.push(i + 1); sortie = -sortie; }
+      else if (sortie > 0) positives++;
       // Numéro de pièce : préfixe + date AAMMJJ + rang de l'opération dans la journée.
       var cle = d.a * 10000 + d.m * 100 + d.j;
       parDate[cle] = (parDate[cle] || 0) + 1;
       var piece = prefixe + String(d.a).slice(-2) + M.deux(d.m) + M.deux(d.j) + "-" + M.deux(parDate[cle]);
       if (!c[4]) nbDefaut++;
       ops.push({
-        cle: cle, date: M.dateFr(d), piece: piece, libelle: c[1] || "", contrepartie: c[4] || defaut,
+        cle: cle, rang: parDate[cle], date: M.dateFr(d), piece: piece, libelle: c[1] || "", contrepartie: c[4] || defaut,
         // Par défaut, le débit du relevé est une sortie d'argent ; sinon c'est le crédit.
-        entree: creditSortie ? deb : cre, sortie: creditSortie ? cre : deb
+        entree: entree, sortie: sortie
       });
     });
     if (ignorees) alertes.push(ignorees + " ligne" + (ignorees > 1 ? "s" : "") + " sans date valide ignorée" + (ignorees > 1 ? "s" : "") + ".");
 
-    // Tri par date puis par pièce ; pour chaque opération, la banque puis la contrepartie.
-    ops.sort(function (a, b) { return a.cle - b.cle || (a.piece < b.piece ? -1 : a.piece > b.piece ? 1 : 0); });
+    if (signes.length) {
+      var col = creditSortie ? "crédit" : "débit", pl = signes.length > 1;
+      alertes.push((pl ? signes.length + " montants négatifs" : "Un montant négatif") + " au " + col + " (ligne" + (pl ? "s " : " ") + signes.slice(0, 5).join(", ") + (signes.length > 5 ? "…" : "") + ") : pris sans " + (pl ? "leur" : "son") + " signe, comme " + (pl ? "des sorties" : "une sortie") + " d'argent. " +
+        (positives ? "D'autres montants de cette colonne n'ont pas de signe : le moins peut signaler une annulation, donc une entrée. Vérifiez ces lignes." : "Vérifiez avec le solde du relevé."));
+    }
+
+    // Tri par date puis par rang dans la journée ; pour chaque opération, la banque puis la contrepartie.
+    ops.sort(function (a, b) { return a.cle - b.cle || a.rang - b.rang; });
     var ecritures = [];
     ops.forEach(function (o) {
       // Une entrée d'argent débite la banque, une sortie la crédite ; la contrepartie est inversée.

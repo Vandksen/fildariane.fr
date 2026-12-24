@@ -364,7 +364,7 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
 
         <section class="panel">
           <p class="eyebrow">02 — Grand livre</p>
-          <p class="aide-bloc">Déposez le grand livre des comptes fournisseurs ou clients : un classeur Excel (.xlsx) exporté du logiciel, une ligne par écriture avec au moins les colonnes Compte, Date, Débit et Crédit (et si possible Libellé, N° pièce, Code journal, Type, Lettrage) ; ou l'édition PDF du grand livre d'ACD (« Edition des grands livres »). Le fichier est lu dans votre navigateur, jamais envoyé.</p>
+          <p class="aide-bloc">Déposez le grand livre des comptes fournisseurs ou clients : un classeur Excel (.xlsx) exporté du logiciel, une ligne par écriture avec au moins les colonnes Compte, Date, Débit et Crédit (et si possible Libellé, N° pièce, Code journal, Type, Lettrage) ; ou l'édition PDF du grand livre d'ACD (« Edition des grands livres »). Une ligne « Report », « Solde initial », « Solde N-1 » ou « Solde au 31/12/2025 » sans date, placée avant la première écriture d'un compte, entre dans son solde ; une ligne « Solde initial » ou « À nouveau » sans date y entre aussi en fin de compte (classeur trié par date). Le fichier est lu dans votre navigateur, jamais envoyé.</p>
           <div class="depot" id="depot">
             <button class="btn" type="button" id="choisirFichier">Choisir le grand livre</button>
             <input type="file" id="fichier" accept=".xlsx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden>
@@ -400,11 +400,11 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
             <p class="eyebrow">04 — PDF client et PDF supervision</p>
             <div class="actions">
               <span class="etat" id="etatPdf" role="status"></span>
-              <button class="btn ghost" id="pdfSupervision" type="button" title="Document interne : comptes validés ou supervisés, comptes OK, comptes non traités et notes de supervision">PDF supervision</button>
+              <button class="btn ghost" id="pdfSupervision" type="button" title="Document interne : comptes validés ou supervisés, comptes OK, comptes à justifier au cabinet, comptes non traités et notes de supervision">PDF supervision</button>
               <button class="btn" id="pdf" type="button" title="Questions au client, à remplir">PDF questions client</button>
             </div>
           </div>
-          <p class="aide-bloc"><strong>PDF questions client</strong> : un formulaire à remplir, avec une fiche par compte avec question, telle que relue ci-dessous ; ni comptes OK ni notes de supervision. Le client répond dans Chrome, Edge ou un lecteur PDF puis enregistre le fichier, ou l'imprime et le complète à la main.<br><strong>PDF supervision</strong> : document interne au cabinet, sans les questions : fiches validées ou supervisées, comptes OK et comptes non traités, avec les notes de supervision.</p>
+          <p class="aide-bloc"><strong>PDF questions client</strong> : un formulaire à remplir, avec une fiche par compte avec question, telle que relue ci-dessous ; ni comptes OK ni notes de supervision. Le client répond dans Chrome, Edge ou un lecteur PDF puis enregistre le fichier, ou l'imprime et le complète à la main.<br><strong>PDF supervision</strong> : document interne au cabinet, sans les questions : fiches validées ou supervisées, comptes OK, comptes sans question à justifier au cabinet et comptes non traités, avec les notes de supervision.</p>
           <label class="marque-blanche"><input id="marqueBlanche" type="checkbox" class="bascule" role="switch"> Marque blanche<span class="aide">Sans le logo ni le lien du Fil d’Ariane dans le PDF ; le nom du cabinet, s'il est saisi, prend leur place en tête de page.</span></label>
           <ul class="alertes" id="alertesPdf"></ul>
           <div class="barre-mail">
@@ -454,12 +454,13 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
           <label for="autresComptes">Chercher dans les autres comptes<span class="aide">Un paiement seul sur un autre compte, du montant d'une facture</span></label>
           <span class="reglage-aide">
             <input id="autresComptes" type="checkbox" class="bascule" role="switch" checked>
-            <span class="aide-fiche aide-reglage" tabindex="0" role="img" aria-label="Quand une facture reste ouverte sur un compte et qu'un autre compte n'a pour seule ligne ouverte qu'un paiement du même montant (à l'écart toléré près), la page propose de les rapprocher : le paiement a sans doute été imputé sur le mauvais tiers. Le rapprochement n'est proposé que s'il n'y a qu'un seul paiement possible ; il est affiché sur les deux fiches et se valide ou se rejette comme les autres. Rien n'est modifié dans la comptabilité.">
+            <span class="aide-fiche aide-reglage" tabindex="0" role="img" aria-label="Quand une facture reste ouverte sur un compte et qu'un autre compte n'a pour seule ligne ouverte qu'un paiement du même montant (à l'écart toléré près), la page propose de les rapprocher : le paiement a sans doute été imputé sur le mauvais tiers. Le rapprochement n'est proposé que s'il n'y a qu'un seul paiement possible et que les paiements du compte de la facture n'en ont pas besoin ; il est affiché sur les deux fiches et se valide ou se rejette comme les autres. Rien n'est modifié dans la comptabilité.">
               <span class="icone-texte" data-icone="info" aria-hidden="true"></span>
-              <span class="infobulle-fiche" aria-hidden="true"><span class="ligne-aide"><strong>Principe : </strong>une facture restée ouverte sur un compte, et sur un autre compte un paiement seul (sa seule ligne ouverte) du même montant, à l'écart toléré près : le paiement a sans doute été imputé sur le mauvais tiers.</span><span class="ligne-aide"><strong>Proposition : </strong>seulement quand un seul paiement convient. Elle figure sur les deux fiches et se valide ou se rejette comme les autres rapprochements.</span><span class="ligne-aide"><strong>Comptabilité : </strong>rien n'est modifié ; à vous de reclasser l'écriture si la proposition est juste.</span></span>
+              <span class="infobulle-fiche" aria-hidden="true"><span class="ligne-aide"><strong>Principe : </strong>une facture restée ouverte sur un compte, et sur un autre compte un paiement seul (sa seule ligne ouverte) du même montant, à l'écart toléré près : le paiement a sans doute été imputé sur le mauvais tiers.</span><span class="ligne-aide"><strong>Proposition : </strong>seulement quand un seul paiement convient et que les paiements du compte de la facture n'en ont pas besoin. Elle figure sur les deux fiches et se valide ou se rejette comme les autres rapprochements.</span><span class="ligne-aide"><strong>Comptabilité : </strong>rien n'est modifié ; à vous de reclasser l'écriture si la proposition est juste.</span></span>
             </span>
           </span>
         </div>
+        <p class="aide-bloc">Une facture soldée exactement par plusieurs paiements ou avoirs postérieurs à la date d'analyse est lue comme réglée si une seule combinaison convient ; sinon la question reste posée. Un lettrage dont les lignes ne s'équilibrent pas est signalé sur la fiche, à justifier au cabinet.</p>
       </section>
     </div>
 
@@ -656,12 +657,41 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
     if (aValider.length) alertes.push((aValider.length > 1 ? aValider.length + " journaux à valider" : "1 journal à valider") + " (05 — Journaux) : " +
                                       aValider.map(function (j) { return j.code || "sans code"; }).join(", ") + ". En attendant, le type proposé s'applique.");
     if (lecture.comptes.length === 1 && !lecture.comptes[0].numero && nbLignes) alertes.push("Aucune ligne de titre de compte reconnue : tout le grand livre est lu comme un seul compte.");
+    (lecture.titresIncertains || []).forEach(function (t) {
+      alertes.push(t.ouvert ? "Titre de compte au code inhabituel, ligne " + t.numero + " : « Compte " + t.texte + " ». Un compte est ouvert sous ce code d'après les soldes : à vérifier."
+                            : "Titre de compte non reconnu, ligne " + t.numero + " : « Compte " + t.texte + " ». Les écritures qui suivent sont peut-être celles d'un autre compte que celui où elles sont lues : à vérifier.");
+    });
+    alertes = alertes.concat(alertesLettrage(), alertesLecture(src));
     resultat = blocage ? null : R.analyser(lecture, reglages);
     afficheAlertes($("alertes"), alertes);
     $("vide").hidden = !blocage;
     $("vide").textContent = blocage;
     afficheRecap();
     afficheRevue();
+  }
+
+  // Lettrage absent ou douteux : alertes de la page, reprises dans le PDF supervision, jamais dans le PDF client.
+  function alertesLettrage() {
+    var a = [];
+    if (lecture.sansLettrage) a.push("Aucune colonne de lettrage reconnue dans le classeur : toutes les écritures sont lues comme non lettrées. Si les comptes sont lettrés, nommez la colonne « Lettrage ».");
+    var douteux = lecture.lettrageDouteux || [];
+    if (douteux.length) a.push("La colonne de lettrage ne contient que " + douteux.map(function (v) { return "« " + v + " »"; }).join(" et ") + ", et ces lignes ne se soldent pas dans chaque compte. Elles sont lues comme lettrées, donc sans question. " +
+                                     "Si la colonne dit seulement si la ligne est lettrée ou non, remplacez ces valeurs par « Oui » et « Non » dans le classeur, puis déposez-le à nouveau.");
+    return a;
+  }
+
+  // Édition scannée ou trop longue : pages non lues, et montants lus par reconnaissance de caractères. Ces
+  // mentions figurent aussi dans les deux PDF, qui portent les soldes.
+  function alertesLecture(src, client) {
+    var p = src && src.pages, a = [], feuilles = src && src.feuillesNonLues || [];
+    // Pas dans le PDF client : ces feuilles peuvent répéter les mêmes écritures.
+    if (feuilles.length && !client) a.push("Seule la feuille « " + src.feuille + " » est lue. " + (feuilles.length > 1 ? "D'autres feuilles contiennent aussi des écritures, non lues : " : "Une autre feuille contient aussi des écritures, non lues : ") +
+      feuilles.map(function (n) { return "« " + n + " »"; }).join(", ") + ". Si elles complètent le grand livre, réunissez-les sur une seule feuille, puis déposez à nouveau le classeur.");
+    if (!p) return a;
+    if (p.nonLues) a.push(p.nonLues + (p.nonLues > 1 ? " pages scannées non lues" : " page scannée non lue") + " sur " + p.total + " : comptes et soldes incomplets.");
+    if (p.reste) a.push(p.reste + (p.reste > 1 ? " dernières pages non lues" : " dernière page non lue") + " sur " + p.total + " : comptes et soldes incomplets.");
+    if (p.ocr) a.push("Grand livre scanné, lu par reconnaissance de caractères : " + (client ? "montants et soldes à confirmer." : "vérifiez chaque montant."));
+    return a;
   }
 
   function afficheAlertes(ul, liste) {
@@ -827,7 +857,7 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
     if (sits.indexOf(5) !== -1) tags.push("paiements");
     if (sits.indexOf(8) !== -1) tags.push("doublons");
     if (sits.indexOf(9) !== -1) tags.push("remboursements");
-    if (f.interne && f.interne.length) tags.push("interne");
+    if (f.interne && f.interne.length || f.ecartsLettrage && f.ecartsLettrage.length) tags.push("interne");
     if (sits.indexOf(6) !== -1) tags.push("anciennes");
     if (sits.indexOf(7) !== -1 || f.blocs.litige || f.blocs.douteuse) tags.push("litiges");
     if (f.od) tags.push("od");
@@ -842,14 +872,14 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
   // Groupes « Comptes à contrôler » et « Comptes OK » repliés par l'utilisateur (titre cliqué).
   var groupesReplies = { titreAControler: false, titreComptesOk: false };
   function groupeDe(elt) { return elt.dataset.lettre === "OK" ? "titreComptesOk" : "titreAControler"; }
-  function appliqueFiltre() {
+  function motsCherches() {
     var q = simple($("barreFiltre").querySelector(".recherche-revue").value).replace(/(\d)\s+(?=\d)/g, "$1").replace(/(\d)\.(\d)/g, "$1,$2").trim();
-    var mots = q ? q.split(/\s+/) : [];
-    var garde = function (elt) {
-      return (!filtreActif || elt.dataset.tags.indexOf(" " + filtreActif + " ") !== -1) &&
-             mots.every(function (m) { return elt.dataset.recherche.indexOf(m) !== -1; });
-    };
-    // Nombre de comptes de chaque filtre, avec la recherche en cours mais sans le filtre actif.
+    return q ? q.split(/\s+/) : [];
+  }
+  // Nombre de comptes de chaque filtre, avec la recherche en cours mais sans le filtre actif.
+  // Appelé seul pendant la saisie d'une fiche : elle reste affichée même si elle sort du filtre.
+  function nombresFiltres() {
+    var mots = motsCherches();
     var tous = Object.keys(fichesEcran).map(function (n) { return fichesEcran[n]; }).concat(Array.prototype.slice.call($("comptesOk").children));
     var trouves = tous.filter(function (e) { return mots.every(function (m) { return (e.dataset.recherche || "").indexOf(m) !== -1; }); });
     Array.prototype.forEach.call($("barreFiltre").querySelectorAll("[data-filtre]"), function (b) {
@@ -860,6 +890,14 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
       span.textContent = tous.length ? String(n) : "";
       b.classList.toggle("filtre-vide", !!tous.length && !n);
     });
+  }
+  function appliqueFiltre() {
+    var mots = motsCherches();
+    var garde = function (elt) {
+      return (!filtreActif || elt.dataset.tags.indexOf(" " + filtreActif + " ") !== -1) &&
+             mots.every(function (m) { return elt.dataset.recherche.indexOf(m) !== -1; });
+    };
+    nombresFiltres();
     var vus = 0, total = 0;
     // Une fiche gardée par le filtre reste comptée même quand son groupe est replié.
     Object.keys(fichesEcran).forEach(function (n) { var a = fichesEcran[n], ok = garde(a); a.dataset.garde = ok ? "1" : ""; a.hidden = !ok || groupesReplies[groupeDe(a)]; total++; if (ok) vus++; });
@@ -1138,6 +1176,9 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
   // Comptes OK : tous repris en vert dans le PDF supervision (« Comptes OK »), avec leur supervision.
   function fichesNonTraitees() { return resultat ? resultat.fiches.filter(function (f) { return masque(f); }) : []; }
   function fichesOkPdf() { return resultat ? resultat.fiches.filter(function (f) { return f.ok && !masque(f); }) : []; }
+  // Fiches sans question au client et sans validation (écritures internes seules, question supprimée) : à
+  // justifier au cabinet, reprises dans le PDF supervision.
+  function fichesAJustifier() { return resultat ? resultat.fiches.filter(function (f) { return !horsPdf(f) && !f.ok && !supervisee(f) && (supprimee(f) || !questionDe(f).trim()); }) : []; }
   // Question annulée : supprimée par le collaborateur, ou supervision remplie.
   function annulee(f) { return supprimee(f) || (!f.ok && !!supervision(f).trim()); }
   function avecQuestion() { return resultat ? resultat.fiches.filter(function (f) { return !horsPdf(f) && !f.ok && !annulee(f) && questionDe(f).trim(); }) : []; }
@@ -1240,11 +1281,11 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
     if (reglages.autresComptes) { calcule(); return; }
     var compte = lecture.comptes.filter(function (c) { return c.numero === f.numero; })[0];
     if (!compte) { calcule(); return; }
-    var types = {};
-    R.journaux(lecture, reglages.referentiel).forEach(function (j) { types[j.code] = choix.journaux[j.code] || j.type; });
     var o = {};
     for (var k in reglages) o[k] = reglages[k];
-    o.journaux = types;
+    // Types proposés pour tout le grand livre, distincts des types choisis : un journal inconnu
+    // reste à confirmer, comme dans le calcul complet.
+    o.journauxProposes = R.journaux(lecture, reglages.referentiel);
     o.rejets = {}; o.valides = {};
     Object.keys(choix.decisions).forEach(function (cle) { if (choix.decisions[cle] === "rejete") o.rejets[cle] = true; else if (choix.decisions[cle] === "valide") o.valides[cle] = true; });
     var neuve = R.analyser({ comptes: [compte], ecartees: [] }, o).fiches[0];
@@ -1368,11 +1409,26 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
     reperes(a, f);
     return a;
   }
+  // Report, et lignes écartées d'une édition, compris dans le solde du compte : une ligne chacun en
+  // tête des lignes ouvertes, et une autre quand le dernier solde imprimé est illisible.
+  // client : PDF du client, sans les lignes écartées en tête du compte, à vérifier au cabinet.
+  function lignesSansDetail(f, client) {
+    var rangee = function (texte, v) { return ["", "", "", texte, v > 0 ? M.affiche(v) : "", v < 0 ? M.affiche(-v) : ""]; };
+    return [f.report ? rangee("Report compris dans le solde, sans le détail des écritures", f.report) : null,
+            f.ecarte ? rangee("Lignes écartées à la lecture, comprises dans le solde", f.ecarte) : null,
+            f.soldeIncertain ? rangee("Dernier solde illisible ou de sens douteux dans l'édition : solde à vérifier", 0) : null].filter(Boolean)
+      .concat((client ? [] : f.enTete).map(function (s) { return rangee("Ligne " + s.source + " du classeur, sans date, écartée : non comprise dans le solde, à vérifier", s.montant); }));
+  }
   // Tableau des lignes ouvertes d'une fiche ; une ligne que la question ne vise pas dit pourquoi
   // (facture récente, réglée après la date d'analyse), surlignée en vert.
   function tableLignes(f) {
     var cadre = el("div", "cadre-table"), table = el("table"), corps = el("tbody");
     table.innerHTML = "<thead><tr><th>Date</th><th>Jnl</th><th>Pièce</th><th>Libellé</th><th class=\"droite\">Débit</th><th class=\"droite\">Crédit</th></tr></thead>";
+    lignesSansDetail(f).forEach(function (cols) {
+      var tr = el("tr", "hors");
+      cols.forEach(function (t, k) { tr.appendChild(el("td", k >= 4 ? "droite" : (k === 3 ? "lib" : ""), t)); });
+      corps.appendChild(tr);
+    });
     f.ouvertes.forEach(function (l) {
       var raison = l.visee || l.partiel ? "" : l.regleApres ? "OK · réglée le " + M.dateFr(l.regleApres) : l.aLettrer ? "OK · à lettrer" : l.nature === "facture" && !l.ancienne ? "OK · moins de " + reglages.delai + " mois" : "";
       var internePiece = !l.visee && !l.aLettrer && !l.regleApres && (l.nature === "an" || l.nature === "od");
@@ -1530,6 +1586,7 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
       mentionAnnulee.hidden = supprimee(f) || !nulle;
       zs.classList.toggle("remplie", !!ts.value.trim());
       reperes(a, f);
+      nombresFiltres();
       afficheRecap();
     });
     zs.classList.toggle("remplie", !!ts.value.trim());
@@ -1543,6 +1600,7 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
       retablir.hidden = m.question === undefined;
       majCompteur();
       reperes(a, f);
+      nombresFiltres();
       afficheRecap();
     };
     ta.addEventListener("input", function () { garde(ta.value); });
@@ -1559,7 +1617,7 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
 
   function libelleLigne(l) {
     return (l.type === "od" ? "OD · " : l.type === "an" && !/nouveau/i.test(l.libelle) ? "À nouveau · " : "") + l.libelle + (l.partiel ? " (lettrage partiel " + l.lettrage + ")" : "") +
-           (l.regleApres ? " — réglée le " + M.dateFr(l.regleApres) + ", après la date d'analyse" : "") +
+           (l.regleApres ? " — réglée " + (l.reglePar ? "en " + l.reglePar + " fois, la dernière " : "") + "le " + M.dateFr(l.regleApres) + ", après la date d'analyse" : "") +
            (l.doublon ? " — doublon probable de l'écriture du " + M.dateFr(l.doublon.ligne.date) + (l.doublon.ligne.piece ? " (pièce " + l.doublon.ligne.piece + ")" : "") + (l.doublon.ligne.lettre ? ", déjà lettrée" : "") : "");
   }
 
@@ -1571,6 +1629,11 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
     while (texte.length > 1 && P.largeur(texte + "…", taille, gras) > max) texte = texte.slice(0, -1);
     return texte + "…";
   }
+  // Taille d'écriture d'un montant : réduite s'il dépasse sa colonne, car un montant coupé serait faux.
+  function tailleMontant(texte, max, taille) {
+    var l = P.largeur(texte, taille);
+    return l > max ? Math.floor(taille * max / l * 100) / 100 : taille;
+  }
   function nomPdf(mode) {
     var propre = function (t) { return String(t).replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim(); };
     var d = reglages.dateAnalyse;
@@ -1580,7 +1643,8 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
 
   // Deux PDF : mode « client » (par défaut), les seules fiches avec question, à remplir par le
   // client ; mode « supervision », document interne au cabinet sans les questions : fiches
-  // validées ou supervisées, comptes OK et comptes non traités, avec les notes de supervision.
+  // validées ou supervisées, comptes OK, comptes sans question à justifier au cabinet et comptes
+  // non traités, avec les notes de supervision.
   function documentPdf(mode) {
     var supervisionPdf = mode === "supervision";
     var doc = P.creer(), y, clients = $("sens").value === "clients", jour = new Date();
@@ -1605,6 +1669,7 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
       if (!supervisionPdf) { sortent = lignes.filter(function (l) { return (f.interne || []).indexOf(l) !== -1; }); texte = "Autres écritures, traitées par le cabinet"; }
       else if (lignesAn.length > 30) { sortent = lignesAn; texte = "Soldes repris de l'exercice précédent"; }
       var rangs = lignes.filter(function (l) { return sortent.indexOf(l) === -1; }).map(function (l) { return { l: l, cols: colonnesLigne(l) }; });
+      rangs = lignesSansDetail(f, !supervisionPdf).map(function (cols) { return { resume: true, cols: cols }; }).concat(rangs);
       if (sortent.length) rangs.push(resume(sortent, texte));
       return rangs;
     };
@@ -1667,7 +1732,7 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
     if (supervisionPdf) {
       section("Objet");
       y += 8;
-      y = doc.paragraphe(G, y, W, "Document interne au cabinet, à ne pas transmettre au client : comptes validés ou supervisés, comptes OK et comptes non traités au " + dateA +
+      y = doc.paragraphe(G, y, W, "Document interne au cabinet, à ne pas transmettre au client : comptes validés ou supervisés, comptes OK, comptes à justifier au cabinet et comptes non traités au " + dateA +
         ", avec les notes de supervision. Les questions posées au client figurent dans le PDF client.", { taille: 9, couleur: "encre" }) - 4;
     } else {
     section("Comment répondre");
@@ -1694,18 +1759,22 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
     y += 6;
     var chiffres = supervisionPdf
       ? [[String(resultat.recap.comptes), "comptes analysés"], [String(avecQuestion().length), "avec question au client"],
-         [String(fichesValidees().length), "validés ou supervisés"], [String(fichesOkPdf().length), "comptes OK"], [String(fichesNonTraitees().length), "non traités"],
-         [M.affiche(montantQuestion()) + " €", "montant en question"]]
+         [String(fichesValidees().length), "validés ou supervisés"], [String(fichesOkPdf().length), "comptes OK"],
+         [String(fichesAJustifier().length), "à justifier au cabinet"], [String(fichesNonTraitees().length), "non traités"],
+         [String(resultat.recap.soldes), "comptes soldés"], [M.affiche(montantQuestion()) + " €", "montant en question"]]
       : [[String(resultat.recap.comptes), "comptes analysés"], [String(compteOk().length), "comptes sans question"],
          [String(avecQuestion().length), "comptes avec question"]];
-    var lc = (W - 6 * (chiffres.length - 1)) / chiffres.length;
+    // PDF supervision : deux rangées de quatre ; les comptes analysés sont la somme des six autres comptes.
+    var parRang = Math.min(4, chiffres.length), lc = (W - 6 * (parRang - 1)) / parRang;
     chiffres.forEach(function (c, k) {
-      var x = G + k * (lc + 6);
+      if (k && k % parRang === 0) y += 46;
+      var x = G + (k % parRang) * (lc + 6);
       doc.rectangle(x, y, lc, 40, "fond");
       doc.texte(x + 10, y + 18, c[0], { taille: 13, gras: true, couleur: "bleu" });
       doc.texte(x + 10, y + 31, c[1], { taille: 7.5, couleur: "gris" });
     });
     y += 44;
+    (supervisionPdf ? alertesLettrage() : []).concat(alertesLecture(source(), !supervisionPdf)).forEach(function (t) { y = doc.paragraphe(G, y + 12, W, t, { taille: 9, gras: true, couleur: "rouge" }) - 8; });
 
     if (!supervisionPdf) {
     // Une fiche par compte avec question, gardée sur une page quand elle y tient.
@@ -1748,7 +1817,8 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
           if (!t) return;
           // Le résumé occupe les colonnes Date à Libellé.
           var x = rg.resume && k === 3 ? bords[0] : bords[k], larg = rg.resume && k === 3 ? COLS[0].l + COLS[1].l + COLS[2].l + COLS[3].l : COLS[k].l;
-          doc.texte(x, y, ajuste(t, larg - 6, 8.5, k === 1 && l.type === "od"), { taille: 8.5, couleur: couleur, gras: k === 1 && l.type === "od", align: COLS[k].droite ? "droite" : "" });
+          if (COLS[k].droite) { doc.texte(x, y, t, { taille: tailleMontant(t, larg - 6, 8.5), couleur: couleur, align: "droite" }); return; }
+          doc.texte(x, y, ajuste(t, larg - 6, 8.5, k === 1 && l.type === "od"), { taille: 8.5, couleur: couleur, gras: k === 1 && l.type === "od" });
         });
         doc.trait(G, y + 4, D, y + 4);
       });
@@ -1821,8 +1891,9 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
 
     // Fiche verte (comptes validés, supervisés ou OK) : l'extrait du grand livre et la
     // supervision, sans question ni cadre de réponse. mention : « Validé », « Supervisé », « OK ».
-    var ficheVerte = function (f, mention, rouge) {
-      var fond = rouge ? "rougeFond" : "vertFond", trait = rouge ? "rouge" : "vert";
+    // teinte : "rouge" (non traité), "bleu" (à justifier au cabinet, avec le motif), vert sinon.
+    var ficheVerte = function (f, mention, teinte) {
+      var fond = teinte === "rouge" ? "rougeFond" : teinte ? "fond" : "vertFond", trait = teinte || "vert";
       var sup = supervision(f).trim().replace(/\s+/g, " ");
       var lignesSup = sup ? P.couper("Supervision : " + sup, W - 16, 8.5).length : 0;
       var rangs = lignesPdf(f);
@@ -1832,7 +1903,7 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
       place(60);
       doc.rectangle(G, y, W, 22, fond);
       doc.rectangle(G, y, 3, 22, trait);
-      doc.texte(G + 10, y + 15, ajuste((f.numero ? f.numero + "  " : "") + f.nom, W - 250, 10.5, true), { taille: 10.5, gras: true, couleur: trait });
+      doc.texte(G + 10, y + 15, ajuste((f.numero ? f.numero + "  " : "") + f.nom, W - 270, 10.5, true), { taille: 10.5, gras: true, couleur: trait });
       doc.texte(D - 8, y + 15, mention + " — solde au " + dateA + " : " + M.affiche(Math.abs(f.solde)) + " €" + (f.solde < 0 ? " créditeur" : (f.solde > 0 ? " débiteur" : "")), { taille: 8.5, couleur: trait, align: "droite" });
       y += 22;
       var x0 = G, bords = COLS.map(function (c) { var d = x0; x0 += c.l; return c.droite ? x0 : d; });
@@ -1849,8 +1920,9 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
         y += 10;
         rg.cols.forEach(function (t, k) {
           if (!t) return;
-          var larg = rg.resume && k === 3 ? COLS[0].l + COLS[1].l + COLS[2].l + COLS[3].l : COLS[k].l;
-          doc.texte((rg.resume && k === 3 ? bords[0] : bords[k]) + (k === 0 || (rg.resume && k === 3) ? 4 : 0) - (COLS[k].droite ? 4 : 0), y, ajuste(t, larg - 8, 8.5), { taille: 8.5, couleur: rg.resume ? "gris" : "encre", align: COLS[k].droite ? "droite" : "" });
+          var larg = rg.resume && k === 3 ? COLS[0].l + COLS[1].l + COLS[2].l + COLS[3].l : COLS[k].l, couleur = rg.resume ? "gris" : "encre";
+          if (COLS[k].droite) { doc.texte(bords[k] - 4, y, t, { taille: tailleMontant(t, larg - 8, 8.5), couleur: couleur, align: "droite" }); return; }
+          doc.texte((rg.resume && k === 3 ? bords[0] : bords[k]) + (k === 0 || (rg.resume && k === 3) ? 4 : 0), y, ajuste(t, larg - 8, 8.5), { taille: 8.5, couleur: couleur });
         });
         y += 4;
       });
@@ -1863,6 +1935,13 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
         doc.paragraphe(G + 8, y + 10, W - 16, t, { taille: 8.5, couleur: trait, interligne: 11 });
         y += hl;
       });
+      if (teinte === "bleu" && f.interneTexte) {
+        var hi = P.couper(f.interneTexte + ".", W - 16, 8.5).length * 11 + 8;
+        place(hi);
+        doc.rectangle(G, y, W, hi, fond);
+        doc.paragraphe(G + 8, y + 10, W - 16, f.interneTexte + ".", { taille: 8.5, couleur: trait, interligne: 11 });
+        y += hi;
+      }
       if (sup) {
         var hs = lignesSup * 11 + 8;
         place(hs);
@@ -1878,10 +1957,13 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
       var oks = fichesOkPdf();
       if (oks.length) section("Comptes OK");
       oks.forEach(function (f) { ficheVerte(f, "OK"); });
+      var aJustifier = fichesAJustifier();
+      if (aJustifier.length) section("Comptes sans question au client, à justifier au cabinet");
+      aJustifier.forEach(function (f) { ficheVerte(f, supprimee(f) ? "Question supprimée" : "À justifier", "bleu"); });
       // Comptes « Ne pas traiter » : sur fond rouge clair, avec leur note éventuelle.
       var nonTraites = fichesNonTraitees();
       if (nonTraites.length) section("Comptes non traités");
-      nonTraites.forEach(function (f) { ficheVerte(f, "Non traité", true); });
+      nonTraites.forEach(function (f) { ficheVerte(f, "Non traité", "rouge"); });
     }
 
     // Pied de chaque page : le dossier et le numéro de page.
@@ -1937,9 +2019,13 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
     var lu = excel ? f.arrayBuffer().then(window.Tableur.lireXlsx).then(function (x) {
       // Première feuille qui porte des titres reconnus, sinon la première.
       var feuille = x.feuilles.filter(function (fe) { return !R.lireTableau(fe.lignes.slice(0, 30)).titresManquants; })[0] || x.feuilles[0];
-      return { type: "tableau", nom: f.name, lignes: feuille ? feuille.lignes : [] };
-    }) : window.MiniLecteur.lireDocument(f, { etat: function (txt) { etat.textContent = txt; }, pagesMax: 1000 }).then(function (doc) {
-      return { type: "edition", nom: f.name, texte: doc.texte };
+      var src = { type: "tableau", nom: f.name, lignes: feuille ? feuille.lignes : [] };
+      var autres = x.feuilles.filter(function (fe) { return fe !== feuille && R.lireTableau(fe.lignes).comptes.some(function (c) { return c.lignes.length; }); });
+      if (autres.length) { src.feuille = feuille.nom; src.feuillesNonLues = autres.map(function (fe) { return fe.nom; }); }
+      return src;
+    }) : window.MiniLecteur.lireDocument(f, { etat: function (txt) { etat.textContent = txt; }, pagesMax: 1000, pagesOcrMax: 60, signale: false }).then(function (doc) {
+      // Pages lues ou non : gardées avec le texte, pour que l'alerte revienne à l'ouverture du dossier.
+      return { type: "edition", nom: f.name, texte: doc.texte, pages: { total: doc.total, reste: doc.reste, nonLues: doc.scanneesNonLues, ocr: doc.ocr } };
     });
     lu.then(function (src) {
       $("source").value = JSON.stringify(src);
@@ -1983,7 +2069,7 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
     var etat = $("etatReferentiel");
     etat.dataset.occupe = "1";
     etat.textContent = "Lecture de « " + f.name + " »…";
-    window.MiniLecteur.lireDocument(f, { etat: function (txt) { etat.textContent = txt; } }).then(function (doc) {
+    window.MiniLecteur.lireDocument(f, { etat: function (txt) { etat.textContent = txt; }, pagesOcrMax: 60 }).then(function (doc) {
       delete etat.dataset.occupe;
       var liste = R.lireJournaux(doc.texte);
       if (!liste.length) { etat.textContent = "Aucun journal reconnu dans « " + f.name + " » : il faut la liste des codes journaux (N°, code, libellé)."; return; }

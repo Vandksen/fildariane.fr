@@ -225,7 +225,7 @@ td.montant, th.montant { text-align: right; font-family: var(--mono); white-spac
               <tbody id="dates"></tbody>
             </table>
           </div>
-          <p class="aide-bloc">Le fichier s'importe dans Outlook, Google Agenda ou Calendrier (Apple) ; chaque événement rappelle la période de renouvellement, la taxe au barème actuel et le délai de grâce. INPI : fin de validité au jour anniversaire du dépôt, renouvellement dans l'année qui précède. EUIPO : fin de validité au dernier jour du mois anniversaire, renouvellement dans les 6 mois qui précèdent. Les deux offices accordent ensuite un délai de grâce de 6 mois, avec un supplément.</p>
+          <p class="aide-bloc">Le fichier s'importe dans Outlook, Google Agenda ou Calendrier (Apple) ; chaque événement rappelle la période de renouvellement, la taxe au barème actuel et le délai de grâce. Fin de validité au jour anniversaire du dépôt, 10 ans après. Renouvellement dans l'année qui précède à l'INPI, dans les 6 mois qui précèdent à l'EUIPO. Les deux offices accordent ensuite un délai de grâce de 6 mois, avec un supplément.</p>
         </section>
 
         <section class="panel">
@@ -503,12 +503,13 @@ td.montant, th.montant { text-align: right; font-family: var(--mono); white-spac
     afficheClasses();
     var alertes = [], lu = T.lireClasses($("classes").value), n = lu.classes.length;
     var date = M.lireDate($("dateDepot").value), offices = choisis();
-    var marge = M.centimes($("marge").value), taux = parseFloat(String($("tauxTva").value).replace(",", "."));
+    var marge = M.centimes($("marge").value), tauxLu = $("tauxTva").value.replace(/[\s%]/g, "").replace(",", "."),
+        taux = /^(\d+\.?\d*|\.\d+)$/.test(tauxLu) ? parseFloat(tauxLu) : NaN;
     if (!n) alertes.push("Retenez au moins une classe de Nice.");
     if (!offices.length) alertes.push("Choisissez au moins un office.");
     if (!date) alertes.push("Indiquez la date de dépôt pour le calendrier.");
     if (isNaN(marge) || marge < 0) { alertes.push("Marge illisible : elle est comptée à zéro."); marge = 0; }
-    if (isNaN(taux) || taux < 0) taux = 0;
+    if (isNaN(taux)) { if (marge) alertes.push("Taux de TVA illisible : la TVA sur les honoraires est comptée à zéro."); taux = 0; }
 
     // Détail des taxes, office par office.
     var corps = $("detail"), debours = 0;
@@ -634,8 +635,8 @@ td.montant, th.montant { text-align: right; font-family: var(--mono); white-spac
     if (d.echeances.length) {
       f.section("Échéances");
       f.tableau([{ nom: "Événement", largeur: 299 }, { nom: "Office", largeur: 100 }, { nom: "Date", largeur: 100, droite: true }], d.echeances);
-      f.texte("INPI : fin de validité au jour anniversaire du dépôt, renouvellement dans l'année qui précède. EUIPO : fin de validité au dernier jour " +
-              "du mois anniversaire, renouvellement dans les 6 mois qui précèdent. Les deux offices accordent ensuite un délai de grâce de 6 mois, avec un supplément.");
+      f.texte("Fin de validité au jour anniversaire du dépôt, 10 ans après. Renouvellement dans l'année qui précède à l'INPI, " +
+              "dans les 6 mois qui précèdent à l'EUIPO. Les deux offices accordent ensuite un délai de grâce de 6 mois, avec un supplément.");
     }
     f.section("Barèmes appliqués");
     f.texte(d.offices.map(function (o) {
@@ -666,7 +667,17 @@ td.montant, th.montant { text-align: right; font-family: var(--mono); white-spac
     }
     classesExemple = false;
   });
-  document.addEventListener("mini-outils-reinitialise", function () { classesExemple = false; });
+  // Exemple remis en entier (activité comprise) : une nouvelle activité retire à nouveau ses classes.
+  // Un dossier rouvert, dont l'activité ou les classes diffèrent, garde les siennes.
+  document.addEventListener("mini-outils-reinitialise", function () {
+    classesExemple = ["activite", "classes", "libelles"].every(function (id) { return $(id).value === $(id).defaultValue; });
+  });
+  // « Vider » (bouton commun) n'efface pas les champs cachés : les classes sont retirées ici.
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest || !e.target.closest("#vider")) return;
+    ecrit([], []);
+    $("etatLibelle").textContent = "";
+  });
 
   // Sources des barèmes.
   OFFICES.forEach(function (o) {

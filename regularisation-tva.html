@@ -128,13 +128,13 @@
               <option value="oui">Collectée</option>
             </select>
           </div>
-          <div class="champ" id="champTvaCession" hidden>
-            <label for="tvaCession">TVA collectée sur la cession<span class="aide">Plafond du complément de déduction</span></label>
-            <input id="tvaCession" class="droite" type="text" inputmode="decimal" placeholder="2000,00">
-          </div>
           <div class="champ" id="champCoefNouveau" hidden>
             <label for="coefNouveau" id="libCoefNouveau">Nouveau coefficient de déduction<span class="aide">En %</span></label>
             <input id="coefNouveau" class="droite" type="text" inputmode="decimal" placeholder="0">
+          </div>
+          <div class="champ" id="champCoefAdmission" hidden>
+            <label for="coefAdmission">Coefficient d'admission du bien<span class="aide">En %, 100 sauf exclusion légale ; déjà compris dans les coefficients de déduction, il sert au seuil de 10 points</span></label>
+            <input id="coefAdmission" class="droite" type="text" inputmode="decimal" placeholder="100" value="100">
           </div>
           <ul class="alertes" id="alertes"></ul>
         </section>
@@ -233,7 +233,7 @@
 (function () {
   "use strict";
   var M = window.MiniOutils, $ = M.$;
-  var ids = ["dossier", "cas", "nature", "base", "taux", "tauxAutre", "deduction", "coefInitial", "dateAcq", "dateEvt", "taxee", "tvaCession", "coefNouveau",
+  var ids = ["dossier", "cas", "nature", "base", "taux", "tauxAutre", "deduction", "coefInitial", "dateAcq", "dateEvt", "taxee", "coefNouveau", "coefAdmission",
              "cptReverse", "cptDeductible", "cptContrepartie", "piece"];
   // Contrepartie proposée quand le champ est vide (PCG modifié par le règlement ANC 2022-06, exercices
   // ouverts depuis le 1er janvier 2025) : cession, 657 « Valeurs comptables des immobilisations
@@ -245,13 +245,13 @@
 
   var CAS = {
     cession: { titre: "Cession du bien", date: "Date de la cession",
-      aide: "Bien cédé pendant sa période de déduction. Cession taxée : le bien est réputé affecté à une activité taxée pour les années restantes (complément si la déduction initiale était incomplète). Cession non taxée : reversement de la TVA déduite pour les années restantes." },
+      aide: "Bien cédé pendant sa période de déduction. Cession taxée : le bien est réputé affecté à une activité taxée pour les années restantes (complément si la déduction initiale était incomplète). Ce complément n'est pas plafonné à la TVA collectée sur la cession : le BOFiP n'énonce pas de plafond (BOI-TVA-DED-60-20-30, n° 60). L'article 207 de l'annexe II au CGI n'a pas été lu directement : vérifiez-le avant de déclarer. Cession non taxée : reversement de la TVA déduite pour les années restantes." },
     utilisation: { titre: "Changement d'utilisation", date: "Date du changement", coef: "Nouveau coefficient de déduction",
       aide: "Modification de l'utilisation du bien : passage d'une activité taxée à une activité exonérée, ou l'inverse. Régularisation globale sur les années restantes, d'après l'écart entre le nouveau coefficient et le coefficient initial." },
     annuelle: { titre: "Régularisation annuelle", date: "Une date de l'année régularisée", coef: "Coefficient définitif de l'année",
-      aide: "Chaque année de la période de déduction après celle de l'acquisition : régularisation d'un cinquième ou d'un vingtième de l'écart, seulement si le coefficient de l'année s'écarte de plus de 10 points du coefficient initial. À déclarer au plus tard le 25 avril de l'année suivante." },
+      aide: "Chaque année de la période de déduction après celle de l'acquisition : régularisation d'un cinquième ou d'un vingtième de l'écart, seulement si le produit des coefficients d'assujettissement et de taxation varie de plus de 10 points (BOI-TVA-DED-60-10). Quand le coefficient d'admission est de 100 %, c'est l'écart des coefficients de déduction. À déclarer au plus tard le 25 avril de l'année suivante." },
     cessation: { titre: "Cessation d'activité taxable", date: "Date de la cessation",
-      aide: "Le bien est conservé mais ne sert plus à une activité ouvrant droit à déduction : reversement de la TVA déduite pour les années restantes de la période." }
+      aide: "Le bien est conservé mais ne sert plus à une activité ouvrant droit à déduction : reversement de la TVA déduite pour les années restantes de la période. Un bien meuble prélevé ou conservé lors de la cessation de toute l'activité relève, lui, d'une livraison à soi-même (BOI-TVA-DED-60-20-10, n° 50)." }
   };
 
   function pourcent(c) { return M.affiche(c).replace(/,00$/, "") + " %"; }
@@ -260,14 +260,22 @@
   function lisible(s) { return s.replace(/\u202f/g, "\u00a0"); }
   function euros(c) { return lisible(M.affiche(c)) + "\u00a0€"; }
   function arrondiEuro(c) { return Math.round(c / 100) * 100; }   // CGI, art. 1724 : euro le plus proche
+  // Régularisation au centime le plus proche, le demi-centime s'éloignant de zéro dans les deux sens.
+  function auCentime(numerateur, diviseur) { return (numerateur < 0 ? -1 : 1) * Math.round(Math.abs(numerateur) / diviseur); }
   function apres(d1, d2) { return d1.a !== d2.a ? d1.a > d2.a : d1.m !== d2.m ? d1.m > d2.m : d1.j >= d2.j; }
 
-  function references(cas, nature, cibs) {
+  // Complément sur une cession taxée : la formule du BOFiP n'énonce pas de plafond.
+  var SANS_PLAFOND = "BOI-TVA-DED-60-20-30, n° 60 : cession soumise à la TVA, coefficient de déduction réputé égal à 1 pour les années restantes, sans plafond énoncé. L'article 207 de l'annexe II au CGI n'a pas été lu directement.";
+  // Cessation, bien meuble : livraison à soi-même et non régularisation (BOI-TVA-DED-60-20-10, n° 50 et 80 ; BOI-TVA-DED-60-20-30, n° 100).
+  var RESERVE_MEUBLE = "Bien meuble et cessation de toute l'activité : si le bien est prélevé ou conservé, le BOFiP prévoit la taxation d'une livraison à soi-même, sans régularisation par cinquièmes (BOI-TVA-DED-60-20-10, n° 50 ; BOI-TVA-DED-60-20-30, n° 100). Le calcul par cinquièmes ne vaut que si l'activité se poursuit sans ouvrir droit à déduction, par exemple en franchise en base (BOI-TVA-DED-60-20-10, n° 70 et 80).";
+
+  function references(cas, nature, cibs, taxee) {
     var immeuble = nature === "immeuble";
     if (!cibs) {
       var r = ["Article 207 de l'annexe II au CGI : période de régularisation de " + (immeuble ? "vingt ans pour les immeubles" : "cinq ans pour les biens meubles") +
                (cas === "annuelle" ? ", régularisation annuelle au-delà d'un écart de 10 points" : cas === "cession" ? ", régularisation globale en cas de cession" : ", régularisation globale en cas de modification de l'utilisation") + "."];
       r.push("BOI-TVA-DED-60-20-10 et BOI-TVA-DED-60-20-20 (régularisations globales) ; BOI-TVA-DED-60-10 (régularisations annuelles).");
+      if (cas === "cession" && taxee) r.push(SANS_PLAFOND);
       r.push("CGI, art. 1724 : montants déclarés arrondis à l'euro le plus proche.");
       return r;
     }
@@ -277,6 +285,7 @@
     if (cas === "utilisation" || cas === "cessation") c.push("CIBS, art. " + (immeuble ? "L. 231-32" : "L. 223-32") + " : modification de l'utilisation d'un bien d'investissement, régularisation globale.");
     if (cas === "annuelle") c.push("CIBS, art. L. 223-9 : proportion d'utilisation réelle (ancien coefficient d'assujettissement).");
     c.push("Article 207 de l'annexe II au CGI : modalités de calcul" + (cas === "annuelle" ? ", dont le seuil de 10 points" : "") + ". Les dispositions réglementaires restent applicables jusqu'à leur reprise dans la partie réglementaire du CIBS.");
+    if (cas === "cession" && taxee) c.push(SANS_PLAFOND);
     return c;
   }
 
@@ -298,8 +307,8 @@
     $("aideCas").textContent = C.aide;
     $("libDateEvt").textContent = C.date;
     $("champTaxee").hidden = cas !== "cession";
-    $("champTvaCession").hidden = !(cas === "cession" && v.taxee === "oui");
     $("champCoefNouveau").hidden = !C.coef;
+    $("champCoefAdmission").hidden = cas !== "annuelle";
     if (C.coef) $("libCoefNouveau").firstChild.textContent = C.coef;
     $("champTauxAutre").hidden = v.taux !== "autre";
     $("champCoefInitial").hidden = v.deduction !== "partielle";
@@ -310,11 +319,13 @@
     var coefInit = v.deduction === "totale" ? 10000 : v.deduction === "aucune" ? 0 : coef(v.coefInitial);
     var dA = M.lireDate(v.dateAcq), dE = M.lireDate(v.dateEvt);
     var coefNouv = C.coef ? coef(v.coefNouveau) : NaN;
-    var tvaCession = v.tvaCession ? M.centimes(v.tvaCession) : null;
+    var admission = cas === "annuelle" ? coef(v.coefAdmission || "100") : 10000;
+    var admissionBasse = admission < coefInit || admission < coefNouv;   // déduction = assujettissement × taxation × admission
     $("base").classList.toggle("erreur", isNaN(base) || base <= 0);
     $("tauxAutre").classList.toggle("erreur", v.taux === "autre" && isNaN(taux));
     $("coefInitial").classList.toggle("erreur", v.deduction === "partielle" && isNaN(coefInit));
     $("coefNouveau").classList.toggle("erreur", !!C.coef && isNaN(coefNouv));
+    $("coefAdmission").classList.toggle("erreur", cas === "annuelle" && (!(admission > 0) || admissionBasse));
     $("dateAcq").classList.toggle("erreur", !dA);
     $("dateEvt").classList.toggle("erreur", !dE || (dA && !apres(dE, dA)));
 
@@ -324,7 +335,8 @@
     else if (!dA || !dE) blocage = "Renseignez les deux dates.";
     else if (!apres(dE, dA)) blocage = "L'événement ne peut pas précéder l'acquisition.";
     else if (C.coef && isNaN(coefNouv)) blocage = "Renseignez le " + C.coef.toLowerCase() + ", entre 0 et 100.";
-    else if (cas === "cession" && v.taxee === "oui" && tvaCession !== null && (isNaN(tvaCession) || tvaCession < 0)) blocage = "La TVA collectée sur la cession n'est pas un montant valide.";
+    else if (!(admission > 0)) blocage = "Le coefficient d'admission doit être supérieur à 0 et au plus égal à 100.";
+    else if (admissionBasse) blocage = "Un coefficient de déduction ne peut pas dépasser le coefficient d'admission, qu'il comprend déjà.";
 
     var corps = $("resultat");
     corps.textContent = "";
@@ -333,7 +345,7 @@
 
     var cibs = dE ? apres(dE, BASCULE) : false;
     var refs = $("refs"); refs.textContent = "";
-    references(cas, v.nature, cibs).forEach(function (t) { var li = document.createElement("li"); li.textContent = t; refs.appendChild(li); });
+    references(cas, v.nature, cibs, v.taxee === "oui").forEach(function (t) { var li = document.createElement("li"); li.textContent = t; refs.appendChild(li); });
     $("bascule").textContent = cibs
       ? "Événement à compter du 1er janvier 2027 : la TVA relève du livre II du CIBS (ordonnance n° 2025-1247 du 17 décembre 2025, entrée en vigueur reportée au 1er janvier 2027 par l'ordonnance n° 2026-671 du 27 juillet 2026). Les anciennes références au CGI restent admises jusqu'au 30 juin 2028."
       : "Événement avant le 1er janvier 2027 : références du CGI. À compter de cette date, l'outil cite le CIBS.";
@@ -348,7 +360,7 @@
     var ecoulees = dE.a - dA.a + 1;   // chaque année civile commencée compte, celle de l'acquisition et celle de l'événement comprises
     var restantes = Math.max(0, periode - ecoulees);
     var finPeriode = dA.a + periode - 1;
-    var coefApres, regul = 0, plafonne = false, sansObjet = "";
+    var coefApres, regul = 0, sansObjet = "";
     var lignes = [], pisteRegul;
 
     if (cas === "annuelle") {
@@ -357,17 +369,18 @@
       var ecart = coefNouv - coefInit;
       if (rang <= 1) sansObjet = "L'année de l'acquisition n'est pas régularisée : son coefficient définitif est le coefficient initial.";
       else if (rang > periode) sansObjet = "La période de déduction s'est achevée le 31 décembre " + finPeriode + " : plus de régularisation annuelle.";
-      else if (Math.abs(ecart) <= 1000) sansObjet = "Écart de " + M.affiche(Math.abs(ecart)).replace(/,00$/, "") + " points : il ne dépasse pas 10 points, aucune régularisation pour " + dE.a + ".";
-      else regul = Math.round(tvaTotale * ecart / 10000 / periode);
+      // Seuil d'un dixième mesuré sur assujettissement × taxation, donc hors admission (BOI-TVA-DED-60-10) ; la
+      // régularisation, elle, porte sur l'écart des coefficients de déduction.
+      else if (Math.abs(ecart) * 10000 <= 1000 * admission) sansObjet = "Écart de " + M.affiche(Math.round(Math.abs(ecart) * 10000 / admission)).replace(/,00$/, "") + " points" +
+        (admission < 10000 ? " sur le produit assujettissement × taxation (" + M.affiche(Math.abs(ecart)).replace(/,00$/, "") + " ÷ " + pourcent(admission) + ")" : "") + " : il ne dépasse pas 10 points, aucune régularisation pour " + dE.a + ".";
+      else regul = auCentime(tvaTotale * ecart, 10000 * periode);
       pisteRegul = { lignes: [["", "TVA ayant grevé le bien", tvaTotale], ["×", "Écart de coefficient (" + pourcent(coefNouv) + " − " + pourcent(coefInit) + ")", pourcent(ecart)], ["÷", String(periode)], ["=", "Régularisation de l'année " + dE.a, regul]] };
     } else {
       coefApres = cas === "cession" ? (v.taxee === "oui" ? 10000 : 0) : cas === "cessation" ? 0 : coefNouv;
       if (restantes === 0) sansObjet = "La période de déduction s'est achevée le 31 décembre " + finPeriode + " : aucune régularisation.";
-      else regul = Math.round(tvaTotale * (coefApres - coefInit) / 10000 * restantes / periode);
-      if (regul > 0 && cas === "cession" && tvaCession !== null && regul > tvaCession) { regul = tvaCession; plafonne = true; }
+      else regul = auCentime(tvaTotale * (coefApres - coefInit) * restantes, 10000 * periode);
       pisteRegul = { lignes: [["", "TVA ayant grevé le bien", tvaTotale], ["×", "Écart de coefficient (" + pourcent(coefApres) + " − " + pourcent(coefInit) + ")", pourcent(coefApres - coefInit)],
-                              ["×", restantes + " années restantes"], ["÷", String(periode)], ["=", "Régularisation calculée", plafonne ? Math.round(tvaTotale * (coefApres - coefInit) / 10000 * restantes / periode) : regul]] };
-      if (plafonne) { pisteRegul.lignes.push(["=", "Plafonnée à la TVA collectée sur la cession", regul]); }
+                              ["×", restantes + " années restantes"], ["÷", String(periode)], ["=", "Régularisation calculée", regul]] };
     }
     if (regul === 0 && !sansObjet) sansObjet = "Le coefficient ne change pas : aucune régularisation.";
     var declare = arrondiEuro(Math.abs(regul));
@@ -401,23 +414,26 @@
     }
     M.navigationFleches(corps, ".a-piste");
 
-    if (cas === "cession" && v.taxee === "oui" && coefInit < 10000 && tvaCession === null && regul > 0)
-      alertes.push("Renseignez la TVA collectée sur la cession : le complément de déduction ne peut pas la dépasser.");
+    var reserve = "";
+    if (cas === "cession" && regul > 0 && !sansObjet)
+      reserve = "Complément non plafonné à la TVA collectée sur la cession : le BOFiP n'énonce pas de plafond (BOI-TVA-DED-60-20-30, n° 60), mais l'article 207 de l'annexe II au CGI n'a pas été lu directement. Vérifiez-le avant de déclarer.";
+    if (cas === "cessation" && v.nature === "meuble" && coefInit > 0) reserve = RESERVE_MEUBLE;
+    if (reserve) alertes.push(reserve);
     if (cas === "cession" && v.taxee === "non" && v.nature === "meuble" && coefInit > 0 && !sansObjet)
       alertes.push("Un bien meuble ayant ouvert droit à déduction est en principe cédé avec TVA. Vérifiez que la cession est bien exonérée sans droit à déduction ou hors champ (transmission d'universalité exceptée : pas de régularisation chez le cédant).");
 
     var d = { dossier: v.dossier, cas: cas, titre: C.titre, nature: v.nature, periode: periode, fraction: fraction, base: base, taux: taux,
               tvaTotale: tvaTotale, coefInit: coefInit, deduite: deduite, dA: dA, dE: dE, ecoulees: ecoulees, restantes: restantes,
               finPeriode: finPeriode, coefApres: coefApres, regul: regul, declare: declare, reversement: reversement, sansObjet: sansObjet,
-              plafonne: plafonne, refs: references(cas, v.nature, cibs) };
+              reserve: reserve, admission: admission, refs: references(cas, v.nature, cibs, v.taxee === "oui") };
     dernier = d;
     note = C.titre + " — bien " + (v.nature === "immeuble" ? "immeuble" : "meuble") + " acquis le " + M.dateFr(dA) + " (base HT de " + M.affiche(base) +
            " Euros, TVA de " + M.affiche(tvaTotale) + " Euros, déduite à " + pourcent(coefInit) + ", soit " + M.affiche(deduite) + " Euros). " +
            "Période de déduction de " + periode + " ans, jusqu'au 31/12/" + finPeriode + ". " +
            (sansObjet ? sansObjet : (cas === "annuelle"
-             ? "Coefficient de " + dE.a + " : " + pourcent(coefApres) + ", écart de plus de 10 points avec le coefficient initial. Régularisation d'un " + fraction + " de l'écart : " + M.affiche(Math.abs(regul)) + " Euros. "
-             : "Événement du " + M.dateFr(dE) + " : " + ecoulees + " année(s) écoulée(s), " + restantes + " restant à courir ; coefficient retenu pour ces années : " + pourcent(coefApres) + ". Régularisation : " + M.affiche(Math.abs(regul)) + " Euros" + (plafonne ? ", plafonnée à la TVA collectée sur la cession" : "") + ". ") +
-             (reversement ? "Reversement de " + M.affiche(declare) + " Euros, ligne 15 de la CA3." : "Complément de déduction de " + M.affiche(declare) + " Euros, ligne 21 de la CA3."));
+             ? "Coefficient de " + dE.a + " : " + pourcent(coefApres) + ", écart de " + M.affiche(Math.round(Math.abs(coefApres - coefInit) * 10000 / admission)).replace(/,00$/, "") + " points avec le coefficient initial" + (admission < 10000 ? " sur le produit assujettissement × taxation (coefficient d'admission de " + pourcent(admission) + ")" : "") + ", supérieur à 10 points. Régularisation d'un " + fraction + " de l'écart : " + M.affiche(Math.abs(regul)) + " Euros. "
+             : "Événement du " + M.dateFr(dE) + " : " + ecoulees + " année(s) écoulée(s), " + restantes + " restant à courir ; coefficient retenu pour ces années : " + pourcent(coefApres) + ". Régularisation : " + M.affiche(Math.abs(regul)) + " Euros. ") +
+             (reversement ? "Reversement de " + M.affiche(declare) + " Euros, ligne 15 de la CA3." : "Complément de déduction de " + M.affiche(declare) + " Euros, ligne 21 de la CA3.")) + (reserve ? " Réserve : " + reserve.charAt(0).toLowerCase() + reserve.slice(1) : "");
 
     // Écriture : reversement, débit de la contrepartie et crédit de la TVA à reverser ; complément,
     // débit de la TVA déductible et crédit de la contrepartie. Montant déclaré (arrondi à l'euro), à la date de l'événement.
@@ -438,7 +454,7 @@
     }
     d.ecritures = ecritures;
     finit(alertes, "");
-    M.rendre(ecritures, blocageEcriture, []);
+    M.rendre(ecritures, blocageEcriture, alertes);   // les alertes se posent dans #alertes
   }
 
   function finit(alertes, blocage) {
@@ -468,11 +484,13 @@
     f.ligne("Période de déduction", d.periode + " ans, jusqu'au 31/12/" + d.finPeriode);
     if (d.cas !== "annuelle") f.ligne("Années écoulées / restant à courir", d.ecoulees + " / " + d.restantes);
     f.ligne("Coefficient retenu", pourcent(d.coefApres));
+    if (d.admission < 10000) f.ligne("Coefficient d'admission", pourcent(d.admission));
     if (d.sansObjet) { f.total("Régularisation", "0 €"); f.texte(d.sansObjet); }
     else {
-      f.ligne("Régularisation calculée", M.affiche(d.regul) + " €" + (d.plafonne ? " (plafonnée)" : ""));
+      f.ligne("Régularisation calculée", M.affiche(d.regul) + " €");
       f.total(d.reversement ? "Reversement à déclarer (ligne 15 de la CA3)" : "Complément à déclarer (ligne 21 de la CA3)", M.affiche(d.declare) + " €");
     }
+    if (d.reserve) { f.section("Réserve"); f.texte(d.reserve); }
     f.section("Références");
     d.refs.forEach(function (r) { f.texte(r); });
     return d.ecritures && d.ecritures.length ? f.ecritures(d.ecritures, M.affiche) : f;

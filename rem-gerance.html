@@ -209,8 +209,9 @@
       : "Pourcentage de la rémunération";
     $("montant").classList.toggle("erreur", isNaN(montant));
     $("taux").classList.toggle("erreur", provision && isNaN(taux));
-    // Charges = arrondi au centime de montant × taux, comme ROUND(montant*taux;2).
-    var charges = (!isNaN(montant) && !isNaN(taux)) ? Math.round(montant * taux / 10000) : NaN;
+    // Charges = arrondi au centime de montant × taux, comme ROUND(montant*taux;2) : le demi-centime s'éloigne de zéro,
+    // pour qu'un montant négatif annule exactement le montant positif.
+    var charges = (!isNaN(montant) && !isNaN(taux)) ? (montant * taux < 0 ? -1 : 1) * Math.round(Math.abs(montant * taux) / 10000) : NaN;
     $("charges").textContent = !provision ? "Non provisionnées" : (isNaN(charges) ? "—" : M.affiche(charges) + " €");
     $("charges").classList.toggle("sans-montant", !provision);   // un texte, pas un montant : plus petit
 

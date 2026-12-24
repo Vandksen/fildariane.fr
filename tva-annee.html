@@ -65,7 +65,7 @@
 
         <section class="panel">
           <p class="eyebrow">02 — Contenu du compte</p>
-          <p class="aide-bloc">Dans ACDCompta ou Sage Génération Experts, ouvrez le détail du compte en mode grand livre, copiez son contenu avec Ctrl+C puis collez-le dans cette zone avec Ctrl+V (la ligne de titres peut être copiée ou non).</p>
+          <p class="aide-bloc">Dans ACDCompta ou Sage Génération Experts, ouvrez le détail du compte en mode grand livre, copiez son contenu avec Ctrl+C puis collez-le dans cette zone avec Ctrl+V, ligne de titres comprise. Sans elle, la page demande quelle colonne est le débit et laquelle est le crédit.</p>
           <textarea id="source" class="saisie" spellcheck="false" wrap="off" aria-label="Contenu du compte à coller"></textarea>
         </section>
       </div>
@@ -148,6 +148,7 @@
 
   // Exemple fictif de départ : un compte de TVA déductible sur l'année, au format collé.
   $("source").value = [
+    ["Date", "Journal", "Compte", "Pièce", "Libellé", "Débit", "Crédit"],
     ["15/01/2026", "AC", "445660", "FA1201", "Fournitures de bureau", "120,00", ""],
     ["28/02/2026", "AC", "445660", "FA1342", "Loyer du 1er trimestre", "600,00", ""],
     ["31/03/2026", "OD", "445660", "REGUL", "TVA non déductible sur cadeaux", "", "40,00"],
@@ -159,13 +160,6 @@
     ["31/12/2026", "OD", "445660", "FNP", "TVA sur factures non parvenues", "58,00", ""]
   ].map(function (l) { return l.join(TAB); }).join(SAUT);
 
-  // Place des colonnes (à partir de 0) ; -1 : colonne absente.
-  // Format de l'outil : date, journal, compte, pièce, libellé, débit, crédit.
-  var SEPT_COLONNES = { date: 0, journal: 1, compte: 2, debit: 5, credit: 6 };
-  // Consultation de compte ACD : Date>, Jnl, Pièce, Facture, Libellé, Débit, Lettrage, Crédit, Solde cumulé…
-  // Le compte n'y figure pas : c'est celui que l'on consulte.
-  var CONSULTATION_ACD = { date: 0, journal: 1, compte: -1, debit: 5, credit: 7 };
-
   // Lit une ligne de titres et repère chaque colonne par son nom, quel que soit l'ordre.
   function lireTitres(c) {
     var p = { date: -1, journal: -1, compte: -1, debit: -1, credit: -1, manque: "" };
@@ -174,8 +168,8 @@
       if (p.date === -1 && /^date/.test(n)) p.date = k;
       else if (p.journal === -1 && /^(jnl|journal|code journal|jal)$/.test(n)) p.journal = k;
       else if (p.compte === -1 && /^(compte|comptes|n compte|numero de compte)$/.test(n)) p.compte = k;
-      else if (p.debit === -1 && n === "debit") p.debit = k;
-      else if (p.credit === -1 && n === "credit") p.credit = k;
+      else if (p.debit === -1 && /^(montant )?(au )?debit( eur| euros?)?$/.test(n)) p.debit = k;
+      else if (p.credit === -1 && /^(montant )?(au )?credit( eur| euros?)?$/.test(n)) p.credit = k;
     });
     p.manque = p.journal === -1 ? "Journal" : (p.debit === -1 ? "Débit" : (p.credit === -1 ? "Crédit" : ""));
     return p;
@@ -215,16 +209,17 @@
     var lignes = [];
 
     var titres = null;   // colonnes lues sur la ligne de titres collée, s'il y en a une
-    $("source").value.split(/\r?\n/).forEach(function (ligne, i) {
-      if (!ligne.trim()) return;
-      var c = ligne.split(TAB).map(function (x) { return x.trim(); });
+    var cases = $("source").value.split(/\r?\n/).map(function (ligne) { return ligne.split(TAB).map(function (x) { return x.trim(); }); });
+    var sansTitres = M.titresCollage($("source"), ["date", "journal", "compte", "debit", "credit"], ["journal"]);
+    cases.forEach(function (c, i) {
+      if (!c.join("")) return;
       // Ligne de titres (« Date », « Date> » dans ACD) : elle donne la place de chaque colonne.
-      if (/^date\b/i.test(c[0])) { titres = lireTitres(c); return; }
+      if (M.estTitres(c)) { titres = lireTitres(c); return; }
+      if (sansTitres || !titres) return;   // en-tête du compte, ou colonnes à indiquer
       lues++;
-      var p = titres || (c.length >= 8 ? CONSULTATION_ACD : SEPT_COLONNES);
+      var p = titres;
       var refus = "";
-      if (titres && titres.manque) refus = "colonne « " + titres.manque + " » absente de la ligne de titres";
-      else if (!titres && c.length < 6) refus = M.refusColonnes(c.length, 7);
+      if (titres.manque) refus = "colonne « " + titres.manque + " » absente de la ligne de titres";
       else if (!c[p.journal]) refus = "journal manquant";
       else if (isNaN(M.centimes(c[p.debit] || "")) || isNaN(M.centimes(c[p.credit] || ""))) refus = M.refusMontants(c[p.debit], c[p.credit]);
       if (refus) {
@@ -293,7 +288,8 @@
 
     var retenus = ordre.filter(retenu), ecartes = ordre.filter(function (j) { return !retenu(j); });
     var blocage = "";
-    if (!lues) blocage = "Collez le contenu du compte dans le cadre « Contenu du compte ».";
+    if (sansTitres) blocage = sansTitres;
+    else if (!lues) blocage = "Collez le contenu du compte dans le cadre « Contenu du compte ».";
     else if (!lignes.length) blocage = "Aucune ligne exploitable : vérifiez le format collé.";
     else if (!retenus.length) blocage = "Cochez au moins un journal.";
 

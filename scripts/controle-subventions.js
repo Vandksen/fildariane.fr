@@ -69,6 +69,10 @@ verifie("Attribution en 2027 : somme = subvention", somme(tard, "reprise"), 2400
 var trop = S.calcule({ subvention: 100000, type: "non", inalienabilite: 2, debut: d(2020, 1, 1), cloture: d(2020, 12, 31), attribution: d(2026, 1, 1) });
 verifie("Attribution après la fin du plan : erreur", !!trop.erreur, true);
 
+// --- Clôture fin février : la clôture précédente d'un exercice clos le 28/02/2029 est le 29/02/2028 ---
+verifie("Clôture précédente du 28/02/2029 : 29/02/2028", S.compare(S.clotureAnnee(2028, d(2029, 2, 28)), d(2028, 2, 29)), 0);
+verifie("Clôture précédente du 29/02/2028 : 28/02/2027", S.compare(S.clotureAnnee(2027, d(2028, 2, 29)), d(2027, 2, 28)), 0);
+
 // --- Saisies incomplètes ---
 verifie("Sans montant : erreur", !!S.calcule({ type: "non", debut: d(2026, 1, 1), cloture: d(2026, 12, 31) }).erreur, true);
 verifie("Sans durée : erreur", !!S.calcule({ subvention: 1, type: "amortissable", cout: 1, debut: d(2026, 1, 1), cloture: d(2026, 12, 31) }).erreur, true);

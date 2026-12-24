@@ -72,6 +72,14 @@
             <label for="dateAcq">Date d'acquisition<span class="aide">Ou de début de location ; départ de l'amortissement</span></label>
             <input id="dateAcq" type="date" value="2026-07-01">
           </div>
+          <div class="champ location">
+            <label for="dateBailleur">Date d'achat par le bailleur<span class="aide">Elle fixe le plafond ; vide : date de début de location</span></label>
+            <input id="dateBailleur" type="date">
+          </div>
+          <div class="champ location">
+            <label for="dateFin">Fin de location<span class="aide">Vide : toujours en cours au 31 décembre</span></label>
+            <input id="dateFin" type="date">
+          </div>
           <div class="champ">
             <label for="co2">Taux de CO₂ (g/km)<span class="aide">Rubrique V.7 de la carte grise</span></label>
             <input id="co2" class="droite" type="text" inputmode="numeric" value="130">
@@ -87,8 +95,8 @@
             <label for="ancien">Mis en circulation avant le 2 juin 2004<span class="aide">Le plafond ne s'applique pas</span></label>
             <input id="ancien" type="checkbox" class="bascule" role="switch">
           </div>
-          <div class="champ achat">
-            <label for="duree">Durée d'amortissement (ans)</label>
+          <div class="champ">
+            <label for="duree">Durée d'amortissement (ans)<span class="aide" id="aideDuree"></span></label>
             <input id="duree" class="droite" type="text" inputmode="numeric" value="5">
           </div>
           <div class="champ">
@@ -104,7 +112,7 @@
             <input id="loyers" class="droite" type="text" inputmode="decimal" value="6000,00">
           </div>
           <div class="champ location">
-            <label for="bailleur">Part non déductible indiquée par le bailleur<span class="aide">Vide : estimation au prorata du prix</span></label>
+            <label for="bailleur">Part non déductible indiquée par le bailleur<span class="aide">Vide : estimation d'après l'amortissement du bailleur</span></label>
             <input id="bailleur" class="droite" type="text" inputmode="decimal">
           </div>
           <div class="champ achat">
@@ -214,7 +222,7 @@
 
 <footer class="site-footer">
   <div class="conteneur">
-    <span>Non déductible = annuité × (prix − plafond) / prix ; part privée sur le reste (guide fiscal 2035, n° 180)</span>
+    <span>Non déductible = annuité × (prix − plafond) / prix ; en location, part indiquée par le bailleur ou estimée sur son amortissement ; part privée sur le reste (guide fiscal 2035, n° 180)</span>
     <span>Calcul effectué dans votre navigateur : vos saisies ne sont jamais envoyées.</span>
   </div>
 </footer>
@@ -226,7 +234,7 @@
 (function () {
   "use strict";
   var M = window.MiniOutils, $ = M.$;
-  var ids = ["dossier", "vehicule", "mode", "prix", "dateAcq", "co2", "norme", "ancien", "duree", "pro", "exercice", "loyers",
+  var ids = ["dossier", "vehicule", "mode", "prix", "dateAcq", "dateBailleur", "dateFin", "co2", "norme", "ancien", "duree", "pro", "exercice", "loyers",
              "bailleur", "cede", "dateCession", "prixCession", "dotation", "cptDot", "cptAmort", "piece"];
   var note = "";
   var dernier = null;   // dernier calcul valide, repris par le justificatif PDF
@@ -270,11 +278,14 @@
     montre(".champ.location", !achat);
     montre(".champ.cession", achat && v.cede);
     montre(".champ.ecriture", achat && v.dotation);
+    $("aideDuree").textContent = achat ? "" : "Celle du bailleur ; 5 ans si elle n'est pas connue";
     $("panneauCession").hidden = !(achat && v.cede);
 
     var alertes = [], ecritures = [], blocage = "";
     var prix = M.centimes(v.prix), co2 = /^\d+$/.test(v.co2) ? parseInt(v.co2, 10) : NaN;
     var acq = M.lireDate(v.dateAcq), duree = /^\d+$/.test(v.duree) ? parseInt(v.duree, 10) : NaN;
+    var achatBailleur = achat || !v.dateBailleur ? null : M.lireDate(v.dateBailleur), finLoc = achat || !v.dateFin ? null : M.lireDate(v.dateFin);
+    var rangAbsolu = function (d) { return d.a * 360 + rang360(d); };
     var pro = M.taux(v.pro), exercice = /^\d{4}$/.test(v.exercice) ? parseInt(v.exercice, 10) : NaN;
     var loyers = M.centimes(v.loyers), bailleur = M.centimes(v.bailleur);
     var cession = achat && v.cede ? M.lireDate(v.dateCession) : null, prixCession = M.centimes(v.prixCession);
@@ -282,7 +293,9 @@
     marque("prix", isNaN(prix) || prix < 0);
     marque("co2", isNaN(co2));
     marque("dateAcq", !acq);
-    marque("duree", achat && !(duree >= 1 && duree <= 50));
+    marque("dateBailleur", !achat && v.dateBailleur && (!achatBailleur || (acq && rangAbsolu(achatBailleur) > rangAbsolu(acq))));
+    marque("dateFin", !achat && v.dateFin && (!finLoc || (acq && rangAbsolu(finLoc) < rangAbsolu(acq))));
+    marque("duree", (achat || !v.bailleur) && !(duree >= 1 && duree <= 50));
     marque("pro", isNaN(pro) || pro < 0 || pro > 10000);
     marque("exercice", isNaN(exercice));
     marque("loyers", !achat && (isNaN(loyers) || loyers < 0));
@@ -293,10 +306,15 @@
     if (isNaN(prix) || prix <= 0) blocage = "Renseignez le prix TTC du véhicule.";
     else if (!acq) blocage = "Renseignez la date d'acquisition au format JJ/MM/AAAA.";
     else if (isNaN(co2)) blocage = "Renseignez le taux de CO₂ en grammes par kilomètre (nombre entier).";
-    else if (achat && !(duree >= 1 && duree <= 50)) blocage = "Renseignez la durée d'amortissement en années (entre 1 et 50).";
+    else if (!achat && v.dateBailleur && !achatBailleur) blocage = "Renseignez la date d'achat par le bailleur au format JJ/MM/AAAA.";
+    else if (achatBailleur && rangAbsolu(achatBailleur) > rangAbsolu(acq)) blocage = "La date d'achat par le bailleur suit le début de la location.";
+    else if (!achat && v.dateFin && !finLoc) blocage = "Renseignez la date de fin de location au format JJ/MM/AAAA.";
+    else if (finLoc && rangAbsolu(finLoc) < rangAbsolu(acq)) blocage = "La fin de la location précède son début.";
+    else if ((achat || !v.bailleur) && !(duree >= 1 && duree <= 50)) blocage = "Renseignez la durée d'amortissement en années (entre 1 et 50).";
     else if (isNaN(pro) || pro < 0 || pro > 10000) blocage = "Le pourcentage d'usage professionnel doit être compris entre 0 et 100.";
     else if (isNaN(exercice)) blocage = "Renseignez l'exercice étudié sur quatre chiffres.";
-    else if (exercice < acq.a) blocage = "L'exercice étudié précède l'acquisition du véhicule.";
+    else if (exercice < acq.a) blocage = achat ? "L'exercice étudié précède l'acquisition du véhicule." : "L'exercice étudié précède le début de la location.";
+    else if (finLoc && exercice > finLoc.a) blocage = "L'exercice étudié suit la fin de la location.";
     else if (!achat && (isNaN(loyers) || isNaN(bailleur) || loyers < 0 || bailleur < 0)) blocage = "Un montant de loyer n'est pas valide.";
     else if (!achat && bailleur > loyers) blocage = "La part non déductible indiquée par le bailleur dépasse les loyers de l'exercice.";
     else if (achat && v.cede && !cession) blocage = "Renseignez la date de cession au format JJ/MM/AAAA.";
@@ -308,11 +326,15 @@
     note = "";
     dernier = null;
     if (!blocage) {
-      var p = plafondDe(acq.a, co2, v.norme === "wltp");
+      // En location, la date qui fixe le plafond est celle de l'achat par le bailleur, et non celle de
+      // la prise en location (BOI-BIC-AMT-20-40-50 § 280).
+      var datePlafond = achatBailleur || acq;
+      var p = plafondDe(datePlafond.a, co2, v.norme === "wltp");
       plafond = v.ancien ? null : p.plafond;
-      regle = v.ancien ? "non applicable (mis en circulation avant le 2 juin 2004)" : M.affiche(p.plafond).replace(/,00$/, "") + " € (" + p.regle + ", " + (achat ? "acquis" : "loué") + " en " + acq.a + ")";
+      regle = v.ancien ? "non applicable (mis en circulation avant le 2 juin 2004)" : M.affiche(p.plafond).replace(/,00$/, "") + " € (" + p.regle + ", " + (achat ? "acquis" : achatBailleur ? "acheté par le bailleur" : "loué") + " en " + datePlafond.a + ")";
+      if (!achat && !achatBailleur && !v.ancien) alertes.push("Date d'achat par le bailleur non renseignée : le plafond est lu à la date de début de location. Une année d'achat antérieure peut donner un autre plafond.");
       if (v.ancien) alertes.push("Véhicule mis en circulation avant le 2 juin 2004 : le plafond ne s'applique pas, seule la part privée est réintégrée.");
-      if (acq.a === 2020 && v.norme === "wltp") alertes.push("Véhicule acquis en 2020 : les seuils WLTP s'appliquent aux véhicules acquis à partir du 1er mars 2020.");
+      if (datePlafond.a === 2020 && v.norme === "wltp") alertes.push("Véhicule acquis en 2020 : les seuils WLTP s'appliquent aux véhicules acquis à partir du 1er mars 2020.");
       var excedent = plafond !== null && prix > plafond ? prix - plafond : 0;
       var prive = 10000 - pro;
 
@@ -361,13 +383,24 @@
       } else {
         // Location : la fraction des loyers qui correspond à l'amortissement non admis chez le
         // bailleur. Elle figure en principe sur la facture ou le contrat ; à défaut, estimation
-        // au prorata de la part du prix qui dépasse le plafond.
+        // par l'amortissement linéaire du bailleur : (prix - plafond) / durée, au prorata des jours de
+        // location de l'exercice en base 360 (BOI-BIC-AMT-20-40-50 § 280 et 300). Le montant ne dépend
+        // pas du loyer, qui le borne seulement ; il s'arrête quand le bailleur a tout amorti.
         var estime = !v.bailleur;
-        var nonDedLoyer = estime ? (excedent ? Math.round(loyers * excedent / prix) : 0) : bailleur;
-        if (estime && excedent) alertes.push("Estimation au prorata du prix : demandez au bailleur le montant non déductible exact des loyers, qui prévaut.");
+        var joursLoc = 0;
+        if (estime) {
+          var de = Math.max(rangAbsolu(acq), exercice * 360 + 1);
+          var a = Math.min(finLoc ? rangAbsolu(finLoc) : Infinity, exercice * 360 + 360, rangAbsolu(datePlafond) - 1 + duree * 360);
+          joursLoc = Math.max(0, a - de + 1);
+        }
+        // Véhicule hors plafond (avant le 2 juin 2004) : pas de part non déductible, même indiquée par le bailleur.
+        if (v.ancien && bailleur) alertes.push("La part non déductible indiquée par le bailleur (" + M.affiche(bailleur) + " €) contredit la mise en circulation avant le 2 juin 2004 : elle n'est pas réintégrée. Vérifiez la date de première mise en circulation.");
+        var nonDedLoyer = v.ancien ? 0 : estime ? Math.min(loyers, Math.round(excedent * joursLoc / (360 * duree))) : bailleur;
+        if (estime && excedent) alertes.push("Estimation : (prix − plafond) ÷ " + duree + " an" + (duree > 1 ? "s" : "") + " × " + joursLoc + " / 360 jours. Demandez au bailleur le montant non déductible exact des loyers, qui prévaut.");
+        if (estime && excedent && !joursLoc) alertes.push("Le bailleur a entièrement amorti le véhicule avant cet exercice, d'après la durée saisie : aucune part non déductible n'est estimée.");
         var priveLoyer = Math.round((loyers - nonDedLoyer) * prive / 10000);
         ligneExercice = { annee: exercice, base: loyers, annuite: loyers, nonDed: nonDedLoyer, prive: priveLoyer,
-                          reint: nonDedLoyer + priveLoyer, deduit: loyers - nonDedLoyer - priveLoyer, estime: estime };
+                          reint: nonDedLoyer + priveLoyer, deduit: loyers - nonDedLoyer - priveLoyer, estime: estime, jours: joursLoc };
         lignesTableau = [ligneExercice];
         alertes.push("Le plafond vise les locations de plus de trois mois et le crédit-bail.");
       }
@@ -381,7 +414,8 @@
              " pour " + M.affiche(prix) + " Euros TTC, " + co2 + " g de CO2/km : plafond de déduction " + regle + ". " +
              (e ? (achat ? "Amortissement " + exercice + " sur le prix total : " : "Loyers " + exercice + " : ") + M.affiche(e.annuite) + " Euros, dont " +
                   M.affiche(e.nonDed) + " Euros non déductibles" + (achat && excedent ? " ((" + M.affiche(prix) + " - " + M.affiche(plafond) + ") / " + M.affiche(prix) + ")" : "") +
-                  (!achat && e.estime && excedent ? " (estimation au prorata du prix)" : "") +
+                  (!achat && e.estime && excedent ? " (estimation d'après l'amortissement du bailleur : (" + M.affiche(prix) + " - " + M.affiche(plafond) + ") / " + duree + " an" + (duree > 1 ? "s" : "") + " x " + e.jours + " / 360 jours" +
+                     (e.nonDed === loyers ? ", dans la limite des loyers" : "") + ")" : "") +
                   (pro < 10000 ? " et " + M.affiche(e.prive) + " Euros de part privée (" + pourcent(prive) + " du solde)" : "") +
                   ". Montant à réintégrer ligne 36 de la 2035 : " + M.affiche(e.reint) + " Euros ; charge finalement déduite : " + M.affiche(e.deduit) + " Euros."
                 : "Aucun amortissement en " + exercice + ".") +
@@ -390,7 +424,7 @@
                    (pro < 10000 ? " après réduction à la part professionnelle" : "") +
                    (pv.lt ? ", dont " + M.affiche(pv.ct) + " Euros à court terme et " + M.affiche(pv.lt) + " Euros à long terme" : ", à court terme") + "." : "");
 
-      dernier = { dossier: v.dossier, vehicule: v.vehicule, achat: achat, prix: prix, acq: M.dateFr(acq), co2: co2, norme: v.norme,
+      dernier = { dossier: v.dossier, vehicule: v.vehicule, achat: achat, prix: prix, acq: M.dateFr(acq), achatBailleur: achatBailleur ? M.dateFr(achatBailleur) : "", finLoc: finLoc ? M.dateFr(finLoc) : "", co2: co2, norme: v.norme,
                   regle: regle, plafond: plafond, excedent: excedent, duree: duree, pro: pro, exercice: exercice,
                   lignes: lignesTableau, ligne: ligneExercice, pv: pv, ecritures: ecritures };
     } else {
@@ -456,12 +490,16 @@
     f.ligne("Dossier", d.dossier).ligne("Véhicule", d.vehicule)
      .ligne("Détention", d.achat ? "Achat, amortissement sur " + d.duree + " ans" : "Location ou crédit-bail")
      .ligne(d.achat ? "Date d'acquisition" : "Début de location", d.acq)
+     .ligne("Fin de location", d.finLoc)
+     .ligne("Date d'achat par le bailleur", d.achatBailleur)
      .ligne("Prix TTC", M.affiche(d.prix) + " €")
      .ligne("Taux de CO2", d.co2 + " g/km" + (d.norme === "wltp" ? " (WLTP)" : ""))
      .ligne("Usage professionnel", pourcent(d.pro));
     f.section("Plafond");
     f.ligne("Plafond de déduction", d.regle);
     f.ligne("Fraction du prix au-delà du plafond", M.affiche(d.excedent) + " €");
+    if (!d.achat && d.ligne.estime && d.excedent)
+      f.ligne("Estimation, amortissement du bailleur", M.affiche(d.excedent) + " € / " + d.duree + " an" + (d.duree > 1 ? "s" : "") + " x " + d.ligne.jours + " / 360 jours");
     f.section(d.achat ? "Amortissement et réintégrations" : "Loyers et réintégrations");
     var corps = d.lignes.map(function (l) {
       var r = [String(l.annee), M.affiche(l.annuite), M.affiche(l.nonDed), M.affiche(l.prive), M.affiche(l.reint), M.affiche(l.deduit)];
@@ -479,9 +517,11 @@
        .ligne("Résultat de cession imposable", M.affiche(d.pv.imposable) + " €", { gras: true })
        .ligne("Dont court terme / long terme", M.affiche(d.pv.ct) + " € / " + M.affiche(d.pv.lt) + " €");
     }
-    f.texte("Part non déductible = annuité (ou loyers) x (prix - plafond) / prix ; la part privée est calculée sur le solde. " +
-            "La plus-value est calculée avec les amortissements non plafonnés, puis réduite à la part professionnelle " +
-            "(guide fiscal 2035, n° 180, 201 et 202).");
+    f.texte((d.achat ? "Part non déductible = annuité x (prix - plafond) / prix"
+                     : "Part non déductible des loyers = montant indiqué par le bailleur ou, à défaut, (prix - plafond) / durée d'amortissement du bailleur, " +
+                       "au prorata des jours de location sur 360 (BOI-BIC-AMT-20-40-50, n° 280 et 300)") + " ; la part privée est calculée sur le solde. " +
+            (!d.pv ? "(Guide fiscal 2035, n° 180.)" : "La plus-value est calculée avec les amortissements non plafonnés, puis réduite à la part professionnelle " +
+            "(guide fiscal 2035, n° 180, 201 et 202)."));
     f.ecritures(d.ecritures, M.affiche);
     return f;
   }

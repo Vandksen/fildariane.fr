@@ -88,6 +88,8 @@
 
   // ---------- Dates ----------
   function jour(d) { return Math.round(Date.UTC(d.a, d.m - 1, d.j) / 86400000); }
+  // Date jj/mm/aaaa d'un numéro de jour rendu par jour().
+  function texteDate(n) { return new Date(n * 86400000).toISOString().slice(0, 10).split("-").reverse().join("/"); }
   function joursAnnee(a) { return jour({ a: a + 1, m: 1, j: 1 }) - jour({ a: a, m: 1, j: 1 }); }
 
   // Jours d'affectation dans l'année : périodes [{debut, fin}] (dates {a, m, j}), ramenées à
@@ -138,6 +140,18 @@
   }
   // Montant en centimes arrondi à l'euro le plus proche (0,50 € compte pour 1).
   function arrondiEuro(c) { return Math.floor((c + 50) / 100) * 100; }
+  // Montant exact d'une taxe, porté par la fraction n / d en euros (n et d entiers) : le montant en
+  // centimes sert à l'affichage ; l'arrondi à l'euro se fait sur la fraction, en un seul arrondi
+  // (8,4986 € donne 8 €, et non 8,50 € puis 9 €).
+  function arrondiFraction(n, d) { return Math.floor((2 * n + d) / (2 * d)) * 100; }
+  // Décimales utiles à l'affichage du montant exact : 2, ou 4 quand l'arrondi au centime ferait
+  // croire à un autre arrondi à l'euro. Les 4 décimales sont tronquées. Rend le texte, sans l'unité.
+  function texteExact(n, d, affiche) {
+    var c = Math.round(n * 100 / d);
+    if (arrondiEuro(c) === arrondiFraction(n, d)) return affiche(c);
+    var q = Math.floor(n * 10000 / d);
+    return affiche(Math.floor(q / 100)) + ("0" + q % 100).slice(-2);
+  }
   function somme(l) { return l.reduce(function (t, x) { return t + x.montant; }, 0); }
 
   // ---------- Qualification du véhicule ----------
@@ -154,13 +168,22 @@
     var carrosserie = String(v.carrosserie || "").toUpperCase(), places = +v.places || 0;
     if (/DERIV/.test(carrosserie))
       return { oui: false, pourquoi: "Carrosserie « DERIV VP » (rubrique J.3) : voiture adaptée de façon réversible à un usage utilitaire, ce n'est pas un véhicule de tourisme." };
+    // Usage spécial : carrosserie européenne (J.2) dont le code de deux lettres commence par S, sauf SH
+    // (accessible en fauteuil roulant), véhicule de tourisme exonéré (BOI-AIS-MOB-10-10 § 40, 60 et 90).
+    // Le genre national VASP n'en est qu'un indice : J.2 seule fait foi.
+    if (/^M1/.test(cat) && /^S[A-GI-Z]$/.test(carrosserie.trim()))
+      return { oui: false, pourquoi: "Carrosserie européenne « " + carrosserie.trim() + " » (rubrique J.2) : véhicule à usage spécial (camping-car, ambulance, corbillard…), ce n'est pas un véhicule de tourisme." };
+    if (/^M1/.test(cat) && genre.trim() === "VASP" && !/^(A[A-G]|SH)$/.test(carrosserie.trim()))
+      return { oui: true, aVerifier: true, pourquoi: "Genre VASP (rubrique J.1) : vérifiez la carrosserie européenne (rubrique J.2). Si son code commence par S (SA camping-car, SB véhicule blindé, SC ambulance, SD corbillard…), le véhicule est à usage spécial et n'est pas taxé : saisissez ce code dans « Carrosserie ». Le code SH (accessible en fauteuil roulant) est exonéré. À défaut, il est taxé comme une voiture particulière." };
     if (/^M1/.test(cat) || (!cat && genre === "VP"))
       return { oui: true, pourquoi: "Voiture particulière" + (cat ? " de catégorie " + cat + " (rubrique J)" : " (genre VP, rubrique J.1)") + " : c'est un véhicule de tourisme." };
     if (/^N1/.test(cat) || (!cat && genre === "CTTE")) {
       if (/PICK|BE\b/.test(carrosserie) && places >= 5)
         return { oui: true, pourquoi: "Camion pick-up de " + places + " places : véhicule de tourisme (au moins 5 places assises)." };
       if (/^N1G/.test(cat) && places >= 5 && v.b && jour(v.b) >= jour({ a: 2026, m: 1, j: 1 }))
-        return { oui: true, pourquoi: "Camion hors route (N1G) de " + places + " places, immatriculé depuis le 1er janvier 2026 : véhicule de tourisme." };
+        return { oui: true, pourquoi: "Camion hors route (N1G) de " + places + " places, immatriculé depuis le 1er janvier 2026 : véhicule de tourisme." +
+                 (/CAMION|\bBA\b/.test(carrosserie) ? "" : " Vérifiez la carrosserie européenne (J.2) : la règle vise le « Camion » ; une « Camionnette » de moins de trois rangs de places n'est pas taxée (choisissez alors « Non » dans « Soumis aux taxes »)."),
+                 aVerifier: !/CAMION|\bBA\b/.test(carrosserie) };
       return { oui: false, pourquoi: "Camionnette (N1) : elle n'est un véhicule de tourisme que si c'est un pick-up d'au moins 5 places, un camion hors route (N1G) d'au moins 5 places immatriculé depuis 2026, ou une camionnette qui comporte (ou peut comporter après une manipulation aisée) au moins trois rangs de places assises. Choisissez « Oui » dans « Soumis aux taxes » dans ce dernier cas.", aVerifier: true };
     }
     if (!cat && !genre) return { oui: true, pourquoi: "Catégorie (J) et genre (J.1) non renseignés : le véhicule est traité comme une voiture particulière.", aVerifier: true };
@@ -219,14 +242,14 @@
   };
 
   // ---------- Calcul d'un véhicule ----------
-  // v : { annee, b {a,m,j}, categorie (J), genre (J.1), carrosserie (J.3), places (S.1), energie (P.3),
+  // v : { annee, b {a,m,j}, categorie (J), genre (J.1), carrosserie (J.3, ou code J.2), places (S.1), energie (P.3),
   //       famille ("" auto, "essence", "gazole", "electrique"), co2 (V.7, g/km), cv (P.6), euro (V.9),
   //       reception (bool), avant2006 (bool, déjà affecté par l'entreprise avant 2006), methode ("" auto, "wltp", "nedc", "pa"), classe ("" auto, "E", "1", "autre"),
   //       soumis ("" auto, "oui", "non"), e85 (bool), detention ("propriete", "location", "salarie"),
   //       km (kilomètres remboursés, véhicule de salarié), periodes [{debut, fin}], exoneration (clé),
   //       ei (bool, entreprise individuelle) }
   function calcule(v) {
-    var annee = v.annee, B = BAREMES[annee], r = { annee: annee, alertes: [], blocage: "" };
+    var annee = v.annee, B = BAREMES[annee], r = { annee: annee, alertes: [], datesAVerifier: [], blocage: "" };
     if (!B) { r.blocage = "Année " + annee + " non prise en charge : barèmes connus pour " + ANNEES.join(", ") + "."; return r; }
     r.soumis = soumis(v);
     r.methode = methode(v);
@@ -250,10 +273,12 @@
     r.exoneration = "";
     if (!r.soumis.oui) r.exoneration = "Véhicule non soumis : " + r.soumis.pourquoi;
     else if (v.ei) r.exoneration = "Entreprise individuelle : les véhicules qu'elle affecte sont exonérés des deux taxes.";
+    else if (/^M1/i.test(v.categorie || "") && /^\s*SH\s*$/i.test(v.carrosserie || "")) r.exoneration = EXONERATIONS.handicap + " (carrosserie européenne SH, rubrique J.2) : exonéré des deux taxes.";
     else if (v.exoneration && EXONERATIONS[v.exoneration]) r.exoneration = EXONERATIONS[v.exoneration] + " : exonéré des deux taxes.";
     var fam = v.famille || famille(v.energie);
     var e85 = !!v.e85 || E85.codes.indexOf(String(v.energie || "").toUpperCase()) !== -1;
-    if (HYBRIDES.indexOf(String(v.energie || "").toUpperCase()) !== -1 && annee >= 2025)
+    // Électricité et hydrogène combinés (HE, HH) : exonérés, ce ne sont pas les hybrides visés ici.
+    if (fam !== "electrique" && HYBRIDES.indexOf(String(v.energie || "").toUpperCase()) !== -1 && annee >= 2025)
       r.alertes.push("Véhicule hybride : l'exonération temporaire des hybrides a pris fin le 31 décembre 2024, il est taxé comme les autres.");
 
     // ----- Taxe CO2 -----
@@ -311,6 +336,11 @@
       });
     }
 
+    // Véhicule exonéré ou non soumis : la taxe est nulle sans connaître ses émissions, sa puissance ou son
+    // énergie. La date B reste demandée : la qualification d'un N1G en dépend.
+    r.nonChiffre = false;
+    if (r.exoneration && r.blocage && v.b) { r.nonChiffre = true; r.blocage = ""; r.manquants = []; }
+
     // ----- Montants dus -----
     // Taxe = tarif annuel × proportion d'affectation (jours / jours de l'année), en centimes
     // (CIBS art. L. 421-107). Quand le tarif change en cours d'année, chaque tarif compte pour ses
@@ -320,16 +350,32 @@
     // (CIBS art. L. 131-1 ; BOI-AIS-MOB-10-30-10 § 150) ; le montant exact reste en mémoire pour
     // le détail du calcul.
     r.taxeCO2 = 0; r.taxePolluants = 0; r.exactCO2 = 0; r.exactPolluants = 0;
-    if (!r.blocage) {
-      var coef = r.salarie ? r.coefficient / 100 : 1;
-      r.exactCO2 = Math.round(co2.tarif * 100 * r.jours / r.joursAnnee * coef);
-      r.exactPolluants = Math.round(pol.periodes.reduce(function (t, p) { return t + p.tarif * 100 * p.jours; }, 0) / r.joursAnnee * coef);
-      r.taxeCO2 = arrondiEuro(r.exactCO2);
-      r.taxePolluants = arrondiEuro(r.exactPolluants);
+    if (r.nonChiffre) { if (r.jours === 0) r.alertes.push("Aucun jour d'affectation dans l'année " + annee + " : vérifiez les périodes."); }
+    else if (!r.blocage) {
+      var coef = r.salarie ? r.coefficient : 100, d = r.joursAnnee * 100;
+      var nCO2 = co2.tarif * r.jours * coef;
+      var nPol = pol.periodes.reduce(function (t, p) { return t + p.tarif * p.jours; }, 0) * coef;
+      r.fractionCO2 = [nCO2, d]; r.fractionPolluants = [nPol, d];
+      r.exactCO2 = Math.round(nCO2 * 100 / d);
+      r.exactPolluants = Math.round(nPol * 100 / d);
+      r.taxeCO2 = arrondiFraction(nCO2, d);
+      r.taxePolluants = arrondiFraction(nPol, d);
       if (r.exoneration) { r.exonereCO2 = r.taxeCO2; r.exonerePolluants = r.taxePolluants; r.taxeCO2 = 0; r.taxePolluants = 0; }
       if (!r.salarie && !r.exoneration && v.detention === "location" && r.jours > 0 && r.jours <= 30)
         r.alertes.push("Location de " + r.jours + " jours dans l'année : si la location ne dépasse pas un mois civil ou 30 jours consécutifs, choisissez l'exonération « Location de courte durée ».");
-      if (!r.salarie && r.jours === 0) r.alertes.push("Aucun jour d'affectation dans l'année " + annee + " : vérifiez les périodes.");
+      // Dates de la fiche qui se contredisent, signalées sans bloquer le calcul : période dont la fin
+      // précède le début (aucun jour compté), ou affectation avant la première immatriculation (B),
+      // cas d'une période laissée vide pour un véhicule mis en circulation dans l'année.
+      if (!r.exoneration) {
+        (v.periodes || []).forEach(function (x) {
+          if (x.debut && x.fin && jour(x.fin) < jour(x.debut))
+            r.datesAVerifier.push("Période d'affectation du " + texteDate(jour(x.debut)) + " au " + texteDate(jour(x.fin)) + " : la fin précède le début, aucun jour n'est compté pour cette période. Corrigez les dates.");
+        });
+        if (v.b && r.taxeCO2 + r.taxePolluants > 0 && inter[0][0] < jour(v.b))
+          r.datesAVerifier.push("L'affectation est comptée à partir du " + texteDate(inter[0][0]) + ", avant la première immatriculation du véhicule (B : " + texteDate(jour(v.b)) + ") : renseignez la date de début d'affectation, ou corrigez la date B.");
+        r.alertes = r.alertes.concat(r.datesAVerifier);
+      }
+      if ((!r.salarie || r.coefficient > 0) && r.jours === 0) r.alertes.push("Aucun jour d'affectation dans l'année " + annee + " : vérifiez les périodes.");
     }
     r.total = r.taxeCO2 + r.taxePolluants;
     return r;
@@ -361,7 +407,7 @@
   var api = { BAREMES: BAREMES, TARIFS_CO2: TARIFS_CO2, TRANCHES_PA: TRANCHES_PA, ANNEES: ANNEES, E85: E85, SALARIE: SALARIE,
               ENERGIES: ENERGIES, EXONERATIONS: EXONERATIONS, famille: famille, jour: jour, joursAnnee: joursAnnee,
               detailCO2: detailCO2, detailPA: detailPA, soumis: soumis, methode: methode, categorie: categorie,
-              calcule: calcule, parc: parc, arrondiEuro: arrondiEuro };
+              calcule: calcule, parc: parc, arrondiEuro: arrondiEuro, texteExact: texteExact };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else racine.MoteurTVS = api;
 })(typeof window !== "undefined" ? window : this);

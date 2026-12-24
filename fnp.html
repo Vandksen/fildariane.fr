@@ -86,7 +86,7 @@
             <input id="fin" type="date" value="2026-06-30">
           </div>
           <div class="champ">
-            <label for="montant">Montant hors taxes de la facture</label>
+            <label for="montant">Montant hors taxes de la facture<span class="aide">Négatif : avoir à recevoir, en 409800</span></label>
             <input id="montant" class="droite" type="text" inputmode="decimal" value="366,00">
           </div>
           <div class="champ">
@@ -105,7 +105,7 @@
 
         <section class="panel" id="panneauListe" hidden>
           <p class="eyebrow">02 — Dernières factures disponibles</p>
-          <p class="aide-bloc">Une ligne par facture, colonnes séparées par des tabulations (copie depuis un tableur) ou des points-virgules : compte de charge, libellé, début de période, fin de période, montant hors taxes, taux de TVA (facultatif). Une ligne de titres est ignorée.</p>
+          <p class="aide-bloc">Une ligne par facture, colonnes séparées par des tabulations (copie depuis un tableur) ou des points-virgules : compte de charge, libellé, début de période, fin de période, montant hors taxes, taux de TVA (facultatif). Un montant négatif est un avoir à recevoir. Une ligne de titres est ignorée.</p>
           <textarea id="source" class="saisie" spellcheck="false" wrap="off" aria-label="Liste des factures à coller"></textarea>
         </section>
       </div>
@@ -114,7 +114,7 @@
         <section class="panel" id="resultatUne">
           <p class="eyebrow">03 — Provision à constater</p>
           <p class="resultat" id="provision"></p>
-          <div class="champ"><span class="etiquette">Période facturée</span><span class="valeur droite" id="joursFacture"></span></div>
+          <div class="champ"><span class="etiquette">Période facturée, dates comprises</span><span class="valeur droite" id="joursFacture"></span></div>
           <div class="champ"><span class="etiquette">Période à provisionner</span><span class="valeur droite" id="joursProvision"></span></div>
           <div class="champ"><span class="etiquette">Coût par jour</span><span class="valeur droite" id="parJour"></span></div>
           <div class="champ"><span class="etiquette">Provision au centime</span><span class="valeur droite" id="provisionExacte"></span></div>
@@ -173,7 +173,7 @@
 
 <footer class="site-footer">
   <div class="conteneur">
-    <span>Provision = montant ÷ jours facturés × jours à provisionner, arrondie à l'euro</span>
+    <span>Provision = montant ÷ jours facturés × jours à provisionner, arrondie au centime, puis à l'euro</span>
     <span>Calcul effectué dans votre navigateur : vos saisies ne sont jamais envoyées.</span>
   </div>
 </footer>
@@ -198,11 +198,15 @@
   ].map(function (l) { return l.join(TAB); }).join(SAUT);
 
   function jour(d) { return Date.UTC(d.a, d.m - 1, d.j) / 86400000; }
+  function lendemain(d) { var x = new Date(Date.UTC(d.a, d.m - 1, d.j + 1)); return { a: x.getUTCFullYear(), m: x.getUTCMonth() + 1, j: x.getUTCDate() }; }
   function datePoints(d) { return M.deux(d.j) + "." + M.deux(d.m) + "." + d.a; }
   // Espace fine insécable entre les milliers, comme M.affiche : la note la change en point.
   function entier(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, "\u202f"); }
   // Taux de TVA en centièmes de pour cent (20 % -> 2000) ; vide -> 0.
   function lireTaux(t) { t = String(t || "").replace("%", "").trim(); return t === "" ? 0 : M.taux(t); }
+
+  // Avoir à recevoir (montant négatif) : comptes du plan comptable, à la place de 408100 et 445860.
+  var CPT_AVOIR = "409800", CPT_TVA_AVOIR = "445861";
 
   // Une facture : { debut, fin, montant (centimes HT), taux (centièmes de %), compte, libelle }.
   // Renvoie le calcul, ou { erreur } si une donnée manque.
@@ -210,19 +214,26 @@
     if (!f.debut || !f.fin) return { erreur: "une date de période est manquante ou invalide" };
     if (isNaN(f.montant)) return { erreur: "le montant n'est pas un nombre valide" };
     if (isNaN(f.taux) || f.taux < 0) return { erreur: "le taux de TVA n'est pas un nombre valide" };
-    var jFacture = jour(f.fin) - jour(f.debut), jProvision = jour(cloture) - jour(f.fin);
-    if (jFacture <= 0) return { erreur: "la fin de période doit être postérieure au début" };
+    // Période facturée : les deux dates sont comprises (du 1er au 31 août : 31 jours).
+    // Période à provisionner : du lendemain de la facture à la clôture comprise.
+    var jFacture = jour(f.fin) - jour(f.debut) + 1, jProvision = jour(cloture) - jour(f.fin);
+    if (jFacture <= 0) return { erreur: "la fin de période ne peut pas être antérieure au début" };
     if (jProvision < 0) return { erreur: "la clôture est antérieure à la fin de la facture : il n'y a rien à provisionner" };
-    // Comme le classeur : ROUND(montant / jours facturés × jours à provisionner ; 2), puis arrondi à l'euro.
-    var exacte = Math.round(f.montant * jProvision / jFacture);
+    // ROUND(montant / jours facturés × jours à provisionner ; 2), puis arrondi à l'euro. Un avoir s'arrondit comme une facture.
+    var sens = f.montant < 0 ? -1 : 1, exacte = Math.round(sens * f.montant * jProvision / jFacture);
     var ht = Math.round(exacte / 100) * 100;
-    return { jFacture: jFacture, jProvision: jProvision, exacte: exacte, ht: ht, tva: Math.round(ht * f.taux / 10000) };
+    return { jFacture: jFacture, jProvision: jProvision, exacte: sens * exacte || 0, ht: sens * ht || 0, tva: sens * Math.round(ht * f.taux / 10000) || 0 };
   }
 
+  function nbJours(n) { return entier(n) + (n > 1 ? " jours" : " jour"); }
+  // Période à provisionner, en dates ; clôture à la fin de la facture : la seule date de clôture.
+  function periode(f, cloture, liaison) {
+    return jour(cloture) > jour(f.fin) ? liaison + datePoints(lendemain(f.fin)) + " au " + datePoints(cloture) : "au " + datePoints(cloture);
+  }
   function phrase(f, r, cloture) {
-    return "Calcul de la facture non parvenue (FNP)" + (f.libelle ? " " + f.libelle : "") + " : (" + M.affiche(f.montant) + " Euros / " + r.jFacture +
-           " jours x " + r.jProvision + " jours) soit " + r.jProvision + " jours du " + datePoints(f.fin) +
-           " au " + datePoints(cloture) + " pour une provision à constater de " + entier(r.ht / 100) + " Euros";
+    var avoir = f.montant < 0;
+    return (avoir ? "Calcul de l'avoir à recevoir" : "Calcul de la facture non parvenue (FNP)") + (f.libelle ? " " + f.libelle : "") + " : (" + M.affiche(Math.abs(f.montant)) + " Euros / " + nbJours(r.jFacture) +
+           " x " + nbJours(r.jProvision) + ") soit " + nbJours(r.jProvision) + " " + periode(f, cloture, "du ") + (avoir ? " pour un avoir à constater de " : " pour une provision à constater de ") + entier(Math.abs(r.ht) / 100) + " Euros";
   }
 
   function lireListe(texte, alertes) {
@@ -254,8 +265,12 @@
     var alertes = [], ecritures = [], blocage = "", calculs = [];
     note = "";
 
-    if (!cloture) blocage = "Renseignez la date de clôture.";
-    else if (!liste) {
+    if (!cloture) {
+      blocage = "Renseignez la date de clôture.";
+      // Sans clôture, aucun jour à provisionner : les résultats précédents ne restent pas affichés.
+      ["provision", "joursFacture", "joursProvision", "parJour", "provisionExacte", "totalListe"].forEach(function (id) { $(id).textContent = "—"; });
+      $("detail").textContent = "";
+    } else if (!liste) {
       var f = { debut: M.lireDate($("debut").value), fin: M.lireDate($("fin").value), montant: M.centimes($("montant").value),
                 taux: lireTaux($("tauxTva").value), compte: $("cptCharge").value.trim(), libelle: $("libelle").value.trim() };
       $("debut").classList.toggle("erreur", !f.debut);
@@ -265,8 +280,8 @@
       var r = provisionDe(f, cloture);
       if (r.erreur) alertes.push(r.erreur.charAt(0).toUpperCase() + r.erreur.slice(1) + ".");
       else calculs.push({ f: f, r: r });
-      $("joursFacture").textContent = r.erreur ? "—" : entier(r.jFacture) + " jours";
-      $("joursProvision").textContent = r.erreur ? "—" : entier(r.jProvision) + " jours";
+      $("joursFacture").textContent = r.erreur ? "—" : nbJours(r.jFacture);
+      $("joursProvision").textContent = r.erreur ? "—" : nbJours(r.jProvision);
       $("provision").textContent = r.erreur ? "—" : entier(r.ht / 100) + " €";
       $("provisionExacte").textContent = r.erreur ? "—" : M.affiche(r.exacte) + " €";
       $("parJour").textContent = r.erreur ? "—" : (f.montant / 100 / r.jFacture).toFixed(4).replace(".", ",") + " €";
@@ -297,22 +312,33 @@
     }
 
     if (!blocage && calculs.length) {
-      var dateEcr = M.dateFr(cloture), totTva = 0, totTtc = 0, premier = true;
-      calculs.forEach(function (x) {
-        if (!x.r.ht || !x.f.compte) return;
-        ecritures.push({ date: dateEcr, piece: piece, compte: x.f.compte, libelle: "FNP " + (x.f.libelle || "") + " " + datePoints(x.f.fin) + " au " + datePoints(cloture),
-                         debit: x.r.ht, credit: null, debut: premier });
-        premier = false;
-        totTva += x.r.tva;
-        totTtc += x.r.ht + x.r.tva;
+      var dateEcr = M.dateFr(cloture);
+      // Une écriture pour les factures, une autre, en sens inverse, pour les avoirs à recevoir : charge et TVA au crédit, 409800 au débit.
+      [1, -1].forEach(function (sens) {
+        var totTva = 0, totTtc = 0, libelleEcr = "";
+        var pose = function (compte, libelle, mt, chargeOuTva, debut) {
+          var auDebit = chargeOuTva === (sens > 0);
+          ecritures.push({ date: dateEcr, piece: piece, compte: compte, libelle: libelle, debit: auDebit ? mt : null, credit: auDebit ? null : mt, debut: debut });
+        };
+        calculs.forEach(function (x) {
+          if (x.r.ht * sens <= 0 || !x.f.compte) return;
+          var libelle = (sens > 0 ? "FNP " : "Avoir à recevoir ") + (x.f.libelle || "") + " " + periode(x.f, cloture, "");
+          pose(x.f.compte, libelle, Math.abs(x.r.ht), true, !libelleEcr);
+          // Toutes les lignes de l'écriture portent le libellé de la première.
+          libelleEcr = libelleEcr || libelle;
+          totTva += Math.abs(x.r.tva);
+          totTtc += Math.abs(x.r.ht + x.r.tva);
+        });
+        if (totTva) pose(sens > 0 ? cptTva : CPT_TVA_AVOIR, libelleEcr, totTva, true, false);
+        if (totTtc) pose(sens > 0 ? cptFnp : CPT_AVOIR, libelleEcr, totTtc, false, false);
+        if (sens < 0 && totTtc) alertes.push("Montant négatif : traité comme un avoir à recevoir, au débit du " + CPT_AVOIR + ", la charge au crédit" + (totTva ? " et la TVA au crédit du " + CPT_TVA_AVOIR : "") + ". Vérifiez que l'avoir est bien attendu et que ces comptes existent dans le dossier.");
       });
-      // Toutes les lignes de l'écriture portent le libellé de la première.
-      var libelleEcr = ecritures.length ? ecritures[0].libelle : "FNP au " + datePoints(cloture);
-      if (totTva) ecritures.push({ date: dateEcr, piece: piece, compte: cptTva, libelle: libelleEcr, debit: totTva, credit: null, debut: false });
-      if (totTtc) ecritures.push({ date: dateEcr, piece: piece, compte: cptFnp, libelle: libelleEcr, debit: null, credit: totTtc, debut: false });
       if (!ecritures.length) blocage = "Aucune provision à constater.";
       note = calculs.map(function (x) { return phrase(x.f, x.r, cloture); }).join(".\n") +
-             (calculs.length > 1 ? ".\nTotal des factures non parvenues : " + entier(calculs.reduce(function (t, x) { return t + x.r.ht; }, 0) / 100) + " Euros HT" : "");
+             (calculs.length > 1 ? [["Total des factures non parvenues", 1], ["Total des avoirs à recevoir", -1]].map(function (v) {
+               var l = calculs.filter(function (x) { return v[1] > 0 ? x.f.montant >= 0 : x.f.montant < 0; });
+               return l.length ? ".\n" + v[0] + " : " + entier(Math.abs(l.reduce(function (t, x) { return t + x.r.ht; }, 0)) / 100) + " Euros HT" : "";
+             }).join("") : "");
     }
 
     note = M.aLaLigne(note);   // une phrase par ligne, à l'écran comme dans la copie

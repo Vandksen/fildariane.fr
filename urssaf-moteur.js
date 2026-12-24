@@ -69,14 +69,38 @@
     while ((m = re.exec(ligne))) r.push(valeur(m));
     return r;
   }
-  // Taux « 9,20 % » -> 9.2 (premier de la ligne), ou null.
-  function taux(ligne) {
-    var m = /(\d{1,2},\d{1,3}|\d{1,2})\s?%/.exec(ligne);
-    return m ? parseFloat(m[1].replace(",", ".")) : null;
+  // Montants d'une ligne du calendrier, « - » valant une case vide. Suivi d'un seul espace, le tiret peut
+  // aussi être le signe du montant (« - 1 504 € ») : il n'est une case vide que si les trois colonnes
+  // tombent alors juste (provisionnel N + régularisation N-1 = reste à payer).
+  function cellulesCalendrier(texte) {
+    function lues(vide) {
+      var r = [], c, re = new RegExp(MONTANT + "|(?:^|\\s)[-–—](?=" + vide + "|$)", "g");
+      while ((c = re.exec(texte))) r.push(c[2] ? valeur(c) : 0);
+      return r;
+    }
+    var r = lues("\\s");
+    return r.length === 3 && r[0] + r[1] === r[2] ? r : lues("\\s{2}");
+  }
+  // Taux de CSG de la ligne : 9,2 (CSG seule) ou 9,7 (CSG et CRDS réunies), ou null. Sur un scan, la
+  // virgule peut manquer ou devenir un point : « 970% », « 97 % » et « 9.70 % » valent 9,7.
+  function tauxCsgLu(ligne) {
+    var m = /(?:^|[^\d.,])9\s?[.,]?\s?([27])0?\s?%/.exec(ligne);
+    return m ? (m[1] === "7" ? 9.7 : 9.2) : null;
   }
   function nature(ligne) {
     for (var i = 0; i < NATURES.length; i++) if (NATURES[i].motif.test(ligne)) return NATURES[i];
     return null;
+  }
+
+  // Date du courrier dans une ligne sans accent, en minuscules : en lettres (« ler » pour « 1er » sur
+  // un scan) ou en chiffres (01/10/2026, 01.10.2026). Seulement en fin de mention « Strasbourg, le 1er octobre
+  // 2026 », « Le 1er octobre 2026 » ou « Date : 1er octobre 2026 » : « prélèvement effectué le 5 octobre
+  // 2026 » ou « à payer avant le 05/02/2026 » n'est pas la date du courrier.
+  function dateLue(s) {
+    var m = /(?:(?:^|,\s*)le|\bdate\s*:)\s*(?:(\d{1,2})(?:er)?|[il|]er)\s+([a-z]+)\s+(\d{4})(?=\s*$|\s{2,})/.exec(s), r = null;
+    if (m && MOIS.indexOf(m[2]) >= 0) r = { a: +m[3], m: MOIS.indexOf(m[2]) + 1, j: +(m[1] || 1) };
+    else if ((m = /(?:(?:^|,\s*)le|\bdate\s*:)\s*(\d{1,2})([\/.])(\d{1,2})\2(\d{4})(?=\s*$|\s{2,})/.exec(s))) r = { a: +m[4], m: +m[3], j: +m[1] };
+    return r && r.m >= 1 && r.m <= 12 && r.j >= 1 && r.j <= new Date(r.a, r.m, 0).getDate() ? r : null;
   }
 
   // ---------- Lecture du courrier ----------
@@ -84,14 +108,13 @@
     var d = { modele: null, dateCourrier: null, anneeDef: null, anneeProv: null, compte: "",
               def: {}, appele: {}, prov: {}, tauxCsg: {}, csgDeductible: {},
               appeleTotal: null, totalDef: null, totalProv: null, echeances: [], alertes: [] };
-    var section = null, zone = null, appeleParNature = false;
+    var section = null, zone = null, appeleParNature = false, ecartsCal = [];
     lignes.forEach(function (brute) {
-      var l = propre(brute), s = sansAccent(l).toLowerCase().trim(), m;
+      // Sur un scan, le bord gauche d'un tableau à cadres se lit « | » (ou un guillemet) devant la date ou le libellé.
+      var l = propre(brute).replace(/^[\s|¦\[\]{}"“”]+/, ""), s = sansAccent(l).toLowerCase().trim(), m;
       if (!d.modele && /artiste-auteur/.test(s)) d.modele = "artistes";
       if (!d.modele && /travailleur independant/.test(s)) d.modele = "tns";
-      if (!d.dateCourrier && (m = /\ble\s+(\d{1,2})(?:er)?\s+([a-z]+)\s+(\d{4})/.exec(s)) && MOIS.indexOf(m[2]) >= 0) {
-        d.dateCourrier = { a: +m[3], m: MOIS.indexOf(m[2]) + 1, j: +m[1] };
-      }
+      if (!d.dateCourrier) d.dateCourrier = dateLue(s);
       if (!d.compte && (m = /n°\s*compte\s*:?\s*(\d[\d ]{5,}\d)/i.exec(l))) d.compte = m[1].trim();
       // Années, d'après l'objet du courrier.
       if (!d.anneeDef && (m = /definitives?\s+(\d{4})/.exec(s))) d.anneeDef = +m[1];
@@ -114,11 +137,10 @@
       // Calendrier : « 15 juillet 2026  4 927 €  4 772 €  9 699 € » ou « 5 août 2026  1 151 € ».
       if (section === "cal") {
         if ((m = /^(\d{1,2})(?:er)?\s+([a-z]+)\s+(\d{4})\b/.exec(s)) && MOIS.indexOf(m[2]) >= 0) {
-          var reste = l.trim().replace(/^\S+\s+\S+\s+\d{4}/, ""), cellules = [], c;
-          var re = new RegExp(MONTANT + "|(?:^|\\s)[-–—](?=\\s|$)", "g");
-          while ((c = re.exec(reste))) cellules.push(c[2] ? valeur(c) : 0);
+          var reste = l.trim().replace(/^\S+\s+\S+\s+\d{4}/, ""), cellules = cellulesCalendrier(reste);
           var date = { a: +m[3], m: MOIS.indexOf(m[2]) + 1, j: +m[1] };
           // Trois colonnes : provisionnel N, régularisation N-1, reste à payer. Une seule : montant global.
+          if (cellules.length > 2 && cellules[0] + cellules[1] !== cellules[2]) ecartsCal.push(deux(date.j) + "/" + deux(date.m) + "/" + date.a);
           if (cellules.length >= 2) d.echeances.push({ date: date, prov: cellules[0], regul: cellules[1] });
           else if (cellules.length === 1) d.echeances.push({ date: date, montant: cellules[0], global: true });
         }
@@ -152,7 +174,11 @@
         var cible = section === "def" ? d.def : d.prov;
         cible[n.code] = (cible[n.code] || 0) + e[e.length - 1];
       }
-      if (n.code === "csg") { var t = taux(l); if (t) d.tauxCsg[section] = t; }
+      if (n.code === "csg") {
+        var t = tauxCsgLu(l);
+        if (t) d.tauxCsg[section] = t;
+        else if (/%/.test(l)) d.tauxCsgIllisible = true;
+      }
     });
 
     // Provisionnels N-1 déjà appelés donnés en total seulement (artistes-auteurs) : répartis au
@@ -162,9 +188,20 @@
       d.appeleReparti = true;
     }
     // Contrôles de lecture.
+    if (d.tauxCsgIllisible) d.alertes.push("Taux de CSG du courrier mal lu ou inhabituel : " + ["def", "prov"].filter(function (k) { return d[k].csg && !d.tauxCsg[k]; }).map(function (k) {
+      return virgule(tauxCsgDe(d, k)) + " % retenu pour " + (k === "def" ? "le définitif" : "le provisionnel");
+    }).join(", ") + ". Vérifiez la part de CSG déductible.");
     if (d.totalDef !== null && somme(d.def) !== d.totalDef) d.alertes.push("Le total des cotisations définitives lu (" + affiche(d.totalDef) + " €) ne correspond pas à la somme des lignes (" + affiche(somme(d.def)) + " €) : vérifiez les montants.");
     if (d.totalProv !== null && somme(d.prov) !== d.totalProv) d.alertes.push("Le total des cotisations provisionnelles lu (" + affiche(d.totalProv) + " €) ne correspond pas à la somme des lignes (" + affiche(somme(d.prov)) + " €) : vérifiez les montants.");
     if (d.appeleTotal !== null && somme(d.appele) !== d.appeleTotal) d.alertes.push("Le total des provisionnels déjà appelés lu (" + affiche(d.appeleTotal) + " €) ne correspond pas à la somme des lignes (" + affiche(somme(d.appele)) + " €).");
+    if (ecartsCal.length) d.alertes.push("Calendrier : le reste à payer lu ne correspond pas à la somme du provisionnel et de la régularisation (" + ecartsCal.join(", ") + ") : vérifiez ces échéances et leur signe.");
+    // Tableaux lus sans leur ligne de total : la somme des lignes n'a pas pu être contrôlée.
+    d.sansTotal = [];
+    if (Object.keys(d.def).length && d.totalDef === null) d.sansTotal.push("définitives");
+    if (Object.keys(d.prov).length && d.totalProv === null) d.sansTotal.push("provisionnelles");
+    // Provisionnelles annoncées par le courrier (objet ou titre) mais dont aucune ligne n'est lue : page absente de
+    // la photo ou du PDF, ou tableau illisible.
+    d.provNonLu = !!d.anneeProv && !(d.anneeDef >= d.anneeProv) && !Object.keys(d.prov).length;
     d.reconnu = Object.keys(d.def).length > 0 || Object.keys(d.prov).length > 0;
     return d;
   }
@@ -190,19 +227,61 @@
     if (ecart) { var max = cles.reduce(function (a, b) { return base[b] > base[a] ? b : a; }); r[max] += ecart; }
     return r;
   }
+  // Répartit la part d'échéances déjà comptabilisées : même proportion pour chaque nature, négatives
+  // comprises, pour qu'aucune ne dépasse son montant ni ne change de signe. Si cette proportion n'a
+  // pas de sens (total nul, ou échéances de signes contraires), au prorata des valeurs absolues.
+  function prorataSigne(total, base, u) {
+    var tot = somme(base), r = {}, reste = Math.round(total / u);
+    if (!total) return r;
+    if (!tot || total / tot < 0 || total / tot > 1) {
+      var absolues = {};
+      Object.keys(base).forEach(function (k) { absolues[k] = Math.abs(base[k]); });
+      return prorata(total, absolues, u);
+    }
+    var parts = Object.keys(base).map(function (k) {
+      var exact = total * base[k] / (tot * u), ent = Math.floor(exact);
+      reste -= ent;
+      return { k: k, ent: ent, reste: exact - ent };
+    });
+    parts.slice().sort(function (a, b) { return b.reste - a.reste; }).slice(0, reste).forEach(function (p) { p.ent++; });
+    parts.forEach(function (p) { r[p.k] = p.ent * u; });
+    return r;
+  }
+  // Taux de CSG du courrier ; à défaut, 9,7 pour la ligne unique CSG/CRDS d'un travailleur
+  // indépendant, 9,2 quand la CRDS a sa propre ligne (artistes-auteurs). Un autre taux ne peut
+  // venir que d'une mauvaise lecture, gardée dans un ancien dossier : il est ignoré.
+  function tauxCsgDe(donnees, cle) {
+    var lu = donnees.tauxCsg && donnees.tauxCsg[cle];
+    if (lu === 9.2 || lu === 9.7) return lu;
+    return donnees.modele === "tns" && !(donnees[cle] && donnees[cle].crds) ? 9.7 : 9.2;
+  }
   function arrondi(v, u) { return Math.round(v / u) * u; }
   function nomNature(code) { for (var i = 0; i < NATURES.length; i++) if (NATURES[i].code === code) return NATURES[i].nom; return code; }
 
   // Partage des échéances entre provisionnel N et part N-1. Échéance détaillée : ses colonnes.
   // Échéances globales (déjà appelées, un seul montant) : le provisionnel N qu'elles portent est
-  // le provisionnel N total moins celui des échéances détaillées ; le reste relève de N-1.
-  function partageEcheances(ech, provTotal, u) {
-    var provDetail = 0, mGlobal = 0, base = {};
-    ech.forEach(function (e, i) {
-      if (e.global) { mGlobal += e.montant || 0; if (e.montant > 0) base[i] = e.montant; }
-      else provDetail += e.prov || 0;
+  // le provisionnel N total moins celui des échéances détaillées ; le reste relève de N-1. Ce reste
+  // est négatif quand un trop-versé N-1 (régularisation négative) est déduit des échéances globales :
+  // il faut alors que ces échéances égalent le provisionnel, trop-versé déduit. Si elles sont
+  // inférieures au provisionnel sans tomber sur ce net, le calendrier est incertain : échéance
+  // manquante, ou trop-versé déduit en partie seulement (alerte de ventiler, écriture déséquilibrée).
+  function resteGlobales(ech, provTotal, regulTotal) {
+    var r = { prov: provTotal, regul: regulTotal || 0, montant: 0 }, globales = false;
+    ech.forEach(function (e) {
+      if (e.global) { globales = true; r.montant += e.montant || 0; }
+      else { r.prov -= e.prov || 0; r.regul -= e.regul || 0; }
     });
-    var provGlobal = Math.max(0, Math.min(mGlobal, provTotal - provDetail));
+    r.deduit = globales && r.regul < 0 && r.montant === r.prov + r.regul;
+    r.incertain = globales && r.regul < 0 && r.prov >= 0 && r.montant < r.prov && !r.deduit;
+    return r;
+  }
+  function partageEcheances(ech, provTotal, u, regulTotal) {
+    var reste = resteGlobales(ech, provTotal, regulTotal), base = {}, absolues = {};
+    ech.forEach(function (e, i) {
+      if (e.global) { if (e.montant > 0) base[i] = e.montant; absolues[i] = Math.abs(e.montant || 0) || 1; }
+    });
+    var provGlobal = Math.max(0, reste.deduit ? reste.prov : Math.min(reste.montant, reste.prov));
+    if (!Object.keys(base).length) base = absolues;   // trop-versé supérieur aux échéances
     var parts = prorata(provGlobal, base, u);
     return ech.map(function (e, i) {
       if (!e.global) return { date: e.date, montant: (e.prov || 0) + (e.regul || 0), prov: e.prov || 0, n1: e.regul || 0, global: false };
@@ -211,7 +290,7 @@
     });
   }
 
-  // donnees : { anneeDef, anneeProv, def, appele, prov, tauxCsg, echeances }
+  // donnees : { modele, anneeDef, anneeProv, def, appele, prov, tauxCsg, echeances }
   // options : { tauxCsgDed (6,8), exclues: [indices d'échéances déjà comptabilisées en charges] }
   function ventiler(donnees, options) {
     options = options || {};
@@ -219,17 +298,21 @@
     var def = donnees.def || {}, appele = donnees.appele || {}, prov = donnees.prov || {}, ech = donnees.echeances || [];
     var tous = valeurs(def).concat(valeurs(appele), valeurs(prov));
     ech.forEach(function (e) { tous.push(e.prov || 0, e.regul || 0, e.montant || 0); });
-    var u = unite(tous), aDef = donnees.anneeDef, aProv = donnees.anneeProv;
+    var u = unite(tous);
+    // Année non renseignée : « N-1 » et « N », comme les titres du tableau de ventilation.
+    var aDef = donnees.anneeDef || "N-1", aProv = donnees.anneeProv || "N";
     var provTotal = somme(prov), regulTotal = somme(def) - somme(appele);
 
     // Échéances : provisionnel N et part N-1 de chacune.
-    var credits = partageEcheances(ech, provTotal, u);
+    var credits = partageEcheances(ech, provTotal, u, regulTotal);
     credits.forEach(function (c, i) { c.exclue = exclues.indexOf(i) >= 0; });
     var avecCalendrier = credits.length > 0;
     var n1Calendrier = credits.reduce(function (t, c) { return t + c.n1; }, 0);
     var provCalendrier = credits.reduce(function (t, c) { return t + c.prov; }, 0);
-    // Provisionnels N-1 appelés dans le calendrier, en plus de la régularisation.
-    var supplement = avecCalendrier ? n1Calendrier - regulTotal : 0;
+    // Provisionnels N-1 appelés dans le calendrier, en plus de la régularisation. Aucun quand le
+    // calendrier est incertain : les charges restent celles du courrier, et l'écart apparaît.
+    var globalesReste = resteGlobales(ech, provTotal, regulTotal), incertain = globalesReste.incertain;
+    var supplement = avecCalendrier && !incertain ? n1Calendrier - regulTotal : 0;
     var exclN1 = 0, exclProv = 0;
     credits.forEach(function (c) { if (c.exclue) { exclN1 += c.n1; exclProv += c.prov; } });
 
@@ -239,28 +322,33 @@
     // déduit au prorata des régularisations positives, pour qu'aucune nature ne passe en négatif
     // (une nature sans régularisation, comme la formation professionnelle, ne reçoit rien).
     var periodes = { n1: {}, prov: {} }, regul = {}, avantExcl = {}, baseSupp = {};
-    Object.keys(def).forEach(function (k) { regul[k] = (def[k] || 0) - (appele[k] || 0); });
+    // Une nature à zéro en définitif mais déjà appelée porte une régularisation négative.
+    var natN1 = NATURES.map(function (n) { return n.code; }).filter(function (k) { return def[k] || appele[k]; });
+    natN1.forEach(function (k) { regul[k] = (def[k] || 0) - (appele[k] || 0); });
     if (supplement < 0) Object.keys(regul).forEach(function (k) { if (regul[k] > 0) baseSupp[k] = regul[k]; });
     else baseSupp = appele;
     var partSupp = prorata(supplement, baseSupp, u);
-    Object.keys(def).forEach(function (k) { avantExcl[k] = regul[k] + (partSupp[k] || 0); });
-    var partExclN1 = prorata(exclN1, avantExcl, u), partExclProv = prorata(exclProv, prov, u);
-    Object.keys(def).forEach(function (k) {
-      var nom = nomNature(k), lignes = [["", nom + " définitive " + aDef, def[k]]];
+    natN1.forEach(function (k) { avantExcl[k] = regul[k] + (partSupp[k] || 0); });
+    // Sans aucun montant N-1 à charger (définitif égal au déjà appelé), la part exclue se répartit au
+    // prorata des cotisations définitives, à défaut du déjà appelé : elle ne doit pas se perdre.
+    var baseExcl = [avantExcl, def, appele].filter(function (b) { return valeurs(b).some(Boolean); })[0] || {};
+    var partExclN1 = prorataSigne(exclN1, baseExcl, u), partExclProv = prorataSigne(exclProv, prov, u);
+    // Calcul posé sans sous-total : plusieurs natures s'enchaînent dans une même ligne d'écriture.
+    natN1.forEach(function (k) {
+      var nom = nomNature(k), lignes = [["", nom + " définitive " + aDef, def[k] || 0]];
       if (appele[k]) lignes.push(["−", nom + " provisionnelle " + aDef + " déjà appelée", appele[k]]);
       var v = regul[k];
       if (partSupp[k]) {
-        lignes.push(["=", nom + " régul " + aDef, v]);
         lignes.push([partSupp[k] < 0 ? "−" : "+", supplement < 0 ? "Part de l'écart avec le calendrier " + aProv : "Provisionnels " + aDef + " appelés au calendrier " + aProv, Math.abs(partSupp[k]),
           "dont " + affiche(Math.abs(supplement)) + " × " + affiche(baseSupp[k]) + " ÷ " + affiche(somme(baseSupp))]);
         v += partSupp[k];
       }
-      if (partExclN1[k]) { lignes.push(["=", nom + " " + aDef, v]); lignes.push(["−", "Part des échéances déjà comptabilisées", partExclN1[k]]); v -= partExclN1[k]; }
+      if (partExclN1[k]) { lignes.push(ligneExclue(partExclN1[k])); v -= partExclN1[k]; }
       periodes.n1[k] = { montant: v, lignes: lignes };
     });
     Object.keys(prov).forEach(function (k) {
       var lignes = [["", nomNature(k) + " provisionnelle " + aProv, prov[k]]], v = prov[k];
-      if (partExclProv[k]) { lignes.push(["−", "Part des échéances déjà comptabilisées", partExclProv[k]]); v -= partExclProv[k]; }
+      if (partExclProv[k]) { lignes.push(ligneExclue(partExclProv[k])); v -= partExclProv[k]; }
       periodes.prov[k] = { montant: v, lignes: lignes };
     });
 
@@ -269,7 +357,7 @@
     var lignesEcr = [];
     ["n1", "prov"].forEach(function (p) {
       var suffixe = p === "n1" ? libN1 : " prov " + aProv;
-      var tauxCsg = (donnees.tauxCsg && donnees.tauxCsg[p === "n1" ? "def" : "prov"]) || 9.2;
+      var tauxCsg = tauxCsgDe(donnees, p === "n1" ? "def" : "prov");
       var acc = {};
       GROUPES.forEach(function (g) { acc[g.code] = { montant: 0, lignes: [] }; });
       NATURES.forEach(function (n) {
@@ -308,7 +396,12 @@
     var alertes = [];
     if (avecCalendrier) {
       var globales = credits.some(function (c) { return c.global; });
-      if (provCalendrier !== provTotal) alertes.push("Le provisionnel " + aProv + " du calendrier (" + affiche(provCalendrier) + " €) diffère du total des cotisations provisionnelles (" + affiche(provTotal) + " €)" + (globales ? "" : " : vérifiez les échéances") + ".");
+      if (incertain) {
+        var totalCal = provCalendrier + n1Calendrier, net = provTotal + regulTotal, tropVerse = "le trop-versé " + aDef;
+        alertes.push("Le calendrier " + aProv + " totalise " + affiche(totalCal) + " €, soit " + affiche(globalesReste.prov - globalesReste.montant) + " € de moins que si " + tropVerse + " n'était pas déduit des échéances globales (" + affiche(totalCal + globalesReste.prov - globalesReste.montant) + " €) et " +
+          affiche(Math.abs(totalCal - net)) + " € de " + (totalCal > net ? "plus" : "moins") + " que s'il l'était en entier (" + affiche(net) + " €) : une échéance manque peut-être" +
+          (totalCal > net ? ", ou " + tropVerse + " n'est déduit qu'en partie. Ajoutez l'échéance manquante, ou la part du trop-versé à rembourser, en négatif dans « Année précédente »." : "."));
+      } else if (provCalendrier !== provTotal) alertes.push("Le provisionnel " + aProv + " du calendrier (" + affiche(provCalendrier) + " €) diffère du total des cotisations provisionnelles (" + affiche(provTotal) + " €)" + (globales ? "" : " : vérifiez les échéances") + ".");
       if (supplement < 0) alertes.push("Le calendrier porte " + affiche(n1Calendrier) + " € au titre de " + aDef + ", moins que la régularisation (" + affiche(regulTotal) + " €) : une échéance manque peut-être.");
       else if (supplement > somme(appele)) alertes.push("Le calendrier porte " + affiche(supplement) + " € de provisionnels " + aDef + ", plus que les provisionnels déjà appelés (" + affiche(somme(appele)) + " €) : vérifiez les échéances.");
     } else if (totalCharges) {
@@ -320,6 +413,7 @@
              regulTotal: regulTotal, provTotal: provTotal, supplement: supplement, alertes: alertes,
              n1: periodes.n1, prov: periodes.prov };
   }
+  function ligneExclue(part) { return [part < 0 ? "+" : "−", "Part des échéances déjà comptabilisées", Math.abs(part)]; }
   function virgule(x) { return String(x).replace(".", ","); }
 
   // ---------- Écriture ----------
@@ -349,7 +443,7 @@
   }
 
   var api = { NATURES: NATURES, GROUPES: GROUPES, lire: lire, ventiler: ventiler, ecritures: ecritures,
-              partageEcheances: partageEcheances, prorata: prorata, euros: euros, affiche: affiche, nomNature: nomNature };
+              partageEcheances: partageEcheances, prorata: prorata, tauxCsgDe: tauxCsgDe, euros: euros, affiche: affiche, nomNature: nomNature };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else racine.MoteurUrssaf = api;
 })(typeof window !== "undefined" ? window : this);

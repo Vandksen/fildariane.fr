@@ -237,7 +237,7 @@
             <label for="charges">Charges augmentatives du prix<span class="aide">Charges du vendeur reportées sur l'acquéreur</span></label>
             <input id="charges" class="droite" type="text" inputmode="decimal" value="0,00">
           </div>
-          <p class="aide-bloc">Un lot par ligne : prix payé par l'acquéreur, TVA comprise s'il y en a, et quote-part du prix d'achat affectée au lot, en %. Un bien vendu d'un seul tenant tient sur une ligne à 100 %. Le % d'achat est proposé en bleu au prorata des prix de vente (valeurs relatives) : saisissez-le pour le changer, videz-le pour revenir à la proposition.</p>
+          <p class="aide-bloc">Un lot par ligne : prix payé par l'acquéreur, TVA comprise s'il y en a, et quote-part du prix d'achat affectée au lot, en %. Un bien vendu d'un seul tenant tient sur une ligne à 100 %. Le % d'achat est proposé en bleu au prorata des prix de vente (valeurs relatives) : saisissez-le pour le changer, videz-le pour revenir à la proposition. Pour un terrain divisé en lots, le BOFiP retient en règle générale les surfaces (BOI-TVA-IMM-10-20-10, n° 300) : saisissez alors les % selon les surfaces.</p>
           <div class="lots">
             <span class="tete">Lot</span><span class="tete">Prix de vente</span><span class="tete">% achat</span>
             <input id="lot1" class="saisie-champ" type="text" aria-label="Lot 1" value="Bien entier">
@@ -345,7 +345,7 @@
         <section class="panel">
           <p class="eyebrow">10 — Écriture de vente</p>
           <div class="champ pleine">
-            <label for="regimeEcriture">Régime retenu dans l'acte<span class="aide">Par défaut, le plus rentable de la comparaison (06)</span></label>
+            <label for="regimeEcriture">Régime retenu dans l'acte<span class="aide">Par défaut, le régime du verdict s'il est imposé, sinon le plus rentable de la comparaison (06)</span></label>
             <select id="regimeEcriture" class="segments">
               <option value="exo" selected>Exonération</option>
               <option value="marge">TVA sur marge</option>
@@ -450,13 +450,14 @@
   }, true);
   document.addEventListener("mini-outils-reinitialise", function () { regimeChoisi = false; });
 
-  // Droits de mutation à l'achat, en cent-millièmes de pour cent du prix (0,71498 % -> 71498),
-  // ou montant fixe en centimes. Droit commun : taux global du département = taux départemental
-  // × 1,0237 (frais d'assiette) + 1,20 % (taxe communale). Taux départementaux : bloc « dmto » de
+  // Droits de mutation à l'achat, en cent-millièmes de pour cent du prix (0,70 % -> 70000), ou
+  // montant fixe en centimes. Engagement de revendre : 0,70 % × 1,0214 (frais d'assiette)
+  // = 0,71498 %. Droit commun : taux global du département = taux départemental × 1,0237 (frais
+  // d'assiette) + 1,20 % (taxe communale). Taux départementaux : bloc « dmto » de
   // donnees-mensuelles.js, tiré du barème mensuel de la DGFiP par scripts/maj-dmto.py.
   var BAREME = (window.DONNEES_MENSUELLES || {}).dmto || { lignes: [] };
   var DMTO = {
-    revendre: { taux: 71498, nom: "engagement de revendre dans les cinq ans (CGI, art. 1115), 0,71498 %" },
+    revendre: { droit: 70000, frais: 214, nom: "engagement de revendre dans les cinq ans (CGI, art. 1115), 0,71498 %" },
     construire: { fixe: 12500, nom: "engagement de construire dans les quatre ans (CGI, art. 1594-0 G), droit fixe de 125 €" },
     commun: { nom: "droit commun" },
     saisi: { nom: "montant de l'acte" }
@@ -465,6 +466,17 @@
   function tauxGlobal(k) {
     var l = BAREME.lignes[k];
     return l ? Math.round(l[2] * 102370) + 120000 : NaN;
+  }
+  // Montant des droits, en centimes : base arrondie à l'euro, puis chaque somme (droit du
+  // département, frais d'assiette de l'État en centièmes de pour cent du droit, taxe de la
+  // commune) arrondie à l'euro le plus proche (CGI, art. 1724 ; BOI-ENR-DG-30, n° 100).
+  // Les droits proportionnels de l'acte ne sont jamais inférieurs à 25 € (CGI, art. 674 ;
+  // BOI-ENR-DG-30, n° 110) ; les frais d'assiette, calculés sur le droit perçu, s'y ajoutent.
+  function droitsMutation(prix, droit, frais, commune) {
+    var base = Math.round(prix / 100), dep = Math.round(base * droit / 10000000), com = Math.round(base * commune / 10000000);
+    var minimum = base > 0 && dep + com < 25;
+    if (minimum) dep = 25 - com;
+    return { total: (dep + Math.round(dep * frais / 10000) + com) * 100, minimum: minimum };
   }
   function tauxGlobalTexte(t) { return (t / 100000).toFixed(5).replace(/0+$/, "").replace(".", ","); }
   (function () {
@@ -515,15 +527,18 @@
     } else if (q.nature === "tnab") {
       if (!q.identique) {
         r.total = "droit";
-        if (!q.deduction && q.vendeur === "particulier") r.marge = "reserve";
+        // Position du BOFiP (marge admise, sans distinguer le vendeur) : gardée en réserve, le prix total est retenu.
+        if (!q.deduction) { r.marge = "reserve"; r.retenu = "total"; }
         r.verdict = "TVA sur le prix total.";
-        r.detail = "Le terrain non à bâtir revendu comme terrain à bâtir n'est pas identique au bien acquis : le Conseil d'État exige la même qualification juridique pour appliquer la marge (CE, 27 mars 2020, n° 428234).";
-        if (r.marge === "reserve") r.alertes.push("Acquisition auprès d'un non-assujetti : l'analyse sectorielle du CNOEC évoque la marge, sous réserve de l'arrêt du Conseil d'État du 27 mars 2020. Régime à sécuriser avant de le retenir.");
+        r.detail = q.deduction ? "L'acquisition du terrain ayant ouvert droit à déduction, la revente comme terrain à bâtir est taxée sur le prix total (BOI-TVA-IMM-10-20-10, n° 100)."
+          : "Le terrain acquis non bâti est devenu un terrain à bâtir avant la revente : la Cour de justice exclut alors la marge (CJUE, 30 septembre 2021, Icade Promotion, C-299/20).";
+        if (!q.deduction) r.reserve = "Le BOFiP admet la marge pour un terrain à bâtir acquis comme terrain non bâti, si l'acquisition n'a pas ouvert droit à déduction (BOI-TVA-IMM-10-20-10, n° 20). Le prix total est retenu par prudence, dans le verdict comme dans l'écriture : vérifiez la doctrine à la date de la vente avant de retenir la marge.";
+        if (r.reserve) r.alertes.push(r.reserve);
       } else {
         r.exo = "droit";
-        margeOuTotal("option");
+        r.total = "option";   // même sans droit à déduction à l'achat : BOI-TVA-IMM-10-20-10, n° 100
         r.verdict = "Exonération, sauf option.";
-        r.detail = "La cession d'un terrain qui n'est pas à bâtir est exonérée. L'option, exprimée dans l'acte, la soumet à la TVA " + (q.deduction ? "sur le prix total, l'acquisition ayant ouvert droit à déduction." : "sur la marge, l'acquisition n'ayant pas ouvert droit à déduction.");
+        r.detail = "La cession d'un terrain qui n'est pas à bâtir est exonérée. L'option, exprimée dans l'acte, la soumet à la TVA sur le prix total, que l'acquisition ait ouvert droit à déduction ou non : la marge est réservée aux terrains à bâtir et aux immeubles de plus de cinq ans (BOI-TVA-IMM-10-20-10, n° 100).";
       }
     } else if (neuf) {
       r.total = "droit";
@@ -612,6 +627,43 @@
     LOTS.forEach(function (i) { if (qpSaisi[i]) $("qp" + i).classList.remove("auto"); });
   }
 
+  // Enregistrement dans un dossier : les % d'achat saisis et le régime choisi font partie de la
+  // fiche, pour que l'automatisme ne les remplace pas à la réouverture.
+  var relus = null;   // valeurs de la fiche en cours d'ouverture, avant tout calcul
+  function remetChoix(qp, regime) {
+    qpSaisi = {};
+    LOTS.forEach(function (i) { if (typeof qp[i] === "string") { qpSaisi[i] = true; $("qp" + i).value = qp[i]; } });
+    regimeChoisi = !!regime;
+    if (regime) { $("regimeEcriture").value = regime; accordeRegime(); }
+  }
+  M.etatDossier({
+    lit: function () {
+      var qp = {};
+      LOTS.forEach(function (i) { if (qpSaisi[i]) qp[i] = $("qp" + i).value; });
+      return { qp: qp, regime: regimeChoisi ? $("regimeEcriture").value : null };
+    },
+    ecrit: function (e) { relus = null; remetChoix((e && e.qp) || {}, e && e.regime); }
+  });
+  // Fiche enregistrée avant que ces choix en fassent partie : si le calcul automatique les a
+  // changés à l'ouverture, les valeurs de la fiche sont reprises telles quelles.
+  document.addEventListener("mini-outils-reinitialise", function () {
+    relus = { qp: {}, regime: $("regimeEcriture").value };
+    LOTS.forEach(function (i) { relus.qp[i] = $("qp" + i).value; });
+  });
+  document.addEventListener("mini-outils-enregistre", function (e) {
+    if (!e.detail || e.detail.type !== "ouvert" || !relus) return;
+    var r = relus;
+    relus = null;
+    var qpChange = LOTS.some(function (i) { return $("qp" + i).value !== r.qp[i]; });
+    var regimeChange = $("regimeEcriture").value !== r.regime;
+    if (!qpChange && !regimeChange) return;
+    // Lots sans quote-part dans la fiche : laissés à la proposition.
+    var qp = {};
+    if (qpChange) LOTS.forEach(function (i) { if (r.qp[i].trim()) qp[i] = r.qp[i]; });
+    remetChoix(qp, regimeChange ? r.regime : null);
+    calcule();
+  });
+
   function calcule() {
     proposeQp();
     var v = {};
@@ -645,20 +697,25 @@
     var autresHT = lireMontant("autresHT"), charges = lireMontant("charges");
     var tauxTravaux = lirePct("tauxTravaux", "20"), pctRegul = lirePct("pctRegul", "100");
     var taux = parseInt(v.taux, 10);
-    var mode = DMTO[v.dmtoMode], dmto;
+    var mode = DMTO[v.dmtoMode], dmto, auMinimum = false;
     $("dmto").disabled = v.dmtoMode !== "saisi";
     if (v.dmtoMode === "saisi") dmto = lireMontant("dmto");
     else {
-      var tauxDmto = v.dmtoMode === "commun" ? tauxGlobal(parseInt(v.departement, 10)) : mode.taux;
-      dmto = isNaN(prixAchat) ? NaN : mode.fixe !== undefined ? mode.fixe : isNaN(tauxDmto) ? NaN : Math.round(prixAchat * tauxDmto / 10000000);
+      var ligneDroits = BAREME.lignes[parseInt(v.departement, 10)];
+      var droits = isNaN(prixAchat) || mode.fixe !== undefined ? null
+        : v.dmtoMode === "commun" ? (ligneDroits ? droitsMutation(prixAchat, Math.round(ligneDroits[2] * 100000), 237, 120000) : null)
+        : droitsMutation(prixAchat, mode.droit, mode.frais, 0);
+      dmto = droits ? droits.total : isNaN(prixAchat) || mode.fixe === undefined ? NaN : mode.fixe;
+      auMinimum = !!droits && droits.minimum;
       $("dmto").value = isNaN(dmto) ? "" : M.affiche(dmto).replace(/\s/g, "");
       $("dmto").classList.remove("erreur");
     }
     $("ligneDepartement").hidden = v.dmtoMode !== "commun";
     var ligneDep = BAREME.lignes[parseInt(v.departement, 10)];
     var nomDmto = v.dmtoMode === "commun" && ligneDep ? "droit commun du département " + ligneDep[0] + " " + ligneDep[1] + ", taux global " + tauxGlobalTexte(tauxGlobal(parseInt(v.departement, 10))) + " %" : mode.nom;
+    if (auMinimum) nomDmto += ", portés au minimum de 25 € hors frais d'assiette (CGI, art. 674)";
     $("aideDepartement").textContent = BAREME.bareme ? "Barème DGFiP au " + M.dateFr(M.lireDate(BAREME.bareme)) : "Barème indisponible";
-    $("aideDmto").textContent = v.dmtoMode === "saisi" ? "Droits figurant dans l'acte" : "Calculés : " + nomDmto.replace(/^./, function (c) { return c.toUpperCase(); });
+    $("aideDmto").textContent = v.dmtoMode === "saisi" ? "Droits figurant dans l'acte" : "Calculés : " + nomDmto.replace(/^./, function (c) { return c.toUpperCase(); }) + (mode.fixe !== undefined ? "" : ", chaque droit arrondi à l'euro");
 
     // Lots.
     var lots = [], sommeQp = 0, lotFaux = false;
@@ -709,7 +766,7 @@
       var baseAchat = prixAchat + dmto + fraisSansTva;
       var chargesLots = repartit(charges, lots.map(function (l) { return l.prix; }));
       var achatLots = repartit(baseAchat, lots.map(function (l) { return l.qp; }));
-      var tvaMarge = 0, margeTTC = 0;
+      var tvaMarge = 0, margeTTC = 0, reserveLots = "";
       lots.forEach(function (l, k) {
         l.charges = chargesLots[k];
         l.achat = achatLots[k];
@@ -736,7 +793,8 @@
         scen[R.cle] = s;
       });
       var ouverts = REGIMES.filter(function (R) { return q[R.cle] !== "exclu"; });
-      var meilleur = ouverts.reduce(function (m, R) { return !m || scen[R.cle].net > scen[m].net ? R.cle : m; }, null);
+      // Régime imposé par le verdict (terrain devenu à bâtir) : la marge, sous réserve, n'est ni conseillée ni proposée.
+      var meilleur = q.retenu || ouverts.reduce(function (m, R) { return !m || scen[R.cle].net > scen[m].net ? R.cle : m; }, null);
 
       var rangCmp = 0;   // numéro de ligne des pistes : colonne (1 à 3) puis ligne sur deux chiffres (101, 213…)
       var ligneCmp = function (libelle, cle, opts) {
@@ -907,11 +965,19 @@
         ". Prix d'achat retenu : prix de l'acte" + (dmto || fraisSansTva ? ", droits de mutation et frais sans TVA" : "") +
         (lots.length > 1 ? ", réparti selon " + CLES[v.cle] : "") + ". Travaux, honoraires et frais financiers ne réduisent pas la marge : leur TVA se déduit à part.";
 
+      // Prix d'achat réparti d'après les prix de vente, alors que le BOFiP retient en règle générale les surfaces.
+      if (lots.length > 1) {
+        var proposes = LOTS.filter(function (i) { return !qpSaisi[i] && M.centimes(v["prix" + i]) > 0; }).length;
+        if (v.cle === "valeurs") reserveLots = "Prix d'achat réparti selon les prix de vente des lots. Pour un terrain divisé en lots, le BOFiP retient en règle générale les surfaces, sauf si les particularités du terrain justifient un prix différencié (BOI-TVA-IMM-10-20-10, n° 300). Saisissez les % selon les surfaces, ou justifiez cette clé.";
+        else if (proposes > 1) reserveLots = "La clé choisie est « " + CLES[v.cle] + " », mais les % d'achat en bleu sont encore proposés d'après les prix de vente : saisissez ceux de votre clé.";
+        if (reserveLots) alertes.push(reserveLots);
+      }
+
       // Alertes sur les droits de mutation et la régularisation.
       var dA = M.lireDate(v.dateAchat), dV = M.lireDate(v.dateVente);
       if (dA && dV && v.dmtoMode === "revendre") {
         var limite = new Date(dA.a + 5, dA.m - 1, dA.j), vente = new Date(dV.a, dV.m - 1, dV.j);
-        if (vente > limite) alertes.push("Revente plus de cinq ans après l'acquisition : l'engagement de revendre n'est pas tenu. Les droits au taux de droit commun deviennent exigibles, avec l'intérêt de retard et un droit supplémentaire de 1 % (CGI, art. 1840 G ter).");
+        if (vente > limite) alertes.push("Revente plus de cinq ans après l'acquisition : l'engagement de revendre n'est pas tenu. Les droits au taux de droit commun dont l'acquéreur a été dispensé deviennent exigibles, avec le complément de frais d'assiette et l'intérêt de retard (CGI, art. 1840 G ter ; BOI-ENR-DMTOI-10-50, n° 110).");
       }
       if (v.dmtoMode === "construire" && !(v.redevenu === "oui" && immeuble) && v.nature !== "tab")
         alertes.push("Engagement de construire : il suppose des travaux qui produisent un immeuble neuf dans les quatre ans. La qualification retenue ne le prévoit pas.");
@@ -939,13 +1005,14 @@
         (autresHT ? ", autres charges " + M.affiche(autresHT) + " Euros" : "") + ", soit un coût de revient de " + M.affiche(coutHT) + " Euros HT.\n" +
         "TVA sur marge : prix de vente " + M.affiche(prixTotal + charges) + " Euros moins prix d'achat retenu " + M.affiche(baseAchat) +
         " Euros = marge TTC de " + M.affiche(margeTTC) + " Euros" + (lots.length > 1 ? ", calculée lot par lot selon " + CLES[v.cle] : "") +
-        " ; TVA comprise dans la marge, au taux de " + tauxTexte(taux) + " % : " + M.affiche(tvaMarge) + " Euros (calcul 201).\n" +
+        " ; TVA comprise dans la marge, au taux de " + tauxTexte(taux) + " % : " + M.affiche(tvaMarge) + " Euros (calcul 201)." + (reserveLots ? " " + reserveLots : "") + "\n" +
         "Comparaison au même prix payé par l'acquéreur : " + regimesTexte.join(" ; ") + "." +
-        (meilleur && ouverts.length > 1 ? " Régime le plus favorable parmi ceux ouverts : " + REGIMES.filter(function (R) { return R.cle === meilleur; })[0].nom.replace(/^Exo/, "exo") + "." : "");
+        (q.retenu ? " Régime retenu : " + REGIMES.filter(function (R) { return R.cle === q.retenu; })[0].nom + ". Réserve : " + q.reserve.charAt(0).toLowerCase() + q.reserve.slice(1)
+          : meilleur && ouverts.length > 1 ? " Régime le plus favorable parmi ceux ouverts : " + REGIMES.filter(function (R) { return R.cle === meilleur; })[0].nom.replace(/^Exo/, "exo") + "." : "");
 
       // Message au client (rédaction de la fiche « Marchand de biens »), avec les chiffres de l'opération.
       var chiffres = REGIMES.filter(function (R) { return q[R.cle] !== "exclu"; }).map(function (R) {
-        return "- " + R.nom + " : TVA nette à verser " + euros(scen[R.cle].nette) + ", résultat net estimé " + euros(scen[R.cle].net) + " ;";
+        return "- " + R.nom + " : TVA nette à verser " + euros(scen[R.cle].nette) + ", résultat net estimé " + euros(scen[R.cle].net) + (q.retenu && R.cle !== q.retenu ? " (position de l'administration, non retenue à ce stade)" : "") + " ;";
       });
       message = "Bonjour,\n\n" +
         "Le traitement de la TVA doit être étudié dès le début de votre projet immobilier, avant même l'engagement des travaux. Il peut modifier sensiblement le montant de TVA à reverser, la trésorerie nécessaire et la rentabilité finale de l'opération.\n\n" +
@@ -953,19 +1020,21 @@
         "10. L'immeuble est fiscalement redevenu neuf : la vente est soumise à la TVA sur la totalité du prix.\n" +
         "20. L'immeuble reste ancien et les conditions sont réunies : la TVA peut être calculée sur la seule marge. Ce régime est dérogatoire et doit être repris dans l'acte notarié.\n" +
         "30. L'immeuble reste ancien : la vente est exonérée, mais une partie de la TVA déduite sur les travaux peut devoir être reversée.\n\n" +
-        "Pour " + (v.bien || "votre opération") + ", au vu des éléments transmis, notre première analyse est la suivante : " + q.verdict.charAt(0).toLowerCase() + q.verdict.slice(1) + "\n" +
+        "Pour " + (v.bien || "votre opération") + ", au vu des éléments transmis, notre première analyse est la suivante : " + q.verdict.replace(/^(?!TVA)./, function (c) { return c.toLowerCase(); }) + "\n" +
         "À titre indicatif, pour un prix de vente de " + euros(prixTotal) + " :\n" + chiffres.join("\n").replace(/ ;$/, ".") + "\n\n" +
         "Afin de confirmer ce traitement, merci de nous transmettre l'acte complet d'acquisition, les devis détaillés par corps d'état, les factures et situations de travaux, la date d'achèvement et les procès-verbaux de réception, puis le projet de compromis et le projet d'acte de vente.\n\n" +
         "Nous vous recommandons de nous consulter avant le démarrage des travaux, puis à chaque modification importante du projet.";
 
       // Écriture de vente, selon le régime retenu dans l'acte.
-      // Par défaut, le régime au meilleur résultat net de la comparaison (06), tant que
+      // Par défaut, le régime imposé par le verdict, sinon le meilleur résultat net de la comparaison (06), tant que
       // l'utilisateur n'a pas choisi lui-même un régime pour l'écriture.
       if (!regimeChoisi && meilleur && v.regimeEcriture !== meilleur) {
         $("regimeEcriture").value = v.regimeEcriture = meilleur;
         accordeRegime();
       }
       var re = v.regimeEcriture;
+      if (q.retenu && re !== q.retenu && q[re] !== "exclu")
+        alertes.push("L'écriture porte sur « " + REGIMES.filter(function (R) { return R.cle === re; })[0].nom + " », choisi à la main, alors que le verdict retient le prix total. Vérifiez ce choix avec le notaire.");
       if (q[re] === "exclu") blocage = "Le régime choisi pour l'écriture n'est pas applicable à cette opération : choisissez " +
         ouverts.map(function (R) { return "« " + R.nom + " »"; }).join(" ou ") + ".";
       else if (!dV) blocage = "Renseignez la date de revente.";

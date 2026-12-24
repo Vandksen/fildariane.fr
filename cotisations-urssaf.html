@@ -64,7 +64,7 @@
           <label class="lecteur-depot" id="depot">
             <input id="fichier" class="lecteur-fichier" type="file" accept="application/pdf,.pdf,image/*">
             <span class="lecteur-titre">Glisser le PDF du courrier ici</span>
-            <span class="lecteur-sous">ou cliquer pour choisir</span>
+            <span class="lecteur-sous">ou cliquer pour choisir, un seul fichier par courrier</span>
           </label>
           <div class="lecteur-suivi">
             <p class="lecteur-etat" id="etatLecture" role="status"></p>
@@ -121,7 +121,7 @@
             </table>
           </div>
           <p class="eyebrow" style="margin-top:24px">Calendrier des échéances</p>
-          <p class="aide-bloc">Échéances déjà appelées (un seul montant) et échéances à venir (provisionnel et régularisation). Une échéance globale porte d'abord le provisionnel de l'année ; le reste relève de l'année précédente. Cochez une échéance déjà passée en charges par la banque : elle est retirée de l'écriture, et sa part est déduite des charges au prorata des natures.</p>
+          <p class="aide-bloc">Échéances déjà appelées (un seul montant) et échéances à venir (provisionnel et régularisation). Une échéance globale porte d'abord le provisionnel de l'année ; le reste relève de l'année précédente. Cochez une échéance déjà passée en charges par la banque : elle est retirée de l'écriture, et sa part est déduite des charges au prorata des natures. Un trop-versé de l'année précédente remboursé à part, absent du calendrier, n'est pas reconnu : les charges sont alors trop fortes, à corriger à la main.</p>
           <div class="cadre-table">
             <table class="table-saisie">
               <thead><tr><th>Échéance</th><th class="droite">Montant global</th><th class="droite">Provisionnel</th><th class="droite">Année précédente</th><th class="droite">Total</th><th>Déjà en charges</th></tr></thead>
@@ -225,6 +225,7 @@
     var x;
     try { x = JSON.parse($("donneesCourrier").value); } catch (err) { return; }
     if (!x || !x.d) return;
+    abandonneLecture();
     d = x.d; exclues = x.exclues || []; natures = naturesDe(d);
     dessineNatures(); dessineEcheances(); calcule();
   }
@@ -233,6 +234,7 @@
   // « Vider » (bouton commun) efface les champs saisis ; les tableaux du courrier repartent à blanc.
   document.addEventListener("click", function (ev) {
     if (!ev.target.closest || !ev.target.closest("#vider")) return;
+    abandonneLecture();
     d = vide(); exclues = []; natures = naturesDe(d);
     dessineNatures(); dessineEcheances(); calcule();
   });
@@ -277,7 +279,7 @@
     corps.textContent = "";
     natures.forEach(function (code) {
       var tr = document.createElement("tr"), nom = U.nomNature(code);
-      cellule(tr, nom === "CSG" && d.tauxCsg.def > 9.5 ? "CSG/CRDS" : nom);
+      cellule(tr, nom === "CSG" && U.tauxCsgDe(d, "def") > 9.5 ? "CSG/CRDS" : nom);
       cellule(tr, champ(d.def[code] || 0, function (v) { d.def[code] = v; }, nom + " définitif"));
       cellule(tr, champ(d.appele[code] || 0, function (v) { d.appele[code] = v; }, nom + " déjà appelé"));
       cellule(tr, "", "droite regul-nature").setAttribute("data-nature", code);
@@ -334,6 +336,23 @@
     ecritEtat();
     var alertes = (d.alertesLecture || []).slice();
     var totDef = somme(d.def), totApp = somme(d.appele), totProv = somme(d.prov);
+    // Pages du courrier non lues : signalées tant que ce courrier est affiché, y compris à la
+    // réouverture du dossier. L'écriture est bloquée tant qu'une partie du courrier manque.
+    var manque = [];
+    if (d.pagesNonLues) {
+      if (!totDef) manque.push("les cotisations définitives");
+      if (!totProv) manque.push("les cotisations provisionnelles");
+      if (!d.echeances.length) manque.push("le calendrier des échéances");
+      alertes.unshift(pagesNonLues(d.pagesNonLues) + " : " + (manque.length ? "il manque " + manque.join(", ") : "vérifiez que rien ne manque") + ".");
+    }
+    // Provisionnelles annoncées par le courrier mais absentes des pages lues (photo de la seule page 1) : même
+    // blocage, levé par la saisie des montants ou en effaçant l'année du provisionnel.
+    var provManque = !d.pagesNonLues && d.provNonLu && d.anneeProv && !totProv;
+    if (provManque) {
+      manque.push("les cotisations provisionnelles " + d.anneeProv);
+      if (!d.echeances.length) manque.push("le calendrier des échéances");
+      alertes.unshift("Courrier incomplet : il annonce des cotisations provisionnelles " + d.anneeProv + ", mais il manque " + manque.join(" et ") + ".");
+    }
     $("totDef").textContent = M.affiche(totDef);
     $("totAppele").textContent = M.affiche(totApp);
     $("totRegul").textContent = M.affiche(totDef - totApp);
@@ -349,7 +368,7 @@
     $("tauxDed").classList.toggle("erreur", !(tauxDed > 0 && tauxDed < 10));
     if (!(tauxDed > 0 && tauxDed < 10)) tauxDed = 6.8;
 
-    var donnees = { anneeDef: d.anneeDef, anneeProv: d.anneeProv, def: nonNuls(d.def), appele: nonNuls(d.appele), prov: nonNuls(d.prov), tauxCsg: d.tauxCsg, echeances: d.echeances };
+    var donnees = { modele: d.modele, anneeDef: d.anneeDef, anneeProv: d.anneeProv, def: nonNuls(d.def), appele: nonNuls(d.appele), prov: nonNuls(d.prov), tauxCsg: d.tauxCsg, echeances: d.echeances };
     var v = U.ventiler(donnees, { tauxCsgDed: tauxDed, exclues: exclues });
 
     // Calendrier : part de provisionnel et d'année précédente de chaque échéance.
@@ -369,12 +388,13 @@
     $("totEch").textContent = M.affiche(tP + tN);
 
     alertes = alertes.concat(v.alertes);
-    if (v.supplement > 0) alertes.push("Le calendrier " + d.anneeProv + " porte " + M.affiche(v.supplement) + " € de provisionnels " + d.anneeDef + " en plus de la régularisation (" + M.affiche(v.regulTotal) + " €) : ils sont ajoutés aux charges " + d.anneeDef + ", au prorata des provisionnels déjà appelés de chaque nature.");
-    if (!d.echeances.length && (totDef || totProv)) alertes.push("Aucune échéance : le compte Urssaf est crédité en une seule ligne. Ajoutez le calendrier pour un crédit par échéance.");
+    var aDef = d.anneeDef || "N-1", aProv = d.anneeProv || "N";
+    if (v.supplement > 0) alertes.push("Le calendrier " + aProv + " porte " + M.affiche(v.supplement) + " € de provisionnels " + aDef + " en plus de la régularisation (" + M.affiche(v.regulTotal) + " €) : ils sont ajoutés aux charges " + aDef + ", au prorata des provisionnels déjà appelés de chaque nature.");
+    if (!d.echeances.length && !manque.length && (totDef || totProv)) alertes.push("Aucune échéance : le compte Urssaf est crédité en une seule ligne. Ajoutez le calendrier pour un crédit par échéance.");
     // CSG déductible annoncée par l'Urssaf (courrier TNS) : contrôle du calcul.
-    if (d.csgDeductible.prov && d.prov.csg && d.tauxCsg.prov) {
-      var calc = Math.round(d.prov.csg * tauxDed / d.tauxCsg.prov / 100) * 100;
-      if (Math.abs(calc - d.csgDeductible.prov) > 100) alertes.push("CSG déductible " + d.anneeProv + " calculée (" + M.affiche(calc) + " €) différente de celle du courrier (" + M.affiche(d.csgDeductible.prov) + " €) : vérifiez le taux de CSG déductible.");
+    if (d.csgDeductible.prov && d.prov.csg) {
+      var calc = Math.round(d.prov.csg * tauxDed / U.tauxCsgDe(d, "prov") / 100) * 100;
+      if (Math.abs(calc - d.csgDeductible.prov) > 100) alertes.push("CSG déductible " + aProv + " calculée (" + M.affiche(calc) + " €) différente de celle du courrier (" + M.affiche(d.csgDeductible.prov) + " €) : vérifiez le taux de CSG déductible.");
     }
 
     dessineVentilation(v);
@@ -384,7 +404,10 @@
     var dt = M.lireDate($("date").value);
     var ecr = U.ecritures(v, { date: dt, piece: $("piece").value.trim(), tiers: $("tiers").value.trim() || "431600", prefixe: $("prefixe").value || "Urssaf - ", comptes: comptes });
     var blocage = "";
-    if (!totDef && !totProv) { blocage = "Déposez le courrier Urssaf, ou saisissez les montants dans le tableau 03."; ecr = []; }
+    if (enLecture) { blocage = "Lecture du courrier en cours : l'écriture sera calculée à la fin de la lecture."; ecr = []; }
+    else if (!totDef && !totProv) { blocage = "Déposez le courrier Urssaf, ou saisissez les montants dans le tableau 03."; ecr = []; }
+    else if (provManque) { blocage = "Courrier incomplet : déposez toutes ses pages dans un même PDF, ou saisissez dans le tableau 03 " + manque.join(" et ") + ". Si le courrier n'a pas de provisionnel, effacez l'année du provisionnel."; ecr = []; }
+    else if (manque.length) { blocage = pagesNonLues(d.pagesNonLues) + " : saisissez dans le tableau 03 " + manque.join(", ") + ", ou déposez un PDF limité aux pages utiles."; ecr = []; }
     else if (!dt) { blocage = "Renseignez la date de l'écriture."; ecr = []; }
     M.rendre(ecr, blocage, alertes);
   }
@@ -420,37 +443,94 @@
   }
 
   // ---------- Lecture du courrier ----------
-  function lisFichier(f) {
+  // p : { n: pages non lues, total: pages du document }
+  function pagesNonLues(p) { return p.n + (p.n > 1 ? " pages non lues" : " page non lue") + " sur " + p.total; }
+  // Pièce proposée par l'outil (« URSSAF » et l'année), ou vide : elle suit le courrier. Une autre pièce, saisie, est gardée.
+  function proposePiece(annee) { if (/^(URSSAF\d{4})?$/.test($("piece").value.trim())) $("piece").value = annee ? "URSSAF" + annee : ""; }
+  // Document non lu : les montants affichés sont ceux d'un autre courrier, ou de l'exemple. Ils sont
+  // effacés avec leur date et leur pièce, pour qu'aucune écriture ne soit copiée à tort, et « Annuler »
+  // les remet. Rend la phrase à ajouter au message de lecture.
+  function effaceCourrier() {
+    if (![d.def, d.appele, d.prov].some(function (o) { return Object.keys(nonNuls(o)).length; }) && !d.echeances.length) { calcule(); return ""; }
+    var avant = { d: d, exclues: exclues, date: $("date").value, piece: $("piece").value };
+    var pose = function (x) {
+      d = x.d; exclues = x.exclues; natures = naturesDe(d);
+      $("date").value = x.date; $("piece").value = x.piece;
+      dessineNatures(); dessineEcheances();
+      $("date").dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    proposePiece(null);
+    pose({ d: vide(), exclues: [], date: "", piece: $("piece").value });
+    M.annulable("Document non lu : montants précédents effacés.", function () { abandonneLecture(); pose(avant); $("etatLecture").textContent = "Montants précédents rétablis."; });
+    return " Les montants précédents sont effacés.";
+  }
+  // Le dernier dépôt l'emporte : chaque lecture porte un numéro, et le résultat d'une lecture dépassée (autre
+  // dépôt, « Vider », dossier rouvert) est ignoré. L'écriture affichée est bloquée du dépôt au résultat.
+  var numeroLecture = 0, enLecture = false, lecture = null;   // lecture : promesse en cours, ou en train de s'arrêter
+  function finLecture() { enLecture = false; $("depot").classList.remove("occupe"); }
+  function abandonneLecture() {
+    numeroLecture++;
+    if (lecture) lecture.arreter();
+    if (enLecture) $("etatLecture").textContent = "Lecture du courrier abandonnée.";
+    finLecture();
+  }
+  function lisFichier(fichiers) {
+    var f = fichiers[0];
     if (!f) return;
+    abandonneLecture();
+    // Plusieurs fichiers : pages d'un même courrier ou courriers différents, rien ne le dit. Aucun n'est lu.
+    if (fichiers.length > 1) {
+      $("etatLecture").textContent = fichiers.length + " fichiers déposés, aucun n'est lu : déposez un seul fichier par courrier. Réunissez d'abord ses pages dans un même PDF." + effaceCourrier();
+      return;
+    }
+    var numero = numeroLecture, rien = function () {};
+    enLecture = true;
     $("depot").classList.add("occupe");
-    L.lireDocument(f, { pagesMax: 10, pagesOcrMax: 6, etat: function (t) { $("etatLecture").textContent = t; } }).then(function (doc) {
-      var r = U.lire(doc.lignes);
+    $("etatLecture").textContent = "Lecture du courrier…";
+    calcule();
+    // La lecture précédente finit de s'arrêter avant que la suivante commence : elles partagent la reconnaissance de caractères.
+    Promise.resolve(lecture && lecture.then(rien, rien)).then(function () {
+      if (numero !== numeroLecture) return null;
+      var p = lecture = L.lireDocument(f, { pagesMax: 100, pagesOcrMax: 30, signale: false, effacerCadres: true, etat: function (t) { if (numero === numeroLecture) $("etatLecture").textContent = t; } });
+      var libere = function () { if (lecture === p) lecture = null; };
+      p.then(libere, libere);
+      return p;
+    }).then(function (doc) {
+      if (numero !== numeroLecture) return;
+      finLecture();
+      var r = U.lire(doc.lignes), n = doc.reste + doc.scanneesNonLues, nonLues = n ? { n: n, total: doc.total } : null;
       if (!r.reconnu) {
-        $("etatLecture").textContent = "Courrier non reconnu : aucun tableau « Montant détaillé de vos cotisations » trouvé. Saisissez les montants dans le tableau 03.";
+        $("etatLecture").textContent = "Courrier non reconnu : aucun tableau « Montant détaillé de vos cotisations » trouvé" + (nonLues ? " dans les pages lues (" + pagesNonLues(nonLues) + " : déposez un PDF limité aux pages utiles)" : "") + "." + effaceCourrier() + " Saisissez les montants dans le tableau 03.";
         return;
       }
-      d = { modele: r.modele, anneeDef: r.anneeDef, anneeProv: r.anneeProv, def: r.def, appele: r.appele, prov: r.prov, tauxCsg: r.tauxCsg, csgDeductible: r.csgDeductible, echeances: r.echeances, alertesLecture: r.alertes.slice() };
+      d = { modele: r.modele, anneeDef: r.anneeDef, anneeProv: r.anneeProv, def: r.def, appele: r.appele, prov: r.prov, tauxCsg: r.tauxCsg, csgDeductible: r.csgDeductible, echeances: r.echeances, alertesLecture: r.alertes.slice(), pagesNonLues: nonLues, provNonLu: r.provNonLu };
       if (doc.ocr) d.alertesLecture.unshift("Courrier scanné, lu par reconnaissance de caractères : vérifiez chaque montant.");
-      if (r.appeleReparti) d.alertesLecture.push("Le courrier ne donne que le total des provisionnels " + r.anneeDef + " déjà appelés (" + M.affiche(r.appeleTotal) + " €) : il est réparti entre les natures au prorata des cotisations définitives.");
+      // Sans ligne de total, une nature oubliée par la lecture passerait inaperçue : les échéances globales absorbent l'écart.
+      if (r.sansTotal.length) d.alertesLecture.push("Total des cotisations " + r.sansTotal.join(" et ") + " non lu : vérifiez dans le tableau 03 qu'aucune ligne du courrier ne manque.");
+      if (r.appeleReparti) d.alertesLecture.push("Le courrier ne donne que le total des provisionnels " + (r.anneeDef || "N-1") + " déjà appelés (" + M.affiche(r.appeleTotal) + " €) : il est réparti entre les natures au prorata des cotisations définitives.");
       natures = naturesDe(d);
       exclues = [];
-      if (r.dateCourrier) $("date").value = iso(r.dateCourrier);
-      if (!$("piece").value && r.anneeProv) $("piece").value = "URSSAF" + r.anneeProv;
+      // Date non lue : case vidée, l'écriture attend la saisie. Elle ne garde jamais la date d'un autre courrier.
+      $("date").value = r.dateCourrier ? iso(r.dateCourrier) : "";
+      proposePiece(r.anneeProv);
+      M.notifie("");   // l'« Annuler » d'un document non lu ne porte pas sur ce courrier
       dessineNatures();
       dessineEcheances();
       $("etatLecture").textContent = "Courrier " + (r.modele === "tns" ? "travailleur indépendant" : r.modele === "artistes" ? "artiste-auteur" : "") + " lu" +
-        (r.dateCourrier ? " (" + r.dateCourrier.j + " " + MOIS[r.dateCourrier.m - 1] + " " + r.dateCourrier.a + ")" : "") +
-        " : définitif " + (r.anneeDef || "?") + " et provisionnel " + (r.anneeProv || "?") + ", " + r.echeances.length + " échéance" + (r.echeances.length > 1 ? "s" : "") + ".";
+        (r.dateCourrier ? " (" + r.dateCourrier.j + " " + MOIS[r.dateCourrier.m - 1] + " " + r.dateCourrier.a + ")" : ", date non lue") +
+        " : définitif " + (r.anneeDef || "?") + " et provisionnel " + (r.anneeProv || "?") + (r.provNonLu ? " non lu" : "") + ", " + r.echeances.length + " échéance" + (r.echeances.length > 1 ? "s" : "") + (nonLues ? ", " + pagesNonLues(nonLues) : "") + ".";
       // Comme une saisie : le calcul repart et l'étiquette « Exemple » disparaît.
       $("date").dispatchEvent(new Event("input", { bubbles: true }));
     }, function (e) {
-      $("etatLecture").textContent = "Lecture impossible : " + (e && e.message || "erreur") + ".";
-    }).then(function () { $("depot").classList.remove("occupe"); });
+      if (numero !== numeroLecture) return;
+      finLecture();
+      $("etatLecture").textContent = "Lecture impossible : " + (e && e.message || "erreur").replace(/\.$/, "") + "." + effaceCourrier();
+    });
   }
-  $("fichier").addEventListener("change", function () { lisFichier(this.files[0]); this.value = ""; });
+  $("fichier").addEventListener("change", function () { lisFichier(this.files); this.value = ""; });
   ["dragenter", "dragover"].forEach(function (t) { $("depot").addEventListener(t, function (e) { e.preventDefault(); $("depot").classList.add("survol"); }); });
   ["dragleave", "drop"].forEach(function (t) { $("depot").addEventListener(t, function () { $("depot").classList.remove("survol"); }); });
-  $("depot").addEventListener("drop", function (e) { e.preventDefault(); lisFichier(e.dataTransfer.files[0]); });
+  $("depot").addEventListener("drop", function (e) { e.preventDefault(); lisFichier(e.dataTransfer.files); });
   window.addEventListener("dragover", function (e) { e.preventDefault(); });
   window.addEventListener("drop", function (e) { if (!$("depot").contains(e.target)) e.preventDefault(); });
 

@@ -66,7 +66,7 @@
     <p>Les contrôles de lettrage (41 à 43) et d'extournes (83) ne sont pas faits : il n'y a pas de comptes de tiers suivis. Les recettes sans TVA sont regroupées en un seul point (23). Un mois sans TVA est signalé à part (25). La paie est jugée faite dès qu'un salaire est comptabilisé dans le mois (81). Les ventes en caisse sont contrôlées par opération, et non par écriture.</p>
     <h3>24. Exercice, régime de TVA, salariés</h3>
     <ul>
-      <li>Exercice : d'après la date de clôture lue dans le nom du fichier ; à défaut, douze mois à partir de la première écriture. La date d'arrêté est celle de la dernière écriture.</li>
+      <li>Exercice : d'après la date de clôture lue dans le nom du fichier : douze mois. Moins si les à-nouveaux sont datés plus tard et précèdent les autres écritures : il commence le premier jour de leur mois. Plus si des écritures sont antérieures, sauf si des à-nouveaux portent le premier jour des douze mois : il commence alors le premier jour du mois des à-nouveaux, à défaut celui du mois de la première écriture. Quelques écritures isolées, datées par erreur avant les à-nouveaux ou, sans à-nouveaux, avant les douze mois (une seule, ou au plus la moitié d'un mois moyen), ne changent pas cette date, sauf si elles créditent le capital (compte 101) : c'est alors une création. Sans date de clôture, douze mois à partir du premier jour du mois des à-nouveaux s'ils ne sont précédés que d'écritures isolées, sinon du mois de la première écriture (des à-nouveaux datés du dernier jour d'un mois comptent pour le lendemain). La date d'arrêté est celle de la dernière écriture.</li>
       <li>Régime de TVA : d'après les OD de TVA (écritures qui portent 44551 ou 44567, ou à la fois 4457 et 4456 hors facture). Des OD presque tous les mois donnent le régime mensuel ; des OD en fin de trimestre seulement, le régime trimestriel ; des acomptes en 44581 sans OD mensuelle, le régime simplifié (CA12) ; aucune OD, « non assujetti ».</li>
       <li>Salariés : oui si un compte 641, 421 ou 431 est mouvementé hors à-nouveaux.</li>
     </ul>
@@ -84,6 +84,7 @@
           <li><span class="pastille jaune"></span>Numéros manquants dans la suite : jaune, avec la liste des numéros manquants.</li>
           <li><span class="pastille jaune"></span>Facture plus récente avec un numéro plus petit : jaune.</li>
         </ul>
+        <p>Numérotation qui repart chaque année ou chaque mois : si tous les numéros commencent par l'année (« 2026001 ») ou par l'année et le mois (« 2601003 », « 202601003 »), et si c'est bien la période de la facture pour les trois quarts d'entre eux au moins, la suite est lue période par période. Exemple fictif : FA2025120 puis FA2026001, aucun numéro manquant. Une facture absente à la fin d'une période ou au début de la suivante n'est donc pas vue.</p>
         <p>En trésorerie, le contrôle ne porte que sur les ventes sans compte de classe 5, souvent absentes.</p>
       </details>
       <details>
@@ -165,6 +166,7 @@
       <details>
         <summary>51 — Caisse créditrice</summary>
         <p>Le solde de chaque compte 53 est recalculé jour par jour, à-nouveaux compris. Un solde du soir négatif est signalé. <span class="pastille rouge"></span>Rouge, avec le premier jour, le pire solde et sa piste.</p>
+        <p>Mouvement daté avant l'ouverture de l'exercice, alors que la caisse a un à-nouveau : il est compté au jour de l'ouverture, après l'à-nouveau, et un point <span class="pastille jaune"></span>jaune demande de corriger sa date.</p>
         <p>Caisse centralisée en fin de mois : si au moins 80 % des entrées en caisse (débits hors à-nouveaux) viennent de ventes passées le dernier jour du mois, seul le dernier solde de chaque mois est contrôlé. Un point <span class="pastille vert"></span>vert le signale et demande le brouillard de caisse quotidien.</p>
         <p>Exemple fictif : remises en banque de 300 € et 200 € dans le mois, ticket Z de 800 € le 31. La caisse paraît créditrice en cours de mois, mais elle est positive en fin de mois : un point vert, pas de rouge.</p>
       </details>
@@ -197,7 +199,7 @@
           <li>Autre vente à plusieurs lignes, et tout achat : seule une TVA supérieure à 20 % des montants HT est signalée.</li>
           <li>Trésorerie : le contrôle porte sur chaque opération, sauf si l'écriture de la journée est juste.</li>
         </ul>
-        <p><span class="pastille jaune"></span>Jaune, avec le taux constaté et la piste TVA comptabilisée − TVA attendue au taux le plus proche. À l'achat, la TVA attendue se calcule sur le TTC du fournisseur : le montant reste juste si le HT et la TVA ont été inversés.</p>
+        <p><span class="pastille jaune"></span>Jaune, avec le taux constaté et la piste TVA comptabilisée − TVA attendue au taux le plus proche. À l'achat, la TVA attendue se calcule sur le TTC du fournisseur : le montant reste juste si le HT et la TVA ont été inversés. En autoliquidation (TVA due au crédit d'un 4452 ou d'un 4457), la TVA attendue se calcule sur le HT.</p>
         <p>Exemple fictif : achat de 10,25 € TTC saisi avec 1,05 € HT et 9,20 € de TVA. TVA attendue à 20 % sur le TTC : 1,71 €. Écart : 7,49 €.</p>
       </details>
       <details>
@@ -207,14 +209,24 @@
           <li>cadeaux (6234) ;</li>
           <li>hébergement (625 avec un libellé du type hôtel, nuitée, logement) ;</li>
           <li>matériel de transport (2182), à vérifier sur la carte grise ;</li>
-          <li>carburant de type essence (606, 6022 ou 625 avec un libellé essence, SP95, E10…) quand la TVA égale 20 % de la base, donc déduite à 100 %.</li>
+          <li>carburant, essence comme gazole (606, 6022 ou 625 avec un libellé essence, SP95, E10, gazole, diesel…), quand la TVA égale 20 % de la base, donc déduite à 100 %. Le gazole non routier (GNR) est écarté. Le montant affiché est la part à réintégrer : 20 % de la TVA.</li>
         </ul>
         <p><span class="pastille jaune"></span>Jaune, un point par nature et par pièce (par opération en trésorerie).</p>
         <p>Cadeaux : pas d'alerte quand la charge 6234 plus la TVA de la pièce (de l'opération en trésorerie) ne dépasse pas 73 € TTC. Exemple fictif : 50 € HT et 10 € de TVA, pas d'alerte ; 100 € HT et 20 € de TVA, jaune.</p>
+        <p>Facture à plusieurs dépenses : la TVA de la dépense visée est estimée à 20 % de son HT (10 % pour l'hébergement), sans dépasser la TVA de la pièce. Exemple fictif : 55 € HT de cadeaux et 400 € HT de fournitures, TVA de 91 €. TVA des cadeaux estimée à 11 €, soit 66 € TTC : pas d'alerte.</p>
       </details>
       <details>
         <summary>73 — TVA collectée comptabilisée et TVA déclarée</summary>
-        <p>Pour chaque période due, la TVA collectée comptabilisée (crédit des 4457 hors OD de TVA) est comparée à la TVA reprise dans l'OD de déclaration (débit des 4457). L'OD est rattachée au mois cité dans son libellé ; sinon, une OD datée avant le 25 enregistre la déclaration du mois précédent.</p>
+        <p>Pour chaque période due, la TVA collectée comptabilisée (crédit des 4457 hors OD de TVA) est comparée à la TVA reprise dans l'OD de déclaration (débit des 4457).</p>
+        <p>Le compte 44574 (TVA en attente d'encaissement) n'est pas compté : cette TVA n'est exigible qu'à l'encaissement, quand elle passe au compte de TVA collectée. Exemple fictif : facture de février avec 400 € au 44574, dont 200 € encaissés et virés au 44571, OD de 200 € : pas d'alerte.</p>
+        <p>Si la première période commence avant l'ouverture de l'exercice (exercice ouvert le 01/02 en TVA trimestrielle, ou en cours de mois), la TVA collectée reprise en à-nouveau (solde des 4457) s'ajoute à celle de la période, moins celle que solde une OD d'une période antérieure, quelle que soit la date de cette OD. Un solde débiteur (avoirs supérieurs aux ventes) vient en déduction. Dans un exercice de douze mois, des à-nouveaux datés en cours de mois ne changent pas l'ouverture : rien n'est ajouté. Dans un exercice plus court ou plus long ouvert un premier du mois, avec des à-nouveaux datés en cours de mois, l'ouverture est incertaine : la reprise n'est pas comptée. Si elle rapproche de la TVA déclarée, le point la cite, avec l'écart qui resterait, et demande de vérifier la date d'ouverture ; il est <span class="pastille jaune"></span>jaune quand elle explique tout l'écart. Exemple fictif : à-nouveau de 200 € au 4457, ventes de février et mars avec 400 € de TVA, OD « T1 2026 » de 600 € : pas d'alerte.</p>
+        <p>Rattachement de l'OD à sa période :</p>
+        <ul>
+          <li>d'abord la période citée dans les libellés : le trimestre en régime trimestriel (« T1 2026 », « 1er trimestre 2026 », « CA3 trimestre 1 2026 »), sinon le mois (« janvier 2026 », « janv. 2026 », « 01/2026 », « 01/26 », « 2026-01 »). Une date complète (« 31/01/26 ») et l'exercice (« 2025/2026 », « exercice 06/2026 ») ne sont pas lus comme une période. Une année qui placerait la période après l'OD est écartée ;</li>
+          <li>si les lignes citent plusieurs périodes, celle que citent le plus de lignes ; à égalité, celle des lignes 4457. La ligne qui solde un crédit antérieur (44567 au crédit) ne compte pas ;</li>
+          <li>sans période citée, la date : avant le 25, l'OD enregistre la déclaration du mois précédent ; à partir du 25, celle du mois.</li>
+        </ul>
+        <p>Dans un fichier sans numéro d'écriture, les lignes sont regroupées par journal, date et pièce quand la pièce s'équilibre ; sinon par journal et date.</p>
         <ul>
           <li><span class="pastille vert"></span>Écarts qui se compensent sur plusieurs périodes, à 1 € près : vert (décalage de rattachement).</li>
           <li><span class="pastille jaune"></span>Même compensation, mais étalée sur plus de deux périodes en écart, ou avec un premier écart d'au moins 1 000 € : jaune. Le montant affiché est le premier écart.</li>
@@ -227,7 +239,7 @@
     <div class="faq">
       <details>
         <summary>81 — Paie du mois</summary>
-        <p>Si l'entreprise a des salariés, chaque mois écoulé depuis plus de 31 jours à la date d'arrêté doit porter la paie.</p>
+        <p>Si l'entreprise a des salariés, chaque mois dont le mois civil suivant est écoulé à la date d'arrêté doit porter la paie (mai est réclamé à partir du 30 juin). Si la dernière écriture est datée du jour de la clôture, le fichier est tenu pour complet : le dernier mois de l'exercice est contrôlé aussi. Les mois finis avant le « Début d'activité » saisi ne sont pas réclamés.</p>
         <ul>
           <li>Engagement : une OD avec 641 ou 644 et 421, 425 ou 431.</li>
           <li>Trésorerie : un débit en 641 ou 644 dans le mois.</li>
@@ -236,8 +248,9 @@
       </details>
       <details>
         <summary>82 — OD de TVA de la période</summary>
-        <p>Régime mensuel ou trimestriel : chaque période dont le mois suivant est écoulé à la date d'arrêté doit avoir son OD de TVA. <span class="pastille rouge"></span>Rouge si elle manque.</p>
-        <p>Régime simplifié : acomptes de juillet et de décembre en 44581 (mois de l'acompte ou mois suivant). <span class="pastille jaune"></span>Jaune s'il manque.</p>
+        <p>Régime mensuel ou trimestriel : chaque période dont le mois suivant est écoulé à la date d'arrêté doit avoir son OD de TVA. <span class="pastille rouge"></span>Rouge si elle manque. Les périodes finies avant le « Début d'activité » saisi ne sont pas réclamées.</p>
+        <p>Si la dernière écriture est datée du jour de la clôture, la dernière période de l'exercice est contrôlée aussi, ici et en 73. Si son OD manque : <span class="pastille jaune"></span>jaune, car la déclaration est déposée après la clôture et peut être passée dans l'exercice suivant.</p>
+        <p>Régime simplifié : acomptes de juillet et de décembre en 44581 (mois de l'acompte ou mois suivant), pour chaque année civile touchée par l'exercice. Un acompte est réclamé dix jours après le 25 du mois de l'échéance, ou dès la clôture si le fichier va jusque-là. <span class="pastille jaune"></span>Jaune s'il manque.</p>
       </details>
       <details>
         <summary>83 — Extournes d'ouverture (engagement)</summary>
@@ -251,7 +264,7 @@
     <div class="faq">
       <details>
         <summary>91 — Petit équipement au-delà de 500 € HT</summary>
-        <p>Ligne hors à-nouveaux au débit de 6063 ou 6068, d'au moins 500 € HT. <span class="pastille jaune"></span>Jaune : vérifier sur la facture s'il s'agit d'un bien durable à immobiliser. Les deux méthodes.</p>
+        <p>Ligne hors à-nouveaux au débit de 6063 ou 6068, de plus de 500 € HT (500,00 € pile n'est pas signalé). <span class="pastille jaune"></span>Jaune : vérifier sur la facture s'il s'agit d'un bien durable à immobiliser. Les deux méthodes.</p>
         <p>Exemple fictif : 650 € HT en 6063, jaune ; 450 € HT, pas d'alerte.</p>
       </details>
     </div>
@@ -261,6 +274,7 @@
       <li><strong>Comptabilité</strong> : détectée, engagement ou trésorerie. Change les contrôles faits (voir 20).</li>
       <li><strong>Régime de TVA</strong> : détecté, mensuel, trimestriel, simplifié (CA12) ou non assujetti. Non assujetti supprime les contrôles 73 et 82.</li>
       <li><strong>Salariés</strong> : détectés, oui ou non. Non supprime le contrôle 81.</li>
+      <li><strong>Début d'activité</strong> : à saisir pour une société créée en cours d'exercice. La paie (81), les OD et les acomptes de TVA (82) ne sont pas réclamés pour les périodes finies avant cette date. Le FEC seul ne distingue pas une création d'un début d'année non saisi. Les autres contrôles ne changent pas.</li>
       <li><strong>Plafond de caisse</strong> : 5 000 € par défaut (contrôle 52).</li>
       <li><strong>Délai de lettrage</strong> : 60 jours par défaut (contrôle 41).</li>
     </ul>
@@ -279,7 +293,7 @@
     <p>Première colonne : le compte et la correction. Deuxième colonne : la justification, avec la règle et sa source. Le montant ouvre, quand il existe, une piste de calcul. Exemple fictif : « 445 TVA – juin 2026 : pas d'OD de TVA pour juin 2026 ».</p>
     <p>Le détail d'un point liste au plus 12 lignes d'écriture.</p>
     <h3>53. Case « traité » et notes</h3>
-    <p>La case « traité » grise le point et date le traitement. Le champ « Note de supervision » garde un commentaire. Les cases et les notes sont gardées avec le dossier. À la réouverture, déposez de nouveau le FEC : les points sont retrouvés par leur identifiant.</p>
+    <p>La case « traité » grise le point et date le traitement. Le champ « Note de supervision » garde un commentaire. Les cases et les notes sont gardées avec le dossier. À la réouverture, déposez de nouveau le FEC : les points sont retrouvés par leur identifiant, tiré du contenu de l'écriture (journal, numéro, date, pièce, compte, montant, libellé) et non de sa place dans le fichier. Des écritures ajoutées depuis ne déplacent donc ni les cases ni les notes ; une écriture modifiée peut redevenir un point à traiter.</p>
     <p>Filtres : importance, thème, et « Masquer les points traités ».</p>
     <h3>54. Export Excel et PDF</h3>
     <ul>
@@ -290,7 +304,10 @@
     <h2>60. Limites connues</h2>
     <ul>
       <li>La détection de la méthode repose sur le nombre de lignes de tiers. Un dossier de trésorerie qui utilise des comptes 411 pour quelques clients peut être pris pour un dossier d'engagement, et l'inverse. Le contrôle 81 donne alors des mois de paie manquants à tort : forcer la méthode.</li>
-      <li>Le contrôle 71 ne connaît pas le taux propre à chaque compte de vente. Une vente à 10 % taxée à 20 % passe si le montant tombe sur un taux légal.</li>
+      <li>Le contrôle 71 ne connaît pas le taux propre à chaque compte de vente. Une vente à 10 % taxée à 20 % passe si le montant tombe sur un taux légal. Les taux propres à la Corse et à l'outre-mer ne sont pas admis : ces ventes sont signalées.</li>
+      <li>Une seule OD de TVA trimestrielle est lue comme un régime mensuel : choisir « Trimestriel ».</li>
+      <li>Une écriture datée avant l'ouverture n'est signalée que pour une vente (24) ou un mouvement de caisse (51). Une ligne dont le libellé contient « à nouveau » est tenue pour un à-nouveau, même en cours d'exercice.</li>
+      <li>L'outil vise un FEC provisoire : une écriture de bilan de clôture (compte 89) solde les comptes de tiers et masque leurs points.</li>
       <li>La TVA déductible déclarée n'est pas rapprochée de la TVA déductible comptabilisée : la TVA sur services n'est déductible qu'au paiement, et les déclarations sont arrondies à l'euro. Une règle fiable reste à définir.</li>
       <li>Le contrôle 72 donne un point par opération : plusieurs cadeaux d'une même journée font plusieurs points.</li>
       <li>Le contrôle 33 est peu utile quand la banque est centralisée par jour.</li>

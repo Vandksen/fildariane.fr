@@ -49,9 +49,11 @@
   .entete-client a.retour svg { flex: none; }
   .reserve { max-width: 560px; margin: 96px auto; padding: 32px; background: #fff; border: 1px solid #D5E6D9; border-radius: 10px; }
   /* Lignes du relevé, modifiables. */
-  .table-saisie input[type="text"], .table-saisie select { width: 100%; font: inherit; padding: 4px 6px; border: 1px solid var(--line, #d8dbe6); border-radius: 4px; background: transparent; color: inherit; }
+  .table-saisie input[type="text"], .table-saisie input[type="date"], .table-saisie select { width: 100%; font: inherit; padding: 4px 6px; border: 1px solid var(--line, #d8dbe6); border-radius: 4px; background: transparent; color: inherit; }
   .table-saisie input.montant { min-width: 96px; text-align: right; font-variant-numeric: tabular-nums; }
   .table-saisie input.libelle { min-width: 240px; }
+  .table-saisie input[type="date"], .table-saisie input.piece { min-width: 128px; }
+  #corpsLignes td:nth-child(4) { min-width: 112px; }
   .table-saisie select { min-width: 112px; }
   .table-saisie td { vertical-align: middle; }
   .table-saisie tr.attente td { background: rgba(200, 60, 40, .06); }
@@ -63,8 +65,11 @@
   .controles li.ctl-ok .pastille { background: #2f6b3a; }
   .controles li.ctl-ko .pastille { background: #a3261b; }
   .controles li.ctl-info .pastille { background: #007A2C; }
+  .controles li.ctl-attente .pastille { background: var(--muted, #6b7480); }
   .controles strong { display: block; }
   #mouvements tfoot td { font-weight: 600; }
+  .confirme-pages { display: block; margin: 0 0 12px; font-size: 14px; }
+  .confirme-pages[hidden] { display: none; }
   /* Réglages de l'export Sage X3. */
   details.x3 { margin: 16px 0 8px; border-top: 1px solid var(--line); padding-top: 12px; }
   details.x3 summary { cursor: pointer; font-weight: 600; color: var(--blue-texte); }
@@ -107,6 +112,8 @@
   #detailFacture details { margin-top: 14px; }
   #detailFacture summary { cursor: pointer; font-weight: 600; color: var(--blue-texte); }
   #detailFacture .cadre-table { margin-top: 10px; }
+  #comptesFactor .a-verifier { display: block; font-size: 12px; color: #a3261b; }
+  #comptesFactor .lu { display: block; font-size: 12px; color: var(--muted, #6b7480); white-space: nowrap; }
   #detailFacture td.etat-ko { color: #a3261b; font-weight: 600; }
   #detailFacture td.etat-ok { color: #2f6b3a; }
   #detailFacture th:last-child, #detailFacture td:last-child { padding-left: 24px; }
@@ -211,7 +218,7 @@
       <div class="colonne">
         <section class="panel">
           <p class="eyebrow">03 — Lignes du compte courant</p>
-          <p class="aide-table" style="margin:0 0 12px;color:var(--muted,#6b7480);font-size:14px">Montants déduits des soldes successifs du relevé. Sous un montant, « lu » indique un montant lu différent, corrigé par les soldes. Vous pouvez corriger un libellé, un compte ou un montant.</p>
+          <p class="aide-table" style="margin:0 0 12px;color:var(--muted,#6b7480);font-size:14px">Montants déduits des soldes successifs du relevé. Sous un montant, « lu » indique un montant lu différent, corrigé par les soldes. Si c'est un solde qui est mal lu, les montants lus sont gardés quand ils relient le solde d'avant au solde d'après. Vous pouvez corriger un libellé, un compte ou un montant ; sur une ligne ajoutée, aussi la date et la pièce.</p>
           <div class="cadre-table">
             <table class="table-saisie" id="tableLignes">
               <thead><tr><th>Date</th><th>Pièce</th><th>Libellé</th><th>Compte</th><th class="droite">Débit relevé</th><th class="droite">Crédit relevé</th><th></th></tr></thead>
@@ -224,6 +231,7 @@
 
         <section class="panel">
           <p class="eyebrow">04 — Contrôles et mouvements par compte</p>
+          <p class="aide-table" style="margin:0 0 12px;color:var(--muted,#6b7480);font-size:14px">« Conforme » ne prouve pas que toutes les pages du relevé sont là : si les lignes d'une page absente s'annulent entre elles (une remise financée en totalité, par exemple), les soldes ne changent pas et l'outil ne peut pas le voir. Comptez les pages du document avant de copier l'écriture. Un écart visible bloque l'écriture tant qu'il n'est pas corrigé ou vérifié (tableau 05).</p>
           <ul class="controles" id="controles"></ul>
           <div id="detailFacture"></div>
           <div class="cadre-table" style="margin-top:20px">
@@ -244,6 +252,7 @@
               <button class="btn ghost" id="telechargeX3" type="button">Télécharger pour Sage X3</button>
             </div>
           </div>
+          <label class="confirme-pages" id="confirmePages" hidden><input type="checkbox"> J'ai vérifié le relevé : aucune page ni aucune ligne ne manque, et les montants du tableau 03 sont les bons.</label>
           <div class="justificatifs" id="justificatifs" hidden></div>
           <div class="cadre-table">
             <table>
@@ -380,7 +389,15 @@
 
   function deux(n) { return (n < 10 ? "0" : "") + n; }
   function jjmm(x) { return deux(x.j) + "/" + deux(x.m) + "/" + x.a; }
-  function lu(txt) { if (!String(txt).trim()) return 0; var c = M.centimes(txt); return isNaN(c) ? null : c; }
+  // Montant tapé. Le point des milliers (« 1.250,00 », format des relevés) est accepté devant une virgule ;
+  // « 1.250 » seul se lirait 1,25 ou 1 250 : refusé.
+  function lu(txt) {
+    var s = String(txt).replace(/\s/g, "");
+    if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) return null;
+    if (/^-?\d{1,3}(\.\d{3})+,\d*$/.test(s)) s = s.replace(/\./g, "");
+    var c = M.centimes(s);
+    return isNaN(c) ? null : c;
+  }
 
   // ---------- Comptes ----------
   A.COMPTES.forEach(function (c) {
@@ -405,8 +422,44 @@
   function champMontant(ligne, cle, nom) {
     var i = document.createElement("input");
     i.type = "text"; i.inputMode = "decimal"; i.className = "montant"; i.setAttribute("aria-label", nom);
-    i.value = ligne[cle] ? M.affiche(ligne[cle]) : "";
-    i.addEventListener("input", function () { var c = lu(i.value); i.classList.toggle("erreur", c === null); if (c !== null) { ligne[cle] = c; calcule(); } });
+    // Montant refusé : le texte tapé est gardé (ligne.refus) et bloque l'écriture tant qu'il n'est pas corrigé.
+    var refuse = ligne.refus && ligne.refus[cle], saisi = false;
+    i.value = refuse || (ligne[cle] ? M.affiche(ligne[cle]) : "");
+    i.classList.toggle("erreur", !!refuse);
+    i.addEventListener("input", function () {
+      var c = lu(i.value), refus = ligne.refus || {};
+      saisi = true;
+      i.classList.toggle("erreur", c === null);
+      if (c === null) refus[cle] = i.value; else { delete refus[cle]; ligne[cle] = c; }
+      if (Object.keys(refus).length) ligne.refus = refus; else delete ligne.refus;
+      calcule();
+    });
+    // Montant saisi en entier par l'utilisateur, et accepté : la ligne n'est plus à vérifier, et l'écart de lecture (« lu ») n'est plus signalé.
+    i.addEventListener("blur", function () {
+      if (!saisi || ligne.refus || !(ligne.aVerifier || ligne.corrige)) return;
+      delete ligne.aVerifier; delete ligne.corrige;
+      var s = i.closest("tr").querySelector(".lu"); if (s) s.remove();
+      calcule();
+    });
+    return i;
+  }
+  // Date et pièce d'une ligne ajoutée. Une date incomplète ou impossible n'est pas prise : le champ reprend l'ancienne en sortie.
+  function champDate(ligne, nom) {
+    var i = document.createElement("input"), iso = function () { return ligne.date.a + "-" + deux(ligne.date.m) + "-" + deux(ligne.date.j); };
+    i.type = "date"; i.value = iso(); i.setAttribute("aria-label", nom);
+    i.addEventListener("input", function () {
+      var m = /^(20\d{2})-(\d{2})-(\d{2})$/.exec(i.value);
+      if (!m) return;
+      ligne.date = { a: +m[1], m: +m[2], j: +m[3] };
+      calcule();
+    });
+    i.addEventListener("blur", function () { if (i.value !== iso()) i.value = iso(); });
+    return i;
+  }
+  function champPiece(ligne, nom) {
+    var i = document.createElement("input");
+    i.type = "text"; i.className = "piece"; i.value = ligne.piece; i.setAttribute("aria-label", nom);
+    i.addEventListener("input", function () { ligne.piece = i.value.trim(); calcule(); });
     return i;
   }
   function dessineLignes() {
@@ -415,8 +468,8 @@
     d.lignes.forEach(function (x, i) {
       var tr = document.createElement("tr");
       if (x.code === "attente") tr.className = "attente";
-      cellule(tr, deux(x.date.j) + "/" + deux(x.date.m));
-      cellule(tr, x.piece, "compte");
+      cellule(tr, x.ajoutee ? champDate(x, "Date de la ligne " + (i + 1)) : deux(x.date.j) + "/" + deux(x.date.m));
+      cellule(tr, x.ajoutee ? champPiece(x, "Pièce de la ligne " + (i + 1)) : x.piece, "compte");
       var lib = document.createElement("input");
       lib.type = "text"; lib.className = "libelle"; lib.value = x.libelle + (x["export"] && !/Export/.test(x.libelle) ? " (export)" : ""); lib.setAttribute("aria-label", "Libellé de la ligne " + (i + 1));
       lib.addEventListener("change", function () { x.libelle = lib.value.replace(/\s*\(export\)$/i, ""); calcule(); });
@@ -444,7 +497,7 @@
   }
   $("ajoutLigne").addEventListener("click", function () {
     var der = d.lignes[d.lignes.length - 1];
-    d.lignes.push({ date: der ? copie(der.date) : { a: new Date().getFullYear(), m: new Date().getMonth() + 1, j: 1 }, piece: der ? der.piece : "", libelle: "", code: "attente", debit: 0, credit: 0 });
+    d.lignes.push({ ajoutee: true, date: der ? copie(der.date) : { a: new Date().getFullYear(), m: new Date().getMonth() + 1, j: 1 }, piece: der ? der.piece : "", libelle: "", code: "attente", debit: 0, credit: 0 });
     dessineLignes(); calcule();
   });
 
@@ -452,9 +505,20 @@
   function calcule() {
     ecritEtat();
     var cpt = comptes(), td = 0, tc = 0, alertes = (d.alertesLecture || []).slice();
+    // Montants lus différemment de l'écart des soldes : alerte tirée des lignes, donc à jour des corrections.
+    // Celle qu'un ancien dossier a gardée avec ses alertes de lecture est écartée.
+    var sansCorriges = function (liste) { return liste.filter(function (t) { return !/^\d+ montants? lus? différemment de l'écart des soldes/.test(t); }); };
+    alertes = sansCorriges(alertes);
+    var corriges = A.alerteCorriges(d.lignes, "03");
+    if (corriges) alertes.push(corriges);
+    // Montant refusé (tableau 03) : la ligne garde son ancien montant. Totaux et mouvements sont vidés et
+    // les contrôles suspendus tant qu'il n'est pas corrigé.
+    var refuses = [], refus = {};
+    d.lignes.forEach(function (x, i) { ["debit", "credit"].forEach(function (k) { if (x.refus && x.refus[k]) { refus[k] = true; refuses.push("ligne " + (i + 1) + " « " + x.refus[k] + " »"); } }); });
+    var suspendu = refuses.length ? "Contrôle suspendu : montant" + (refuses.length > 1 ? "s non lus" : " non lu") + " dans le tableau 03 (" + refuses.join(", ") + ")." : "";
     d.lignes.forEach(function (x) { td += x.debit || 0; tc += x.credit || 0; });
-    $("totDebitReleve").textContent = M.affiche(td);
-    $("totCreditReleve").textContent = M.affiche(tc);
+    $("totDebitReleve").textContent = refus.debit ? "" : M.affiche(td);
+    $("totCreditReleve").textContent = refus.credit ? "" : M.affiche(tc);
 
     // Contrôles.
     var ctl = A.controles(d, d.lignes), ul = $("controles");
@@ -463,32 +527,38 @@
     var pf = periodeCcv(), cf = A.controleFactures(d.factures, d.lignes, pf);
     var avantCcv = ctl.filter(function (c) { return c.cle !== "ccv"; }), finCcv = ctl.filter(function (c) { return c.cle === "ccv"; });
     ctl = avantCcv.concat(cf.controles);
+    if (suspendu) ctl = ctl.map(function (c) { return { cle: c.cle, titre: c.titre, ok: null, attente: true, texte: suspendu }; });
     var autresMois = (d.factures || []).filter(function (f) { return cf.factures.indexOf(f) === -1; });
     if (autresMois.length && pf) ctl.push({ cle: "foa.mois", titre: "Facture des opérations (FOA)", ok: null,
       texte: "Facture" + (autresMois.length > 1 ? "s" : "") + " " + autresMois.map(function (f) { return f.numero + (f.periode ? " (" + MOIS_NOMS[f.periode.m - 1] + " " + f.periode.a + ")" : ""); }).join(", ") +
         " d'un autre mois que le relevé du compte courant (" + MOIS_NOMS[pf.m - 1] + " " + pf.a + ") : déposez la facture du même mois pour contrôler les frais." });
     ctl = ctl.concat(finCcv);
     (d.factures || []).forEach(function (f) { (f.alertes || []).forEach(function (t) { alertes.push(t); }); });
-    dessineDetailFacture(cf);
+    dessineDetailFacture(suspendu ? { factures: [] } : cf);
     ctl.forEach(function (c) {
       var li = document.createElement("li");
-      li.className = c.ok === true ? "ctl-ok" : c.ok === false ? "ctl-ko" : "ctl-info";
+      li.className = c.ok === true ? "ctl-ok" : c.ok === false ? "ctl-ko" : c.attente ? "ctl-attente" : "ctl-info";
       li.innerHTML = '<span class="pastille" aria-hidden="true"></span><div><strong></strong><span class="texte"></span></div>';
       li.querySelector("strong").textContent = c.titre + (c.ok === true ? " : conforme" : c.ok === false ? " : écart" : "");
       li.querySelector(".texte").textContent = c.texte;
       if (c.piste) M.pisteCalcul(li.querySelector("strong"), { contexte: "Contrôles du relevé", titre: c.titre, lignes: c.piste.map(function (p) { return p[2] === null ? [p[0], p[1], 0, p[3]] : p; }), cle: "ctl." + c.cle });
       ul.appendChild(li);
     });
-    (d.releves || []).forEach(function (b) { (b.alertes || []).forEach(function (t) { alertes.push(b.titre + " : " + t); }); });
+    (d.documents || []).forEach(function (x) { if (x.reconnu && x.nonLues) alertes.push(x.nom + " : " + pagesNonLues(x.nonLues) + " sur " + x.pages + ". Les relevés de ces pages manquent, et un relevé coupé donne un solde, un encours ou un contrôle faux : déposez un PDF par relevé."); });
+    (d.releves || []).forEach(function (b) {
+      var liste = sansCorriges(b.alertes || []), lus = A.alerteCorriges(b.lignes, "06");
+      if (lus) liste.push(lus);
+      liste.forEach(function (t) { alertes.push(b.titre + " : " + t); });
+    });
     (d.situations || []).forEach(function (x) { (x.alertes || []).forEach(function (t) { alertes.push(t); }); });
-    dessineComptes(cpt);
+    dessineComptes(cpt, suspendu);
     var attente = d.lignes.filter(function (x) { return x.code === "attente"; }).length;
     if (attente) alertes.push(attente + " ligne" + (attente > 1 ? "s" : "") + " au compte d'attente : choisissez leur compte dans le tableau 03.");
 
     // Mouvements par compte, chacun avec sa piste de calcul.
     var corps = $("corpsMouvements"), mD = 0, mC = 0;
     corps.textContent = "";
-    A.mouvements(d.lignes, cpt).forEach(function (m) {
+    (suspendu ? [] : A.mouvements(d.lignes, cpt)).forEach(function (m) {
       var tr = document.createElement("tr");
       cellule(tr, m.compte, "compte");
       cellule(tr, m.nom);
@@ -506,18 +576,42 @@
       });
       corps.appendChild(tr);
     });
-    $("mvtDebit").textContent = M.affiche(mD);
-    $("mvtCredit").textContent = M.affiche(mC);
+    $("mvtDebit").textContent = suspendu ? "" : M.affiche(mD);
+    $("mvtCredit").textContent = suspendu ? "" : M.affiche(mC);
     if (corps.children.length) M.navigationFleches(corps, ".a-piste");
 
     var ecr = A.ecritures(d.lignes, { comptes: cpt, regroupement: $("regroupement").value, piece: $("piece").value.trim() });
     var blocage = d.lignes.length ? "" : "Déposez le relevé du compte courant du factor, ou ajoutez ses lignes dans le tableau 03.";
+    if (refuses.length) blocage = "Montant" + (refuses.length > 1 ? "s non lus" : " non lu") + " dans le tableau 03 : " + refuses.join(", ") + ". Écrivez-le" + (refuses.length > 1 ? "s" : "") + " sous la forme 1 250,00.";
+    // Relevé du compte courant coupé par des pages non lues : pas d'écriture, sauf si les lignes ajoutées redonnent son solde.
+    var coupe = d.sourceCcv && d.sourceCcv.incomplet;
+    if (!blocage && coupe && !(d.precedent !== null && d.final !== null && d.precedent + tc - td === d.final))
+      blocage = "Relevé du compte courant incomplet : " + pagesNonLues(coupe) + " dans " + d.sourceCcv.nom + ". Déposez un PDF qui ne contient que ce relevé" + (d.precedent !== null && d.final !== null ? ", ou ajoutez les lignes manquantes dans le tableau 03." : ".");
+    // Écart visible, signe possible d'une page ou de lignes absentes : pas d'écriture tant qu'il n'est pas levé,
+    // ou que l'utilisateur n'a pas confirmé avoir vérifié le relevé. La confirmation vaut pour cet écart seulement.
+    var signe = blocage ? "" : ecartVisible(tc - td);
+    $("confirmePages").hidden = !signe;
+    caseVerifie.checked = !!signe && d.verifie === signe;
+    if (signe && d.verifie !== signe) blocage = signe + " Une page ou des lignes manquent peut-être : ajoutez ou corrigez les lignes dans le tableau 03, ou cochez la case ci-dessus après avoir vérifié le relevé.";
     if (blocage) ecr = [];
     M.rendre(ecr, blocage, alertes);
     dessineJustificatifs(ecr);
     derniere = blocage ? [] : ecr;
     $("telechargeX3").disabled = !derniere.length;
   }
+
+  // Écart entre les soldes et les lignes, ou montant lu différent de l'écart des soldes ; "" s'il n'y en a pas.
+  function ecartVisible(net) {
+    var t = [], c = d.lignes.filter(function (x) { return x.corrige && !x.aVerifier; });
+    if (d.precedent !== null && d.final !== null && d.precedent + net !== d.final) t.push("Écart de " + A.euros(Math.abs(d.precedent + net - d.final)) + " € entre les lignes et le solde du relevé.");
+    if (c.length) t.push("Montant lu différent de l'écart des soldes : " + c.map(function (x) { return "« " + x.libelle + " » du " + deux(x.date.j) + "/" + deux(x.date.m) + ", " + A.euros(Math.abs(x.corrige)) + " € lus, " + A.euros(x.debit || x.credit || 0) + " € retenus"; }).join(" ; ") + ".");
+    return t.join(" ");
+  }
+  var caseVerifie = document.querySelector("#confirmePages input");
+  caseVerifie.addEventListener("click", function () {
+    d.verifie = caseVerifie.checked ? ecartVisible(d.lignes.reduce(function (s, x) { return s + (x.credit || 0) - (x.debit || 0); }, 0)) : "";
+    calcule();
+  });
 
   // ---------- Justificatifs des écritures (tableau 05) ----------
   // Pour information : chaque écriture proposée renvoie au relevé du compte courant d'où elle vient
@@ -607,8 +701,8 @@
   // ---------- Lecture des documents ----------
   // Chaque fichier est lu sur le poste, puis reconnu : relevé du compte courant (tableaux 03 à 05),
   // relevés des autres comptes (tableau 06), situation des comptes acheteurs (tableau 07). Un
-  // fichier peut en contenir plusieurs. Un nouveau relevé du compte courant remplace le précédent ;
-  // un relevé déjà lu (même compte, même numéro) ou une situation de même date est remplacé.
+  // fichier peut en contenir plusieurs (un seul relevé du compte courant est repris, les autres sont annoncés). Un nouveau relevé du compte courant remplace le précédent ;
+  // un relevé déjà lu (même compte, même numéro) ou une situation de même date et de même pays est remplacé.
   function dateFr(x) { return x ? jjmm(x) : "?"; }
   // Nom d'un relevé d'un autre compte, en clair, suivi du code du factor.
   var NOMS_RELEVES = { reu: "Réserve URSSAF", fdg: "Fonds de garantie", caf: "Compte d'affacturage", cca: "Compensation et ajustement", reb: "Réserve bis", res: "Réserve disponible" };
@@ -622,22 +716,23 @@
   function nomReleve(b) { return (NOMS_RELEVES[b.code] || b.titre) + (b.codeReleve ? " (" + b.codeReleve + ")" : ""); }
   function lisUn(f, k, n) {
     var pre = n > 1 ? "Document " + (k + 1) + " sur " + n + " — " : "";
-    return L.lireDocument(f, { pagesMax: 30, pagesOcrMax: 12, etat: function (t) { $("etatLecture").textContent = pre + t; },
-                               // Le relevé du compte courant suffit : la lecture s'arrête à son solde final.
-                               assez: function (doc) { return /compte\s*courant[\s\S]*solde\s*du\s*relev/i.test(doc.texte); } }).then(function (doc) {
+    return L.lireDocument(f, { pagesMax: 200, pagesOcrMax: 30, signale: false, etat: function (t) { $("etatLecture").textContent = pre + t; } }).then(function (doc) {
       var id = "doc-" + Date.now().toString(36) + "-" + k, vus = [], type = "";
-      var r = A.lire(doc.lignes);
+      // Pages laissées de côté (plafonds de lecture), et suites à dire sous le dépôt.
+      var nonLues = (doc.reste || 0) + (doc.scanneesNonLues || 0), suites = [];
+      // Page de chaque ligne, donnée au moteur si des pages manquent : il ne déduit pas un montant par-dessus une page non lue.
+      var pages = nonLues ? doc.pages : null, r = A.lire(doc.lignes, pages);
       if (r.reconnu) {
+        var ancien = d.docCcv && d.sourceCcv, neuf = { numero: r.numero, dateReleve: r.dateReleve, pays: r.pays, zone: r.zone };
+        if (ancien) { ancien = A.nomCcv({ numero: ancien.numero, dateReleve: ancien.date, pays: ancien.pays, zone: ancien.zone }); if (ancien !== A.nomCcv(neuf)) suites.push("Relevé du compte courant " + ancien + " remplacé par le " + A.nomCcv(neuf) + " : un seul est repris à la fois."); }
         r.lignes.forEach(function (l) { l.page = doc.pages && l.rang !== undefined ? doc.pages[l.rang] : null; delete l.rang; });
         d.precedent = r.precedent; d.final = r.final; d.lignes = r.lignes; d.alertesLecture = r.alertes.slice(); d.docCcv = id;
-        d.sourceCcv = { nom: f.name, numero: r.numero, date: r.dateReleve, pages: doc.total };
+        d.sourceCcv = { nom: f.name, numero: r.numero, date: r.dateReleve, pays: r.pays, zone: r.zone, pages: doc.total, incomplet: pagesManquantes(doc, r, nonLues) };
         if (doc.ocr) d.alertesLecture.unshift("Relevé scanné, lu par reconnaissance de caractères : les montants sont déduits des soldes du relevé ; vérifiez le contrôle du solde (tableau 04).");
-        var corriges = r.lignes.filter(function (x) { return x.corrige; }).length;
-        if (corriges) d.alertesLecture.push(corriges + " montant" + (corriges > 1 ? "s" : "") + " lu" + (corriges > 1 ? "s" : "") + " différemment de l'écart des soldes : le montant retenu est celui des soldes (« lu » sous le montant, tableau 03).");
         vus.push("ccv");
         type = "CCV";
       }
-      A.relevesComptes(doc.lignes).forEach(function (b) {
+      A.relevesComptes(doc.lignes, pages).forEach(function (b) {
         b.doc = id;
         b.lignes.forEach(function (l) { l.page = doc.pages && l.rang !== undefined ? doc.pages[l.rang] : null; delete l.rang; });
         if (doc.ocr) b.alertes.unshift("relevé scanné, lu par reconnaissance de caractères : vérifiez le contrôle du solde (tableau 06).");
@@ -646,24 +741,24 @@
         if (vus.indexOf("releves") === -1) vus.push("releves");
         type = type || b.codeReleve || "RELEVÉ";
       });
-      var sit = A.lireSituation(doc.lignes, doc.positions);
-      if (sit.reconnu && sit.acheteurs.length) {
+      A.lireSituations(doc.lignes, doc.positions).forEach(function (sit) {
+        if (!sit.reconnu || !sit.acheteurs.length) return;
         sit.doc = id;
         if (doc.ocr) sit.alertes.unshift("Situation des comptes acheteurs scannée : colonnes déduites des montants, vérifiez les lignes signalées.");
-        d.situations = d.situations.filter(function (x) { return dateFr(x.date) !== dateFr(sit.date); });
-        d.situations.push(sit);
-        vus.push("sca");
+        var aj = A.ajouteSituation(d.situations, sit);
+        aj.remplacees.forEach(function (x) { suites.push("Situation des acheteurs au " + dateFr(sit.date) + (x.pays.length ? " (" + x.pays.join(", ") + ")" : "") + " de " + nomFichier(x.doc) + " remplacée par celle de " + f.name + ", qui ne reprend pas : " + x.noms.slice(0, 5).join(", ") + (x.noms.length > 5 ? " et " + (x.noms.length - 5) + " autre" + (x.noms.length > 6 ? "s" : "") : "") + "."); });
+        d.situations = aj.situations;
+        if (vus.indexOf("sca") === -1) vus.push("sca");
         type = type || "SCA";
-      }
+      });
       // Facture des opérations (FOA) : contrôle des frais et de la TVA du compte courant.
-      var fac = vus.length ? null : A.lireFacture(doc.lignes);
-      if (fac) {
+      A.lireFactures(doc.lignes).forEach(function (fac) {
         fac.doc = id;
         d.factures = d.factures.filter(function (x) { return x.numero !== fac.numero; });
         d.factures.push(fac);
-        vus.push("foa");
-        type = "FOA";
-      }
+        if (vus.indexOf("foa") === -1) vus.push("foa");
+        type = type || "FOA";
+      });
       // Positions et synthèse, opérations diverses : reconnus, sans calcul.
       var info = vus.length ? null : A.documentInformatif(doc.lignes);
       if (info) {
@@ -673,12 +768,21 @@
         vus.push(info.code);
         type = info.code.toUpperCase();
       }
-      d.documents.push({ id: id, nom: f.name, type: type || "?", texte: vus.length ? "" : "Ni relevé du factor, ni situation des comptes acheteurs.", reconnu: !!vus.length });
-      return vus.length ? f.name + " lu." : f.name + " non reconnu.";
+      d.documents.push({ id: id, nom: f.name, type: type || "?", texte: vus.length ? "" : "Ni relevé du factor, ni situation des comptes acheteurs" + (nonLues ? " dans les pages lues (" + pagesNonLues(nonLues) + " sur " + doc.total + ")" : "") + ".",
+                         reconnu: !!vus.length, nonLues: nonLues, pages: doc.total });
+      return { lu: !!vus.length, texte: f.name + (vus.length ? " lu" : " non reconnu") + (nonLues ? ", " + pagesNonLues(nonLues) + " sur " + doc.total : "") + ".", suites: suites, nonLues: nonLues };
     }, function (e) {
       d.documents.push({ id: "doc-" + Date.now().toString(36) + "-" + k, nom: f.name, type: "?", texte: "Lecture impossible : " + (e && e.message || "erreur") + ".", reconnu: false });
-      return f.name + " illisible.";
+      return { lu: false, texte: f.name + " illisible.", suites: [], nonLues: 0 };
     });
+  }
+  function pagesNonLues(n) { return n + " page" + (n > 1 ? "s" : "") + " non lue" + (n > 1 ? "s" : ""); }
+  // Pages non lues qui touchent le relevé du compte courant : son solde final n'a pas été trouvé, ou une page
+  // manque entre son titre et ce solde. 0 s'il est entier (les pages non lues sont celles d'autres documents).
+  function pagesManquantes(doc, r, nonLues) {
+    if (!nonLues || !r.finLue) return nonLues;
+    for (var p = doc.pages[r.debut]; p < doc.pages[r.fin]; p++) if (doc.pages.indexOf(p) === -1) return nonLues;
+    return 0;
   }
   // Un document qui ne porte plus aucune donnée (relevé du compte courant remplacé…) quitte la liste.
   function rangeDocuments() {
@@ -702,8 +806,10 @@
     }, Promise.resolve()).then(function () {
       rangeDocuments();
       var lus = d.documents.filter(function (x) { return x.reconnu; }).length;
-      var nonLus = fichiers.length - bilan.filter(function (t) { return / lu\.$/.test(t); }).length;
-      $("etatLecture").textContent = fichiers.length > 1 ? fichiers.length + " documents déposés" + (nonLus ? ", dont " + nonLus + " non reconnu" + (nonLus > 1 ? "s" : "") : ", tous reconnus") + "." : bilan.join(" ");
+      var nonLus = fichiers.length - bilan.filter(function (b) { return b.lu; }).length;
+      $("etatLecture").textContent = fichiers.length > 1 ? fichiers.length + " documents déposés" + (nonLus ? ", dont " + nonLus + " non reconnu" + (nonLus > 1 ? "s" : "") : ", tous reconnus") + "." : bilan[0].texte;
+      if (fichiers.length > 1) bilan.forEach(function (b) { if (b.nonLues) $("etatLecture").textContent += " " + b.texte; });
+      bilan.forEach(function (b) { b.suites.forEach(function (t) { $("etatLecture").textContent += " " + t; }); });
       if (!lus && !d.lignes.length) $("etatLecture").textContent += " Saisissez les lignes du compte courant dans le tableau 03.";
       dessineDocuments(); dessineLignes(); dessineAcheteurs();
       $("regroupement").dispatchEvent(new Event("input", { bubbles: true }));
@@ -780,7 +886,10 @@
       }), "Non déposés.", [A.TITRES_PDF.reu, A.TITRES_PDF.caf, "…"]);
     // 3. Situation des comptes acheteurs.
     encadre(zone, "SCA", "Situation des comptes acheteurs", "Encours, garanties et retards des acheteurs (tableau 07). Déposez plusieurs mois pour suivre l'évolution.",
-      (d.situations || []).map(function (x) { return elementDoc("Au " + dateFr(x.date) + " · " + x.acheteurs.length + " acheteurs", x.doc); }), "Non déposée.", [A.TITRES_PDF.sca]);
+      (d.situations || []).map(function (x) {
+        var pays = x.acheteurs.map(function (y) { return y.pays; }).filter(function (p, i, t) { return p && t.indexOf(p) === i; });
+        return elementDoc("Au " + dateFr(x.date) + (pays.length === 1 ? " · " + pays[0] : "") + " · " + x.acheteurs.length + " acheteur" + (x.acheteurs.length > 1 ? "s" : ""), x.doc);
+      }), "Non déposée.", [A.TITRES_PDF.sca]);
     // 4. Facture des opérations : contrôle des frais et de la TVA du compte courant.
     encadre(zone, "FOA", "Facture des opérations", "Contrôle les commissions, les frais et la TVA du compte courant du même mois, ligne par ligne (tableau 04).",
       (d.factures || []).map(function (x) {
@@ -831,7 +940,7 @@
   function soldeCompte(c) { return c ? M.affiche(Math.abs(c)) + (c > 0 ? " D" : " C") : "0,00"; }
   function ajouteCtl(ul, c, contexte) {
     var li = document.createElement("li");
-    li.className = c.ok === true ? "ctl-ok" : c.ok === false ? "ctl-ko" : "ctl-info";
+    li.className = c.ok === true ? "ctl-ok" : c.ok === false ? "ctl-ko" : c.attente ? "ctl-attente" : "ctl-info";
     li.innerHTML = '<span class="pastille" aria-hidden="true"></span><div><strong></strong><span class="texte"></span></div>';
     li.querySelector("strong").textContent = c.titre + (c.ok === true ? " : conforme" : c.ok === false ? " : écart" : "");
     li.querySelector(".texte").textContent = c.texte;
@@ -843,7 +952,7 @@
     titres.forEach(function (t) { var th = document.createElement("th"); th.textContent = t[0]; if (t[1]) th.className = "droite"; tr.appendChild(th); });
     var th = document.createElement("thead"); th.appendChild(tr); table.appendChild(th);
   }
-  function dessineComptes(cpt) {
+  function dessineComptes(cpt, suspendu) {
     var zone = $("comptesFactor"), rel = d.releves || [];
     zone.textContent = "";
     if (!rel.length) {
@@ -877,7 +986,9 @@
         cellule(tr, b.precedent === null ? "" : soldeReleve(b.precedent), "droite");
         var cD = cellule(tr, M.affiche(td), "droite"), cC = cellule(tr, M.affiche(tc), "droite");
         cellule(tr, b.final === null ? "" : soldeReleve(b.final), "droite");
-        var calc = (b.precedent || 0) + tc - td, cS = cellule(tr, soldeCompte(calc), "droite");
+        // Solde précédent non lu : le solde du relevé, s'il est lu, donne le solde attendu ; sinon rien ne le donne.
+        var calc = b.precedent !== null ? b.precedent + tc - td : b.final;
+        var cS = cellule(tr, calc === null ? "Non calculable" : soldeCompte(calc), "droite");
         var titre = compte + " — relevé " + etiquette(b);
         [[cD, "debit", "Débits"], [cC, "credit", "Crédits"]].forEach(function (z) {
           var src = b.lignes.filter(function (l) { return l[z[1]]; });
@@ -886,7 +997,10 @@
           piste.push(["=", z[2], z[1] === "debit" ? td : tc]);
           M.pisteCalcul(z[0], { contexte: "Réserves et fonds de garantie", titre: titre, lignes: piste, cle: code + "." + i + "." + z[1] });
         });
-        M.pisteCalcul(cS, { contexte: "Réserves et fonds de garantie", titre: titre,
+        if (b.precedent === null) M.pisteCalcul(cS, { contexte: "Réserves et fonds de garantie", titre: titre, cle: code + "." + i + ".solde",
+          texte: calc === null ? "Ni le solde précédent ni le solde du relevé ne sont lus : le solde attendu du " + compte + " ne se calcule pas."
+            : "Solde précédent non lu : le solde attendu du " + compte + " reprend le solde du relevé (" + soldeReleve(calc) + "), sans contrôle par les lignes. Un solde au crédit du relevé est dû par le factor : il figure au débit du " + compte + "." });
+        else M.pisteCalcul(cS, { contexte: "Réserves et fonds de garantie", titre: titre,
           lignes: [["", "Solde précédent", b.precedent || 0], ["+", "Crédits", tc], ["−", "Débits", td], ["=", "Solde attendu du " + compte + (calc > 0 ? " (débiteur)" : calc < 0 ? " (créditeur)" : ""), Math.abs(calc)]],
           note: "Un solde au crédit du relevé est dû par le factor : il figure au débit du " + compte + ".", cle: code + "." + i + ".solde", sources: [code + "." + i + ".debit", code + "." + i + ".credit"] });
         corps.appendChild(tr);
@@ -913,6 +1027,7 @@
         var rap = null;
         if (!periode) ajouteCtl(ul, { cle: "rap", titre: titreRap, ok: null,
           texte: "Relevé du compte courant du " + dateFr(p.datePrecedent) + " au " + dateFr(p.dateReleve) + " non déposé : déposez-le pour rapprocher les lignes." }, ctx);
+        else if (suspendu) ajouteCtl(ul, { cle: "rap", titre: titreRap, ok: null, attente: true, texte: suspendu }, ctx);
         else {
           rap = A.rapproche(d.lignes, p);
           var ok = !rap.releveSeuls.length && !rap.ccvSeuls.length && !rap.ecart, morceaux = [];
@@ -931,7 +1046,9 @@
         // Lignes de chaque relevé, avec leur rapprochement.
         p.releves.forEach(function (b) {
           var det = document.createElement("details"), sm = document.createElement("summary");
-          sm.textContent = "Lignes du relevé " + etiquette(b) + " (" + b.lignes.length + ")";
+          var doutes = b.lignes.filter(function (l) { return l.aVerifier; }).length;
+          sm.textContent = "Lignes du relevé " + etiquette(b) + " (" + b.lignes.length + (doutes ? ", dont " + doutes + " à vérifier" : "") + ")";
+          det.open = !!doutes || b.lignes.some(function (l) { return l.corrige; });
           det.appendChild(sm);
           var c2 = document.createElement("div"); c2.className = "cadre-table";
           var t2 = document.createElement("table");
@@ -940,7 +1057,12 @@
           b.lignes.forEach(function (l) {
             var tr = document.createElement("tr");
             cellule(tr, deux(l.date.j) + "/" + deux(l.date.m)); cellule(tr, l.piece, "compte"); cellule(tr, l.libelle);
-            cellule(tr, l.debit ? M.affiche(l.debit) : "", "droite"); cellule(tr, l.credit ? M.affiche(l.credit) : "", "droite");
+            var lD = cellule(tr, l.debit ? M.affiche(l.debit) : "", "droite"), lC = cellule(tr, l.credit ? M.affiche(l.credit) : "", "droite");
+            if (l.corrige || l.aVerifier) {
+              var av = document.createElement("span");
+              av.className = l.aVerifier ? "a-verifier" : "lu"; av.textContent = l.aVerifier ? "À vérifier : " + l.aVerifier : "lu " + M.affiche(l.corrige);
+              (l.credit ? lC : lD).appendChild(av);
+            }
             var etat = "", cl = "";
             if (rap) {
               var pr = rap.paires.filter(function (x) { return x.releve === l; })[0];
@@ -979,7 +1101,7 @@
     return r;
   }
   function dessineAcheteurs() {
-    var zone = $("acheteurs"), sits = d.situations || [];
+    var zone = $("acheteurs"), sits = A.situationsParDate(d.situations);
     zone.textContent = "";
     if (!sits.length) {
       var v = document.createElement("p"); v.className = "vide-section";

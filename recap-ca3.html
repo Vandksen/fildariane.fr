@@ -184,7 +184,7 @@ body.grand-ecran-ouvert { overflow: hidden; }
 
     <section class="panel pleine-largeur">
       <p class="eyebrow">04 — Lignes retenues dans le tableau</p>
-      <p class="aide-bloc">Chaque colonne du récapitulatif additionne les lignes de la déclaration indiquées ici, pour la CA3 et pour la CA12. Colonnes B à G : base hors taxe des lignes. Les totaux absents de la déclaration (CA3 : lignes 16, 23, TD ou 25, 27, 28, 32 ; CA12 : lignes 16, 19, 22, 26, 28 ou 29, 33, 54, 56) sont recalculés et affichés en bleu dans le détail.</p>
+      <p class="aide-bloc">Chaque colonne du récapitulatif additionne les lignes de la déclaration indiquées ici, pour la CA3 et pour la CA12. Colonnes B à G : base hors taxe des lignes. Les totaux absents de la déclaration (CA3 : lignes 16, 23, TD ou 25, 27, 28, 32 ; CA12 : lignes 16, 19, 22, 26, 28 ou 29, 33, 54, 56) sont recalculés et affichés en bleu dans le détail. CA12 : la colonne « TVA nette » reprend la ligne 28, avant déduction des acomptes versés ; le solde à payer ou l'excédent de versement se lit dans le détail (06).</p>
       <div class="cadre-table">
         <table id="tCorrespondance">
           <thead id="teteCorrespondance"></thead>
@@ -329,20 +329,28 @@ body.grand-ecran-ouvert { overflow: hidden; }
     }
     lues.forEach(function (d) {
       var quand = d.periode ? C.libellePeriode(d.periode) : "";
-      if (!d.periode) alerte(nom, "", "période non lue. Saisissez-la dans la liste des déclarations (02).");
-      d.alertesLecture.forEach(function (a) { alerte(nom, quand, a); });
-      if (d.ignorees.length) alerte(nom, quand, d.ignorees.length + " ligne(s) avec des montants non rattachées à une ligne de déclaration : " + d.ignorees.slice(0, 3).map(function (t) { return "« " + L.extrait(t) + " »"; }).join(", ") + (d.ignorees.length > 3 ? "…" : "") + ".");
       decls.push(d);
+      if (!d.periode) alerte(nom, "", "période non lue. Saisissez-la dans la liste des déclarations (02).", [d], true);
+      if (C.rienLu(d)) alerte(nom, quand, "aucune ligne de déclaration lue. Reportez-vous à la déclaration (accusé de réception déposé à sa place, ou déclaration « néant » ?).", [d]);
+      d.alertesLecture.forEach(function (a) { alerte(nom, quand, a, [d]); });
+      if (d.ignorees.length) alerte(nom, quand, d.ignorees.length + " ligne(s) avec des montants non rattachées à une ligne de déclaration : " + d.ignorees.slice(0, 3).map(function (t) { return "« " + L.extrait(t) + " »"; }).join(", ") + (d.ignorees.length > 3 ? "…" : "") + ".", [d]);
     });
     return lues.length;
   }
   // Alertes de lecture : regroupées par fichier (le nom n'est écrit qu'une fois, en tête de ses
-  // alertes), la période en tête de chaque ligne.
-  var alertes = [];
-  function alerte(fichier, quand, texte) { alertes.push({ fichier: fichier, quand: quand, texte: texte }); afficheAlertes(); }
-  function videAlertes() { alertes = []; afficheAlertes(); }
+  // alertes), la période en tête de chaque ligne. Une alerte porte les déclarations qu'elle concerne
+  // (de) : elle reste affichée, même après d'autres dépôts, tant que l'une d'elles est dans la liste.
+  // sansPeriode : elle tombe dès que la période est saisie.
+  var toutes = [];
+  function alerte(fichier, quand, texte, de, sansPeriode) { toutes.push({ fichier: fichier, quand: quand, texte: texte, de: de || [], sansPeriode: sansPeriode }); afficheAlertes(); }
+  function presente(a) { return a.de.some(function (d) { return decls.indexOf(d) !== -1; }); }
+  function videAlertes() { toutes = toutes.filter(presente); afficheAlertes(); }
+  // Points de lecture à vérifier dans une déclaration (lignes non lues, montants non rattachés…).
+  function pointsLecture(d) { return d.alertesLecture.length + (d.ignorees.length ? 1 : 0); }
+  function textePoints(n) { return n + " point" + (n > 1 ? "s" : "") + " de lecture"; }
   function afficheAlertes() {
     var ul = $("alertesLecture"), fichiers = {};
+    var alertes = toutes.filter(function (a) { return !a.de.length || (presente(a) && !(a.sansPeriode && a.de[0].periode)); });
     ul.textContent = "";
     alertes.forEach(function (a) { fichiers[a.fichier] = true; });
     var plusieurs = Object.keys(fichiers).length > 1, dernier = null;
@@ -360,26 +368,45 @@ body.grand-ecran-ouvert { overflow: hidden; }
     $("resumeAlertes").lastChild.textContent = n + " point" + (n > 1 ? "s" : "") + " à vérifier" + (plusieurs ? " (" + Object.keys(fichiers).length + " fichiers)" : "");
   }
 
+  // Plusieurs dépôts peuvent être lus en même temps : ils s'ajoutent. Vider la liste (« Vider », « Remettre l'exemple »,
+  // « Tout retirer ») arrête les lectures en cours ; leur résultat est ignoré.
+  var enCours = { depots: 0, total: 0, lectures: [] };
+  function abandonneLectures() {
+    enCours.lectures.forEach(function (p) { p.arreter(); });
+    enCours = { depots: 0, total: 0, lectures: [] };
+    $("depot").classList.remove("occupe");
+    $("etatLecture").textContent = "";
+  }
   function lisFichiers(liste) {
     var fichiers = Array.prototype.slice.call(liste || []);
     if (!fichiers.length) return;
     videAlertes();
     $("depot").classList.add("occupe");
-    var total = 0;
+    var suivi = enCours, abandonnee = function () { return suivi !== enCours; };
+    suivi.depots++;
     fichiers.reduce(function (p, f, i) {
       return p.then(function () {
+        if (abandonnee()) return;
         var pre = fichiers.length > 1 ? "Fichier " + (i + 1) + " sur " + fichiers.length + " — " : "";
         // Un fichier annuel peut réunir douze déclarations scannées ou imprimées depuis le
         // navigateur, de deux à cinq pages chacune, avec leurs accusés de réception : les plafonds
         // de pages lues et de pages reconnues sont relevés.
-        return L.lireDocument(f, { pagesMax: 300, pagesOcrMax: 60, effacerCadres: true, etat: function (t) { $("etatLecture").textContent = pre + t; } }).then(function (doc) {
-          if (doc.ocr) alerte(f.name, "", "pages scannées ou dessinées, lues par reconnaissance de caractères. Vérifiez chaque montant.");
-          if (doc.scanneesNonLues) alerte(f.name, "", doc.scanneesNonLues + " page" + (doc.scanneesNonLues > 1 ? "s" : "") + " scannée" + (doc.scanneesNonLues > 1 ? "s" : "") + " non lue" + (doc.scanneesNonLues > 1 ? "s" : "") + " (plafond de reconnaissance atteint) : déposez-les dans un fichier à part.");
-          if (doc.reste) alerte(f.name, "", "seules les " + (doc.total - doc.reste) + " premières pages sont lues : déposez les suivantes dans un fichier à part.");
-          total += ajoute(C.lire(doc.lignes, f.name), f.name);
-        }, function (e) { alerte(f.name, "", "lecture impossible — " + (e && e.message || "erreur") + "."); });
+        var lecture = L.lireDocument(f, { pagesMax: 300, pagesOcrMax: 60, effacerCadres: true, etat: function (t) { if (!abandonnee()) $("etatLecture").textContent = pre + t; } });
+        suivi.lectures.push(lecture);
+        return lecture.then(function (doc) {
+          if (abandonnee()) return;
+          var lues = C.lire(doc.lignes, f.name, doc.positions);
+          if (doc.ocr) alerte(f.name, "", "pages scannées ou dessinées, lues par reconnaissance de caractères. Vérifiez chaque montant.", lues);
+          if (doc.scanneesNonLues) alerte(f.name, "", doc.scanneesNonLues + " page" + (doc.scanneesNonLues > 1 ? "s" : "") + " scannée" + (doc.scanneesNonLues > 1 ? "s" : "") + " non lue" + (doc.scanneesNonLues > 1 ? "s" : "") + " (plafond de reconnaissance atteint) : déposez-les dans un fichier à part.", lues);
+          if (doc.reste) alerte(f.name, "", "seules les " + (doc.total - doc.reste) + " premières pages sont lues : déposez les suivantes dans un fichier à part.", lues);
+          suivi.total += ajoute(lues, f.name);
+        }, function (e) { if (!abandonnee()) alerte(f.name, "", "lecture impossible — " + (e && e.message || "erreur") + "."); });
       });
     }, Promise.resolve()).then(function () {
+      if (abandonnee()) return;
+      var total = suivi.total;
+      if (--suivi.depots) { dessine(); return; }   // un autre dépôt est encore en lecture
+      enCours = { depots: 0, total: 0, lectures: [] };
       $("depot").classList.remove("occupe");
       $("etatLecture").textContent = total ? total + " déclaration" + (total > 1 ? "s" : "") + " lue" + (total > 1 ? "s" : "") + "." : "";
       dessine();
@@ -398,10 +425,10 @@ body.grand-ecran-ouvert { overflow: hidden; }
       M.annulable("Déclarations retirées.", function () { remetLu(avant); }, "Déclarations rétablies.");
     });
   });
-  // « Vider » et « Remettre l'exemple » (commun.js) retirent les déclarations lues ; M.etatDossier les rend à l'annulation.
-  function etatLu() { return [decls.slice(), alertes.slice(), $("etatLecture").textContent]; }
-  function remetLu(e) { decls = e[0].slice(); alertes = e[1].slice(); $("etatLecture").textContent = e[2]; afficheAlertes(); dessine(); }
-  function videTout() { decls = []; videAlertes(); $("etatLecture").textContent = ""; dessine(); }
+  // « Vider » et « Remettre l'exemple » (commun.js) retirent les déclarations lues et arrêtent les lectures en cours ; M.etatDossier les rend à l'annulation.
+  function etatLu() { return [decls.slice(), toutes.slice(), $("depot").classList.contains("occupe") ? "" : $("etatLecture").textContent]; }
+  function remetLu(e) { decls = e[0].slice(); toutes = e[1].slice(); $("etatLecture").textContent = e[2]; afficheAlertes(); dessine(); }
+  function videTout() { abandonneLectures(); decls = []; toutes = []; afficheAlertes(); $("etatLecture").textContent = ""; dessine(); }
   ["mini-outils-reinitialise", "mini-outils-vide"].forEach(function (t) { document.addEventListener(t, videTout); });
   M.etatDossier({ lit: etatLu, ecrit: remetLu });
 
@@ -422,14 +449,27 @@ body.grand-ecran-ouvert { overflow: hidden; }
       // modifiable après la saisie).
       if (d.periode && !d.periodeSaisie) { tr.appendChild(td); }
       else {
-      td.appendChild(el("span", "sous alerte", d.periode ? "" : "Période non lue : saisissez-la"));
+      // Fin antérieure au début : la période n'est pas retenue, les dates restent à corriger.
+      var FAUSSE = "La fin précède le début : période non retenue", saisie = d.periode || d.periodeFausse;
+      var avis = el("span", "sous alerte", d.periode ? "" : d.periodeFausse ? FAUSSE : "Période non lue : saisissez-la");
+      td.appendChild(avis);
       var du = el("input", "saisie-champ dense"), au = el("input", "saisie-champ dense");
       du.type = au.type = "date";
-      du.value = vers(d.periode && d.periode.du); au.value = vers(d.periode && d.periode.au);
+      du.value = vers(saisie && saisie.du); au.value = vers(saisie && saisie.au);
+      au.classList.toggle("erreur", !!d.periodeFausse);
       du.setAttribute("aria-label", "Début de la période"); au.setAttribute("aria-label", "Fin de la période");
       var change = function () {
         var a = depuis(du.value), b = depuis(au.value);
-        if (a && b) { d.periode = { du: a, au: b }; d.periodeSaisie = true; dessine(); }
+        if (!a || !b) return;
+        if (au.value < du.value) {   // dates AAAA-MM-JJ
+          d.periode = null; d.periodeFausse = { du: a, au: b };
+          td.firstChild.nodeType === 3 && td.removeChild(td.firstChild);   // ancienne période affichée
+          avis.textContent = FAUSSE;
+          au.classList.add("erreur");
+          afficheAlertes(); dessineControles(); dessineRecap(); dessineDetail();   // les champs gardent la saisie en cours
+          return;
+        }
+        d.periode = { du: a, au: b }; d.periodeFausse = null; d.periodeSaisie = true; dessine();
       };
       du.addEventListener("change", change); au.addEventListener("change", change);
       var sp = el("span", "sous");
@@ -445,7 +485,8 @@ body.grand-ecran-ouvert { overflow: hidden; }
       tr.appendChild(fi);
       tr.appendChild(el("td", "droite", String(Object.keys(d.v).length)));
       var a = C.analyser(d), ko = a.controles.filter(function (c) { return !c.ok; }).length;
-      tr.appendChild(el("td", ko ? "alerte" : "etat-ok", ko ? ko + " écart" + (ko > 1 ? "s" : "") : (d.neant ? "Néant" : "Cohérente")));
+      var pl = pointsLecture(d), etat = (C.rienLu(d) ? ["Aucune ligne lue"] : ko ? [ko + " écart" + (ko > 1 ? "s" : "")] : []).concat(pl ? [textePoints(pl)] : []).join(", ");
+      tr.appendChild(el("td", etat ? "alerte" : "etat-ok", etat || (d.neant ? "Néant" : "Cohérente")));
       var act = el("td", "actions-ligne"), b = el("button", "btn ghost petit danger", "Retirer");
       b.type = "button";
       b.insertAdjacentHTML("afterbegin", M.icone("supprimer", 16));
@@ -466,7 +507,8 @@ body.grand-ecran-ouvert { overflow: hidden; }
     $("videControles").hidden = !!decls.length;
     var tri = decls.slice().sort(function (x, y) { return (x.periode ? x.periode.du.a * 10000 + x.periode.du.m * 100 : 0) - (y.periode ? y.periode.du.a * 10000 + y.periode.du.m * 100 : 0); });
     tri.forEach(function (d) {
-      C.analyser(d).controles.forEach(function (c) {
+      var pl = pointsLecture(d), points = pl ? [{ ok: false, texte: textePoints(pl) + " à vérifier : voir les alertes sous le dépôt (01)." }] : [];
+      C.analyser(d).controles.concat(points).forEach(function (c) {
         var li = el("li", c.ok ? "" : "ko message erreur"), txt = el("span");
         li.innerHTML = M.icone(c.ok ? "valide" : "erreur", 18);
         txt.appendChild(el("span", "titre", C.libellePeriode(d.periode) + (d.nom ? " — " + d.nom : "")));
@@ -503,7 +545,8 @@ body.grand-ecran-ouvert { overflow: hidden; }
     if (!formes.length) formes = ["ca3"];
     var groupePrec = null;
     C.COLONNES.forEach(function (c) {
-      var h = el("th", "droite" + (c.groupe !== groupePrec ? " sep" : ""), c.titre);
+      // CA12 déposée : l'intitulé précise que les acomptes ne sont pas déduits.
+      var h = el("th", "droite" + (c.groupe !== groupePrec ? " sep" : ""), formes.indexOf("ca12") >= 0 && c.titreCA12 || c.titre);
       groupePrec = c.groupe;
       // Liste longue (« Autres taux ») : abrégée, complète au survol.
       // Lignes du formulaire déposé (CA3 par défaut, les deux si CA3 et CA12 sont mêlées) ;
@@ -534,7 +577,8 @@ body.grand-ecran-ouvert { overflow: hidden; }
     }
     r.lignes.forEach(function (l) {
       if (l.vide) { ligne(l.libelle, {}, "vide", ""); return; }
-      ligne(l.libelle, l.cols, "", l.obs === "À vérifier" ? "Déclaration à vérifier : voir les contrôles (03)" : "", l.obs === "À vérifier");
+      var aVoir = l.obs === "À vérifier" || pointsLecture(l.decl) > 0;
+      ligne(l.libelle, l.cols, "", aVoir ? "Déclaration à vérifier : voir les contrôles (03)" : "", aVoir);
     });
     if (!r.lignes.length) {
       // Tableau vide : les 12 mois de l'année en cours.
@@ -612,6 +656,7 @@ body.grand-ecran-ouvert { overflow: hidden; }
   });
 
   function dessine() {
+    afficheAlertes();
     $("etat").textContent = "";
     $("etatDetail").textContent = "";
     dessineDeclarations();

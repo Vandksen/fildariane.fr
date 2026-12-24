@@ -322,9 +322,10 @@ main section.panel + section.panel { margin-top: 32px; }
     return (c < 0 ? "−" : "") + e + (v[1] && +v[1] ? "," + v[1].replace(/0+$/, "") : "");
   }
   // Montant affiché dans la note, selon l'unité choisie.
-  // Nombre réécrit dans un champ : espaces des milliers, virgule, jusqu'à 3 décimales.
-  function ecrit(x) {
-    var v = (Math.round(x * 1000) / 1000).toString().split(".");
+  // Nombre réécrit dans un champ : espaces des milliers, virgule, jusqu'à 3 décimales (5 pour un
+  // montant en k€, qui garde ainsi ses centimes).
+  function ecrit(x, dec) {
+    var f = Math.pow(10, dec || 3), v = (Math.round(x * f) / f).toString().split(".");
     return (x < 0 ? "-" : "") + v[0].replace("-", "").replace(/\B(?=(\d{3})+(?!\d))/g, " ") + (v[1] ? "," + v[1] : "");
   }
   function montant(c) {
@@ -465,13 +466,16 @@ main section.panel + section.panel { margin-top: 32px; }
     var a = [], s = sujetDe(p.cle) || {}, v = variationDe(p), txt = sansAccent(p.commentaire);
     // Pertinence : un point sans constat ne fait que répéter les comptes annuels.
     if (!p.commentaire.trim()) a.push(["alerte", "Sans constat, ce point se lit déjà dans les comptes annuels. Dites ce qui doit retenir l'attention (cause, risque, jugement), ou retirez-le."]);
-    // Sens écrit dans le commentaire contre sens du montant.
-    if (v && v.v > 0 && /\b(baisse|diminu|recul|en moins)/.test(txt)) a.push(["alerte", "Le commentaire parle de baisse alors que le montant augmente (" + signe(v.v) + ")."]);
-    if (v && v.v < 0 && /\b(hausse|augment|progress|en plus)/.test(txt)) a.push(["alerte", "Le commentaire parle de hausse alors que le montant baisse (" + signe(v.v) + ")."]);
+    // Sens écrit dans le commentaire contre sens du montant. Le premier sens cité est celui du poste ; celui qui
+    // suit « malgré » ou « alors que » concerne un autre montant (« Hausse…, alors que l'activité baisse »). « Progressif » ne dit aucun sens (« Désendettement progressif »).
+    var propre = txt.replace(/\b(malgre|alors qu|tandis qu|en depit d)[^,.;:\n]*/g, " ");
+    var sens = /\b(?:(baisse|diminu|recul|en moins)|hausse|augment|progress(?!i[fv])|en plus)/.exec(propre);
+    if (v && v.v > 0 && sens && sens[1]) a.push(["alerte", "Le commentaire parle de baisse alors que le montant augmente (" + signe(v.v) + ")."]);
+    if (v && v.v < 0 && sens && !sens[1]) a.push(["alerte", "Le commentaire parle de hausse alors que le montant baisse (" + signe(v.v) + ")."]);
     // Variation écrite à la main dans le commentaire (« soit -10 k€ ») différente de la variation calculée.
-    var ecrite = /soit\s*([+\-−–])\s*(\d+(?:[.,]\d+)?)\s*k/.exec(String(p.commentaire).replace(/\u00a0/g, " "));
+    var ecrite = /soit\s*([+\-−–])\s*(\d{1,3}(?: \d{3})+(?:[.,]\d+)?|\d+(?:[.,]\d+)?)\s*k/.exec(String(p.commentaire).replace(/[\u00a0\u202f\u2009]/g, " "));
     if (v && ecrite) {
-      var k = parseFloat(ecrite[2].replace(",", ".")) * (/[\-−–]/.test(ecrite[1]) ? -1 : 1), calc = Math.round(v.v / 100000 * 10) / 10 * 1;
+      var k = parseFloat(ecrite[2].replace(/ /g, "").replace(",", ".")) * (/[\-−–]/.test(ecrite[1]) ? -1 : 1), calc = Math.round(v.v / 100000 * 10) / 10 * 1;
       if (Math.abs(k - v.v / 100000) >= 0.5) a.push(["alerte", "Le commentaire indique " + ecrite[1] + ecrite[2] + " k€ ; la variation calculée est de " + kilo(v.v) + "."]);
     }
     // Échéancier d'un emprunt : la somme des tranches doit égaler le capital restant dû.
@@ -510,7 +514,7 @@ main section.panel + section.panel { margin-top: 32px; }
     // Poste qui monte alors que le chiffre d'affaires baisse (masse salariale, achats).
     if (s.controle === "suitCA" && v) {
       var ca = pointCle("ca"), vca = ca ? variationDe(ca) : null;
-      if (vca && vca.v < 0 && v.v > 0) a.push(["alerte", "Hausse de " + pctTexte(v.p) + " alors que le chiffre d'affaires baisse de " + pctTexte(vca.p) + "."]);
+      if (vca && vca.v < 0 && v.v > 0) a.push(["alerte", "Hausse de " + (v.p != null ? pctTexte(v.p) : signe(v.v)) + " alors que le chiffre d'affaires baisse de " + (vca.p != null ? pctTexte(vca.p) : montant(vca.v)).replace("−", "") + "."]);
       else if (vca && v.p != null && vca.p != null && Math.abs(v.p - vca.p) > 10) a.push(["info", "Variation de " + pctTexte(v.p) + " contre " + pctTexte(vca.p) + " pour le chiffre d'affaires : écart à expliquer."]);
     }
     // Part du chiffre d'affaires.
@@ -518,17 +522,21 @@ main section.panel + section.panel { margin-top: 32px; }
       var ca2 = pointCle("ca"), cn = ca2 ? val(ca2.n) : null, pn = val(p.n);
       if (cn && pn != null) a.push(["info", "Soit " + (Math.round(pn / cn * 1000) / 10).toFixed(1).replace(".", ",") + " % du chiffre d'affaires."]);
     }
-    // Date postérieure à la clôture citée dans le commentaire.
+    // Date postérieure à la clôture citée dans le commentaire : au jour près si le jour est écrit, sinon au mois.
     var cl = dateLue($("cloture").value);
     if (cl && p.commentaire) {
-      var clN = cl.a * 100 + cl.m, vu = false;
+      var vu = false;
+      var apres = function (an, mois, jour) {
+        var ecart = (an * 100 + mois) - (cl.a * 100 + cl.m);
+        return ecart > 0 || (ecart === 0 && jour > cl.j && jour <= 31);
+      };
       var re1 = /\b(\d{1,2})\/(\d{1,2})\/(\d{2,4})\b/g, m1;
-      while ((m1 = re1.exec(p.commentaire))) { var an = +m1[3] < 100 ? 2000 + +m1[3] : +m1[3]; if (an * 100 + +m1[2] > clN) vu = true; }
-      var re2 = new RegExp("\\b(" + MOIS.join("|") + "|janv|fevr?|sept|oct|nov|dec)\\.?\\s*-?\\s*(\\d{2,4})\\b", "g"), m2;
+      while ((m1 = re1.exec(p.commentaire))) { var an = +m1[3] < 100 ? 2000 + +m1[3] : +m1[3]; if (apres(an, +m1[2], +m1[1])) vu = true; }
+      var re2 = new RegExp("\\b(?:(\\d{1,2})(?:er)?[\\s-]+)?(" + MOIS.join("|") + "|janv|fevr?|sept|oct|nov|dec)\\.?\\s*-?\\s*(\\d{2,4})\\b", "g"), m2;
       var abr = { janv: 1, fev: 2, fevr: 2, sept: 9, oct: 10, nov: 11, dec: 12 };
       while ((m2 = re2.exec(txt))) {
-        var mo = MOIS.indexOf(m2[1]) + 1 || abr[m2[1]], an2 = +m2[2] < 100 ? 2000 + +m2[2] : +m2[2];
-        if (mo && an2 * 100 + mo > clN) vu = true;
+        var mo = MOIS.indexOf(m2[2]) + 1 || abr[m2[2]], an2 = +m2[3] < 100 ? 2000 + +m2[3] : +m2[3];
+        if (mo && apres(an2, mo, +m2[1] || 0)) vu = true;
       }
       if (vu) a.push(["info", "Date postérieure à la clôture du " + M.dateFr(cl) + " : vérifier qu'il ne s'agit pas d'une erreur d'année, sinon c'est un événement postérieur."]);
     }
@@ -541,7 +549,7 @@ main section.panel + section.panel { margin-top: 32px; }
     var b = el("label", "ns-montant"); b.appendChild(document.createTextNode(libelle));
     var i = el("input"); i.type = "text"; i.inputMode = "decimal"; i.value = valeur || "";
     i.addEventListener("input", function () { i.classList.toggle("erreur", isNaN(lit(i.value))); quand(i.value); });
-    i.addEventListener("change", function () { var x = nb(i.value, !enK()); if (x != null && !isNaN(x)) i.value = ecrit(x); quand(i.value); });
+    i.addEventListener("change", function () { var x = nb(i.value, !enK()); if (x != null && !isNaN(x)) i.value = ecrit(x, enK() ? 5 : 3); quand(i.value); });
     b.appendChild(i);
     return b;
   }
@@ -558,6 +566,10 @@ main section.panel + section.panel { margin-top: 32px; }
     w.appendChild(t);
     return w;
   }
+  // Numéros : une catégorie prend une dizaine, ses points les unités 1 à 9, puis la dizaine suivante
+  // (19, 21…) ; un multiple de 10 reste réservé aux catégories, qui repartent à la première dizaine libre.
+  function numeroPoint(n, k) { return n + k + 1 + Math.floor(k / 9); }
+  function dizaineSuivante(n, nb) { return n + 10 * Math.max(1, Math.ceil(nb / 9)); }
   function rendDoc() {
     var zone = $("doc"); zone.textContent = "";
     var tete = el("div", "ns-doc-tete");
@@ -568,15 +580,15 @@ main section.panel + section.panel { margin-top: 32px; }
     zone.appendChild(tete);
     rendEco(zone);
     if (!etat.points.length) { zone.appendChild(el("p", "ns-vide", "Cochez un sujet à gauche. La note s'écrit ici, point par point.")); return; }
-    var n = 0;
+    var n = 10;
     CATS.forEach(function (c) {
       var l = etat.points.filter(function (p) { return p.cat === c[0]; });
       if (!l.length) return;
-      n += 10;
       zone.appendChild(el("h3", "", n + ". " + c[1]));
       var ol = el("ol");
-      l.forEach(function (p, k) { ol.appendChild(itemPoint(p, n + k + 1)); });
+      l.forEach(function (p, k) { ol.appendChild(itemPoint(p, numeroPoint(n, k))); });
       zone.appendChild(ol);
+      n = dizaineSuivante(n, l.length);
     });
     var recap = el("div"); recap.id = "recapNote"; recap.dataset.n = n; zone.appendChild(recap);
     rendRecap();
@@ -601,7 +613,7 @@ main section.panel + section.panel { margin-top: 32px; }
     if (x[2]) m = ecrit(Math.round(v.v));
     else if (enK()) { var k = Math.round(v.v / 100000); m = (k < 0 ? "−" : "") + String(Math.abs(k)).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + " k€"; }
     else m = nombre(Math.round(v.v / 100) * 100, 0) + " €";
-    var p = v.p != null ? Math.round(v.p) : null;
+    var p = v.p != null ? Math.round(Math.abs(v.v / v.n1) * 100) * (v.v < 0 ? -1 : 1) : null; // depuis les montants : v.p est déjà arrondi
     return (/^[1-9]/.test(m) ? "+" : "") + m + (p != null ? " (" + (p > 0 ? "+" : p < 0 ? "−" : "") + Math.abs(p) + " %)" : "");
   }
   // Lignes remplies de l'encart, pour la note, le PDF et Word.
@@ -632,7 +644,7 @@ main section.panel + section.panel { margin-top: 32px; }
         var td = el("td"), i = el("input"); i.type = "text"; i.inputMode = "decimal"; i.value = etat.eco[x[0] + "_" + cote] || "";
         i.setAttribute("aria-label", x[1] + (cote === "n" ? " N" : " N-1"));
         i.addEventListener("input", function () { i.classList.toggle("erreur", isNaN(nb(i.value, !x[2] && !enK()))); etat.eco[x[0] + "_" + cote] = i.value; majVar(); majNote(); });
-        i.addEventListener("change", function () { var y = nb(i.value, !x[2] && !enK()); if (y != null && !isNaN(y)) i.value = ecrit(y); etat.eco[x[0] + "_" + cote] = i.value; majVar(); majNote(); });
+        i.addEventListener("change", function () { var y = nb(i.value, !x[2] && !enK()); if (y != null && !isNaN(y)) i.value = ecrit(y, enK() && !x[2] ? 5 : 3); etat.eco[x[0] + "_" + cote] = i.value; majVar(); majNote(); });
         td.appendChild(i); tr.appendChild(td);
       });
       tr.appendChild(cv); corps.appendChild(tr);
@@ -647,13 +659,13 @@ main section.panel + section.panel { margin-top: 32px; }
     zone.textContent = "";
     var n = Number(zone.dataset.n);
     var bloq = etat.points.filter(function (p) { return p.statut === "bloquant"; }), asso = etat.points.filter(function (p) { return p.associe; });
-    n += 10; zone.appendChild(el("h3", "", n + ". Points à voir en synthèse"));
+    zone.appendChild(el("h3", "", n + ". Points à voir en synthèse"));
     zone.appendChild(el("p", "ns-recap-aide", "Repris des points au statut Bloquant, avec leur suite à donner. Cliquez sur une ligne pour la modifier dans son point."));
     var o1 = el("ol", "ns-recap");
     if (bloq.length) bloq.forEach(function (p) { o1.appendChild(ligneRecap(p, "suite", intitule(p) + (p.suite.trim() ? " — " + p.suite.trim() : ""))); });
     else o1.appendChild(el("li", "ns-libelle", "Aucun point bloquant."));
     zone.appendChild(o1);
-    n += 10; zone.appendChild(el("h3", "", n + ". Informations à destination de l'associé"));
+    n = dizaineSuivante(n, bloq.length); zone.appendChild(el("h3", "", n + ". Informations à destination de l'associé"));
     zone.appendChild(el("p", "ns-recap-aide", "Repris des points où la case Associé est cochée, avec leur constat. Cliquez sur une ligne pour la modifier dans son point."));
     var o2 = el("ol", "ns-recap");
     if (asso.length) asso.forEach(function (p) { o2.appendChild(ligneRecap(p, "commentaire", (p.titre.trim() ? p.titre.trim() + (p.commentaire.trim() ? " — " + p.commentaire.trim() : "") : p.commentaire.trim() || "(point sans constat)"))); });
@@ -831,7 +843,7 @@ main section.panel + section.panel { margin-top: 32px; }
     if (v) morceaux.push(montant(v.n) + " contre " + montant(v.n1) + " en N-1, soit " + signe(v.v) + (v.p != null ? " (" + pctTexte(v.p) + ")" : ""));
     else if (n != null && !isNaN(n)) morceaux.push(montant(n));
     var det = (s.details || []).filter(function (d) { var x = val(p.details[d[0]]); return x != null && !isNaN(x); })
-      .map(function (d) { var x = d[1].replace(/^Dont /, ""); return x.charAt(0).toLowerCase() + x.slice(1) + " : " + montant(val(p.details[d[0]])); });
+      .map(function (d) { var x = d[1].replace(/^Dont /, ""); return (/^[A-Z]{2}/.test(x) ? x : x.charAt(0).toLowerCase() + x.slice(1)) + " : " + montant(val(p.details[d[0]])); });
     if (det.length) morceaux.push(det.join(" ; "));
     var com = p.commentaire.trim(), sui = String(p.suite || "").trim();
     var lignes = [];
@@ -860,21 +872,21 @@ main section.panel + section.panel { margin-top: 32px; }
         t.push("    " + l.x[1] + " : " + (l.n && l.n1 ? l.n + " contre " + l.n1 + " en N-1, soit " + l.v : l.n ? l.n + " en N" : l.n1 + " en N-1"));
       });
     }
-    var n = 0;
+    var n = 10;
     CATS.forEach(function (c) {
       var l = etat.points.filter(function (p) { return p.cat === c[0]; });
       if (!l.length) return;
-      n += 10;
       t.push("", n + ". " + c[1]);
-      l.forEach(function (p, k) { t.push((n + k + 1) + ". " + lignePoint(p)); });
+      l.forEach(function (p, k) { t.push(numeroPoint(n, k) + ". " + lignePoint(p)); });
+      n = dizaineSuivante(n, l.length);
     });
     var bloq = etat.points.filter(function (p) { return p.statut === "bloquant"; });
-    n += 10; t.push("", n + ". Points à voir en synthèse");
-    if (bloq.length) bloq.forEach(function (p, k) { t.push((n + k + 1) + ". " + intitule(p) + (String(p.suite || "").trim() ? " — " + p.suite.trim() : "")); });
+    t.push("", n + ". Points à voir en synthèse");
+    if (bloq.length) bloq.forEach(function (p, k) { t.push(numeroPoint(n, k) + ". " + intitule(p) + (String(p.suite || "").trim() ? " — " + p.suite.trim() : "")); });
     else t.push("Aucun point bloquant.");
     var asso = etat.points.filter(function (p) { return p.associe; });
-    n += 10; t.push("", n + ". Informations à destination de l'associé");
-    if (asso.length) asso.forEach(function (p, k) { t.push((n + k + 1) + ". " + (p.titre.trim() ? p.titre.trim() + (p.commentaire.trim() ? " — " + p.commentaire.trim() : "") : p.commentaire.trim() || "(point sans constat)")); });
+    n = dizaineSuivante(n, bloq.length); t.push("", n + ". Informations à destination de l'associé");
+    if (asso.length) asso.forEach(function (p, k) { t.push(numeroPoint(n, k) + ". " + (p.titre.trim() ? p.titre.trim() + (p.commentaire.trim() ? " — " + p.commentaire.trim() : "") : p.commentaire.trim() || "(point sans constat)")); });
     else t.push("Aucune information particulière.");
     t.push("", "Note préparée avec fildariane.fr");
     return t.join("\n");
@@ -1068,7 +1080,7 @@ main section.panel + section.panel { margin-top: 32px; }
   $("unite").addEventListener("change", function () {
     var f = uniteAvant === "e" && enK() ? 1 / 1000 : uniteAvant === "k" && !enK() ? 1000 : 1;
     uniteAvant = $("unite").value;
-    var conv = function (t) { var x = nb(t); return x == null || isNaN(x) ? t : ecrit(x * f); };
+    var conv = function (t) { var x = nb(t); return x == null || isNaN(x) ? t : ecrit(x * f, enK() ? 5 : 3); };
     if (f !== 1) etat.points.forEach(function (p) {
       p.n = conv(p.n); p.n1 = conv(p.n1);
       Object.keys(p.details || {}).forEach(function (k) { p.details[k] = conv(p.details[k]); });

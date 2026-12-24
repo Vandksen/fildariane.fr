@@ -286,10 +286,28 @@
       doc.trait(G, y, D, y, document.documentElement.classList.contains("categorie-cabinet") ? "orange" : "bleu", 0.8);
       y += 6;
     };
-    var ligne = function (nom, valeur, o) {
+    // Texte coupé en lignes qui tiennent dans la largeur, au besoin au milieu d'un mot : rien n'est perdu.
+    var coupe = function (texte, max, taille) {
+      var lignes = [];
+      window.MiniPdf.couper(texte, max, taille).forEach(function (l) {
+        while (l.length > 1 && doc.mesure(l, taille) > max) {
+          var n = l.length - 1;
+          while (n > 1 && doc.mesure(l.slice(0, n), taille) > max) n--;
+          lignes.push(l.slice(0, n));
+          l = l.slice(n);
+        }
+        lignes.push(l);
+      });
+      return lignes;
+    };
+    // Une valeur trop longue pour sa place (nom de dossier) passe à la ligne.
+    var ligne = function (nom, valeur) {
       y += 17;
       doc.texte(G, y, nom, { couleur: "gris" });
-      doc.texte(D, y, valeur, { align: "droite", gras: o && o.gras, couleur: o && o.couleur });
+      coupe(String(valeur), D - G - 16 - doc.mesure(nom, 10), 10).forEach(function (t, k) {
+        if (k) y += 13;
+        doc.texte(D, y, t, { align: "droite" });
+      });
       doc.trait(G, y + 6, D, y + 6);
     };
 
@@ -356,11 +374,16 @@
         var libelle = e.libelle;
         while (libelle.length > 4 && doc.mesure(libelle, 9) > x.debit - 62 - x.libelle) libelle = libelle.slice(0, -2) + "…";
         doc.texte(x.date, y, e.date, { taille: 9 });
-        doc.texte(x.piece, y, e.piece, { taille: 9 });
-        doc.texte(x.compte, y, e.compte, { taille: 9 });
+        // Pièce et compte écrits en entier, sans déborder sur la colonne suivante : corps réduit, puis à la ligne.
+        var suite = 0;
+        [[x.piece, e.piece, x.compte], [x.compte, e.compte, x.libelle]].forEach(function (c) {
+          var max = c[2] - c[0] - 6, l = doc.mesure(c[1], 9), corps = l > max ? Math.max(6, Math.floor(9 * max / l * 20) / 20) : 9;
+          coupe(c[1], max, corps).forEach(function (t, k) { doc.texte(c[0], y + k * 10, t, { taille: corps }); suite = Math.max(suite, k * 10); });
+        });
         doc.texte(x.libelle, y, libelle, { taille: 9 });
         if (e.debit !== null) doc.texte(x.debit, y, M.affiche(e.debit), { taille: 9, align: "droite" });
         if (e.credit !== null) doc.texte(x.credit, y, M.affiche(e.credit), { taille: 9, align: "droite" });
+        y += suite;
         doc.trait(G, y + 5, D, y + 5);
       });
     }

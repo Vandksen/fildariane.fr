@@ -7,13 +7,6 @@
 (function (racine) {
   "use strict";
 
-  // Place des colonnes (à partir de 0) ; -1 : colonne absente.
-  // Format court : date, journal, pièce, libellé, débit, crédit (une colonne « compte » en plus : sept colonnes).
-  var SIX_COLONNES = { date: 0, journal: 1, piece: 2, libelle: 3, debit: 4, credit: 5, lettrage: -1 };
-  var SEPT_COLONNES = { date: 0, journal: 1, piece: 3, libelle: 4, debit: 5, credit: 6, lettrage: -1 };
-  // Consultation de compte ACD : Date>, Jnl, Pièce, Facture, Libellé, Débit, Lettrage, Crédit, Solde cumulé…
-  var CONSULTATION_ACD = { date: 0, journal: 1, piece: 2, libelle: 4, debit: 5, credit: 7, lettrage: 6 };
-
   function simplifie(t) {
     return String(t).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z ]/g, "").trim();
   }
@@ -29,16 +22,11 @@
       else if (p.piece === -1 && /^(piece|n piece|numero de piece|pce)$/.test(n)) p.piece = k;
       else if (p.facture === -1 && /^(facture|n facture|numero de facture|reference|ref)$/.test(n)) p.facture = k;
       else if (p.libelle === -1 && /^libelle/.test(n)) p.libelle = k;
-      else if (p.debit === -1 && n === "debit") p.debit = k;
-      else if (p.credit === -1 && n === "credit") p.credit = k;
+      else if (p.debit === -1 && /^(montant )?(au )?debit( eur| euros?)?$/.test(n)) p.debit = k;
+      else if (p.credit === -1 && /^(montant )?(au )?credit( eur| euros?)?$/.test(n)) p.credit = k;
       else if (p.lettrage === -1 && /^(lettrage|lettre|let|lett)$/.test(n)) p.lettrage = k;
     });
     return p.date === -1 || (p.debit === -1 && p.credit === -1) ? null : p;
-  }
-
-  // Format retenu pour une ligne sans titres, d'après son nombre de colonnes.
-  function formatParDefaut(c) {
-    return c.length >= 8 ? CONSULTATION_ACD : (c.length === 7 ? SEPT_COLONNES : SIX_COLONNES);
   }
 
   // Cherche les ensembles de lignes dont la somme (champ v) vaut l'une des cibles, à la
@@ -95,8 +83,7 @@
     return { trouvees: trouvees, arret: arret, essais: essais };
   }
 
-  var api = { SIX_COLONNES: SIX_COLONNES, SEPT_COLONNES: SEPT_COLONNES, CONSULTATION_ACD: CONSULTATION_ACD,
-              lireTitres: lireTitres, formatParDefaut: formatParDefaut, cherche: cherche, simplifie: simplifie };
+  var api = { lireTitres: lireTitres, cherche: cherche, simplifie: simplifie };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else racine.Lettrage = api;
 })(typeof window !== "undefined" ? window : this);

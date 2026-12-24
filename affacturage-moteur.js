@@ -15,13 +15,15 @@
    montant lu quand il y en a un. Tous les montants sont en centimes.
 
    Fonctions :
-     lire(lignes)                → { reconnu, precedent, final, numero, dateReleve, lignes, alertes }
+     lire(lignes, pages)         → { reconnu, precedent, final, numero, dateReleve, lignes, alertes } ;
+                                   pages : page de chaque ligne, à donner si des pages n'ont pas été lues
      compteDe(libelle)           → code de compte (clé de COMPTES)
      mouvements(lignes, comptes) → débits et crédits par compte, avec la piste de calcul
      controles(lu, lignes)       → contrôles du relevé (solde, balance, TVA)
      ecritures(lignes, options)  → lignes d'écriture (une écriture par remise ou une pour le mois)
      exportX3(ecritures, options) → fichier d'import Sage X3 au modèle GAS (lignes G, D et A)
-     relevesComptes(lignes)      → relevés des autres comptes (réserve URSSAF, fonds de garantie…)
+     relevesComptes(lignes, pages) → relevés des autres comptes (réserve URSSAF, fonds de garantie…)
+     alerteCorriges(lignes, tableau) → alerte des montants corrigés par les soldes (page absente ?), ou null
      controlesCompte(b, avant)   → contrôles d'un de ces relevés (solde, suite des relevés)
      rapproche(lignesCcv, b)     → rapprochement d'un de ces relevés avec le compte courant
      lireSituation(lignes, pos)  → situation des comptes acheteurs (garantie, encours, retards, en k€)
@@ -121,22 +123,49 @@
   var RE_LIGNE = /(\d{2})[\/.](\d{2})[\/.](\d{2})\s+(\d{10,13})\s+(.+)$/;
   var RE_DATE = /\b\d{2}[\/.]\d{2}[\/.]\d{2}\b/;
 
-  function lire(lignesTexte) {
+  function lire(lignesTexte, pages) {
     var L = (lignesTexte || []).map(function (l) { return String(l); });
     // Le relevé du compte courant (CCV) commence à « RELEVES COMPTE COURANT » et finit à
     // « SOLDE DU RELEVE » ; les autres comptes (CCA, CAF, réserves) ont leurs propres relevés.
     var debut = -1;
     for (var i = 0; i < L.length; i++) if (/compte\s*courant/i.test(L[i]) && /relev/i.test(L[i])) { debut = i; break; }
     if (debut < 0) return { reconnu: false, precedent: null, final: null, numero: null, dateReleve: null, lignes: [], alertes: [] };
-    return lireBloc(L, debut, true);
+    var r = lireBloc(L, debut, true, pages), autres = [];
+    r.debut = debut; r.pays = (titreReleve(L, debut) || {}).pays || "";
+    // Autres relevés du compte courant du même document (autre mois, export…) : un seul est repris, les
+    // autres sont annoncés. La page « Equivalent EUR de tous les comptes » est une copie, non comptée.
+    for (i = r.fin + 1; i < L.length; i++) {
+      if (!titreCcv(L, i)) continue;
+      var b = lireBloc(L, i, true, pages);
+      b.debut = i; b.pays = (titreReleve(L, i) || {}).pays || "";
+      i = b.fin;
+      if (!b.reconnu) continue;
+      if (!r.reconnu) { r = b; continue; }
+      if (/[ée]quivalent\s+eur/i.test(b.zone || "")) continue;
+      if ([r].concat(autres).some(function (x) { return x.numero === b.numero && x.precedent === b.precedent && x.final === b.final && x.lignes.length === b.lignes.length; })) continue;
+      autres.push(b);
+    }
+    if (autres.length) r.alertes.unshift((autres.length + 1) + " relevés du compte courant dans ce fichier : seul le " + nomCcv(r) + " est repris. Non repris : " + autres.map(function (x) { return nomCcv(x) + ", " + x.lignes.length + " ligne" + (x.lignes.length > 1 ? "s" : ""); }).join(" ; ") + ". Déposez chaque relevé dans un PDF à part, une fois cette écriture copiée.");
+    return r;
+  }
+  // En-tête d'un relevé du compte courant, suivi de près par son numéro.
+  function titreCcv(L, i) {
+    if (!/compte\s*courant/i.test(L[i]) || !/relev/i.test(L[i]) || RE_LIGNE.test(L[i])) return false;
+    return /relev.\s*num.ro/i.test(L.slice(i, i + 3).join("\n"));
+  }
+  // « n° 6 du 31/10/2026 (Allemagne Export) » ; r : relevé lu, ou { numero, dateReleve, pays, zone }.
+  function nomCcv(r) {
+    var q = [r.pays, r.zone].filter(Boolean).join(" ");
+    return (r.numero ? "n° " + r.numero : "relevé") + (r.dateReleve ? " du " + jjmmaaaa(r.dateReleve) : "") + (q ? " (" + q + ")" : "");
   }
 
   // Un relevé de compte, de son titre à « SOLDE DU RELEVE ». ccv : true pour le compte courant
   // (libellés ramenés à leur forme canonique, export repéré, compte d'attente signalé) ; pour les
   // autres comptes, le libellé est gardé tel qu'il est écrit sur le relevé.
-  function lireBloc(L, debut, ccv) {
+  // pages (facultatif) : page de chaque ligne de L. Une page absente entre deux lignes coupe le relevé.
+  function lireBloc(L, debut, ccv, pages) {
     var r = { reconnu: false, precedent: null, datePrecedent: null, final: null, numero: null, dateReleve: null, lignes: [], alertes: [] };
-    var precedent = null, fin = -1, i;
+    var precedent = null, rangPrecedent = -1, fin = -1, i;
     for (i = debut; i < L.length; i++) {
       var t = L[i];
       if (r.numero === null) {
@@ -148,7 +177,7 @@
         }
       }
       if (/solde\s*du\s*pr.c.dent/i.test(t)) {
-        var mp = montants(t); if (mp.length) precedent = signe(mp[mp.length - 1]);
+        var mp = montants(t); if (mp.length) { precedent = signe(mp[mp.length - 1]); rangPrecedent = i; }
         var dp = /(\d{2})[\/.](\d{2})[\/.](\d{2})/.exec(t);
         if (dp) r.datePrecedent = { j: +dp[1], m: +dp[2], a: 2000 + +dp[3] };
         continue;
@@ -177,32 +206,135 @@
     r.precedent = precedent;
     // Dernière ligne lue : les en-têtes répétés en haut de chaque page appartiennent au même relevé.
     r.fin = fin >= 0 ? fin : L.length - 1;
+    r.finLue = fin >= 0;
     if (!r.lignes.length) return r;
     r.reconnu = true;
 
     // Montants : écart entre deux soldes successifs. Sans solde lu, le montant lu et le sens
     // habituel du libellé ; le solde est alors recalculé pour la ligne suivante.
     var avant = precedent;
+    // Page non lue entre la ligne k et celle d'avant (le solde précédent pour la première, le solde du relevé
+    // après la dernière) : l'écart des soldes couvrirait aussi les lignes de cette page.
+    var coupure = function (k) {
+      if (!pages) return false;
+      var a = k ? r.lignes[k - 1].rang : rangPrecedent, b = k < r.lignes.length ? r.lignes[k].rang : fin;
+      if (a < 0 || b < 0) return false;
+      for (var p = pages[a] + 1; p < pages[b]; p++) if (pages.indexOf(p) === -1) return true;
+      return false;
+    };
+    // Un seul montant lu sur une ligne, ou sur plusieurs de suite : solde (montant illisible) ou montant
+    // (solde illisible) ? La ligne suivante complète, ou le solde du relevé après la dernière, tranche :
+    // l'écart des soldes doit redonner son montant. Entre plusieurs lectures possibles, celle qui
+    // respecte le mieux le sens habituel des libellés est proposée, et les lignes qui changent d'une lecture
+    // à l'autre sont toujours à vérifier. Au-delà de six lignes de suite, tout n'est pas essayé : à vérifier aussi.
+    // Rend la lecture de chaque ligne de la suite commençant en k, ou null si rien ne tranche.
+    var lectures = function (depart, k) {
+      var f = k, seul = function (l) { return l && l.soldeLu !== null && l.montantLu === null; };
+      do f++; while (seul(r.lignes[f]) && !coupure(f));
+      if (coupure(f)) return null;
+      var suivante = r.lignes[f], court = f - k <= 6, bonnes = [];
+      if (suivante ? suivante.montantLu === null : r.final === null || fin < 0) return null;
+      var contraire = function (l, ecart) { return ecart === 0 || l.sensHabituel && l.sensHabituel !== (ecart > 0 ? "C" : "D") ? 1 : 0; };
+      (function essaie(n, solde, choix, cout) {
+        if (n === f) {
+          // Sans solde de départ connu, une suite de montants ne se contrôle pas : dernier recours.
+          if (solde === null) { bonnes.push({ choix: choix, cout: 1000 + cout }); return; }
+          if (!suivante) { if (solde === r.final) bonnes.push({ choix: choix, cout: cout }); return; }
+          var e = suivante.soldeLu - solde;
+          if (Math.abs(e) === Math.abs(suivante.montantLu)) bonnes.push({ choix: choix, sens: e >= 0 ? "C" : "D", cout: cout + (suivante.montantLu ? contraire(suivante, e) : 0) });
+          return;
+        }
+        var l = r.lignes[n], x = l.soldeLu, h = l.sensHabituel || "D";
+        if (x >= 0) (court && solde !== null ? [h, h === "D" ? "C" : "D"] : [h]).forEach(function (s) {
+          var v = s === "C" ? x : -x;
+          essaie(n + 1, solde === null ? null : solde + v, choix.concat({ montant: x, sens: s, solde: null }), cout + contraire(l, v));
+        });
+        if (court || x < 0) {
+          var d = solde === null ? null : x - solde;
+          essaie(n + 1, x, choix.concat({ montant: d === null ? null : Math.abs(d), sens: d >= 0 ? "C" : "D", solde: x }), cout + (d === null ? 0 : contraire(l, d)));
+        }
+      })(k, depart, [], 0);
+      if (!bonnes.length) return null;
+      var mini = Math.min.apply(null, bonnes.map(function (b) { return b.cout; }));
+      // Toutes les lectures contrôlées par les soldes comptent ; celles de dernier recours, seulement à défaut.
+      if (mini < 1000) bonnes = bonnes.filter(function (b) { return b.cout < 1000; });
+      bonnes.sort(function (a, b) { return a.cout - b.cout; });
+      // Le sens de la ligne suivante change avec la lecture retenue : elle est à vérifier aussi.
+      if (bonnes.some(function (b) { return b.sens !== bonnes[0].sens; })) sensDouteux = f;
+      return bonnes[0].choix.map(function (c, n) {
+        c.doute = mini >= 1000 ? "solde illisible : montant lu et sens habituel du libellé"
+          : bonnes.some(function (b) { return b.choix[n].montant !== c.montant || b.choix[n].sens !== c.sens; }) ? "plusieurs lectures possibles du montant et du solde"
+          : !court ? "trop de lignes à un seul montant à la suite pour exclure une autre lecture" : null;
+        return c;
+      });
+    };
+    // Solde mal lu sur la ligne k : en ajoutant au solde d'avant les montants lus, dans leur sens habituel (à défaut,
+    // celui de l'écart), on retombe exactement sur un solde lu plus bas, ou sur le solde du relevé après la dernière
+    // ligne. Les montants lus sont alors les bons. Une page absente ne donne pas cet accord.
+    // Règle écartée quand les soldes s'accordent entre eux d'une ligne à l'autre, ou quand les montants lus
+    // s'annulent (un ajustement et sa régularisation, lus au même mauvais montant) : l'écart des soldes est gardé.
+    var soldeMalLu = function (k, depart) {
+      var s = depart, precedente = depart;
+      for (var n = k; n < r.lignes.length; n++) {
+        var l = r.lignes[n];
+        if (n > k && coupure(n) || l.montantLu === null || l.soldeLu === null) return false;
+        s += (l.sensHabituel ? l.sensHabituel === "C" : l.soldeLu >= precedente) ? l.montantLu : -l.montantLu;
+        if (s === l.soldeLu) return n > k && s !== depart;
+        if (n > k && Math.abs(l.soldeLu - precedente) === Math.abs(l.montantLu)) return false;
+        precedente = l.soldeLu;
+      }
+      return fin >= 0 && !coupure(n) && s === r.final;
+    };
+    // incertain : le solde de départ vient d'une ligne à vérifier, il ne permet pas de corriger la suivante.
+    // trou : une ligne sans montant ni solde lisible précède ; l'écart jusqu'au prochain solde la couvre aussi.
+    // sensDouteux : rang d'une ligne dont le sens dépend de la lecture retenue pour les lignes d'avant.
+    var incertain = false, trou = false, sensDouteux = -1, suite = [], malLus = [];
     r.lignes.forEach(function (l, k) {
-      var montant = null, sens = null;
-      if (avant !== null && l.soldeLu !== null) {
+      var montant = null, sens = null, coupe = coupure(k);
+      // Après une page non lue, le solde d'avant ne sert plus : le montant lu est gardé.
+      if (coupe) { avant = null; incertain = trou = false; suite = []; }
+      if (l.soldeLu !== null && l.montantLu === null) {
+        if (!suite.length) suite = lectures(trou ? null : avant, k) || (incertain && lectures(null, k)) || [];
+        var lue = suite.shift();
+        if (lue) {
+          if (lue.montant !== null) { montant = lue.montant; sens = lue.sens; }
+          l.soldeLu = lue.solde;
+          if (lue.doute) l.aVerifier = lue.doute;
+        } else if (avant !== null) l.aVerifier = "un seul montant lu, pris pour le solde";
+      }
+      if (montant === null && avant !== null && l.soldeLu !== null) {
         var ecart = l.soldeLu - avant;
-        montant = Math.abs(ecart); sens = ecart >= 0 ? "C" : "D";
+        if (!incertain && !trou && l.montantLu !== null && Math.abs(ecart) !== Math.abs(l.montantLu) && soldeMalLu(k, avant)) {
+          ecart = (l.sensHabituel ? l.sensHabituel === "C" : ecart >= 0) ? l.montantLu : -l.montantLu;
+          l.soldeLu = avant + ecart;
+          malLus.push(jjmm(l.date));
+        }
+        if (!incertain || l.montantLu === null || Math.abs(ecart) === Math.abs(l.montantLu)) {
+          montant = Math.abs(ecart); sens = ecart >= 0 ? "C" : "D";
+          if (trou && !l.aVerifier && (l.montantLu === null || l.sensHabituel !== sens)) l.aVerifier = "écart des soldes, qui couvre aussi une ligne illisible au-dessus";
+          else if (sensDouteux === k && !l.aVerifier) l.aVerifier = "sens incertain : plusieurs lectures possibles au-dessus";
+        }
       }
       if (montant === null && l.montantLu !== null) {
         montant = l.montantLu; sens = l.sensHabituel || "D";
-        l.aVerifier = "solde illisible : montant lu et sens habituel du libellé";
+        if (!coupe || l.soldeLu === null || !l.sensHabituel) l.aVerifier = (l.soldeLu === null ? "solde illisible" : coupe ? "page non lue au-dessus" : avant === null ? "solde précédent illisible" : "solde précédent incertain") + " : montant lu et " + (l.sensHabituel ? "sens habituel du libellé" : "sens inconnu, débit par défaut");
       }
       if (montant === null) { montant = 0; sens = l.sensHabituel || "D"; l.aVerifier = "montant illisible"; }
       l.debit = sens === "D" ? montant : 0;
       l.credit = sens === "C" ? montant : 0;
       if (l.montantLu !== null && l.montantLu !== montant && !l.aVerifier) l.corrige = l.montantLu;
-      avant = (avant === null ? 0 : avant) + l.credit - l.debit;
-      if (ccv && l.code === "attente") r.alertes.push("Ligne non reconnue, passée au compte d'attente : « " + l.libelle + " » du " + jjmm(l.date) + ". Choisissez son compte dans le tableau 02.");
+      trou = l.soldeLu === null && (trou || l.aVerifier === "montant illisible");
+      // Le solde lu fait foi pour la ligne suivante ; à défaut, il est recalculé, s'il y a un départ connu.
+      avant = l.soldeLu !== null ? l.soldeLu : avant === null ? null : avant + l.credit - l.debit;
+      // Un solde lu à côté de son montant fait foi ; une lecture à vérifier laisse un départ incertain.
+      incertain = l.soldeLu !== null && l.montantLu !== null ? false : !!l.aVerifier || incertain && l.soldeLu === null;
+      if (ccv && l.code === "attente") r.alertes.push("Ligne non reconnue, passée au compte d'attente : « " + l.libelle + " » du " + jjmm(l.date) + ". Choisissez son compte dans le tableau 03.");
       delete l.sensHabituel; delete l.soldeLu; delete l.montantLu;
       l.n = k + 1;
     });
     if (ccv) marqueExport(r.lignes); else r.lignes.forEach(function (l) { delete l.code; });
+    if (malLus.length) r.alertes.push((malLus.length > 1 ? malLus.length + " soldes mal lus" : "Un solde mal lu") + " (ligne" + (malLus.length > 1 ? "s" : "") + " du " +
+      malLus.filter(function (x, i) { return malLus.indexOf(x) === i; }).join(", ") + ") : les montants lus sont retenus, car ils relient exactement le solde d'avant au solde d'après.");
     if (fin < 0) r.alertes.push("Fin du relevé (« SOLDE DU RELEVE ») non trouvée : vérifiez que toutes les lignes ont été lues.");
     return r;
   }
@@ -247,14 +379,23 @@
     for (var k = i + 1; k < Math.min(L.length, i + 3); k++) if (/relev.\s*num.ro/i.test(L[k])) return { titre: propre(m[1]), code: m[3].toUpperCase(), pays: m[2] ? nomPays(m[2]) : "" };
     return null;
   }
+  // Alerte des montants lus différemment de l'écart des soldes (« corrige »), ou null s'il n'y en a pas.
+  // Le solde du relevé reste juste : sans cette alerte, une page absente du PDF passerait inaperçue.
+  function alerteCorriges(lignes, tableau) {
+    var c = lignes.filter(function (l) { return l.corrige; }), s = c.length > 1 ? "s" : "";
+    if (!c.length) return null;
+    var dates = c.map(function (l) { return jjmm(l.date); }).filter(function (x, i, t) { return t.indexOf(x) === i; });
+    return c.length + " montant" + s + " lu" + s + " différemment de l'écart des soldes : le montant retenu est celui des soldes (« lu » sous le montant, tableau " + tableau + "). Si le montant lu est bien celui du relevé, un solde est mal lu à cette ligne ou juste avant, ou une page ou des lignes manquent juste avant : vérifiez sur le relevé (ligne" + s + " du " +
+      dates.slice(0, 6).join(", ") + (dates.length > 6 ? "…" : "") + ").";
+  }
   // Tous les relevés d'un document, sauf celui du compte courant (lu par lire()).
-  function relevesComptes(lignesTexte) {
+  function relevesComptes(lignesTexte, pages) {
     var L = (lignesTexte || []).map(function (l) { return String(l); }), r = [];
     for (var i = 0; i < L.length; i++) {
       var t = titreReleve(L, i);
       if (!t) continue;
       var code = codeReleve(t.titre, t.code);
-      var b = lireBloc(L, i, code === "ccv");
+      var b = lireBloc(L, i, code === "ccv", pages);
       // Le titre et le numéro sont répétés en haut de chaque page : on reprend après la fin du relevé.
       if (b.fin > i) i = b.fin;
       if (code === "ccv") continue;
@@ -270,6 +411,8 @@
       // ou par zone) : le pays et la zone les distinguent.
       b.titre = t.titre; b.codeReleve = t.code; b.code = code || "attente"; b.pays = t.pays;
       b.reconnu = true;
+      var ac = alerteCorriges(b.lignes, "06");
+      if (ac) b.alertes.push(ac);
       r.push(b);
     }
     return r;
@@ -282,14 +425,20 @@
     b.lignes.forEach(function (l) { tc += l.credit || 0; td += l.debit || 0; });
     if (b.precedent !== null && b.final !== null) {
       var calc = b.precedent + tc - td;
-      r.push({ cle: "solde", titre: "Solde du relevé", ok: calc === b.final,
-        texte: calc === b.final ? "Le solde précédent plus les lignes redonne le solde du relevé." : "Écart de " + euros(Math.abs(calc - b.final)) + " € entre le solde calculé et le solde du relevé.",
+      r.push({ cle: "solde", titre: "Solde du relevé", ok: calc === b.final ? accordSolde(b.lignes).ok : false,
+        texte: calc === b.final ? accordSolde(b.lignes).texte : "Écart de " + euros(Math.abs(calc - b.final)) + " € entre le solde calculé et le solde du relevé.",
         piste: [["", "Solde du précédent relevé", b.precedent], ["+", "Crédits du relevé", tc], ["−", "Débits du relevé", td], ["=", "Solde calculé", calc], ["", "Solde du relevé (lu)", b.final]] });
+    } else {
+      r.push(soldeNonControle(b, b.lignes));
     }
     if (precedent) {
+      // Un solde non lu ne prouve ni la suite ni la rupture : seuls les numéros restent contrôlés.
+      var manque = [];
+      if (precedent.final === null) manque.push("le solde du relevé" + (precedent.numero ? " n° " + precedent.numero : " d'avant"));
+      if (b.precedent === null) manque.push("le solde précédent" + (b.numero ? " du n° " + b.numero : " de ce relevé"));
       var suite = precedent.final === b.precedent, num = !precedent.numero || !b.numero || b.numero === precedent.numero + 1;
-      r.push({ cle: "suite", titre: "Suite des relevés", ok: suite && num,
-        texte: (suite ? "Le solde précédent reprend le solde du relevé" + (precedent.numero ? " n° " + precedent.numero : "") + "." : "Le solde précédent (" + euros(b.precedent) + " €) ne reprend pas le solde du relevé" + (precedent.numero ? " n° " + precedent.numero : "") + " (" + euros(precedent.final) + " €).") +
+      r.push({ cle: "suite", titre: "Suite des relevés", ok: !num ? false : manque.length ? null : suite, attente: manque.length > 0,
+        texte: (manque.length ? "Reprise du solde non contrôlée : " + manque.join(" et ") + (manque.length > 1 ? " ne sont pas lus." : " n'est pas lu.") : suite ? "Le solde précédent reprend le solde du relevé" + (precedent.numero ? " n° " + precedent.numero : "") + "." : "Le solde précédent (" + euros(b.precedent) + " €) ne reprend pas le solde du relevé" + (precedent.numero ? " n° " + precedent.numero : "") + " (" + euros(precedent.final) + " €).") +
                (num ? "" : " Numéros non consécutifs : un relevé manque entre le n° " + precedent.numero + " et le n° " + b.numero + ".") });
     }
     return r;
@@ -393,11 +542,11 @@
     return Math.abs(v.disponible - Math.max(0, v.garantie - Math.max(0, v.encours))) <= tol && v.retard <= Math.max(0, v.encours) + tol;
   }
   // Sans position : chaque façon de ranger les nombres, dans l'ordre, sous les quatre colonnes ;
-  // gardées celles qui suivent la règle. Plusieurs façons possibles : la ligne est à vérifier.
+  // gardées celles qui suivent la règle (« SANS LIGNE » : ni garantie, ni disponible). Plusieurs façons possibles : la ligne est à vérifier.
   function devine(nombres, sansLigne) {
     var sol = [];
     (function essaie(i, champ, v) {
-      if (i === nombres.length) { if (coherent(v)) sol.push(JSON.parse(JSON.stringify(v))); return; }
+      if (i === nombres.length) { if (coherent(v) && !(sansLigne && v.disponible)) sol.push(JSON.parse(JSON.stringify(v))); return; }
       for (var c = champ; c < 4; c++) {
         if (sansLigne && c === 0) continue;
         var k = CHAMPS_SCA[c], a = v[k]; v[k] = nombres[i];
@@ -405,29 +554,39 @@
         v[k] = a;
       }
     })(0, 0, { garantie: 0, encours: 0, disponible: 0, retard: 0 });
-    // Une lecture exacte l'emporte sur celles qui ne tiennent qu'à l'arrondi près.
-    var exactes = sol.filter(function (v) { return coherent(v, true); });
-    return exactes.length ? exactes : sol;
+    // Une lecture exacte est proposée avant celles qui ne tiennent qu'à l'arrondi près.
+    return sol.filter(function (v) { return coherent(v, true); }).concat(sol.filter(function (v) { return !coherent(v, true); }));
   }
   var RE_ACHETEUR = /^(.+?)\s+([0-9A-Z]{9})\s+(\d{5})((?:\s+-?\d{1,6})*)\s*$/;
-  function lireSituation(lignesTexte, positions) {
+  // Première situation d'un document ; lireSituations les rend toutes, une par date.
+  function lireSituation(lignesTexte, positions) { return lireSituations(lignesTexte, positions)[0]; }
+  function lireSituations(lignesTexte, positions) {
     var L = (lignesTexte || []).map(function (l) { return String(l); }), P = positions || [];
     var r = { reconnu: false, date: null, acheteurs: [], alertes: [] }, pays = "", col = null, dernier = null;
+    // Date de la situation : écrite en haut de page, juste avant ou juste après le titre, toujours avec les
+    // mêmes mots. Une autre date (pied de page, « édité le ») ne change pas de situation.
+    var mots1 = null, attente = null, entete = false;
     for (var i = 0; i < L.length; i++) {
       var t = L[i], pos = P[i] || null;
       // Repères de marge (« 2 », « 0 », « X ») collés au début d'une ligne : ignorés.
       if (pos) pos = pos.filter(function (m) { return m.x > 30; });
       var net = pos ? pos.map(function (m) { return m.t; }).join("  ") : t.replace(/^\s*[0-9A-Z]\s{2,}(?=\S)/, "");
       var sca = /situation\s*comptes\s*acheteurs/i.test(net);
-      if (sca) { r.reconnu = true; var mp = /pays\s*:\s*(.+?)\s{2,}devise/i.exec(net) || /pays\s*:\s*(.+?)\s+devise/i.exec(net); if (mp) pays = nomPays(mp[1]); continue; }
-      if (!r.date) { var md = /\ble\s+(\d{2})[\/.](\d{2})[\/.](\d{2,4})\b/i.exec(net); if (md) r.date = { j: +md[1], m: +md[2], a: md[3].length === 2 ? 2000 + +md[3] : +md[3] }; }
+      if (sca) { r.reconnu = true; var mp = /pays\s*:\s*(.+?)\s{2,}devise/i.exec(net) || /pays\s*:\s*(.+?)\s+devise/i.exec(net); if (mp) pays = nomPays(mp[1]); if (attente) { r.date = attente; attente = null; } entete = true; continue; }
+      var md = /\ble\s+(\d{2})[\/.](\d{2})[\/.](\d{2,4})\b/i.exec(net);
+      if (md) {
+        var avantDate = net.slice(0, md.index + 2).toLowerCase().replace(/[^a-zà-ÿ]/g, ""), dj = { j: +md[1], m: +md[2], a: md[3].length === 2 ? 2000 + +md[3] : +md[3] };
+        if (mots1 === null) { mots1 = avantDate; r.date = dj; }
+        else if (avantDate === mots1) { if (entete) { r.date = dj; attente = null; } else attente = dj; }
+      }
       if (!r.reconnu) continue;
       if (/garantie/i.test(net) && /encours/i.test(net)) { col = pos ? colonnesSca(pos) : null; continue; }
       var a = RE_ACHETEUR.exec(net.replace(/\s+/g, " ").trim());
       // Code de l'acheteur : SIREN, ou zéros pour un acheteur étranger, parfois lettres mêlées (« 280B0B921 »).
       if (a && a[2].replace(/\D/g, "").length >= 6) {
         var nombres = a[4].trim() ? a[4].trim().split(/\s+/).map(Number) : [];
-        dernier = { pays: pays, nom: propre(a[1]), siren: /^0{9}$/.test(a[2]) ? "" : a[2], code: a[3], garantie: 0, encours: 0, disponible: 0, retard: 0, sansLigne: false, ville: "", reference: "", _nombres: nombres, _pos: null };
+        dernier = { pays: pays, nom: propre(a[1]), siren: /^0{9}$/.test(a[2]) ? "" : a[2], code: a[3], garantie: 0, encours: 0, disponible: 0, retard: 0, sansLigne: false, ville: "", reference: "", _nombres: nombres, _pos: null, _date: r.date };
+        entete = false;
         if (pos && col) {
           var w = mots(pos), apres = w.filter(function (m) { return m.t === a[3]; })[0];
           dernier._pos = w.filter(function (m) { return apres && m.x > apres.x && /^-?\d+$/.test(m.t); }).map(function (m) { return { n: +m.t, k: colonneDe(col, m.x) }; });
@@ -456,11 +615,49 @@
       CHAMPS_SCA.forEach(function (k) { x[k] = v[k]; });
       delete x._nombres; delete x._pos;
     });
-    // Une seule alerte pour les lignes à vérifier, qui portent chacune leur motif.
+    // Une situation par date ; un acheteur lu avant toute date suit la première.
+    var sits = [];
+    r.acheteurs.forEach(function (x) {
+      var dt = x._date || premiere(r.acheteurs) || r.date, s = sits.filter(function (y) { return y.date === dt || y.date && dt && cle(y.date) === cle(dt); })[0];
+      if (!s) sits.push(s = { reconnu: true, date: dt, acheteurs: [], alertes: [] });
+      s.acheteurs.push(x);
+    });
+    r.acheteurs.forEach(function (x) { delete x._date; });
+    if (!sits.length) sits.push(r);
+    sits.forEach(alerteSituation);
+    return sits;
+  }
+  function premiere(acheteurs) { for (var i = 0; i < acheteurs.length; i++) if (acheteurs[i]._date) return acheteurs[i]._date; return null; }
+  // Une seule alerte pour les lignes à vérifier, qui portent chacune leur motif.
+  function alerteSituation(r) {
     var av = r.acheteurs.filter(function (x) { return x.aVerifier; });
     if (av.length === 1) r.alertes.push("Situation des comptes acheteurs : " + av[0].nom + ", " + av[0].aVerifier + ".");
     else if (av.length) r.alertes.push("Situation des comptes acheteurs : " + av.length + " lignes à vérifier sur le document (colonnes déduites, « à vérifier » dans la liste de tous les acheteurs, tableau 07) : " +
       av.slice(0, 8).map(function (x) { return x.nom; }).join(", ") + (av.length > 8 ? "…" : "") + ".");
+  }
+
+  // Ajoute une situation (d'un document, sit.doc) à la liste. Un factor peut remettre un PDF par pays : à la même
+  // date, seuls les pays présents dans la nouvelle remplacent ceux déjà lus. Rend { situations, remplacees :
+  // [{ doc, pays, noms }] }, les acheteurs remplacés que la nouvelle ne reprend pas.
+  function ajouteSituation(situations, sit) {
+    var remplacees = [], meme = function (x, y) { return x.pays === y.pays && x.nom === y.nom && x.code === y.code; };
+    var garde = (situations || []).filter(function (s) {
+      if ((s.date && cle(s.date)) !== (sit.date && cle(sit.date))) return true;
+      var ote = s.acheteurs.filter(function (x) { return sit.acheteurs.some(function (y) { return y.pays === x.pays; }); });
+      var perdus = ote.filter(function (x) { return !sit.acheteurs.some(function (y) { return meme(x, y); }); });
+      if (perdus.length) remplacees.push({ doc: s.doc, pays: perdus.map(function (x) { return x.pays; }).filter(function (p, i, t) { return p && t.indexOf(p) === i; }), noms: perdus.map(function (x) { return x.nom; }) });
+      s.acheteurs = s.acheteurs.filter(function (x) { return ote.indexOf(x) === -1; });
+      return s.acheteurs.length > 0;
+    });
+    return { situations: garde.concat([sit]), remplacees: remplacees };
+  }
+  // Une situation par date : les acheteurs de tous les documents de cette date.
+  function situationsParDate(situations) {
+    var r = [];
+    (situations || []).forEach(function (s) {
+      var m = r.filter(function (x) { return (x.date && cle(x.date)) === (s.date && cle(s.date)); })[0];
+      if (m) m.acheteurs = m.acheteurs.concat(s.acheteurs); else r.push({ date: s.date, acheteurs: s.acheteurs });
+    });
     return r;
   }
 
@@ -499,6 +696,21 @@
   }
 
   // ---------- Contrôles ----------
+  // Solde retrouvé alors que des lignes restent à vérifier, ou gardent un montant lu différent (« corrige ») :
+  // leurs montants viennent des soldes, l'accord ne les confirme pas. Le contrôle n'est alors pas « conforme » (ok : null).
+  function accordSolde(lignes) {
+    var n = lignes.filter(function (l) { return l.aVerifier; }).length, c = lignes.filter(function (l) { return l.corrige && !l.aVerifier; }).length, motifs = [];
+    if (n) motifs.push(n > 1 ? n + " lignes restent à vérifier" : "une ligne reste à vérifier");
+    if (c) motifs.push(c > 1 ? c + " montants, déduits des soldes, diffèrent des montants lus" : "un montant, déduit des soldes, diffère du montant lu");
+    return { ok: n + c ? null : true, texte: "Le solde précédent plus les lignes redonne le solde du relevé" + (n + c ? ", mais " + motifs.join(" et ") + " : l'accord des soldes ne confirme pas " + (n + c > 1 ? "ces montants." : "ce montant.") : ".") };
+  }
+  // Un des deux soldes n'est pas lu : le contrôle reste affiché, en attente, avec son motif.
+  function soldeNonControle(lu, lignes) {
+    var doutes = lignes.filter(function (l) { return l.aVerifier; }).length;
+    return { cle: "solde", titre: "Solde du relevé", ok: null, attente: true,
+      texte: "Non contrôlé : " + (lu.precedent !== null ? "le solde du relevé n'est pas lu" : lu.final !== null ? "le solde précédent n'est pas lu" : "ni le solde précédent ni le solde du relevé ne sont lus") + "." +
+             (doutes ? " " + (doutes > 1 ? doutes + " lignes sont" : "Une ligne est") + " à vérifier dans le détail du relevé." : "") };
+  }
   // Chaque contrôle : { cle, titre, ok (true, false ou null si non applicable), texte, piste }.
   function controles(lu, lignes) {
     var r = [], tc = 0, td = 0;
@@ -506,10 +718,10 @@
     // 1. Solde du relevé.
     if (lu && lu.precedent !== null && lu.final !== null) {
       var calc = lu.precedent + tc - td;
-      r.push({ cle: "solde", titre: "Solde du relevé", ok: calc === lu.final,
-        texte: calc === lu.final ? "Le solde précédent plus les lignes redonne le solde du relevé." : "Écart de " + euros(Math.abs(calc - lu.final)) + " € entre le solde calculé et le solde du relevé : une ligne manque ou est mal lue.",
+      r.push({ cle: "solde", titre: "Solde du relevé", ok: calc === lu.final ? accordSolde(lignes).ok : false,
+        texte: calc === lu.final ? accordSolde(lignes).texte : "Écart de " + euros(Math.abs(calc - lu.final)) + " € entre le solde calculé et le solde du relevé : une ligne manque ou est mal lue, ou le solde précédent ou le solde du relevé est mal lu. Vérifiez sur le document.",
         piste: [["", "Solde du précédent relevé", lu.precedent], ["+", "Crédits du relevé", tc], ["−", "Débits du relevé", td], ["=", "Solde calculé", calc], ["", "Solde du relevé (lu)", lu.final]] });
-    }
+    } else if (lu && lignes.length) r.push(soldeNonControle(lu, lignes));
     // 2. Ajustements de balance et régularisations : ils s'annulent dans chaque remise.
     var bal = {};
     lignes.forEach(function (l) {
@@ -540,6 +752,15 @@
     return r;
   }
 
+  // Une ligne à montant négatif passe de l'autre côté, en positif ; une ligne qui porte un débit et
+  // un crédit donne deux lignes. Rend [{ debit, credit }], un seul des deux rempli.
+  function parSens(l) {
+    var r = [], d = l.debit || 0, c = l.credit || 0;
+    if (d) r.push(d > 0 ? { debit: d, credit: null } : { debit: null, credit: -d });
+    if (c) r.push(c > 0 ? { debit: null, credit: c } : { debit: -c, credit: null });
+    return r;
+  }
+
   // ---------- Écritures ----------
   // options : { comptes, regroupement ("remise" ou "mois"), journal } ; date d'une remise : sa date ;
   // pièce : la référence de remise la plus fréquente du groupe.
@@ -548,7 +769,7 @@
     function cpt(code) { return comptes[code] || compteDefaut(code); }
     var groupes = [], index = {};
     lignes.forEach(function (l) {
-      var k = o.regroupement === "mois" ? "mois" : jjmm(l.date);
+      var k = o.regroupement === "mois" ? "mois" : cle(l.date);
       if (!index[k]) { index[k] = { lignes: [], date: l.date }; groupes.push(index[k]); }
       index[k].lignes.push(l);
       if (o.regroupement === "mois" && cle(l.date) > cle(index[k].date)) index[k].date = l.date;
@@ -564,9 +785,11 @@
         if (!l.debit && !l.credit) return;
         net += (l.credit || 0) - (l.debit || 0);
         // origine : rang de la ligne du relevé dans la liste reçue (justificatif de la ligne d'écriture).
-        r.push({ date: date, piece: piece, compte: cpt(l.code), libelle: l.libelle + (l["export"] && !/Export/.test(l.libelle) ? " (export)" : ""),
-                 debit: l.debit ? l.debit : null, credit: l.credit ? l.credit : null, debut: premier, origine: lignes.indexOf(l) });
-        premier = false;
+        parSens(l).forEach(function (v) {
+          r.push({ date: date, piece: piece, compte: cpt(l.code), libelle: l.libelle + (l["export"] && !/Export/.test(l.libelle) ? " (export)" : ""),
+                   debit: v.debit, credit: v.credit, debut: premier, origine: lignes.indexOf(l) });
+          premier = false;
+        });
       });
       if (net) r.push({ date: date, piece: piece, compte: cpt("ccv"),
         libelle: o.regroupement === "mois" ? "Relevé CCV du " + date : (/^\d{12}$/.test(piece) && g.lignes.some(function (l) { return l.code === "caf"; }) ? "Remise " + piece + " du " + jjmm(g.date) + "/" + deux(g.date.a % 100) : "Relevé CCV du " + date),
@@ -610,7 +833,7 @@
     var cg = champs(o.champsG), cd = champs(o.champsD), ca = champs(o.champsA);
     // Le séparateur de champs ne doit pas apparaître dans un texte.
     function txt(v) { return String(v === undefined || v === null ? "" : v).split(sep).join(" ").replace(/[\r\n]+/g, " "); }
-    function mnt(c) { var e = Math.floor(c / 100), ct = c % 100; return e + o.decimal + (ct < 10 ? "0" : "") + ct; }
+    function mnt(c) { var a = Math.abs(c), e = Math.floor(a / 100), ct = a % 100; return (c < 0 ? "-" : "") + e + o.decimal + (ct < 10 ? "0" : "") + ct; }
     var pieces = [];
     (liste || []).forEach(function (e) {
       if (!e.debit && !e.credit) return;
@@ -629,20 +852,24 @@
       var vg = { TYP: o.type, NUM: "", FCY: o.site, JOU: o.journal, ACCDAT: date, CUR: o.devise, DESVCR: bilan.libelle, REF: p[0].piece,
                  DACDIA: o.transaction };
       sortie.push(["G"].concat(cg.map(function (f) { return txt(vg[f]); })).join(sep));
-      p.forEach(function (e, i) {
-        var tiers = /^467/.test(e.compte) ? o.tiers : "", montant = e.debit || e.credit;
+      var i = -1;
+      p.forEach(function (e) { parSens(e).forEach(function (v, rang) {
+        i++;
+        var tiers = /^467/.test(e.compte) ? o.tiers : "", montant = v.debit || v.credit;
+        // Ligne négative passée de l'autre côté : son analytique change de signe avec elle.
+        var inverse = (rang || !e.debit ? e.credit : e.debit) < 0 ? -1 : 1;
         var vd = { LIN: i + 1, LEDTYP: o.referentiel, IDTLIN: i + 1, FCYLIN: o.site, SAC: tiers ? o.collectif : "",
-                   ACC: e.compte, BPR: tiers, SNS: e.debit ? 1 : -1, AMTCUR: mnt(montant), DES: e.libelle,
+                   ACC: e.compte, BPR: tiers, SNS: v.debit ? 1 : -1, AMTCUR: mnt(montant), DES: e.libelle,
                    CUR: o.devise, CSLBPR: "", CSLFLO: "", FCY: o.site, ACCDAT: date, TYP: o.type, JOU: o.journal };
         sortie.push(["D"].concat(cd.map(function (f) { return f === "AMTCUR" ? vd[f] : txt(vd[f]); })).join(sep));
-        (e.analytique || []).forEach(function (a, n) {
+        (rang ? [] : e.analytique || []).forEach(function (a, n) {
           var va = { ANALIN: n + 1, QTY: a.qte === undefined || a.qte === null ? "" : a.qte,
-                     AMTCUR: mnt(a.montant === undefined || a.montant === null ? montant : a.montant) };
+                     AMTCUR: mnt(a.montant === undefined || a.montant === null ? montant : inverse * a.montant) };
           (a.axes || []).forEach(function (x, k) { va["DIE(" + k + ")"] = x[0]; va["CCE(" + k + ")"] = x[1]; });
           sortie.push(["A"].concat(ca.map(function (f) { return f === "AMTCUR" ? va[f] : txt(va[f]); })).join(sep));
           lignesA++;
         });
-      });
+      }); });
     });
     return { texte: sortie.length ? sortie.join("\r\n") + "\r\n" : "", pieces: pieces.length, lignes: sortie.length, lignesA: lignesA, erreurs: erreurs, options: o };
   }
@@ -686,6 +913,27 @@
     var somme = f.lignes.reduce(function (s, l) { return s + l.ht; }, 0);
     if (f.totalHt !== null && somme !== f.totalHt) f.alertes.push("facture " + f.numero + " : les lignes lues font " + euros(somme) + " € HT, le total de la facture " + euros(f.totalHt) + " € HT ; une ligne est peut-être mal lue.");
     return f;
+  }
+
+  // Toutes les factures d'un document : une par numéro, sans les relevés qui les accompagnent.
+  // Chaque document du factor commence par son titre, répété en haut de ses pages.
+  function lireFactures(lignesTexte) {
+    var L = (lignesTexte || []).map(function (l) { return String(l); }), parts = [], cours = null, autre = false;
+    L.forEach(function (t, i) {
+      if (/facture\s*op.rations\s*affacturage/i.test(t) && !RE_LIGNE.test(t)) parts.push(cours = { numero: "", lignes: [] });
+      else if (titreCcv(L, i) || titreReleve(L, i) || /situation\s*comptes\s*acheteurs|positions\s*et\s*synth.se|op.rations\s*diverses\s+pays/i.test(t)) { cours = null; autre = true; }
+      if (!cours) return;
+      cours.lignes.push(t);
+      var m = /facture\s*n\.?\s*([A-Z0-9]{6,})/i.exec(t);
+      if (m && !cours.numero) cours.numero = m[1];
+    });
+    var groupes = [];
+    parts.forEach(function (p) {
+      var g = p.numero ? groupes.filter(function (x) { return x.numero === p.numero; })[0] : groupes[groupes.length - 1];
+      if (g) g.lignes = g.lignes.concat(p.lignes); else groupes.push(p);
+    });
+    if (!autre && groupes.length < 2) { var seule = lireFacture(L); return seule ? [seule] : []; }
+    return groupes.map(function (g) { return lireFacture(g.lignes); }).filter(function (f) { return f && (f.numero || f.lignes.length); });
   }
 
   // Contrôle des factures d'un mois avec les lignes du compte courant du même mois.
@@ -775,10 +1023,10 @@
 
   var api = { COMPTES: COMPTES, lire: lire, compteDe: compteDe, reconnait: reconnait, montants: montants, mouvements: mouvements,
               controles: controles, ecritures: ecritures, compteDefaut: compteDefaut, exportX3: exportX3, X3_DEFAUT: X3_DEFAUT,
-              relevesComptes: relevesComptes, codeReleve: codeReleve, controlesCompte: controlesCompte, rapproche: rapproche,
-              lireSituation: lireSituation, syntheseSituation: syntheseSituation, nonGaranti: nonGaranti, euros: euros,
+              relevesComptes: relevesComptes, alerteCorriges: alerteCorriges, codeReleve: codeReleve, controlesCompte: controlesCompte, rapproche: rapproche,
+              lireSituation: lireSituation, lireSituations: lireSituations, ajouteSituation: ajouteSituation, situationsParDate: situationsParDate, nomCcv: nomCcv, syntheseSituation: syntheseSituation, nonGaranti: nonGaranti, euros: euros,
               documentInformatif: documentInformatif, TITRES_PDF: TITRES_PDF,
-              lireFacture: lireFacture, controleFactures: controleFactures };
+              lireFacture: lireFacture, lireFactures: lireFactures, controleFactures: controleFactures };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else racine.MoteurAffacturage = api;
 })(typeof window !== "undefined" ? window : this);

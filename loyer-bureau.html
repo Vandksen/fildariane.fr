@@ -50,7 +50,7 @@
   <div class="conteneur">
     <p class="eyebrow">Générateur d'écritures — bureau au domicile du dirigeant</p>
     <h1>Loyer du bureau <em>à domicile.</em></h1>
-    <p class="lead">Cet outil calcule le loyer qu'une société peut verser à son dirigeant pour un bureau à son domicile. Il part de la surface et du loyer au m² de la commune, ajoute les charges, prépare les 12 mois d'écritures et explique comment déclarer ce loyer.</p>
+    <p class="lead">Cet outil calcule le loyer qu'une société peut verser à son dirigeant pour un bureau à son domicile. Il part de la surface et du loyer au m² de la commune, le ramène hors charges, compte les charges à part, prépare les 12 mois d'écritures et explique comment déclarer ce loyer.</p>
     <p class="lead">Choisissez la commune et renseignez la configuration. Les écritures sont générées aussitôt, prêtes à être copiées puis collées dans ACDCompta ou Sage Génération Experts.</p>
 
     <div class="grille">
@@ -85,15 +85,15 @@
             <input id="surface" class="droite" type="text" inputmode="decimal" value="12">
           </div>
           <div class="champ">
-            <label for="m2Force">Loyer au m2 forcé<span class="aide" id="aideM2">Vide : loyer de la commune</span></label>
+            <label for="m2Force">Loyer au m2 forcé, charges comprises<span class="aide" id="aideM2">Vide : loyer de la commune</span></label>
             <input id="m2Force" class="droite" type="text" inputmode="decimal">
           </div>
           <div class="champ">
-            <label for="charges">Charges (% du loyer)<span class="aide">Électricité, chauffage, internet du bureau</span></label>
+            <label for="charges">Charges (% du loyer)<span class="aide">En % du loyer hors charges. Électricité, chauffage, internet du bureau</span></label>
             <input id="charges" class="droite" type="text" inputmode="decimal" value="10">
           </div>
           <div class="champ">
-            <label for="date">Date de la 1re écriture</label>
+            <label for="date">Date de la 1re écriture<span class="aide">Les suivantes gardent le même jour (29/02, puis 29/03) ; le 31 suit les fins de mois</span></label>
             <input id="date" type="date" value="2026-01-31">
           </div>
           <div class="champ">
@@ -138,7 +138,8 @@
           <p class="resultat" id="resultat"></p>
           <div class="champ"><span class="etiquette">Loyer au m2 de la commune</span><span class="valeur droite" id="m2Commune"></span></div>
           <div class="champ"><span class="etiquette">Loyer au m2 retenu</span><span class="valeur droite" id="m2Retenu"></span></div>
-          <div class="champ"><span class="etiquette">Loyer mensuel</span><span class="valeur droite" id="loyerMois"></span></div>
+          <div class="champ"><span class="etiquette">Loyer mensuel charges comprises</span><span class="valeur droite" id="loyerCC"></span></div>
+          <div class="champ"><span class="etiquette">Loyer mensuel hors charges</span><span class="valeur droite" id="loyerMois"></span></div>
           <div class="champ"><span class="etiquette">Charges mensuelles</span><span class="valeur droite" id="chargesMois"></span></div>
           <div class="champ"><span class="etiquette">Loyer de la période</span><span class="valeur droite" id="loyerPeriode"></span></div>
           <div class="champ"><span class="etiquette">Charges de la période</span><span class="valeur droite" id="chargesPeriode"></span></div>
@@ -330,19 +331,24 @@
     $("mois").classList.toggle("erreur", !moisValide);
     $("aideM2").textContent = m2Commune ? "Vide : " + nombre(m2Commune) + " €/m2 à " + commune.nom : "Vide : loyer de la commune";
 
-    var m2 = m2Force || m2Commune;
-    if (echec && !commune && !m2Force) blocage = "Les loyers des communes n'ont pas pu être chargés. Vérifiez la connexion, puis cliquez de nouveau dans le champ commune.";
+    // Un loyer forcé illisible ou nul bloque le calcul : il ne laisse pas la place à celui de la commune.
+    var m2 = m2Force !== null ? m2Force : m2Commune;
+    if (m2Force !== null && (isNaN(m2Force) || m2Force <= 0)) blocage = "Le loyer au m2 forcé n'est pas un montant valide.";
+    else if (echec && !commune && !m2Force) blocage = "Les loyers des communes n'ont pas pu être chargés. Vérifiez la connexion, puis cliquez de nouveau dans le champ commune.";
     else if (!COMPLETES && !commune && !m2Force) blocage = "Chargement des loyers des communes…";
     else if (!m2) blocage = "Choisissez la commune du logement dans la liste, ou saisissez un loyer au m2 forcé.";
-    else if (isNaN(m2) || m2 <= 0) blocage = "Le loyer au m2 forcé n'est pas un montant valide.";
     else if (isNaN(surface) || surface <= 0) blocage = "Indiquez la surface du bureau en m2.";
     else if (isNaN(taux) || taux < 0) blocage = "Le pourcentage de charges n'est pas valide.";
     else if (!d || !moisValide) blocage = "Renseignez la date et le nombre de mois (entre 1 et 36).";
 
-    var loyer = 0, charges = 0;
+    var loyer = 0, charges = 0, loyerCC = 0;
     if (!blocage) {
-      loyer = Math.round(m2 * surface / 100);         // centimes par mois
-      charges = Math.round(loyer * taux / 10000);
+      // Le loyer au m2 est charges comprises : on en retire d'abord les charges, au pourcentage saisi. Loyer et
+      // charges redonnent ainsi le loyer de marché, sans compter les charges deux fois.
+      loyerCC = Math.round(m2 * surface / 100);       // centimes par mois
+      loyer = Math.round(loyerCC * 10000 / (10000 + taux));
+      charges = loyerCC - loyer;
+      if (!taux) alertes.push("Charges à 0 % : le loyer au m2 est charges comprises, il est donc repris en entier comme loyer hors charges.");
       if (prudenceCommune && !m2Force) alertes.push("Le ministère invite à lire avec prudence le loyer de " + commune.nom + " (peu d'annonces ou estimation à partir de communes voisines) : vérifiez-le avec des annonces locales ou un avis de valeur.");
       if (surface > 3000) alertes.push("Un bureau de plus de 30 m2 est inhabituel : la surface doit correspondre à la pièce réellement consacrée à l'activité.");
       if (taux > 3000) alertes.push("Des charges de plus de 30 % du loyer sont élevées : elles doivent correspondre aux frais réels du bureau.");
@@ -368,7 +374,9 @@
     $("resultat").textContent = blocage ? "—" : M.affiche(loyer) + " €";
     $("m2Commune").textContent = m2Commune ? nombre(m2Commune) + " €/m2" + (prudenceCommune ? " (prudence)" : "") : "—";
     $("m2Retenu").textContent = blocage ? "—" : nombre(m2) + " €/m2" + (m2Force ? " (forcé)" : "");
-    $("loyerMois").textContent = blocage ? "—" : nombre(m2) + " × " + M.affiche(surface).replace(/,00$/, "") + " m2 = " + M.affiche(loyer) + " €";
+    var diviseur = M.affiche(10000 + (taux || 0)).replace(/,00$/, "") + " %";
+    $("loyerCC").textContent = blocage ? "—" : nombre(m2) + " × " + M.affiche(surface).replace(/,00$/, "") + " m2 = " + M.affiche(loyerCC) + " €";
+    $("loyerMois").textContent = blocage ? "—" : M.affiche(loyerCC) + " ÷ " + diviseur + " = " + M.affiche(loyer) + " €";
     $("chargesMois").textContent = blocage ? "—" : M.affiche(charges) + " € (" + M.affiche(taux).replace(/,00$/, "") + " %)";
     $("loyerPeriode").textContent = blocage ? "—" : M.affiche(loyerPeriode) + " € sur " + nb + " mois";
     $("chargesPeriode").textContent = blocage ? "—" : M.affiche(chargesPeriode) + " €";
@@ -381,7 +389,7 @@
       a.textContent = L.titre;
       src.append("Loyer au m2 : ", a, ", " + L.producteur + ", publié le " + M.dateFr(M.lireDate(L.misAJour)) +
                  ". Loyer d'annonce estimé pour " + (maison ? "une maison louée" : "un appartement loué") +
-                 " vide, charges comprises ; ce n'est pas une moyenne mais une estimation à partir des annonces. La surface de 12 m2 proposée par défaut est indicative : retenez la surface mesurée du bureau.");
+                 " vide, charges comprises ; ce n'est pas une moyenne mais une estimation à partir des annonces. La surface de 12 m2 proposée par défaut est indicative : retenez la surface mesurée du bureau. Le loyer est ramené hors charges avec le pourcentage de charges saisi, faute de connaître la part de charges des annonces : c'est une hypothèse.");
     }
 
     // ---------- Aide à la déclaration du dirigeant ----------
@@ -409,15 +417,16 @@
 
       var objet = (v.dossier ? v.dossier + " : " : "") + "loyer du bureau de " + (v.dirigeant || "du dirigeant") + (commune ? " à " + commune.nom : "");
       note = objet + ", " + (maison ? "maison" : "appartement") + ". " +
-             "Loyer mensuel = " + nombre(m2) + " €/m2 x " + M.affiche(surface).replace(/,00$/, "") + " m2 = " + M.affiche(loyer) + " Euros" +
-             (m2Force ? " (loyer au m2 forcé)" : " (loyer au m2 de la commune, " + (L ? L.titre.replace(/\s*-\s*Indicateurs.*$/, "") + " " + L.millesime : "carte des loyers") + ", charges comprises)") + ". " +
+             "Loyer mensuel charges comprises = " + nombre(m2) + " €/m2 x " + M.affiche(surface).replace(/,00$/, "") + " m2 = " + M.affiche(loyerCC) + " Euros" +
+             (m2Force ? " (loyer au m2 forcé, charges comprises)" : " (loyer au m2 de la commune, " + (L ? L.titre.replace(/\s*-\s*Indicateurs.*$/, "") + " " + L.millesime : "carte des loyers") + ", charges comprises)") + ". " +
+             "Loyer mensuel hors charges = " + M.affiche(loyerCC) + " / " + diviseur + " = " + M.affiche(loyer) + " Euros. " +
              "Charges mensuelles = " + M.affiche(loyer) + " x " + M.affiche(taux).replace(/,00$/, "") + " % = " + M.affiche(charges) + " Euros. " +
              "Sur " + nb + " mois : " + M.affiche(loyerPeriode) + " Euros au compte " + v.cptLoyer + " et " + M.affiche(chargesPeriode) + " Euros au compte " + v.cptCharges +
              ", au crédit du compte " + v.cptDirigeant + ". " +
              (micro ? "Déclaration du dirigeant : " + M.affiche(annuel) + " Euros de loyers annuels en case 4BE (micro-foncier, abattement de 30 %)."
                     : "Déclaration du dirigeant : régime réel (2044), loyers annuels supérieurs à 15 000 Euros.");
       dernier = { dossier: v.dossier, dirigeant: v.dirigeant, commune: commune, maison: maison, surface: surface, m2: m2, m2Force: !!m2Force,
-                  m2Commune: m2Commune, prudence: prudenceCommune, taux: taux, loyer: loyer, charges: charges, nb: nb, loyerPeriode: loyerPeriode,
+                  m2Commune: m2Commune, prudence: prudenceCommune, taux: taux, diviseur: diviseur, loyerCC: loyerCC, loyer: loyer, charges: charges, nb: nb, loyerPeriode: loyerPeriode,
                   chargesPeriode: chargesPeriode, annuel: annuel, micro: micro, imposable: imposable, ecritures: ecritures,
                   comptes: { loyer: v.cptLoyer, charges: v.cptCharges, dirigeant: v.cptDirigeant } };
     }
@@ -442,11 +451,12 @@
     f.ligne("Surface du bureau", M.affiche(d.surface).replace(/,00$/, "") + " m2")
      .ligne("Loyer au m2 de la commune", d.m2Commune ? M.affiche(d.m2Commune) + " €" + (d.prudence ? " (à lire avec prudence)" : "") : "—")
      .ligne("Loyer au m2 retenu", M.affiche(d.m2) + " €" + (d.m2Force ? " (forcé)" : ""))
-     .ligne("Loyer mensuel", M.affiche(d.loyer) + " €")
+     .ligne("Loyer mensuel charges comprises", M.affiche(d.loyerCC) + " €")
+     .ligne("Loyer mensuel hors charges (÷ " + d.diviseur + ")", M.affiche(d.loyer) + " €")
      .ligne("Charges mensuelles (" + M.affiche(d.taux).replace(/,00$/, "") + " %)", M.affiche(d.charges) + " €");
     f.total("Loyer et charges sur " + d.nb + " mois", M.affiche(d.loyerPeriode + d.chargesPeriode) + " €");
     f.texte("Source du loyer au m2 : " + (L.titre || "carte des loyers") + ", " + (L.producteur || "") + " (" + (L.source || "") +
-            "). Loyer d'annonce estimé, charges comprises, pour un bien loué vide.");
+            "). Loyer d'annonce estimé, charges comprises, pour un bien loué vide. Il est ramené hors charges avec le pourcentage de charges retenu : c'est une hypothèse, la part de charges des annonces n'est pas publiée.");
     f.section("Déclaration du dirigeant");
     f.ligne("Loyers annuels (charges non comprises)", M.affiche(d.annuel) + " €")
      .ligne("Régime", d.micro ? "Micro-foncier, case 4BE de la 2042" : "Réel, déclaration 2044, case 4BA");

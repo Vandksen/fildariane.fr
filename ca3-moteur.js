@@ -212,7 +212,8 @@
     });
     // Numéros de ligne, les plus longs d'abord (22A avant 22).
     var numeros = f.lignes.map(function (l) { return l.ligne; }).sort(function (a, b) { return b.length - a.length; });
-    f.reDebut = new RegExp("^(" + numeros.join("|") + ")(?:[\\s.:)–—-]+(.*))?$");
+    // « = » : trait du tableau scanné, lu entre le numéro et le libellé (« 08 =— Taux normal 20 % »).
+    f.reDebut = new RegExp("^(" + numeros.join("|") + ")(?:[\\s.:)=–—-]+(.*))?$");
     f.bt = f.lignes.filter(function (l) { return l.nature === "bt"; }).map(function (l) { return l.ligne; });
     return f;
   }
@@ -246,7 +247,7 @@
   // Les montants d'une cellule : une cellule peut en porter deux quand les colonnes sont
   // proches (« 125 000 25 000 »). Rend null si la cellule n'est pas faite que de montants.
   function montantsCellule(cel) {
-    var t = cel.replace(/€/g, " ").trim();
+    var t = cel.replace(/€|\b(?:EUR|euros?)\b/gi, " ").trim().replace(/^−(?=\d)/, "-");
     if (!t || /[a-zA-Z%]/.test(t)) return null;
     if (/^\d{14}$|^\d{9}$/.test(t)) return null;   // SIRET ou SIREN imprimé en en-tête de page
     if (/^0\d{5,}$/.test(t)) return null;           // code de l'en-tête (« 01032611 » : période et régime), pas un montant
@@ -261,7 +262,10 @@
   // ---------- Découpage d'une ligne de texte ----------
   function cellules(ligne) {
     var t = String(ligne)
-      .replace(/[…]+|\.{3,}/g, "  ")             // points de conduite du formulaire
+      // Points de conduite du formulaire (« …………. », « ..... », « . . . . », « ····· »), avec le
+      // point qui les termine ; un point isolé (« 1.234,56 ») n'en est pas un.
+      .replace(/[\s.·•…]{2,}|…/g, function (x) { return /…|[.·•]\s*[.·•]\s*[.·•]/.test(x) ? "  " : x; })
+      .replace(/(^|\s)[.·•]{1,2}(?=[(−-]?\d)/g, "$1")   // un ou deux points collés au montant (« .2 000 »)
       .replace(/\|_*\|?|_{2,}/g, "  ")            // cases |__|__| du formulaire
       .replace(/\t/g, "  ");
     return t.split(/\s{2,}/).map(function (c) { return c.trim(); }).filter(Boolean);
@@ -273,16 +277,29 @@
     if (/3517\s*-?\s*S|\bCA\s?12\b/i.test(t)) return FORMULAIRES.ca12;
     return FORMULAIRES.ca3;
   }
+  // La ligne de texte porte-t-elle son numéro, son libellé, puis le code de sa case (« 20 Autres biens
+  // et services  0702  2 000 ») ? Un code en 8 ou 9 peut être un montant (« 28 TVA nette due  8901 ») :
+  // il ne compte que si un autre contenu le suit (« € » ou « EUR » après un montant n'en est pas un).
+  function codeDeLaLigne(texte, F) {
+    var cs = cellules(texte), m = cs.length && F.reDebut.exec(cs[0]), code = m && F.parLigne[m[1]].code;
+    var mots = cs.join(" ").split(/\s+/), i = code ? mots.lastIndexOf(code) : -1;
+    return i > 1 && /[A-Za-zÀ-ÿ]{3}/.test(mots.slice(1, i).join(" ")) && (code.charAt(0) === "0" || mots.slice(i + 1).some(function (m) { return !/^(€|EUR|euros?)$/i.test(m); }));
+  }
   // Le texte vient-il du formulaire (codes des cases imprimés à côté des montants) ?
   // Le formulaire imprime tous ses codes, même sur les lignes vides : quelques-uns suffisent.
   function presentationFormulaire(lignes, F) {
-    var vus = {};
+    var vus = {}, codeEnPlace = false, seuls = 0;
     lignes.forEach(function (l) {
+      // Case vide, code seul en bout de ligne : un montant peut l'égaler une fois, pas deux.
+      var mots = l.trim().split(/\s+/), def = F.parLigne[mots[0]];
+      if (def && def.code && mots.length > 2 && mots[mots.length - 1] === def.code) seuls++;
+      if (!codeEnPlace) codeEnPlace = codeDeLaLigne(l, F);
       cellules(l).forEach(function (c) {
         c.split(/\s+/).forEach(function (m) { if (F.parCode[m]) vus[m] = true; });
       });
     });
-    return ["0207", "0105", "0703", "0702", "8900", "0705"].filter(function (c) { return vus[c]; }).length >= 4;
+    // Page isolée ou extrait : une ligne suivie du code de sa propre case suffit aussi.
+    return codeEnPlace || seuls > 1 || ["0207", "0105", "0703", "0702", "8900", "0705"].filter(function (c) { return vus[c]; }).length >= 4;
   }
 
   // ---------- En-tête : période, SIRET, nom ----------
@@ -338,8 +355,8 @@
   // ---------- Lecture des lignes de la déclaration ----------
   // Rend { v: { "08": { base, taxe }, "20": { m }, … }, sources: { ligne: texte lu },
   //        ignorees: [lignes de texte portant des montants non rangés], alertes: [] }.
-  function lireMontants(lignes, F, formulaire) {
-    var v = {}, sources = {}, ignorees = [], alertes = [];
+  function lireMontants(lignes, F, formulaire, positions) {
+    var v = {}, sources = {}, ignorees = [], alertes = [], nonLues = [];
     // Montants d'une ligne de texte sans numéro de ligne : en attente d'être rattachés.
     var attente = null;          // { montants, texte, libelle: la ligne de texte porte aussi un libellé }
     var orpheline = null;        // dernière ligne de déclaration de la ligne de texte précédente, restée sans montant
@@ -363,34 +380,155 @@
       if (!v[ligne]) { v[ligne] = val; sources[ligne] = texte.replace(/\s+/g, " ").trim(); }
     }
 
+    // La cellule commence-t-elle par le libellé imprimé de cette ligne ? Comparaison sur les dix
+    // premières lettres, sans les espaces (« Tax es assimilées » de certains PDF).
+    function libelleDeLigne(ligne, cellule) {
+      function debutDe(t) { return simple(t).replace(/[^a-z0-9]/g, "").slice(0, 10); }
+      return debutDe(cellule) === debutDe(F.parLigne[ligne].libelle);
+    }
     // Le code d'une case est-il imprimé sur l'une des trois lignes de texte suivantes ?
     function codePlusBas(code, i) {
       for (var j = i + 1; j <= i + 3 && j < lignes.length; j++) if (cellules(lignes[j]).join(" ").split(/\s+/).indexOf(code) !== -1) return true;
       return false;
     }
+    // Montants imprimés à part (au-dessus ou au-dessous) d'une ligne de texte où plusieurs lignes de
+    // déclaration sont restées sans montant (« 50  8002 …  54  TVA nette due  8901 ») : à qui
+    // reviennent-ils ? Chaque montant va à la case imprimée juste à sa gauche, d'après la position
+    // des mots sur la page. Sans position sûre, il n'est pas rangé, et il est signalé.
+    // Rend { ranges: [{ ligne, montants }], reste: [montants sans case sûre] }.
+    function repartit(sans, montants, posMontants, posLigne, texteLigne) {
+      if (sans.length === 1) return { ranges: [{ ligne: sans[0], montants: montants }], reste: [] };
+      var mots = cellules(texteLigne).join(" ").split(/\s+/);
+      var cases = posLigne && posMontants && ancres(posLigne, sans), lus = cases && montantsPlaces(posMontants, montants);
+      if (!lus) {
+        // Texte sans position : une seule ligne a sa case imprimée ici (le code de l'autre est plus bas).
+        var ici = sans.filter(function (d) { return !F.parLigne[d].code || mots.indexOf(F.parLigne[d].code) !== -1; });
+        return ici.length === 1 ? { ranges: [{ ligne: ici[0], montants: montants }], reste: [] } : { ranges: [], reste: montants };
+      }
+      var par = {}, reste = [];
+      lus.forEach(function (x) {
+        var a = null;
+        cases.forEach(function (z) { if (z.x < x.x && (!a || z.x >= a.x)) a = z; });
+        if (a && !a.ferme && sans.indexOf(a.ligne) !== -1) (par[a.ligne] = par[a.ligne] || []).push(x.m); else reste.push(x.m);
+      });
+      var ranges = [];
+      sans.forEach(function (d) {
+        if (!par[d]) return;
+        if (par[d].length > (F.parLigne[d].nature === "bt" ? 2 : 1)) reste = reste.concat(par[d]);
+        else ranges.push({ ligne: d, montants: par[d] });
+      });
+      return { ranges: ranges, reste: reste };
+    }
+    // Contenu d'une case qui ressemble à un montant sans se lire (« 2 0O0 », « - 2 000 ») : des chiffres,
+    // sans mot, sans taux, et qui n'est ni un numéro de ligne, ni une date, ni un renvoi « (2) ».
+    function montantIllisible(t) {
+      return /\d/.test(t) && !/[A-Za-zÀ-ÿ]{3}|[%≥≤<>=]|\d\s?\/\s?\d|^[(*]?\w{1,2}[)*]?$/.test(t.trim()) && !montantsCellule(t) && !F.reDebut.test(t.trim());
+    }
+    // Hauteur, sur la page, du premier morceau d'une ligne de texte qui remplit la condition.
+    function hauteur(pos, test) {
+      var p = (pos || []).filter(function (q) { return typeof q.y === "number" && test(q.t.trim()); })[0];
+      return p ? p.y : null;
+    }
+    // Montants imprimés sous une ligne restée sans montant, à côté d'un texte : plus près d'elle que
+    // de la ligne de texte suivante ?
+    function plusPresDessus(pos, dessus, dessous) {
+      var y = hauteur(pos, function (t) { return /\d/.test(t) && /^[\d\s.,()€−-]+$/.test(t); });
+      var a = hauteur(dessus.pos, function (t) { return dessus.sans.some(function (d) { return t.split(/\s+/)[0] === d || t === F.parLigne[d].code; }); });
+      var b = hauteur(dessous, function () { return true; });
+      return y !== null && a !== null && b !== null && Math.abs(a - y) < Math.abs(y - b);
+    }
+    // Mots d'une ligne de texte, avec leur abscisse (estimée au prorata dans un morceau de plusieurs mots).
+    function motsPlaces(pos) {
+      var l = [];
+      pos.forEach(function (p) {
+        var re = /[^\s….·•]+/g, m;
+        while ((m = re.exec(p.t))) l.push({ t: m[0], x: p.x + (p.fin - p.x) * m.index / p.t.length });
+      });
+      return l;
+    }
+    // Repères d'une ligne de texte : codes de case et numéros de ligne. Le numéro d'une ligne dont le
+    // code est imprimé plus loin ne fait que fermer la case précédente (ferme).
+    function ancres(pos, sans) {
+      var mots = motsPlaces(pos), l = [], codes = {};
+      mots.forEach(function (w) { if (F.parCode[w.t]) { codes[w.t] = true; l.push({ x: w.x, ligne: F.parCode[w.t].ligne }); } });
+      for (var i = 0; i < sans.length; i++) {
+        var d = sans[i], code = F.parLigne[d].code, num = null;
+        // Le numéro est le premier mot de son morceau (« 54 TVA nette due »), pas une ligne citée dans un libellé.
+        pos.forEach(function (p) { if (!num && p.t.trim().split(/[\s….·•]+/)[0] === d) num = p; });
+        if (num) l.push({ x: num.x, ligne: d, ferme: !!(code && codes[code]) });
+        else if (!code || !codes[code]) return null;
+      }
+      return l;
+    }
+    // Abscisse (milieu) de chaque montant attendu dans sa ligne de texte ; null si l'un n'est pas retrouvé.
+    function montantsPlaces(pos, montants) {
+      var groupes = [], g = null;
+      pos.forEach(function (p) {
+        if (/^[\s….·•]*$/.test(p.t)) { g = null; return; }
+        if (g && p.x - g.fin <= p.h * 1.5) { g.t += (p.x - g.fin > p.h * 0.15 ? " " : "") + p.t; g.fin = p.fin; }
+        else groupes.push(g = { x: p.x, fin: p.fin, t: p.t });
+      });
+      var l = [];
+      groupes.forEach(function (x) {
+        var m = montantsCellule(x.t.replace(/^[\s….·•]+|[\s….·•]+$/g, ""));
+        if (m) m.forEach(function (c) { l.push({ m: c, x: (x.x + x.fin) / 2, seul: m.length === 1 }); });
+      });
+      l = l.filter(function (x) { return montants.indexOf(x.m) !== -1; });
+      return l.length === montants.length && l.every(function (x, i) { return x.seul && x.m === montants[i]; }) ? l : null;
+    }
     lignes.forEach(function (texte, iTexte) {
       var cs = cellules(texte), courante = null, montants = [], codeVu = false, perdus = [], debuts = [], libelle = false;
       var avecMontant = {};
+      // attend : la ligne en cours attend ses montants (son code vient d'être lu, ou elle n'en a pas).
+      // Un nombre de quatre chiffres est alors un montant (« 0702  8200 »), même s'il est aussi le
+      // code d'une autre case : ce code-là serait précédé de son numéro de ligne ou de son libellé.
+      // ancre : un numéro de ligne ou un libellé a été lu (une suite de codes seuls n'en a pas).
+      // nu : numéro de ligne seul dans sa cellule, son libellé est la cellule suivante.
+      var attend = false, ancre = false, nu = false;
+      function estMontant(mot) {
+        if (!attend || !courante || mot.charAt(0) === "0") return false;
+        return F.parLigne[courante].nature === "bt" ? montants.length < 2 : !montants.some(function (x) { return x !== 0; });
+      }
       // Numéro d'une ligne du formulaire non reprise, suivi de ses points de conduite (« 12 ....... »,
       // ligne libre des DOM de la 3310-CA3) : c'est un numéro de ligne, pas un montant. Il ferme la
       // ligne précédente, qui ne reçoit pas ce nombre.
-      var numeroSeul = /^\s*(\d{1,2}[A-Z]?|[A-Z]\d?)\s*(?:\.{3,}|…)/.exec(texte);
+      // De même pour « 58  Juillet » (cadre VI de la CA12), imprimé à gauche de la ligne 56.
+      var numeroSeul = /^\s*(\d{1,2}[A-Z]?|[A-Z]\d?)\s*(?:(?:[.·•]\s*){3}|…|\s\sJuillet\b)/.exec(texte);
       if (numeroSeul && !F.parLigne[numeroSeul[1]] && cs.length && cs[0] === numeroSeul[1]) { cs.shift(); libelle = true; }
+      // Montant qui touche le code, lui-même collé au libellé (« X5 … (report de la 8103 300 ») : coupé
+      // après le code. Base et taxe ne le sont que si la taxe est dans sa propre cellule.
+      if (formulaire) cs = cs.reduce(function (l, c, k, toutes) {
+        var mots = c.split(/\s+/), i = -1;
+        mots.forEach(function (w, n) { if (i < 0 && F.parCode[w] && /[A-Za-zÀ-ÿ]{3}/.test(mots.slice(0, n).join(" "))) i = n; });
+        var apres = i > 0 ? mots.slice(i + 1).join(" ") : "", mt = apres && montantsCellule(apres);
+        var bt = i > 0 && F.parCode[mots[i]].nature === "bt";
+        if (apres && toutes.length > 1 && (mt ? mt.length === 1 : montantIllisible(apres)) && (!bt || montantsCellule(toutes[k + 1] || ""))) l.push(mots.slice(0, i + 1).join(" "), apres);
+        else l.push(c);
+        return l;
+      }, []);
       // Montant collé au numéro et au libellé de la ligne suivante (« 0705  76 TD TVA due… ») :
       // la cellule est coupée en deux, le montant d'un côté, la ligne suivante de l'autre.
-      cs = cs.reduce(function (l, c) {
+      cs = cs.reduce(function (l, c, k, toutes) {
         var x = /^(\(?-?\d{1,3}(?:[   .]\d{3})*(?:,\d{1,2})?\)?)\s+(\S+\s+[A-Za-zÀ-ÿ(«].*)$/.exec(c), suite = x && F.reDebut.exec(x[2]);
-        if (x && suite && suite[2]) { l.push(x[1], x[2]); } else l.push(c);
+        if (x && suite && suite[2]) { l.push(x[1], x[2]); return l; }
+        // Même montant collé au seul numéro suivant, dont le libellé est imprimé sur les lignes
+        // voisines (« 0049  1 822 4D  0029 ») : le code de cette ligne, juste après, le confirme.
+        var y = formulaire && /^((?:\d{4}\s+)?\(?-?(?:\d{1,3}(?:[   .]\d{3})+|\d+)(?:,\d{1,2})?\)?)\s+(\S{2,3})(?:\s+(\d{4}))?$/.exec(c);
+        var voisine = y && F.parLigne[y[2]], codeApres = y && (y[3] || (toutes[k + 1] || "").split(/\s+/)[0]);
+        if (voisine && voisine.code && voisine.code === codeApres) l.push(y[1], y[2] + (y[3] ? " " + y[3] : ""));
+        else l.push(c);
         return l;
       }, []);
       // Codes de case imprimés sur cette ligne de texte.
       var codesIci = {};
       cs.forEach(function (c) { c.split(/\s+/).forEach(function (w) { if (/^\d{4}$/.test(w)) codesIci[w] = true; }); });
-      var enAvance = [];
+      var enAvance = [], illisible = false, contenu = [];
       function range() {
-        if (courante && montants.length) { pose(courante, montants, texte); avecMontant[courante] = true; }
+        // Contenu illisible dans la case : rien n'est retenu de la ligne, elle est signalée.
+        if (courante && illisible) nonLues.push({ ligne: courante, chiffres: contenu.join("  "), illisible: true });
+        else if (courante && montants.length) { pose(courante, montants, texte); avecMontant[courante] = true; }
         else if (!courante && montants.length) perdus = perdus.concat(montants);
-        montants = []; codeVu = false;
+        montants = []; codeVu = false; attend = false; nu = false; illisible = false; contenu = [];
       }
       cs.forEach(function (c, k) {
         // Numéro de ligne en début de cellule (« 08 Taux normal 20 % », « A1 », « TD »).
@@ -405,23 +543,55 @@
           // à la ligne suivante (« 04 » de la CA12).
           if (!suivante && !courante && !montants.length) debut = true;
           if (formulaire && codeSuivant && codeSuivant.ligne === m[1]) debut = true;
-          // Juste après le code de la case, c'est le montant de la ligne en cours.
-          else if (codeVu && !montants.length) debut = false;
+          // Juste après le code de la case, c'est le montant de la ligne en cours, sauf si la case
+          // est vide et que ce nombre ouvre la ligne imprimée à côté : son propre libellé le suit
+          // (« 50  8002 …  54  TVA nette due »).
+          else if (codeVu && !montants.length && !(debut && libelleDeLigne(m[1], suivante))) debut = false;
+          // De même pour une ligne sans code (« 49 Solde excédentaire  50  X5 … ») quand la cellule
+          // suivante ouvre déjà une autre ligne : ce nombre n'a pas de libellé, c'est un montant.
+          else if (debut && attend && !montants.length && !libelleDeLigne(m[1], suivante)) {
+            var ouvre = F.reDebut.exec(suivante);
+            if (ouvre && ouvre[2] && /^[A-Za-zÀ-ÿ(«]/.test(ouvre[2])) debut = false;
+          }
         }
-        if (debut) { range(); courante = m[1]; debuts.push(courante); return; }
+        // Numéro et code de la case dans la même cellule (« M7 8220 »).
+        var codeColle = null;
+        if (m && m[2] && !debut && formulaire) {
+          codeColle = m[2].split(/\s+/)[0];
+          if (F.parLigne[m[1]].code && F.parLigne[m[1]].code === codeColle) debut = true; else codeColle = null;
+        }
+        if (debut) {
+          range(); courante = m[1]; debuts.push(courante); ancre = true;
+          var codeLigne = F.parLigne[courante].code;
+          if (codeColle) {
+            codeVu = attend = true;
+            var resteColle = montantsCellule(m[2].slice(codeColle.length));
+            if (resteColle) montants = montants.concat(resteColle);
+          } else if (!codeLigne) { attend = true; nu = !m[2]; }
+          // Code collé à la fin du libellé (« 3A … personnes non 0047 »).
+          else if (formulaire && m[2] && m[2].split(/\s+/).pop() === codeLigne) codeVu = attend = true;
+          return;
+        }
         // Autre ligne du formulaire, non reprise (taxes assimilées de la CA12) : elle ferme la
         // ligne en cours, ses montants ne sont pas rangés.
-        if (!m && RE_AUTRE_LIGNE.test(c) && !/^(TOTAL|Total|Dont|dont)\b/.test(c) && /^\S{2,3}\s/.test(c) && /\d/.test(c.slice(0, 3))) { range(); courante = null; libelle = true; return; }
+        if (!m && RE_AUTRE_LIGNE.test(c) && !/^(TOTAL|Total|Dont|dont)\b/.test(c) && /^\S{2,3}\s/.test(c) && /\d/.test(c.slice(0, 3))) { range(); courante = null; libelle = ancre = true; return; }
         if (formulaire && CASES_ENTETE[c]) return;
         // Code de la case (« 0207 »), éventuellement suivi des montants dans la même cellule.
         if (formulaire) {
-          var mots = c.split(/\s+/);
+          var mots = c.replace(/^\*\s*/, "").split(/\s+/), dernier = mots[mots.length - 1];
+          // Code collé à la fin d'un libellé qui continue (« … de la ligne Y4) * 8113 »).
+          if (mots.length > 1 && /^[089]\d{3}$/.test(dernier) && F.parCode[dernier] && /[A-Za-zÀ-ÿ]{3}/.test(c)) {
+            var lf = F.parCode[dernier].ligne;
+            if (lf !== courante) { range(); courante = lf; if (debuts.indexOf(lf) < 0) debuts.push(lf); }
+            codeVu = attend = libelle = ancre = true;
+            return;
+          }
           // Cases des taxes assimilées de la CA12 (42xx, 43xx) : codes de lignes non reprises.
-          if (/^\d{4}$/.test(mots[0]) && (F.parCode[mots[0]] || (F === FORMULAIRES.ca12 && /^4[23]\d{2}$/.test(mots[0]) && k > 0))) {
+          if (/^\d{4}$/.test(mots[0]) && (F.parCode[mots[0]] || (F === FORMULAIRES.ca12 && /^4[23]\d{2}$/.test(mots[0]) && k > 0)) && !estMontant(mots[0])) {
             if (F.parCode[mots[0]]) {
               var lc = F.parCode[mots[0]].ligne;
               if (lc !== courante) { range(); courante = lc; if (debuts.indexOf(lc) < 0) debuts.push(lc); }
-              codeVu = true;
+              codeVu = true; attend = ancre;
             } else { range(); courante = null; }   // case d'une taxe non reprise (4323…)
             c = mots.slice(1).join(" ");
             if (!c) return;
@@ -433,36 +603,68 @@
         // formulaire, imprimée à côté (« AA Crédit transféré…  28 » : montant de la ligne 28).
         if (mt && formulaire && courante && !codeVu && !montants.length && F.parLigne[courante].code &&
             !codesIci[F.parLigne[courante].code] && codePlusBas(F.parLigne[courante].code, iTexte)) { enAvance = enAvance.concat(mt); return; }
-        if (mt) { montants = montants.concat(mt); return; }
+        if (mt) { montants = montants.concat(mt); contenu.push(c); return; }
+        if (formulaire && courante && codeVu && montants.length < (F.parLigne[courante].nature === "bt" ? 2 : 1) && montantIllisible(c)) {
+          illisible = true; contenu.push(c); return;
+        }
         // Texte : libellé qui continue, ou fin d'une ligne de déclaration et début d'une autre
         // colonne du formulaire (cadre A sur deux colonnes).
         // Un mot court (« ou ») ne ferme pas la ligne : « … ≥ 0 ou … 4 700 ».
-        if (/[A-Za-zÀ-ÿ]{3}/.test(c)) { libelle = true; if (montants.length) range(); }
+        if (/[A-Za-zÀ-ÿ]{3}/.test(c)) {
+          libelle = ancre = true;
+          if (montants.length) range();
+          if (nu) nu = false; else attend = false;
+        }
       });
       range();
+      // Texte à un seul espace : nombres d'une ligne à deux montants que rien ne permet de couper
+      // en base et taxe. La ligne n'est pas lue, elle est signalée.
+      var motsLigne = cs.length === 1 && debuts.length === 1 && !avecMontant[debuts[0]] ? cs[0].split(/\s+/) : [];
+      var apresCode = motsLigne.lastIndexOf(motsLigne.length ? F.parLigne[debuts[0]].code : "") + 1;
+      if (apresCode && montantIllisible(motsLigne.slice(apresCode).join(" "))) nonLues.push({ ligne: debuts[0], chiffres: motsLigne.slice(apresCode).join(" "), illisible: true });
+      else if (motsLigne.length && F.parLigne[debuts[0]].nature === "bt") {
+        var chiffres = nombresFin(cs[0].split(/\s+/), F.parLigne[debuts[0]]).nombres;
+        if (chiffres.length) nonLues.push({ ligne: debuts[0], chiffres: chiffres.join(" ") });
+      }
+      var ici = positions && positions[iTexte] || null;   // position des mots de cette ligne de texte
       var sansMontant = debuts.filter(function (d) { return !avecMontant[d]; });
 
       // Montants imprimés à part de leur libellé (formulaire d'ACD) :
       //   - la ligne de texte précédente portait des montants sans numéro : ils reviennent à la
-      //     première ligne de déclaration restée sans montant ici ;
+      //     ligne de déclaration restée sans montant ici, à la case de la même colonne s'il y en a plusieurs ;
       if (attente && sansMontant.length && !perdus.length) {
-        pose(sansMontant[0], attente.montants, attente.texte + " / " + texte);
-        sansMontant.shift();
+        var part = repartit(sansMontant, attente.montants, attente.pos, ici, texte);
+        part.ranges.forEach(function (x) { pose(x.ligne, x.montants, attente.texte + " / " + texte); });
+        sansMontant = sansMontant.filter(function (d) { return !part.ranges.some(function (x) { return x.ligne === d; }); });
+        if (part.reste.length) ignorees.push(attente.texte);
         attente = null;
       }
       if (attente) { signale(attente.texte, attente.montants); attente = null; }
       if (perdus.length) {
         //   - montants seuls sous une ligne de déclaration restée sans montant : ils lui reviennent ;
         //   - sinon ils attendent la ligne de texte suivante (libellé imprimé au-dessus du numéro).
-        if (!debuts.length && !libelle && orpheline) { pose(orpheline.ligne, perdus, orpheline.texte + " / " + texte); orpheline = null; }
-        else if (!debuts.length && !/\d{1,2}\s?\/\s?\d{1,2}\s?\/\s?\d{2,4}|siret|siren|n°|page|\b(19|20)\d{2}\b/i.test(texte)) attente = { montants: perdus, texte: texte.replace(/\s+/g, " ").trim() };
+        //   - texte et montants sous une ligne restée sans montant : à la plus proche des deux lignes.
+        var sous = !debuts.length && orpheline && (!libelle || plusPresDessus(ici, orpheline, positions && positions[iTexte + 1])) ? repartit(orpheline.sans, perdus, ici, orpheline.pos, orpheline.texte) : null;
+        if (sous && sous.ranges.length) {
+          sous.ranges.forEach(function (x) { pose(x.ligne, x.montants, orpheline.texte + " / " + texte); });
+          if (sous.reste.length) ignorees.push(texte.replace(/\s+/g, " ").trim());
+          orpheline = null;
+        }
+        // Texte sans position, sous plusieurs lignes restées sans montant : rien ne dit s'ils
+        // reviennent à l'une d'elles ou à la ligne suivante. Ils sont signalés.
+        else if (!debuts.length && !ici && orpheline && orpheline.sans.length > 1) signale(texte.replace(/\s+/g, " ").trim(), perdus);
+        else if (!debuts.length && !/\d{1,2}\s?\/\s?\d{1,2}\s?\/\s?\d{2,4}|siret|siren|n°|page|\b(19|20)\d{2}\b/i.test(texte)) attente = { montants: perdus, pos: ici, texte: texte.replace(/\s+/g, " ").trim() };
         else if (!/\d{1,2}\s?\/\s?\d{1,2}\s?\/\s?\d{2,4}|siret|siren|n°|page|\b(19|20)\d{2}\b/i.test(texte)) signale(texte.replace(/\s+/g, " ").trim(), perdus);
       }
-      if (debuts.length || libelle) orpheline = sansMontant.length ? { ligne: sansMontant[sansMontant.length - 1], texte: texte } : null;
+      if (debuts.length || libelle) orpheline = sansMontant.length ? { sans: sansMontant, pos: ici, texte: texte } : null;
       // Montants en avance : ils reviennent à la première ligne restée sans montant de la ligne de texte suivante.
-      if (enAvance.length && !attente) attente = { montants: enAvance, texte: texte.replace(/\s+/g, " ").trim() };
+      if (enAvance.length && !attente) attente = { montants: enAvance, pos: ici, texte: texte.replace(/\s+/g, " ").trim() };
     });
     if (attente) signale(attente.texte, attente.montants);
+    nonLues.forEach(function (x) {
+      if (x.illisible) alertes.push("Ligne " + x.ligne + " non lue : « " + x.chiffres + " » n'est pas un montant lisible. Reportez-vous à la déclaration.");
+      else if (!v[x.ligne]) alertes.push("Ligne " + x.ligne + " non lue : « " + x.chiffres + " » ne se sépare pas de façon sûre en base et taxe. Reportez-vous à la déclaration.");
+    });
     Object.keys(v).forEach(function (k) {
       if (F.parLigne[k].nature === "bt" && v[k].seul) {
         alertes.push("Ligne " + k + " : un seul montant lu, porté en base hors taxe. Vérifiez la base et la taxe.");
@@ -520,8 +722,8 @@
   // Ligne lue par reconnaissance de caractères (OCR) : un seul espace entre le libellé et les
   // montants, et entre les tranches de milliers (« 08 Taux normal 20% 1211729) 242 346 »). Les
   // montants de fin de ligne sont détachés en cellules. Pour une ligne à deux montants (base et
-  // taxe), la coupure retenue est celle où la taxe vaut la base fois le taux de la ligne (à 1 %
-  // près) ; sans coupure sûre, la ligne est laissée telle quelle.
+  // taxe), la coupure retenue est celle où la taxe vaut la base fois le taux de la ligne (à 1 € ou
+  // 1 % près) ; sans coupure sûre, la ligne est laissée telle quelle et signalée comme non lue.
   // Pied de page d'une impression depuis le navigateur : « 2 sur 2  21/02/2025, 10:54 ».
   var FIN_PAGE_NAVIGATEUR = /^\s*\d+ sur \d+\s+\d{1,2}\/\d{1,2}\/\d{4},? \d{1,2}:\d{2}\s*$/;
 
@@ -642,57 +844,117 @@
     if (parLibelle) return [parLibelle].concat(sans);
     return code ? [code].concat(mots.slice(1)) : mots;
   }
-  function separeOcr(ligne, F, rubrique) {
-    if (/\S\s{2,}\S/.test(ligne)) return ligne;
-    var mots = codeOcr(ligne.trim().split(/\s+/), rubrique, F), def = F.parLigne[mots[0]];
-    if (!def || mots.length < 3 || def.nature === "pct") return ligne;
-    var nombres = [];
-    for (var i = mots.length - 1; i > 1; i--) {
+  // Nombres de fin de ligne, code de la case mis à part. Rend { nombres, code, fin: nombre de
+  // mots pris en fin de ligne }. Les mots faits de signes seuls sont retirés de « mots ».
+  // sansCodes : le document n'imprime pas ses codes ; un nombre unique est alors un montant
+  // (« 26 Remboursement de crédit de TVA 8002 »).
+  function nombresFin(mots, def, sansCodes) {
+    var nombres = [], code = null;
+    for (var i = mots.length - 1; i > 0; i--) {
+      if (/%/.test(mots[i])) break;               // taux du libellé (« 20 % »)
       // Signe isolé laissé par un cadre (« [- », « — », « _ ») : ignoré, avant ou entre les montants.
       if (/^[^0-9A-Za-zÀ-ÿ]+$/.test(mots[i])) { mots.splice(i, 1); continue; }
       var n = /^[^0-9A-Za-zÀ-ÿ]*(\d+)[^0-9A-Za-zÀ-ÿ]*$/.exec(mots[i]);
-      // Numéro de ligne cité dans le libellé (« Total TVA déductible (lignes 19 à 20 165 044 », « formulaire N° 3519 ») : il reste au libellé.
-      if (!n || /^(?:à|a|et|\(?lignes?|n°|no)$/i.test(mots[i - 1])) break;
+      // Numéro de ligne cité dans le libellé (« Total TVA déductible (lignes 19 à 20 165 044 »,
+      // « (lignes 20 + 21) », « formulaire N° 3519 », « CA 12 »), ou seuil du libellé (« ≥ 0 ») :
+      // il reste au libellé.
+      if (!n || /^(?:à|a|et|\(?lignes?|\(?lg|n°|no|ca|[≥≤<>=]+)$/i.test(mots[i - 1])) break;
+      if (mots[i - 1] === "+" && i > 1 && /^[^0-9A-Za-zÀ-ÿ]*(?:\d{1,2}[A-Z]?|[A-Z]{1,2}\d?)[^0-9A-Za-zÀ-ÿ]*$/.test(mots[i - 2])) break;
       nombres.unshift(n[1]);
     }
+    var fin = nombres.length;
+    if (def.code && nombres[0] === def.code && !(sansCodes && fin === 1)) code = nombres.shift();
+    // Taux du libellé dont le signe % n'a pas été reconnu.
+    else if (nombres.length === 1 && def.taux && +nombres[0] === Math.round(def.taux * 1000) / 10) nombres.shift();
+    return { nombres: nombres, code: code, fin: fin };
+  }
+  // Taux connus, pour couper base et taxe d'une ligne sans taux propre (« Anciens taux », « Cessions
+  // d'immobilisations ») : ceux des formulaires et l'ancien taux normal de 19,6 %.
+  var TAUX_CONNUS = DEF_CA3.concat(DEF_CA12).reduce(function (l, d) { if (d[4] && l.indexOf(d[4]) < 0) l.push(d[4]); return l; }, [0.196]);
+
+  function separeOcr(ligne, F, rubrique, sansCodes) {
+    if (/\S\s{2,}\S/.test(ligne)) return ligne;
+    var bruts = ligne.trim().split(/\s+/), mots = codeOcr(bruts, rubrique, F), def = F.parLigne[mots[0]];
+    if (!def || mots.length < 3 || def.nature === "pct") return ligne;
+    // Points de conduite entre les montants (formulaire d'ACD : « …0207 …25 003 …5 001 ») : les
+    // cellules sont déjà séparées, rien à recouper.
+    var cs = cellules(mots.join(" ")), separes = 0;
+    while (separes < cs.length - 1 && RE_MONTANT.test(cs[cs.length - 1 - separes]) && cs[cs.length - 1 - separes] !== def.code) separes++;
+    if (separes >= (def.nature === "bt" ? 2 : 1)) return mots.join(" ");
+    var lu = nombresFin(mots, def, sansCodes), nombres = lu.nombres;
     if (!nombres.length) return ligne;
-    var libelle = mots.slice(0, mots.length - nombres.length).join(" ");
+    // Mot illisible entre le code de la case et les chiffres (« 0702 l 200 ») : rien n'est détaché,
+    // la ligne sera signalée.
+    var iCode = def.code && !lu.code ? mots.lastIndexOf(def.code) : -1, entre = iCode > 0 ? mots.slice(iCode + 1, mots.length - lu.fin).join(" ") : "";
+    if (entre && !/[A-Za-zÀ-ÿ]{3}|%/.test(entre)) return mots.join(" ");
+    var libelle = mots.slice(0, mots.length - lu.fin).join(" ") + (lu.code ? "  " + lu.code : "");
+    // Tranches d'un même montant : trois chiffres après la première, qui ne commence pas par un zéro.
     function valide(t) {
-      return t.length > 0 && t[0].length <= (t.length === 1 ? 9 : 4) && t.slice(1).every(function (x) { return x.length === 3; });
+      return t.length > 0 && t[0].length <= (t.length === 1 ? 9 : 4) && (t[0].charAt(0) !== "0" || (t.length === 1 && t[0] === "0")) &&
+        t.slice(1).every(function (x) { return x.length === 3; });
     }
-    var debut, coupe;
-    if (def.nature === "bt" && def.taux) {
-      var meilleur = null;
-      for (debut = 0; debut < nombres.length - 1; debut++) {
-        for (coupe = debut + 1; coupe < nombres.length; coupe++) {
-          var b = nombres.slice(debut, coupe), t = nombres.slice(coupe);
-          if (!valide(b) || !valide(t)) continue;
-          var base = +b.join(""), taxe = +t.join("");
-          var ecart = Math.abs(taxe - base * def.taux) / Math.max(taxe, 1);
-          if (ecart <= 0.01 && (!meilleur || ecart < meilleur.ecart)) meilleur = { ecart: ecart, debut: debut, base: b.join(""), taxe: t.join("") };
-        }
+    function rend(debut, montants) { return [libelle].concat(nombres.slice(0, debut)).join(" ") + "  " + montants.join("  "); }
+    // Coupures possibles en base et taxe à partir d'une tranche.
+    function coupures(debut) {
+      var l = [];
+      for (var c = debut + 1; c < nombres.length; c++) {
+        var b = nombres.slice(debut, c), t = nombres.slice(c);
+        if (valide(b) && valide(t)) l.push({ base: b.join(""), taxe: t.join("") });
       }
-      if (!meilleur) return ligne;
-      return [libelle].concat(nombres.slice(0, meilleur.debut)).join(" ") + "  " + meilleur.base + "  " + meilleur.taxe;
+      return l;
+    }
+    var debut;
+    if (def.nature === "bt" && def.taux) {
+      // La coupure qui garde le plus de chiffres l'emporte, puis la plus proche du taux.
+      for (debut = 0; debut < nombres.length - 1; debut++) {
+        var meilleur = null;
+        coupures(debut).forEach(function (x) {
+          var ecart = Math.abs(+x.taxe - +x.base * def.taux);
+          if (ecart <= Math.max(1, +x.taxe * 0.01) && (!meilleur || ecart < meilleur.ecart)) meilleur = { ecart: ecart, base: x.base, taxe: x.taxe };
+        });
+        if (meilleur) return rend(debut, [meilleur.base, meilleur.taxe]);
+      }
+      return ligne;
+    }
+    if (def.nature === "bt") {
+      // Ligne sans taux propre : la seule coupure possible, ou la seule qui donne un taux connu.
+      var toutes = coupures(0).filter(function (x) { return +x.taxe <= +x.base; }), seul = valide(nombres);
+      if (!toutes.length && seul) return rend(0, [nombres.join("")]);
+      if (toutes.length === 1 && !seul) return rend(0, [toutes[0].base, toutes[0].taxe]);
+      var connues = toutes.filter(function (x) {
+        return TAUX_CONNUS.some(function (t) { return Math.abs(+x.taxe - +x.base * t) <= 1; });
+      });
+      return connues.length === 1 ? rend(0, [connues[0].base, connues[0].taxe]) : ligne;
     }
     for (debut = 0; debut < nombres.length; debut++) {
-      if (valide(nombres.slice(debut))) {
-        return [libelle].concat(nombres.slice(0, debut)).join(" ") + "  " + nombres.slice(debut).join("");
-      }
+      if (valide(nombres.slice(debut))) return rend(debut, [nombres.slice(debut).join("")]);
     }
     return ligne;
   }
 
-  // Lit les déclarations d'un texte (tableau de lignes ou texte entier).
-  function lire(lignes, nomFichier) {
+  // Déclaration néant : « oui » ou une coche après le libellé, ou case 0010 du formulaire cochée (la
+  // coche est lue après le code, ou entre « la case à droite » et lui). « : non » n'en est pas une.
+  var RE_NEANT = (function () {
+    var coche = "[\\s|_\\[(]*(?:[☒☑✓✔]|x(?![a-z0-9]))";
+    return new RegExp("d[ée]claration\\s*[«\"“]?\\s*n[ée]ant\\s*[»\"”]?\\s*:?(?:\\s*oui(?![a-zà-ÿ])|" + coche + ")" +
+      "|\\b0010" + coche + "|case [àa] droite" + coche + "[\\s|_\\])]*0010\\b", "i");
+  })();
+
+  // Lit les déclarations d'un texte (tableau de lignes ou texte entier). positions (facultatif) :
+  // pour chaque ligne, ses morceaux { x, fin, t, h } sur la page (doc.positions de lecteur.js).
+  function lire(lignes, nomFichier, positions) {
     if (typeof lignes === "string") lignes = lignes.split(/\r?\n/);
+    // « 8 901 EUR », « 8 901 euros » : même lecture que « 8 901 € ».
+    lignes = lignes.map(function (l) { return String(l).replace(/(\d)(\s*)(?:EUR|euros?)(?![a-zà-ÿ])/gi, "$1$2€"); });
     var F = quelFormulaire(lignes);
     // Cadre « Pour information, montants de TVA connus de la DGFIP » (synthèse d'impots.gouv.fr) :
     // il répète des montants déjà déclarés (« Ligne A4 : 2 126 ») ; ignoré jusqu'à la fin de la page.
     var info = false;
-    lignes = lignes.filter(function (l) {
+    var gardees = positions ? [] : null;
+    lignes = lignes.filter(function (l, i) {
       if (/pour information,? montants de tva connus/i.test(simple(l))) { info = true; return false; }
       if (info && (FIN_PAGE_NAVIGATEUR.test(l) || /\bpage \d+ sur \d+\b|3310\s*[-–−]?\s*CA3|p[ée]riode d[ée]clar[ée]e/i.test(l))) info = false;
+      if (!info && gardees) gardees.push(positions[i] || null);
       return !info;
     });
     // OCR : montant d'une ligne dont le libellé tient sur deux lignes, coupé par le retour à la
@@ -708,14 +970,19 @@
       } else l.push(ligne);
       return l;
     }, []);
-    var rubrique = { cadre: "taxees", taux: "france" };
-    lignes = lignes.map(function (l) {
-      rubrique = rubriqueOcr(l, rubrique);
-      return separeOcr(l, F, rubrique);
-    });
-    var formulaire = presentationFormulaire(lignes, F);
+    function separe(sansCodes) {
+      var rubrique = { cadre: "taxees", taux: "france" };
+      return lignes.map(function (l) {
+        rubrique = rubriqueOcr(l, rubrique);
+        return separeOcr(l, F, rubrique, sansCodes);
+      });
+    }
+    var separees = separe(false), formulaire = presentationFormulaire(separees, F);
+    lignes = formulaire ? separees : separe(true);
+    var debutBloc = 0;
     var decls = decouper(lignes, F).map(function (bloc) {
-      var lu = lireMontants(bloc, F, formulaire);
+      var lu = lireMontants(bloc, F, formulaire, gardees && gardees.slice(debutBloc, debutBloc + bloc.length));
+      debutBloc += bloc.length;
       var id = lireIdentite(bloc);
       return {
         fichier: nomFichier || "",
@@ -723,7 +990,8 @@
         presentation: formulaire ? "formulaire" : "recapitulatif",
         periode: lirePeriode(bloc.join("\n")),
         siret: id.siret, nom: id.nom,
-        neant: /d[ée]claration\s*«?\s*n[ée]ant\s*»?\s*(?:[:x☒✓]|oui)/i.test(bloc.join("\n")),
+        // « Déclaration « néant » : oui » (ou coche), ou case 0010 du formulaire cochée.
+        neant: RE_NEANT.test(bloc.join("\n")),
         v: lu.v, sources: lu.sources, ignorees: lu.ignorees, alertesLecture: lu.alertes
       };
     }).reduce(function (liste, d) {
@@ -756,12 +1024,17 @@
   function base(d, k) { var x = d.v[k]; return x ? (x.base !== undefined ? (x.base || 0) : (x.m || 0)) : 0; }
   function lu(d, k) { return !!d.v[k]; }
   function somme(d, liste) { return liste.reduce(function (t, k) { return t + taxe(d, k); }, 0); }
+  // Déclaration reconnue à sa période, dont aucune ligne n'est lue (accusé de réception déposé à la
+  // place de la déclaration, PDF illisible) et qui n'est pas « néant » : rien ne peut être contrôlé.
+  var RIEN_LU = "Aucune ligne de déclaration lue : montants à zéro dans le tableau. Reportez-vous à la déclaration (accusé de réception déposé à sa place, ou déclaration « néant » ?).";
+  function rienLu(d) { return !d.neant && !Object.keys(d.v).length; }
   function formulaireDe(d) { return FORMULAIRES[d.formulaire || "ca3"]; }
 
   // Totaux de la déclaration : valeur lue, à défaut valeur recalculée (marquée « calculée »).
   // Rend { valeurs: { ligne: centimes }, calculees: { ligne: true }, controles: [ { ok, texte } ] }.
   function analyser(d) {
     var F = formulaireDe(d), c = [], val = {}, calc = {};
+    if (rienLu(d)) return { valeurs: val, calculees: calc, controles: [{ ok: false, texte: RIEN_LU }] };
     function ecart(a, b) { return Math.abs(a - b) > 100; }   // 1 € d'écart toléré (arrondis)
     function eu(x) { return (x / 100).toLocaleString("fr-FR", { minimumFractionDigits: 0, maximumFractionDigits: 2 }) + " €"; }
     function retient(k, calcule, libelleCalcul) {
@@ -802,6 +1075,8 @@
       retient("28", Math.max(0, val.TD - taxe(d, "X5")), "la ligne TD − la ligne X5");
       retient("32", val["28"] + taxe(d, "29") + taxe(d, "Z5") - taxe(d, "AB"), "les lignes 28 + 29 + Z5 − AB");
       if (lu(d, "B2") && !lu(d, "17")) c.push({ ok: false, texte: "Acquisitions intracommunautaires (B2) déclarées sans TVA en ligne 17 : vérifiez l'autoliquidation." });
+      var ic = intracommunautaires(d);
+      if (ic.b2 && !ic.retirees) c.push({ ok: false, texte: "Acquisitions intracommunautaires (B2) supérieures à la base du taux auquel elles sont taxées : elles n'en sont pas retirées, vérifiez la colonne Intraco." });
       if (!c.length) c.push({ ok: true, texte: "Totaux cohérents (lignes 16, 23, TD ou 25, 27, 28 et 32)." });
     }
     return { valeurs: val, calculees: calc, controles: c };
@@ -842,11 +1117,29 @@
     { col: "L", groupe: "TVA à récupérer", titre: "S/ Abs", ca3: ["20"], ca12: ["20", "21"], f: "m" },
     { col: "M", groupe: "TVA à récupérer", titre: "S/ immo", ca3: ["19"], ca12: ["23"], f: "m" },
     { col: "N", groupe: "TVA à", titre: "régulariser", ca3: ["21", "2C"], ca12: ["25", "AE"], f: "m" },
-    { col: "O", groupe: "TVA nette", titre: "à payer", ca3: ["28"], ca12: ["28"], f: "calc" },
+    { col: "O", groupe: "TVA nette", titre: "à payer", titreCA12: "à payer, avant acomptes", ca3: ["28"], ca12: ["28"], f: "calc" },
     { col: "P", groupe: "Crédit de", titre: "TVA", ca3: ["25"], ca12: ["29"], f: "calc" },
     { col: "Q", groupe: "Report", titre: "Crédit", ca3: ["22"], ca12: ["24"], f: "m" },
     { col: "R", groupe: "Rembt", titre: "demandé", ca3: ["26"], ca12: ["50"], f: "m" }
   ];
+
+  // Acquisitions intracommunautaires (B2) d'une CA3 : colonne du taux auquel elles sont taxées, lu
+  // sur la ligne 17 (TVA due sur ces acquisitions). Taux retenu : le plus proche de la ligne 17, à
+  // 1 € près (montants déclarés à l'euro), d'abord parmi les colonnes dont la base les contient ;
+  // 20 % si la ligne 17 manque ou ne correspond à aucun taux. retirees : la base les contient.
+  function intracommunautaires(d) {
+    var b2 = taxe(d, "B2"), t17 = taxe(d, "17"), taux = { B: 0.20, C: 0.10, D: 0.055, E: 0.021, F: 0.085 };
+    var bases = {}, choisie = null;
+    COLONNES.forEach(function (c) { if (taux[c.col]) bases[c.col] = c.ca3.reduce(function (t, k) { return t + base(d, k); }, 0); });
+    function ecart(k) { return Math.abs(Math.round(b2 * taux[k]) - t17); }
+    if (t17) {
+      var proches = Object.keys(taux).filter(function (k) { return ecart(k) <= 100; });
+      var contiennent = proches.filter(function (k) { return bases[k] >= b2; });
+      (contiennent.length ? contiennent : proches).forEach(function (k) { if (!choisie || ecart(k) < ecart(choisie)) choisie = k; });
+    }
+    choisie = choisie || "B";
+    return { b2: b2, colonne: choisie, retirees: bases[choisie] >= b2, taxe: t17 || Math.round(b2 * taux[choisie]) };
+  }
 
   function ligneRecap(d) {
     var a = analyser(d), cols = {}, nom = d.formulaire || "ca3";
@@ -858,17 +1151,13 @@
         return t + taxe(d, k);
       }, 0);
     });
-    // Acquisitions intracommunautaires : retirées de la colonne du taux auquel elles sont
-    // taxées, lu sur la ligne 17 (TVA due sur ces acquisitions) ; 20 % si la ligne 17 manque ou
-    // ne correspond à aucun taux d'une seule colonne.
+    // Acquisitions intracommunautaires : retirées de la colonne du taux auquel elles sont taxées.
+    // Sinon, l'écart est signalé dans les contrôles (analyser).
     var intracom = { base: 0, taxe: 0, colonne: null };
-    if (nom === "ca3" && cols.I) {
-      var b2 = cols.I, t17 = taxe(d, "17"), taux = { B: 0.20, C: 0.10, D: 0.055, E: 0.021, F: 0.085 }, choisie = "B";
-      if (t17) Object.keys(taux).forEach(function (k) { if (Math.abs(b2 * taux[k] - t17) <= 100) choisie = k; });
-      if (cols[choisie] >= b2) {
-        cols[choisie] -= b2;
-        intracom = { base: b2, taxe: t17 || Math.round(b2 * taux[choisie]), colonne: choisie };
-      } else a.controles.push({ ok: false, texte: "Acquisitions intracommunautaires (B2) supérieures à la base du taux auquel elles sont taxées : elles n'en sont pas retirées, vérifiez la colonne Intraco." });
+    var ic = nom === "ca3" && cols.I ? intracommunautaires(d) : null;
+    if (ic && ic.retirees) {
+      cols[ic.colonne] -= ic.b2;
+      intracom = { base: ic.b2, taxe: ic.taxe, colonne: ic.colonne };
     }
     cols.J = ["B", "C", "D", "E", "F", "G", "H", "I"].reduce(function (t, k) { return t + cols[k]; }, 0);
     return { cols: cols, analyse: a, intracom: intracom };
@@ -905,7 +1194,7 @@
     function construit(d) {
       var r = ligneRecap(d);
       var obs = r.analyse.controles.filter(function (c) { return !c.ok; }).length ? "À vérifier" : (d.formulaire === "ca12" ? "CA12" : "");
-      if (d.neant) obs = "Néant";
+      if (d.neant && obs !== "À vérifier") obs = "Néant";
       return { libelle: libellePeriode(d.periode, true), periode: d.periode, decl: d, cols: r.cols, analyse: r.analyse, obs: obs, intracom: r.intracom };
     }
     var total = {};
@@ -966,7 +1255,7 @@
 
   var api = { FORMULAIRES: FORMULAIRES, COLONNES: COLONNES, MOIS: MOIS,
               cellules: cellules, montantsCellule: montantsCellule, centimes: centimes, lire: lire, lirePeriode: lirePeriode,
-              analyser: analyser, recapitulatif: recapitulatif, detail: detail, libellePeriode: libellePeriode,
+              analyser: analyser, rienLu: rienLu, recapitulatif: recapitulatif, detail: detail, libellePeriode: libellePeriode,
               dateFin: dateFin, nbMois: nbMois, mois: mois };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else racine.MoteurCA3 = api;

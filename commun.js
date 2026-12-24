@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.169.1";
+  var VERSION = "1.170.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -1679,11 +1679,15 @@ window.MiniOutils = (function () {
   function centimes(txt) { return centiemes(ecritureMontant(txt)); }
   // Taux, quote-part, coefficient ou surface -> centièmes (« 4,125 % » -> 413). Le point y est toujours
   // la virgule décimale : « 4.125 » vaut 4,125 et non 4 125. À employer pour tout ce qui n'est pas en euros.
+  // Arrondi sur les chiffres saisis, le demi-centime à l'écart de zéro : 1,005 × 100 vaudrait
+  // 100,4999… en virgule flottante.
   function centiemes(txt) {
     var s = String(txt).replace(/[\s  €%]/g, "").replace(",", ".");
     if (s === "") return 0;
-    if (!/^-?\d*\.?\d*$/.test(s) || s === "." || s === "-") return NaN;
-    return Math.round(parseFloat(s) * 100);
+    if (!/^-?\d*\.?\d*$/.test(s) || s === "." || s === "-" || s === "-.") return NaN;
+    var p = s.replace("-", "").split("."), dec = (p[1] || "") + "000";
+    var n = +(p[0] || 0) * 100 + +dec.slice(0, 2) + (dec.charAt(2) >= "5" ? 1 : 0);
+    return s.charAt(0) === "-" && n ? -n : n;
   }
   function deux(n) { return (n < 10 ? "0" : "") + n; }
   // Motifs précis d'une ligne collée refusée : on cite la valeur fautive et, si on la devine,
@@ -1717,6 +1721,88 @@ window.MiniOutils = (function () {
     return n + " colonne" + (n > 1 ? "s" : "") + " au lieu de " + attendu +
       (n <= 1 ? " : les colonnes doivent être séparées par des tabulations, comme dans une copie depuis un tableur" : "");
   }
+  // ---------- Collage d'un compte : ligne de titres, ou question sur les colonnes ----------
+  // Ligne de titres d'un compte collé : une case « Date », et une case « Débit » ou « Crédit » (ou « Date » en tête).
+  function nomColonne(t) { return String(t == null ? "" : t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z ]/g, "").trim(); }
+  function estTitres(c) {
+    var noms = c.map(nomColonne);
+    if (c.some(function (x) { return lireDate(String(x || "").trim()); })) return false;
+    return /^date\b/.test(noms[0] || "") || (noms.some(function (n) { return /^date\b/.test(n); }) && noms.some(function (n) { return /^(montant )?(au )?(debit|credit)s?\b/.test(n); }));
+  }
+  var COLONNES = { date: "Date", journal: "Journal", compte: "Compte", piece: "Pièce", facture: "Facture", libelle: "Libellé", debit: "Débit", credit: "Crédit", lettrage: "Lettrage" };
+  // Collage sans ligne de titres : la place du débit et du crédit n'est jamais devinée. La page ne calcule rien, et un
+  // cadre sous la zone de collage demande le rôle de chaque colonne ; la réponse s'écrit en ligne de titres au-dessus
+  // du collage, que l'outil lit alors comme n'importe quelle copie avec titres.
+  // colonnes : celles que l'outil sait lire. requises : celles sans lesquelles il ne peut rien faire, en plus de la date.
+  // Renvoie "" si le collage est lisible (ou vide), sinon le motif de blocage à afficher.
+  function titresCollage(champ, colonnes, requises) {
+    var rangees = champ.value.split(/\r?\n/).map(function (l) { return l.split("\t").map(function (x) { return x.trim(); }); });
+    var pleines = rangees.filter(function (c) { return c.join(""); });
+    var estDate = function (x) { return !!lireDate(x || "") || /^\d{1,2}[\/.\-]\d{1,2}[\/.\-]\d{2}$/.test(x || ""); };
+    var datee = function (c) { return c.some(estDate); };
+    var iTitres = pleines.findIndex(estTitres), iDate = pleines.findIndex(datee);
+    var cadre = document.getElementById("colonnes-" + champ.id);
+    var ferme = function () { if (cadre) cadre.remove(); };
+    if (!pleines.length || (iTitres !== -1 && (iDate === -1 || iTitres < iDate))) { ferme(); return ""; }
+    var lignes = pleines.filter(datee), large = lignes.reduce(function (n, c) { return Math.max(n, c.length); }, 0);
+    if (large < 3) { ferme(); return "Aucune ligne lue : il faut une date par ligne (JJ/MM/AAAA) et des colonnes séparées par des tabulations, comme dans une copie depuis ACDCompta, Sage Génération Experts ou Excel."; }
+    var signature = champ.value;
+    if (!cadre || cadre.collage !== signature) {
+      var garde = cadre && cadre.large === large ? cadre.roles : null;
+      ferme();
+      cadre = document.createElement("div");
+      cadre.id = "colonnes-" + champ.id;
+      cadre.className = "colonnes-collage";
+      cadre.setAttribute("role", "group");
+      cadre.setAttribute("aria-labelledby", cadre.id + "-titre");
+      cadre.collage = signature; cadre.large = large;
+      // Seule la date est reconnue d'office : une colonne remplie de dates ne se confond avec aucune autre.
+      var roles = cadre.roles = garde || [];
+      if (!garde) for (var k = 0; k < large; k++) roles.push(roles.indexOf("date") === -1 && lignes.every(function (c) { return estDate(c[k]); }) ? "date" : "");
+      cadre.innerHTML = '<p class="colonnes-titre" id="' + cadre.id + '-titre">Quelle colonne est le débit, laquelle est le crédit ?</p>' +
+        "<p>Votre collage n'a pas de ligne de titres. Rien n'est calculé tant que ces colonnes ne sont pas indiquées. Laissez « Ne pas lire » sur les autres, par exemple un solde.</p>" +
+        '<ul class="colonnes-liste"></ul>' +
+        '<p class="colonnes-erreur" role="alert"></p><button type="button" class="btn">Utiliser ces colonnes</button>';
+      var liste = cadre.querySelector("ul"), erreur = cadre.querySelector(".colonnes-erreur"), choix = [], averti = "";
+      for (var n = 0; n < large; n++) (function (n) {
+        var li = document.createElement("li"), s = document.createElement("select"), vu = document.createElement("span"), vues = [];
+        // Aperçu : les trois premiers contenus différents de la colonne.
+        lignes.forEach(function (c) { if (c[n] && vues.length < 3 && vues.indexOf(c[n]) === -1) vues.push(c[n]); });
+        vu.textContent = vues.length ? vues.join(" · ") : "(vide)";
+        vu.title = vu.textContent;
+        s.setAttribute("aria-label", "Rôle de la colonne " + (n + 1) + " (" + vues.join(", ").slice(0, 60) + ")");
+        s.setAttribute("data-colonne", n + 1);
+        s.setAttribute("data-natif", "");   // liste courte, sans recherche
+        [""].concat(colonnes).forEach(function (r) { var o = document.createElement("option"); o.value = r; o.textContent = r ? COLONNES[r] : "Ne pas lire"; s.appendChild(o); });
+        s.value = roles[n];
+        // Le choix ne touche pas au calcul : il n'est pas transmis à la page. Un rôle ne sert qu'une fois.
+        ["input", "change"].forEach(function (t) { s.addEventListener(t, function (e) {
+          e.stopPropagation(); averti = ""; erreur.textContent = "";
+          choix.forEach(function (x, j) { if (j !== n && s.value && x.value === s.value) { x.value = ""; roles[j] = ""; } });
+          roles[n] = s.value;
+        }); });
+        choix.push(s); li.appendChild(vu); li.appendChild(s); liste.appendChild(li);
+      })(n);
+      cadre.querySelector("button").addEventListener("click", function () {
+        var manque = ["date"].concat(requises || []).filter(function (r) { return roles.indexOf(r) === -1; });
+        var sansD = roles.indexOf("debit") === -1, sansC = roles.indexOf("credit") === -1;
+        if (manque.length) { erreur.textContent = "Indiquez aussi la colonne " + manque.map(function (r) { return "« " + COLONNES[r] + " »"; }).join(" et ") + "."; return; }
+        if (sansD && sansC) { erreur.textContent = "Indiquez la colonne du débit et celle du crédit."; return; }
+        var seul = sansD ? "débit" : sansC ? "crédit" : "";
+        if (seul && averti !== seul) { averti = seul; erreur.textContent = "Aucune colonne n'est indiquée pour le " + seul + ". S'il n'y en a pas dans votre collage, cliquez à nouveau : il comptera pour zéro."; return; }
+        var titres = roles.map(function (r, j) { return r ? COLONNES[r] : "Colonne " + (j + 1); });
+        if (seul) titres.push(sansD ? COLONNES.debit : COLONNES.credit);
+        champ.value = titres.join("\t") + "\n" + champ.value;
+        champ.dispatchEvent(new Event("input", { bubbles: true }));
+        champ.dispatchEvent(new Event("change", { bubbles: true }));
+        champ.dispatchEvent(new Event("mini-outils-titres"));   // page qui ne calcule pas à chaque frappe
+        champ.focus();
+      });
+      champ.parentNode.insertBefore(cadre, champ.nextSibling);
+    }
+    return "Le collage n'a pas de ligne de titres : indiquez la colonne du débit et celle du crédit, sous la zone de collage.";
+  }
+
   // Code de pièce de six caractères, lettres majuscules et chiffres (« 7K2QF9 »), calculé
   // à partir d'un texte : le même texte redonne toujours le même code.
   function code6(texte) {
@@ -3054,6 +3140,7 @@ window.MiniOutils = (function () {
   // cochés dans un tableau) écoute l'évènement « mini-outils-reinitialise », envoyé quand les
   // champs ont repris leurs valeurs et avant que le calcul soit relancé. « Vider » envoie de même
   // « mini-outils-vide », une fois les champs effacés.
+  var valeursDepart = null;
   function reinitialisation() {
     var champs = document.querySelectorAll("#contenu input, #contenu select, #contenu textarea");
     if (!champs.length) return;
@@ -3103,16 +3190,29 @@ window.MiniOutils = (function () {
     }
     // Données de départ : relevées au chargement complet de la page. Un champ de fichier ne
     // peut pas être rempli par le script : il est seulement vidé.
-    var depart = null;
-    var releve = function () {
-      depart = Array.prototype.map.call(champs, function (c) { return c.type === "checkbox" || c.type === "radio" ? c.checked : c.value; });
+    // La liste des champs est relue ici et à chaque clic : une page peut créer des champs dans son
+    // script (postes de la CFE, comptes, capitaux propres), après l'appel de cette fonction. Un champ
+    // créé par le script sans identifiant est une ligne d'un tableau : c'est la page qui la redessine.
+    var estCase = function (c) { return c.type === "checkbox" || c.type === "radio"; };
+    var valeur = function (c) { return estCase(c) ? c.checked : c.value; };
+    var champsSuivis = function () {
+      return Array.prototype.filter.call(document.querySelectorAll("#contenu input, #contenu select, #contenu textarea"), function (c) {
+        return c.id || Array.prototype.indexOf.call(champs, c) !== -1;
+      });
     };
-    var valeur = function (c) { return c.type === "checkbox" || c.type === "radio" ? c.checked : c.value; };
+    var depart = null;   // [{ c: champ, v: valeur de départ }]
+    var releve = function () {
+      valeursDepart = {};   // par identifiant, pour la réouverture d'un dossier (dossiers.js)
+      depart = champsSuivis().map(function (c) {
+        if (c.id && c.type !== "file") valeursDepart[c.id] = valeur(c);
+        return { c: c, v: valeur(c) };
+      });
+    };
     // Un fichier déposé remplace l'exemple, même si aucun champ n'a changé.
     var depot = false;
     var majEtiquette = function () {
       if (!depart) return;
-      etiquette.hidden = depot || Array.prototype.some.call(champs, function (c, k) { return c.type !== "file" && valeur(c) !== depart[k]; });
+      etiquette.hidden = depot || depart.some(function (d) { return d.c.type !== "file" && valeur(d.c) !== d.v; });
     };
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", releve);
     else setTimeout(releve, 0);
@@ -3124,7 +3224,7 @@ window.MiniOutils = (function () {
       if (aide) aide.remove();
     });
     vider.addEventListener("click", function () {
-      Array.prototype.forEach.call(champs, function (c) {
+      champsSuivis().forEach(function (c) {
         if (c.tagName === "SELECT" || c.type === "checkbox" || c.type === "radio" || c.type === "hidden" || c.readOnly || c.disabled) return;
         if (c.closest("#menu, .recherche-liste")) return;
         c.value = "";
@@ -3138,17 +3238,26 @@ window.MiniOutils = (function () {
     });
     bouton.addEventListener("click", function () {
       if (!depart) releve();
-      Array.prototype.forEach.call(champs, function (c, k) {
-        if (c.type === "checkbox" || c.type === "radio") c.checked = depart[k];
-        else if (c.type === "file") c.value = "";
-        else c.value = depart[k];
-      });
+      var pose = function (d) {
+        if (estCase(d.c)) d.c.checked = d.v;
+        else d.c.value = d.c.type === "file" ? "" : d.v;
+      };
+      depart.forEach(pose);
       document.dispatchEvent(new Event("mini-outils-reinitialise"));
-      depot = etiquette.hidden = false;
-      Array.prototype.forEach.call(champs, function (c) {
-        c.dispatchEvent(new Event("input", { bubbles: true }));
-        if (c.tagName === "SELECT" || c.type === "checkbox" || c.type === "radio") c.dispatchEvent(new Event("change", { bubbles: true }));
+      depot = false;
+      depart.forEach(function (d) {
+        d.c.dispatchEvent(new Event("input", { bubbles: true }));
+        if (d.c.tagName === "SELECT" || estCase(d.c)) d.c.dispatchEvent(new Event("change", { bubbles: true }));
       });
+      // Un champ réécrit au passage par la page (curseur et montant de « Votre répartition »,
+      // Rémunération du dirigeant) est reposé puis validé, comme à la réouverture d'un dossier.
+      depart.forEach(function (d) {
+        if (d.c.type === "file" || valeur(d.c) === d.v) return;
+        pose(d);
+        d.c.dispatchEvent(new Event("input", { bubbles: true }));
+        if (d.c.tagName !== "SELECT" && !estCase(d.c)) d.c.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      etiquette.hidden = false;
       champs[0].focus();
     });
   }
@@ -4185,6 +4294,35 @@ window.MiniOutils = (function () {
     try { sessionStorage.setItem(CLE_SCANNER, JSON.stringify({ page: page, source: source, champs: champs, origine: origine || "" })); return true; }
     catch (e) { return false; }
   }
+  // Champs que le Mini-scanner peut remplir (CIBLES de mini-scanner.html), page par page : [nom affiché,
+  // true si le champ garde sa valeur]. Un champ non reçu n'a pas été lu sur la carte grise : il est vidé,
+  // sinon la valeur de l'exemple (date B, CO₂…) passerait pour celle du véhicule. Un choix sans position
+  // vide garde sa valeur et l'avis demande de le vérifier.
+  var CHAMPS_CARTE = {
+    "tvs.html": { immat: ["immatriculation (A)"], marque: ["marque (D.1)"], modele: ["modèle (D.3)"], b: ["première immatriculation (B)"],
+                  categorie: ["catégorie (J)", true], genre: ["genre (J.1)", true], carrosserie: ["carrosserie (J.3)"], places: ["places assises (S.1)"],
+                  energie: ["énergie (P.3)"], co2: ["CO₂ (V.7)"], cv: ["puissance fiscale (P.6)"], euro: ["norme Euro (V.9)"],
+                  reception: ["réception européenne (K)", true] },
+    "plafond-vehicule.html": { vehicule: ["véhicule (A)"], co2: ["CO₂ (V.7)"], norme: ["mesure du CO₂, WLTP ou NEDC (d'après la date B)", true],
+                               ancien: ["mise en circulation avant le 2 juin 2004 (d'après la date B)", true] },
+    "avantage-nature.html": { immat: ["immatriculation (A)"], vehicule: ["marque et modèle (D.1, D.3)"],
+                              electrique: ["véhicule 100 % électrique (d'après l'énergie P.3)", true], age: ["âge du véhicule (d'après la date B)", true] }
+  };
+  // Vide les champs non lus et rend la phrase qui les nomme (« » si tout a été lu).
+  function champsNonLus(page, champs) {
+    var table = CHAMPS_CARTE[page] || {}, vides = [], gardes = [];
+    Object.keys(table).forEach(function (id) {
+      var champ = $(id);
+      if (!champ || champs.some(function (c) { return c.id === id; })) return;
+      if (table[id][1]) { gardes.push(table[id][0]); return; }
+      vides.push(table[id][0]);
+      champ.value = "";
+      champ.dispatchEvent(new Event("input", { bubbles: true }));
+      champ.dispatchEvent(new Event("change", { bubbles: true }));
+    });
+    return (vides.length ? " Non lu sur la carte grise, à renseigner : " + vides.join(", ") + "." : "") +
+           (gardes.length ? " Non lu sur la carte grise, choix à vérifier avant de retenir le résultat : " + gardes.join(", ") + "." : "");
+  }
   function remplitChamp(c) {
     var champ = $(c.id);
     if (!champ) return false;
@@ -4204,13 +4342,14 @@ window.MiniOutils = (function () {
     var page = location.pathname.split("/").pop() || "index.html";
     if (!d || d.page !== page || !d.champs) return;
     try { sessionStorage.removeItem(CLE_SCANNER); } catch (e) {}
+    var nonLus = d.origine ? "" : champsNonLus(page, d.champs);
     var faits = d.champs.filter(remplitChamp).length;
     var panneau = document.querySelector("main .panel");
     if (!faits || !panneau) return;
     var avis = document.createElement("p");
     avis.className = "scanner-recu";
     avis.textContent = faits + " champ" + (faits > 1 ? "s repris" : " repris") + " du " + (d.origine || "Mini-scanner") + (d.source ? " (« " + d.source + " »)" : "") +
-                       " : " + (faits > 1 ? "ils sont surlignés" : "il est surligné") + " ci-dessous." + (d.origine ? "" : " Vérifiez-les avant de copier les écritures.");
+                       " : " + (faits > 1 ? "ils sont surlignés" : "il est surligné") + " ci-dessous." + (d.origine ? "" : " Vérifiez-les avant de copier les écritures.") + nonLus;
     var titre = panneau.querySelector(".barre") || panneau.querySelector(".eyebrow");
     panneau.insertBefore(avis, titre ? titre.nextSibling : panneau.firstChild);
   }
@@ -4589,11 +4728,11 @@ window.MiniOutils = (function () {
   document.addEventListener("DOMContentLoaded", recoitFichiers);
   chargeDossiers();
 
-  return { VERSION: VERSION, $: $, centimes: centimes, taux: centiemes, ecritureMontant: ecritureMontant, refusMontants: refusMontants, refusDate: refusDate, refusColonnes: refusColonnes, deux: deux, code6: code6, affiche: affiche, lireDate: lireDate,
+  return { VERSION: VERSION, $: $, centimes: centimes, taux: centiemes, ecritureMontant: ecritureMontant, estTitres: estTitres, titresCollage: titresCollage, refusMontants: refusMontants, refusDate: refusDate, refusColonnes: refusColonnes, deux: deux, code6: code6, affiche: affiche, lireDate: lireDate,
            decale: decale, dateFr: dateFr, copierTexte: copierTexte, pressePapiers: pressePapiers, fete: fete, tempsGagne: tempsGagne, verifieVersion: verifieVersion, rendre: rendre, texteACopier: texteACopier, texteLignes: texteLignes, brancher: brancher,
            annuaire: annuaire, sirenValide: sirenLuhn, sigleForme: sigleForme, avecForme: avecForme,
            envoieScanner: envoieScanner, fenetreLocal: fenetreLocal, brancheLocal: brancheLocal, aLaLigne: aLaLigne, afficheNote: afficheNote, calculs: calculs,
-           TRACE_COMPTE: TRACE_COMPTE, touches: touches, notifie: notifie, annulable: annulable, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, etatPage: function () { return etatDeLaPage; },
+           TRACE_COMPTE: TRACE_COMPTE, touches: touches, notifie: notifie, annulable: annulable, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
            // Outils PRO : { cle (nom de la page sans « .html », utilisé dans la table « acces »), nom, fichier }.
            outilsPro: OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD, REFERENTIEL, WIKI_OUTIL).filter(function (o) { return o.pro; }).map(function (o) {
              return { cle: o.fichier.replace(/\.html$/, ""), nom: o.nom, fichier: o.fichier };

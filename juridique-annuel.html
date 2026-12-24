@@ -64,6 +64,7 @@
   .ja-associe-tete select { height: 34px; padding: 0 6px; font: 13px var(--sans); color: var(--ink); background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: 6px; min-width: 0; }
   .ja-associe-tete input { height: 34px; padding: 0 10px; font: 14px var(--sans); color: var(--ink); background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: 6px; min-width: 0; }
   .ja-associe-tete input.ja-parts { font-family: var(--mono); font-size: 13px; text-align: right; }
+  .ja-associe-tete input.ja-parts.erreur { border-color: var(--rouge); background: var(--voile-rouge); }
   .ja-associe-tete input:focus { outline: 2px solid var(--blue-texte); outline-offset: 1px; }
   .ja-retirer { width: 32px; height: 32px; display: grid; place-items: center; border: 0; border-radius: var(--rayon-s); background: none; color: var(--muted); cursor: pointer; }
   .ja-retirer:hover, .ja-retirer:focus-visible { background: var(--voile-rouge); color: var(--rouge); }
@@ -151,7 +152,7 @@
 <dialog class="fenetre import" id="fenetreImport" aria-labelledby="importTitre">
   <div class="fenetre-corps">
     <div class="barre"><p class="eyebrow" id="importTitre">Importer la balance ou le FEC</p><button class="fermer" type="button" id="importFermer" aria-label="Fermer" title="Fermer"></button></div>
-    <p class="aide-bloc">Collez la balance copiée depuis le logiciel comptable (une ligne par compte, le numéro puis les montants en fin de ligne), ou choisissez le FEC. Les capitaux propres (classe 1) donnent le montant distribuable ; les comptes 455 donnent les comptes courants d'associés, un par compte ou par compte auxiliaire. Rien n'est envoyé.</p>
+    <p class="aide-bloc">Collez la balance copiée depuis le logiciel comptable (une ligne par compte, le numéro puis les montants en fin de ligne), ou choisissez le FEC. Les capitaux propres (classe 1) donnent le montant distribuable ; les comptes 455 donnent les comptes courants d'associés, un par compte ou par compte auxiliaire ; les intérêts courus (4558) sont portés sur le compte courant de l'associé s'il est seul, ou nommé dans l'intitulé, sinon signalés comme restant à répartir, de même que les intérêts du compte 6615 qui n'y figurent pas. Si un compte courant du groupe (451) est créditeur, les intérêts du 6615 non lus au 455 restent à répartir : complétez « Intérêts crédités » dans les fiches, ou la ligne « Intérêts revenant au groupe » sous les associés. Rien n'est envoyé.</p>
     <div class="reglages">
       <div><label for="importFormat">Colonnes de montants</label>
         <select id="importFormat"><option value="comparative">Solde N puis solde N-1</option><option value="solde">Un seul solde</option><option value="debitcredit">Débit puis crédit</option></select></div>
@@ -203,10 +204,10 @@
         <div>
           <div class="champ"><label for="dirigeant">Dirigeant<span class="aide">Prénom et nom ; signe les documents</span></label><input id="dirigeant" type="text" placeholder="Claire MARCHAL" autocomplete="off"></div>
           <div class="champ"><label for="cloture">Date de clôture</label><input id="cloture" type="date"></div>
-          <div class="champ"><label for="dateAG">Date de l'assemblée<span class="aide">Ou des décisions de l'associé unique ; vide : six mois après la clôture</span></label><input id="dateAG" type="date"></div>
+          <div class="champ"><label for="dateAG">Date de l'assemblée<span class="aide">Ou des décisions de l'associé unique ; vide : six mois après la clôture, fin de mois à fin de mois</span></label><input id="dateAG" type="date"></div>
           <div class="champ"><label for="heureAG">Heure<span class="aide">De l'assemblée</span></label><input id="heureAG" type="text" placeholder="14 heures" autocomplete="off"></div>
           <div class="champ"><label for="lieuAG">Lieu<span class="aide">Vide : au siège social</span></label><input id="lieuAG" type="text" placeholder="au siège social" autocomplete="off"></div>
-          <div class="champ"><label for="datePaiement">Mise en paiement<span class="aide">Des dividendes, dans les neuf mois de la clôture</span></label><input id="datePaiement" type="date"></div>
+          <div class="champ"><label for="datePaiement">Mise en paiement<span class="aide">Des dividendes, dans les neuf mois de la clôture, de date à date (30/06 : 30/03)</span></label><input id="datePaiement" type="date"></div>
           <div class="champ"><label for="dateRapport">Date des rapports<span class="aide">Et des convocations ; vide : 15 jours avant l'assemblée</span></label><input id="dateRapport" type="date"></div>
         </div>
       </div>
@@ -240,7 +241,7 @@
           </div>
           <div class="ja-bloc">
             <h3 class="ja-bloc-titre">Affectation du résultat</h3>
-            <p class="ja-aide">Réserve légale : vide, l'outil dote le minimum légal (5 % du bénéfice diminué des pertes antérieures, jusqu'à 10 % du capital). Le solde va au report à nouveau.</p>
+            <p class="ja-aide">Réserve légale : vide, l'outil dote le minimum légal (5 % du bénéfice diminué des pertes antérieures, jusqu'à 10 % du capital). Le solde va au report à nouveau. Dans une société civile (SCI, SC), le bénéfice distribuable n'est qu'un repère : une distribution au-delà donne une alerte, à vérifier avec les statuts. Le dividende par titre est arrondi au centime dans l'acte : seule la répartition par associé retombe sur le total.</p>
             <div class="ja-lignes" id="lignesAffectation"></div>
             <p class="ja-sep">Dividendes des trois exercices précédents (article 243 bis du CGI)</p>
             <div class="ja-lignes" id="lignesAnterieurs"></div>
@@ -249,7 +250,7 @@
           </div>
           <div class="ja-bloc">
             <h3 class="ja-bloc-titre">Associés et comptes courants<span class="ja-nb" id="nbAssocies"></span></h3>
-            <p class="ja-aide">Une fiche par associé : nombre de parts ou d'actions, puis les mouvements du compte courant sur l'exercice (455).</p>
+            <p class="ja-aide">Une fiche par associé : nombre de parts ou d'actions, puis les mouvements du compte courant sur l'exercice (455). Les intérêts sont ceux crédités au compte, nets d'un éventuel prélèvement. Un compte mouvementé puis soldé avant la clôture est cité au rapport spécial.</p>
             <ul class="ja-associes" id="associes"></ul>
             <button class="ja-ajout" id="ajoutAssocie" type="button">+ Ajouter un associé</button>
             <div class="ja-lignes" id="totauxCC"></div>
@@ -306,6 +307,7 @@
     ["primes", "Primes d'émission, de fusion, d'apport", "104"],
     ["reeval", "Écarts de réévaluation", "105"],
     ["legale", "Réserve légale", "1061"],
+    ["indispo", "Réserves indisponibles", "1062"],
     ["statut", "Réserves statutaires ou contractuelles", "1063"],
     ["reglementees", "Réserves réglementées", "1064"],
     ["autres", "Autres réserves", "1068"],
@@ -351,10 +353,30 @@
   // ---------- État hors des champs : associés et comptes courants ----------
   var etat, rang = 0;
   function associeVide() { rang += 1; return { id: "a" + rang, compte: "", civ: "Monsieur", taux: "", nom: "", parts: "", ouverture: "", apports: "", retraits: "", interets: "" }; }
-  function etatVide() { return { associes: [associeVide()] }; }
+  // interets : total, en centimes, des intérêts lus en comptabilité quand une part reste à répartir entre les associés.
+  // groupe : un compte courant du groupe (451…) est créditeur, la part à répartir peut lui revenir (champ « interetsGroupe »).
+  // solde455 : solde, en centimes, des comptes 455 à la clôture lus en comptabilité (null : aucun import).
+  // cloturesLues : clôture de la comptabilité lue (date saisie à l'import, date du FEC). Ces deux montants ne valent que pour elle.
+  function etatVide() { return { associes: [associeVide()], interets: 0, groupe: false, solde455: null, cloturesLues: [] }; }
   etat = etatVide();
+  function clotureSaisie() { var d = M.lireDate($("cloture").value); return d ? M.dateFr(d) : ""; }
+  // Import fait avant la saisie de la clôture : il vaut pour la première date saisie.
+  function lieCloture() {
+    var d = clotureSaisie();
+    if (d && !etat.cloturesLues.length && (etat.interets || etat.solde455 !== null)) etat.cloturesLues = [d];
+  }
+  // Clôture passée à un autre exercice que celui de la comptabilité lue : intérêts et solde des 455 ne sont plus comparables.
+  function autreExercice() { var d = clotureSaisie(); return !!d && etat.cloturesLues.length > 0 && etat.cloturesLues.indexOf(d) === -1; }
   function cc(x) { var v = M.centimes(x); return isNaN(v) ? 0 : v; }
-  function parts(a) { var n = parseInt(String(a.parts).replace(/\s/g, ""), 10); return isNaN(n) || n < 0 ? 0 : n; }
+  // Nombre de titres : un entier. « 1.000 » se lit 1 000 (un point n'y sépare que des milliers), « 100,00 » se lit 100 ;
+  // toute autre décimale est illisible (NaN), signalée en rouge et comptée pour zéro.
+  function litParts(t) {
+    t = String(t == null ? "" : t).replace(/\s/g, "").replace(/[a-zà-ÿ]+$/i, "");
+    if (!t) return 0;
+    if (/^\d{1,3}(\.\d{3})+$/.test(t)) t = t.replace(/\./g, "");
+    return /^\d+([.,]0{1,2})?$/.test(t) ? parseInt(t, 10) : NaN;
+  }
+  function parts(a) { var n = litParts(a.parts); return isNaN(n) ? 0 : n; }
 
   // ---------- Saisie : capitaux propres et affectation ----------
   function ligneSaisie(conteneur, id, libelle, compte, place) {
@@ -393,6 +415,8 @@
     ligneSaisie($("lignesAnterieurs"), x[0], x[1], "", "0,00");
   });
   ligneSaisie($("lignesDepenses"), "depenses", "Dépenses non déductibles", "", "0,00");
+  // Montré seulement si un compte courant du groupe est créditeur dans la comptabilité lue.
+  var ligneGroupe = ligneSaisie($("totauxCC"), "interetsGroupe", "Intérêts revenant au groupe", "451", "0,00").parentNode;
   var vTotalCC = ligneCalcul($("totauxCC"), "Total des comptes courants à la clôture", "total");
   var vDivParTitre = ligneCalcul($("totauxCC"), "Dividende par titre", "sous");
 
@@ -411,24 +435,42 @@
     r.dot = r.dotSaisie ? c("dotLegale") : r.dotMin;
     r.total = r.resultat + r.ran + r.prelev;
     r.nouveauRan = r.total - r.dot - r.versAutres - r.dividendes;
-    r.distribuable = r.resultat + r.ran - r.dot;
+    // Un bénéfice distribuable n'est jamais négatif : un solde débiteur le ramène à zéro.
+    r.soldeDistrib = r.resultat + r.ran - r.dot;
+    r.distribuable = Math.max(0, r.soldeDistrib);
     r.cpApres = r.totalCP - r.dividendes;
     r.legaleApres = r.legale + r.dot;
     r.autresApres = r.autres + r.versAutres - r.prelev;
-    // Associés : parts, dividende (le dernier porte l'arrondi), compte courant à la clôture.
+    // Associés : parts, dividende (arrondi aux plus forts restes), compte courant à la clôture.
     r.parts = etat.associes.reduce(function (t, a) { return t + parts(a); }, 0);
-    var reste = r.dividendes, avecParts = etat.associes.filter(function (a) { return parts(a) > 0; });
     r.associes = etat.associes.map(function (a) {
       var p = parts(a), o = { a: a, parts: p, ouverture: cc(a.ouverture), apports: cc(a.apports), retraits: cc(a.retraits), interets: cc(a.interets) };
       o.cloture = o.ouverture + o.apports - o.retraits + o.interets;
-      o.dividende = 0; o.arrondi = false;
-      if (r.parts && p) {
-        if (a === avecParts[avecParts.length - 1]) { o.dividende = reste; o.arrondi = reste !== Math.round(r.dividendes * p / r.parts); }
-        else { o.dividende = Math.round(r.dividendes * p / r.parts); reste -= o.dividende; }
-      }
+      o.dividende = 0; o.arrondi = 0;
       return o;
     });
+    var perime = autreExercice();
+    r.solde455 = perime ? null : etat.solde455;
+    r.groupe = !perime && etat.groupe;
+    r.interetsGroupe = r.groupe ? cc($("interetsGroupe").value) : 0;
+    r.interetsARepartir = Math.max(0, (perime ? 0 : etat.interets || 0) - r.interetsGroupe - r.associes.reduce(function (t, o) { return t + o.interets; }, 0));
+    // Dividendes : chacun reçoit sa part au centime inférieur, puis les centimes restants vont un à un
+    // aux plus forts restes. Le total tombe juste et l'écart avec la part exacte reste sous le centime.
+    if (r.parts) {
+      var entier = Math.floor(r.dividendes / r.parts), surplus = r.dividendes - entier * r.parts, reste = r.dividendes;
+      var servis = r.associes.filter(function (o) { return o.parts; });
+      servis.forEach(function (o) {
+        o.dividende = entier * o.parts + Math.floor(surplus * o.parts / r.parts);
+        o.reste = surplus * o.parts % r.parts;
+        reste -= o.dividende;
+      });
+      servis.slice().sort(function (x, y) { return y.reste - x.reste; }).slice(0, reste).forEach(function (o) { o.dividende += 1; });
+      // Centime ajouté ou retiré par rapport à l'arrondi ordinaire : la piste de calcul le montre.
+      servis.forEach(function (o) { o.arrondi = o.dividende - Math.round(r.dividendes * o.parts / r.parts); });
+    }
     r.totalCC = r.associes.reduce(function (t, o) { return t + o.cloture; }, 0);
+    // Écart entre les fiches et les comptes 455 lus (intérêts comptés deux fois, compte non repris…).
+    r.ecart455 = r.solde455 === null ? 0 : r.totalCC - r.solde455;
     r.divParTitre = r.parts ? r.dividendes / r.parts : 0;
     r.moitie = !!(f.moitie && r.capital && r.cpApres < r.capital / 2);
     r.seul = f.seul || etat.associes.filter(function (a) { return a.nom.trim() || parts(a); }).length === 1;
@@ -464,8 +506,10 @@
       ["−", "Dividendes", r.dividendes], ["=", "Au report à nouveau", r.nouveauRan]] });
     piste(vDistribuable, r.distribuable, { contexte: "Affectation", titre: "Bénéfice distribuable", lignes: [
       ["", "Résultat de l'exercice", r.resultat], [r.ran < 0 ? "−" : "+", "Report à nouveau antérieur", Math.abs(r.ran)],
-      ["−", "À la réserve légale", r.dot], ["=", "Bénéfice distribuable", r.distribuable]],
-      note: "Article L. 232-11 du Code de commerce. Les réserves disponibles s'y ajoutent si l'assemblée décide de les prélever." });
+      ["−", "À la réserve légale", r.dot]].concat(r.soldeDistrib < 0
+        ? [["=", "Solde", r.soldeDistrib], ["=", "Bénéfice distribuable", r.distribuable, "solde négatif, ramené à zéro"]]
+        : [["=", "Bénéfice distribuable", r.distribuable]]),
+      note: forme().civile ? "Repère de prudence : dans une société civile, ce sont les statuts qui règlent la distribution." : "Article L. 232-11 du Code de commerce. Les réserves disponibles s'y ajoutent si l'assemblée décide de les prélever." });
     piste(vCPApres, r.cpApres, { contexte: "Affectation", titre: "Capitaux propres après affectation", sources: ["totalCP"], lignes: [
       ["", "Total des capitaux propres", r.totalCP], ["−", "Dividendes", r.dividendes], ["=", "Capitaux propres après affectation", r.cpApres]] });
     piste(vTotalCC, r.totalCC, r.associes.length ? { contexte: "Comptes courants", titre: "Total à la clôture",
@@ -500,13 +544,15 @@
         ["", "Solde à l'ouverture", o.ouverture], ["+", "Apports", o.apports], ["−", "Remboursements", o.retraits],
         ["+", "Intérêts crédités", o.interets], ["=", "Compte courant à la clôture", o.cloture]] });
       if (r.dividendes && r.parts) bloc("Dividende", o.dividende, { contexte: nom, titre: "Dividende revenant à l'associé", lignes: o.arrondi
-        ? [["", "Dividendes", r.dividendes], ["−", "Dividendes des autres associés", r.dividendes - o.dividende], ["=", "Dividende revenant à l'associé", o.dividende]]
+        ? [["", "Dividendes", r.dividendes], ["×", "Titres de l'associé", String(o.parts)], ["÷", "Titres de la société", String(r.parts)], ["=", "Part arrondie au centime", o.dividende - o.arrondi],
+           [o.arrondi < 0 ? "−" : "+", "Ajustement d'arrondi", Math.abs(o.arrondi)], ["=", "Dividende revenant à l'associé", o.dividende]]
         : [["", "Dividendes", r.dividendes], ["×", "Titres de l'associé", String(o.parts)], ["÷", "Titres de la société", String(r.parts)], ["=", "Dividende revenant à l'associé", o.dividende]],
-        note: o.arrondi ? "Dernier associé : il reçoit le solde, pour que le total des dividendes tombe juste au centime." : "" });
+        note: o.arrondi ? "Les centimes d'arrondi vont aux plus forts restes, pour que le total des dividendes tombe juste au centime." : "" });
     });
     $("nbAssocies").textContent = etat.associes.length + (etat.associes.length > 1 ? " associés" : " associé") + (r.parts ? " · " + nb(r.parts) + " titres" : "");
     // Montants illisibles signalés en rouge.
     Array.prototype.forEach.call(document.querySelectorAll(".ja-montant"), function (i) { i.classList.toggle("erreur", isNaN(M.centimes(i.value))); });
+    Array.prototype.forEach.call(document.querySelectorAll(".ja-parts"), function (i) { i.classList.toggle("erreur", isNaN(litParts(i.value))); });
   }
 
   // ---------- Fiches des associés ----------
@@ -646,19 +692,39 @@
     var f = forme(), l = [], cl = jour("cloture"), ag = dateAG();
     if (f.legale && r.dotSaisie && r.dot < r.dotMin) l.push(["bloquant", "Réserve légale", "dotation de " + eur(r.dot) + " inférieure au minimum légal de " + eur(r.dotMin) + " (article L. 232-10 du Code de commerce)."]);
     if (r.dot > Math.max(0, r.total)) l.push(["bloquant", "Réserve légale", "dotation supérieure au total à affecter."]);
-    if (r.dividendes && r.dividendes > Math.max(0, r.distribuable) + r.prelev) l.push(["bloquant", "Dividendes", eur(r.dividendes) + " distribués pour un bénéfice distribuable de " + eur(Math.max(0, r.distribuable)) + (r.prelev ? " et " + eur(r.prelev) + " prélevés sur les réserves" : "") + " (article L. 232-11)."]);
+    // Le report à nouveau absorberait l'excédent : on n'affecte pas plus que le total disponible.
+    var affecte = r.dot + r.versAutres + r.dividendes, dispo = Math.max(0, r.total);
+    if (r.versAutres && r.dot <= dispo && affecte > dispo) l.push(["bloquant", "Affectation", eur(affecte) + " affectés (réserve légale, autres réserves et dividendes) pour un total à affecter de " + eur(dispo) + ", soit " + eur(affecte - dispo) + " de trop."]);
+    // Société civile : pas de bénéfice distribuable légal, les statuts règlent la distribution. Simple alerte de prudence.
+    var STATUTS = " Dans une société civile, la distribution suit les statuts et la décision des associés : vérifiez-les.";
+    if (r.dividendes && r.dividendes > r.distribuable + r.prelev) l.push(f.civile
+      ? ["alerte", "Dividendes", eur(r.dividendes) + " distribués, plus que le résultat et le report à nouveau (" + eur(r.distribuable) + ")" + (r.prelev ? " et les " + eur(r.prelev) + " prélevés sur les réserves" : "") + "." + STATUTS]
+      : ["bloquant", "Dividendes", eur(r.dividendes) + " distribués pour un bénéfice distribuable de " + eur(r.distribuable) + (r.prelev ? " et " + eur(r.prelev) + " prélevés sur les réserves" : "") + " (article L. 232-11)."]);
     if (r.prelev > r.autres) l.push(["bloquant", "Prélèvement", "prélèvement de " + eur(r.prelev) + " supérieur aux autres réserves disponibles (" + eur(r.autres) + ")."]);
-    if (r.dividendes && r.cpApres < r.capital + r.legaleApres + r.statut + r.reeval) l.push(["bloquant", "Dividendes", "après distribution, les capitaux propres (" + eur(r.cpApres) + ") seraient inférieurs au capital augmenté des réserves que la loi ou les statuts ne permettent pas de distribuer (article L. 232-11)."]);
+    if (r.dividendes && r.cpApres < r.capital + r.legaleApres + r.indispo + r.statut + r.reeval) l.push(f.civile
+      ? ["alerte", "Dividendes", "après distribution, les capitaux propres (" + eur(r.cpApres) + ") seraient inférieurs au capital augmenté des réserves indisponibles et statutaires." + STATUTS]
+      : ["bloquant", "Dividendes", "après distribution, les capitaux propres (" + eur(r.cpApres) + ") seraient inférieurs au capital augmenté des réserves que la loi ou les statuts ne permettent pas de distribuer (article L. 232-11)."]);
     if (f.moitie && r.capital && r.cpApres < r.capital / 2) l.push(["alerte", "Capitaux propres", "inférieurs à la moitié du capital social (" + eur(r.cpApres) + " pour " + eur(r.capital) + ") : consultation des associés sur la dissolution anticipée dans les quatre mois de l'approbation (article " + f.moitie + ")."]);
     if (cl && ag) {
-      var limite = new Date(cl.getFullYear(), cl.getMonth() + 6 + (cl.getDate() === new Date(cl.getFullYear(), cl.getMonth() + 1, 0).getDate() ? 1 : 0), cl.getDate() === new Date(cl.getFullYear(), cl.getMonth() + 1, 0).getDate() ? 0 : cl.getDate());
-      if (ag > limite) l.push(["alerte", "Délai", "assemblée du " + dateLongue(ag) + ", après le délai de six mois (" + dateLongue(limite) + ") : prorogation à demander au président du tribunal de commerce."]);
+      var limite = dateAGParDefaut();
+      // Six mois : la loi les impose à la SARL et à la société à associé unique (articles L. 223-26, L. 223-31 et L. 227-9).
+      // SAS à plusieurs associés : le délai vient des statuts ; société civile : article 1856 du Code civil.
+      if (ag > limite) {
+        if (f.civile) l.push(["info", "Délai", "assemblée du " + dateLongue(ag) + ", plus de six mois après la clôture : la gérance rend compte aux associés au moins une fois dans l'année (article 1856 du Code civil) ; vérifiez le délai prévu par les statuts."]);
+        else if (f.cle === "sas" && !r.seul) l.push(["info", "Délai", "assemblée du " + dateLongue(ag) + ", plus de six mois après la clôture : la loi ne fixe pas de délai d'approbation à la SAS à plusieurs associés ; vérifiez celui prévu par les statuts."]);
+        else l.push(["alerte", "Délai", "assemblée du " + dateLongue(ag) + ", après le délai de six mois (" + dateLongue(limite) + ") : prorogation à demander au président du tribunal de commerce."]);
+      }
       if (ag < cl) l.push(["bloquant", "Date", "la date de l'assemblée précède la clôture."]);
     }
     var remuneres = r.associes.filter(function (o) { return o.interets && !String(o.a.taux).trim(); });
     if (remuneres.length) l.push(["alerte", "Comptes courants", "taux de rémunération à saisir pour " + remuneres.map(function (o) { return o.a.nom.trim() || "l'associé"; }).join(", ") + " (repris au rapport spécial et au procès-verbal)."]);
-    var dp = jour("datePaiement");
-    if (dp && cl && r.dividendes && dp > new Date(cl.getFullYear(), cl.getMonth() + 9, cl.getDate())) l.push(["alerte", "Dividendes", "mise en paiement plus de neuf mois après la clôture : prolongation à demander au président du tribunal de commerce (article L. 232-13)."]);
+    if (r.interetsARepartir) l.push(["alerte", "Comptes courants", eur(r.interetsARepartir) + " d'intérêts des comptes courants, lus en comptabilité, restent à répartir entre " + (r.groupe ? "associés et groupe (« Intérêts crédités » des fiches, ou « Intérêts revenant au groupe »). Ceux d'un associé, s'ils sont déjà compris dans le solde de son compte 455, sont à retirer de ses apports ou, s'ils ont été versés, à ajouter à ses remboursements." : "les associés (« Intérêts crédités » des fiches).") +
+      (!r.groupe && r.solde455 !== null && !r.ecart455 ? " Ils sont déjà compris dans le solde des comptes 455 : retirez-les des apports ou, s'ils ont été versés, ajoutez-les aux remboursements." : "")]);
+    else if (r.ecart455) l.push(["alerte", "Comptes courants", "les fiches donnent " + eur(r.totalCC) + " à la clôture, les comptes 455 lus en comptabilité " + eur(r.solde455) + " (écart de " + eur(r.ecart455) + ") : " +
+      (r.ecart455 > 0 && r.associes.some(function (o) { return o.interets; }) ? "si les intérêts saisis étaient déjà compris dans les apports, retirez-les des apports ; s'ils ont été versés, ajoutez-les aux remboursements." : "vérifiez les fiches des associés.")]);
+    // Sociétés commerciales : neuf mois de date à date ; à défaut de quantième identique, dernier jour du mois (31/12 → 30/09).
+    var dp = jour("datePaiement"), limiteDiv = cl ? M.decale({ j: cl.getDate(), m: cl.getMonth() + 1, a: cl.getFullYear() }, 9) : null;
+    if (!f.civile && dp && cl && r.dividendes && dp > new Date(limiteDiv.a, limiteDiv.m - 1, limiteDiv.j)) l.push(["alerte", "Dividendes", "mise en paiement plus de neuf mois après la clôture : prolongation à demander au président du tribunal de commerce (article L. 232-13)."]);
     var rap = dateRapport();
     if (!r.seul && rap && ag) {
       var jours = Math.round((ag - rap) / 864e5);
@@ -670,6 +736,7 @@
     if (r.totalCP && r.capital && r.parts === 0) l.push(["alerte", "Associés", "nombre de titres à saisir pour répartir les dividendes et compléter le procès-verbal."]);
     var invalides = Array.prototype.filter.call(document.querySelectorAll(".ja-montant"), function (i) { return isNaN(M.centimes(i.value)); }).length;
     if (invalides) l.push(["bloquant", "Saisie", invalides + (invalides > 1 ? " montants illisibles (en rouge)." : " montant illisible (en rouge).")]);
+    if (etat.associes.some(function (a) { return isNaN(litParts(a.parts)); })) l.push(["bloquant", "Saisie", "nombre de titres illisible (en rouge) : saisissez un nombre entier."]);
     return l;
   }
   function rendControles(l) {
@@ -692,6 +759,7 @@
     majChiffres(r); rendChoix(docs);
     var doc = docs.filter(function (x) { return x.cle === docChoisi; })[0];
     rendDoc(doc, l.filter(function (x) { return x[0] !== "info"; }).length); rendControles(l);
+    ligneGroupe.style.display = r.groupe ? "" : "none";
     M.navigationFleches($("cadreChiffres"), ".a-piste");
     dernier = { r: r, docs: docs, doc: doc };
   }
@@ -699,6 +767,17 @@
   $("forme").addEventListener("change", function () {
     var v = forme().civile ? "ir" : "is";
     if ($("imposition").value !== v) { $("imposition").value = v; $("imposition").dispatchEvent(new Event("change", { bubbles: true })); }
+  });
+  // Clôture modifiée après un import : date corrigée (les montants lus restent comparés aux fiches, choix par défaut)
+  // ou passage à l'exercice suivant (ils sont oubliés). Rien ne permet de trancher à la place de l'utilisateur.
+  $("cloture").addEventListener("change", function () {
+    lieCloture();
+    if (!autreExercice() || (!etat.interets && etat.solde455 === null)) return;
+    var avant = etat.cloturesLues[0], d = clotureSaisie();
+    etat.cloturesLues = [d];
+    maj();
+    M.confirmer("Passer à un autre exercice ?", "La clôture passe du " + avant + " au " + d + ". Si vous corrigez seulement la date, choisissez « Annuler » : la date est gardée, et les comptes courants lus en comptabilité restent comparés aux fiches. Si vous préparez un autre exercice, ces montants (solde des comptes 455, intérêts à répartir) ne seront plus comparés.",
+      "Autre exercice", function () { etat.interets = 0; etat.groupe = false; etat.solde455 = null; etat.cloturesLues = []; maj(); }, true);
   });
   $("contenu").addEventListener("input", function (e) { if (e.target.closest("#cadreSociete, .ja-lignes, #cadreChiffres")) maj(); });
   $("contenu").addEventListener("change", function (e) { if (e.target.closest("#cadreSociete, .ja-lignes, #cadreChiffres")) maj(); });
@@ -749,15 +828,17 @@
     f.ligne("Dividendes", eur(r.dividendes)); f.ligne("Au report à nouveau", eur(r.nouveauRan), { gras: true });
     f.ligne("Bénéfice distribuable", eur(r.distribuable)); f.ligne("Capitaux propres après affectation", eur(r.cpApres));
     f.section("Associés et comptes courants");
-    f.tableau([{ nom: "Associé", largeur: 129 }, { nom: "Titres", largeur: 50, droite: true }, { nom: "Ouverture", largeur: 64, droite: true }, { nom: "Apports", largeur: 64, droite: true },
-               { nom: "Rembours.", largeur: 64, droite: true }, { nom: "Clôture", largeur: 64, droite: true }, { nom: "Dividende", largeur: 64, droite: true }],
-      r.associes.map(function (o, k) { return [o.a.nom.trim() || "Associé " + (k + 1), String(o.parts || ""), M.affiche(o.ouverture), M.affiche(o.apports), M.affiche(o.retraits), M.affiche(o.cloture), M.affiche(o.dividende)]; })
-        .concat([Object.assign(["Total", String(r.parts || ""), "", "", "", M.affiche(r.totalCC), M.affiche(r.dividendes)], { gras: true })]));
+    f.tableau([{ nom: "Associé", largeur: 105 }, { nom: "Titres", largeur: 40, droite: true }, { nom: "Ouverture", largeur: 59, droite: true }, { nom: "Apports", largeur: 59, droite: true },
+               { nom: "Rembours.", largeur: 59, droite: true }, { nom: "Intérêts", largeur: 59, droite: true }, { nom: "Clôture", largeur: 59, droite: true }, { nom: "Dividende", largeur: 59, droite: true }],
+      r.associes.map(function (o, k) { return [o.a.nom.trim() || "Associé " + (k + 1), String(o.parts || ""), M.affiche(o.ouverture), M.affiche(o.apports), M.affiche(o.retraits), M.affiche(o.interets), M.affiche(o.cloture), M.affiche(o.dividende)]; })
+        .concat([Object.assign(["Total", String(r.parts || ""), "", "", "", "", M.affiche(r.totalCC), M.affiche(r.dividendes)], { gras: true })]));
+    if (r.interetsGroupe) f.ligne("Intérêts du compte 6615 revenant au groupe (451)", eur(r.interetsGroupe));
     var l = controles(r);
     f.section("Contrôles");
     if (!l.length) f.paragraphe("Aucun point bloquant.");
     l.forEach(function (x) { f.paragraphe(x[1] + " : " + x[2], { couleur: x[0] === "bloquant" ? "rouge" : undefined }); });
-    f.texte("Calcul établi à partir des montants saisis. Réserve légale : article L. 232-10 ; bénéfice distribuable : article L. 232-11 du Code de commerce.");
+    f.texte("Calcul établi à partir des montants saisis. " + (forme().civile ? "Bénéfice distribuable : simple repère, les statuts règlent la distribution dans une société civile."
+      : "Réserve légale : article L. 232-10 ; bénéfice distribuable : article L. 232-11 du Code de commerce."));
     f.telecharger(nomFichier("Juridique annuel") + ".pdf");
   }
   $("word").insertAdjacentHTML("afterbegin", M.icone("telecharger", 16));
@@ -775,71 +856,245 @@
   // Soldes signés en centimes : débit positif, crédit négatif. Les capitaux propres et les comptes
   // courants sont des soldes créditeurs : ils sont repris changés de signe.
   var FEC = window.MoteurFec, TR = window.MoteurTransmission, lu = null, fichierFec = null;
-  // Poste des capitaux propres d'un compte (l'ordre compte : 1061, 1063, 1064 avant les autres 106).
+  // Poste des capitaux propres d'un compte (l'ordre compte : 1061 à 1064 avant les autres 106).
   function posteDe(compte) {
-    var regles = [[/^101/, "capital"], [/^104/, "primes"], [/^105/, "reeval"], [/^1061/, "legale"], [/^1063/, "statut"], [/^1064/, "reglementees"],
+    var regles = [[/^101/, "capital"], [/^104/, "primes"], [/^105/, "reeval"], [/^1061/, "legale"], [/^1062/, "indispo"], [/^1063/, "statut"], [/^1064/, "reglementees"],
                   [/^106/, "autres"], [/^11/, "ran"], [/^12/, "resultat"], [/^13/, "subv"], [/^14/, "provreg"]];
     for (var i = 0; i < regles.length; i++) if (regles[i][0].test(compte)) return regles[i][1];
     return "";
   }
-  // Capitaux propres d'une liste de soldes [{ compte, n }]. Sans compte 12 soldé, le résultat est
-  // celui des classes 6 et 7 (balance avant détermination du résultat).
-  function capitauxDe(soldes) {
-    var cp = {}, d = {}, gestion = 0;
+  // Capitaux propres d'une liste de soldes [{ compte, n }]. Compte 12 à zéro : le résultat est celui des
+  // classes 6 et 7 (balance avant détermination du résultat). Compte 12 et classes 6 et 7 tous deux
+  // mouvementés : si les classes 1 à 7 s'équilibrent, le compte 12 est un résultat antérieur non affecté,
+  // repris en report à nouveau ; sinon le compte 12 est retenu, et un écart avec les classes 6 et 7 est signalé.
+  // arrondi : écart d'une balance en euros entiers que le moteur attribue aux arrondis (0 sinon).
+  function capitauxDe(soldes, arrondi) {
+    var cp = {}, d = {}, gestion = 0, total = 0, anterieur = 0, note = "";
     CP.forEach(function (x) { cp[x[0]] = 0; d[x[0]] = []; });
     soldes.forEach(function (l) {
       var k = posteDe(l.compte);
       if (k) { cp[k] -= l.n; d[k].push(l.compte); }
       if (/^[67]/.test(l.compte)) gestion -= l.n;
+      if (/^[1-7]/.test(l.compte)) total += l.n;
     });
     var depuisGestion = !cp.resultat && gestion !== 0;
+    if (cp.resultat && gestion !== 0) {
+      if (Math.abs(total) <= (arrondi || 0)) {
+        anterieur = cp.resultat; cp.ran += anterieur; depuisGestion = true;
+        d.ran = d.ran.concat(d.resultat); d.resultat = [];
+        note = "le compte 12 (" + eur(anterieur) + ") porte un résultat antérieur non affecté, repris en report à nouveau : à affecter avant l'approbation de cet exercice ; le résultat de l'exercice vient des classes 6 et 7";
+      } else if (cp.resultat !== gestion) note = "le compte 12 (" + eur(cp.resultat) + ", retenu) diffère du résultat des classes 6 et 7 (" + eur(gestion) + ") : vérifiez le résultat de l'exercice";
+    }
     if (depuisGestion) cp.resultat = gestion;
-    return { cp: cp, comptes: d, depuisGestion: depuisGestion };
+    return { cp: cp, comptes: d, depuisGestion: depuisGestion, anterieur: anterieur, note: note };
   }
   function lisBalance(texte) {
     var b = TR.lireBalance(texte, $("importFormat").value);
     var soldes = b.comptes.map(function (l) { return { compte: l.compte, libelle: l.intitule, n: Math.round(l.n * 100), p: l.p === null ? null : Math.round(l.p * 100) }; });
     var cc = soldes.filter(function (l) { return /^455/.test(l.compte) && (l.n || l.p); }).map(function (l) {
       var clot = -l.n, ouv = l.p === null ? 0 : -l.p, net = clot - ouv;
-      return { compte: l.compte, nom: l.libelle, ouverture: ouv, apports: Math.max(0, net), retraits: Math.max(0, -net), interets: 0, cloture: clot, sansOuverture: l.p === null };
+      return { compte: l.compte, nom: l.libelle, courus: JM.estInteretsCourus(l.compte, l.libelle), ouverture: ouv, apports: Math.max(0, net), retraits: Math.max(0, -net), interets: 0, sansOuverture: l.p === null };
     });
-    var notes = [], i6615 = soldes.filter(function (l) { return /^6615/.test(l.compte); }).reduce(function (t, l) { return t + l.n; }, 0);
-    // Intérêts des comptes courants (6615) : portés sur le compte courant s'il est seul, sinon à répartir.
+    // Hausse d'un 4558 « Intérêts courus » : des intérêts, comme dans le FEC, pas un apport.
+    cc.forEach(function (x) { if (x.courus) { x.interets = x.apports; x.apports = 0; } });
+    var ri = JM.rattacheInterets(cc), attendus = 0;
+    cc = ri.cc;
+    cc.forEach(function (x) {
+      var net = x.apports - x.retraits;
+      x.apports = Math.max(0, net); x.retraits = Math.max(0, -net); x.cloture = x.ouverture + net + x.interets;
+    });
+    var notes = notesInterets(ri), i6615 = soldes.filter(function (l) { return /^6615/.test(l.compte); }).reduce(function (t, l) { return t + l.n; }, 0);
+    var totalInterets = function () { return cc.reduce(function (t, x) { return t + x.interets; }, 0); };
+    // Plus d'intérêts sur les 4558 qu'en charge (6615) : rien de sûr, le mouvement reste net et l'utilisateur répartit.
+    if (i6615 > 0 && totalInterets() > i6615) cc.forEach(function (x) { var net = x.apports - x.retraits + x.interets; x.interets = 0; x.apports = Math.max(0, net); x.retraits = Math.max(0, -net); });
+    var portes = totalInterets();
+    // Intérêts des comptes courants (6615) : déjà portés par les 4558 nommés, sinon portés sur le compte courant
+    // s'il est seul, sinon à répartir.
     var remuneres = cc.filter(function (x) { return x.cloture > 0; });
-    if (i6615 > 0 && remuneres.length === 1) { var x1 = remuneres[0]; x1.interets = Math.min(i6615, x1.apports); x1.apports -= x1.interets; notes.push("intérêts des comptes courants (6615, " + eur(i6615) + ") portés sur le compte " + x1.compte); }
-    else if (i6615 > 0 && cc.length) notes.push("intérêts des comptes courants (6615) : " + eur(i6615) + " à répartir entre les associés");
+    // Compte courant du groupe (451…) créditeur : la balance ne dit pas à qui reviennent les intérêts. Rien n'est porté
+    // au-delà des 4558 : tout le reste est à répartir.
+    var groupe = groupeCrediteur(soldes), attention = [], aRepartirGroupe = false;
+    if (i6615 > 0 && portes === i6615 && !ri.reste.length) attendus = 0;
+    else if (i6615 > 0 && groupe.length && (cc.length || ri.reste.length)) {
+      attendus = i6615; aRepartirGroupe = true;
+      attention.push("intérêts du compte 6615, " + eur(i6615 - portes) + ", à répartir entre associés et groupe" + texteGroupe(groupe) + " : rien n'est porté d'office, à compléter après la reprise");
+    }
+    else if (i6615 > 0 && remuneres.length === 1 && !ri.reste.length) {
+      // Clôture = ouverture + apports − remboursements + intérêts : le mouvement net s'entend hors intérêts.
+      var x1 = remuneres[0], horsInterets = x1.cloture - x1.ouverture - i6615;
+      x1.interets = i6615; x1.apports = Math.max(0, horsInterets); x1.retraits = Math.max(0, -horsInterets);
+      notes.push("intérêts des comptes courants (6615, " + eur(i6615) + ") portés sur le compte " + x1.compte);
+    }
+    else if (i6615 > 0 && (cc.length || ri.reste.length)) { attendus = i6615; notes.push("intérêts des comptes courants (6615) : " + eur(i6615 - portes) + " à répartir entre les associés"); }
+    else {
+      attendus = ri.reste.reduce(function (t, x) { return t + x.apports - x.retraits + x.interets; }, 0);
+      attendus = attendus > 0 ? attendus + portes : 0;
+    }
     if (b.rejets) notes.push(b.rejets + (b.rejets > 1 ? " lignes ignorées" : " ligne ignorée"));
     if (b.retourne) notes.push("soldes retournés (produits positifs dans la balance collée)");
     if (b.sens === "inconnu") notes.push("sens des soldes non reconnu : vérifiez l'aperçu");
+    if (b.sixColonnes) notes.push("balance à six colonnes : soldes de clôture repris (deux dernières colonnes)");
+    // Mauvaises colonnes lues : trop de colonnes pour le format choisi, ou soldes qui ne s'équilibrent pas
+    // (écart du moteur, nul quand il tient aux arrondis d'une balance en euros entiers).
+    var ecartBalance = Math.round(b.ecartN * 100);
+    var arrondi = ecartBalance ? 0 : Math.abs(soldes.reduce(function (t, l) { return t + l.n; }, 0));
+    // « Débit puis crédit » : deux colonnes qui s'équilibrent chacune à part sont deux soldes, N et N-1.
+    if ($("importFormat").value === "debitcredit") {
+      var deux = TR.lireBalance(texte, "comparative"), rempli = function (cle) { return deux.comptes.some(function (l) { return l[cle]; }); };
+      if (rempli("n") && rempli("p") && !deux.ecartN && !deux.ecartP) attention.push("les deux colonnes s'équilibrent chacune à part : ce sont sans doute les soldes N et N-1, et non des débits et des crédits ; les montants lus seraient faux, choisissez « Solde N puis solde N-1 »");
+    }
+    if (b.colonnesEnTrop) attention.push(b.colonnesEnTrop + " colonnes de montants trouvées, " + ($("importFormat").value === "solde" ? "seule la première est reprise" : "seules les deux premières sont reprises") + " : vérifiez que ce sont les soldes de clôture");
+    if (ecartBalance) attention.push("les soldes lus ne s'équilibrent pas (écart de " + eur(ecartBalance) + ") : vérifiez « Colonnes de montants », ou qu'aucun compte ne manque" + (b.douteux.length ? ", et que " + b.douteux.join(", ") + ", écarté" + (b.douteux.length > 1 ? "s, sont bien des sous-totaux" : ", est bien un sous-total") : ""));
+    if (b.repris.length) attention.push(b.repris.join(", ") + " est égal à la somme de ses comptes de détail, mais compté en plus d'eux pour équilibrer la balance : vérifiez que ce n'est pas un sous-total");
     if (cc.some(function (x) { return x.sansOuverture; })) notes.push("sans solde N-1, le solde des comptes courants est repris en mouvement de l'exercice ; une balance comparative ou le FEC donnent l'ouverture");
     else if (cc.length) notes.push("balance : les mouvements des comptes courants sont nets (apports moins remboursements) ; le FEC les détaille");
-    return { source: "Balance", nb: soldes.length, soldes: soldes, cc: cc, notes: notes, dates: b.dates };
+    return { source: "Balance", nb: soldes.length, soldes: soldes, arrondi: arrondi, cc: cc, attendus: attendus, groupe: aRepartirGroupe, solde455: solde455(ri), notes: notes, attention: attention, dates: b.dates };
+  }
+  // Comptes courants du groupe (451… : compte 45 autre que 455, 456 et 457) créditeurs à l'ouverture ou à la clôture.
+  function groupeCrediteur(soldes) {
+    return soldes.filter(function (l) { return /^45[^567]/.test(l.compte) && (l.n < 0 || l.p < 0); }).map(function (l) { return l.compte; })
+      .filter(function (c, i, t) { return t.indexOf(c) === i; });
+  }
+  function texteGroupe(comptes) { return comptes.length ? " (" + comptes.join(", ") + " créditeur" + (comptes.length > 1 ? "s" : "") + ")" : ""; }
+  // Solde des comptes 455 à la clôture, comptes 4558 à répartir compris ; null sans compte 455.
+  function solde455(ri) {
+    var l = ri.cc.concat(ri.reste);
+    return l.length ? l.reduce(function (t, x) { return t + x.ouverture + x.apports - x.retraits + x.interets; }, 0) : null;
+  }
+  // Comptes 4558 lus : portés sur un compte courant, ou à répartir par l'utilisateur.
+  function notesInterets(ri) {
+    return ri.portes.map(function (p) { return "intérêts courus du compte " + p.de + " portés sur le compte " + p.vers; }).concat(ri.reste.map(function (x) {
+      var d = [["ouverture", x.ouverture], ["mouvement de l'exercice", x.apports - x.retraits + x.interets]].filter(function (y) { return y[1]; });
+      return eur(x.ouverture + x.apports - x.retraits + x.interets) + " d'intérêts courus (" + x.compte + ") à répartir entre les associés" +
+        (x.ouverture ? " (" + d.map(function (y) { return y[0] + " " + eur(y[1]); }).join(", ") + ")" : "");
+    }));
   }
   // FEC : balance recalculée ; comptes courants détaillés, par compte auxiliaire s'il y en a.
-  // Ouverture : journal des à-nouveaux. Intérêts : crédits des écritures qui portent un compte 6615.
+  // Ouverture : écritures d'à-nouveaux. Intérêts : crédits des écritures qui débitent un compte 6615,
+  // moins les débits de celles qui le créditent (extourne), dans la limite de ce crédit.
+  // Les écritures de clôture, qui soldent les comptes, sont écartées.
   function lisFec(texte, nom) {
     var r = FEC.lire(texte, nom);
     if (r.manquantes.length) return { erreur: "FEC non lu : colonnes absentes (" + r.manquantes.join(", ") + ")." };
-    var soldes = FEC.balance(r.lignes).map(function (b) { return { compte: b.compte, libelle: b.libelle, n: b.solde }; });
-    var estAN = function (l) { return /^(r?an|ano|a-?n)\d*$/i.test(l.journal) || /nouveau/i.test(l.journalLib); };
-    var interets = {};
-    r.lignes.forEach(function (l) { if (/^6615/.test(l.compte)) interets[l.journal + "|" + l.num] = true; });
+    var clo = FEC.ecrituresCloture(r.lignes), lignes = FEC.sansCloture(r.lignes, clo);
+    var soldes = FEC.balance(lignes).map(function (b) { return { compte: b.compte, libelle: b.libelle, n: b.solde }; });
+    // À-nouveau : code du journal (AN, RAN, ANO, AN1, ANOUV…), journal intitulé « À nouveaux », ou
+    // libellé « à nouveau » le premier jour du fichier seulement : une vente du « site A nouveau » ou un
+    // « virement présenté à nouveau » en cours d'exercice est un mouvement.
+    var premier = lignes.reduce(function (t, l) { return Math.min(t, FEC.rang(l.date)); }, Infinity);
+    var estAN = function (l) {
+      return /^((r?an|ano|a-?n)\d*|a-?nouv.*)$/i.test(l.journal) || /^(journal)?(des|d|de)?(reports?)?anouveaux?\d*$/.test(simple(l.journalLib)) ||
+        (FEC.rang(l.date) === premier && FEC.estAN(l));
+    };
+    // Compte 6615 par écriture : débits et crédits. Sans numéro, la clé réunit les écritures d'un même
+    // journal et d'un même jour : les intérêts y sont limités au débit du 6615.
+    // charge6615 : charge de l'exercice, hors part d'un compte 45 autre que 455 (451 groupe…).
+    var interets = {}, groupe = JM.partGroupe(lignes, FEC.cleEcriture), charge6615 = 0;
+    lignes.forEach(function (l) {
+      if (!/^6615/.test(l.compte)) return;
+      charge6615 += l.debit - l.credit;
+      var e = interets[FEC.cleEcriture(l)] = interets[FEC.cleEcriture(l)] || { debit: 0, credit: 0, montants: {} };
+      e.debit += l.debit; e.credit += l.credit;
+      e.montants[l.debit ? "D" + l.debit : "C" + l.credit] = true;
+    });
+    var interetsGroupe = false, douteGroupe = false;
+    Object.keys(interets).forEach(function (k) {
+      var g = groupe[k];
+      charge6615 -= g.debit - g.credit;
+      interets[k].debit -= g.debit; interets[k].credit -= g.credit;
+      if (g.debit || g.credit) interetsGroupe = true;
+      if (g.doute) douteGroupe = true;
+    });
+    // Part d'intérêts de chaque ligne de 455 : d'abord les lignes du même montant qu'une ligne de 6615.
+    var partInterets = {};
+    [true, false].forEach(function (exact) {
+      lignes.forEach(function (l) {
+        var e = interets[FEC.cleEcriture(l)];
+        if (!e || !/^455/.test(l.compte) || l.ligne in partInterets || estAN(l)) return;
+        if (exact && !e.montants[l.credit ? "D" + l.credit : "C" + l.debit]) return;
+        var p = l.credit ? (l.num && e.debit ? l.credit : Math.min(l.credit, e.debit)) : Math.min(l.debit, e.credit);
+        if (l.credit) e.debit -= l.num ? 0 : p; else e.credit -= p;
+        partInterets[l.ligne] = p;
+      });
+    });
+    // Comptes courants crédités par écriture sans 6615 : un 4558 débité du même montant y est viré.
+    var credits = {};
+    lignes.forEach(function (l) {
+      if (/^455/.test(l.compte) && l.credit && !interets[FEC.cleEcriture(l)] && !JM.estInteretsCourus(l.compte, l.compteLib) && !estAN(l))
+        (credits[FEC.cleEcriture(l)] = credits[FEC.cleEcriture(l)] || []).push({ cle: l.compte + "|" + (l.aux || ""), montant: l.credit });
+    });
     var parCle = {}, cc = [], nbAN = 0;
-    r.lignes.forEach(function (l) {
+    lignes.forEach(function (l) {
       if (!/^455/.test(l.compte)) return;
       var cle = l.compte + "|" + (l.aux || ""), x = parCle[cle];
-      if (!x) { x = parCle[cle] = { compte: l.aux ? l.compte + " " + l.aux : l.compte, nom: l.auxLib || l.compteLib, ouverture: 0, apports: 0, retraits: 0, interets: 0 }; cc.push(x); }
+      if (!x) { x = parCle[cle] = { cle: cle, courus: JM.estInteretsCourus(l.compte, l.compteLib), vires: {}, compte: l.aux ? l.compte + " " + l.aux : l.compte, nom: l.auxLib || l.compteLib, ouverture: 0, apports: 0, retraits: 0, interets: 0 }; cc.push(x); }
       if (estAN(l)) { x.ouverture += l.credit - l.debit; nbAN++; return; }
-      if (interets[l.journal + "|" + l.num] && l.credit) x.interets += l.credit;
-      else x.apports += l.credit;
-      x.retraits += l.debit;
+      var p = x.courus && l.credit ? l.credit : partInterets[l.ligne] || 0;
+      if (l.credit) { x.interets += p; x.apports += l.credit - p; }
+      else { x.interets -= p; x.retraits += l.debit - p; }
+      if (x.courus && l.debit) {
+        var paires = credits[FEC.cleEcriture(l)] || [], i = paires.findIndex(function (y) { return y.montant === l.debit; });
+        if (i !== -1) { x.vires[paires[i].cle] = (x.vires[paires[i].cle] || 0) + l.debit; paires.splice(i, 1); }
+      }
     });
-    cc = cc.filter(function (x) { return x.ouverture || x.apports || x.retraits || x.interets; });
+    var actif = function (x) { return x.ouverture || x.apports || x.retraits || x.interets; };
+    var ri = JM.rattacheInterets(cc.filter(actif));
+    cc = ri.cc;
+    var netInterets = cc.concat(ri.reste).reduce(function (t, x) { return t + x.interets; }, 0);
+    // Extourne supérieure aux intérêts du compte : l'excédent reste un débit du compte courant.
+    cc.forEach(function (x) { if (x.interets < 0) { x.retraits -= x.interets; x.interets = 0; } });
+    cc = cc.filter(actif);
     cc.forEach(function (x) { x.cloture = x.ouverture + x.apports - x.retraits + x.interets; });
-    var notes = [];
+    // Intérêts de l'exercice précédent, extournés du 468 puis crédités au 455 : un mouvement du compte courant, pas des
+    // intérêts de l'exercice. Même lecture que la balance : la charge (6615) donne les intérêts de l'exercice.
+    var controle = FEC.controle(r), attention = [];
+    var anterieurs = controle.gestionSoldee ? 0 : Math.min(netInterets, JM.interetsAnterieurs(lignes, netInterets, FEC.cleEcriture));
+    var notes = notesInterets(ri), courus = ri.reste.reduce(function (t, x) { return t + x.interets; }, 0);
+    var portes = cc.reduce(function (t, x) { return t + x.interets; }, 0), attendus = courus > 0 ? portes + courus : 0;
+    // Intérêts en charge (6615) sans crédit d'un compte 455 (payés par la banque, retenue à la source…) : portés
+    // en intérêts et en remboursements du compte courant s'il est seul (hors part virée d'un 468), sinon à répartir. La clôture ne change pas.
+    // Un compte courant du groupe (451…) est créditeur : ces intérêts sont peut-être les siens, rien de plus n'est porté.
+    var crediteurs = groupeCrediteur(soldes.concat(lignes.filter(estAN).map(function (l) { return { compte: l.compte, n: l.debit - l.credit }; }))), aRepartirGroupe = false;
+    var horsCompte = cc.length || ri.reste.length ? charge6615 - portes - courus : 0;
+    if (horsCompte > 0) {
+      var remuneres = cc.filter(function (x) { return x.cloture > 0; });
+      if (remuneres.length === 1 && !ri.reste.length) {
+        // Intérêts passés par un compte 468 puis crédités au 455 : ce crédit n'est pas un apport.
+        var seul = remuneres[0], vires = Math.min(horsCompte, seul.apports, JM.interetsVires(lignes, seul.cle, FEC.cleEcriture, estAN)), autres = horsCompte - vires;
+        if (autres && (crediteurs.length || douteGroupe)) { aRepartirGroupe = true; autres = 0; }
+        seul.interets += vires + autres; seul.apports -= vires; seul.retraits += autres;
+        if (vires) notes.push("intérêts des comptes courants (6615) crédités au 455 par un compte 468, " + eur(vires) + ", portés en intérêts du compte " + seul.compte);
+        if (autres) notes.push("intérêts des comptes courants (6615) non crédités sur un compte 455, " + eur(autres) + ", portés en intérêts et en remboursements du compte " + seul.compte + " : à vérifier");
+      } else {
+        aRepartirGroupe = crediteurs.length > 0 || douteGroupe;
+        if (!aRepartirGroupe) notes.push("intérêts des comptes courants (6615) non crédités sur un compte 455 : " + eur(horsCompte) + " à répartir entre les associés");
+        attendus = charge6615;
+      }
+      if (aRepartirGroupe) {
+        attendus = charge6615;
+        attention.push("intérêts du compte 6615 non crédités sur un compte 455, " + eur(charge6615 - cc.concat(ri.reste).reduce(function (t, x) { return t + x.interets; }, 0)) + ", à répartir entre associés et groupe" + texteGroupe(crediteurs));
+      }
+    }
+    // Part du groupe incertaine : montants non départagés, ou extourne qui dépasse la charge des associés.
+    if (douteGroupe && !aRepartirGroupe || interetsGroupe && charge6615 < 0) attention.push("intérêts (6615) à répartir entre associés et groupe (compte 45 autre que 455) : la part de chacun n'est pas sûre, vérifiez les « Intérêts crédités » des fiches");
+    if (anterieurs > 0) {
+      var porteurs = cc.filter(function (x) { return x.interets; }), exercice = netInterets - anterieurs;
+      if (exercice <= 0 && interetsGroupe) attention.push("intérêts crédités aux comptes 455, " + eur(netInterets) + " : ils comprennent sans doute ceux de l'exercice précédent, à porter en apports");
+      else if (exercice <= 0) attention.push("intérêts crédités aux comptes 455, " + eur(netInterets) + ", sans charge de l'exercice au compte 6615 : ce sont sans doute ceux de l'exercice précédent, vérifiez les « Intérêts crédités » des fiches");
+      else if (porteurs.length === 1 && !ri.reste.length && cc.filter(function (x) { return x.cloture > 0; }).length === 1 && porteurs[0].interets > anterieurs) {
+        porteurs[0].interets -= anterieurs; porteurs[0].apports += anterieurs;
+        attention.push("intérêts de l'exercice précédent crédités au compte " + porteurs[0].compte + ", " + eur(anterieurs) + ", portés en apports : à vérifier (ceux de l'exercice, d'après la charge du 6615, sont de " + eur(exercice) + ")");
+      } else {
+        cc.forEach(function (x) { x.apports += x.interets; x.interets = 0; });
+        attendus = exercice;
+        attention.push("les intérêts crédités aux comptes 455, " + eur(netInterets) + ", comprennent ceux de l'exercice précédent : le tout est porté en apports, et ceux de l'exercice, " + eur(exercice) + " d'après la charge du 6615, restent à répartir entre les associés");
+      }
+    }
     if (r.rejets.length) notes.push(r.rejets.length + (r.rejets.length > 1 ? " lignes rejetées" : " ligne rejetée"));
+    if (clo.ecritures) notes.push(clo.ecritures + (clo.ecritures > 1 ? " écritures de clôture écartées" : " écriture de clôture écartée"));
+    if (controle.gestionSoldee) notes.push("tous les comptes 6 et 7 se soldent à zéro : une écriture de clôture n'a sans doute pas été reconnue ; le résultat repris est le solde du compte 12, qui peut comprendre un résultat antérieur non affecté, et les intérêts des comptes courants peuvent être mal lus : à vérifier");
     if (cc.length && !nbAN) notes.push("aucun journal d'à-nouveaux reconnu : l'ouverture des comptes courants est à zéro, vérifiez-la");
-    return { source: "FEC", nb: soldes.length, soldes: soldes, cc: cc, notes: notes, siren: r.siren, cloture: r.cloture, lignes: r.lignes.length };
+    return { source: "FEC", nb: soldes.length, soldes: soldes, cc: cc, attendus: attendus, groupe: aRepartirGroupe, solde455: solde455({ cc: cc, reste: ri.reste }), notes: notes, attention: attention, siren: r.siren, cloture: r.cloture, lignes: r.lignes.length };
   }
   function apercuImport() {
     var tb = $("importApercu"), msg = $("importMessage"), t = $("importTexte").value;
@@ -851,10 +1106,11 @@
     else if (!lu) msg.textContent = "";
     $("importValider").disabled = !lu;
     if (!lu) return;
-    var c = capitauxDe(lu.soldes);
+    var c = capitauxDe(lu.soldes, lu.arrondi);
     lu.capitaux = c;
+    if (c.note) lu.attention.push(c.note);
     msg.textContent = lu.source + (fichierFec ? " « " + fichierFec.nom + " »" : "") + " : " + lu.nb + (lu.nb > 1 ? " comptes lus" : " compte lu") +
-      (lu.lignes ? " (" + lu.lignes + " écritures)" : "") + (lu.notes.length ? " ; " + lu.notes.join(" ; ") : "") + ".";
+      (lu.lignes ? " (" + lu.lignes + " écritures)" : "") + (lu.attention.length ? " ; attention, " + lu.attention.join(" ; ") : "") + (lu.notes.length ? " ; " + lu.notes.join(" ; ") : "") + ".";
     var titre = function (t2) { var tr = el("tr", "titre"); var td = el("td", "", t2); td.colSpan = 6; tr.appendChild(td); tb.appendChild(tr); };
     var ligne = function (cells) { var tr = el("tr"); cells.forEach(function (x, k) { tr.appendChild(el("td", k > 1 || (k === 1 && cells.length === 2) ? "droite" : "", x)); }); tb.appendChild(tr); };
     titre("Capitaux propres");
@@ -873,7 +1129,8 @@
   }
   function simple(t) { return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
   // Reprend les montants lus : capitaux propres, puis comptes courants. Un associé déjà saisi est
-  // retrouvé par son compte ou par son nom (il garde ses titres) ; sinon une fiche est créée.
+  // retrouvé par son compte, sinon par son nom (il garde ses titres) ; sinon une fiche est créée.
+  // Une fiche ne sert qu'à un compte : deux comptes au même intitulé donnent deux fiches.
   function importe() {
     if (!lu) return;
     var c = lu.capitaux;
@@ -882,18 +1139,34 @@
     if (lu.cloture && !$("cloture").value.trim()) $("cloture").value = FEC.dateFr(lu.cloture);
     var vides = etat.associes.every(function (a) { return !a.nom.trim() && !a.parts && !a.ouverture && !a.apports && !a.retraits && !a.interets; });
     var liste = vides ? [] : etat.associes.slice();
-    lu.cc.forEach(function (x) {
-      var a = liste.filter(function (y) { return y.compte && y.compte === x.compte; })[0] ||
-              liste.filter(function (y) { var n = simple(y.nom); return n && (simple(x.nom).indexOf(n) !== -1 || n.indexOf(simple(x.nom)) !== -1); })[0];
-      if (!a) { a = associeVide(); a.nom = String(x.nom || "").replace(/^(c\/?c|compte courant|cpt courant|cca)\s*/i, "").trim(); liste.push(a); }
+    // Fiche « Intérêts courus » créée par un import antérieur : ce n'est pas un associé.
+    liste = liste.filter(function (a) { return String(a.parts).trim() || !JM.estInteretsCourus(a.compte, a.nom); });
+    var libres = liste.slice(), fiches = [];
+    [function (y, x) { return y.compte && y.compte === x.compte; },
+     function (y, x) { return simple(x.nom) && simple(y.nom) === simple(x.nom); },
+     function (y, x) { return window.JuridiqueModeles.memeNom(y.nom, x.nom); },
+     function (y, x) { var n = simple(y.nom), m = simple(x.nom); return n && m && (m.indexOf(n) !== -1 || n.indexOf(m) !== -1); }
+    ].forEach(function (memeFiche) {
+      lu.cc.forEach(function (x, k) {
+        if (fiches[k]) return;
+        fiches[k] = libres.filter(function (y) { return memeFiche(y, x); })[0];
+        if (fiches[k]) libres.splice(libres.indexOf(fiches[k]), 1);
+      });
+    });
+    lu.cc.forEach(function (x, k) {
+      var a = fiches[k];
+      if (!a) { var t = window.JuridiqueModeles.titulaire(x.nom); a = associeVide(); a.nom = t.nom; a.civ = t.civ || a.civ; liste.push(a); }
       a.compte = x.compte;
       a.ouverture = x.ouverture ? M.affiche(x.ouverture) : ""; a.apports = x.apports ? M.affiche(x.apports) : "";
       a.retraits = x.retraits ? M.affiche(x.retraits) : ""; a.interets = x.interets ? M.affiche(x.interets) : "";
     });
     etat.associes = liste.length ? liste : [associeVide()];
+    etat.interets = lu.attendus || 0; etat.groupe = !!lu.groupe; $("interetsGroupe").value = ""; etat.solde455 = lu.solde455; etat.cloturesLues = [];
+    lieCloture();
+    if (lu.cloture && etat.cloturesLues.length && etat.cloturesLues[0] !== M.dateFr(lu.cloture)) etat.cloturesLues.push(M.dateFr(lu.cloture));
     rendAssocies(); maj();
     $("fenetreImport").close();
-    $("etatSauve").textContent = lu.source + " repris : capitaux propres et " + lu.cc.length + (lu.cc.length > 1 ? " comptes courants" : " compte courant") + ". Saisissez les titres de chaque associé.";
+    $("etatSauve").textContent = lu.source + " repris : capitaux propres et " + lu.cc.length + (lu.cc.length > 1 ? " comptes courants" : " compte courant") + "." + (lu.attention.length ? " Attention : " + lu.attention.join(" ; ") + "." : "") + " Saisissez les titres de chaque associé.";
   }
   function decode(tampon) {
     try { return new TextDecoder("utf-8", { fatal: true }).decode(tampon); }
@@ -966,7 +1239,7 @@
       pose("siren", ""); pose("denomination", "OPTIQUE DES TILLEULS"); pose("forme", "sarl"); pose("siege", "4 place des Tilleuls, 06000 Nice"); pose("rcs", "812 345 678 RCS Nice");
       pose("dirigeant", "Claire MARCHAL"); pose("civilite", "Madame"); pose("quitus", "oui"); pose("vote", "unanimite"); pose("imposition", "is"); pose("protection", "non"); pose("confidentialite", "micro"); pose("heureAG", "10 heures"); pose("dateRapport", ""); pose("datePaiement", "30/09/2026"); pose("depenses", "1 240"); pose("autresConventions", ""); pose("cloture", "31/12/2025"); pose("dateAG", "26/06/2026"); pose("lieuAG", "");
       var v = { capital: "10 000", primes: "", reeval: "", legale: "650", statut: "", reglementees: "", autres: "12 000", ran: "-1 500", resultat: "38 420,55", subv: "", provreg: "" };
-      CP.forEach(function (x) { pose("cp_" + x[0], v[x[0]]); });
+      CP.forEach(function (x) { pose("cp_" + x[0], v[x[0]] || ""); });
       pose("prelevement", ""); pose("dotLegale", ""); pose("versAutres", "5 000"); pose("dividendes", "20 000");
       pose("anterieur1", "15 000"); pose("anterieur2", ""); pose("anterieur3", "8 000");
       ["civilite", "quitus", "vote", "imposition", "protection", "confidentialite"].forEach(function (id) { $(id).dispatchEvent(new Event("change", { bubbles: true })); });
@@ -975,6 +1248,7 @@
         { id: "x1", civ: "Madame", taux: "1,5", nom: "Claire MARCHAL", parts: "600", ouverture: "18 500", apports: "5 000", retraits: "3 200", interets: "412,30" },
         { id: "x2", civ: "Monsieur", taux: "", nom: "Paul MARCHAL", parts: "400", ouverture: "2 000", apports: "", retraits: "2 000", interets: "" }
       ];
+      etat.interets = 0; etat.groupe = false; etat.solde455 = null; etat.cloturesLues = [];
       rendAssocies(); maj();
     };
     var rempli = nomSociete() || etat.associes.some(function (a) { return a.nom.trim(); });
@@ -984,6 +1258,10 @@
   // ---------- « Mes dossiers » ----------
   function poseEtat(e) {
     etat = etatVide();
+    if (e && e.interets > 0) etat.interets = Math.round(e.interets);
+    etat.groupe = !!(e && e.groupe);
+    if (e && typeof e.solde455 === "number") etat.solde455 = Math.round(e.solde455);
+    if (e && Array.isArray(e.cloturesLues)) etat.cloturesLues = e.cloturesLues.map(String);
     if (e && Array.isArray(e.associes) && e.associes.length) {
       etat.associes = e.associes.map(function (a) {
         var x = associeVide();
@@ -994,10 +1272,14 @@
     rendAssocies(); maj();
   }
   M.etatDossier({
-    lit: function () { return { associes: etat.associes.map(function (a) { return { compte: a.compte, civ: a.civ, taux: a.taux, nom: a.nom, parts: a.parts, ouverture: a.ouverture, apports: a.apports, retraits: a.retraits, interets: a.interets }; }) }; },
+    lit: function () { return { associes: etat.associes.map(function (a) { return { compte: a.compte, civ: a.civ, taux: a.taux, nom: a.nom, parts: a.parts, ouverture: a.ouverture, apports: a.apports, retraits: a.retraits, interets: a.interets }; }), interets: etat.interets, groupe: etat.groupe, solde455: etat.solde455, cloturesLues: etat.cloturesLues }; },
     ecrit: poseEtat
   });
   document.addEventListener("mini-outils-reinitialise", function () { poseEtat(null); });
+  // « Vider » (bouton commun) efface les champs saisis ; les associés, créés par la page, partent avec eux.
+  document.addEventListener("click", function (e) {
+    if (e.target.closest && e.target.closest("#vider")) poseEtat(null);
+  });
 
   // ---------- Raccourcis flottants et sauvegarde (comme les Points en suspens) ----------
   function sauvegarde() {

@@ -499,5 +499,392 @@ verifie("Mixte : facture plus récente que tous les paiements laissée OK",
 verifie("rapprochement d'une seule facture : texte au singulier", /à la facture ci-dessus/.test(fn["401UNEFAC"].question), true);
 verifie("remboursement : type RF au crédit", R.nature({ genre: "reglement", v: 1000 }, "banque"), "remboursement");
 
+// --- Non-régression : montants, dates, solde illisible, lettre réutilisée, compte réanalysé seul ---
+verifie("montant 1,234.56", R.centimes("1,234.56"), 123456);
+verifie("montant 1,234,567.89", R.centimes("1,234,567.89"), 123456789);
+var serie = R.lireTableau([["Compte", "Date", "Débit", "Crédit"], ["F11", 46022.75, "", 10], ["F11", 46022, "", 10]]);
+verifie("numéro de série Excel avec une heure : même jour", serie.comptes[0].lignes.map(function (l) { return R.dateFr(l.date); }), ["31/12/2025", "31/12/2025"]);
+var illis = R.lire("Compte FDUP  DUPONT SA\n01/02/2026 P1 AC FACT 100,00 -100,00\n03/02/2026 P2 AC FACT 50,00 -1x0,00\n05/02/2026 P3 BQ VIR 30,00 -120,00\n06/02/2026 P4 AC FACT 15,00 -135,00");
+verifie("édition : solde illisible, la ligne suivante n'est pas devinée",
+        [illis.comptes[0].lignes.map(function (l) { return [l.piece, l.debit, l.credit]; }), illis.ecartees.map(function (e) { return e.motif; })],
+        [[["P1", 0, 10000], ["P4", 0, 1500]], ["solde cumulé illisible", "solde de la ligne précédente illisible : montant et sens à vérifier"]]);
+var titreDate = R.lire("Compte FDUP  DUPONT SA\n01/02/2026 P1 AC FACT 100,00 -100,00\n04/12/2026 Edition provisoire\n05/02/2026 P3 BQ VIR 30,00 -70,00");
+verifie("édition : une ligne datée sans montant ne coupe pas le solde", titreDate.comptes[0].lignes.map(function (l) { return [l.piece, l.debit, l.credit]; }), [["P1", 0, 10000], ["P3", 3000, 0]]);
+var relettre = analyse([
+  ["F9", "Lettre réutilisée"],
+  ["05/02/2026", "AC", "1", "", "FAC 1", "", "A", "100,00"],
+  ["05/03/2026", "BQ", "2", "", "VIR", "100,00", "A", ""],
+  ["05/01/2027", "AC", "3", "", "FAC 2", "", "A", "50,00"],
+  ["15/01/2027", "BQ", "4", "", "VIR", "50,00", "A", ""],
+  ["F9B", "Lettre réutilisée à cheval"],
+  ["05/02/2026", "AC", "1", "", "FAC 1", "", "A", "100,00"],
+  ["05/03/2026", "BQ", "2", "", "VIR", "100,00", "A", ""],
+  ["05/12/2026", "AC", "3", "", "FAC 2", "", "A", "50,00"],
+  ["15/01/2027", "BQ", "4", "", "VIR", "50,00", "A", ""]
+]);
+verifie("lettre réutilisée : groupe soldé avant l'analyse non rouvert", [relettre.recap.soldes, relettre.fiches.map(function (f) { return [f.numero, f.ouvertes.map(function (l) { return l.piece; })]; })],
+        [1, [["F9B", ["3"]]]]);
+var inconnu = tab([
+  ["F1", "Journaux numérotés"],
+  ["05/10/2026", "012", "1", "", "", "", "", "300,00"],
+  ["10/10/2026", "012", "2", "", "", "", "", "200,00"],
+  ["20/10/2026", "245", "3", "", "VIR", "500,00", "", ""],
+  ["05/02/2026", "012", "4", "", "", "", "", "77,00"]
+]);
+var regl = { sens: "fournisseurs", dateAnalyse: { a: 2026, m: 12, j: 31 }, rejets: {} };
+regl.rejets[R.analyser(inconnu, regl).fiches[0].rapprochements[0].cle] = true;
+var complet = R.analyser(inconnu, regl);
+regl.journauxProposes = R.journaux(inconnu);
+verifie("compte réanalysé seul, journaux inconnus : même résultat que le calcul complet", [R.analyser({ comptes: inconnu.comptes, ecartees: [] }, regl), resume(complet.fiches[0]).situations, complet.recap.montant],
+        [complet, [33, 36, 37], 107700]);
+
+// --- Non-régression : demi-centime, milliers répétés, lettre réutilisée le même jour, compte soldé en lui-même ---
+verifie("demi-centimes en texte", ["1,005", "8,165", "-1,005", "(1,005)"].map(R.centimes), [101, 817, -101, -101]);
+var demi = R.lireTableau([["Compte", "Date", "Débit", "Crédit"], ["F1", "01/12/2026", "", 1.005], ["F1", "02/12/2026", "", 8.165], ["F1", "03/12/2026", 1.005, ""]]);
+verifie("demi-centimes en cellules numériques", demi.comptes[0].lignes.map(function (l) { return l.debit - l.credit; }), [-101, -817, 101]);
+verifie("milliers répétés", ["1,234,567", "1.234.567", "-1.234.567", "1.234.567,89"].map(R.centimes), [123456700, 123456700, -123456700, 123456789]);
+verifie("un seul séparateur : décimale ; date non lue comme montant", [R.centimes("1,234"), String(R.centimes("31.12.2026"))], [123, "NaN"]);
+var memeJour = analyse([
+  ["401B", "Lettre réutilisée le jour du solde"],
+  ["05/12/2026", "AC", "F1", "", "FAC 1", "", "A", "333,10"],
+  ["31/12/2026", "BQ", "P1", "", "VIR", "333,10", "A", ""],
+  ["31/12/2026", "AC", "F2", "", "FAC 2", "", "A", "50,00"],
+  ["02/01/2027", "BQ", "P2", "", "VIR", "50,00", "A", ""]
+]).fiches[0];
+verifie("lettre réutilisée le jour du solde : seule la seconde facture ouverte", [memeJour.ouvertes.map(function (l) { return l.piece; }), memeJour.motifOk], [["F2"], "OK : 1 pièce réglée après le 31/12/2026"]);
+var ailleurs = analyse([
+  ["401A", "Soldé par deux paiements"],
+  ["10/11/2026", "AC", "F1", "", "FAC 1", "", "", "250,00"],
+  ["20/11/2026", "BQ", "P1", "", "VIR", "150,00", "", ""],
+  ["25/11/2026", "BQ", "P2", "", "VIR", "100,00", "", ""],
+  ["401B", "Paiement seul"],
+  ["30/11/2026", "BQ", "P9", "", "VIR", "250,00", "", ""]
+], { autresComptes: true });
+verifie("autre compte : un compte qui se solde lui-même n'est pas rapproché ailleurs",
+        [ailleurs.fiches[0].motifOk, ailleurs.fiches[0].rapprochements.length, ailleurs.fiches[1].codes, ailleurs.recap.montant], ["OK : 3 pièces à lettrer", 0, ["C10"], 25000]);
+var avoirAilleurs = analyse([
+  ["401A", "Soldé par un avoir"],
+  ["10/11/2026", "AC", "F1", "", "FAC 1", "", "", "100,00"],
+  ["25/11/2026", "AC", "A1", "", "Avoir 12", "100,00", "", ""],
+  ["401B", "Paiement seul"],
+  ["30/11/2026", "BQ", "P9", "", "VIR", "100,00", "", ""]
+], { autresComptes: true });
+verifie("autre compte : facture soldée par un avoir du compte", [avoirAilleurs.fiches[0].motifOk, avoirAilleurs.recap.montant], ["OK : 2 pièces à lettrer", 10000]);
+
+// --- Non-régression : paiements postérieurs à la date d'analyse, report de solde dans une édition ---
+var suite = function (lignesGl, options) {
+  var f = analyse([["401S", "Suite"]].concat(lignesGl), options).fiches[0];
+  return [f.situations.map(function (s) { return s.numero; }), f.rapprochements.map(function (r) { return r.reglement.piece + ">" + r.lignes.map(function (l) { return l.piece; }).join("+"); }),
+          f.ouvertes.filter(function (l) { return l.regleApres; }).map(function (l) { return l.piece; }).sort().join(","), f.codes.join(",")];
+};
+var F12 = ["05/12/2026", "AC", "F12", "", "FAC", "", "", "72,30"], V12 = ["20/12/2026", "BQ", "V12", "", "VIR", "72,30", "", ""];
+var F01 = ["05/01/2027", "AC", "F01", "", "FAC", "", "", "72,30"], V01 = ["20/01/2027", "BQ", "V01", "", "VIR", "72,30", "", ""];
+verifie("abonnement : le paiement de décembre garde sa facture", suite([F12, V12, F01, V01]), [[34], ["V12>F12"], "", "C14"]);
+verifie("abonnement : même résultat sans les lignes de janvier", suite([F12, V12]), suite([F12, V12, F01, V01]));
+verifie("facture payée en deux fois avant la date d'analyse : pas prise par janvier",
+        suite([F12, ["10/12/2026", "BQ", "V1", "", "VIR", "30,00", "", ""], ["20/12/2026", "BQ", "V2", "", "VIR", "42,30", "", ""], F01, V01]), [[31], [], "", ""]);
+var FA = [["05/05/2026", "AC", "F1", "", "FAC", "", "", "150,00"], ["06/05/2026", "AC", "F2", "", "FAC", "", "", "90,00"], ["07/05/2026", "AC", "F3", "", "FAC", "", "", "60,00"]];
+var VA = [["05/01/2027", "BQ", "V1", "", "VIR", "150,00", "", ""], ["06/01/2027", "BQ", "V2", "", "VIR", "90,00", "", ""], ["07/01/2027", "BQ", "V3", "", "VIR", "60,00", "", ""]];
+[[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]].forEach(function (o) {
+  verifie("paiements postérieurs, ordre " + o.map(function (k) { return "V" + (k + 1); }).join(" "), suite(FA.concat(o.map(function (k) { return VA[k]; }))), [[31], [], "F1,F2,F3", ""]);
+});
+verifie("deux paiements postérieurs pour une facture : le plus ancien la règle",
+        suite([F12, V01, ["10/01/2027", "BQ", "V00", "", "VIR", "72,30", "", ""]]), [[31], [], "F12", ""]);
+verifie("paiement d'avant resté ambigu, rejugé après ceux de janvier", suite(FA.concat([["20/12/2026", "BQ", "V9", "", "VIR", "150,00", "", ""]], VA.slice(1))), [[34], ["V9>F1"], "F2,F3", "C14"]);
+var report = function (texte) { var l = R.lire(texte); return [l.comptes[0].lignes.map(function (x) { return [x.piece, x.libelle, x.debit - x.credit]; }), l.ecartees.map(function (e) { return e.motif; })]; };
+verifie("édition : report confirmé par la ligne suivante", report("Compte FALPHA  ALPHA SA\nReport -500,00\n02/12/2026 P1 AC Facture 1 100,00 -600,00\n03/12/2026 P2 AC Facture 2 40,00 -640,00"),
+        [[["P1", "Facture 1", -10000], ["P2", "Facture 2", -4000]], ["report : le compte part de -500,00, sans le détail des écritures antérieures"]]);
+verifie("édition : report non confirmé, ligne écartée", report("Compte FALPHA  ALPHA SA\nReport 700,00 200,00\n02/12/2026 P1 AC Facture 1 100,00 -600,00\n03/12/2026 P2 AC Facture 2 40,00 -640,00"),
+        [[["P2", "Facture 2", -4000]], ["total, report ou solde", "montant différent de l'écart entre les soldes, après un report"]]);
+verifie("édition : report égal au solde courant en haut de page", report("Compte FALPHA  ALPHA SA\n02/12/2026 P1 AC Facture 1 100,00 -100,00\nPage 1\nReport -100,00\n03/12/2026 P2 AC Facture 2 40,00 -140,00"),
+        [[["P1", "Facture 1", -10000], ["P2", "Facture 2", -4000]], ["numéro de page", "total, report ou solde"]]);
+
+
+// --- Non-régression : facture que plusieurs paiements d'avant se disputent, solde après un report ---
+var D1 = ["05/11/2026", "AC", "F1", "", "FAC 1001", "", "", "100,00"], P1 = ["20/11/2026", "BQ", "P1", "", "VIR", "100,00", "", ""];
+var P2 = ["10/12/2026", "BQ", "P2", "", "VIR", "100,00", "", ""], P3 = ["15/01/2027", "BQ", "P3", "", "VIR", "100,00", "", ""];
+verifie("facture disputée par deux paiements d'avant : pas prise par janvier", [suite([D1, P1, P2, P3]), suite([D1, P1, P2])], [[[33], [], "", "C13"], [[33], [], "", "C13"]]);
+verifie("facture disputée, montant en question", analyse([["401A", "A"], D1, P1, P2, P3]).recap.montant, 30000);
+var D40 = ["05/11/2026", "AC", "F1", "", "FAC 1001", "", "", "40,00"], D60 = ["06/11/2026", "AC", "F2", "", "FAC 1002", "", "", "60,00"];
+verifie("deux factures disputées par deux paiements d'avant", suite([D40, D60, P1, P2, P3]), suite([D40, D60, P1, P2]));
+verifie("trois paiements d'avant pour deux factures égales : un virement groupé de janvier ne les prend pas",
+        suite([D1, ["06/11/2026", "AC", "F2", "", "FAC 1002", "", "", "100,00"], P1, P2, ["12/12/2026", "BQ", "P4", "", "VIR", "100,00", "", ""], ["15/01/2027", "BQ", "P5", "", "VIR", "200,00", "", ""]])[2], "");
+verifie("facture disputée, mais lettrée avec le paiement de janvier", suite([D1.slice(0, 6).concat(["A", "100,00"]), P1, P2, P3.slice(0, 6).concat(["A", ""])]), [[35], [], "F1", "C11"]);
+verifie("facture libre à côté de la facture disputée : réglée par janvier", suite([D1, P1, P2, ["15/12/2026", "AC", "F2", "", "FAC 1002", "", "", "100,00"], ["16/12/2026", "AC", "F3", "", "FAC 1003", "", "", "70,00"], P3]).slice(1, 3), [[], "F2"]);
+var inv = function (l) { var c = l.slice(); c[1] = c[1] === "AC" ? "VT" : c[1]; c[5] = l[7]; c[7] = l[5]; return c; };
+verifie("facture disputée côté clients : même résultat sans janvier", suite([D1, P1, P2, P3].map(inv), { sens: "clients" }), suite([D1, P1, P2].map(inv), { sens: "clients" }));
+var V9 = [["401B", "Paiement seul"], ["15/12/2026", "BQ", "V9", "", "VIR", "100,00", "", ""]];
+var dispute = analyse([["401A", "A"], D1, P1, P2].concat(V9), { autresComptes: true });
+verifie("autre compte : facture que deux paiements de son compte se disputent", dispute.fiches.map(function (f) { return [f.situations.map(function (s) { return s.numero; }), f.codes, f.rapprochements.length]; }), [[[33], ["C13"], 0], [[35], ["C10"], 0]]);
+verifie("autre compte : facture sans paiement dans son compte, toujours proposée", analyse([["401A", "A"], D1].concat(V9), { autresComptes: true }).fiches[0].codes, ["C14"]);
+var soldeEdition = function (texte, date) { var f = R.analyser(R.lire(texte), { sens: "fournisseurs", dateAnalyse: date || { a: 2026, m: 12, j: 31 } }).fiches[0]; return [f.solde, f.report]; };
+var edReport = "Compte FALPHA  ALPHA SA\nReport -500,00\n05/11/2026 F1 AC FAC 1001 100,00 -600,00\n20/11/2026 P1 BQ VIR 40,00 -560,00\nTotal 40,00 100,00";
+verifie("édition : le solde du compte comprend le report", soldeEdition(edReport), [-56000, -50000]);
+verifie("édition : solde sans report inchangé", soldeEdition("Compte FALPHA  ALPHA SA\n05/11/2026 F1 AC FAC 1001 100,00 -100,00\n20/11/2026 P1 BQ VIR 40,00 -60,00"), [-6000, 0]);
+verifie("édition : report en cours de compte, seule la part sans détail s'ajoute",
+        soldeEdition("Compte FALPHA  ALPHA SA\n05/11/2026 F1 AC FAC 1001 100,00 -100,00\nPage 1\nReport -500,00\n20/11/2026 P1 BQ VIR 40,00 -460,00"), [-46000, -40000]);
+
+// --- Non-régression : lignes écartées d'une édition comprises dans le solde, dates invalides ---
+var litEd = function (texte, date) {
+  var l = R.lire(texte), a = R.analyser(l, { sens: "fournisseurs", dateAnalyse: date || { a: 2026, m: 12, j: 31 } }), f = a.fiches[0];
+  return { lignes: l.comptes[0].lignes.map(function (x) { return x.piece + ":" + (x.debit - x.credit); }).join(" "), motifs: l.ecartees.map(function (e) { return e.motif; }),
+           solde: f ? [f.solde, f.report, f.ecarte, f.soldeIncertain] : null, ok: f && f.ok, recap: a.recap };
+};
+var T5 = "05/09/2026 F1 AC FAC 101 100,00 -100,00\n08/09/2026 R1 BQ VIR ALPHA 40,00 -60,00\n10/10/2026 F2 AC FAC 102 75,00 -1#5,00", T5b = "\n20/10/2026 F3 AC FAC 103 30,00 -165,00\n25/10/2026 F4 AC FAC 104 10,00 -175,00";
+var e1 = litEd("Compte FALPHA  ALPHA SA\n" + T5 + T5b);
+verifie("édition : solde de la fiche = dernier solde imprimé, part écartée isolée", [e1.lignes, e1.solde], ["F1:-10000 R1:4000 F4:-1000", [-17500, 0, -10500, false]]);
+verifie("édition : même chose après un report", litEd("Compte FALPHA  ALPHA SA\nReport -500,00\n05/09/2026 F1 AC FAC 101 100,00 -600,00\n08/09/2026 R1 BQ VIR 40,00 -560,00\n10/10/2026 F2 AC FAC 102 75,00 -6#5,00\n20/10/2026 F3 AC FAC 103 30,00 -665,00\n25/10/2026 F4 AC FAC 104 10,00 -675,00").solde, [-67500, -50000, -10500, false]);
+verifie("édition : dernier solde illisible signalé, sans deviner", litEd("Compte FALPHA  ALPHA SA\n" + T5).solde, [-6000, 0, 0, true]);
+verifie("édition : solde illisible à la date d'analyse, lisible ensuite", litEd("Compte FALPHA  ALPHA SA\n" + T5 + T5b, { a: 2026, m: 10, j: 15 }).solde, [-6000, 0, 0, true]);
+["31/09/2026", "1O/10/2026"].forEach(function (d) {
+  var e = litEd("Compte FALPHA  ALPHA SA\n05/09/2026 F1 AC FAC 101 100,00 -100,00\n" + d + " F2 AC FAC 102 75,00 -175,00\n20/10/2026 F3 AC FAC 103 50,00 -225,00\n25/10/2026 R1 BQ VIR ALPHA 40,00 -185,00");
+  verifie("édition : date invalide " + d, [e.lignes, e.motifs, e.solde], ["F1:-10000 F3:-5000 R1:4000", ["date invalide"], [-18500, 0, -7500, false]]);
+});
+var absente = litEd("Compte FALPHA  ALPHA SA\n05/09/2026 F1 AC FAC 101 100,00 -100,00\n20/10/2026 F3 AC FAC 103 50,00 -225,00\n25/10/2026 R1 BQ VIR ALPHA 40,00 -185,00");
+verifie("édition : ligne absente, montant non deviné", [absente.lignes, absente.motifs, absente.solde], ["F1:-10000 R1:4000", ["montant différent de l'écart entre les soldes"], [-18500, 0, -12500, false]]);
+var repApres = litEd("Compte FALPHA  ALPHA SA\n05/09/2026 F1 AC FAC 101 100,00 -100,00\nReport -300,00\n20/10/2026 F3 AC FAC 103 50,00 -350,00\n25/10/2026 R1 BQ VIR ALPHA 40,00 -310,00");
+verifie("édition : report collé à une écriture, montant suivant non deviné", [repApres.lignes, repApres.motifs, repApres.solde[0]], ["F1:-10000 R1:4000", ["montant différent de l'écart entre les soldes"], -31000]);
+var repSeul = litEd("Compte FALPHA  ALPHA SA\nReport   -500,00\n05/01/2027  F1  AC  FAC 101   100,00   -600,00");
+verifie("édition : report suivi des seules écritures postérieures, compte non soldé", [repSeul.solde, repSeul.ok, repSeul.recap.soldes, repSeul.recap.ouverts], [[-50000, -50000, 0, false], false, 0, 1]);
+verifie("édition : compte réellement soldé", litEd("Compte FALPHA  ALPHA SA\nReport -500,00\n05/11/2026 R1 BQ VIR 500,00 A 0,00").solde, [0, -50000, 0, false]);
+// Compte sans mouvement : le report est son solde.
+var sansMouv = function (corps) { var r = litEd("Compte FALPHA  ALPHA SA\n" + corps + "\nCompte FBETA  BETA SA\n05/09/2026  F1  AC  FAC 101   100,00   -100,00"); return [r.solde, r.recap.soldes, r.recap.ouverts]; };
+verifie("édition : report sans mouvement, compte non soldé", sansMouv("Report   -500,00\nTotal   0,00   500,00"), [[-50000, -50000, 0, false], 0, 2]);
+verifie("édition : même chose sans total", sansMouv("Report   -500,00"), [[-50000, -50000, 0, false], 0, 2]);
+verifie("édition : même chose avant un titre de page daté", sansMouv("Report   -500,00\n31/12/2026 Grand livre"), [[-50000, -50000, 0, false], 0, 2]);
+verifie("édition : report sur deux colonnes, sens à vérifier", sansMouv("Report   0,00   500,00")[0][3], true);
+verifie("édition : report nul, compte soldé", sansMouv("Report   0,00")[1], 1);
+// Report sans date dans un tableau : compris dans le solde en tête de compte seulement.
+var tabReport = function (lignes) {
+  var l = R.lireTableau([["Compte", "Nom", "Date", "Code Journal", "N° Pièce", "Libellé", "Débit", "Crédit", "Lettrage"]].concat(lignes));
+  return R.analyser(l, { sens: "fournisseurs", dateAnalyse: { a: 2026, m: 12, j: 31 } }).fiches.map(function (f) { return [f.numero, f.nom, f.solde, f.report].join(" "); });
+};
+var facA = ["401A", "ALPHA", "05/09/2026", "AC", "F1", "FAC 101", "", "100,00", ""];
+verifie("tableau : report et solde initial sans date", tabReport([["401A", "ALPHA", "", "", "", "Report", "", "500,00", ""], facA, ["401B", "BETA", "", "", "", "Solde initial", "", "250,00", ""]]),
+        ["401A ALPHA -60000 -50000", "401B BETA -25000 -25000"]);
+verifie("tableau : report de page, total et solde final non comptés", tabReport([facA, ["401A", "ALPHA", "", "", "", "Report", "", "100,00", ""], ["401A", "ALPHA", "", "", "", "Total", "", "100,00", ""],
+        ["401A", "ALPHA", "", "", "", "Solde final", "", "100,00", ""], ["401C", "GAMMA", "", "", "", "Solde", "", "80,00", ""], ["401D", "REPORT", "", "", "", "Divers", "", "80,00", ""]]), ["401A ALPHA -10000 0"]);
+verifie("tableau : report répété avant la première écriture", tabReport([["401A", "", "", "", "", "Report", "", "500,00", ""], ["401A", "ALPHA", "", "", "", "Report", "", "500,00", ""], facA]), ["401A ALPHA -60000 -50000"]);
+// À-nouveaux de même montant pour deux pièces, puis classeur trié par date (lignes sans date à la fin).
+var an = function (piece, montant, lib) { return ["401A", "ALPHA", "", "AN", piece, lib || "A nouveau", "", montant, ""]; };
+verifie("tableau : deux à-nouveaux de même montant, pièces différentes", tabReport([an("F10", "200,00"), an("F11", "200,00"), facA]), ["401A ALPHA -50000 -40000"]);
+verifie("tableau : à-nouveau égal au total des précédents", tabReport([an("F10", "100,00"), an("F11", "200,00"), an("F12", "300,00"), facA]), ["401A ALPHA -70000 -60000"]);
+verifie("tableau : même à-nouveau répété", tabReport([an("F10", "200,00"), an("F10", "200,00"), facA]), ["401A ALPHA -30000 -20000"]);
+verifie("tableau : solde initial puis report de page", tabReport([an("", "500,00", "Solde initial"), ["401A", "ALPHA", "", "", "", "Report", "", "500,00", ""], facA]), ["401A ALPHA -60000 -50000"]);
+var facB = ["401B", "BETA", "04/11/2026", "AC", "G1", "FAC 7", "", "30,00", ""], siB = ["401B", "BETA", "", "", "", "Solde initial", "", "250,00", ""];
+verifie("tableau : classeur trié par date, soldes initiaux à la fin", tabReport([facB, facA, an("", "500,00", "Solde initial"), siB]), ["401B BETA -28000 -25000", "401A ALPHA -60000 -50000"]);
+verifie("tableau : trié par date, plusieurs à-nouveaux", tabReport([facA, an("F10", "200,00"), an("F11", "200,00")]), ["401A ALPHA -50000 -40000"]);
+verifie("tableau : solde initial de chaque mois non compté", tabReport([facA, an("", "100,00", "Solde initial"), ["401A", "ALPHA", "05/10/2026", "AC", "F2", "FAC 102", "", "50,00", ""], an("", "150,00", "Solde initial")]), ["401A ALPHA -15000 0"]);
+// Libellés courants du report en tête de compte ; après une écriture, ou daté après elle, c'est un solde final.
+["Solde au 31/12/2025", "Solde au 01/01/2026", "Solde au 31 décembre 2025", "Solde au 1er janvier 2026", "Solde au 31/12/25", "Solde N-1", "Solde début de période", "Solde exercice précédent",
+ "Report N-1", "Report exercice précédent", "Report de l'exercice 2025", "Report au 31/12/2025", "Solde précédent"].forEach(function (lib) {
+  verifie("tableau : « " + lib + " » en tête de compte", tabReport([an("", "500,00", lib), facA]), ["401A ALPHA -60000 -50000"]);
+  verifie("tableau : « " + lib + " » après une écriture", tabReport([facA, an("", "500,00", lib)]), ["401A ALPHA -10000 0"]);
+});
+["Solde au 31/12/2026", "Solde au 31 décembre 2026", "Solde de l'exercice", "Solde", "Total", "Cumul", "Report exercice suivant", "Solde au 31/02/2026"].forEach(function (lib) {
+  verifie("tableau : « " + lib + " » au-dessus des écritures, non compté", tabReport([an("", "500,00", lib), facA]), ["401A ALPHA -10000 0"]);
+});
+// Libellés au pluriel, « RAN », solde avec son sens ; un libellé inconnu en tête est signalé sur la fiche, sans être compté.
+["Soldes antérieurs", "RAN", "RAN 2025", "Solde créditeur au 31/12/2025", "Solde créditeur antérieur", "Soldes initiaux", "Report créditeur"].forEach(function (lib) {
+  verifie("tableau : « " + lib + " » en tête de compte", tabReport([an("", "500,00", lib), facA]), ["401A ALPHA -60000 -50000"]);
+  verifie("tableau : « " + lib + " » en tête, rappelé", tabReport([an("", "500,00", lib), an("", "500,00", lib), facA]), ["401A ALPHA -60000 -50000"]);
+});
+["Solde créditeur", "RAN TRANSPORTS", "Solde créditeur au 31/12/2026"].forEach(function (lib) {
+  verifie("tableau : « " + lib + " » en tête, non compté", tabReport([an("", "500,00", lib), facA]), ["401A ALPHA -10000 0"]);
+});
+var enTete = function (lignes) {
+  var l = R.lireTableau([["Compte", "Nom", "Date", "Code Journal", "N° Pièce", "Libellé", "Débit", "Crédit", "Lettrage"]].concat(lignes));
+  return R.analyser(l, { sens: "fournisseurs", dateAnalyse: { a: 2026, m: 12, j: 31 } }).fiches.map(function (f) { return f.enTete.map(function (s) { return s.source + ":" + s.montant; }).join(); });
+};
+verifie("tableau : ligne sans date au libellé inconnu en tête, signalée", enTete([an("", "500,00", "Dû fin 2025"), facA]), ["2:-50000"]);
+verifie("tableau : ligne sans date en tête, compte tout lettré : fiche gardée", enTete([an("", "500,00", "Dû fin 2025"), ["401A", "ALPHA", "05/09/2026", "AC", "F1", "FAC 101", "", "100,00", "A"], ["401A", "ALPHA", "06/09/2026", "BQ", "R1", "VIR", "100,00", "", "A"]]), ["2:-50000"]);
+verifie("tableau : report repris, rappel et solde final en tête, rien à signaler", enTete([an("", "500,00", "Solde initial"), an("", "500,00", "Report"), an("", "600,00", "Solde"), facA]), [""]);
+verifie("tableau : ligne sans date après une écriture, non signalée", enTete([facA, an("", "500,00", "Solde")]), [""]);
+verifie("tableau : « Solde au » en tête, rappelé puis solde final", tabReport([an("", "500,00", "Solde au 31/12/2025"), an("", "500,00", "Solde au 31/12/2025"), facA, an("", "600,00", "Solde au 31/12/2026")]), ["401A ALPHA -60000 -50000"]);
+verifie("tableau : solde initial puis « Solde N-1 » du même montant", tabReport([an("", "500,00", "Solde initial"), an("", "500,00", "Solde N-1"), facA]), ["401A ALPHA -60000 -50000"]);
+verifie("tableau : solde initial en tête, rappelé en fin de compte", tabReport([an("", "500,00", "Solde initial"), facA, an("", "600,00", "Solde initial")]), ["401A ALPHA -60000 -50000"]);
+verifie("référentiel : TVA dans le libellé d'un journal d'achats ou de ventes",
+        R.lireJournaux("2 HA2 ACHATS TVA 20 %\n4 VT1 VENTES TVA 10 %\n25 AI ACHATS INTRACOM TVA AUTOLIQUIDEE\n7 TV TVA\n8 TA TVA SUR ACHATS\n9 OD OD TVA ACHATS").map(function (r) { return r.type; }),
+        ["achats", "ventes", "achats", "od", "od", "od"]);
+
+// --- Codes de compte avec un signe ou un accent, et code non reconnu ouvert d'après les soldes ---
+var deuxComptes = function (titre, avant) {
+  var l = R.lire("Compte FALPHA             ALPHA SA\n05/11/2026    P1    AC    ALPHA FAC 101    500,00    -500,00\n" + (avant || "") +
+    titre + "\n10/02/2026    P2    AC    FAC 202    1 200,00    -1 200,00\n12/03/2026    B1    BQ    VIR    200,00    -1 000,00");
+  return [l.comptes.map(function (c) { return c.numero + " " + c.lignes.reduce(function (t, x) { return t + x.debit - x.credit; }, 0) + (c.sansDetail ? " sans détail" : ""); }), l.titresIncertains.length];
+};
+["FHM", "FH&M", "FL'ECRIN", "FL’ECRIN", "FCAFÉ", "F+SIMPLE", "FALPHA&"].forEach(function (code) {
+  verifie("édition : code « " + code + " »", deuxComptes("Compte " + code + "              TIERS SA"), [["FALPHA -50000", code + " -100000"], 0]);
+});
+["fhm", "FLOlSIRS", "FBOIS(2)"].forEach(function (code) {
+  verifie("édition : code « " + code + " » non reconnu, compte ouvert et signalé", deuxComptes("Compte " + code + "              TIERS SA"), [["FALPHA -50000", code + " -100000"], 1]);
+});
+verifie("édition : code non reconnu après un compte soldé", deuxComptes("Compte FLOlSIRS   LOISIRS", "06/11/2026    B0    BQ    VIR    500,00    0,00\n"), [["FALPHA 0", "FLOlSIRS -100000"], 1]);
+verifie("édition : titre de colonnes « Compte Libellé » au milieu d'un compte", (function () {
+  var l = R.lire("Compte FALPHA   ALPHA SA\n05/11/2026  P1  AC  FAC 101  500,00  -500,00\nCompte   Libellé   Débit\n06/11/2026  P2  AC  FAC 102  100,00  -600,00\n07/11/2026  B1  BQ  VIR  600,00  0,00\nCompte   Libellé   Débit\n08/11/2026  P3  AC  FAC 103  50,00  -50,00");
+  return [l.comptes.length, l.comptes[0].lignes.length, l.titresIncertains.length];
+})(), [1, 4, 0]);
+// --- Titres de colonnes : « N° de facture » et ses variantes ---
+["N° de facture", "Numéro de facture", "Num facture", "No de facture", "N° Facture"].forEach(function (t) {
+  var l = R.lireTableau([["Date d'écriture", "Journal", "N° de compte", "N° de pièce", t, "Libellé", "Débit", "Crédit", "Date de facture"],
+                         ["05/11/2026", "AC", "401FIBRE", "2660", "FN-11", "Abonnement", "", "89,90", "03/11/2026"]]);
+  var x = l.comptes.length && l.comptes[0].lignes[0];
+  verifie("tableau : titre « " + t + " »", x && [l.comptes[0].numero, x.piece, x.facture, R.dateFr(x.dateFacture)], ["401FIBRE", "2660", "FN-11", "03/11/2026"]);
+});
+
+// Titres de colonnes du compte auxiliaire, du lettrage et de la facture.
+var parTitre = function (titres, valeurs) {
+  var l = R.lireTableau([["Compte", "Date", "Journal", "Libellé", "Débit", "Crédit"].concat(titres), ["401000", "10/03/2026", "AC", "FAC", "", "500,00"].concat(valeurs)]);
+  var x = l.comptes[0]; return [x.numero, x.lignes[0].lettrage, x.lignes[0].facture, x.lignes[0].piece, l.sansLettrage];
+};
+["N° de compte auxiliaire", "Compte auxiliaire", "N° auxiliaire", "Compte tiers", "Compte de tiers", "Code tiers", "N° de tiers"].forEach(function (t) {
+  verifie("tableau : titre « " + t + " »", parTitre([t], ["FALPHA"]), ["FALPHA", "", "", "", true]);
+  verifie("tableau : titre « " + t + " », colonne vide", parTitre([t], [""]), ["401000", "", "", "", true]);
+});
+["Lettrage", "N° de lettrage", "N° lettrage", "Lettr.", "Code lettre", "Code lettrage", "Lettre"].forEach(function (t) {
+  verifie("tableau : titre « " + t + " »", parTitre([t], ["A"]), ["401000", "A", "", "", false]);
+});
+["Réf. facture", "Référence facture", "Référence de la facture", "Facture n°", "Facture"].forEach(function (t) {
+  verifie("tableau : titre « " + t + " »", parTitre([t], ["F-771"]), ["401000", "", "F-771", "", true]);
+});
+["Réf. pièce", "Pièce n°", "N° de pièce"].forEach(function (t) { verifie("tableau : titre « " + t + " »", parTitre([t], ["P1"]), ["401000", "", "", "P1", true]); });
+
+// --- Édition : titre non reconnu suivi d'un report ou d'un solde illisible, suite de libellé « Compte … » ---
+var soldesEd = function (texte) {
+  var l = R.lire(texte);
+  var f = R.analyser(l, { sens: "fournisseurs", dateAnalyse: { a: 2026, m: 12, j: 31 } });
+  return [l.comptes.map(function (c) { return c.numero + " " + (c.lignes.reduce(function (t, x) { return t + x.debit - x.credit; }, 0) + (c.sansDetail || []).reduce(function (t, s) { return t + s.montant; }, 0)); }),
+          l.titresIncertains.map(function (t) { return t.numero + (t.ouvert ? " ouvert" : " à vérifier"); }), f.fiches.length > 0];
+};
+var alpha = "Compte FALPHA   ALPHA SA\n05/11/2026  P1  AC  ALPHA FAC 101  500,00  -500,00\n";
+["FBOIS2", "FBOIS(2)"].forEach(function (code) {
+  verifie("édition : code « " + code + " » suivi d'un report", soldesEd(alpha + "Compte " + code + "   BOIS SA\nReport   -300,00\n10/02/2026  P2  AC  FAC 202  1 200,00  -1 500,00\n12/03/2026  B1  BQ  VIR  200,00  -1 300,00"),
+          [["FALPHA -50000", code + " -130000"], code === "FBOIS2" ? [] : ["3 ouvert"], true]);
+});
+verifie("édition : code non reconnu, premier solde illisible, signalé", soldesEd(alpha + "Compte FBOIS(2)   BOIS SA\n10/02/2026  P2  AC  FAC 202  1 200,00  -1 2OO,00\n12/03/2026  B1  BQ  VIR  200,00  -1 000,00\n20/03/2026  P3  AC  FAC 203  100,00  -1 100,00")[1], ["3 à vérifier"]);
+verifie("édition : code en minuscules après un compte soldé, signalé", soldesEd(alpha + "06/11/2026  B0  BQ  VIR  500,00  0,00\nCompte Fdupont   DUPONT SA\n10/02/2026  P2  AC  FAC 202  1 200,00  -1 200,00")[1], ["4 à vérifier"]);
+verifie("édition : code non reconnu, report sans mouvement, signalé", soldesEd(alpha + "Compte FBOIS(2)   BOIS SA\nReport   -300,00\nCompte FGAMMA   GAMMA SA\n10/02/2026  P2  AC  FAC 202  80,00  -80,00"), [["FALPHA -50000", "FGAMMA -8000"], ["3 à vérifier"], true]);
+verifie("édition : titre de colonnes et report de page, rien à signaler", soldesEd(alpha + "Compte   Libellé   Débit\nReport   -500,00\n06/11/2026  P2  AC  FAC 102  100,00  -600,00"), [["FALPHA -60000"], [], true]);
+["Compte 512000", "Compte CIC PRO", "compte 512000"].forEach(function (suite) {
+  verifie("édition : suite de libellé « " + suite + " »", soldesEd(alpha + "06/11/2026  B1  BQ  VIREMENT EMIS DU  200,00  -300,00\n              " + suite + "\n07/11/2026  P2  AC  ALPHA FAC 102  80,00  -380,00\n" +
+          "Page 1\nCompte FALPHA   ALPHA SA\n08/11/2026  P3  AC  ALPHA FAC 103  20,00  -400,00\nCompte FBETA   BETA SA\n09/11/2026  P4  AC  FAC 9  30,00  -30,00"), [["FALPHA -40000", "FBETA -3000"], [], true]);
+});
+verifie("édition : vrai compte à la suite d'une écriture, report non imprimé", soldesEd(alpha + "Compte 401200   DIVERS\n07/11/2026  P2  AC  FAC 102  80,00  -380,00\n08/11/2026  P3  AC  FAC 103  20,00  -400,00")[0], ["FALPHA -50000", "401200 -40000"]);
+
+// --- Édition : premiers comptes du grand livre au code non reconnu ---
+var premiersComptes = function (dupont, martin, page) {
+  return soldesEd("Compte " + dupont + "   DUPONT SA\n05/03/2026  P1  AC  FAC 101  1 200,00  -1 200,00\n" + (page || "") + "08/11/2026  P2  AC  FAC 102  300,00  -1 500,00\nTotal   1 500,00\n" +
+                  "Compte " + martin + "   MARTIN SA\n06/03/2026  P3  AC  FAC 201  700,00  -700,00\n09/11/2026  P4  AC  FAC 202  100,00  -800,00\nTotal   800,00\n" +
+                  "Compte ZED   ZED SA\n08/04/2026  P5  AC  FAC 301  90,00  -90,00");
+};
+verifie("édition : deux premiers codes en minuscules", premiersComptes("Dupont", "Martin"), [["Dupont -150000", "Martin -80000", "ZED -9000"], ["1 ouvert", "5 ouvert"], true]);
+verifie("édition : premier code inhabituel", premiersComptes("DUPONT(2)", "MARTIN"), [["DUPONT(2) -150000", "MARTIN -80000", "ZED -9000"], ["1 ouvert"], true]);
+verifie("édition : témoin, codes reconnus", premiersComptes("DUPONT", "MARTIN"), [["DUPONT -150000", "MARTIN -80000", "ZED -9000"], [], true]);
+["Compte   Libellé   Débit\n", "Compte Dupont   DUPONT SA (Suite)\n", "Compte   Libellé   Débit\nCompte Dupont   DUPONT SA\n"].forEach(function (page) {
+  verifie("édition : premier code en minuscules, titres de page « " + page.replace(/\s+/g, " ").trim() + " »", premiersComptes("Dupont", "MARTIN", page), [["Dupont -150000", "MARTIN -80000", "ZED -9000"], ["1 ouvert"], true]);
+});
+verifie("édition : premier code en minuscules, suivi d'un report", soldesEd("Compte Dupont   DUPONT SA\nReport   -300,00\n10/02/2026  P2  AC  FAC 202  1 200,00  -1 500,00\nCompte ZED   ZED SA\n08/04/2026  P5  AC  FAC 301  90,00  -90,00"),
+        [["Dupont -150000", "ZED -9000"], ["1 ouvert"], true]);
+verifie("édition : deux tiers au même premier mot", soldesEd("Compte Dupont Jean\n10/02/2026  P2  AC  FAC 202  200,00  -200,00\nCompte Dupont Paul\n11/02/2026  P3  AC  FAC 203  130,00  -130,00\nCompte Dupont\n12/02/2026  P4  AC  FAC 204  50,00  -180,00"), [["Dupont -20000", "Dupont -18000"], ["1 ouvert", "3 ouvert"], true]);
+verifie("édition : titres de colonnes avant tout compte, aucun compte ouvert", soldesEd("Compte   Libellé   Débit\n10/02/2026  P2  AC  FAC 202  200,00  -1 500,00\n11/02/2026  P3  AC  FAC 203  100,00  -1 600,00"), [[" -160000"], [], true]);
+
+// --- Tableau : deux colonnes pour une même rubrique, la remplie est lue ---
+var deuxColonnes = function (titres, valeurs) { return parTitre(titres, valeurs).slice(1, 3); };
+verifie("tableau : Réf. facture vide, N° facture remplie", deuxColonnes(["Réf. facture", "N° facture"], ["", "FN-11"]), ["", "FN-11"]);
+verifie("tableau : N° facture vide, Réf. facture remplie", deuxColonnes(["N° facture", "Réf. facture"], ["", "FN-11"]), ["", "FN-11"]);
+verifie("tableau : Réf. facture et N° facture remplies", deuxColonnes(["Réf. facture", "N° facture"], ["R9", "FN-11"]), ["", "FN-11"]);
+verifie("tableau : N° lettrage vide, Lettrage rempli", deuxColonnes(["N° lettrage", "Lettrage"], ["", "A"]), ["A", ""]);
+verifie("tableau : Lettrage vide, N° lettrage rempli", deuxColonnes(["Lettrage", "N° lettrage"], ["", "12"]), ["12", ""]);
+verifie("tableau : Lettr. Définitif vide, rien n'est lettré", deuxColonnes(["Lettr. Définitif", "Lettrage"], ["", "A"]), ["", ""]);
+
+// --- Tableau : colonne de lettrage remplie de « Oui » et de « Non » ---
+var lettres = function (titre, valeurs) {
+  var l = R.lireTableau([["Compte", "Date", "Journal", "Libellé", "Débit", "Crédit", titre]].concat(valeurs.map(function (v) { return ["401000", "10/03/2026", "AC", "FAC", "", "500,00", v]; })));
+  return l.comptes[0].lignes.map(function (x) { return x.lettrage; });
+};
+verifie("tableau : Lettré « Oui » ou « Non »", lettres("Lettré", ["Oui", "Non", "", "oui"]), ["OUI", "", "", "OUI"]);
+verifie("tableau : Lettré « O » ou « N »", lettres("Lettré", ["O", "N"]), ["O", ""]);
+verifie("tableau : Lettrage « Faux » partout", lettres("Lettrage", ["Faux", "Faux"]), ["", ""]);
+verifie("tableau : Lettrage « N » et « O », deux lettres", lettres("Lettrage", ["N", "O"]), ["N", "O"]);
+verifie("tableau : Lettré, vraies lettres dont « N » et « NON »", lettres("Lettré", ["A", "N", "NON"]), ["A", "N", "NON"]);
+
+// --- Tableau : une ou deux valeurs de lettrage qui ne se soldent pas, signalées sans changer la lecture ---
+var douteux = function (titre, oui, non, solde) {
+  return R.lireTableau([["Compte", "Date", "Débit", "Crédit", titre], ["401A", "10/03/2026", "", "1200", oui], ["401A", "10/04/2026", "1200", "", oui],
+                        ["401A", "10/05/2026", "", "350,50", non], ["401A", "11/05/2026", solde ? "350,50" : "", solde ? "" : "10", non]]).lettrageDouteux;
+};
+[["O", "N"], ["X", "-"], ["Lettré", "Non lettré"]].forEach(function (v) { verifie("tableau : lettrage « " + v.join(" » et « ") + " » signalé", douteux("Lettrage", v[0], v[1]), v); });
+verifie("tableau : lettrage « 1 » et « 0 » signalé", douteux("Lettrage", "1", "0").sort(), ["0", "1"]);
+verifie("tableau : lettres soldées, rien", douteux("Lettrage", "A", "B", true), []);
+verifie("tableau : lettre et vide, rien", douteux("Lettrage", "X", ""), []);
+verifie("tableau : lettrage partiel en minuscules, rien", douteux("Lettrage", "A", "a"), []);
+verifie("tableau : « Oui » et « Non », rien", douteux("Lettrage", "Oui", "Non"), []);
+verifie("tableau : « Lettré » « O » et « N », rien", douteux("Lettré", "O", "N"), []);
+
+// --- Tableau : nom du tiers et libellé du compte général ---
+var nomLu = function (titres, valeurs) {
+  return R.lireTableau([titres.concat(["Date", "Débit", "Crédit"]), valeurs.concat(["10/03/2026", "", "500,00"])]).comptes.map(function (c) { return c.numero + " " + c.nom; });
+};
+["Libellé auxiliaire", "Libellé du tiers", "Nom du tiers", "Intitulé compte auxiliaire", "Nom"].forEach(function (t) {
+  verifie("tableau : « " + t + " » après « Libellé compte »", nomLu(["Compte", "Libellé compte", "Compte auxiliaire", t], ["401000", "FOURNISSEURS", "FA", "ALPHA"]), ["FA ALPHA"]);
+});
+verifie("tableau : FEC, CompteLib sans auxiliaire", nomLu(["CompteNum", "CompteLib", "CompAuxNum", "CompAuxLib"], ["401ALPHA", "ALPHA SA", "", ""]), ["401ALPHA ALPHA SA"]);
+verifie("tableau : FEC, CompAuxLib avant CompteLib", nomLu(["CompteNum", "CompteLib", "CompAuxNum", "CompAuxLib"], ["401000", "FOURNISSEURS", "FA", "ALPHA"]), ["FA ALPHA"]);
+verifie("tableau : « Libellé auxiliaire » vide", nomLu(["Compte auxiliaire", "Libellé compte", "Libellé auxiliaire"], ["FA", "ALPHA", ""]), ["FA ALPHA"]);
+verifie("tableau : auxiliaire vide, nom du compte", nomLu(["Compte", "Libellé compte", "Compte auxiliaire", "Libellé auxiliaire"], ["FA", "ALPHA", "", ""]), ["FA ALPHA"]);
+verifie("tableau : « Intitulé » avant « Nom », sans auxiliaire", nomLu(["Compte", "Intitulé", "Nom"], ["FA", "ALPHA", "X"]), ["FA ALPHA"]);
+
+// --- Édition : montant égal à la moitié du solde précédent, sous un titre au code non reconnu ---
+var moitie = function (dupont, martin, total) {
+  return soldesEd("Compte FALPHA   ALPHA SA\n05/01/2026  P1  AC  FAC 1  500,00  -500,00\n" + total + "Compte " + dupont + "   DUPONT SA\n05/03/2026  P2  AC  LOYER MARS  1 000,00  -1 000,00\n05/04/2026  P3  AC  LOYER AVRIL  1 000,00  -2 000,00\n" + total +
+                  "Compte " + martin + "   MARTIN SA\n06/04/2026  P4  AC  FAC 4  1 000,00  -1 000,00\n07/11/2026  P5  AC  FAC 5  300,00  -1 300,00\n" + total);
+};
+var total = "Total compte   0,00   2 000,00   -2 000,00\n";
+verifie("édition : moitié du solde précédent, codes reconnus", moitie("DUPONT", "MARTIN", total), [["FALPHA -50000", "DUPONT -200000", "MARTIN -130000"], [], true]);
+verifie("édition : moitié du solde précédent, après un total", moitie("DUPONT", "Martin", total), [["FALPHA -50000", "DUPONT -200000", "Martin -130000"], ["8 ouvert"], true]);
+verifie("édition : moitié du solde précédent, deux codes non reconnus", moitie("Dupont", "Martin", total), [["FALPHA -50000", "Dupont -200000", "Martin -130000"], ["4 ouvert", "8 ouvert"], true]);
+verifie("édition : moitié du solde précédent, sans total : signalé", moitie("DUPONT", "Martin", "")[1], ["6 à vérifier"]);
+verifie("édition : moitié du solde précédent, total de page : signalé", moitie("DUPONT", "Martin", "Total page   0,00   2 000,00\n")[1], ["8 à vérifier"]);
+verifie("édition : moitié du solde précédent, titres de colonnes : rien", soldesEd("Compte DUPONT   DUPONT SA\n05/03/2026  P2  AC  FAC 1  2 000,00  -2 000,00\nTotal   2 000,00\nCompte   Libellé   Débit\n06/04/2026  B1  BQ  VIR  1 000,00  -1 000,00"), [["DUPONT -100000"], [], true]);
+
+// Titres du collage d'un compte (lettrage.js), avec « Montant » ou la devise (banque-13-2).
+[["Débit", "Crédit"], ["Montant débit", "Montant crédit"], ["Débit EUR", "Crédit EUR"], ["Débit (€)", "Crédit (€)"], ["Montant au débit", "Montant au crédit"]].forEach(function (t) {
+  var p = L.lireTitres(["Date", "Journal", "Pièce", "Libellé", t[0], t[1], "Lettrage"]);
+  verifie("collage : titres « " + t[0] + " » et « " + t[1] + " »", p && [p.debit, p.credit, p.lettrage], [4, 5, 6]);
+});
+verifie("collage : solde débiteur et cumul ne sont pas des colonnes de débit", L.lireTitres(["Date", "Libellé", "Solde débit", "Cumul débit", "Débiteur"]), null);
+
+// --- Décisions 44 à 46 (analyse au 31/12/2026) ---
+var decision = function (lignes, o) {
+  var l = R.lireTableau([["Compte", "Date", "Code Journal", "N° Pièce", "Libellé", "Débit", "Crédit", "Lettrage"]].concat(lignes.map(function (x) { return ["401D"].concat(x); })));
+  return R.analyser(l, Object.assign({ sens: "fournisseurs", dateAnalyse: { a: 2026, m: 12, j: 31 } }, o));
+};
+var regle = function (lignes, o) {
+  var r = decision(lignes, o), f = r.fiches[0];
+  return [f.ok, f.ouvertes.map(function (l) { return l.regleApres ? R.dateFr(l.regleApres) + " en " + (l.reglePar || 1) : "ouverte"; }).join(), r.recap.montant];
+};
+var F12 = ["15/08/2026", "AC", "15", "FAC 15", "", "1200,00", ""], V7 = ["10/01/2027", "BQ", "1", "VIR 1", "700,00", "", ""], V5 = ["10/02/2027", "BQ", "2", "VIR 2", "500,00", "", ""];
+verifie("44 : deux paiements postérieurs soldent la facture", regle([F12, V7, V5]), [true, "10/02/2027 en 2", 0]);
+verifie("44 : un paiement et un avoir postérieurs", regle([F12, V7, ["10/02/2027", "AC", "AV2", "AVOIR AV2", "500,00", "", ""]]), [true, "10/02/2027 en 2", 0]);
+verifie("44 : il manque un centime, question gardée", regle([F12, V7, ["10/02/2027", "BQ", "2", "VIR 2", "499,99", "", ""]]), [false, "ouverte", 120000]);
+verifie("44 : deux combinaisons (700 + 500 ou 800 + 400), question gardée", regle([F12, V7, V5, ["11/02/2027", "BQ", "3", "VIR 3", "800,00", "", ""], ["12/02/2027", "BQ", "4", "VIR 4", "400,00", "", ""]]), [false, "ouverte", 120000]);
+verifie("44 : l'un des paiements règle une facture postérieure, question gardée", regle([F12, V7, V5, ["05/01/2027", "AC", "16", "FAC 16", "", "700,00", ""]]), [false, "ouverte", 120000]);
+// 700 + 500 = 1 200 et 700 + 300 = 1 000 : le virement de 700,00 ne sert qu'une fois.
+verifie("44 : paiement réclamé par deux factures, questions gardées", regle([F12, ["16/08/2026", "AC", "17", "FAC 17", "", "1000,00", ""], V7, V5, ["11/02/2027", "BQ", "3", "VIR 3", "300,00", "", ""]]), [false, "ouverte,ouverte", 220000]);
+verifie("44 : recherche interrompue, aucune conclusion", regle([F12, V7, V5], { essaisReglement: 1 }), [false, "ouverte", 120000]);
+var ecart = decision([["10/03/2026", "AC", "1", "FAC 1", "", "240,00", "A"], ["10/04/2026", "BQ", "2", "VIR", "200,00", "", "A"]]);
+verifie("45 : lettrage en écart de 40,00, compte non soldé", [ecart.recap.soldes, ecart.fiches[0].ok, ecart.fiches[0].solde, ecart.recap.montant, ecart.fiches[0].interneTexte],
+  [0, false, -4000, 0, "À justifier au cabinet, hors PDF client : lettrage qui ne s'équilibre pas (A : écart de 40,00 Euros créditeur sur 2 lignes)"]);
+verifie("45 : lettrage équilibré, compte soldé", decision([["10/03/2026", "AC", "1", "FAC 1", "", "240,00", "A"], ["10/04/2026", "BQ", "2", "VIR", "240,00", "", "A"]]).recap.soldes, 1);
+verifie("45 : lettrage soldé après la date d'analyse, sans écart", decision([["10/12/2026", "AC", "1", "FAC 1", "", "240,00", "A"], ["10/01/2027", "BQ", "2", "VIR", "240,00", "", "A"]]).fiches[0].ecartsLettrage, []);
+var auxVide = function (general, entete) {
+  var l = R.lireTableau([[entete || "CompteNum", "CompteLib", "CompAuxNum", "CompAuxLib", "EcritureDate", "PieceRef", "Debit", "Credit"],
+    ["401000", "FOURNISSEURS", "F01", "ALPHA", "20260110", "1", "", "120,00"], [general, "DIVERS", "", "", "20260111", "2", "", "60,00"]]);
+  return [l.comptes.map(function (c) { return c.numero + " " + c.nom + " " + c.lignes[0].credit; }).join(), l.ecartees.map(function (e) { return e.motif; }).join()];
+};
+verifie("46 : auxiliaire vide, compte 401000 repris", auxVide("401000"), ["F01 ALPHA 12000,401000 DIVERS 6000", ""]);
+verifie("46 : auxiliaire vide, tiers dans « Compte »", auxVide("FB"), ["F01 ALPHA 12000,FB DIVERS 6000", ""]);
+verifie("46 : auxiliaire vide sur un compte de TVA, écarté", auxVide("445660"), ["F01 ALPHA 12000", "compte auxiliaire vide"]);
+
 console.log(echecs ? echecs + " contrôle(s) en échec" : "Tous les contrôles sont bons.");
 process.exit(echecs ? 1 : 0);

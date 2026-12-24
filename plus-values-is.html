@@ -121,11 +121,11 @@
             <input id="cptCreance" type="text" inputmode="numeric" value="462000">
           </div>
           <div class="champ">
-            <label for="cptProduit">Produit de cession<span class="aide">Immobilisations corporelles et incorporelles (757) ; titres : 7671</span></label>
+            <label for="cptProduit">Produit de cession<span class="aide">Immobilisations corporelles et incorporelles (757) ; titres : 7671, ou 7672 net au 273</span></label>
             <input id="cptProduit" type="text" inputmode="numeric" value="757000">
           </div>
           <div class="champ">
-            <label for="cptCharge">Valeur des éléments cédés<span class="aide">Immobilisations corporelles et incorporelles (657) ; titres : 6671</span></label>
+            <label for="cptCharge">Valeur des éléments cédés<span class="aide">Immobilisations corporelles et incorporelles (657) ; titres : 6671, ou 6672 net au 273</span></label>
             <input id="cptCharge" type="text" inputmode="numeric" value="657000">
           </div>
           <div class="champ">
@@ -178,7 +178,7 @@
           <tbody id="cessions"></tbody>
         </table>
       </div>
-      <p class="note">Valeur fiscale : valeur nette comptable, ou prix de revient pour des titres. Durée de détention : deux ans au moins pour le long terme des titres de participation, cinq ans pour les parts de FCPR, FPCI et actions de SCR.</p>
+      <p class="note">Prix de cession : obligatoire ; saisissez 0 pour une mise au rebut. Valeur fiscale : valeur nette comptable, ou prix de revient pour des titres. Durée de détention : deux ans au moins pour le long terme des titres de participation, cinq ans pour les parts de FCPR, FPCI et actions de SCR.</p>
     </section>
 
     <section class="panel pv-suite">
@@ -307,6 +307,12 @@
     lignes = EXEMPLE.map(function (l) { return Object.assign({}, l); });
     dessineLignes(); setTimeout(calcule, 0);
   });
+  // « Vider » (bouton commun) n'efface que les champs qui ont un identifiant : le tableau repart à blanc ici.
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest || !e.target.closest("#vider")) return;
+    lignes = [];
+    dessineLignes(); calcule();
+  });
 
   // ---------- Calcul ----------
   function ligneSecteur(corps, libelle, valeur, piste, fort) {
@@ -334,7 +340,7 @@
 
     // Chaque cession : plus ou moins-value, durée de détention, secteur.
     var trs = $("cessions").querySelectorAll("tr");
-    var S = { ct: [], zero: [], t19: [], t15: [] }, completes = 0, branche = [], cessionsFaites = [];
+    var S = { ct: [], zero: [], t19: [], t15: [] }, completes = 0, sansPrix = [], branche = [], cessionsFaites = [];
     lignes.forEach(function (l, i) {
       var tr = trs[i], cellule = tr ? tr.querySelector(".c-pv") : null;
       var N = NATURES[l.nat] || NATURES.autre;
@@ -343,12 +349,15 @@
         var ch = function (k) { return tr.querySelector('[data-k="' + k + '"]'); };
         ch("acq").classList.toggle("erreur", !!l.acq && !dA);
         ch("ces").classList.toggle("erreur", !!l.ces && (!dC || (dA && !apresOuEgal(dC, dA))));
-        ch("prix").classList.toggle("erreur", !!l.prix && isNaN(prix));
-        ch("vnc").classList.toggle("erreur", !!l.vnc && isNaN(vnc));
+        ch("prix").classList.toggle("erreur", !!l.prix && (isNaN(prix) || prix < 0));
+        ch("vnc").classList.toggle("erreur", !!l.vnc && (isNaN(vnc) || vnc < 0));
       }
       if (!cellule) return;
       cellule.textContent = "";
-      if (!dA || !dC || isNaN(prix) || isNaN(vnc) || !apresOuEgal(dC, dA)) { cellule.textContent = "—"; return; }
+      // Prix laissé vide : ligne incomplète. Un prix de 0 se saisit (mise au rebut).
+      var prixVide = !String(l.prix || "").trim();
+      if (prixVide && (l.lib || l.acq || l.ces || l.vnc)) sansPrix.push(l.lib || "Ligne " + (i + 1));
+      if (prixVide || !dA || !dC || isNaN(prix) || prix < 0 || isNaN(vnc) || vnc < 0 || !apresOuEgal(dC, dA)) { cellule.textContent = "—"; return; }
       completes++;
       var pv = prix - vnc;
       var lt = N.lt && apresOuEgal(dC, ajouteAns(dA, N.ans));
@@ -377,14 +386,17 @@
     // Exonération de l'article 238 quindecies sur les plus-values des lignes « branche complète ».
     var exo = 0, tauxExo = 0, pvBranche = branche.reduce(function (s, c) { return s + Math.max(0, c.pv); }, 0);
     if (avec238 && pvBranche > 0 && !isNaN(valeur238)) {
-      tauxExo = valeur238 < 50000000 ? 10000 : valeur238 >= 100000000 ? 0 : Math.round((100000000 - valeur238) / 50000000 * 10000);
-      exo = Math.round(pvBranche * tauxExo / 10000);
+      // Fraction exacte ; tauxExo, arrondi à deux décimales, ne sert qu'à l'affichage.
+      var fraction = valeur238 < 50000000 ? 1 : valeur238 >= 100000000 ? 0 : (100000000 - valeur238) / 50000000;
+      tauxExo = Math.round(fraction * 10000);
+      exo = Math.round(pvBranche * fraction);
     }
     if (avec238 && !branche.length) alertes.push("Exonération demandée, mais aucune ligne de nature « Branche complète d'activité ».");
 
     // Secteur court terme : résultat imposable au taux normal.
     var ct = somme(S.ct), ctImposable = ct - exo;
-    var impotCt = Math.round(ctImposable * taux / 10000);
+    // Demi-centime à l'écart de zéro : même montant pour une moins-value et une plus-value égales.
+    var impotCt = (ctImposable < 0 ? -1 : 1) * Math.round(Math.abs(ctImposable) * taux / 10000);
     // Secteur 0 % : compensation ; quote-part de 12 % du brut des plus-values si plus-value nette.
     var net0 = somme(S.zero), brut0 = brutPositif(S.zero);
     var qp = net0 > 0 ? Math.round(brut0 * 12 / 100) : 0, impotQp = Math.round(qp * taux / 10000);
@@ -405,7 +417,7 @@
     if (S.ct.length) ligneSecteur(corps, "Plus ou moins-value nette à court terme", euros(ct), { lignes: suite(S.ct, "Plus ou moins-value nette à court terme", ct) });
     else ligneSecteur(corps, "Aucune cession à court terme", "—");
     if (exo) ligneSecteur(corps, "Exonération 238 quindecies (" + pourcent(tauxExo) + ")", euros(-exo),
-      { lignes: [["", "Plus-values de la branche complète", pvBranche], ["×", pourcent(tauxExo) + (tauxExo < 10000 ? " (1 000 000 − " + lisible(M.affiche(valeur238)) + ") ÷ 500 000" : "")], ["=", "Exonération 238 quindecies", exo]] });
+      { lignes: [["−", "Plus-values de la branche complète", pvBranche], ["×", fraction < 1 ? "(1 000 000 − " + lisible(M.affiche(valeur238)) + ") ÷ 500 000, soit " + pourcent(tauxExo) + " environ" : "100 %"], ["=", "Exonération 238 quindecies", -exo]] });
     if (S.ct.length) ligneSecteur(corps, ctImposable < 0 ? "Moins-value déductible du résultat" : "Plus-value imposable au taux normal", euros(ctImposable),
       exo ? { lignes: [["", "Plus ou moins-value nette à court terme", ct], ["−", "Exonération 238 quindecies", exo], ["=", "Montant retenu", ctImposable]] } : null);
     if (S.ct.length) ligneSecteur(corps, impotCt < 0 ? "Économie d'impôt" : "Impôt à court terme", euros(impotCt), { lignes: [["", "Montant retenu", ctImposable], ["×", tx], ["=", "Impôt à court terme", impotCt]] });
@@ -440,6 +452,7 @@
     $("montant").textContent = lisible(M.affiche(Math.abs(total))).replace(/,00$/, "") + "\u00a0€";
     $("sousTitre").textContent = completes ? "Hors contribution sociale de 3,3 % (IS supérieur à 763 000 €) et hors autres résultats de l'exercice." : "Renseignez au moins une cession complète.";
 
+    if (sansPrix.length) alertes.push("Prix de cession à renseigner, " + (sansPrix.length > 1 ? "lignes non comptées" : "ligne non comptée") + " dans le calcul ni dans les écritures : " + sansPrix.join(", ") + ". Saisissez 0 pour une sortie sans prix (mise au rebut).");
     if (taux === 1500) alertes.push("Taux de 15 % : seulement dans la limite de 42 500 € de bénéfice, pour une société dont le chiffre d'affaires est inférieur à 10 M€ et le capital entièrement libéré, détenu à 75 % au moins par des personnes physiques.");
     if (S.zero.length) alertes.push("Titres de participation : au sens comptable, ou titres ouvrant droit au régime mère-fille (5 % au moins du capital), ou acquis par OPA ou OPE. Depuis la loi de finances pour 2026, le sous-compte « TRPVLT » vaut présomption du long terme. Titres de SPI exclus.");
     if (lignes.some(function (l) { return l.nat === "branche"; }) && !avec238) alertes.push("Ligne « Branche complète d'activité » : l'exonération de l'article 238 quindecies peut s'appliquer (cadre 02).");
@@ -463,34 +476,37 @@
       var cl = M.lireDate(v.cloture);
       var phr = ["Plus-values de cession de l'exercice" + (cl ? " clos le " + M.dateFr(cl) : "") + " — société à l'IS, taux " + tx + "."];
       ["ct", "zero", "t19", "t15"].forEach(function (s) { S[s].forEach(function (c) { phr.push(c.nom + " (" + c.nature + ", détenu " + c.duree + ") : " + (c.pv < 0 ? "moins-value" : "plus-value") + " de " + M.affiche(Math.abs(c.pv)) + " Euros, " + c.regime.toLowerCase() + "."); }); });
-      if (exo) phr.push("Exonération de l'article 238 quindecies : " + pourcent(tauxExo) + " des plus-values de la branche complète, soit " + M.affiche(exo) + " Euros.");
+      if (exo) phr.push("Exonération de l'article 238 quindecies : " + pourcent(tauxExo) + (fraction < 1 ? " (taux arrondi à l'affichage, fraction exacte appliquée)" : "") + " des plus-values de la branche complète, soit " + M.affiche(exo) + " Euros.");
       if (S.ct.length) phr.push("Court terme : " + M.affiche(ctImposable) + " Euros au taux de " + tx + ", soit " + M.affiche(impotCt) + " Euros d'impôt.");
       if (S.zero.length) phr.push(net0 > 0 ? "Titres de participation : plus-value nette à long terme de " + M.affiche(net0) + " Euros au taux de 0 % ; quote-part de frais et charges de 12 % sur " + M.affiche(brut0) + " Euros de plus-values brutes, soit " + M.affiche(qp) + " Euros imposés à " + tx + " (" + M.affiche(impotQp) + " Euros)."
         : "Titres de participation : moins-value nette à long terme de " + M.affiche(-net0) + " Euros, ni imposée ni reportable.");
       if (impot19) phr.push("Taux de 19 % : " + M.affiche(base19) + " Euros, soit " + M.affiche(impot19) + " Euros.");
       if (impot15) phr.push("Taux de 15 % : " + M.affiche(base15) + " Euros, soit " + M.affiche(impot15) + " Euros.");
       if (mvReportable) phr.push("Moins-value à long terme reportable : " + M.affiche(mvReportable) + " Euros.");
+      if (sansPrix.length) phr.push("Prix de cession à renseigner, non compté : " + sansPrix.join(", ") + ".");
       phr.push((total < 0 ? "Économie d'impôt" : "Impôt correspondant aux cessions") + " : " + M.affiche(Math.abs(total)) + " Euros, hors contribution sociale.");
       note = phr.join(" ");
       dernier = { dossier: v.dossier, cloture: cl, taux: taux, S: S, ct: ct, exo: exo, tauxExo: tauxExo, ctImposable: ctImposable, impotCt: impotCt, net0: net0, brut0: brut0, qp: qp,
-                  impotQp: impotQp, base19: base19, base15: base15, impot19: impot19, impot15: impot15, mvReportable: mvReportable, total: total, refs: refs };
+                  impotQp: impotQp, base19: base19, base15: base15, impot19: impot19, impot15: impot15, mvReportable: mvReportable, total: total, sansPrix: sansPrix, refs: refs };
     }
     // Écritures de cession, une par ligne complète, à la date de cession (PCG modifié par le règlement
     // ANC 2022-06, exercices ouverts depuis le 1er janvier 2025). Immobilisations corporelles et
     // incorporelles : prix au 757, valeur comptable au 657 ; immobilisations financières (titres) :
-    // 7671 et 6671 ; titres de placement (503) : sortie au prix, écart en 7673 (gain) ou 6673 (perte).
+    // 7671 et 6671, sauf parts de FCPR et actions de SCR au 273 (activité de portefeuille) : résultat
+    // net en 7672 (gain) ou 6672 (perte), PCG art. 1214-46 ; titres de placement (503) : sortie au prix, écart en 7673 (gain) ou 6673 (perte).
     var ecritures = [];
     var cCre = v.cptCreance || "462000", cPro = v.cptProduit || "757000", cCha = v.cptCharge || "657000";
-    var FINANCIER = { tp: 1, spic: 1, fcpr: 1, spinc: 1 };
+    var FINANCIER = { tp: 1, spic: 1, spinc: 1 };
     cessionsFaites.forEach(function (c) {
       var piece = v.piece || M.code6(["pvis", c.cle].join("|"));
       var lib = ("Cession " + c.nom).slice(0, 60);
       var L = function (compte, debit, credit, debut) { return { date: c.date, piece: piece, compte: compte, libelle: lib, debit: debit, credit: credit, debut: !!debut }; };
-      if (c.nat === "place") {
+      if (c.nat === "place" || c.nat === "fcpr") {
+        var tiap = c.nat === "fcpr";
         ecritures.push(L(cCre, c.prix, null, true));
-        if (c.pv < 0) ecritures.push(L("667300", -c.pv, null));
+        if (c.pv < 0) ecritures.push(L(tiap ? "667200" : "667300", -c.pv, null));
         ecritures.push(L(c.compte, null, c.vnc));
-        if (c.pv > 0) ecritures.push(L("767300", null, c.pv));
+        if (c.pv > 0) ecritures.push(L(tiap ? "767200" : "767300", null, c.pv));
       } else {
         var fin = FINANCIER[c.nat], pro = fin ? "767100" : cPro, cha = fin ? "667100" : cCha;
         ecritures.push(L(cCre, c.prix, null, true), L(pro, null, c.prix));
@@ -499,8 +515,8 @@
     });
     ecritures = ecritures.filter(function (e) { return (e.debit || 0) + (e.credit || 0) > 0; });
     if (dernier) dernier.ecritures = ecritures;
-    M.rendre(ecritures, ecritures.length ? "" : "Renseignez au moins une cession complète.", []);
-    if (ecritures.length) note += " Écritures de cession (plan comptable modifié par le règlement ANC 2022-06) : immobilisations corporelles et incorporelles, prix au crédit du " + cPro + " et valeur comptable au débit du " + cCha + " ; titres immobilisés, 7671 et 6671 ; titres de placement, 7673 ou 6673 ; quote-part, exonération et taux réduits en retraitements extra-comptables.";
+    M.rendre(ecritures, ecritures.length ? "" : "Renseignez au moins une cession complète.", alertes);   // les alertes se posent dans #alertes
+    if (ecritures.length) note += " Écritures de cession (plan comptable modifié par le règlement ANC 2022-06) : immobilisations corporelles et incorporelles, prix au crédit du " + cPro + " et valeur comptable au débit du " + cCha + " ; titres immobilisés, 7671 et 6671 ; parts de FCPR et actions de SCR (273), résultat net en 7672 ou 6672 ; titres de placement, 7673 ou 6673 ; quote-part, exonération et taux réduits en retraitements extra-comptables.";
 
     note = M.aLaLigne(note);
     M.afficheNote($("note"), note || "La note s'affichera une fois une cession complète saisie.");
@@ -519,8 +535,9 @@
     f.section("Cessions");
     var rangs = [];
     ["ct", "zero", "t19", "t15"].forEach(function (s) { d.S[s].forEach(function (c) { rangs.push([c.nom, c.regime, c.duree, M.affiche(c.prix), M.affiche(c.vnc), M.affiche(c.pv)]); }); });
-    f.tableau([{ nom: "Actif", largeur: 110 }, { nom: "Régime", largeur: 150 }, { nom: "Détention", largeur: 62 }, { nom: "Prix", largeur: 60, droite: true },
+    f.tableau([{ nom: "Actif", largeur: 110 }, { nom: "Régime", largeur: 139, code: true }, { nom: "Détention", largeur: 73 }, { nom: "Prix", largeur: 60, droite: true },
                { nom: "Valeur", largeur: 60, droite: true }, { nom: "PV / MV", largeur: 57, droite: true }], rangs);
+    if (d.sansPrix.length) f.texte("Prix de cession à renseigner, non compté : " + d.sansPrix.join(", ") + ".");
     f.section("Impôt");
     if (d.S.ct.length) { f.ligne("Court terme net", M.affiche(d.ct) + " €"); if (d.exo) f.ligne("Exonération 238 quindecies (" + pourcent(d.tauxExo) + ")", "− " + M.affiche(d.exo) + " €"); f.ligne("Impôt à court terme", M.affiche(d.impotCt) + " €"); }
     if (d.S.zero.length) { f.ligne("Titres de participation, net à 0 %", M.affiche(d.net0) + " €"); if (d.qp) f.ligne("Quote-part de 12 % sur " + M.affiche(d.brut0) + " € brut", M.affiche(d.qp) + " €").ligne("Impôt sur la quote-part", M.affiche(d.impotQp) + " €"); }

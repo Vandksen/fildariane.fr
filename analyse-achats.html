@@ -159,7 +159,7 @@ details.explication .lecture { padding: 10px 12px; background: var(--paper); bor
 
         <section class="panel">
           <p class="eyebrow">02 — Contenu du compte</p>
-          <p class="aide-bloc">Dans ACDCompta ou Sage Génération Experts, ouvrez le détail du compte en mode grand livre, copiez son contenu avec Ctrl+C puis collez-le dans cette zone avec Ctrl+V (la ligne de titres peut être copiée ou non). Le <span data-t="tiers">fournisseur</span> est lu au début du libellé, avant le premier séparateur (« - », « / », « * ») ; « CB », « PRLV SEPA », « FACTURE » ou un numéro de pièce en tête sont ignorés.</p>
+          <p class="aide-bloc">Dans ACDCompta ou Sage Génération Experts, ouvrez le détail du compte en mode grand livre, copiez son contenu avec Ctrl+C puis collez-le dans cette zone avec Ctrl+V, ligne de titres comprise. Sans elle, la page demande quelle colonne est le débit et laquelle est le crédit. Le <span data-t="tiers">fournisseur</span> est lu au début du libellé, avant le premier séparateur (« - », « / », « * ») ; « CB », « PRLV SEPA », « FACTURE » ou un numéro de pièce en tête sont ignorés.</p>
           <textarea id="source" class="saisie" spellcheck="false" wrap="off" aria-label="Contenu du compte à coller"></textarea>
         </section>
       </div>
@@ -234,7 +234,7 @@ details.explication .lecture { padding: 10px 12px; background: var(--paper); bor
               <thead><tr><th>Premier chiffre</th><th>1</th><th>2</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7</th><th>8</th><th>9</th></tr></thead>
               <tbody>
                 <tr><th>Part attendue</th><td>30,1 %</td><td>17,6 %</td><td>12,5 %</td><td>9,7 %</td><td>7,9 %</td><td>6,7 %</td><td>5,8 %</td><td>5,1 %</td><td>4,6 %</td></tr>
-                <tr><th>Sur 100 montants, environ</th><td>30</td><td>18</td><td>13</td><td>10</td><td>8</td><td>7</td><td>6</td><td>5</td><td>5</td></tr>
+                <tr><th>Sur 100 montants, environ</th><td>30</td><td>18</td><td>12</td><td>10</td><td>8</td><td>7</td><td>6</td><td>5</td><td>5</td></tr>
               </tbody>
             </table>
             <!-- Même tableau, retourné pour le téléphone : un chiffre par ligne. -->
@@ -243,7 +243,7 @@ details.explication .lecture { padding: 10px 12px; background: var(--paper); bor
               <tbody>
                 <tr><th>1</th><td>30,1 %</td><td>30</td></tr>
                 <tr><th>2</th><td>17,6 %</td><td>18</td></tr>
-                <tr><th>3</th><td>12,5 %</td><td>13</td></tr>
+                <tr><th>3</th><td>12,5 %</td><td>12</td></tr>
                 <tr><th>4</th><td>9,7 %</td><td>10</td></tr>
                 <tr><th>5</th><td>7,9 %</td><td>8</td></tr>
                 <tr><th>6</th><td>6,7 %</td><td>7</td></tr>
@@ -329,7 +329,7 @@ details.explication .lecture { padding: 10px 12px; background: var(--paper); bor
 
         <section class="panel" data-ventes>
           <p class="eyebrow">08 — Numérotation des factures</p>
-          <p class="aide-bloc">Les factures de vente doivent porter des numéros uniques, qui se suivent sans trou et dans l'ordre des dates (CGI, art. 242 nonies A). La page lit le numéro dans la colonne Facture, ou à défaut Pièce, et contrôle chaque série à part : « FA2026- » et « AV2026- » sont deux séries.</p>
+          <p class="aide-bloc">Les factures de vente doivent porter des numéros uniques, qui se suivent sans trou et dans l'ordre des dates (CGI, art. 242 nonies A). La page lit le numéro dans la colonne Facture, ou à défaut Pièce, et contrôle chaque série à part : « FA2026- » et « AV2026- » sont deux séries. Un numéro suivi de l'année (« 001/2026 ») est lu devant elle. Si tous les numéros commencent par l'année ou le mois de la facture (« 2026001 », « 2601003 »), chaque année ou chaque mois est contrôlé à part.</p>
           <div class="cadre-table">
             <table>
               <thead>
@@ -488,25 +488,35 @@ details.explication .lecture { padding: 10px 12px; background: var(--paper); bor
     if ($("compte").value.trim() === TERMES[autre].compte) $("compte").value = TERMES[nature].compte;
   });
 
-  // Place des colonnes (à partir de 0) ; -1 : colonne absente.
-  // Format court : date, journal, compte, pièce, libellé, débit, crédit.
-  var SEPT_COLONNES = { date: 0, journal: 1, piece: 3, facture: -1, libelle: 4, debit: 5, credit: 6 };
-  // Consultation de compte ACD : Date>, Jnl, Pièce, Facture, Libellé, Débit, Lettrage, Crédit, Solde cumulé…
-  var CONSULTATION_ACD = { date: 0, journal: 1, piece: 2, facture: 3, libelle: 4, debit: 5, credit: 7 };
-
-  // Lit une ligne de titres et repère chaque colonne par son nom, quel que soit l'ordre.
-  function lireTitres(c) {
+  // Lit une ligne de titres et repère chaque colonne par son nom, quel que soit l'ordre. suite : les lignes qui
+  // suivent, jusqu'aux titres suivants. Quand plusieurs colonnes conviennent, une colonne vide cède la place à
+  // une colonne remplie, « Réf. facture » à « N° facture », et le libellé du compte ou du journal à celui de l'écriture.
+  function lireTitres(c, suite) {
+    var remplie = function (k) { return suite.some(function (l) { return l[k]; }); };
     var p = { date: -1, journal: -1, piece: -1, facture: -1, libelle: -1, debit: -1, credit: -1 };
-    c.forEach(function (t, k) {
-      var n = t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z ]/g, "").trim();
+    var noms = c.map(function (t) {
+      return t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z ]/g, "").trim();
+    });
+    var PIECE = /^(((n|no|num|numero|ref|reference)( de)? )?piece|pieceref|piece (n|no|num|numero))$/, FACTURE = /^((n|no|num|numero|ref|reference)( de)? )?facture(?!e|s? (a|au|aux|le|par|pour)\b)/;
+    noms.forEach(function (n, k) {
       if (p.date === -1 && /^date/.test(n)) p.date = k;
       else if (p.journal === -1 && /^(jnl|journal|code journal|jal)$/.test(n)) p.journal = k;
-      else if (p.piece === -1 && /^(piece|n piece|numero de piece)$/.test(n)) p.piece = k;
-      else if (p.facture === -1 && /^facture/.test(n)) p.facture = k;
+      else if (p.piece === -1 && PIECE.test(n)) p.piece = k;
+      else if (p.facture === -1 && FACTURE.test(n)) p.facture = k;
       else if (p.libelle === -1 && /^libelle/.test(n)) p.libelle = k;
-      else if (p.debit === -1 && n === "debit") p.debit = k;
-      else if (p.credit === -1 && n === "credit") p.credit = k;
+      else if (p.debit === -1 && /^(montant |mouvements? )?(au )?debits?( eur| euros?)?$/.test(n)) p.debit = k;
+      else if (p.credit === -1 && /^(montant |mouvements? )?(au )?credits?( eur| euros?)?$/.test(n)) p.credit = k;
     });
+    var prefere = function (cle, motifs) {
+      motifs.some(function (motif) {
+        var k = noms.findIndex(function (n, i) { return motif.test(n) && remplie(i); });
+        if (k !== -1) p[cle] = k;
+        return k !== -1;
+      });
+    };
+    prefere("piece", [PIECE]);
+    prefere("facture", [/^((n|no|num|numero)( de)? )?facture(?!e|s? (a|au|aux|le|par|pour)\b)/, FACTURE]);
+    prefere("libelle", [/^libelle(?!.*(compte|journal|jnl|jal|general|section|analytique))/]);
     return p;
   }
 
@@ -547,6 +557,8 @@ details.explication .lecture { padding: 10px 12px; background: var(--paper); bor
     return garde.join(" ");
   }
 
+  // Moyenne d'un tiers en centimes, demi-centime à l'écart de zéro (Math.round arrondit -500,5 à -500).
+  function moyenne(g) { var m = Math.round(Math.abs(g.total) / g.lignes.length); return g.total < 0 ? -m : m; }
   function jour(d) { return Math.round(Date.UTC(d.a, d.m - 1, d.j) / 86400000); }
   function rang(d) { return d.a * 10000 + d.m * 100 + d.j; }
   function cellule(tr, texte, classe) {
@@ -557,6 +569,8 @@ details.explication .lecture { padding: 10px 12px; background: var(--paper); bor
     return td;
   }
   function pluriel(n, mot) { return n + " " + mot + (n > 1 ? "s" : ""); }
+  // Montant d'une paire de doublons ; les deux, dans l'ordre des lignes, s'ils diffèrent (même numéro de facture).
+  function montantsPaire(d) { return M.affiche(d.a.montant) + (d.a.montant === d.b.montant ? "" : " puis " + M.affiche(d.b.montant)); }
   function pct(x) { return (x * 100).toFixed(1).replace(".", ",") + " %"; }
 
   // ---------- Loi de Benford ----------
@@ -581,35 +595,68 @@ details.explication .lecture { padding: 10px 12px; background: var(--paper); bor
 
   // ---------- Numérotation des factures de vente ----------
   // Le numéro est la suite de chiffres en fin de référence (« FA2026-012 » -> série « FA2026- »,
-  // numéro 12). Pour chaque série : numéros manquants entre le plus petit et le plus grand,
-  // numéros en double, et factures dont la date précède celle du numéro précédent.
+  // numéro 12). Suivi de l'année (« 001/2026 », « FA-001-2026 »), le numéro est devant elle : c'est le cas
+  // quand toutes les références de même début finissent par une année du compte ; sinon le dernier nombre
+  // est un compteur (« FA-01-2025 », « FA-01-2026 », « FA-01-2027 »). Pour chaque série : numéros manquants entre le plus petit et le plus grand,
+  // numéros en double, et factures dont la date précède celle du numéro précédent. Les numéros sont
+  // des BigInt : au-delà de 15 chiffres (date et compteur long), un nombre ordinaire est arrondi.
   var MAX_ANOMALIES = 200;
+  // Numéros qui portent leur période en tête (« 2601003 », « 202601003 », « 2026001 ») : la série repart à chaque mois
+  // ou à chaque année. Renvoie la période de chaque numéro, ou null. Elle n'est retenue que si tous les numéros la
+  // portent et si, pour les trois quarts au moins, c'est celle de la facture. liste : [{ s : chiffres, d : date }].
+  function periodesNumeros(liste) {
+    var annees = {}, trouve = null;
+    liste.forEach(function (x) { annees[x.d.a] = true; });
+    [[4, 2], [2, 2], [4, 0], [2, 0]].forEach(function (f) {
+      if (trouve) return;
+      var justes = 0, vues = {}, p = liste.map(function (x) {
+        if (x.s.length < f[0] + f[1] + 2) return "";
+        var a = +x.s.slice(0, f[0]) + (f[0] === 2 ? 2000 : 0), m = f[1] ? +x.s.slice(f[0], f[0] + 2) : 0;
+        if (!annees[a] || (f[1] && (m < 1 || m > 12))) return "";
+        if (a === x.d.a && (!m || m === x.d.m)) justes++;
+        var k = x.s.slice(0, f[0] + f[1]);
+        vues[k] = true;
+        return k;
+      });
+      if (p.every(Boolean) && justes >= 0.75 * liste.length && Object.keys(vues).length > 1) trouve = { cles: p, parMois: !!f[1] };
+    });
+    return trouve;
+  }
   function numerotation(lignes) {
     var avecFacture = lignes.some(function (l) { return l.facture; });
-    var series = {}, liste = [], sansNumero = 0;
+    var series = {}, liste = [], sansNumero = 0, annees = {}, compteurs = {};
+    var reference = function (l) { return (avecFacture ? l.facture : l.piece).trim(); };
+    var decoupe = function (ref) { return /^(.*?)(\d+)\s*$/.exec(ref); };
+    lignes.forEach(function (l) { annees[l.date.a] = true; });
+    lignes.forEach(function (l) { var m = decoupe(reference(l)); if (m && !annees[m[2]]) compteurs[m[1].toUpperCase()] = true; });
     lignes.forEach(function (l) {
-      var ref = (avecFacture ? l.facture : l.piece).trim(), m = /^(.*?)(\d+)\s*$/.exec(ref);
+      var ref = reference(l), m = decoupe(ref);
       if (!m) { sansNumero++; return; }
-      var cle = m[1].toUpperCase();
+      var serie = m[1], numero = m[2];
+      // Numéro devant l'année ; une date entière (« 05/12/2026 ») n'est pas un numéro suivi de l'année.
+      var devant = !compteurs[serie.toUpperCase()] && /^(.*?)(\d+)([^0-9a-z]+)$/i.exec(serie);
+      if (devant && !/\d[^0-9a-z]+$/i.test(devant[1])) { serie = devant[1] + "…" + devant[3] + numero; numero = devant[2]; }
+      var cle = serie.toUpperCase();
       var s = series[cle];
-      if (!s) { s = series[cle] = { serie: m[1] || "(sans préfixe)", lignes: [] }; liste.push(s); }
-      s.lignes.push({ n: parseInt(m[2], 10), ref: ref, l: l });
+      if (!s) { s = series[cle] = { serie: serie || "(sans préfixe)", lignes: [] }; liste.push(s); }
+      s.lignes.push({ n: BigInt(numero), s: numero, d: l.date, ref: ref, l: l });
     });
-    var anomalies = [];
+    var anomalies = [], UN = BigInt(1);
     liste.forEach(function (s) {
-      s.lignes.sort(function (a, b) { return a.n - b.n || a.l.n - b.l.n; });
+      s.lignes.sort(function (a, b) { return a.n < b.n ? -1 : a.n > b.n ? 1 : a.l.n - b.l.n; });
       s.du = s.lignes[0]; s.au = s.lignes[s.lignes.length - 1];
-      s.manquants = 0; s.doubles = 0; s.horsOrdre = 0;
+      s.periodes = periodesNumeros(s.lignes);
+      s.manquants = BigInt(0); s.doubles = 0; s.horsOrdre = 0;
       for (var i = 1; i < s.lignes.length; i++) {
         var a = s.lignes[i - 1], b = s.lignes[i];
         if (b.n === a.n) {
           s.doubles++;
           anomalies.push({ serie: s.serie, type: "Numéro en double", detail: b.ref + " le " + M.dateFr(a.l.date) + " (" + a.l.nom.toUpperCase() + ") et le " + M.dateFr(b.l.date) + " (" + b.l.nom.toUpperCase() + ")" });
-        } else if (b.n > a.n + 1) {
-          var nb = b.n - a.n - 1;
+        } else if (b.n > a.n + UN && (!s.periodes || s.periodes.cles[i] === s.periodes.cles[i - 1])) {
+          var nb = b.n - a.n - UN;
           s.manquants += nb;
           anomalies.push({ serie: s.serie, type: nb > 1 ? nb + " numéros manquants" : "Numéro manquant",
-                           detail: nb > 1 ? "du n° " + (a.n + 1) + " au n° " + (b.n - 1) + ", entre " + a.ref + " et " + b.ref : "n° " + (a.n + 1) + ", entre " + a.ref + " et " + b.ref });
+                           detail: nb > 1 ? "du n° " + (a.n + UN) + " au n° " + (b.n - UN) + ", entre " + a.ref + " et " + b.ref : "n° " + (a.n + UN) + ", entre " + a.ref + " et " + b.ref });
         }
         if (b.n > a.n && b.l.n < a.l.n) {
           s.horsOrdre++;
@@ -617,7 +664,9 @@ details.explication .lecture { padding: 10px 12px; background: var(--paper); bor
         }
       }
     });
-    return { series: liste, anomalies: anomalies, sansNumero: sansNumero, colonne: avecFacture ? "Facture" : "Pièce" };
+    // Une seule facture par série : rien ne se suit, la continuité n'est pas contrôlée.
+    var sansSuite = liste.every(function (s) { return s.lignes.length < 2; });
+    return { series: liste, anomalies: anomalies, sansSuite: sansSuite, sansNumero: sansNumero, colonne: avecFacture ? "Facture" : "Pièce" };
   }
 
   function calcule() {
@@ -634,15 +683,24 @@ details.explication .lecture { padding: 10px 12px; background: var(--paper); bor
     $("recurrence").classList.toggle("erreur", isNaN(recurrence) || recurrence < 2);
     $("ecart").classList.toggle("erreur", isNaN(ecart));
 
-    $("source").value.split(/\r?\n/).forEach(function (ligne, i) {
-      if (!ligne.trim()) return;
-      var c = ligne.split(TAB).map(function (x) { return x.trim(); });
+    var rangees = $("source").value.split(/\r?\n/).map(function (ligne) { return ligne.split(TAB).map(function (x) { return x.trim(); }); });
+    var sansTitres = M.titresCollage($("source"), ["date", "journal", "piece", "facture", "libelle", "debit", "credit"]);
+    rangees.forEach(function (c, i) {
+      if (!c.join("")) return;
       // Ligne de titres (« Date », « Date> » dans ACD) : elle donne la place de chaque colonne.
-      if (/^date\b/i.test(c[0])) { titres = lireTitres(c); return; }
+      if (M.estTitres(c)) {
+        var fin = rangees.findIndex(function (x, k) { return k > i && M.estTitres(x); });
+        titres = lireTitres(c, rangees.slice(i + 1, fin === -1 ? rangees.length : fin));
+        var absentes = [titres.debit === -1 ? "« Débit »" : "", titres.credit === -1 ? "« Crédit »" : ""].filter(Boolean);
+        if (absentes.length) alertes.push("Ligne " + (i + 1) + " : " + (absentes.length > 1 ? "colonnes " : "colonne ") + absentes.join(" et ") + " absente" + (absentes.length > 1 ? "s" : "") +
+                                          " de la ligne de titres, aucun montant n'y est lu. Si " + (absentes.length > 1 ? "elles portent" : "elle porte") + " un autre nom, renommez-" + (absentes.length > 1 ? "les" : "la") + ".");
+        return;
+      }
       // Lignes de total ou de report, sans date : elles ne sont pas des écritures.
       if (/^(total|report|solde|cumul)/i.test(c[0])) return;
+      if (sansTitres || !titres) return;   // en-tête du compte, ou colonnes à indiquer
       lues++;
-      var p = titres || (c.length >= 8 ? CONSULTATION_ACD : SEPT_COLONNES);
+      var p = titres;
       var date = M.lireDate(c[p.date] || "");
       var debit = p.debit === -1 ? 0 : M.centimes(c[p.debit] || ""), credit = p.credit === -1 ? 0 : M.centimes(c[p.credit] || "");
       var refus = !date ? M.refusDate(c[p.date]) : (isNaN(debit) || isNaN(credit) ? M.refusMontants(c[p.debit], c[p.credit]) : "");
@@ -664,6 +722,7 @@ details.explication .lecture { padding: 10px 12px; background: var(--paper); bor
     if (isNaN(seuil) || seuil < 0) blocage = "Le seuil des " + T.opsPonct + " doit être un montant positif.";
     else if (isNaN(recurrence) || recurrence < 2) blocage = T.unTiers.charAt(0).toUpperCase() + T.unTiers.slice(1) + " récurrent compte au moins 2 lignes.";
     else if (isNaN(ecart)) blocage = "L'écart des doublons est un nombre de jours.";
+    else if (sansTitres) blocage = sansTitres;
     else if (!lues) blocage = "Collez le contenu du compte dans le cadre « Contenu du compte ».";
     else if (!lignes.length) blocage = "Aucune ligne exploitable : vérifiez le format collé.";
 
@@ -755,7 +814,7 @@ details.explication .lecture { padding: 10px 12px; background: var(--paper); bor
       td.appendChild(m);
       cellule(tr, String(g.lignes.length), "droite");
       cellule(tr, M.affiche(g.total), "droite");
-      cellule(tr, M.affiche(Math.round(g.total / g.lignes.length)), "droite");
+      cellule(tr, M.affiche(moyenne(g)), "droite");
       cellule(tr, M.dateFr(g.du));
       cellule(tr, M.dateFr(g.au));
       cf.appendChild(tr);
@@ -814,7 +873,7 @@ details.explication .lecture { padding: 10px 12px; background: var(--paper); bor
     doublons.forEach(function (d) {
       var tr = document.createElement("tr");
       cellule(tr, d.g.nom, "lib");
-      cellule(tr, M.affiche(d.a.montant), "droite");
+      cellule(tr, montantsPaire(d), "droite");
       cellule(tr, M.dateFr(d.a.date) + (d.a.piece ? " — " + d.a.piece : ""));
       cellule(tr, M.dateFr(d.b.date) + (d.b.piece ? " — " + d.b.piece : ""));
       cellule(tr, d.motif);
@@ -849,9 +908,10 @@ details.explication .lecture { padding: 10px 12px; background: var(--paper); bor
     }
     $("aideNumerotation").textContent = !num ? "" : (num.anomalies.length
       ? pluriel(num.anomalies.length, "anomalie") + " de numérotation" + (num.anomalies.length > MAX_ANOMALIES ? " (les " + MAX_ANOMALIES + " premières sont listées)" : "") + ", lue" + (num.anomalies.length > 1 ? "s" : "") + " dans la colonne " + num.colonne + "."
+      : num.sansSuite ? "Numérotation non contrôlée : aucune série de la colonne " + num.colonne + " ne compte deux factures."
       : "Numérotation continue et dans l'ordre des dates, lue dans la colonne " + num.colonne + ".") +
       (num && num.sansNumero ? " " + pluriel(num.sansNumero, "ligne") + " sans numéro reconnaissable n'" + (num.sansNumero > 1 ? "ont" : "a") + " pas été contrôlée" + (num.sansNumero > 1 ? "s" : "") + "." : "");
-    $("numCourt").textContent = !num ? "—" : (num.anomalies.length ? pluriel(num.anomalies.length, "anomalie") : "continue");
+    $("numCourt").textContent = !num ? "—" : (num.anomalies.length ? pluriel(num.anomalies.length, "anomalie") : num.sansSuite ? "non contrôlée" : "continue");
 
     var periode = premiere ? "du " + M.dateFr(premiere.date) + " au " + M.dateFr(derniere.date) : "";
     note = ""; copie = ""; dernier = null;
@@ -871,12 +931,14 @@ details.explication .lecture { padding: 10px 12px; background: var(--paper); bor
                     (exces.length ? ", chiffre" + (exces.length > 1 ? "s" : "") + " " + exces.map(function (c) { return c.chiffre; }).join(", ") + " en excès" : "") + ". " : "") +
              (doublons.length
                ? "Doublons possibles : " + doublons.slice(0, MAX_NOTE).map(function (d) {
-                   return d.g.nom + " " + M.affiche(d.a.montant) + " Euros les " + M.dateFr(d.a.date) + " et " + M.dateFr(d.b.date) + " (" + d.motif + ")";
+                   return d.g.nom + " " + (d.a.montant === d.b.montant ? M.affiche(d.a.montant) + " Euros les " + M.dateFr(d.a.date) + " et " + M.dateFr(d.b.date)
+                     : M.affiche(d.a.montant) + " Euros le " + M.dateFr(d.a.date) + " et " + M.affiche(d.b.montant) + " Euros le " + M.dateFr(d.b.date)) + " (" + d.motif + ")";
                  }).concat(doublons.length > MAX_NOTE ? ["et " + (tropDeDoublons ? "plus de " + (MAX_DOUBLONS - MAX_NOTE) : doublons.length - MAX_NOTE) + " autres paires, listées sur la page"] : []).join(" ; ") + ". "
                : "Aucun doublon possible relevé. ") +
              (num ? (num.anomalies.length
                 ? "Numérotation des factures (colonne " + num.colonne + ") : " + num.anomalies.slice(0, MAX_NOTE).map(function (a) { return a.type.toLowerCase() + " " + a.detail; })
                     .concat(num.anomalies.length > MAX_NOTE ? ["et " + (num.anomalies.length - MAX_NOTE) + " autres anomalies, listées sur la page"] : []).join(" ; ") + ". "
+                : num.sansSuite ? "Numérotation des factures non contrôlée : aucune série ne compte deux factures. "
                 : "Numérotation des factures continue et chronologique sur " + pluriel(num.series.length, "série") + ". ") : "") +
              (auDessus.length || doublons.length || (num && num.anomalies.length) ? "Merci de nous transmettre les factures correspondantes" + (num && num.anomalies.length ? " et l'explication des anomalies de numérotation." : ".") : "");
       copie = [["Date", T.Tiers, "Journal", "Pièce", "Facture", "Libellé", "Montant"].join(TAB)].concat(auDessus.map(function (l) {
@@ -940,7 +1002,7 @@ details.explication .lecture { padding: 10px 12px; background: var(--paper); bor
     f.tableau([{ nom: T.Tiers, largeur: 200 }, { nom: "Type", largeur: 80 }, { nom: "Lignes", largeur: 50, droite: true },
                { nom: "Total", largeur: 85, droite: true }, { nom: "Moyenne", largeur: 84, droite: true }],
               d.liste.slice(0, MAX_PDF).map(function (g) {
-                var r = [g.nom, g.recurrent ? "récurrent" : "ponctuel", String(g.lignes.length), M.affiche(g.total), M.affiche(Math.round(g.total / g.lignes.length))];
+                var r = [g.nom, g.recurrent ? "récurrent" : "ponctuel", String(g.lignes.length), M.affiche(g.total), M.affiche(moyenne(g))];
                 r.gras = !!g.excede;
                 return r;
               }));
@@ -956,9 +1018,9 @@ details.explication .lecture { padding: 10px 12px; background: var(--paper); bor
     f.texte((d.benford.n ? d.benford.niveau.charAt(0).toUpperCase() + d.benford.niveau.slice(1) + ". " : "") + d.verdict);
     f.section("Doublons possibles");
     if (d.doublons.length) {
-      f.tableau([{ nom: T.Tiers, largeur: 150 }, { nom: "Montant", largeur: 70, droite: true }, { nom: "Première", largeur: 70 },
-                 { nom: "Seconde", largeur: 70 }, { nom: "Motif", largeur: 139 }],
-                d.doublons.slice(0, MAX_PDF).map(function (x) { return [x.g.nom, M.affiche(x.a.montant), M.dateFr(x.a.date), M.dateFr(x.b.date), x.motif]; }));
+      f.tableau([{ nom: T.Tiers, largeur: 150 }, { nom: "Montant", largeur: 94, droite: true }, { nom: "Première", largeur: 58 },
+                 { nom: "Seconde", largeur: 58 }, { nom: "Motif", largeur: 139 }],
+                d.doublons.slice(0, MAX_PDF).map(function (x) { return [x.g.nom, montantsPaire(x), M.dateFr(x.a.date), M.dateFr(x.b.date), x.motif]; }));
     } else f.texte("Aucun doublon possible relevé : pas deux lignes d'un même " + T.tiers + " au même montant à " + pluriel(d.ecart, "jour") + " près, ni de numéro de facture répété.");
     if (d.num) {
       f.section("Numérotation des factures (colonne " + d.num.colonne + ")");
@@ -973,7 +1035,7 @@ details.explication .lecture { padding: 10px 12px; background: var(--paper); bor
         f.tableau([{ nom: "Anomalie", largeur: 120 }, { nom: "Détail", largeur: 379 }],
                   d.num.anomalies.slice(0, MAX_PDF).map(function (a) { return [a.type, a.detail]; }));
         if (d.num.anomalies.length > MAX_PDF) f.texte("Et " + (d.num.anomalies.length - MAX_PDF) + " autres anomalies, listées sur la page.");
-      } else f.texte("Numérotation continue et dans l'ordre des dates.");
+      } else f.texte(d.num.sansSuite ? "Numérotation non contrôlée : aucune série ne compte deux factures." : "Numérotation continue et dans l'ordre des dates.");
     }
     return f;
   }

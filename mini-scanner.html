@@ -90,7 +90,7 @@
 
         <section class="panel">
           <p class="eyebrow">03 — Préremplir un outil</p>
-          <p class="aide-bloc">L'outil s'ouvre avec les champs repris surlignés ; les autres gardent leurs valeurs habituelles. Les valeurs ne passent que par cet onglet du navigateur.</p>
+          <p class="aide-bloc">L'outil s'ouvre avec les champs repris surlignés. Les rubriques non lues sont vidées ou signalées à vérifier ; les champs sans lien avec la carte grise gardent leurs valeurs. Les valeurs ne passent que par cet onglet du navigateur.</p>
           <div class="scanner-cibles" id="cibles"></div>
         </section>
       </div>
@@ -159,9 +159,13 @@
       if (d.marque) c.push({ id: "marque", valeur: d.marque.valeur, libelle: "marque" });
       if (d.modele) c.push({ id: "modele", valeur: d.modele.valeur, libelle: "modèle" });
       if (d.b) c.push({ id: "b", valeur: d.b.valeur, libelle: "première immatriculation" });
-      if (d.categorie) { var cat = d.categorie.valeur.slice(0, 2).toUpperCase(); c.push({ id: "categorie", valeur: cat === "M1" || cat === "N1" ? cat : "autre", libelle: "catégorie" }); }
+      if (d.categorie) { var ce = d.categorie.valeur.replace(/\s/g, "").toUpperCase(), cat = ce.slice(0, 2); c.push({ id: "categorie", valeur: /^N1G/.test(ce) ? "N1G" : cat === "M1" || cat === "N1" ? cat : "autre", libelle: "catégorie" }); }
       if (d.genre) c.push({ id: "genre", valeur: d.genre.valeur, libelle: "genre" });
-      if (d.carrosserie) c.push({ id: "carrosserie", valeur: d.carrosserie.valeur, libelle: "carrosserie" });
+      // Même règle que le dépôt direct dans tvs.html : le code européen S… (J.2) prime ; BE et BA aussi, sauf si
+      // la désignation nationale (J.3) dit déjà « PICK UP » ou « DERIV VP » ; sinon J.3, puis J.2 si J.3 est absente.
+      var ceLu = d.carrosserieCE ? d.carrosserieCE.valeur : "", nationale = d.carrosserie ? d.carrosserie.valeur : "";
+      var car = /^S/.test(ceLu) || (/^B[AE]$/.test(ceLu) && !/PICK|DERIV/i.test(nationale)) ? d.carrosserieCE : d.carrosserie || d.carrosserieCE;
+      if (car) c.push({ id: "carrosserie", valeur: car.valeur, libelle: "carrosserie" });
       if (d.places) c.push({ id: "places", valeur: d.places.valeur, libelle: "places assises" });
       if (d.energie) c.push({ id: "energie", valeur: d.energie.valeur, libelle: "énergie" });
       if (d.co2) c.push({ id: "co2", valeur: d.co2.valeur, libelle: "CO₂" });
@@ -185,6 +189,10 @@
     } }
   ];
 
+  function pagesLues(doc) {
+    var nl = doc.scanneesNonLues + doc.reste, lues = doc.total - nl;
+    return lues + " page" + (lues > 1 ? "s" : "") + (nl ? " sur " + doc.total : "");
+  }
   // Pages du document qui n'ont pas été lues, et pourquoi.
   function pagesNonLues(doc) {
     var m = [], n = doc.scanneesNonLues;
@@ -193,6 +201,9 @@
       if (n && doc.suffisant) m.push("Les rubriques cherchées ont été trouvées : " + n + " page" + (n > 1 ? "s scannées suivantes n'ont" : " scannée suivante n'a") + " pas été reconnue" + (n > 1 ? "s" : "") + ".");
       else if (n) m.push("Seules les " + L.PAGES_OCR_MAX + " premières pages scannées ont été reconnues (" + n + " de plus dans le document).");
       if (doc.reste) m.push("Seules les " + L.PAGES_MAX + " premières pages ont été lues (" + doc.reste + " de plus dans le document).");
+      // Autres cartes grises possibles dans ces pages : dit ici, une seule fois.
+      var nl = n + doc.reste;
+      if (nl) m[m.length - 1] += nl > 1 ? " Si ces pages contiennent d'autres cartes grises, déposez-les séparément." : " Si cette page contient une autre carte grise, déposez-la séparément.";
     }
     return m;
   }
@@ -207,11 +218,14 @@
   function affiche() {
     var corps = $("lu"), liste = $("alertesLecture"), cibles = $("cibles");
     corps.textContent = ""; liste.textContent = ""; cibles.textContent = "";
+    // La page affiche elle-même les autres cartes et les pages non lues : pas de notification en double.
+    if (doc) doc.autresSignalees = true;
     var d = doc ? L.carteGrise(doc) : null, l = d && d.reconnue ? lignes(d) : [];
     var messages = [];
     if (doc && doc.ocr) messages.push("Texte reconnu sur une image : relisez chaque valeur avant de vous en servir.");
     if (d && !d.reconnue) messages.push("Ce document ne ressemble pas à une carte grise : aucune rubrique V.7, J.1 ou P.3 n'a été trouvée.");
     else if (d) messages = messages.concat(alertes(d));
+    if (d && d.autres.length) messages.push("Ce document contient plusieurs cartes grises : seule la première est lue. Déposez séparément : " + d.autres.join(", ") + ".");
     if (doc) messages = messages.concat(pagesNonLues(doc));
     messages.forEach(function (m) { liste.appendChild(el("li", "", m)); });
     l.forEach(function (x) {
@@ -253,15 +267,24 @@
     if (!fichier || occupe) return;
     occupe = true;
     $("depot").classList.add("occupe");
-    lecture = L.lireDocument(fichier, {
-      etat: function (e) { $("etatLecture").textContent = e; },
-      assez: function (partiel) { var d = L.carteGrise(partiel); return d.reconnue && complet(d); }
-    });
+    var lis = function (effacerCadres) {
+      return lecture = L.lireDocument(fichier, {
+        signale: false,
+        effacerCadres: effacerCadres,
+        etat: function (e) { $("etatLecture").textContent = (effacerCadres ? "Seconde lecture, sans les traits du tableau : " : "") + e; },
+        assez: function (partiel) { var d = L.carteGrise(partiel); return d.reconnue && complet(d); }
+      });
+    };
     $("arreter").hidden = false;
     $("arreter").disabled = false;
-    lecture.then(function (d) {
+    lis(false).then(function (d) {
+      // Rubriques dans un tableau à traits : rien n'est reconnu, seconde lecture sans les cadres. Elle n'est gardée que si
+      // elle reconnaît la carte : sur une carte déjà lue, effacer les traits peut faire perdre une rubrique.
+      if (!d.ocr || d.arretPage || L.carteGrise(d).reconnue) return d;
+      return lis(true).then(function (d2) { return L.carteGrise(d2).reconnue ? d2 : d; }, function () { return d; });
+    }).then(function (d) {
       doc = d;
-      $("etatLecture").textContent = "« " + d.nom + " » lu" + (d.total > 1 ? " : " + (d.arretPage ? (d.arretPage - 1) + " page" + (d.arretPage > 2 ? "s" : "") + " sur " + d.total : d.total + " pages") : "") + ".";
+      $("etatLecture").textContent = "« " + d.nom + " » lu" + (d.total > 1 ? " : " + (d.arretPage ? (d.arretPage - 1) + " page" + (d.arretPage > 2 ? "s" : "") + " sur " + d.total : pagesLues(d)) : "") + ".";
     }).catch(function (e) {
       doc = null;
       $("etatLecture").textContent = e && e.message ? e.message : "Lecture impossible.";

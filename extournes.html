@@ -66,7 +66,7 @@
 
         <section class="panel">
           <p class="eyebrow">02 — Écritures d'origine</p>
-          <p class="aide-bloc">Une ligne par écriture, colonnes séparées par des tabulations : date, pièce, compte, libellé, deux colonnes ignorées, débit, crédit. Le format à 6 colonnes, sans les deux colonnes ignorées, est aussi accepté.</p>
+          <p class="aide-bloc">Une ligne par écriture, colonnes séparées par des tabulations : date, pièce, compte, libellé, deux colonnes ignorées, débit, crédit. Le format à 6 colonnes, sans les deux colonnes ignorées, est aussi accepté. Les dépréciations de titres (59) et les provisions réglementées (14) ne sont pas signalées : retirez-en l'écriture entière si elle ne s'extourne pas.</p>
           <textarea id="source" class="saisie" spellcheck="false" wrap="off" aria-label="Écritures d'origine à coller"></textarea>
         </section>
 
@@ -134,7 +134,7 @@
     var prefixe = $("prefixe").value || "Extourne - ", piece = $("piece").value.trim();
     $("date").classList.toggle("erreur", !d);
 
-    var alertes = [], ecritures = [], lues = 0, aNePasExtourner = [];
+    var alertes = [], ecritures = [], lues = 0, aNePasExtourner = [], colonneEnTrop = [];
     var lignes = $("source").value.split(/\r?\n/);
     lignes.forEach(function (ligne, i) {
       if (!ligne.trim()) return;
@@ -142,10 +142,19 @@
       // Ligne de titres recopiée avec les écritures : ignorée.
       if (/^date$/i.test(c[0])) return;
       lues++;
+      // Cases vides en trop en fin de ligne (tabulations de fin) : retirées, sinon une ligne à
+      // 6 colonnes passerait pour une ligne à 8 et perdrait ses montants.
+      while (c.length > 6 && c[c.length - 1] === "") c.pop();
       // Une dernière case vide (crédit) peut disparaître au collage : on la rétablit.
       if (c.length === 7 || c.length === 5) c.push("");
-      // 8 colonnes ou plus : débit et crédit en 7e et 8e. 6 ou 7 colonnes : en 5e et 6e.
+      // 8 colonnes ou plus : débit et crédit en 7e et 8e. 6 colonnes : en 5e et 6e.
       var iDebit = c.length >= 8 ? 6 : 4;
+      // Un montant dans les deux colonnes ignorées (sans « Faux » à côté) : sans doute 6 colonnes
+      // suivies d'un solde. Rien n'est généré, sinon le solde serait extourné à la place du montant.
+      if (iDebit === 6 && (M.centimes(c[4]) || M.centimes(c[5])) && !isNaN(M.centimes(c[4])) && !isNaN(M.centimes(c[5]))) {
+        colonneEnTrop.push(i + 1);
+        return;
+      }
       if (c.length < 6) {
         alertes.push("Ligne " + (i + 1) + " ignorée : " + M.refusColonnes(c.length, "6 ou 8") + ".");
         return;
@@ -183,9 +192,16 @@
                    "Retirez ces lignes si elles ont été copiées par erreur.");
     }
 
+    if (colonneEnTrop.length) {
+      ecritures = [];
+      alertes.push("Format non reconnu (ligne" + (colonneEnTrop.length > 1 ? "s " : " ") + colonneEnTrop.join(", ") + ") : un montant se trouve dans les 5e ou 6e colonnes, ignorées dans le format à 8 colonnes. " +
+                   "Si vos écritures ont 6 colonnes suivies d'une autre (solde, lettrage), retirez-la ; sinon, videz les 5e et 6e colonnes.");
+    }
+
     var blocage = "";
     if (!d) { blocage = "Renseignez la date de l'extourne."; ecritures = []; }
     else if (!lues) blocage = "Collez les écritures à extourner dans le cadre « Écritures d'origine ».";
+    else if (colonneEnTrop.length) blocage = "Aucune écriture générée : une colonne est en trop, voir l'alerte.";
     else if (!ecritures.length) blocage = "Aucune ligne exploitable : vérifiez le format collé.";
 
     $("nbLues").textContent = lues;

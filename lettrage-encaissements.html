@@ -191,7 +191,7 @@
 
     <section class="panel">
       <p class="eyebrow">01 — Compte collé</p>
-      <textarea id="colle" data-sans-selection spellcheck="false" placeholder="Collez ici les lignes du compte (Date, Jnl, Pièce, Libellé, Débit, Lettrage, Crédit…), avec ou sans la ligne de titres." aria-label="Lignes du compte client"></textarea>
+      <textarea id="colle" data-sans-selection spellcheck="false" placeholder="Collez ici les lignes du compte (Date, Jnl, Pièce, Libellé, Débit, Lettrage, Crédit…), avec la ligne de titres. Sans elle, la page demandera quelle colonne est le débit et laquelle est le crédit." aria-label="Lignes du compte client"></textarea>
       <div class="options">
         <label>Premier code proposé <input type="text" id="premierCode" value="A" maxlength="4" spellcheck="false"></label>
         <label><input type="checkbox" class="bascule" id="garder" checked> Garder le lettrage déjà présent dans le compte</label>
@@ -234,6 +234,7 @@
         <li><button type="button" class="methode-tag m-montant" data-methode="montants du jour" title="Voir les lignes lettrées ainsi">montants du jour</button><span>Plusieurs encaissements et autant de factures du même jour et du même montant : lettrés ensemble.</span></li>
         <li><button type="button" class="methode-tag m-montant" data-methode="somme du jour" title="Voir les lignes lettrées ainsi">somme du jour</button><span>Un encaissement égal à la somme de deux à quatre factures du même jour, une seule combinaison possible.</span></li>
         <li><button type="button" class="methode-tag m-journee" data-methode="journée" title="Voir les lignes lettrées ainsi">journée</button><span>Le reste d'une journée qui se solde (remises LCR ou de chèques) : à vérifier sur le bordereau.</span></li>
+        <li><span><span class="methode-tag m-journee">plusieurs solutions</span></span><span>Non lettré : plusieurs factures, plusieurs sommes ou plusieurs encaissements conviennent. À lettrer à la main, avec l'avis de paiement. « Recherche interrompue » : trop de combinaisons pour prouver qu'une seule convient.</span></li>
       </ul>
       <div class="comparaison" id="comparaison" hidden></div>
       <div class="chiffres-cles" id="chiffres"></div>
@@ -338,13 +339,16 @@
   function montant(c) { return c ? M.affiche(c) : ""; }
   function calcule() {
     lu = E.lit($("colle").value);
-    if (!lu.lignes.length) { etat("Aucune ligne avec un montant au débit ou au crédit n'a été lue. Copiez les lignes du compte depuis ACDCompta (colonnes séparées par des tabulations).", true); resultat = null; rend(); return; }
+    // Sans ligne de titres, rien n'est lu : la page demande le rôle de chaque colonne sous la zone de collage.
+    var demande = lu.titresRequis ? M.titresCollage($("colle"), ["date", "journal", "piece", "libelle", "debit", "credit", "lettrage"], ["libelle"]) : "";
+    if (!lu.titresRequis && $("colonnes-colle")) $("colonnes-colle").remove();
+    if (!lu.lignes.length) { etat(demande || "Aucune ligne avec un montant au débit ou au crédit n'a été lue. Copiez les lignes du compte depuis ACDCompta (colonnes séparées par des tabulations), avec la ligne de titres.", true); resultat = null; rend(); return; }
     var comparer = $("comparer").checked;
     var t0 = Date.now();
     resultat = E.rapproche(lu.lignes, { regles: reglesLues(), premierCode: $("premierCode").value, garderExistant: comparer ? false : $("garder").checked,
                               bordereaux: bordereaux.map(function (b) { return b.lu; }) });
     var duree = Date.now() - t0;
-    etat(lu.lignes.length + " lignes lues" + (lu.titres ? " (ligne de titres reconnue)" : "") + (lu.ignorees ? ", " + lu.ignorees + " ignorées (sans montant)" : "") + ", calcul en " + (duree < 1000 ? duree + " ms" : (duree / 1000).toFixed(1).replace(".", ",") + " s") + ".");
+    etat(lu.lignes.length + " lignes lues" + (lu.titres ? " (ligne de titres reconnue)" : "") + (lu.ignorees ? ", " + lu.ignorees + " ignorées (sans montant)" : "") + (lu.totaux ? ", " + lu.totaux + (lu.totaux > 1 ? " lignes de total, de solde ou de report non reprises" : " ligne de total, de solde ou de report non reprise") : "") + ", calcul en " + (duree < 1000 ? duree + " ms" : (duree / 1000).toFixed(1).replace(".", ",") + " s") + ".");
     codeFiltre = "";
     remplitMethodes();
     rendBordereaux();
@@ -354,7 +358,7 @@
   // ---------- Bordereaux de remise LCR ----------
   // Chaque fichier déposé est lu sur le poste ; le lettrage est relancé avec les bordereaux.
   var bordereaux = [];   // { lu (litBordereau), nom }
-  function montant(c) { return M.affiche(c) + " €"; }
+  function montantEuros(c) { return M.affiche(c) + " €"; }
   function rendBordereaux() {
     var ul = $("listeBordereaux"), suivi = resultat && resultat.bordereaux ? resultat.bordereaux : [];
     ul.textContent = "";
@@ -365,7 +369,7 @@
       nom.textContent = b.nom.replace(/\.(csv|txt)$/i, "").replace(/^ERA@C3\s*-\s*/i, "").replace(/\s*-\s*OK IMPORT.*$/i, "").replace(/[-\s]*(LCR[-\s]*)?REMISE$/i, "");
       li.appendChild(nom);
       var d = document.createElement("span"); d.className = "detail";
-      d.textContent = lu.lignes.length + (lu.lignes.length > 1 ? " factures" : " facture") + ", " + montant(lu.total) + (lu.erreurs.length ? " — " + lu.erreurs.join(" ") : "");
+      d.textContent = lu.lignes.length + (lu.lignes.length > 1 ? " factures" : " facture") + ", " + montantEuros(lu.total) + (lu.erreurs.length ? " — " + lu.erreurs.join(" ") : "");
       li.appendChild(d);
       var e = document.createElement("span");
       e.className = "etat" + (!s ? " attente" : s.etat === "lettré" ? " ok" : "");
@@ -450,6 +454,7 @@
       ["Lignes du compte", s.lignes, ""],
       ["Lettrées", s.lettrees + " (" + Math.round(100 * s.lettrees / Math.max(1, s.lignes)) + " %)", "bon"],
       ["Non lettrées", non.length, non.length ? "alerte" : ""],
+      ["Dont à trancher", s.doutes, s.doutes ? "alerte" : ""],
       ["Groupes proposés", s.groupes, ""],
       ["Solde non lettré", M.affiche(Math.abs(sommeNon)) + (sommeNon > 0 ? " D" : sommeNon < 0 ? " C" : ""), ""]
     ].map(function (c) { return '<div class="' + c[2] + '"><span>' + c[0] + "</span><strong>" + c[1] + "</strong></div>"; }).join("");
@@ -463,7 +468,7 @@
       if (f === "non" && l.code) return false;
       if (m && l.methode !== m) return false;
       if (!q) return true;
-      return (l.libelle + " " + l.piece + " " + (l.facture ? l.facture.numero : "") + " " + l.code + " " + M.affiche(Math.abs(l.net))).toLowerCase().indexOf(q) !== -1;
+      return (l.libelle + " " + l.piece + " " + (l.facture ? l.facture.numero : "") + " " + l.code + " " + l.doute + " " + M.affiche(Math.abs(l.net))).toLowerCase().indexOf(q) !== -1;
     });
   }
   // Tri par colonne (affichage seulement : la copie garde l'ordre du compte). À valeur égale, l'ordre
@@ -476,7 +481,7 @@
       case "credit": return l.credit;
       case "facture": return l.facture ? l.facture.numero : l.refs.length ? l.refs[0].slice(1) : "";
       case "code": return l.code ? ("000" + l.code.length).slice(-3) + l.code : "";
-      case "methode": return l.code ? l.methode : "";
+      case "methode": return l.code ? l.methode : l.doute;
       default: return String(l[cle] || "");
     }
   }
@@ -487,6 +492,8 @@
       var x = valeurTri(a, tri.cle), y = valeurTri(b, tri.cle);
       if (vide(x) !== vide(y)) return vide(x) ? 1 : -1;   // cases vides toujours en bas
       var c = typeof x === "number" ? x - y : String(x).localeCompare(String(y), "fr", { numeric: true, sensitivity: "base" });
+      // Les codes « A » et « a » sont deux groupes : chacun reste groupé.
+      if (!c && tri.cle === "code" && x !== y) c = x < y ? -1 : 1;
       return c * tri.sens || a.n - b.n;
     });
   }
@@ -571,7 +578,7 @@
       var code = l.code ? (l.methode === "existant" ? '<span class="existant">' + esc(l.code) + "</span>" : '<button type="button" data-code="' + esc(l.code) + '" title="Voir les lignes de ce groupe">' + esc(l.code) + "</button>") : "";
       if ($("comparer").checked && codeFiltre && l.lettrageExistant) code += ' <span class="existant" title="Code dans l\'historique">(' + esc(l.lettrageExistant) + ")</span>";
       lignes.push('<tr class="' + cls + '"><td class="date">' + esc(l.date.split("-").reverse().join("/")) + "</td><td>" + esc(l.journal) + '</td><td class="libelle">' + esc(l.libelle) +
-        '</td><td class="montant">' + montant(l.debit) + '</td><td class="montant">' + montant(l.credit) + '</td><td class="facture">' + fac + '</td><td class="code">' + code + '</td><td class="methode">' + (l.code ? tag(l.methode) : "") + "</td></tr>");
+        '</td><td class="montant">' + montant(l.debit) + '</td><td class="montant">' + montant(l.credit) + '</td><td class="facture">' + fac + '</td><td class="code">' + code + '</td><td class="methode">' + (l.code ? tag(l.methode) : l.doute ? '<span class="methode-tag m-journee" title="Non lettré : à trancher à la main">' + l.doute + "</span>" : "") + "</td></tr>");
     });
     corps.innerHTML = lignes.join("");
     if (v.length > LIMITE) { $("suite").textContent = LIMITE + " lignes affichées sur " + v.length + " : filtrez ou cherchez pour voir les autres. La copie reprend toujours tout le compte."; $("suite").hidden = false; }
@@ -633,16 +640,14 @@
     M.pressePapiers(texte, function () { $("etatCopie").textContent = message; setTimeout(function () { $("etatCopie").textContent = ""; }, 4000); },
       function () { $("etatCopie").textContent = "Copie impossible."; });
   }
-  // Compte lettré : les colonnes collées, telles quelles, suivies du lettrage proposé et de la méthode.
+  // Toutes les lignes collées, même sans montant : la copie se colle en face du compte.
   $("copierCompte").addEventListener("click", function () {
     if (!resultat) return;
-    var tete = (lu.titres ? lu.titres.join("\t") : "") ;
-    var lignes = resultat.lignes.map(function (l) { return l.cellules.join("\t") + "\t" + l.code + "\t" + (l.code ? l.methode : "non lettrée"); });
-    copie((tete ? tete + "\tLettrage proposé\tMéthode\n" : "") + lignes.join("\n"), "Compte copié (" + lignes.length + " lignes).");
+    copie(E.copieCompte(lu, resultat), "Compte copié (" + lu.rangs.length + " lignes).");
   });
   $("copierCodes").addEventListener("click", function () {
     if (!resultat) return;
-    copie(resultat.lignes.map(function (l) { return l.code; }).join("\n"), "Codes copiés, dans l'ordre du compte.");
+    copie(E.copieCodes(lu, resultat), lu.rangs.some(function (x) { return x.titres; }) ? "Codes copiés, à coller à partir de la première ligne d'en-tête." : "Codes copiés, dans l'ordre du compte.");
   });
 
   // ---------- Saisie ----------
@@ -653,6 +658,7 @@
     $("colle").value = ""; resultat = null; bordereaux = []; rendBordereaux(); etat(""); rend(); $("colle").focus(); });
   ["garder", "comparer", "premierCode"].forEach(function (id) { $(id).addEventListener("change", function () { if (resultat) calcule(); }); });
   $("colle").addEventListener("paste", function () { setTimeout(calcule, 0); });
+  $("colle").addEventListener("mini-outils-titres", calcule);
 
   // Exemple fictif : règlements attendus en OD, encaissements de la banque, une remise LCR.
   var EXEMPLE = [

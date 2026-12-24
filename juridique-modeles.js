@@ -44,6 +44,54 @@ window.JuridiqueModeles = (function () {
   function manque(v, place) { return v ? v : "[[" + place + "]]"; }
   var ORDINAUX = ["Première", "Deuxième", "Troisième", "Quatrième", "Cinquième", "Sixième", "Septième", "Huitième", "Neuvième", "Dixième"];
   function simple(t) { return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]/g, ""); }
+  // Même personne : même nom, ou mêmes mots dans un autre ordre (« André MARTIN », « MARTIN André » d'un compte 455).
+  function motsTries(t) { return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).sort().join(" "); }
+  function memeNom(a, b) { a = titulaire(a).nom; b = titulaire(b).nom; return !!simple(a) && (simple(a) === simple(b) || motsTries(a) === motsTries(b)); }
+  // Titulaire d'un compte 455 d'après son intitulé : « C/C M. MARTIN André » donne { nom: « MARTIN André », civ: « Monsieur » }.
+  // « Associé » n'est ôté qu'en tête (« DURAND & ASSOCIES » reste entier) et pas devant un numéro ; un couple
+  // (« M. et Mme MARTIN ») garde ses civilités ; un intitulé sans nom (« Associés - comptes courants ») est gardé tel quel.
+  function titulaire(libelle) {
+    var CC = "(?:c\\/c(?:\\/?a)?|c\\.c\\.|cca?|(?:comptes?|cpte?s?|cte)\\.?[\\s-]+courants?)", FIN = "(?=[\\s.:\\/–—-]|$)[\\s.:\\/–—-]*";
+    var entier = String(libelle || "").trim(), t = entier, avant, civ = "";
+    do {
+      avant = t;
+      t = t.replace(new RegExp("^(?:" + CC + FIN + "|c\\/c(?=[a-z]))", "i"), "").replace(new RegExp("^(?:d['’]\\s*)?associ[ée]e?s?(?![\\s.:–—-]*\\d)" + FIN, "i"), "");
+    } while (t !== avant);
+    t = t.replace(new RegExp("[\\s:(–—-]+" + CC + "(?:\\s+(?:d['’]\\s*)?associ[ée]e?)?\\)?$", "i"), "");
+    var c = /\s(?:et|ou|&)\s/i.test(t) ? null : /^(?:de\s+)?(m(?=[\s.])|mr|monsieur|mme|mlle|madame|mademoiselle)(?:\.\s*|\s+)(?=\S)/i.exec(t);
+    if (c) { civ = /^(?:mme|mlle|mad)/i.test(c[1]) ? "Madame" : "Monsieur"; t = t.slice(c[0].length); }
+    t = t.trim();
+    if (!civ && estSociete(t)) civ = "Société";
+    return { nom: t || entier, civ: civ };
+  }
+  // Forme sociale dans le nom. « SA » et « SC » ne comptent qu'en tête ou en fin, et pas après « de » (« DE SA Maria »).
+  function estSociete(nom) {
+    var t = " " + String(nom || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\./g, "").replace(/[^a-z0-9]+/g, " ").trim() + " ";
+    return / (sarlu?|eurl|sasu?|sci|scp|scm|sccv|scea|snc|selarl|selas|earl|gaec|gie|spfpl|holding|societe) /.test(t) || /^ (sa|sc) \S/.test(t) || (/\S sa $/.test(t) && !/ d[eao]s? sa $/.test(t));
+  }
+  // Compte 4558 « Intérêts courus » : il porte les intérêts des comptes courants et ne désigne pas un associé.
+  // Un 4558 au nom d'une personne (« C/C DUPONT », huitième associé) reste un compte courant ordinaire.
+  var MOTS_INTERETS = /\b(interets?|int|icne|courus?|non|echus?|payer|recevoir|crediteurs?|debiteurs?|remuneration|sur|des?|du|d|a|l|les|et|en|comptes?|cptes?|cc|c|cca|courants?|associes?|principal|exercice|\d+)\b/g;
+  function estInteretsCourus(compte, libelle) { return /^4558/.test(compte) && /\bint(erets?)?\b|\bicne\b|\bcourus\b/.test(sansAccents(libelle)); }
+  function sansAccents(t) { return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
+  // Porte chaque 4558 sur le compte courant de la personne qu'il nomme, ou sur le compte courant s'il est seul.
+  // Rend { cc: comptes courants, reste: comptes 4558 à répartir par l'utilisateur, portes: comptes 4558 portés }.
+  function rattacheInterets(liste) {
+    var cc = liste.filter(function (x) { return !x.courus; }), reste = [], portes = [];
+    liste.forEach(function (x) {
+      if (!x.courus) return;
+      var nom = estInteretsCourus("4558", x.nom) ? sansAccents(x.nom).replace(MOTS_INTERETS, " ").replace(/[^a-z0-9]+/g, " ").trim() : x.nom;
+      var cibles = nom ? cc.filter(function (y) { return memeNom(y.nom, nom); }) : cc;
+      if (cibles.length !== 1) { reste.push(x); return; }
+      var c = cibles[0];
+      ["ouverture", "apports", "retraits", "interets"].forEach(function (k) { c[k] += x[k]; });
+      // Intérêts courus virés du 4558 au 4551 du même associé : ni apport ni remboursement.
+      var v = (x.vires || {})[c.cle] || 0;
+      c.apports -= v; c.retraits -= v;
+      portes.push({ de: x.compte, vers: c.compte });
+    });
+    return { cc: cc, reste: reste, portes: portes };
+  }
 
   function documents(x) {
     var F = x.F, r = x.r, s = x.soc, d = x.dir, cl = x.cloture, ag = x.dateAG;
@@ -59,7 +107,7 @@ window.JuridiqueModeles = (function () {
     // Associés : nom complet (« Monsieur Pierre DUPONT », ou la société), qualité.
     var associes = r.associes.filter(function (o) { return o.a.nom.trim() || o.parts; });
     var nomAssocie = function (o, k) { var n = o.a.nom.trim() || "[[associé " + (k + 1) + "]]"; return o.a.civ && o.a.civ !== "Société" ? o.a.civ + " " + n : n; };
-    var estDirigeant = function (o) { return d.nom && simple(o.a.nom) === simple(d.nom); };
+    var estDirigeant = function (o) { return memeNom(o.a.nom, d.nom); };
     var dirigeantAssocie = associes.some(estDirigeant);
     var qualiteDe = function (o) { return estDirigeant(o) ? d.titre + (o.a.civ === "Madame" ? " associée" : " associé") : (o.a.civ === "Madame" ? "associée" : "associé"); };
     var unique = associes[0];
@@ -73,17 +121,30 @@ window.JuridiqueModeles = (function () {
 
     // ---------- Conventions : comptes courants d'associés et conventions saisies ----------
     // SARL : tout associé ; SAS : dirigeant ou associé disposant de plus de 10 % des droits de vote.
+    // Un compte courant mouvementé puis soldé avant la clôture est une convention poursuivie pendant l'exercice : il est cité.
+    var mouvemente = function (o) { return !!(o.cloture || o.interets || o.ouverture || o.apports || o.retraits); };
+    var detailSolde = function (o) {
+      return [["ouverture", "solde à l'ouverture"], ["apports", "apports"], ["retraits", "remboursements"]].filter(function (y) { return o[y[0]]; })
+        .map(function (y) { return y[1] + " de " + euros(o[y[0]]); }).join(", ");
+    };
     var concernes = associes.filter(function (o) {
-      if (!o.cloture && !o.interets) return false;
-      if (F.cle === "sas" || F.cle === "sasu") return estDirigeant(o) || (r.parts && o.parts * 10 > r.parts);
+      if (!mouvemente(o)) return false;
+      if (F.cle === "sas" || F.cle === "sasu") return F.cle === "sasu" || estDirigeant(o) || (r.parts && o.parts * 10 > r.parts);
       return true;
     });
     var texteCompte = function (o) {
-      return "Son compte courant d'associé présentait, au " + manque(dateLongue(cl), "date de clôture") + ", un solde " + (o.cloture >= 0 ? "créditeur" : "débiteur") + " s'élevant à " + euros(Math.abs(o.cloture)) + ". " +
-        (o.interets ? "Ce compte a été rémunéré au taux de " + manque(o.a.taux, "taux") + " % ; les intérêts de l'exercice s'élèvent à " + euros(o.interets) + "." : "Ce compte n'a pas été productif d'intérêts.");
+      return (!o.cloture ? "Son compte courant d'associé, mouvementé pendant l'exercice, était soldé au " + manque(dateLongue(cl), "date de clôture") + (detailSolde(o) ? " (" + detailSolde(o) + ")" : "") + ". "
+        : "Son compte courant d'associé présentait, au " + manque(dateLongue(cl), "date de clôture") + ", un solde " + (o.cloture >= 0 ? "créditeur" : "débiteur") + " s'élevant à " + euros(Math.abs(o.cloture)) + ". ") +
+        (o.interets ? "Ce compte a été rémunéré au taux de " + manque(o.a.taux, "taux") + " % ; les intérêts de l'exercice s'élèvent à " + euros(o.interets) + "." + (r.interetsARepartir ? " [[Intérêts à compléter : " + euros(r.interetsARepartir) + " restent à répartir entre " + (r.groupe ? "associés et groupe" : "les associés") + "]]." : "") : r.interetsARepartir ? "[[Rémunération de ce compte : intérêts courus à répartir entre " + (r.groupe ? "associés et groupe" : "les associés") + "]]." : "Ce compte n'a pas été productif d'intérêts.");
     };
     var autres = String(x.autresConventions || "").split(/\n+/).map(function (l) { return l.trim(); }).filter(Boolean);
     var aConventions = concernes.length || autres.length;
+    // Ce qui empêche d'affirmer qu'il n'y a pas (d'autre) convention : intérêts ou comptes 455 lus et non
+    // repris dans les fiches ; en SAS, compte courant d'un associé sans titres saisis (seuil de 10 %).
+    var aPreciser = [];
+    if (!concernes.length && (r.interetsARepartir || r.ecart455 < 0)) aPreciser.push("comptes courants d'associés et intérêts lus en comptabilité, à rattacher à un associé");
+    if (F.cle === "sas" && associes.some(function (o) { return mouvemente(o) && !o.parts && !estDirigeant(o); })) aPreciser.push("comptes courants des associés dont les titres restent à saisir (seuil de 10 % des droits de vote)");
+    var mention = aPreciser.length ? "[[Conventions à compléter : " + aPreciser.join(" ; ") + "]]" : "";
 
     // ---------- Ordre du jour ----------
     var odj = function () {
@@ -122,7 +183,8 @@ window.JuridiqueModeles = (function () {
         if (auxAssocies) b.push({ t: "p", texte: "La somme attribuée aux associés est portée au crédit de leur compte courant d'associé, au prorata de leurs droits, soit " + parTitre + " par part sociale." });
         else {
           b.push({ t: "p", texte: "Le dividende revenant à chaque " + (F.titres === "actions" ? "action" : "part sociale") + " s'élève à " + parTitre + ". " + (x.datePaiement ? "Il sera mis en paiement le " + dateLongue(x.datePaiement) + "." : "Date de mise en paiement : [[date de mise en paiement]].") });
-          b.push({ t: "p", texte: "Ce dividende est éligible, pour les associés personnes physiques fiscalement domiciliés en France, à l'abattement de 40 % prévu à l'article 158, 3-2° du Code général des impôts, en cas d'option pour le barème progressif de l'impôt sur le revenu." });
+          // Abattement de 40 % : réservé aux sociétés passibles de l'impôt sur les sociétés (BOI-RPPM-RCM-20-10-30-10).
+          if (is) b.push({ t: "p", texte: "Ce dividende est éligible, pour les associés personnes physiques fiscalement domiciliés en France, à l'abattement de 40 % prévu à l'article 158, 3-2° du Code général des impôts, en cas d'option pour le barème progressif de l'impôt sur le revenu." });
         }
         if (!seul && r.parts) b.push({ t: "montants", lignes: associes.filter(function (o) { return o.parts; }).map(function (o, k) { return [nomAssocie(o, k) + " (" + x.nb(o.parts) + " " + F.titres + ")", euros(o.dividende)]; }) });
       }
@@ -204,10 +266,11 @@ window.JuridiqueModeles = (function () {
             ? "L'associé unique prend acte des conventions visées à l'article " + F.conv + " du Code de commerce intervenues au cours de l'exercice, qui sont mentionnées au registre des décisions :"
             : "L'associé unique, statuant sur les conventions visées à l'article " + F.conv + " du Code de commerce, approuve les conventions suivantes :") });
           b.push({ t: "liste", lignes: concernes.map(function (o, k) {
-            return "compte courant de " + nomAssocie(o, k) + " : solde " + (o.cloture >= 0 ? "créditeur" : "débiteur") + " de " + euros(Math.abs(o.cloture)) + " au " + manque(dateLongue(cl), "date de clôture") +
-              (o.interets ? ", rémunéré au taux de " + manque(o.a.taux, "taux") + " % (intérêts de l'exercice : " + euros(o.interets) + ")" : ", non productif d'intérêts") + ";";
-          }).concat(autres) });
-        } else b.push({ t: "p", texte: "L'associé unique prend acte qu'aucune convention visée à l'article " + F.conv + " du Code de commerce n'est intervenue au cours de l'exercice écoulé." });
+            return "compte courant de " + nomAssocie(o, k) + (!o.cloture ? " : mouvementé pendant l'exercice et soldé au " + manque(dateLongue(cl), "date de clôture") + (detailSolde(o) ? " (" + detailSolde(o) + ")" : "") : " : solde " + (o.cloture >= 0 ? "créditeur" : "débiteur") + " de " + euros(Math.abs(o.cloture)) + " au " + manque(dateLongue(cl), "date de clôture")) +
+              (o.interets ? ", rémunéré au taux de " + manque(o.a.taux, "taux") + " % (intérêts de l'exercice : " + euros(o.interets) + ")" + (r.interetsARepartir ? " [[intérêts à compléter : " + euros(r.interetsARepartir) + " restent à répartir entre " + (r.groupe ? "associés et groupe" : "les associés") + "]]" : "") : r.interetsARepartir ? ", [[rémunération : intérêts courus à répartir]]" : ", non productif d'intérêts") + ";";
+          }).concat(autres, mention || []) });
+        } else if (mention) b.push({ t: "p", texte: mention + "." });
+        else b.push({ t: "p", texte: "L'associé unique prend acte qu'aucune convention visée à l'article " + F.conv + " du Code de commerce n'est intervenue au cours de l'exercice écoulé." });
       }
     } else {
       b.push({ t: "h2", texte: "PROCÈS-VERBAL DES DÉLIBÉRATIONS DE L'" + assemblee.toUpperCase() + " DU " + dateAG.toUpperCase() });
@@ -240,8 +303,12 @@ window.JuridiqueModeles = (function () {
       if (F.conv) {
         resolution();
         if (aConventions) {
+          if (mention) b.push({ t: "p", texte: mention + "." });
           b.push({ t: "p", texte: "L'Assemblée Générale, après avoir entendu la lecture du rapport spécial sur les conventions visées à l'article " + F.conv + " du Code de commerce et statuant sur ce rapport, approuve successivement chacune desdites conventions." });
           finResolution("Chaque intéressé n'ayant pas pris part au vote de la convention le concernant, cette résolution est adoptée à " + (x.vote === "majorite" ? "la majorité requise" : "l'unanimité") + " des autres associés présents ou représentés.");
+        } else if (mention) {
+          b.push({ t: "p", texte: mention + "." });
+          finResolution();
         } else {
           b.push({ t: "p", texte: "L'Assemblée Générale, après avoir entendu la lecture du rapport spécial sur les conventions visées à l'article " + F.conv + " du Code de commerce, prend acte qu'aucune convention n'est intervenue ou ne s'est poursuivie au cours de l'exercice écoulé." });
           finResolution();
@@ -288,7 +355,9 @@ window.JuridiqueModeles = (function () {
           rs.push({ t: "p", texte: "- Autres conventions", gras: true, italique: true });
           autres.forEach(function (l) { rs.push({ t: "p", texte: l }); });
         }
-      } else rs.push({ t: "p", texte: "Nous vous informons qu'aucune convention visée à l'article " + F.conv + " du Code de commerce n'est intervenue ou ne s'est poursuivie au cours de l'exercice écoulé." });
+        if (mention) rs.push({ t: "p", texte: mention + "." });
+      } else if (mention) rs.push({ t: "p", texte: mention + "." });
+      else rs.push({ t: "p", texte: "Nous vous informons qu'aucune convention visée à l'article " + F.conv + " du Code de commerce n'est intervenue ou ne s'est poursuivie au cours de l'exercice écoulé." });
       rs.push(faitA(dateRapport));
       rs.push(signature("droite"));
       docs.push({ cle: "rapport", nom: "Rapport spécial", blocs: rs });
@@ -334,5 +403,86 @@ window.JuridiqueModeles = (function () {
     return docs;
   }
 
-  return { documents: documents, anneeLettres: anneeLettres, dateLongue: dateLongue };
+  // FEC : intérêts de l'exercice constatés sur un compte 468 (écriture au 6615), puis crédités au compte
+  // courant « cle » (compte|auxiliaire) par une écriture qui débite ce 468. Ce qui reste dû au 468 à la
+  // clôture n'a pas été crédité : un virement des intérêts de l'exercice précédent n'est pas compté, ni ce que la même
+  // écriture (ou le même jour, sans numéro) crédite à un compte 45 autre que 455 (451 groupe…).
+  function interetsVires(lignes, cle, cleEcriture, estAN) {
+    var charge = {}, courus = {}, constates = 0, solde = 0, debits = {}, vires = 0;
+    lignes.forEach(function (l) { if (/^6615/.test(l.compte)) charge[cleEcriture(l)] = true; });
+    lignes.forEach(function (l) { if (/^468/.test(l.compte) && charge[cleEcriture(l)] && !estAN(l)) { courus[l.compte] = true; constates += l.credit - l.debit; } });
+    lignes.forEach(function (l) {
+      if (!courus[l.compte]) return;
+      solde += l.credit - l.debit;
+      if (!charge[cleEcriture(l)] && !estAN(l)) debits[cleEcriture(l)] = (debits[cleEcriture(l)] || 0) + l.debit;
+    });
+    lignes.forEach(function (l) {
+      if (l.credit && /^45[^5]/.test(l.compte) && !estAN(l) && debits[cleEcriture(l)]) debits[cleEcriture(l)] = Math.max(0, debits[cleEcriture(l)] - l.credit);
+    });
+    lignes.forEach(function (l) {
+      if (!l.credit || l.compte + "|" + (l.aux || "") !== cle || estAN(l)) return;
+      var p = Math.min(l.credit, debits[cleEcriture(l)] || 0);
+      vires += p;
+      if (p) debits[cleEcriture(l)] -= p;
+    });
+    return Math.max(0, Math.min(vires, constates - Math.max(0, solde)));
+  }
+
+  // FEC : part des mouvements du 6615 qui revient à un compte 45 autre que 455 (451 groupe…), par écriture :
+  // { debit, credit, doute }. Écriture numérotée sans compte 455 : tout le 6615. Sinon (associé et groupe réunis, ou
+  // FEC sans numéro), les montants égaux à une ligne de 6615, ceux des 455 d'abord, puis le reste du groupe s'il tient
+  // dans le 6615 que les 455 laissent. À défaut rien n'est retiré, et « doute » le signale.
+  function partGroupe(lignes, cleEcriture) {
+    var par = {}, parts = {}, somme = function (l) { return l.reduce(function (t, x) { return t + x; }, 0); };
+    lignes.forEach(function (l) {
+      var type = /^6615/.test(l.compte) ? "charge" : /^455/.test(l.compte) ? "associe" : /^45/.test(l.compte) ? "groupe" : "";
+      if (!type) return;
+      var e = par[cleEcriture(l)] = par[cleEcriture(l)] || { num: l.num, charge: { debit: [], credit: [] }, associe: { debit: [], credit: [] }, groupe: { debit: [], credit: [] } };
+      if (l.debit) e[type].debit.push(l.debit);
+      if (l.credit) e[type].credit.push(l.credit);
+    });
+    Object.keys(par).forEach(function (k) {
+      var e = par[k], x = parts[k] = { debit: 0, credit: 0, doute: false };
+      if (!e.groupe.debit.length && !e.groupe.credit.length) return;
+      var seul = e.num && !e.associe.debit.length && !e.associe.credit.length;
+      [["debit", "credit"], ["credit", "debit"]].forEach(function (sens) {
+        var charge = e.charge[sens[0]].slice();
+        if (seul) { x[sens[0]] = somme(charge); return; }
+        // Montants sans ligne de 6615 égale ; les autres sont retirés de la charge.
+        var sansEgal = function (montants) {
+          return montants.filter(function (m) { var i = charge.indexOf(m); if (i !== -1) charge.splice(i, 1); return i === -1; });
+        };
+        var associe = somme(sansEgal(e.associe[sens[1]])), avant = somme(charge), groupe = sansEgal(e.groupe[sens[1]]), libre = somme(charge);
+        x[sens[0]] = avant - libre;
+        if (!groupe.length) return;
+        if (somme(groupe) <= libre - associe) x[sens[0]] += somme(groupe);
+        else if (libre || groupe.some(function (m) { return e.charge[sens[0]].indexOf(m) !== -1; })) x.doute = true;
+      });
+    });
+    return parts;
+  }
+
+  // FEC : intérêts de l'exercice précédent compris dans les intérêts crédités aux comptes 455 (« credites ») : ce qui
+  // dépasse la charge 6615 de l'exercice, dans la limite des extournes du 6615 passées hors des comptes 455 (compte 468). Écritures réunies sous une même clé
+  // (FEC sans numéro) avec un compte 455 : l'extourne est le crédit du 6615, dans la limite du débit des comptes 468.
+  // La part d'un compte 45 autre que 455 (451 groupe…) est écartée (partGroupe).
+  function interetsAnterieurs(lignes, credites, cleEcriture) {
+    var par = {}, parts = partGroupe(lignes, cleEcriture), charge = 0, extournes = 0;
+    lignes.forEach(function (l) {
+      var e = par[cleEcriture(l)] = par[cleEcriture(l)] || { net: 0, credit: 0, debit468: 0, associe: false };
+      if (/^6615/.test(l.compte)) { e.net += l.debit - l.credit; e.credit += l.credit; }
+      else if (/^468/.test(l.compte)) e.debit468 += l.debit;
+      else if (/^455/.test(l.compte)) e.associe = true;
+    });
+    Object.keys(par).forEach(function (k) {
+      var e = par[k], g = parts[k];
+      if (g) { e.net -= g.debit - g.credit; e.credit -= g.credit; }
+      charge += e.net;
+      if (e.associe) extournes += Math.min(e.credit, e.debit468);
+      else if (e.net < 0) extournes -= e.net;
+    });
+    return Math.max(0, Math.min(credites - charge, extournes));
+  }
+
+  return { interetsVires: interetsVires, partGroupe: partGroupe, interetsAnterieurs: interetsAnterieurs, documents: documents, memeNom: memeNom, titulaire: titulaire, estInteretsCourus: estInteretsCourus, rattacheInterets: rattacheInterets, anneeLettres: anneeLettres, dateLongue: dateLongue };
 })();

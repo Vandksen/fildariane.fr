@@ -64,13 +64,15 @@
 
   // ---------- Document Word ----------
   var BLEU = "1136DB", ENCRE = "1B2450", GRIS = "565D78", TRAIT = "D1CCBD";
-  function x(t) { return String(t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  // Les caractères de contrôle interdits en XML 1.0 sont retirés : un seul rend le document illisible.
+  function x(t) { return String(t).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
   // Un morceau de texte : o = { gras, italique, couleur, taille (en points) }.
   function run(texte, o) {
     o = o || {};
     var p = "<w:rPr>" + (o.gras ? "<w:b/>" : "") + (o.italique ? "<w:i/>" : "") + (o.couleur ? '<w:color w:val="' + o.couleur + '"/>' : "") +
             (o.taille ? '<w:sz w:val="' + Math.round(o.taille * 2) + '"/>' : "") + (o.majuscules ? "<w:caps/>" : "") + "</w:rPr>";
-    return String(texte).split("\n").map(function (l, k) { return (k ? "<w:r>" + p + "<w:br/></w:r>" : "") + '<w:r>' + p + '<w:t xml:space="preserve">' + x(l) + "</w:t></w:r>"; }).join("");
+    // U+000B : saut de ligne manuel (Maj+Entrée) d'un texte collé depuis Word ou Outlook.
+    return String(texte).split(/[\n\u000B]/).map(function (l, k) { return (k ? "<w:r>" + p + "<w:br/></w:r>" : "") + '<w:r>' + p + '<w:t xml:space="preserve">' + x(l) + "</w:t></w:r>"; }).join("");
   }
 
   // options.charte : couleurs et mise en forme d'une charte de cabinet, par exemple celle d'ARIANE

@@ -195,15 +195,16 @@ tr.ecart td { color: var(--rouge, #B42318); }
   var MAX_AFFICHE = 500;           // lignes de grand livre affichées ; la copie et l'envoi les prennent toutes
   var n = null, p = null;           // fichiers lus : { nom, r (lecture), c (contrôle), b (balance) }
   var texteGL = "", texteBalance = "";
+  var DOSSIER_EXEMPLE = "MIRABELLE ENTREPRISE";
 
   // Outils qui reçoivent le grand livre (champ « source ») ; champs repris en plus.
   var DESTINATIONS = [
     { page: "tva-annee.html", nom: "TVA de l'année", champs: function (cpt) { return [{ id: "nature", valeur: /^4457/.test(cpt) ? "collectee" : "deductible" }]; } },
     { page: "interets-courus.html", nom: "Intérêts courus", champs: function () { return n.r.cloture || n.c.derniere ? [{ id: "cloture", valeur: n.r.cloture || n.c.derniere }] : []; } },
     { page: "combinaisons.html", nom: "Chercheur de combinaisons" },
-    { page: "dates-week-end.html", nom: "Dates de week-end" },
+    { page: "dates-week-end.html", nom: "Dates de week-end", champs: function (cpt) { return [{ id: "compte", valeur: cpt }]; } },
     { page: "revalorisation-loyer.html", nom: "Revalorisation de loyer" },
-    { page: "analyse-achats.html", nom: "Analyse des achats" }
+    { page: "analyse-achats.html", nom: "Analyse des achats", champs: function (cpt) { return [{ id: "nature", valeur: /^7/.test(cpt) ? "ventes" : "achats" }, { id: "compte", valeur: cpt }]; } }
   ];
 
   // ---------- Exemple fictif de départ ----------
@@ -266,6 +267,8 @@ tr.ecart td { color: var(--rouge, #B42318); }
       lus.sort(function (a, b) { return F.rang(b.c.derniere) - F.rang(a.c.derniere); });
       n = lus[0];
       p = lus[1] || null;
+      // Le nom du dossier de l'exemple fictif ne doit pas partir avec les écritures d'un vrai FEC.
+      if ($("dossier").value.trim() === DOSSIER_EXEMPLE) { $("dossier").value = ""; $("dossier").dispatchEvent(new Event("input", { bubbles: true })); }
       $("exemple").textContent = "";
       $("etatLecture").textContent = lus.length > 1 ? "Deux fichiers lus : " + n.nom + " (N) et " + p.nom + " (N-1)." : "Fichier lu : " + n.nom + ".";
       remplitComptes();
@@ -334,14 +337,20 @@ tr.ecart td { color: var(--rouge, #B42318); }
     $("nomPrecedent").textContent = p ? p.nom : "Non déposé";
 
     if (ok) {
-      if (c.desequilibrees.length) puce(controles, pluriel(c.desequilibrees.length, "écriture déséquilibrée", "écritures déséquilibrées") + " : " +
-        c.desequilibrees.slice(0, 8).map(function (e) { return e.journal + " n° " + e.num + " (écart " + M.affiche(Math.abs(e.debit - e.credit)) + ")"; }).join(", ") +
-        (c.desequilibrees.length > 8 ? "…" : "") + ".");
-      if (c.sansNum) puce(controles, pluriel(c.sansNum, "ligne sans numéro d'écriture (EcritureNum)", "lignes sans numéro d'écriture (EcritureNum)") + " : l'équilibre par écriture n'est pas contrôlé pour elles.");
+      [n, p].forEach(function (f, k) {
+        if (!f || !f.c.desequilibrees.length) return;
+        var des = f.c.desequilibrees;
+        puce(controles, pluriel(des.length, "écriture déséquilibrée", "écritures déséquilibrées") + (k ? " (N-1)" : "") + " : " +
+          des.slice(0, 8).map(function (e) { return e.journal + (e.num ? " n° " + e.num : e.piece ? " pièce " + e.piece : "") + " du " + F.dateFr(e.date) + " (écart " + M.affiche(Math.abs(e.debit - e.credit)) + ")"; }).join(", ") +
+          (des.length > 8 ? "…" : "") + ".");
+      });
+      if (c.sansNum) puce(controles, pluriel(c.sansNum, "ligne sans numéro d'écriture (EcritureNum)", "lignes sans numéro d'écriture (EcritureNum)") + " : leur équilibre est contrôlé par journal, date et pièce ; une pièce étalée sur plusieurs dates est lue comme une seule écriture quand elle s'équilibre.");
       if (c.sansValidation) puce(controles, pluriel(c.sansValidation, "ligne sans date de validation (ValidDate)", "lignes sans date de validation (ValidDate)") + " : écritures en brouillard, non validées.");
       if (c.apresCloture) puce(controles, pluriel(c.apresCloture, "ligne datée", "lignes datées") + " après la clôture du " + F.dateFr(n.r.cloture) + " lue dans le nom du fichier.");
       if (c.cloture.ecritures) puce(controles, pluriel(c.cloture.ecritures, "écriture de clôture", "écritures de clôture") +
-        " (détermination du résultat ou bilan de clôture) : écartée" + (c.cloture.ecritures > 1 ? "s" : "") + " du résultat affiché et de la balance copiée.");
+        " (détermination du résultat ou bilan de clôture) : écartée" + (c.cloture.ecritures > 1 ? "s" : "") + " du résultat affiché, de la balance copiée et du grand livre copié ou ouvert dans un autre outil.");
+      if (c.gestionSoldee) puce(controles, "Tous les comptes 6 et 7 se soldent à zéro : une écriture de clôture n'a sans doute pas été reconnue. Le résultat affiché, la balance copiée et le grand livre copié ou ouvert dans un autre outil sont à vérifier.");
+      if (p && p.c.gestionSoldee) puce(controles, "Tous les comptes 6 et 7 se soldent à zéro dans " + p.nom + " (N-1) : une écriture de clôture n'a sans doute pas été reconnue. La colonne N-1 de la balance copiée est à vérifier.");
       if (!n.r.cloture) puce(controles, "Le nom du fichier ne suit pas la forme SIRENFECAAAAMMJJ : la date de clôture n'en est pas tirée.");
       if (!controles.children.length) puce(controles, "Aucune anomalie de forme : écritures équilibrées, numérotées et validées.");
     }
@@ -361,9 +370,15 @@ tr.ecart td { color: var(--rouge, #B42318); }
     var exo = n && n.r.cloture ? F.dateFr(n.r.cloture) : (ok ? F.dateFr(c.derniere) : "N");
     Array.prototype.forEach.call(document.querySelectorAll(".exoN"), function (x) { x.textContent = exo; });
     Array.prototype.forEach.call(document.querySelectorAll(".colP"), function (x) { x.hidden = !p; });
-    var soldesP = {};
-    if (p) p.b.forEach(function (b) { soldesP[b.compte] = b.solde; });
-    if (ok) n.b.forEach(function (b) {
+    // Les comptes présents seulement en N-1 y figurent aussi, avec un solde N nul.
+    var soldesP = {}, comptesN = {}, comptesB = ok ? n.b.slice() : [];
+    comptesB.forEach(function (b) { comptesN[b.compte] = true; });
+    if (p) p.b.forEach(function (b) {
+      soldesP[b.compte] = b.solde;
+      if (ok && !comptesN[b.compte]) comptesB.push({ compte: b.compte, libelle: b.libelle, debit: 0, credit: 0, solde: 0 });
+    });
+    comptesB.sort(function (a, b) { return a.compte < b.compte ? -1 : (a.compte > b.compte ? 1 : 0); });
+    comptesB.forEach(function (b) {
       var tr = cellules(document.createElement("tr"), [[b.compte, "compte"], [b.libelle, "lib"], [montant(b.debit), "droite"], [montant(b.credit), "droite"], [M.affiche(b.solde), "droite"]]);
       if (p) cellules(tr, [[b.compte in soldesP ? M.affiche(soldesP[b.compte]) : "", "droite colP"]]);
       corpsB.appendChild(tr);
@@ -383,6 +398,8 @@ tr.ecart td { color: var(--rouge, #B42318); }
     var racine = $("racine").value.replace(/\s/g, "");
     var compte = racine || $("compte").value;
     var lignes = ok && compte ? F.lignesDe(n.r.lignes, compte, { racine: !!racine, sansLettrees: $("sansLettrees").checked }) : [];
+    // Copie et envoi : sans les écritures de clôture, qui solderaient le compte dans l'outil ouvert.
+    var envoyees = lignes.length ? F.lignesAEnvoyer(lignes, n.r.lignes) : [], ecartees = lignes.length - envoyees.length;
     var corps = $("grandLivre");
     corps.textContent = "";
     var d = 0, cr = 0;
@@ -398,8 +415,10 @@ tr.ecart td { color: var(--rouge, #B42318); }
     $("glSolde").textContent = ok ? M.affiche(d - cr) + " €" : "—";
     $("vide").hidden = lignes.length > 0;
     $("vide").textContent = !ok ? "Déposez un FEC pour afficher le grand livre." : (racine ? "Aucune ligne sur un compte qui commence par " + racine + "." : "Aucune ligne retenue pour ce compte.");
-    $("legendeGrandLivre").textContent = lignes.length > MAX_AFFICHE ? "Les " + MAX_AFFICHE + " premières lignes sont affichées ; la copie et l'ouverture dans un outil les reprennent toutes." : "";
-    texteGL = lignes.length ? F.texteGrandLivre(lignes) : "";
+    $("legendeGrandLivre").textContent = lignes.length > MAX_AFFICHE ? "Les " + MAX_AFFICHE + " premières lignes sont affichées ; la copie et l'ouverture dans un outil les reprennent toutes" +
+      (ecartees ? ", sauf " + pluriel(ecartees, "ligne d'écriture de clôture", "lignes d'écritures de clôture") : "") + "."
+      : (ecartees ? pluriel(ecartees, "ligne d'écriture de clôture affichée", "lignes d'écritures de clôture affichées") + " mais non reprise" + (ecartees > 1 ? "s" : "") + " par la copie ni par l'ouverture dans un outil." : "");
+    texteGL = envoyees.length ? F.texteGrandLivre(envoyees) : "";
     $("copierGrandLivre").disabled = !texteGL;
     Array.prototype.forEach.call($("envois").querySelectorAll("button"), function (b) { b.disabled = !texteGL; });
     $("etatGrandLivre").textContent = "";
@@ -410,8 +429,8 @@ tr.ecart td { color: var(--rouge, #B42318); }
     M.pressePapiers(texte, function () { $(etat).textContent = message; }, function () { $(etat).textContent = "Copie impossible dans ce navigateur"; });
   }
   function ouvre(page, champs, etat, nomSource) {
-    var dossier = $("dossier").value.trim();
-    if (dossier) champs.push({ id: "dossier", valeur: dossier });
+    // Envoyé même vide : le dossier de l'exemple ne doit pas rester sur les écritures envoyées.
+    champs.push({ id: "dossier", valeur: $("dossier").value.trim() });
     if (!M.envoieScanner(page, nomSource, champs, "Lecteur de FEC")) {
       $(etat).textContent = "Trop de lignes pour l'ouvrir directement : copiez-les puis collez-les dans l'outil.";
       return;
@@ -454,6 +473,15 @@ tr.ecart td { color: var(--rouge, #B42318); }
     afficheTout();
   }
   document.addEventListener("mini-outils-reinitialise", chargeExemple);
+  // « Vider » efface les champs : les fichiers lus sont gardés hors d'eux.
+  document.addEventListener("click", function (e) {
+    if (!e.target.closest || !e.target.closest("#vider")) return;
+    n = p = null;
+    $("etatLecture").textContent = "";
+    $("exemple").textContent = "";
+    remplitComptes();
+    afficheTout();
+  });
   window.lecteurFec = function () { return { n: n, p: p, grandLivre: texteGL, balance: texteBalance }; };   // pour les contrôles
   chargeExemple();
 })();

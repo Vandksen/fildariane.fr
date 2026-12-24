@@ -200,18 +200,28 @@
     s.value = v;
     s.dispatchEvent(new Event("change", { bubbles: true }));   // met à jour les segments affichés
   }
+  // Régime de TVA remplacé par la franchise proposée : repris au retour à une autre forme, sauf choix fait à la main entre-temps.
+  var tvaAvant = "", tvaProposee = false;
+  function proposeTva(v) { tvaProposee = true; choisit("tva", v); tvaProposee = false; }
+  $("tva").addEventListener("change", function () { if (!tvaProposee) tvaAvant = ""; });
+  document.addEventListener("mini-outils-reinitialise", function () { tvaAvant = ""; });
   $("forme").addEventListener("change", function () {
     var p = PAR_FORME[this.value];
     choisit("impot", p.impot);
     choisit("dirigeant", p.dirigeant);
-    if (p.tva) choisit("tva", p.tva);
+    if (p.tva) { if ($("tva").value !== p.tva) { tvaAvant = $("tva").value; proposeTva(p.tva); } }
+    else if (tvaAvant) { proposeTva(tvaAvant); tvaAvant = ""; }
     maj();
   });
 
   // Date de reprise : le lendemain de la dernière clôture, tant qu'elle n'a pas été saisie à la main.
   var repriseManuelle = false;
   function lendemain(d) { var x = new Date(d.a, d.m - 1, d.j + 1); return { a: x.getFullYear(), m: x.getMonth() + 1, j: x.getDate() }; }
-  $("reprise").addEventListener("input", function () { repriseManuelle = !!this.value.trim(); });
+  // Une fiche rouverte renvoie aussi « input » : une date égale au lendemain de la clôture reste automatique.
+  $("reprise").addEventListener("input", function () {
+    var c = M.lireDate($("cloture").value), v = M.lireDate(this.value);
+    repriseManuelle = !!this.value.trim() && !(c && v && M.dateFr(v) === M.dateFr(lendemain(c)));
+  });
   $("cloture").addEventListener("change", suitCloture);
   $("cloture").addEventListener("input", suitCloture);
   function suitCloture() {

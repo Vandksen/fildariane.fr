@@ -248,7 +248,7 @@
         </div>
         <div>
           <div class="champ"><label for="cloture">Date de clôture</label><input id="cloture" type="date"></div>
-          <div class="champ"><label for="dateRetour">Retour souhaité<span class="aide">En bilan, compté à partir de la clôture si elle est à venir</span></label><input id="dateRetour" type="date"></div>
+          <div class="champ"><label for="dateRetour">Retour souhaité<span class="aide">En bilan, compté à partir de la clôture si elle est à venir ; jours fériés nationaux, sans ceux d'Alsace-Moselle</span></label><input id="dateRetour" type="date"></div>
         </div>
       </div>
       <div class="ps-reglages">
@@ -1725,7 +1725,7 @@
   document.addEventListener("mini-outils-reinitialise", function () { annexes = []; dessineAnnexes(); });
 
   // Reprise N-1 : la liste enregistrée est rechargée puis détachée de son enregistrement ; la clôture
-  // avance d'un an.
+  // avance d'un an (une clôture en fin de mois le reste : 28/02/2027 → 29/02/2028).
   function repartDe(f) {
     var D = window.MiniDossiers;
     D.restaure(f);
@@ -1733,7 +1733,8 @@
     var c = lireJour("cloture");
     if (c) {
       var n = new Date(c.getFullYear() + 1, c.getMonth(), 1);
-      n.setDate(Math.min(c.getDate(), new Date(n.getFullYear(), n.getMonth() + 1, 0).getDate()));
+      var finMois = c.getDate() === new Date(c.getFullYear(), c.getMonth() + 1, 0).getDate(), dernierJour = new Date(n.getFullYear(), n.getMonth() + 1, 0).getDate();
+      n.setDate(finMois ? dernierJour : Math.min(c.getDate(), dernierJour));
       poseJour("cloture", n);
     }
     etat.contexteChoisi = false;

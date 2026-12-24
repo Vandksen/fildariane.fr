@@ -317,32 +317,55 @@
   function dateFr(d) { return deux(d.j) + "/" + deux(d.m) + "/" + d.a; }
   function iso(d) { return d.a + "-" + deux(d.m) + "-" + deux(d.j); }
   function compacte(d) { return d.a + deux(d.m) + deux(d.j); }
-  function jourOuvrable(d) { var s = new Date(d.a, d.m - 1, d.j).getDay(); return s !== 0 && s !== 6; }
+  // Lundi de Pâques, jeudi de l'Ascension et lundi de Pentecôte : 1, 39 et 50 jours après Pâques.
+  function paques(an) {   // algorithme de Meeus (calendrier grégorien)
+    var a = an % 19, b = Math.floor(an / 100), c = an % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25),
+        g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4,
+        l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), n = h + l - 7 * m + 114;
+    return { a: an, m: Math.floor(n / 31), j: n % 31 + 1 };
+  }
+  function ferie(d) {
+    if (["01-01", "05-01", "05-08", "07-14", "08-15", "11-01", "11-11", "12-25"].indexOf(deux(d.m) + "-" + deux(d.j)) >= 0) return true;
+    var p = paques(d.a), ecart = Math.round((Date.UTC(d.a, d.m - 1, d.j) - Date.UTC(p.a, p.m - 1, p.j)) / 86400000);
+    return ecart === 1 || ecart === 39 || ecart === 50;
+  }
+  // INPI : samedi, dimanche et jours fériés français. EUIPO : samedi et dimanche seulement, car
+  // ses jours de fermeture sont fixés chaque année par son directeur exécutif.
+  function jourOuvrable(office, d) {
+    var s = new Date(d.a, d.m - 1, d.j).getDay();
+    return s !== 0 && s !== 6 && !(office === "inpi" && ferie(d));
+  }
+  // Premier jour ouvrable suivant une échéance non ouvrée ; null si elle tombe un jour ouvrable.
+  function report(office, d) {
+    if (jourOuvrable(office, d)) return null;
+    do { d = lendemain(d); } while (!jourOuvrable(office, d));
+    return d;
+  }
 
   // Échéances de l'enregistrement, à partir de la date de dépôt.
   //   INPI : l'enregistrement expire au jour anniversaire, 10 ans après le dépôt (CPI, L. 712-1) ;
   //     renouvellement dans l'année qui précède ce jour, puis délai de grâce de 6 mois à compter
-  //     du lendemain, avec un supplément de 50 % (R. 712-24) ; une échéance tombant un samedi,
+  //     du lendemain, avec un supplément de 50 % (R. 712-24) : expiration le 9 novembre 2021,
+  //     grâce du 10 novembre 2021 au 10 mai 2022 inclus (directives INPI, section A, 3.2) ; une échéance tombant un samedi,
   //     un dimanche ou un jour férié est reportée au premier jour ouvrable suivant (R. 718-2).
-  //   EUIPO : l'enregistrement expire au dernier jour du mois de l'anniversaire (règlement
+  //   EUIPO : l'enregistrement expire au jour anniversaire, 10 ans après le dépôt (règlement
   //     2017/1001, art. 52 et 53) ; renouvellement dans les 6 mois qui précèdent, puis délai de
-  //     grâce de 6 mois, avec une surtaxe de 25 % plafonnée à 1 500 €.
+  //     grâce de 6 mois, avec une surtaxe de 25 % plafonnée à 1 500 €. Dépôt du 10/06/2021 :
+  //     renouvellement du 11/12/2030 au 10/06/2031, grâce jusqu'au 10/12/2031 (directives EUIPO,
+  //     partie E, section 4, 7.4.1 et 7.4.2) ; une échéance tombant un samedi, un dimanche ou un
+  //     jour de fermeture de l'office est reportée au premier jour ouvrable suivant (mêmes points).
+  //   Le report ne change ni la fin de validité, ni le point de départ du délai de grâce.
   function echeances(office, dateDepot) {
-    var anniversaire = decale(dateDepot, 120), expiration, ouverture, grace;
+    var expiration = decale(dateDepot, 120), ouverture, grace;
     if (office === "inpi") {
-      expiration = anniversaire;
       ouverture = decale(expiration, -12);
-      grace = decale(expiration, 6);
+      grace = decale(lendemain(expiration), 6);
     } else {
-      expiration = { a: anniversaire.a, m: anniversaire.m, j: finDeMois(anniversaire.a, anniversaire.m) };
-      // 6 mois qui se terminent le dernier jour du mois d'échéance : du 1er du 5e mois qui précède.
-      ouverture = decale({ a: expiration.a, m: expiration.m, j: 1 }, -5);
-      // Grâce : 6 mois à compter du lendemain de l'échéance, soit jusqu'à la fin du 6e mois suivant.
-      var g = decale({ a: expiration.a, m: expiration.m, j: 1 }, 6);
-      grace = { a: g.a, m: g.m, j: finDeMois(g.a, g.m) };
+      ouverture = lendemain(decale(expiration, -6));
+      grace = decale(expiration, 6);
     }
-    // Relance à 6 mois : jamais avant l'ouverture du renouvellement (EUIPO : 6 mois avant la fin
-    // du mois d'échéance tomberait la veille de l'ouverture, le 30 juin pour un 31 décembre).
+    // Relance à 6 mois : jamais avant l'ouverture du renouvellement (EUIPO : 6 mois avant
+    // l'échéance tombe la veille de l'ouverture, le 10 décembre pour un 10 juin).
     var relance6 = decale(expiration, -6);
     if (iso(relance6) < iso(ouverture)) relance6 = ouverture;
     return {
@@ -352,7 +375,9 @@
       relance6: relance6,
       relance3: decale(expiration, -3),
       priorite: decale(dateDepot, 6),   // délai de priorité (Convention de Paris, art. 4) pour étendre la marque
-      expirationOuvrable: jourOuvrable(expiration)
+      expirationOuvrable: jourOuvrable(office, expiration),
+      expirationReport: report(office, expiration),   // dernier jour utile si l'échéance n'est pas ouvrée, sinon null
+      graceReport: report(office, grace)
     };
   }
 
@@ -395,19 +420,20 @@
       "Date de dépôt : " + dateFr(d.dateDepot),
       "Classes : " + d.classes.join(", ") + " (" + n + ")"
     ].filter(Boolean).join("\n");
+    var reserve = d.office === "euipo" ? ", sous réserve des jours de fermeture de l'EUIPO" : "";
     var renouv = "Renouvellement possible du " + dateFr(e.ouverture) + " au " + dateFr(e.expiration) + ".\n" +
                  "Taxe de renouvellement en ligne au barème actuel : " + euros(renouvellement(d.office, n).total) + ".\n" +
                  "Délai de grâce jusqu'au " + dateFr(e.grace) + ", avec un supplément de " + euros(surtaxe(d.office, n)) +
-                 (d.office === "inpi" ? " (50 %)." : " (25 %, au plus 1 500 €).");
+                 (d.office === "inpi" ? " (50 %)." : " (25 %, au plus 1 500 €).") +
+                 (e.graceReport ? "\nLa fin du délai de grâce n'est pas un jour ouvré : elle est reportée au premier jour ouvrable suivant, le " + dateFr(e.graceReport) + reserve + "." : "");
     var liste = [
       { cle: "relance6", date: e.relance6, titre: "Relance client : renouvellement de la marque " + nom + ", échéance dans 6 mois",
         description: "Échéance de l'enregistrement : " + dateFr(e.expiration) + ".\n" + renouv + "\n\n" + ident },
       { cle: "relance3", date: e.relance3, titre: "Relance client : renouvellement de la marque " + nom + ", échéance dans 3 mois",
         description: "Échéance de l'enregistrement : " + dateFr(e.expiration) + ".\n" + renouv + "\n\n" + ident },
       { cle: "expiration", date: e.expiration, titre: "Fin de validité de la marque " + nom + " (" + b.office + ")",
-        description: "Dernier jour de l'enregistrement, 10 ans après le dépôt" +
-                     (d.office === "euipo" ? " (fin du mois de l'anniversaire)" : "") + ".\n" + renouv +
-                     (d.office === "inpi" && !e.expirationOuvrable ? "\nCe jour n'est pas ouvré : le renouvellement reste possible sans supplément le premier jour ouvrable suivant." : "") +
+        description: "Dernier jour de l'enregistrement, 10 ans après le dépôt.\n" + renouv +
+                     (e.expirationReport ? "\nCe jour n'est pas ouvré : le renouvellement reste possible sans supplément le premier jour ouvrable suivant, le " + dateFr(e.expirationReport) + reserve + "." : "") +
                      "\n\n" + ident }
     ];
     if (d.priorite) {

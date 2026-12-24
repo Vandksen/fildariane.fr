@@ -52,6 +52,21 @@
       return { lt: "<", gt: ">", amp: "&", quot: "\"", apos: "'" }[e.toLowerCase()];
     });
   }
+  // Ramène un XML valide à la forme lue plus bas : balises du classeur sans préfixe (« <x:row> »
+  // -> « <row> »), attributs entre guillemets doubles et sans espace autour du « = ». Seul le préfixe
+  // des espaces de noms du classeur et de ses liens est retiré ; ceux des extensions restent.
+  function normalise(xml) {
+    var re = /\sxmlns:([\w.-]+)\s*=\s*["']http:\/\/(?:schemas\.openxmlformats\.org\/(?:spreadsheetml\/2006\/main|package\/2006\/relationships)|purl\.oclc\.org\/ooxml\/spreadsheetml\/main)["']/g;
+    var prefixes = {}, m;
+    while ((m = re.exec(xml))) prefixes[m[1]] = true;
+    Object.keys(prefixes).forEach(function (p) { xml = xml.replace(new RegExp("<(/?)" + p.replace(/[.-]/g, "\\$&") + ":", "g"), "<$1"); });
+    if (!/=\s*'|\s=\s*"|=\s+"/.test(xml)) return xml;
+    return xml.replace(/<[A-Za-z_](?:"[^"]*"|'[^']*'|[^<>"'])*>/g, function (balise) {
+      return balise.replace(/(\s[\w:.-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')/g, function (t, nom, a, b) {
+        return nom + "=\"" + (a !== undefined ? a : b.replace(/"/g, "&quot;")).replace(/>/g, "&gt;") + "\"";
+      });
+    });
+  }
   function attribut(balise, nom) {
     var m = new RegExp("\\s" + nom + "=\"([^\"]*)\"").exec(balise);
     return m ? entites(m[1]) : null;
@@ -73,23 +88,34 @@
   // Formats de date : identifiants intégrés d'Excel, ou format personnalisé fait de j, m, a.
   var DATES_INTEGREES = [14, 15, 16, 17, 22, 27, 30, 36, 45, 46, 47, 50, 57];
   function estFormatDate(code) {
-    var s = String(code || "").replace(/"[^"]*"|\[[^\]]*\]|\\./g, "");
+    var s = String(code || "").replace(/"[^"]*"|\[[^\]]*\]|\\./g, "")
+      .replace(/s[.,]0+/gi, "s");   // millièmes de seconde (« ss.000 ») : pas un format de nombre
     return /[dmy]/i.test(s) && !/[0#?]/.test(s.replace(/[^0#?.]/g, "").replace(/\./g, "")) && !/^general$/i.test(s);
   }
   function deux(n) { return (n < 10 ? "0" : "") + n; }
   // Numéro de série Excel (jours depuis le 30/12/1899, calendrier 1900) -> "jj/mm/aaaa".
-  function dateExcel(n) {
-    var d = new Date(Date.UTC(1899, 11, 30) + Math.round(n * 86400000));
+  // Calendrier 1904 (classeurs venus d'un ancien Excel pour Mac) : jours depuis le 01/01/1904.
+  // Avant le 01/03/1900, Excel compte un 29/02/1900 qui n'a pas existé : du 01/01 au 28/02/1900, un jour de plus.
+  function dateExcel(n, calendrier1904) {
+    if (!calendrier1904 && n >= 1 && n < 60) n++;
+    var d = new Date(Date.UTC(1899, 11, 30) + Math.round((n + (calendrier1904 ? 1462 : 0)) * 86400000));
     return deux(d.getUTCDate()) + "/" + deux(d.getUTCMonth() + 1) + "/" + d.getUTCFullYear();
+  }
+  // Cellule de type « d » (classeur Open XML strict) : date écrite en ISO, « 2026-12-31T00:00:00 »
+  // -> "jj/mm/aaaa" ; une heure seule reste telle quelle.
+  function dateIso(txt) {
+    var m = /^\s*(\d{4})-(\d{2})-(\d{2})(?!\d)/.exec(txt);
+    return m ? m[3] + "/" + m[2] + "/" + m[1] : txt;
   }
 
   function lireXlsx(octets) {
     var f;
     try { f = archive(octets); } catch (e) { return Promise.reject(e); }
-    var lit = function (nom) { return f[nom] ? f[nom]() : Promise.resolve(""); };
+    var lit = function (nom) { return f[nom] ? f[nom]().then(normalise) : Promise.resolve(""); };
     return Promise.all([lit("xl/workbook.xml"), lit("xl/_rels/workbook.xml.rels"), lit("xl/sharedStrings.xml"), lit("xl/styles.xml")]).then(function (r) {
       var classeur = r[0], liens = {}, partages = [], dates = [];
       if (!classeur) throw new Error("Ce fichier n'est pas un classeur Excel (.xlsx).");
+      var pr = /<workbookPr\b[^>]*>/.exec(classeur), d1904 = /^(1|true)$/.test((pr && attribut(pr[0], "date1904")) || "");
       (r[1].match(/<Relationship\b[^>]*>/g) || []).forEach(function (b) { liens[attribut(b, "Id")] = attribut(b, "Target"); });
       (r[2].match(/<si>[\s\S]*?<\/si>|<si\/>/g) || []).forEach(function (si) { partages.push(textes(si)); });
       // Styles : formats de nombre personnalisés, puis format de chaque style de cellule.
@@ -101,10 +127,12 @@
         dates.push(DATES_INTEGREES.indexOf(id) !== -1 || (formats[id] !== undefined && estFormatDate(formats[id])));
       });
       var feuilles = (classeur.match(/<sheet\b[^>]*>/g) || []).map(function (b) {
-        var cible = liens[attribut(b, "r:id")] || "";
+        var lien = /\s[\w.-]+:id="([^"]*)"/.exec(b), cible = (lien && liens[entites(lien[1])]) || "";
         cible = cible.charAt(0) === "/" ? cible.slice(1) : "xl/" + cible.replace(/^\.\//, "");
         return { nom: attribut(b, "name"), chemin: cible };
       });
+      // Plutôt un message qu'un classeur lu vide sans rien dire.
+      if (!feuilles.some(function (fe) { return f[fe.chemin]; })) throw new Error("Classeur Excel illisible (aucune feuille reconnue).");
       return Promise.all(feuilles.map(function (fe) { return lit(fe.chemin); })).then(function (xmls) {
         return {
           feuilles: feuilles.map(function (fe, k) {
@@ -119,7 +147,8 @@
                 else if (type === "inlineStr") val = textes(c[2] || "");
                 else if (type === "str" || type === "e") val = v ? entites(v[1]) : null;
                 else if (type === "b") val = v ? v[1] === "1" : null;
-                else if (v) { val = parseFloat(v[1]); if (dates[style] && !isNaN(val)) val = dateExcel(val); }
+                else if (type === "d") val = v ? dateIso(entites(v[1])) : null;
+                else if (v) { val = parseFloat(v[1]); if (dates[style] && !isNaN(val)) val = dateExcel(val, d1904); }
                 while (ligne.length < col) ligne.push(null);
                 ligne[col] = val === "" ? null : val;
                 place = col + 1;

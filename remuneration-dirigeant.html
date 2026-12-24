@@ -210,7 +210,7 @@ body.sans-defilement { overflow: hidden; }
             <input id="parts" class="droite" type="text" inputmode="decimal" placeholder="1" value="1">
           </div>
           <div class="champ">
-            <label for="couple">Imposition commune<span class="aide">Couple marié ou pacsé : décote, quotient familial et contribution sur les hauts revenus</span></label>
+            <label for="couple">Imposition commune<span class="aide">Couple marié ou pacsé : décote, quotient familial et contributions sur les hauts revenus</span></label>
             <input id="couple" type="checkbox" class="bascule" role="switch">
           </div>
           <div class="champ">
@@ -606,11 +606,26 @@ body.sans-defilement { overflow: hidden; }
                                        ["−", "CSG déductible", R.taux(s.basePS, d.csgDeductible), a(s.basePS) + " × " + tx(d.csgDeductible)],
                                        ["=", "Dividendes imposables", s.dividendeImposable]);
       l.push(["", libelleImposable(s), s.imposableRemuneration]);
-      if (s.deduction) l.push(["−", "Déduction de 10 %", s.deduction]);
+      // Gérant : le versement se retire avant la déduction de 10 % ; président : du revenu global, après elle.
+      var ligneDeduction = ["−", "Déduction de 10 %", s.deduction], lignePer = ["−", "Versement PER déductible", s.per.deductible];
+      if (s.forme === "sarl" && s.per.deductible) l.push(lignePer);
+      if (s.deduction) l.push(ligneDeduction);
       if (s.dividendeImposable) l.push(["+", "Dividendes imposables", s.dividendeImposable]);
       if (p.autres) l.push(["+", "Autres revenus du foyer", p.autres]);
-      if (s.per.deductible) l.push(["−", "Versement PER déductible", s.per.deductible]);
+      if (s.forme !== "sarl" && s.per.deductible) l.push(lignePer);
+      var solde = s.imposableRemuneration - s.deduction + s.dividendeImposable + (p.autres || 0) - s.per.deductible;
+      if (solde < 0) l.push(["=", "Résultat négatif", solde], ["+", "Résultat négatif, retenu pour zéro", -solde]);
       l.push(["=", "Revenu imposable", s.imposable]);
+      // Contribution différentielle : minimum de 20 % du revenu de référence, moins ce que le foyer paie déjà.
+      var c = s.cdhrDetail;
+      if (c.montant) {
+        l.push(["", "Revenu de référence du foyer", c.reference], ["×", "Minimum d'imposition " + tx(BA.cdhr.taux)], ["=", "Impôt minimal", c.minimum]);
+        if (c.decote) l.push(["−", "Décote sur l'impôt minimal", c.decote]);
+        l.push(["−", "Impôt du foyer au barème et au forfait", c.ir]);
+        if (c.cehr) l.push(["−", "Contribution exceptionnelle du foyer", c.cehr]);
+        if (c.majoration) l.push(["−", "Majoration pour un couple", c.majoration]);
+        l.push(["=", "Contribution différentielle du foyer", c.montant]);
+      }
       // Barème : tranche par tranche, sur le revenu par part, puis × parts.
       var D = R.impotDetail(s.imposable, p.parts, p.couple), q = Math.max(0, s.imposable) * 100 / p.parts, bas = 0, morceaux = [];
       BA.ir.forEach(function (t) {
@@ -621,10 +636,16 @@ body.sans-defilement { overflow: hidden; }
       var detail = morceaux.length ? (p.parts === 100 ? morceaux.join(" + ") : "(" + morceaux.join(" + ") + ") × " + nb + " parts") : "revenu sous la première tranche";
       if (D.plafonne) l.push(["", "Impôt sans les demi-parts", D.sansDemiParts], ["−", "Avantage maximal du quotient familial", D.avantageMax]);
       else l.push(["", "Impôt au barème", D.bareme, detail]);
-      if (D.decote) l.push(["−", "Décote", D.decote, a(p.couple ? BA.decote.couple : BA.decote.seul) + " − " + a(D.brut) + " × " + tx(BA.decote.taux)]);
+      if (D.decote) {
+        // La décote ne dépasse pas l'impôt : quand la formule donne plus, le détail montre la limite.
+        l.push(["−", "Décote", D.decote, a(p.couple ? BA.decote.couple : BA.decote.seul) + " − " + a(D.brut) + " × " + tx(BA.decote.taux) +
+                (D.decoteFormule > D.decote ? " = " + a(D.decoteFormule) + ", limitée à l'impôt, " + a(D.decote) : "")]);
+      }
       var forfait = !s.bareme && s.dividende ? R.taux(s.dividende, d.pfu) : 0;
       if (forfait) l.push(["+", "Forfait sur les dividendes", forfait, a(s.dividende) + " × " + tx(d.pfu)]);
-      if (s.cehr) l.push(["+", "Contribution sur les hauts revenus", s.cehr]);
+      if (s.cehr) l.push(["+", "Contribution exceptionnelle sur les hauts revenus", s.cehr]);
+      if (c.montant) l.push(["+", "Contribution différentielle du foyer", c.montant]);
+      if (s.cdhrAutres) l.push(["−", "Contribution différentielle des autres revenus seuls", s.cdhrAutres]);
       if (s.irAutres) l.push(["−", "Impôt qu'auraient payé les autres revenus seuls", s.irAutres]);
       l.push(["=", "Impôt sur le revenu", s.ir]);
       return { sources: ["cout", "cotisations", "nette", "dividende", "perDeductible"], lignes: l,
@@ -638,21 +659,28 @@ body.sans-defilement { overflow: hidden; }
     },
     tranche: function (s, p) {
       var t = s.tranche, nb = (p.parts / 100).toString().replace(".", ","), l = [["", "Revenu imposable", s.imposable]];
+      if (t.plafonne) {
+        l.push(["=", "Tranche marginale", pct(t.taux), (t.haut === null ? "au-delà de " + a(t.bas) : "de " + a(t.bas) + " à " + a(t.haut)) + " pour le foyer"]);
+        return { sources: ["ir"], lignes: l,
+                 note: "Quotient familial plafonné au-delà de " + a(t.debutPlafonnement) + " : l'impôt est celui de " + (t.reference === 100 ? "1 part" : "2 parts") +
+                       ", moins un avantage fixe. La tranche se lit donc sur " + (t.reference === 100 ? "1 part" : "2 parts") + ", et non sur " + nb + "." };
+      }
       if (p.parts !== 100) l.push(["÷", nb + " parts"], ["=", "Revenu imposable par part", Math.round(s.imposable * 100 / p.parts)]);
       l.push(["=", "Tranche marginale", pct(t.taux), (t.haut === null ? "au-delà de " + a(t.bas) : "de " + a(t.bas) + " à " + a(t.haut)) + " pour le foyer" +
-              (p.parts === 100 ? "" : " (bornes par part × " + nb + ")")]);
+              (p.parts === 100 ? "" : t.haut !== null && t.haut === t.debutPlafonnement ? " (début par part × " + nb + ", fin au plafonnement du quotient familial)" : " (bornes par part × " + nb + ")")]);
       return { sources: ["ir"], lignes: l,
                note: !s.bareme && s.dividende ? "Dividendes au forfait : ils n'entrent pas dans ce revenu et supportent " + pct(BA.dividendes.pfu) + " d'impôt quelle que soit la tranche." : "" };
     },
     marge: function (s) {
       var t = s.tranche;
       if (t.haut === null) return { texte: "Dernière tranche, à " + pct(t.taux) + " : pas de tranche au-dessus." };
-      return { sources: ["tranche"], note: "Au-delà, chaque euro imposable de plus est taxé à " + pct(t.suivant) + ".",
+      return { sources: ["tranche"], note: "Au-delà, chaque euro imposable de plus est taxé à " + pct(t.suivant) + "." +
+                (t.haut === t.debutPlafonnement ? " À ce revenu, l'avantage du quotient familial atteint son plafond." : ""),
         lignes: [["", "Fin de la tranche à " + pct(t.taux), t.haut], ["−", "Revenu imposable", s.imposable], ["=", "marge avant la tranche suivante", t.marge]] };
     },
     perPlafond: function (s) {
       var P = s.per, T = BA.per, l = [["", libelleImposable(s), s.imposableRemuneration]];
-      if (s.deduction) l.push(["−", "Déduction de 10 %", s.deduction]);
+      if (P.fraisPlafond) l.push(["−", s.forme === "sarl" && P.deductible ? "Déduction de 10 % avant versement" : "Déduction de 10 %", P.fraisPlafond]);
       l.push(["=", "Revenu d'activité net de frais", P.activite]);
       var r = Math.max(0, P.activite), pass = s.forme === "sarl" ? BA.pass : T.passPrecedent, nomPass = s.forme === "sarl" ? "PASS" : "PASS 2025";
       var x1 = R.taux(Math.min(r, T.plafondPass * pass), T.taux);
@@ -676,13 +704,15 @@ body.sans-defilement { overflow: hidden; }
     },
     perEconomie: function (s) {
       var P = s.per;
-      return { sources: ["ir"], note: "Le versement reste épargné sur le plan ; il est retiré du revenu disponible de l'année.",
+      return { sources: ["ir"], note: "Le versement reste épargné sur le plan ; il est retiré du revenu disponible de l'année." +
+          (s.forme === "sarl" && P.deductible ? " Il se déduit de la rémunération du gérant avant la déduction de 10 %, qui baisse aussi." : ""),
         lignes: [["", "Impôt sur le revenu sans le versement", s.ir + P.economie], ["−", "Impôt sur le revenu", s.ir], ["=", "économie d'impôt", P.economie]] };
     },
     perTranche: function (s) {
       var t = s.per.versTranche;
       if (!t) return { texte: s.tranche.taux ? "Même avec un versement, le foyer ne descend pas de tranche (dividendes basculant au barème)." : "Le foyer est déjà dans la tranche à 0 %." };
       var l = [["", "Revenu imposable", s.imposable], ["−", "Début de la tranche à " + pct(s.tranche.taux), s.tranche.bas]];
+      if (t.enPlus !== t.ecart) l.push(["+", "Baisse de la déduction de 10 %", t.enPlus - t.ecart]);
       if (s.per.deductible) l.push(["=", "À déduire en plus", t.enPlus], ["+", "dont déductible", s.per.deductible]);
       l.push(["=", "Versement pour la tranche inférieure", t.total]);
       return { sources: ["perDeductible", "perPlafond"], lignes: l,
@@ -732,7 +762,7 @@ body.sans-defilement { overflow: hidden; }
       return { sources: [s.forme === "sarl" ? "cotisations" : "nette"],
         note: s.forme === "sarl" && d.revenu > s.assiette ? "Revenu cotisé porté à l'assiette minimale de la retraite de base." : "",
         lignes: [["", s.forme === "sarl" ? "Revenu cotisé" : "Salaire brut", d.revenu], ["÷", BA.droits.heuresTrimestre + " heures de Smic", seuil],
-                 ["=", "Trimestres de retraite validés", String(d.trimestres), nombre(d.revenu / seuil, 1) + ", partie entière, 4 au plus"]] };
+                 ["=", "Trimestres de retraite validés", String(d.trimestres), nombre(Math.floor(d.revenu * 10 / seuil) / 10, 1) + ", partie entière, 4 au plus"]] };
     },
     points: function (s) {
       var d = s.droits, r = s.forme === "sarl" ? BA.droits.rci : BA.droits.agirc;
@@ -761,7 +791,7 @@ body.sans-defilement { overflow: hidden; }
       var ouverture = D.ijSalarie.heuresOuverture * BA.smic, plafond = Math.round(D.ijSalarie.plafondSmic / 100 * BA.smicActuel * D.ijSalarie.heuresMois);
       if (!d.ij) return { texte: "Salaire brut " + a(s.brut) + " inférieur à " + a(ouverture) + " (2 030 heures de Smic sur l'année) : droit non ouvert." };
       return { sources: ["nette"], note: "Plafond : 1,4 Smic par mois, " + a(plafond) + ".",
-        lignes: [["", "Salaire mensuel retenu", Math.min(Math.round(s.brut / 12), plafond)], ["×", "3"], ["÷", "91,25"], ["×", tx(D.ijSalarie.taux)],
+        lignes: [["", "Salaire mensuel retenu", d.salaireIj], ["×", "3"], ["÷", "91,25"], ["×", tx(D.ijSalarie.taux)],
                  ["=", "Indemnité journalière de maladie", d.ij]] };
     }
   };
@@ -800,13 +830,17 @@ body.sans-defilement { overflow: hidden; }
      "Ce qui n'est pas versé en rémunération reste donc dans le bénéfice, supporte l'impôt sur les sociétés, et seul le reste peut être distribué.", "is"],
     ["Prélèvements sociaux — " + pct(BA.dividendes.ps), function (s) { return M.affiche(s.ps); }, "",
      "Prélèvements sociaux sur les dividendes. En SARL, seule la part du dividende jusqu'au seuil de 10 % les supporte ; au-delà, ce sont les cotisations sociales.", "ps"],
-    ["Impôt sur le revenu", function (s) { return M.affiche(s.ir); }, "", "", "ir"],
+    ["Impôt sur le revenu", function (s) { return M.affiche(s.ir); }, "",
+     "Impôt ajouté par la rémunération et les dividendes, contributions sur les hauts revenus comprises : la contribution exceptionnelle (3 % puis 4 %) " +
+     "et la contribution différentielle, qui porte l'imposition du foyer à 20 % au moins de son revenu de référence au-delà de 250 000 € (500 000 € pour un couple). " +
+     "Versement PER d'un gérant : déduit de sa rémunération, il n'est pas réintégré dans le revenu de référence de ces contributions (BOI-IR-CDHR-10 : une charge déductible n'est réintégrée que si la loi la cite). Le texte de l'article 1417 du CGI n'a pas été lu : à vérifier.", "ir"],
     ["Dividendes imposés", function (s) { return s.dividende ? (s.bareme ? "barème" : "forfait " + pct(BA.dividendes.pfu)) : "—"; }, "", "", "option"],
     ["Tranche marginale", function (s) { return pct(s.tranche.taux); }, "",
      "Taux d'impôt sur le revenu du dernier euro imposable du foyer, au barème par part. Quand les dividendes sont imposés au forfait, ils n'entrent pas dans ce revenu : " +
      "la tranche ne vaut alors que pour la rémunération et les autres revenus du foyer, et les dividendes supportent " + pct(BA.dividendes.pfu) + " quelle que soit la tranche. " +
      "C'est pourquoi la tranche peut redescendre quand la part en dividendes augmente : l'option la plus favorable passe du barème au forfait. " +
-     "La décote et le plafonnement du quotient familial, quand ils jouent, rendent le taux réel du dernier euro un peu différent.", "tranche"],
+     "Quand l'avantage du quotient familial est plafonné, la tranche se lit sur 1 part (2 pour un couple). " +
+     "La décote et les contributions sur les hauts revenus, quand elles jouent, rendent le taux réel du dernier euro différent.", "tranche"],
     ["marge avant la tranche suivante", function (s) { return s.tranche.marge === null ? "—" : M.affiche(s.tranche.marge); }, "sous",
      "Revenu imposable que le foyer peut encore ajouter sans entrer dans la tranche suivante. Une hausse de rémunération ne s'y retrouve pas à l'euro près : " +
      "seule sa part imposable compte, après cotisations et déduction de 10 %.", "marge"],
@@ -935,7 +969,7 @@ body.sans-defilement { overflow: hidden; }
     // Pente : ce que changent dix points de rémunération en plus ou en moins.
     var dix = Math.round(p.enveloppe / 10), pente = [], plusDix = null;
     [[1, "en plus"], [-1, "en moins"]].forEach(function (x) {
-      var c = retenu.cout + x[0] * dix;
+      var c = decidee(retenu) + x[0] * dix;
       if (c < 0 || c > p.enveloppe) return;
       var voisin = R.point(retenu.forme, c, p);
       if (x[0] > 0) plusDix = voisin;
@@ -1018,13 +1052,18 @@ body.sans-defilement { overflow: hidden; }
     });
   }
 
+  // Part patronale du bulletin : centimes ajoutés pour atteindre le coût exact, le salaire brut étant retrouvé à partir du coût.
+  var ECART_PATRONAL = "Écart au coût retenu";
+  function ecartPatronal(b) { return b.patronales - b.lignes.reduce(function (t, x) { return t + x.patronale; }, 0); }
+
   // ---------- Votre répartition ----------
   function copieObjet(o) { var c = {}; for (var k in o) c[k] = o[k]; return c; }
   // Rémunération décidée : le coût de la rémunération, sans les cotisations sur dividendes prises en charge par la société.
   function decidee(s) { return s.cout - (s.priseEnCharge || 0); }
   function entier(c) { return M.affiche(Math.round(c / 100) * 100).replace(/,00$/, "") + " €"; }
   function ecart(v, ref, suffixe) {
-    var d = Math.round((v - ref) / 100) * 100;
+    // Arrondi sur la valeur absolue, comme dans la phrase : un écart de −0,50 € et de +0,50 € s'arrondissent pareil.
+    var d = (v < ref ? -1 : 1) * Math.round(Math.abs(v - ref) / 100) * 100;
     if (!d) return { t: "= scénario retenu", c: "" };
     return { t: (d > 0 ? "+" : "−") + entier(Math.abs(d)) + suffixe, c: d > 0 ? "plus" : "moins" };
   }
@@ -1056,7 +1095,7 @@ body.sans-defilement { overflow: hidden; }
   }
   // an : analyse de la forme retenue ; s : la répartition au curseur.
   function afficheRepartition(an, p, retenu, s) {
-    var env = p.enveloppe, sas = s.forme === "sas", dec = curseur, x = env ? dec / env : 0;
+    var env = p.enveloppe, sas = s.forme === "sas", dec = decidee(s), x = env ? dec / env : 0;   // dec : montant du curseur, ou le coût du salaire le plus proche en dessous si aucun brut n'a ce coût
     $("panneauRepartition").classList.remove("inactif");
     $("repLibGauche").textContent = (sas ? "Salaire" : "Rémunération") + ", cotisations comprises";
     $("repLibMontant").textContent = sas ? "Salaire décidé" : "Rémunération décidée";
@@ -1071,7 +1110,7 @@ body.sans-defilement { overflow: hidden; }
     $("repDetDroite").textContent = ((s.priseEnCharge ? "cotisations sur dividendes " + euro(s.priseEnCharge) + " · " : "") + "impôt sur les sociétés " + euro(s.is) + "\n" +
                   "dividende brut " + euro(s.dividende) + (p.cible ? " · laissé dans la société " + euro(s.reserve) : ""));
     var r = $("curseur");
-    r.value = String(Math.round(x * 1000));
+    r.value = String(env ? Math.round(curseur * 1000 / env) : 0);
     r.setAttribute("aria-valuetext", "Rémunération " + euro(dec) + ", dividendes " + euro(env - dec));
     r.style.setProperty("--pos", x);
     $("repMontant").value = M.affiche(dec);
@@ -1182,10 +1221,11 @@ body.sans-defilement { overflow: hidden; }
     else {
       var gain = visee ? s.reserveNette - retenu.reserveNette : s.net - retenu.net, dp = s.droits.pension - retenu.droits.pension;
       ph += " Par rapport au scénario retenu, " + (visee ? "la société garde " : "le dirigeant dispose de ") +
-            (Math.abs(gain) < 100 ? "autant" : entier(Math.abs(gain)) + (gain > 0 ? " de plus" : " de moins")) + (visee ? " en valeur nette" : "") +
-            (Math.abs(dp) < 100 ? ", pour la même pension." : ", pour " + entier(Math.abs(dp)) + " de pension par an " + (dp > 0 ? "en plus." : "en moins."));
+            (Math.abs(gain) < 50 ? "autant" : entier(Math.abs(gain)) + (gain > 0 ? " de plus" : " de moins")) + (visee ? " en valeur nette" : "") +
+            (Math.abs(dp) < 50 ? ", pour la même pension." : ", pour " + entier(Math.abs(dp)) + " de pension par an " + (dp > 0 ? "en plus." : "en moins."));
       if (s.droits.trimestres !== retenu.droits.trimestres) ph += " Trimestres validés : " + s.droits.trimestres + " au lieu de " + retenu.droits.trimestres + ".";
     }
+    if (dec !== curseur) ph += " Aucun salaire brut ne coûte exactement " + euro(curseur) + " : au passage du plafond de la sécurité sociale, le coût saute d'une centaine d'euros. Les " + euro(curseur - dec) + " restants vont au bénéfice.";
     $("repPhrase").textContent = ph;
   }
   // Commandes du curseur : glisser (ou flèches du clavier), saisie du montant, pas de 1 %, retour au retenu.
@@ -1256,7 +1296,7 @@ body.sans-defilement { overflow: hidden; }
       var libre = copieObjet(R.point(retenu.forme, curseur, p));
       libre.strategie = "libre";
       libre.nom = "Votre répartition";
-      libre.differe = Math.abs(curseur - decidee(retenu)) >= 100;
+      libre.differe = Math.abs(decidee(libre) - decidee(retenu)) >= 100;
       colonnes.push({ nom: "Votre répartition", s: libre });
       afficheRepartition(e[retenu.forme], p, retenu, libre);
       var forte = 1;
@@ -1311,7 +1351,7 @@ body.sans-defilement { overflow: hidden; }
                " Euros ; cotisations sociales " + M.affiche(s.cotisations) + " Euros, dont " + M.affiche(s.retraite) + " Euros de retraite" +
                (s.cotisationsDividendes ? " et " + M.affiche(s.cotisationsDividendes) + " Euros liés aux dividendes au-delà du seuil de 10 %" : "") +
                " ; impôt sur les sociétés " + M.affiche(s.is) + " Euros ; prélèvements sociaux " + M.affiche(s.ps) + " Euros ; impôt sur le revenu " + M.affiche(s.ir) +
-               " Euros" + (s.dividende ? ", dividendes imposés " + (s.bareme ? "au barème" : "au forfait de " + pct(BA.dividendes.pfu)) : "") +
+               " Euros" + (s.cdhr > 0 ? ", dont " + M.affiche(s.cdhr) + " Euros de contribution différentielle sur les hauts revenus" : "") + (s.dividende ? ", dividendes imposés " + (s.bareme ? "au barème" : "au forfait de " + pct(BA.dividendes.pfu)) : "") +
                (s.per.versement ? ", après un versement PER de " + M.affiche(s.per.versement) + " Euros, déductible pour " + M.affiche(s.per.deductible) + " Euros (économie d'impôt " + M.affiche(s.per.economie) + " Euros)" : "") +
                ", tranche marginale " + pct(s.tranche.taux) + (s.tranche.marge === null ? "" : " à " + M.affiche(s.tranche.marge) + " Euros de la tranche à " + pct(s.tranche.suivant)) +
                " ; revenu disponible " + M.affiche(s.net) + " Euros" + (p.cible ? " ; laissé dans la société " + M.affiche(s.reserve) + " Euros, soit " + M.affiche(s.reserveNette) + " Euros nets une fois distribués" : "") +
@@ -1354,6 +1394,7 @@ body.sans-defilement { overflow: hidden; }
       b.lignes.forEach(function (x) {
         if (x.patronale || x.salariale) ligne($("tSas"), [x.nom, M.affiche(x.base), x.patronale ? M.affiche(x.patronale) : "", x.salariale ? M.affiche(x.salariale) : ""]);
       });
+      if (ecartPatronal(b)) ligne($("tSas"), [ECART_PATRONAL, "", M.affiche(ecartPatronal(b)), ""]);
       ligne($("tSas"), ["Total des cotisations", "", M.affiche(b.patronales), M.affiche(b.salariales)], "total");
       ligne($("tSas"), ["Salaire net", M.affiche(b.net), "", ""], "total");
 
@@ -1361,6 +1402,10 @@ body.sans-defilement { overflow: hidden; }
         " ne réduisent pas l'impôt cette année (hors plafonds non utilisés des années précédentes).");
       if (presDuSeuil(retenu)) alertes.push("Effet de seuil : le revenu imposable du foyer n'est qu'à " + euro(retenu.tranche.marge) + " de la tranche à " + pct(retenu.tranche.suivant) +
         ". Une prime, un dividende au barème ou un autre revenu du foyer en plus serait imposé à " + pct(retenu.tranche.suivant) + " au lieu de " + pct(retenu.tranche.taux) + ".");
+      if (retenu.cdhr > 0) alertes.push("Contribution différentielle sur les hauts revenus : " + euro(retenu.cdhr) + ", comprise dans l'impôt sur le revenu, pour porter l'imposition du foyer à 20 % de son revenu de référence" +
+        (retenu.cdhrDetail.decote ? ", après décote" : "") + ". Chaque personne à charge la réduit de 1 500 €, non comptés ici.");
+      if (retenu.forme === "sarl" && retenu.per.deductible && (retenu.cehr || retenu.cdhr)) alertes.push("PER du gérant : le versement déductible de " + euro(retenu.per.deductible) +
+        " n'est pas réintégré dans la base des contributions sur les hauts revenus (BOI-IR-CDHR-10). Le texte de l'article 1417 du CGI n'a pas été lu : à vérifier.");
       if (retenu.forme === "sas" && !retenu.droits.ij) alertes.push("SAS : avec ce salaire, le président n'a pas droit aux indemnités journalières de maladie. Une prévoyance facultative peut couvrir ce risque.");
       if (retenu.forme === "sarl" && retenu.soumis) alertes.push("SARL : " + euro(retenu.soumis) + " de dividendes dépassent le seuil de 10 % et supportent les cotisations sociales" +
         ", prises en charge par la société (" + euro(retenu.priseEnCharge) + ") : un complément de rémunération, déductible de l'impôt sur les sociétés et soumis lui aussi aux cotisations.");
@@ -1372,7 +1417,7 @@ body.sans-defilement { overflow: hidden; }
       });
       if (retenu.forme === "sarl") alertes.push("SARL : les cotisations du gérant sont appelées sur le revenu de l'année précédente puis régularisées. La première année, la trésorerie ne suit pas ce calcul.");
       alertes.push("Droits estimés : pension pour une carrière complète au taux plein, aux valeurs du point de l'année ; indemnité journalière si le revenu se maintient.");
-      alertes.push("Non calculés : plafonds particuliers du quotient familial (parent isolé, invalidité), plafonds PER non utilisés des années précédentes et mutualisation avec le conjoint, réserve légale, prévoyance et retraite facultatives, taxe sur les salaires.");
+      alertes.push("Non calculés : plafonds particuliers du quotient familial (parent isolé, invalidité), majoration par personne à charge de la contribution différentielle sur les hauts revenus, plafonds PER non utilisés des années précédentes et mutualisation avec le conjoint, réserve légale, prévoyance et retraite facultatives, taxe sur les salaires.");
     } else {
       ["resultat", "vRetenu", "vNet", "vReserve", "vDroits"].forEach(function (id) { $(id).textContent = "—"; });
       videRepartition();
@@ -1460,6 +1505,7 @@ body.sans-defilement { overflow: hidden; }
       var sas = b.lignes.filter(function (l) { return l.patronale || l.salariale; }).map(function (l) {
         return [l.nom, M.affiche(l.base), l.patronale ? M.affiche(l.patronale) : "", l.salariale ? M.affiche(l.salariale) : ""];
       });
+      if (ecartPatronal(b)) sas.push([ECART_PATRONAL, "", M.affiche(ecartPatronal(b)), ""]);
       var totalSas = ["Total pour un brut de " + M.affiche(b.brut) + " €", "", M.affiche(b.patronales), M.affiche(b.salariales)];
       totalSas.gras = true;
       f.tableau([{ nom: "Cotisation", largeur: 229 }, { nom: "Base", largeur: 90, droite: true }, { nom: "Part patronale", largeur: 90, droite: true },

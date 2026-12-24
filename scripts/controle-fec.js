@@ -92,6 +92,87 @@ var ec = F.ecrituresCloture(clo.lignes);
 verifie("Une écriture de clôture reconnue", ec.ecritures, 1);
 verifie("À-nouveaux sur 890 non écartés", F.sansCloture(clo.lignes).length, 4);
 verifie("Résultat lu hors clôture", F.controle(clo).resultat, 120000);
+var envoi = function (compte) { return F.lignesAEnvoyer(F.lignesDe(clo.lignes, compte), clo.lignes).map(function (l) { return l.num; }).join(","); };
+verifie("Grand livre envoyé : 706 sans l'écriture de clôture", envoi("706000"), "2");
+verifie("Grand livre envoyé : le 120 garde l'écriture de clôture", envoi("120000"), "3");
+verifie("Grand livre envoyé : à-nouveaux gardés", envoi("512000"), "1");
+
+// Demi-centime à l'écart de zéro, comme commun.js : balayage de 0,000 à 19,999.
+verifie("Demi-centimes", ["1,005", "8,165", "-1,005", "0,145", "1.005"].map(F.centimes).join(";"), "101;817;-101;15;101");
+var faux = 0;
+for (var k = 0; k < 20000; k++) if (F.centimes(Math.floor(k / 1000) + "," + ("00" + k % 1000).slice(-3)) !== Math.floor((k + 5) / 10)) faux++;
+verifie("Trois décimales : aucune valeur fausse", faux, 0);
+verifie("Grand montant au centime", F.centimes("123456789012,34"), 12345678901234);
+
+// « à nouveau » en mots entiers : un nom de tiers ne fait pas d'une clôture un à-nouveau.
+["MARTIN", "LA NOUVEAUTE", "SA NOUVEAU MONDE", "S.A. NOUVEAU MONDE", "SCI VILLA NOUVEAU PORT"].forEach(function (nom) {
+  var lib = "Détermination résultat " + nom;
+  var r = F.lire([TITRES,
+    ligne(["VE", "Ventes", "1", "20260310", "411000", "Clients", "", "", "V1", "", "Vente", "2460,60", "", "", "", "", "", ""]),
+    ligne(["VE", "Ventes", "1", "20260310", "706000", "Prestations", "", "", "V1", "", "Vente", "", "2050,50", "", "", "", "", ""]),
+    ligne(["VE", "Ventes", "1", "20260310", "445710", "TVA", "", "", "V1", "", "Vente", "", "410,10", "", "", "", "", ""]),
+    ligne(["AC", "Achats", "2", "20260415", "607000", "Achats", "", "", "A1", "", "Achat", "700,25", "", "", "", "", "", ""]),
+    ligne(["AC", "Achats", "2", "20260415", "401000", "Fournisseurs", "", "", "A1", "", "Achat", "", "700,25", "", "", "", "", ""]),
+    ligne(["OD", "Opérations diverses", "3", "20261231", "706000", "Prestations", "", "", "CL", "", lib, "2050,50", "", "", "", "", "", ""]),
+    ligne(["OD", "Opérations diverses", "3", "20261231", "607000", "Achats", "", "", "CL", "", lib, "", "700,25", "", "", "", "", ""]),
+    ligne(["OD", "Opérations diverses", "3", "20261231", "120000", "Résultat", "", "", "CL", "", lib, "", "1350,25", "", "", "", "", ""])
+  ].join("\n"), "123456789FEC20261231.txt");
+  var c = F.controle(r), b = {};
+  F.balance(F.lignesAEnvoyer(r.lignes, r.lignes)).forEach(function (x) { b[x.compte] = x.solde; });
+  verifie("Clôture « " + nom + " » : résultat, écritures écartées, 607 et 706 envoyés", [c.resultat, c.cloture.ecritures, b["607000"], b["706000"]].join(";"), "135025;1;70025;-205050");
+});
+var an = function (journal, journalLib, libelle) { return F.estAN({ journal: journal, journalLib: journalLib, libelle: libelle }); };
+verifie("À-nouveaux reconnus", [an("OD", "", "À nouveau 2026"), an("OD", "A-nouveaux", ""), an("X", "", "REPORT A NOUVEAU"), an("X", "", "Solde anouveau"), an("RAN", "", ""), an("A-NOUV", "", "")].join(";"), "true;true;true;true;true;true");
+
+// Clôture dont le numéro a déjà servi dans le journal, ou sans numéros : résultat jamais nul sans alerte.
+var clotureNum = function (nums, pieces) {
+  var rangEcr = { "VE20260301": 0, "OD20260131": 1 };
+  var l = function (jnl, num, date, compte, d, c, k) { return ligne([jnl, jnl, num, date, compte, "x", "", "", pieces ? pieces[k === undefined ? rangEcr[jnl + date] : k] : "P", "", "x", d, c, "", "", "20261231", "", ""]); };
+  var r = F.lire([TITRES, l("VE", nums[0], "20260301", "411000", "1200", ""), l("VE", nums[0], "20260301", "706000", "", "1200"),
+    l("OD", nums[1], "20260131", "641000", "500", ""), l("OD", nums[1], "20260131", "421000", "", "500"),
+    l("OD", nums[2], "20261231", "681120", "100", "", 2), l("OD", nums[2], "20261231", "281840", "", "100", 2),
+    l("OD", nums[3], "20261231", "706000", "1200", "", 3), l("OD", nums[3], "20261231", "641000", "", "500", 3),
+    l("OD", nums[3], "20261231", "681120", "", "100", 3), l("OD", nums[3], "20261231", "120000", "", "600", 3)].join("\n"), "123456789FEC20261231.txt");
+  var c = F.controle(r), v = F.balance(F.sansCloture(r.lignes)).filter(function (b) { return b.compte === "706000"; })[0].solde;
+  return [c.resultat, c.cloture.ecritures, v, F.lignesAEnvoyer(F.lignesDe(r.lignes, "706000"), r.lignes).length, c.gestionSoldee].join(";");
+};
+verifie("Clôture au numéro propre", clotureNum(["1", "1", "2", "3"]), "60000;1;-120000;1;false");
+verifie("Clôture au numéro repris chaque mois", clotureNum(["1", "1", "2", "1"]), "60000;1;-120000;1;false");
+verifie("Clôture sans numéros : comptes 6 et 7 soldés signalés", clotureNum(["", "", "", ""]), "0;0;0;2;true");
+verifie("Clôture sans numéros, pièces distinctes", clotureNum(["", "", "", ""], ["V1", "P1", "OD1", "CLO"]), "60000;1;-120000;1;false");
+verifie("Clôture sans numéros ni pièces : signalée", clotureNum(["", "", "", ""], ["", "", "", ""]), "0;0;0;2;true");
+
+// Numéro repris chaque mois : une écriture par mois ; une écriture étalée sur deux dates reste entière.
+var repris = function (lignes) {
+  var r = F.lire([TITRES].concat(lignes.map(function (x) { return ligne(["OD", "OD", "1", x[0], x[1], "x", "", "", "P", "", "x", x[2], x[3], "", "", "20261231", "", ""]); })).join("\n"), "123456789FEC20261231.txt");
+  var c = F.controle(r);
+  return c.nbEcritures + ";" + c.desequilibrees.map(function (e) { return F.dateFr(e.date) + ":" + (e.debit - e.credit); }).join(",");
+};
+verifie("Numéro repris : deux déséquilibres qui se compensent", repris([["20260131", "606100", "100", ""], ["20260131", "401000", "", "90"], ["20260228", "606100", "90", ""], ["20260228", "401000", "", "100"]]), "2;31/01/2026:1000,28/02/2026:-1000");
+verifie("Numéro repris : seul février déséquilibré", repris([["20260131", "606100", "100", ""], ["20260131", "401000", "", "100"], ["20260228", "606100", "90", ""], ["20260228", "401000", "", "80"]]), "2;28/02/2026:1000");
+verifie("Numéro repris : deux écritures équilibrées", repris([["20260131", "606100", "100", ""], ["20260131", "401000", "", "100"], ["20260228", "606100", "90", ""], ["20260228", "401000", "", "90"]]), "2;");
+verifie("Écriture étalée sur deux dates : une seule", repris([["20260131", "606100", "100", ""], ["20260201", "401000", "", "100"]]), "1;");
+verifie("Écriture étalée, une date à débit et crédit", repris([["20260131", "606100", "100", ""], ["20260131", "401000", "", "40"], ["20260201", "401000", "", "60"]]), "1;");
+verifie("Ligne à zéro à une autre date : pas une écriture à part", repris([["20260131", "606100", "100", ""], ["20260131", "401000", "", "90"], ["20260201", "445660", "0", "0"]]), "1;31/01/2026:1000");
+verifie("Banque étalée dans le mois, numéro repris chaque mois", repris([["20260105", "606100", "50", ""], ["20260110", "411000", "", "200"], ["20260131", "512000", "150", ""],
+  ["20260203", "606100", "70", ""], ["20260228", "512000", "", "70"]]), "2;");
+
+// Sans EcritureNum : une écriture par journal, date et pièce équilibrée, le reste du jour ensemble.
+var sansNumero = function (lignes) {
+  var c = F.controle(F.lire([TITRES].concat(lignes.map(function (x) { return ligne(["AC", "Achats", "", x[0], x[1], "x", "", "", x[4], "", "x", x[2], x[3], "", "", "20261231", "", ""]); })).join("\n"), "123456789FEC20261231.txt"));
+  return c.nbEcritures + ";" + c.sansNum + ";" + c.desequilibrees.map(function (e) { return e.piece + ":" + F.dateFr(e.date) + ":" + (e.debit - e.credit); }).join(",");
+};
+verifie("Sans numéro : la pièce déséquilibrée est signalée", sansNumero([["20260105", "607000", "100", "", "A"], ["20260105", "401000", "", "100", "A"], ["20260110", "607000", "50", "", "B"], ["20260110", "401000", "", "50", "B"],
+  ["20260210", "607000", "70", "", "C"], ["20260210", "401000", "", "60", "C"]]), "3;6;C:10/02/2026:1000");
+verifie("Sans numéro : deux écarts qui se compensent", sansNumero([["20260105", "607000", "100", "", "A"], ["20260105", "401000", "", "90", "A"], ["20260210", "607000", "50", "", "C"], ["20260210", "401000", "", "60", "C"]]), "2;4;A:05/01/2026:1000,C:10/02/2026:-1000");
+verifie("Sans numéro : pièce différente à chaque ligne d'un jour équilibré", sansNumero([["20260105", "607000", "100", "", "A"], ["20260105", "401000", "", "100", "B"]]), "1;2;");
+verifie("Sans numéro ni pièce : par jour", sansNumero([["20260105", "607000", "100", "", ""], ["20260105", "401000", "", "100", ""], ["20260106", "607000", "5", "", ""]]), "2;3;:06/01/2026:500");
+// Pièce sans numéro étalée sur plusieurs dates (décision 47) : une seule écriture si elle s'équilibre.
+verifie("Pièce étalée du 31/01 au 01/02", sansNumero([["20260131", "607000", "100", "", "A"], ["20260201", "401000", "", "100", "A"]]), "1;2;");
+verifie("Deux pièces étalées aux mêmes dates", sansNumero([["20260110", "607000", "100", "", "A"], ["20260110", "607000", "70", "", "B"], ["20260112", "401000", "", "100", "A"], ["20260112", "401000", "", "70", "B"]]), "2;4;");
+verifie("Pièce étalée, déséquilibrée de 10,00 : signalée", sansNumero([["20260131", "607000", "100", "", "A"], ["20260201", "401000", "", "90", "A"]]), "2;2;A:31/01/2026:10000,A:01/02/2026:-9000");
+verifie("Même pièce reprise deux mois, écarts de sens contraire : signalés", sansNumero([["20260105", "607000", "100", "", "1"], ["20260105", "401000", "", "90", "1"], ["20260205", "607000", "100", "", "1"], ["20260205", "401000", "", "110", "1"]]), "2;4;1:05/01/2026:1000,1:05/02/2026:-1000");
+verifie("Pièce étalée, jours déjà équilibrés avec d'autres lignes : inchangé", sansNumero([["20260131", "607000", "100", "", "A"], ["20260131", "401000", "", "100", ""], ["20260201", "401000", "", "100", "A"], ["20260201", "607000", "100", "", ""]]), "2;4;");
 
 console.log(echecs ? echecs + " échec(s)" : "Tous les contrôles sont bons.");
 process.exit(echecs ? 1 : 0);

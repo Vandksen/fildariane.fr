@@ -112,7 +112,7 @@
       <div class="colonne">
         <section class="panel">
           <p class="eyebrow">03 — Paiements lus sur le relevé</p>
-          <p class="aide-bloc">Chaque case se corrige. Un remboursement du commerçant se saisit en négatif. La carte (quatre derniers chiffres) regroupe les paiements quand le relevé en porte plusieurs.</p>
+          <p class="aide-bloc">Chaque case se corrige. Un remboursement du commerçant se saisit en négatif. Un commerçant dont le nom finit par un nombre (« PARIS 75 ») peut voir ce nombre lu avec le montant : corrigez la ligne. La carte (quatre derniers chiffres) regroupe les paiements quand le relevé en porte plusieurs.</p>
           <div class="cadre-table">
             <table class="table-saisie">
               <thead><tr><th>Date</th><th>Commerçant</th><th>Carte</th><th class="droite">Montant</th><th><span class="sr-only">Retirer</span></th></tr></thead>
@@ -178,12 +178,12 @@
   var paiements = copie(EXEMPLE), alertesLecture = [];
 
   // État complet dans le champ caché, comme dans Cotisations Urssaf.
-  function ecritEtat() { $("donneesReleve").value = JSON.stringify({ p: paiements }); }
+  function ecritEtat() { $("donneesReleve").value = JSON.stringify({ p: paiements, a: alertesLecture }); }
   function chargeEtat() {
     var x;
     try { x = JSON.parse($("donneesReleve").value); } catch (e) { return; }
     if (!x || !x.p) return;
-    paiements = x.p; alertesLecture = [];
+    paiements = x.p; alertesLecture = x.a || [];
     dessine(); calcule();
   }
   document.addEventListener("mini-outils-reinitialise", chargeEtat);
@@ -196,7 +196,15 @@
 
   function iso(d) { return d.a + "-" + M.deux(d.m) + "-" + M.deux(d.j); }
   function montant(c) { return c || c === 0 ? M.affiche(c) : ""; }
-  function lu(t) { var c = M.centimes(t); return isNaN(c) ? null : c; }
+  // Montant tapé. Le point des milliers (« 1.250,00 », format des relevés) est accepté devant une virgule ;
+  // « 1.250 » seul se lirait 1,25 ou 1 250 : refusé.
+  function lu(t) {
+    var s = String(t).replace(/\s/g, "");
+    if (/^-?\d{1,3}(\.\d{3})+$/.test(s)) return null;
+    if (/^-?\d{1,3}(\.\d{3})+,\d*$/.test(s)) s = s.replace(/\./g, "");
+    var c = M.centimes(s);
+    return isNaN(c) ? null : c;
+  }
   function cellule(tr, contenu, classe) {
     var td = document.createElement("td");
     if (classe) td.className = classe;
@@ -225,11 +233,15 @@
       var td = cellule(tr, saisie(x.commercant, "", "Commerçant" + n, function (i) { x.commercant = i.value; calcule(); }));
       if (x.devise) { var s = document.createElement("span"); s.className = "devise"; s.textContent = "Origine " + x.devise; td.appendChild(s); }
       cellule(tr, saisie(x.carte, "carte", "Carte" + n, function (i) { x.carte = i.value.replace(/\D/g, "").slice(-4); calcule(); }));
-      cellule(tr, saisie(montant(x.montant), "montant", "Montant" + n, function (i) {
+      // Montant refusé : le texte tapé est gardé (x.refus) et bloque l'écriture tant qu'il n'est pas corrigé.
+      var champ = saisie(x.refus || montant(x.montant), "montant", "Montant" + n, function (i) {
         var c = lu(i.value);
         i.classList.toggle("erreur", c === null);
-        if (c !== null) { x.montant = c; calcule(); }
-      }), "droite");
+        if (c === null) x.refus = i.value; else { delete x.refus; x.montant = c; }
+        calcule();
+      });
+      champ.classList.toggle("erreur", !!x.refus);
+      cellule(tr, champ, "droite");
       var b = document.createElement("button");
       b.type = "button"; b.className = "retirer"; b.innerHTML = M.icone("supprimer", 16);
       b.setAttribute("aria-label", "Retirer le paiement " + (k + 1));
@@ -251,6 +263,9 @@
   function totaux(debit) {
     var pied = $("totaux"), groupes = R.parCarte(paiements), total = R.somme(paiements);
     pied.textContent = "";
+    // Montant refusé : le paiement garde son ancien montant ; ni total ni écart tant qu'il n'est pas corrigé.
+    var nonLus = function (l) { return l.filter(function (x) { return x.refus; }).length; };
+    var incomplet = function (n) { return " : incomplet, " + (n > 1 ? n + " montants non lus" : "un montant non lu"); };
     var ligne = function (lib, valeur, piste, classe) {
       var tr = document.createElement("tr");
       if (classe) tr.className = classe;
@@ -262,6 +277,7 @@
     };
     var nomCarte = function (g) { return g.carte ? "Carte *" + g.carte : "Paiements sans carte"; };
     if (groupes.length > 1) groupes.forEach(function (g) {
+      if (nonLus(g.paiements)) { ligne("Total " + nomCarte(g).replace(/^C/, "c").replace(/^P/, "p") + incomplet(nonLus(g.paiements)), null, null); return; }
       ligne("Total " + nomCarte(g).replace(/^C/, "c").replace(/^P/, "p"), g.total, {
         contexte: "Paiements", titre: "Total " + nomCarte(g), cle: "carte" + g.carte,
         lignes: g.paiements.map(function (x, i) { return [i ? (x.montant < 0 ? "−" : "+") : "", M.deux(x.date ? x.date.j : 0) + "/" + M.deux(x.date ? x.date.m : 0) + " " + (x.commercant || "?"), i && x.montant < 0 ? -x.montant : x.montant]; })
@@ -271,13 +287,14 @@
     var lignesTotal = groupes.length > 1
       ? groupes.map(function (g, i) { return [i ? "+" : "", "Total " + nomCarte(g), g.total]; })
       : paiements.map(function (x, i) { return [i ? (x.montant < 0 ? "−" : "+") : "", M.deux(x.date ? x.date.j : 0) + "/" + M.deux(x.date ? x.date.m : 0) + " " + (x.commercant || "?"), i && x.montant < 0 ? -x.montant : x.montant]; });
-    ligne("Total des paiements (" + paiements.length + ")", total, paiements.length ? {
+    if (nonLus(paiements)) ligne("Total des paiements (" + paiements.length + ")" + incomplet(nonLus(paiements)), null, null);
+    else ligne("Total des paiements (" + paiements.length + ")", total, paiements.length ? {
       contexte: "Paiements", titre: "Total des paiements", cle: "total",
       sources: groupes.length > 1 ? groupes.map(function (g) { return "carte" + g.carte; }) : undefined,
       lignes: lignesTotal.concat([["=", "Total des paiements", total]])
     } : null);
     ligne("Montant débité", debit, null);
-    if (debit !== null && paiements.length) {
+    if (debit !== null && paiements.length && !nonLus(paiements)) {
       var ecart = debit - total;
       ligne("Écart", ecart, { contexte: "Paiements", titre: "Écart", cle: "ecart", sources: ["total"],
         lignes: [["", "Montant débité", debit], ["−", "Total des paiements", total], ["=", "Écart", ecart]] }, ecart ? "ecart" : "");
@@ -296,7 +313,7 @@
     var total = totaux(debit);
     var dt = M.lireDate($("date").value);
     var sansDate = paiements.filter(function (x) { return !x.date; }).length;
-    var vides = paiements.filter(function (x) { return !x.montant; }).length;
+    var vides = paiements.filter(function (x) { return !x.montant && !x.refus; }).length;
     if (vides) alertes.push(vides + " paiement" + (vides > 1 ? "s" : "") + " sans montant, laissé" + (vides > 1 ? "s" : "") + " hors de l'écriture.");
     var cartes = R.parCarte(paiements).length;
     if (cartes > 1) alertes.push(cartes + " cartes sur le relevé : le compte du relevé est crédité du total débité, en une ligne.");
@@ -305,7 +322,9 @@
       prefixe: $("prefixe").value, detail: "paiement", dateAchat: $("dateAchat").checked
     });
     var blocage = "";
-    if (!paiements.length) blocage = "Déposez le relevé de carte, ou ajoutez les paiements dans le tableau 03.";
+    var refuses = paiements.map(function (x, k) { return x.refus ? "paiement " + (k + 1) + " « " + x.refus + " »" : ""; }).filter(Boolean);
+    if (refuses.length) blocage = "Montant" + (refuses.length > 1 ? "s non lus" : " non lu") + " dans le tableau 03 : " + refuses.join(", ") + ". Écrivez-le" + (refuses.length > 1 ? "s" : "") + " sous la forme 1 250,00.";
+    else if (!paiements.length) blocage = "Déposez le relevé de carte, ou ajoutez les paiements dans le tableau 03.";
     else if (!dt) blocage = "Renseignez la date du débit.";
     else if ($("dateAchat").checked && sansDate) blocage = "Date manquante sur " + sansDate + " paiement" + (sansDate > 1 ? "s" : "") + ".";
     else if (debit === null) blocage = "Renseignez le montant débité par la banque, pour contrôler le relevé.";
@@ -315,14 +334,17 @@
   }
 
   // ---------- Lecture ----------
-  function applique(r, ocr, source) {
+  // nonLues : pages du PDF laissées de côté (plafond de lecture). Le débit lu peut alors être incomplet :
+  // il est laissé vide, et l'écriture attend celui de la banque.
+  function applique(r, ocr, source, nonLues) {
     if (!r.reconnu) {
-      $("etatLecture").textContent = "Relevé non reconnu : aucune ligne de paiement (date, commerçant, montant) trouvée. Saisissez les paiements dans le tableau 03.";
+      $("etatLecture").textContent = "Relevé non reconnu : aucune ligne de paiement (date, commerçant, montant) trouvée" + (nonLues ? " dans les pages lues (" + nonLues + " non lue" + (nonLues > 1 ? "s" : "") + ")" : "") + ". Saisissez les paiements dans le tableau 03.";
       return;
     }
     paiements = r.paiements;
     alertesLecture = r.alertes.slice();
     if (ocr) alertesLecture.unshift("Relevé scanné, lu par reconnaissance de caractères : vérifiez chaque montant.");
+    if (nonLues) alertesLecture.unshift(nonLues + " page" + (nonLues > 1 ? "s" : "") + " du relevé non lue" + (nonLues > 1 ? "s" : "") + " : ajoutez leurs paiements dans le tableau 03, puis saisissez le montant total débité par la banque.");
     var devises = r.paiements.filter(function (x) { return x.devise; }).length;
     if (devises) alertesLecture.push(devises + " paiement" + (devises > 1 ? "s" : "") + " en devise : le montant retenu est celui débité en euros.");
     var dt = r.debit && r.debit.date || r.dateReleve;
@@ -330,20 +352,20 @@
       $("date").value = iso(dt);
       $("piece").value = "CB" + String(dt.a).slice(2) + M.deux(dt.m);
     }
-    $("montantDebit").value = r.debit && r.debit.montant !== null ? M.affiche(r.debit.montant) : "";
-    if (!r.debit) alertesLecture.push("Montant débité non trouvé sur le relevé : saisissez-le pour contrôler le total.");
+    $("montantDebit").value = !nonLues && r.debit && r.debit.montant !== null ? M.affiche(r.debit.montant) : "";
+    if (!r.debit && !nonLues) alertesLecture.push("Montant débité non trouvé sur le relevé : saisissez-le pour contrôler le total.");
     dessine();
     $("etatLecture").textContent = source + " lu" + (r.banque ? " (" + r.banque + ")" : "") + " : " + r.paiements.length + " paiement" + (r.paiements.length > 1 ? "s" : "") +
       (r.cartes.length ? " sur " + r.cartes.map(function (c) { return "la carte *" + c.numero + (c.porteur ? " de " + c.porteur : ""); }).join(" et ") : "") +
-      (r.debit && r.debit.montant !== null ? ", débit de " + M.affiche(r.debit.montant) + " €" + (r.debit.date ? " le " + M.deux(r.debit.date.j) + "/" + M.deux(r.debit.date.m) + "/" + r.debit.date.a : "") : "") + ".";
+      (nonLues ? ", " + nonLues + " page" + (nonLues > 1 ? "s" : "") + " non lue" + (nonLues > 1 ? "s" : "") : r.debit && r.debit.montant !== null ? ", débit de " + M.affiche(r.debit.montant) + " €" + (r.debit.date ? " le " + M.deux(r.debit.date.j) + "/" + M.deux(r.debit.date.m) + "/" + r.debit.date.a : "") : "") + ".";
     // Comme une saisie : le calcul repart et l'étiquette « Exemple » disparaît.
     $("date").dispatchEvent(new Event("input", { bubbles: true }));
   }
   function lisFichier(f) {
     if (!f) return;
     $("depot").classList.add("occupe");
-    L.lireDocument(f, { pagesMax: 12, pagesOcrMax: 6, etat: function (t) { $("etatLecture").textContent = t; } }).then(function (doc) {
-      applique(R.lire(doc.lignes), doc.ocr, "Relevé");
+    L.lireDocument(f, { pagesMax: 60, pagesOcrMax: 12, signale: false, etat: function (t) { $("etatLecture").textContent = t; } }).then(function (doc) {
+      applique(R.lire(doc.lignes), doc.ocr, "Relevé", (doc.reste || 0) + (doc.scanneesNonLues || 0));
     }, function (e) {
       $("etatLecture").textContent = "Lecture impossible : " + (e && e.message || "erreur") + ".";
     }).then(function () { $("depot").classList.remove("occupe"); });

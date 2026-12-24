@@ -155,6 +155,10 @@ details.lignes td.droite, details.lignes th.droite { text-align: right; font-fam
             </select>
           </div>
           <div class="champ">
+            <label for="debutActivite">Début d'activité<span class="aide" id="aideDebut">Société créée en cours d'exercice : ni paie ni TVA réclamées pour les mois d'avant. Vide sinon</span></label>
+            <input id="debutActivite" type="date">
+          </div>
+          <div class="champ">
             <label for="plafondCaisse">Plafond de caisse<span class="aide">Solde au-delà duquel la caisse est signalée</span></label>
             <input id="plafondCaisse" type="text" inputmode="decimal" value="5 000">
           </div>
@@ -248,6 +252,13 @@ details.lignes td.droite, details.lignes th.droite { text-align: right; font-fam
 
   // ---------- État gardé avec le dossier : points traités et notes ----------
   var suivi = { traites: {}, notes: {} };
+  // Un point se lit par son identifiant, à défaut par celui d'un dossier enregistré avant le changement de clé.
+  function litSuivi(liste, c) { return liste[c.id] || (c.ancienId && liste[c.ancienId]) || ""; }
+  function ecritSuivi(liste, c, valeur) {
+    delete liste[c.id];
+    if (c.ancienId) delete liste[c.ancienId];
+    if (valeur) liste[c.id] = valeur;
+  }
   M.etatDossier({
     lit: function () { return suivi; },
     ecrit: function (e) { suivi = { traites: (e && e.traites) || {}, notes: (e && e.notes) || {} }; if (resultat) affiche(); }
@@ -293,13 +304,22 @@ details.lignes td.droite, details.lignes th.droite { text-align: right; font-fam
     return t === "" || isNaN(c) || c < 0 ? 500000 : c;
   }
   function nombre(id, defaut) {
-    var v = parseFloat(String($(id).value).replace(/\s/g, "").replace(",", "."));
+    var s = String($(id).value).replace(/[^\d.,\-]/g, "").replace(/[.,]$/, "");
+    if (/^\d{1,3}(\.\d{3})+(,\d+)?$/.test(s)) s = s.replace(/\./g, ""); // point des milliers : « 5.000,00 », « 10.000 »
+    var v = s ? F.centimes(s) / 100 : NaN;
     return isFinite(v) && v >= 0 ? v : defaut;
+  }
+  // Début d'activité saisi, ou null. Date illisible ou postérieure à la dernière écriture : en rouge, et ignorée.
+  function debutActivite() {
+    var t = $("debutActivite").value.trim(), d = t ? M.lireDate(t) : null, rang = function (x) { return x.a * 10000 + x.m * 100 + x.j; };
+    if (d && !lecture.lignes.some(function (l) { return rang(l.date) >= rang(d); })) d = null;
+    $("debutActivite").classList.toggle("erreur", !!t && !d);
+    return d;
   }
   function analyse() {
     if (!lecture) { resultat = null; affiche(); return; }
     resultat = S.analyser(lecture, {
-      regimeTva: $("regimeTva").value, salaries: $("salaries").value, methode: $("methode").value,
+      debutActivite: debutActivite(), regimeTva: $("regimeTva").value, salaries: $("salaries").value, methode: $("methode").value,
       plafondCaisse: plafondCaisse(), delaiLettrage: Math.round(nombre("delaiLettrage", 60))
     });
     var ex = resultat.exercice || {};
@@ -320,7 +340,7 @@ details.lignes td.droite, details.lignes th.droite { text-align: right; font-fam
     affiche();
   }
   // Les réglages et les filtres sont des champs du dossier : relus à l'ouverture d'un enregistrement.
-  ["methode", "regimeTva", "salaries", "plafondCaisse", "delaiLettrage"].forEach(function (id) {
+  ["methode", "regimeTva", "salaries", "debutActivite", "plafondCaisse", "delaiLettrage"].forEach(function (id) {
     $(id).addEventListener("change", analyse);
     $(id).addEventListener("input", function () { if ($(id).tagName === "SELECT") analyse(); });
   });
@@ -333,7 +353,7 @@ details.lignes td.droite, details.lignes th.droite { text-align: right; font-fam
     var box = $("compteurs");
     box.innerHTML = "";
     if (!resultat) return;
-    var traites = resultat.constats.filter(function (c) { return suivi.traites[c.id]; }).length;
+    var traites = resultat.constats.filter(function (c) { return litSuivi(suivi.traites, c); }).length;
     ["rouge", "jaune", "vert"].forEach(function (k) {
       var s = document.createElement("span");
       s.className = "compteur";
@@ -373,7 +393,7 @@ details.lignes td.droite, details.lignes th.droite { text-align: right; font-fam
     if (!resultat) return [];
     var imp = $("filtreImportance").value, cat = $("filtreCategorie").value, masque = $("masquerTraites").checked;
     return resultat.constats.filter(function (c) {
-      return (!imp || c.importance === imp) && (!cat || c.categorie === cat) && !(masque && suivi.traites[c.id]);
+      return (!imp || c.importance === imp) && (!cat || c.categorie === cat) && !(masque && litSuivi(suivi.traites, c));
     });
   }
   function affiche() {
@@ -390,7 +410,7 @@ details.lignes td.droite, details.lignes th.droite { text-align: right; font-fam
     }
     liste.forEach(function (c) {
       var tr = document.createElement("tr");
-      tr.className = "ligne-" + c.importance + (suivi.traites[c.id] ? " est-traite" : "");
+      tr.className = "ligne-" + c.importance + (litSuivi(suivi.traites, c) ? " est-traite" : "");
       var tdImp = document.createElement("td");
       tdImp.className = "imp";
       tdImp.innerHTML = '<span class="point-imp imp-' + c.importance + '" title="' + IMPORTANCE[c.importance] + '"></span><span class="num">' + c.controle + '</span>';
@@ -408,9 +428,9 @@ details.lignes td.droite, details.lignes th.droite { text-align: right; font-fam
       note.className = "note-point";
       note.placeholder = "Note de supervision";
       note.setAttribute("aria-label", "Note sur le point " + c.compte);
-      note.value = suivi.notes[c.id] || "";
+      note.value = litSuivi(suivi.notes, c);
       note.addEventListener("change", function () {
-        if (note.value.trim()) suivi.notes[c.id] = note.value.trim(); else delete suivi.notes[c.id];
+        ecritSuivi(suivi.notes, c, note.value.trim());
       });
       tdPoint.appendChild(note);
       var tdJ = document.createElement("td");
@@ -429,9 +449,9 @@ details.lignes td.droite, details.lignes th.droite { text-align: right; font-fam
       var box = document.createElement("input");
       box.type = "checkbox";
       box.setAttribute("aria-label", "Point traité : " + c.compte);
-      box.checked = !!suivi.traites[c.id];
+      box.checked = !!litSuivi(suivi.traites, c);
       box.addEventListener("change", function () {
-        if (box.checked) suivi.traites[c.id] = new Date().toISOString().slice(0, 10); else delete suivi.traites[c.id];
+        ecritSuivi(suivi.traites, c, box.checked ? new Date().toISOString().slice(0, 10) : "");
         affiche();
       });
       tdT.appendChild(box);
@@ -522,7 +542,7 @@ details.lignes td.droite, details.lignes th.droite { text-align: right; font-fam
     var STYLE = { rouge: 2, jaune: 3, vert: 4 };
     return resultat.constats.map(function (c) {
       return [{ texte: IMPORTANCE[c.importance], style: STYLE[c.importance] }, c.point, c.justification,
-        c.montant == null ? "" : { nombre: (c.montant / 100).toFixed(2) }, suivi.traites[c.id] ? "☑" : "☐", suivi.notes[c.id] || "", c.categorie + " (" + c.controle + ")"];
+        c.montant == null ? "" : { nombre: (c.montant / 100).toFixed(2) }, litSuivi(suivi.traites, c) ? "☑" : "☐", litSuivi(suivi.notes, c), c.categorie + " (" + c.controle + ")"];
     });
   }
   $("exportExcel").addEventListener("click", function () {
@@ -537,9 +557,9 @@ details.lignes td.droite, details.lignes th.droite { text-align: right; font-fam
   // Hauteur d'un sujet du PDF (en points), pour qu'il ne se coupe pas d'une page à l'autre.
   function hauteurSujet(c, k) {
     var P = window.MiniPdf, l = 499, n = function (t, taille, gras) { return P.couper(t, l, taille, gras).length * taille * 1.45; };
-    var tete = sansSymbole(c.compte) + (c.montant != null ? " — " + S.euros(c.montant) : "") + (suivi.traites[c.id] ? "[Traité] " : "");
+    var tete = sansSymbole(c.compte) + (c.montant != null ? " — " + S.euros(c.montant) : "") + (litSuivi(suivi.traites, c) ? "[Traité] " : "");
     var h = (k ? 26 : 14) + 24 + n(tete, 9, true) + n(sansSymbole(c.correction), 9) + n("Justification : " + c.justification, 8.5);
-    if (suivi.notes[c.id]) h += 12 + n("Note : " + suivi.notes[c.id], 8.5);
+    if (litSuivi(suivi.notes, c)) h += 12 + n("Note : " + litSuivi(suivi.notes, c), 8.5);
     return h;
   }
   $("exportPdf").addEventListener("click", function () {
@@ -551,7 +571,9 @@ details.lignes td.droite, details.lignes th.droite { text-align: right; font-fam
     f.ligne("Fichier", nomLu);
     f.ligne("Exercice", ex.debut ? ex.debut + " au " + ex.fin : "");
     f.ligne("Écritures jusqu'au", ex.arrete);
-    var traites = resultat.constats.filter(function (c) { return suivi.traites[c.id]; }).length;
+    var da = resultat.reglages.debutActivite;
+    if (da) f.ligne("Début d'activité", M.dateFr(da) + " (ni paie ni TVA réclamées pour les mois d'avant)");
+    var traites = resultat.constats.filter(function (c) { return litSuivi(suivi.traites, c); }).length;
     f.ligne("Points relevés", resultat.resume.rouge + " à corriger, " + resultat.resume.jaune + " à vérifier, " + resultat.resume.vert + " à améliorer");
     f.ligne("Points traités", traites + " sur " + resultat.constats.length);
     ["rouge", "jaune", "vert"].forEach(function (imp) {
@@ -560,13 +582,13 @@ details.lignes td.droite, details.lignes th.droite { text-align: right; font-fam
       f.garde(hauteurSujet(liste[0], 0) + 50);   // le titre de section ne reste pas seul en bas de page
       f.section(IMPORTANCE[imp] + " (" + liste.length + ")");
       liste.forEach(function (c, k) {
-        var tete = (suivi.traites[c.id] ? "[Traité] " : "") + sansSymbole(c.compte) + (c.montant != null ? " — " + S.euros(c.montant) : "");
+        var tete = (litSuivi(suivi.traites, c) ? "[Traité] " : "") + sansSymbole(c.compte) + (c.montant != null ? " — " + S.euros(c.montant) : "");
         f.garde(hauteurSujet(c, k));
         if (k) f.filet(10);
         f.paragraphe(tete, { gras: true, taille: 9, avant: k ? 16 : 14, couleur: imp === "rouge" ? "rouge" : (imp === "vert" ? "vert" : null) });
         f.paragraphe(sansSymbole(c.correction), { taille: 9, avant: 12 });
         f.paragraphe("Justification : " + c.justification, { taille: 8.5, avant: 12, couleur: "gris" });
-        if (suivi.notes[c.id]) f.paragraphe("Note : " + suivi.notes[c.id], { taille: 8.5, avant: 12 });
+        if (litSuivi(suivi.notes, c)) f.paragraphe("Note : " + litSuivi(suivi.notes, c), { taille: 8.5, avant: 12 });
       });
     });
     f.texte("Document interne de supervision. Contrôles automatiques sur le FEC provisoire : chaque point est à vérifier sur pièce avant correction.");

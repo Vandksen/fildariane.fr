@@ -324,17 +324,20 @@
   ["comptaCloture", "juridiqueCloture", "autreFin"].forEach(function (id) { if (!$(id).value) $(id).value = "31/12/" + an; });
   // Date de reprise : le lendemain du dernier exercice traité (comptes annuels), tant qu'elle n'a pas été saisie à la main.
   var repriseManuelle = false;
-  function suitCloture() {
-    if (repriseManuelle) return;
+  function lendemainCloture() {
     var c = M.lireDate($("comptaCloture").value);
-    if (!c) { $("reprise").value = ""; return; }
+    if (!c) return "";
     var x = new Date(c.a, c.m - 1, c.j + 1);
-    $("reprise").value = M.dateFr({ a: x.getFullYear(), m: x.getMonth() + 1, j: x.getDate() });
+    return M.dateFr({ a: x.getFullYear(), m: x.getMonth() + 1, j: x.getDate() });
   }
-  $("reprise").addEventListener("input", function () { repriseManuelle = !!this.value.trim(); });
+  function suitCloture() { if (!repriseManuelle) $("reprise").value = lendemainCloture(); }
+  // « Remettre l'exemple » et l'ouverture d'un dossier envoient aussi cet évènement : une date égale
+  // au lendemain de la clôture n'est pas une saisie à la main.
+  // Rien n'est proposé après coup : une date enregistrée vide doit le rester à la réouverture.
+  $("reprise").addEventListener("input", function () { var v = this.value.trim(); repriseManuelle = !!v && v !== lendemainCloture(); });
   $("comptaCloture").addEventListener("input", suitCloture);
   $("comptaCloture").addEventListener("change", suitCloture);
-  document.addEventListener("mini-outils-reinitialise", function () { repriseManuelle = false; setTimeout(suitCloture, 0); });
+  document.addEventListener("mini-outils-reinitialise", function () { repriseManuelle = false; });
   suitCloture();
   // Années proposées : de trois ans avant l'année en cours à deux ans après.
   ["tvaAnnee", "paieAnnee", "irAnnee"].forEach(function (id) {
@@ -388,7 +391,9 @@
         l.push("Déclarations de TVA : la dernière établie par votre cabinet sera la déclaration CA3 du " + TRIMESTRES[t] + " " + a + " (" + MOIS_TRIM[t] + "), déposée en " + MOIS[dt.m - 1] + " " + dt.a + ".");
       } else {
         var mc = +$("tvaMois").value;
-        l.push("Déclarations de TVA : la dernière établie par votre cabinet sera la déclaration annuelle CA12 de l'exercice clos en " + MOIS[mc - 1] + " " + a + ", avec ses acomptes.");
+        // Régime simplifié supprimé au 1er janvier 2027 : dernières CA12 pour les exercices clos jusqu'en novembre 2027.
+        if (a > 2027 || (a === 2027 && mc === 12)) e.push("TVA : le régime simplifié est supprimé au 1er janvier 2027. La dernière CA12 porte sur un exercice clos au plus tard en novembre 2027 : choisissez la CA3, mensuelle ou trimestrielle. Régime simplifié agricole, non concerné : utilisez « Autre mission ».");
+        else l.push("Déclarations de TVA : la dernière établie par votre cabinet sera la déclaration annuelle CA12 de l'exercice clos en " + MOIS[mc - 1] + " " + a + ", avec ses acomptes.");
       }
     }
     if ($("mPaie").checked) {

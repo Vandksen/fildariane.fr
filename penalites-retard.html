@@ -220,7 +220,8 @@
       if (!t) return null;
       var n = jour(arret) - jour(debut) + 1;
       var applique = t.taux * multiple / 100;                       // centièmes de pour cent
-      var interets = Math.round(montant * applique * n / 3650000);
+      // Des entiers multipliés, puis une seule division : un demi-centime exact s'arrondit au centime supérieur.
+      var interets = Math.round(montant * t.taux * multiple * n / 365000000);
       tranches.push({ debut: debut, fin: arret, jours: n, legal: t.taux, applique: applique, interets: interets, estime: t.estime });
       total += interets; jours += n;
       debut = lendemain(arret);

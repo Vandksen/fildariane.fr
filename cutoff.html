@@ -151,7 +151,7 @@
     <p class="eyebrow">Tableau de bord — charges et produits étalés</p>
     <h1>Abonne<em>ment.</em></h1>
     <p class="lead">Cet outil lit le FEC du dossier et repère, dans les libellés des comptes 6 et 7, les périodes comme « 01.01.26 au 31.12.26 ». Il propose de déplacer ces montants dans un compte 4886 et de les répartir mois par mois, pour que chaque mois porte sa juste part.</p>
-    <p class="lead">Relisez les propositions : décochez celles à laisser de côté, corrigez les périodes, puis copiez les écritures.</p>
+    <p class="lead">Relisez les propositions : décochez celles à laisser de côté, corrigez les périodes, puis copiez les écritures. Une période proposée à partir d'un 29, 30 ou 31 finit, si ce jour manque dans le mois d'arrivée, l'avant-dernier jour de ce mois (du 29/02/2028 au 27/02/2029).</p>
     <p class="lead">Ajoutez le FEC N-1 pour les factures annuelles qui arrivent en cours d'année : l'outil passe une estimation chaque mois, puis la régularise à l'arrivée de la facture.</p>
 
     <div class="grille">
@@ -188,7 +188,7 @@
             <input id="cloture" type="date" value="2026-12-31">
           </div>
           <div class="champ">
-            <label for="jusqua">Abonner jusqu'au<span class="aide">Dernier mois à estimer, compté en entier</span></label>
+            <label for="jusqua">Abonner jusqu'au<span class="aide">Dernier mois à estimer, compté en entier, sans dépasser la clôture</span></label>
             <input id="jusqua" type="date" value="2026-09-30">
           </div>
           <div class="champ">
@@ -355,13 +355,19 @@
   function calculeLigne(x) {
     var c = choix[x.code];
     x.touche = !!(c && c.debut !== undefined);
-    // Facture attendue reçue sans période dans son libellé : celle de N-1, décalée d'un an.
+    // Facture attendue reçue sans période dans son libellé : celle qui était attendue d'après N-1.
     var lue = x.periode || x.attendue;
     x.debut = x.touche ? c.debut : lue && lue.debut;
     x.fin = x.touche ? c.fin : lue && lue.fin;
     // Estimation à reprendre : celle rattachée par l'outil, ou celle choisie.
     var est = c && c.est !== undefined ? c.est : x.estimation;
-    x.est = est && parCode[est] && parCode[est].attente && !annulee(est) ? est : "";
+    x.voulue = est && parCode[est] && parCode[est].attente && !annulee(est) ? est : "";
+    calculeAvec(x, x.voulue);
+  }
+  // est : estimation que la ligne reprend vraiment, "" si une autre ligne la reprend déjà.
+  function calculeAvec(x, est) {
+    var c = choix[x.code];
+    x.est = est;
     x.verifier = !x.touche && !!(x.periode && x.periode.incoherente);
     x.valide = !!(x.debut && x.fin) && C.rang(x.fin) >= C.rang(x.debut) && C.mois(x.fin) - C.mois(x.debut) < 120;
     x.r = x.valide ? C.etale(x, x.debut, x.fin, reglages, x.est ? parCode[x.est] : null) : null;
@@ -371,6 +377,14 @@
     x.propose = !x.sousSeuil && !x.etalement && !x.dejaEtalee && (x.touche || x.verifier || !!x.est || !!(x.r && !x.r.sansEffet));
     x.on = x.propose && !!x.r && !x.r.sansEffet && (c && c.on !== undefined ? c.on : true);
     x.effet = x.r ? C.effet(x, x.r, reglages.cloture) : { transfert: 0, repris: 0, net: 0 };
+  }
+  // Chaque estimation n'est reprise que par une ligne : à appeler après calculeLigne. Renvoie les lignes changées.
+  function partage(lignes) {
+    var l = lignes.filter(function (x) { return x.voulue; }), avant = l.map(function (x) { return x.est; });
+    l.forEach(function (x) { if (x.est !== x.voulue) calculeAvec(x, x.voulue); });
+    var p = C.porteurs(l.map(function (x) { return { code: x.voulue, on: x.on, choisie: !!(choix[x.code] && choix[x.code].est) }; }));
+    l.forEach(function (x, i) { if (p[x.voulue] !== i) calculeAvec(x, ""); });
+    return l.filter(function (x, i) { return x.est !== avant[i]; });
   }
   function calculeCompte(k) {
     var s = C.rang(reglages.cloture);
@@ -392,19 +406,31 @@
     parCode = a.parCode;
     var refus = {};
     Object.keys(choixPrev).forEach(function (c) { if (choixPrev[c].refus) refus[c] = true; });
-    attentes = C.attendues(a, precedent ? C.analyse(precedent.lignes, reglages.cloture.a - 1) : null, Object.assign({ refus: refus }, reglages)).filter(function (p) {
-      return p.recue || (p.estimation && p.estimation.attente) || C.montantFacture(p.source.l) >= reglages.seuil;
+    attentes = C.attendues(a, precedent ? C.analyse(precedent.lignes, reglages.cloture.a - 1) : null, Object.assign({ refus: refus, ouvertureN1: precedent && precedent.ouverture }, reglages));
+    // L'estimation suit la ligne qui la reprend vraiment (x.est), rapprochée par l'outil ou choisie dans « reprend » :
+    // la facture attendue est alors reçue.
+    var portees = {}, connues = {};
+    a.lignes.forEach(calculeLigne);
+    partage(a.lignes);
+    a.lignes.forEach(function (x) { if (x.estimation) connues[x.estimation] = true; if (x.est) portees[x.est] = x; });
+    attentes.forEach(function (p) {
+      p.codes.forEach(function (c) { connues[c] = true; });
+      var x = portees[p.code];
+      if (x) { p.recue = true; if (p.factures.indexOf(x) === -1) p.factures.push(x); }
     });
-    // Estimation en attente dont la facture N-1 n'est pas connue : montrée quand même, à solder ou à compléter.
-    var connues = {};
-    a.lignes.forEach(function (x) { if (x.estimation) connues[x.estimation] = true; });
-    attentes.forEach(function (p) { p.codes.forEach(function (c) { connues[c] = true; }); });
+    // Sous le seuil : la facture attendue n'est pas montrée, sauf si elle est reçue ou si une estimation l'attend.
+    // Les listes d'alertes du moteur, portées par « attentes », suivent le même seuil.
+    var brutes = attentes, auSeuil = function (p) { return C.montantFacture(p.source.l) >= reglages.seuil; };
+    attentes = brutes.filter(function (p) { return p.recue || (p.estimation && p.estimation.attente) || auSeuil(p); });
+    ["ecartees", "doubles", "isolees", "courtes"].forEach(function (c) { attentes[c] = brutes[c].filter(auSeuil); });
+    attentes.forEach(function (p) { if (!p.recue && p.estimation) portees[p.estimation.code] = p; });
+    // Estimation en attente que rien ne porte : montrée quand même, à solder ou à compléter. libre : sa facture est
+    // pourtant retrouvée (« aucune estimation » choisie, par exemple), la charge peut donc compter deux fois.
     faits.forEach(function (e) {
-      if (!e.prevu || !e.attente || connues[e.code]) return;
-      attentes.push({ code: e.code, codes: [e.code], source: null, compte: e.compte, compteLib: "", tiersLib: "", libelle: e.libelle, montantN1: 0, montant: 0, debut: null, fin: null, lue: true, recue: false, factures: [], estimation: e });
+      if (!e.prevu || !e.attente || portees[e.code]) return;
+      attentes.push({ code: e.code, codes: [e.code], source: null, compte: e.compte, compteLib: "", tiersLib: "", libelle: e.libelle, montantN1: 0, montant: 0, debut: null, fin: null, lue: true, recue: false, factures: [], estimation: e, libre: !!connues[e.code] });
     });
     a.lignes.forEach(function (x) {
-      calculeLigne(x);
       var k = par[x.compte];
       if (!k) comptes.push(k = par[x.compte] = { compte: x.compte, nom: x.l.compteLib, cycle: C.cycle(x.compte), lignes: [], attentes: [] });
       k.nom = k.nom || x.l.compteLib;
@@ -425,7 +451,7 @@
       if (ouverts[k.compte] === undefined) ouverts[k.compte] = "auto";
     });
   }
-  // Facture attendue avec les choix de l'utilisateur. enAttente : ni facture reçue ni ligne qui reprend l'estimation.
+  // Facture attendue avec les choix de l'utilisateur. En attente : ni facture reçue ni ligne qui reprend l'estimation.
   function annulee(code) { var c = choixPrev[code]; return !!(c && c.on !== false && (c.sort === "annule" || (c.sort === "fnp" && aLaCloture()))); }
   function aLaCloture() { return C.mois(reglages.jusqua) >= C.mois(reglages.cloture); }
   function calculeAttente(p) {
@@ -435,6 +461,8 @@
     p.au = c.fin !== undefined ? c.fin : p.fin;
     p.touche = c.montant !== undefined || c.debut !== undefined;
     var seule = !p.source;                                             // estimation reconnue sans son FEC N-1
+    // Une facture trouvée couvre plusieurs attentes et n'en reprend qu'une estimation : annuler les autres est proposé d'office.
+    if (c.sort === undefined && p.libre && p.estimation.groupee) c = Object.assign({}, c, { sort: "annule" });
     p.sort = c.sort === "annule" && p.estimation && p.estimation.attente ? "annule" : c.sort === "fnp" && aLaCloture() ? "fnp" : "";
     p.valide = seule || (p.montantRetenu > 0 && !!p.du && !!p.au && C.rang(p.au) >= C.rang(p.du) && C.mois(p.au) - C.mois(p.du) < 120);
     var ici = { a: reglages.ouverture.a, m: reglages.ouverture.m, j: 1 };
@@ -541,8 +569,8 @@
     var dit = function (t) { e.appendChild(document.createTextNode(t)); };
     var montant = function (mt, q) { var b = el("b", "", M.affiche(mt)); q.contexte = "Estimation " + p.code; e.appendChild(b); M.pisteCalcul(b, q); };
     if (p.source) {
-      var n = C.duree(p.du, p.au);
-      if (n >= 1 && n % 1 === 0) {
+      var n = C.moisEntiers(p.du, p.au);
+      if (n) {
         montant(Math.round(p.montantRetenu / n), { titre: "Part mensuelle", lignes: [["", "Montant estimé", p.montantRetenu], ["÷", "Mois de la période", String(n)], ["=", "Part mensuelle", Math.round(p.montantRetenu / n)]] });
         dit(" par mois. ");
       }
@@ -555,20 +583,32 @@
         : { titre: "Estimation déjà passée", texte: k.length + " mois comptabilisés." });
       dit(". ");
     } else if (p.soldee) dit(p.estimation.fnp ? "Déjà passée en facture non parvenue. " : "Estimation déjà reprise. ");
-    if (!p.source) dit("Déposez le FEC N-1 pour estimer les mois suivants. ");
+    if (p.avoir) dit("Un avoir du " + C.dateFr(p.avoir.l.date) + ", " + M.affiche(-p.avoir.montant) + " €, met peut-être fin à ce contrat : à vérifier. ");
+    if (p.doute) {
+      var df = "la facture du " + C.dateFr(p.doute.facture.l.date) + ", " + M.affiche(p.doute.facture.montant) + " €,";
+      dit(p.doute.sorte === "interrompu" ? "Contrat peut-être interrompu, puis repris avec " + df + " du même fournisseur ou de même libellé : à vérifier. " : "Période peut-être déjà couverte par " + df + " de l'exercice : à vérifier. ");
+    }
+    if (p.libre) dit(p.sort ? "" : "La facture est retrouvée sans reprendre cette estimation : annulez-la, ou choisissez-la dans la liste « reprend » de la facture. ");
+    else if (!p.source) dit("Déposez le FEC N-1 pour estimer les mois suivants. ");
+    if (p.libre && p.sort === "annule" && p.estimation.groupee) dit("Sa facture est retrouvée : elle regroupe plusieurs échéances de N-1. ");
     if (p.sort === "annule") { dit("À reprendre : "); montant(-r.net, { titre: "Estimation annulée", texte: "Tout ce qui est déjà passé est repris au " + C.dateFr(C.rang(reglages.jusqua) > C.rang(reglages.cloture) ? reglages.cloture : reglages.jusqua) + "." }); dit("."); return; }
+    if (r.corrections.length) {
+      dit("À reprendre : ");
+      montant(-r.corrige, { titre: "Estimation à reprendre", lignes: r.corrections.map(function (q, i) { return op(-q.montant, MOIS[q.m - 1] + " " + q.a, !i); }).concat([["=", "À reprendre", -r.corrige]]), note: "Part déjà estimée hors de la période attendue." });
+      dit(", hors de la période attendue. ");
+    }
     if (r.parts.length) {
       dit("À passer : ");
       montant(r.nouveau, r.parts.length <= 13 ? { titre: "Estimation à passer", lignes: r.parts.map(function (q, i) { return op(q.montant, MOIS[q.m - 1] + " " + q.a, !i); }).concat([["=", "À passer", r.nouveau]]) } : { titre: "Estimation à passer", texte: r.parts.length + " mois." });
       dit(", " + (r.parts.length > 1 ? "de " + MOIS[r.parts[0].m - 1] + " à " + MOIS[r.parts[r.parts.length - 1].m - 1] : "pour " + MOIS[r.parts[0].m - 1]) + ".");
     } else if (p.source) dit("Rien à passer jusqu'au " + C.dateFr(reglages.jusqua) + ".");
-    if (p.sort === "fnp") { dit(" En 408100 à la clôture : "); montant(r.total, { titre: "Facture non parvenue", lignes: [op(r.deja, "Déjà passé", true), op(r.nouveau, "À passer"), ["=", "En 408100", r.total]], note: "Montant hors taxes : ajoutez la TVA si elle est déductible." }); dit(", hors taxes."); }
+    if (p.sort === "fnp") { dit(" En 408100 à la clôture : "); montant(r.total, { titre: "Facture non parvenue", lignes: [op(r.deja, "Déjà passé", true), op(r.nouveau, "À passer")].concat(r.corrige ? [op(r.corrige, "À reprendre")] : [], [["=", "En 408100", r.total]]), note: "Montant hors taxes : ajoutez la TVA si elle est déductible." }); dit(", hors taxes."); }
   }
   function ficheAttente(p) {
     var f = el("div", "attendue"), t = el("div", "tete"), z = el("div", "etaler"), l = p.source && p.source.l;
     t.appendChild(el("span", "numero", p.compte));
     t.appendChild(el("span", "nom", (p.tiersLib ? p.tiersLib + " — " : "") + p.libelle));
-    t.appendChild(el("span", "origine", l ? "N-1 : " + M.affiche(p.source.montant) + " € le " + C.dateFr(l.date) + (l.piece ? ", pièce " + l.piece : "") : "Estimation " + p.code));
+    t.appendChild(el("span", "origine", l ? (C.rang(l.date) < C.rang(reglages.ouverture) ? "N-1 : " : "Exercice : ") + M.affiche(p.source.montant) + " € le " + C.dateFr(l.date) + (l.piece ? ", pièce " + l.piece : "") : "Estimation " + p.code));
     f.appendChild(t);
     p.z = { zone: z };
     var lab = el("label", "choix"), coche = el("input");
@@ -613,7 +653,7 @@
     if (p.source) {
       var b = p.z.retablir = el("button", "btn ghost petit", "Rétablir");
       b.type = "button";
-      b.title = "Revenir au montant et à la période repris de N-1";
+      b.title = "Revenir au montant et à la période repris de la facture d'origine";
       b.addEventListener("click", function () { var c = choixPrev[p.code]; delete c.montant; delete c.debut; delete c.fin; calcule(); });
       z.appendChild(b);
     }
@@ -648,10 +688,10 @@
     // Factures retrouvées : listées, pour corriger un mauvais rapprochement.
     if (recues) {
       var dr = el("details", "groupe-attendues"), ul = el("ul", "legende");
-      dr.appendChild(el("summary", "", pluriel(recues, "facture de N-1 déjà retrouvée ou couverte", "factures de N-1 déjà retrouvées ou couvertes")));
+      dr.appendChild(el("summary", "", pluriel(recues, "facture attendue déjà retrouvée ou couverte", "factures attendues déjà retrouvées ou couvertes")));
       attentes.filter(function (p) { return p.recue; }).forEach(function (p) {
         var li = el("li", "", p.compte + " — " + (p.tiersLib ? p.tiersLib + ", " : "") + p.libelle + (p.factures.length ? " : " + p.factures.map(function (x) { return "« " + x.l.libelle + " » du " + C.dateFr(x.l.date) + ", " + M.affiche(x.montant) + " €"; }).join(" ; ") : " : couverte par une facture de N-1") + " ");
-        if (p.factures.length && p.source && !p.estimation) {
+        if (p.factures.length && p.source && (p.autre || !p.estimation || p.factures.some(function (x) { return x.regroupe > 1; }))) {
           var b = el("button", "btn ghost petit", "Pas la même facture");
           b.type = "button";
           b.addEventListener("click", function () { choixPrev[p.codes[0]] = Object.assign({}, choixPrev[p.codes[0]], { refus: true }); calcule(); });
@@ -663,9 +703,9 @@
       zone.appendChild(dr);
     }
     $("videAttendues").hidden = l.length > 0;
-    $("videAttendues").textContent = !fec ? "Déposez un FEC." : !reglages ? "Complétez les dates du cadre 01." : !precedent ? "Déposez le FEC N-1 dans le cadre 01 : les factures annuelles pas encore reçues s'afficheront ici." : "Aucune facture annuelle de N-1 n'est en attente.";
-    $("legendeAttendues").textContent = !precedent ? "" :
-      "Une facture N-1 qui couvre plusieurs mois est attendue un an plus tard. À son arrivée, l'écart avec l'estimation est passé sur le mois de réception : les mois précédents ne changent pas.";
+    $("videAttendues").textContent = !fec ? "Déposez un FEC." : !reglages ? "Complétez les dates du cadre 01." : !precedent && !attentes.length ? "Déposez le FEC N-1 dans le cadre 01 : les factures annuelles pas encore reçues s'afficheront ici." : "Aucune facture annuelle n'est en attente.";
+    $("legendeAttendues").textContent = !precedent && !attentes.length ? "" :
+      "Une facture N-1 qui couvre plusieurs mois est attendue un an plus tard, ou à la suite si elle couvre plus de douze mois. Si l'exercice continue après cette période, la suivante est attendue aussi. Quand le FEC N-1 compte moins de douze mois, les échéances du début de l'exercice sont attendues à la suite de la dernière facture de N-1. Dans un exercice de plus de douze mois, un contrat commencé dans l'exercice est prolongé jusqu'à la clôture, s'il est facturé à l'année ou par factures qui se suivent. Une facture soldée par un avoir n'est pas attendue. Une facture de l'exercice dont la période commence avant l'ouverture l'est aussi. Une facture qui regroupe plusieurs échéances de N-1 les solde toutes. À son arrivée, l'écart avec l'estimation est passé sur le mois de réception, ou à la clôture si elle arrive après : les mois précédents ne changent pas.";
     if (l.length) M.navigationFleches(zone, ".a-piste");
   }
 
@@ -730,15 +770,16 @@
     z.debut.classList.toggle("erreur", !x.debut);
     z.fin.classList.toggle("erreur", !x.fin || (!!x.debut && !x.valide));
     z.retablir.hidden = !x.touche;
+    if (z.reprend) z.reprend.value = x.est;
     var e = z.effet;
     e.textContent = "";
     if (!x.r) { e.textContent = x.debut && x.fin ? "La fin doit suivre le début, sur 120 mois au plus." : "Saisissez le début et la fin de la période."; return; }
     if (x.r.sansEffet) { e.textContent = "Rien à étaler : la période tombe dans le mois de l'écriture."; return; }
-    var total = nature(x.compte, x.montant), n = C.duree(x.debut, x.fin), mot = /^7/.test(x.compte) ? "produit" : "charge";
+    var total = nature(x.compte, x.montant), n = C.moisEntiers(x.debut, x.fin), mot = /^7/.test(x.compte) ? "produit" : "charge";
     var s = C.rang(reglages.cloture), quand = C.dateFr(reglages.cloture), ctx = "Étalement " + (x.r.code || x.code);
     var montant = function (mt, p) { var b = el("b", "", M.affiche(mt)); p.contexte = ctx; e.appendChild(b); M.pisteCalcul(b, p); };
     var dit = function (t) { e.appendChild(document.createTextNode(t)); };
-    if (n >= 1 && n % 1 === 0) {
+    if (n) {
       montant(Math.round(total / n), { titre: "Part mensuelle", lignes: [["", "Montant de la pièce", total], ["÷", "Mois de la période", String(n)], ["=", "Part mensuelle", Math.round(total / n)]], note: "Le dernier mois absorbe l'arrondi." });
       dit(" par mois. ");
     }
@@ -753,20 +794,24 @@
     montant(transfere - repris, { titre: "Solde en " + x.r.contrepartie + " au " + quand, lignes: [op(transfere, "Transféré", true), op(-repris, "Repris en " + mot).map(function (v, i) { return i ? v : repris < 0 ? "+" : "−"; }), ["=", "Solde en " + x.r.contrepartie, transfere - repris]] });
     dit(" en " + x.r.contrepartie + ".");
     if (x.r.estimation) {
-      var g = x.r.estimation, moisR = MOIS[x.l.date.m - 1];
+      var g = x.r.estimation, moisR = MOIS[g.mois - 1];
       dit(" Estimation " + g.code + " reprise : ");
       montant(g.total, { titre: "Estimation reprise", lignes: g.reprises.map(function (p, i) { return op(p.montant, "Reprise de " + MOIS[p.date.m - 1] + " " + p.date.a, !i); }).concat([["=", "Estimation reprise", g.total]]) });
       dit(". Régularisation en " + moisR + " : ");
       montant(g.cumul - g.repriseReception, { titre: "Charge nette de " + moisR, lignes: [op(g.cumul, "Réel cumulé à fin " + moisR, true), ["−", "Estimation déjà passée", g.repriseReception], ["=", "Charge nette de " + moisR, g.cumul - g.repriseReception]] });
       dit(".");
     }
-    if (!x.periode && !x.touche && x.attendue) dit(" Période absente du libellé, reprise de l'an dernier : à vérifier.");
+    if (!x.periode && !x.touche && x.annule) dit(" Période absente du libellé de l'avoir, reprise de la facture du " + C.dateFr(x.annule.l.date) + " qu'il semble annuler : à vérifier.");
+    else if (!x.periode && !x.touche && x.refacture) dit(" Période absente du libellé, reprise de la facture du " + C.dateFr(x.refacture.l.date) + " annulée par un avoir, qu'elle semble remplacer : à vérifier.");
+    else if (!x.periode && !x.touche && x.attendue) dit(" Période absente du libellé, reprise de l'an dernier : à vérifier.");
   }
 
   // Une période a changé : seuls la ligne, le pied du compte et les totaux sont recalculés, pour ne pas
   // perdre le curseur pendant la saisie.
   function change(x) {
     calculeLigne(x);
+    // Une autre ligne du compte peut perdre ou retrouver l'estimation que celle-ci reprend.
+    partage(x.dans.lignes).forEach(majEffet);
     calculeCompte(x.dans);
     majEffet(x);
     majCompte(x.dans);
@@ -775,7 +820,7 @@
   // Estimations en attente que cette ligne peut reprendre : même compte, pas déjà reprises par une autre.
   function estimationsPour(x) {
     return x.montant <= 0 ? [] : faits.filter(function (e) {
-      return e.prevu && e.attente && e.compte === x.compte && (e.code === x.estimation || e.code === x.est || !prises[e.code]);
+      return e.prevu && e.attente && e.compte === x.compte && (e.code === x.estimation || e.code === x.voulue || !prises[e.code]);
     });
   }
   function zoneEtalement(x) {
@@ -800,13 +845,20 @@
     var debut = champ("du", "", C.dateFr(x.debut), "Début"), fin = champ("au", "", C.dateFr(x.fin), "Fin");
     var nb = champ("soit", "nb-mois", dureeDe(), "Nombre de mois");
     nb.parentNode.appendChild(document.createTextNode("mois"));
-    var dispo = estimationsPour(x);
+    var dispo = estimationsPour(x), reprend = null;
     if (dispo.length) {
-      var le = el("label", "large", "reprend"), se = el("select");
+      var le = el("label", "large", "reprend"), se = reprend = el("select");
       se.setAttribute("aria-label", "Estimation à reprendre, " + x.l.libelle);
       [["", "aucune estimation"]].concat(dispo.map(function (e) { return [e.code, e.libelle + " (" + M.affiche(-e.attente) + ")"]; })).forEach(function (v) { var opt = el("option", "", v[1]); opt.value = v[0]; se.appendChild(opt); });
       se.value = x.est;
-      se.addEventListener("change", function () { choix[x.code] = Object.assign({}, choix[x.code], { est: se.value }); calcule(); });
+      se.addEventListener("change", function () {
+        // Le dernier choix l'emporte sur celui d'une autre facture.
+        if (se.value) Object.keys(choix).forEach(function (c) { if (choix[c].est === se.value) delete choix[c].est; });
+        choix[x.code] = Object.assign({}, choix[x.code], { est: se.value });
+        // La facture reprend l'estimation : une annulation ou une FNP demandée avant ne tient plus.
+        if (se.value && choixPrev[se.value]) delete choixPrev[se.value].sort;
+        calcule();
+      });
       le.appendChild(se);
       z.appendChild(le);
     }
@@ -815,7 +867,7 @@
     var effet = el("div", "effet-etalement");
     z.appendChild(effet);
     z.appendChild(retablir);
-    refs.set(x, { zone: z, coche: coche, debut: debut, fin: fin, nb: nb, effet: effet, retablir: retablir });
+    refs.set(x, { zone: z, coche: coche, debut: debut, fin: fin, nb: nb, effet: effet, retablir: retablir, reprend: reprend });
     var note = function (c) { choix[x.code] = Object.assign({}, choix[x.code], c); change(x); };
     coche.addEventListener("change", function () { note({ on: coche.checked }); });
     [debut, fin].forEach(function (i) {
@@ -835,7 +887,7 @@
       note({ debut: d, fin: f });
     });
     nb.addEventListener("blur", function () { nb.value = dureeDe(); nb.classList.remove("erreur"); });
-    retablir.addEventListener("click", function () { delete choix[x.code]; calculeLigne(x); calculeCompte(x.dans); afficheRevue(); majTotaux(); });
+    retablir.addEventListener("click", function () { delete choix[x.code]; calcule(); });
     td.appendChild(z);
     tr.appendChild(td);
     majEffet(x);
@@ -867,7 +919,7 @@
           // Départ : la période lue, sinon douze mois depuis la date du libellé ou le mois de l'écriture.
           var d = x.periode ? x.periode.debut : x.dates[0] ? x.dates[0].date : { a: x.l.date.a, m: x.l.date.m, j: 1 };
           choix[x.code] = { on: true, debut: d, fin: x.periode ? x.periode.fin : C.finApres(d, 12) };
-          calculeLigne(x); calculeCompte(k); afficheRevue(); majTotaux();
+          calculeLigne(x); partage(k.lignes); calculeCompte(k); afficheRevue(); majTotaux();
           var z = refs.get(x);
           if (z) z.debut.focus();
         });
@@ -1063,6 +1115,19 @@
   window.addEventListener("scroll", function () { if (attente) return; attente = true; requestAnimationFrame(function () { attente = false; lettreEnCours(); }); }, { passive: true });
   window.addEventListener("resize", function () { document.documentElement.style.setProperty("--haut-filtre", $("barreFiltre").offsetHeight + "px"); });
 
+  // Avoirs laissés pour leur montant entier sur l'exercice, sans période connue, alors qu'ils visent peut-être une facture
+  // étalée au-delà de la clôture. Un avoir dont la période a été saisie, ou qui a été décoché, n'en fait pas partie.
+  function avoirsEntiers() {
+    var r = [];
+    comptes.forEach(function (k) {
+      var l = k.lignes.filter(function (x) { return !x.etalement && nature(x.compte, x.montant) > 0 && x.r && x.r.posterieur && (x.on || x.dejaEtalee); });
+      if (l.length) k.lignes.forEach(function (v) {
+        if (nature(v.compte, v.montant) < 0 && !v.etalement && !v.dejaEtalee && !v.l.regul && !v.periode && !v.attendue && !v.touche && l.some(function (x) { return C.visee(v, x); })) r.push(v);
+      });
+    });
+    return r;
+  }
+
   // ---------- 06 : écritures ----------
   var absents = [];
   function majTotaux() {
@@ -1071,7 +1136,8 @@
     var prevues = enCours().filter(function (p) { return p.on; });
     prevues.forEach(function (p) { ecritures = ecritures.concat(p.r.ecritures); if (p.r.ecritures.length) cp[p.r.contrepartie] = true; });
     afficheResultat();
-    var somme = function (champ) { return on.reduce(function (t, x) { return t + Math.abs(x.r[champ]); }, 0); };
+    // Charges d'un côté, produits de l'autre : un avoir vient en moins de sa facture.
+    var somme = function (champ) { var t = [0, 0]; on.forEach(function (x) { t[/^7/.test(x.compte) ? 1 : 0] += x.r[champ]; }); return Math.abs(t[0]) + Math.abs(t[1]); };
     if (fec) {
       alertes = fec.alertes.slice();
       if (on.length && somme("anterieur")) alertes.push(M.affiche(somme("anterieur")) + " € se rapportent à l'exercice précédent : regroupés sur le premier mois de l'exercice.");
@@ -1080,8 +1146,46 @@
       if (precedent) alertes = alertes.concat(alertesN1());
       var oubli = toutes(function (x) { return x.est && !x.on; }).length;
       if (oubli) alertes.push(pluriel(oubli, "facture reçue n'est pas étalée alors que son estimation est", "factures reçues ne sont pas étalées alors que leur estimation est") + " déjà passée : la charge compte deux fois.");
-      var fin = reglages && aLaCloture() ? prevues.filter(function (p) { return !p.sort && p.r.total; }).length : 0;
+      var libres = enCours().filter(function (p) { return p.libre && !(p.on && p.sort); }).length;
+      if (libres) alertes.push(pluriel(libres, "estimation déjà passée n'est pas reprise alors que sa facture est retrouvée", "estimations déjà passées ne sont pas reprises alors que leurs factures sont retrouvées") + " : la charge peut compter deux fois. Dans le cadre 04, annulez-" + (libres > 1 ? "les" : "la") + ".");
+      var fin = reglages && aLaCloture() ? prevues.filter(function (p) { return !p.libre && !p.sort && p.r.total; }).length : 0;
       if (fin) alertes.push(pluriel(fin, "facture attendue n'est pas reçue", "factures attendues ne sont pas reçues") + " à la clôture : dans le cadre 04, passez-" + (fin > 1 ? "les" : "la") + " en facture non parvenue ou annulez l'estimation.");
+      var noms = attentes.filter(function (p) { return p.autre && p.recue; }).length;
+      if (noms) alertes.push(pluriel(noms, "facture attendue est soldée par une facture dont le libellé désigne peut-être un autre contrat", "factures attendues sont soldées par des factures dont le libellé désigne peut-être un autre contrat") + " du même fournisseur : dans le cadre 04, ouvrez la liste des factures déjà retrouvées et cliquez sur « Pas la même facture » si c'est le cas.");
+      var entiers = avoirsEntiers();
+      if (entiers.length) alertes.push(pluriel(entiers.length, "avoir sans période vise peut-être une facture étalée au-delà de la clôture, mais reste", "avoirs sans période visent peut-être une facture étalée au-delà de la clôture, mais restent") + " sur l'exercice pour " + (entiers.length > 1 ? "leur" : "son") + " montant entier (" + entiers.slice(0, 3).map(function (x) { return x.compte + ", le " + C.dateFr(x.l.date) + ", " + M.affiche(Math.abs(x.montant)) + " €"; }).join(" ; ") + (entiers.length > 3 ? " ; …" : "") + ") : dans le cadre 05, cliquez sur « Étaler » et saisissez la période de la facture.");
+      var cite = function (l, f) { return l.slice(0, 3).map(f).join(" ; ") + (l.length > 3 ? " ; …" : ""); };
+      var refact = toutes(function (x) { return x.refactureDouteuse && C.rang(x.refactureDouteuse.periode.fin) > C.rang(reglages.cloture) && !x.touche && !x.on && !x.dejaEtalee && !x.etalement; });
+      if (refact.length) alertes.push(pluriel(refact.length, "facture sans période remplace peut-être une facture annulée par un avoir, mais reste", "factures sans période remplacent peut-être une facture annulée par un avoir, mais restent") + " en charge pour " + (refact.length > 1 ? "leur" : "son") + " montant entier (" +
+        cite(refact, function (x) { return x.compte + ", le " + C.dateFr(x.l.date) + ", " + M.affiche(x.montant) + " €, période annulée du " + C.dateFr(x.refactureDouteuse.periode.debut) + " au " + C.dateFr(x.refactureDouteuse.periode.fin); }) + ") : si c'est le cas, dans le cadre 05, cliquez sur « Étaler » et saisissez cette période.");
+      var ec = attentes.ecartees || [];
+      if (ec.length) alertes.push(pluriel(ec.length, "échéance de N-1 n'est pas attendue", "échéances de N-1 ne sont pas attendues") + ", car une facture plus récente au même libellé, d'un autre rythme, semble " + (ec.length > 1 ? "les" : "la") + " remplacer (" +
+        cite(ec, function (a) { return a.compte + ", " + (a.tiersLib ? a.tiersLib + ", " : "") + a.libelle + ", du " + C.dateFr(a.debut) + " au " + C.dateFr(a.fin) + ", " + M.affiche(a.montant) + " €"; }) + ") : s'il s'agit de deux contrats, passez cette charge à la main.");
+      var db = attentes.doubles || [];
+      if (db.length) alertes.push(pluriel(db.length, "facture porte", "factures portent") + " sur une période déjà facturée en N-1, au même libellé et à un tarif proche (" +
+        cite(db, function (a) { return a.compte + ", " + (a.tiersLib ? a.tiersLib + ", " : "") + a.libelle + ", du " + C.dateFr(a.debut) + " au " + C.dateFr(a.fin) + ", " + M.affiche(a.montant) + " €"; }) + ") : c'est un doublon, ou un second contrat dont l'échéance de l'exercice n'est pas estimée. S'il s'agit d'un second contrat, passez cette charge à la main.");
+      var iso = attentes.isolees || [];
+      if (iso.length) alertes.push(pluriel(iso.length, "facture de N-1 suit, seule, deux factures d'une même période", "factures de N-1 suivent, seules, deux factures d'une même période") + ", au même libellé et à un tarif proche (" +
+        cite(iso, function (a) { return a.compte + ", " + (a.tiersLib ? a.tiersLib + ", " : "") + a.libelle + ", du " + C.dateFr(a.debut) + " au " + C.dateFr(a.fin) + ", " + M.affiche(a.montant) + " €"; }) + ") : c'est un doublon en N-1, ou deux contrats dont une échéance n'est pas estimée. S'il s'agit de deux contrats, passez cette charge à la main.");
+      // Contrats que le FEC ne permet pas de trancher : l'estimation est gardée, l'alerte tombe quand la facture attendue est décochée.
+      var decrit = function (compte, tiers, nom, mt, d, f) { return compte + ", " + (tiers ? tiers + ", " : "") + nom + (d ? ", du " + C.dateFr(d) + " au " + C.dateFr(f) : "") + ", " + M.affiche(mt) + " €"; };
+      var estimees = prevues.filter(function (p) { return p.source && p.sort !== "annule" && p.r.total; });
+      var resil = [];
+      estimees.forEach(function (p) { if (p.avoir && !resil.some(function (q) { return q.avoir === p.avoir; })) resil.push(p); });
+      if (resil.length) alertes.push(pluriel(resil.length, "avoir met peut-être fin à un contrat encore estimé", "avoirs mettent peut-être fin à des contrats encore estimés") + " (" +
+        cite(resil, function (p) { return decrit(p.compte, p.tiersLib, p.libelle, -p.avoir.montant) + " le " + C.dateFr(p.avoir.l.date); }) + ") : si le contrat est résilié, décochez ses factures attendues dans le cadre 04.");
+      var doutes = estimees.filter(function (p) { return p.doute; });
+      if (doutes.length) alertes.push(pluriel(doutes.length, "facture attendue reste estimée alors qu'une autre facture au même libellé semble reprendre le contrat", "factures attendues restent estimées alors que d'autres factures au même libellé semblent reprendre le contrat") + " (" +
+        cite(doutes, function (p) { return decrit(p.compte, p.tiersLib, p.libelle, p.montantRetenu, p.du, p.au); }) + ") : à vérifier. S'il s'agit d'un seul contrat, décochez-" + (doutes.length > 1 ? "les" : "la") + " dans le cadre 04.");
+      var rg = toutes(function (x) { return x.regroupe > 1; });
+      if (rg.length) alertes.push(pluriel(rg.length, "facture solde à elle seule plusieurs échéances attendues", "factures soldent à elles seules plusieurs échéances attendues") + " (" +
+        cite(rg, function (x) { return decrit(x.compte, x.l.tiersLib, C.libelleBase(x.l.libelle, x.periode), x.montant) + " le " + C.dateFr(x.l.date); }) + ") : à vérifier. S'il s'agit d'un second contrat, ouvrez dans le cadre 04 la liste des factures déjà retrouvées et cliquez sur « Pas la même facture ».");
+      var ct = attentes.courtes || [];
+      if (ct.length) alertes.push(pluriel(ct.length, "facture de moins d'un an n'est pas prolongée", "factures de moins d'un an ne sont pas prolongées") + " jusqu'à la clôture, car aucune autre facture du contrat ne la précède (" +
+        cite(ct, function (a) { return decrit(a.compte, a.tiersLib, a.libelle, a.montant, a.debut, a.fin); }) + ") : si le contrat continue, passez cette charge à la main.");
+      var fnpR = faits.filter(function (e) { return e.factureFnp; });
+      if (fnpR.length) alertes.push(pluriel(fnpR.length, "facture reçue est déjà passée en facture non parvenue", "factures reçues sont déjà passées en factures non parvenues") + " dans l'exercice : la charge compte deux fois (" +
+        cite(fnpR, function (e) { return decrit(e.compte, e.factureFnp.l.tiersLib, e.libelle, e.repris) + " en 408100, code " + e.code; }) + "). Passez l'écriture inverse de la facture non parvenue avec le même code en pièce (408100 au débit, " + fnpR[0].contrepartie + " au crédit) : l'outil proposera ensuite de reprendre l'estimation.");
       if (av) alertes.push(pluriel(av, "période dont la fin précède le début", "périodes dont la fin précède le début") + " : voir le filtre « Dates à vérifier ».");
     }
     absents = fec ? Object.keys(cp).sort().filter(function (c) { return !fec.comptes[c]; }) : [];
@@ -1104,7 +1208,7 @@
   function alertesN1() {
     var l = precedent.alertes.slice(), s = $("siren").value.replace(/\s/g, "");
     if (precedent.siren && s && precedent.siren !== s) l.push("Le FEC N-1 porte un autre SIREN (" + precedent.siren + ") que le dossier.");
-    if (precedent.cloture && reglages && C.mois(precedent.cloture) !== C.mois(reglages.ouverture) - 1) l.push("Le FEC N-1 s'arrête au " + C.dateFr(precedent.cloture) + " : ce n'est pas l'exercice qui précède.");
+    if (precedent.cloture && reglages && C.rang(C.lendemain(precedent.cloture)) !== C.rang(reglages.ouverture)) l.push("Le FEC N-1 s'arrête au " + C.dateFr(precedent.cloture) + " : ce n'est pas l'exercice qui précède.");
     return l;
   }
 
@@ -1160,7 +1264,7 @@
     if (!fec || fec.exemple) { etat.textContent = "Déposez d'abord le FEC de l'exercice en cours."; return; }
     // Seules les lignes utiles sont gardées, pour un dossier enregistré léger.
     var c = F.controle(r), cloture = r.cloture || C.finDeMois(c.derniere);
-    precedent = { nom: nom, exemple: false, siren: r.siren, cloture: cloture, lignes: utiles(r.lignes).filter(function (l) { return /^(6|488)/.test(l.compte) && C.utileN1(l, cloture.a); }),
+    precedent = { nom: nom, exemple: false, siren: r.siren, ouverture: { a: c.premiere.a, m: c.premiere.m, j: 1 }, cloture: cloture, lignes: utiles(r.lignes).filter(function (l) { return /^(6|488)/.test(l.compte) && C.utileN1(l, cloture.a); }),
       alertes: r.rejets.length ? [pluriel(r.rejets.length, "ligne illisible écartée", "lignes illisibles écartées") + " du FEC N-1."] : [] };
     choixPrev = {};
     etat.textContent = "FEC N-1 lu : " + nom + ", " + pluriel(r.lignes.length, "ligne", "lignes") + ".";
@@ -1251,7 +1355,7 @@
   M.etatDossier({
     lit: function () {
       return { nom: fec.nom, exemple: fec.exemple, alertes: fec.alertes, choix: choix, choixPrev: choixPrev, lignes: fec.exemple ? null : fec.lignes.map(compacte),
-        precedent: precedent && !precedent.exemple ? { nom: precedent.nom, siren: precedent.siren, cloture: precedent.cloture, alertes: precedent.alertes, lignes: precedent.lignes.map(compacte) } : null };
+        precedent: precedent && !precedent.exemple ? { nom: precedent.nom, siren: precedent.siren, ouverture: precedent.ouverture, cloture: precedent.cloture, alertes: precedent.alertes, lignes: precedent.lignes.map(compacte) } : null };
     },
     ecrit: function (e) {
       if (!e) return;
@@ -1287,8 +1391,10 @@
       d.selection.lignes.forEach(function (x) {
         if (!x.propose || !x.r || x.r.sansEffet) return;
         choix[x.code] = Object.assign({}, choix[x.code], { on: oui });
-        calculeLigne(x); majEffet(x);
+        calculeLigne(x);
       });
+      partage(d.selection.k.lignes);
+      d.selection.k.lignes.forEach(majEffet);
       calculeCompte(d.selection.k);
       majCompte(d.selection.k);
     });

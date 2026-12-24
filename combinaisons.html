@@ -81,7 +81,7 @@ tr.combinaison .btn { height: auto; min-height: 32px; padding-top: 4px; padding-
 
         <section class="panel">
           <p class="eyebrow">02 — Contenu du compte</p>
-          <p class="aide-bloc">Dans ACDCompta ou Sage Génération Experts, ouvrez le détail du compte en mode grand livre, copiez son contenu avec Ctrl+C puis collez-le ici avec Ctrl+V (la ligne de titres peut être copiée ou non). Depuis Excel : colonnes date, journal, pièce, libellé, débit, crédit.</p>
+          <p class="aide-bloc">Dans ACDCompta ou Sage Génération Experts, ouvrez le détail du compte en mode grand livre, copiez son contenu avec Ctrl+C puis collez-le ici avec Ctrl+V, ligne de titres comprise. Sans elle, la page demande quelle colonne est le débit et laquelle est le crédit.</p>
           <textarea id="source" class="saisie" spellcheck="false" wrap="off" aria-label="Contenu du compte à coller"></textarea>
         </section>
       </div>
@@ -187,6 +187,14 @@ tr.combinaison .btn { height: auto; min-height: 32px; padding-top: 4px; padding-
     return td;
   }
 
+  // Journaux de banque et de caisse : mêmes sigles que dans la Revue des tiers (revue-tiers-moteur.js).
+  var BANQUES = /^(BQ.*|(BNQ|BAN|BANQ|BANQUE|CM|CMB|CMA|CA|CIC|LCL|SG|BNP|BP|BPO|CE|CEP|LBP|CCP|HSBC|CDN|BRED|CRCA|QONTO|SHINE|CAISSE|CAI|CAIS|CS|CB)\d*)$/;
+  function enBanque(journal) { return BANQUES.test(journal.replace(/[^A-Z0-9]/g, "")); }
+
+  // Journaux de ventes et d'achats (sigles de la Revue des tiers), ou libellé qui commence par « Facture » ou « Avoir » : pas un règlement.
+  var FACTURES = /^(VT|VE|VEN|VTE|VENTE|VENTES|FC|CLI|AC|ACH|HA|ACHAT|ACHATS|AA|FF|FRS)\d*$/;
+  function estFacture(l) { return FACTURES.test(l.journal.replace(/[^A-Z0-9]/g, "")) || /^(facture|fact|fac|avoir)\b/i.test(l.libelle); }
+
   function cherche(lignes, cibles, tolerance, maxK) {
     return L.cherche(lignes, cibles, tolerance, maxK, { maxSolutions: MAX_SOLUTIONS, maxEssais: MAX_ESSAIS });
   }
@@ -203,24 +211,38 @@ tr.combinaison .btn { height: auto; min-height: 32px; padding-top: 4px; padding-
     $("tolerance").classList.toggle("erreur", !tolValide);
     $("maxLignes").classList.toggle("erreur", !maxValide);
 
-    var alertes = [], lues = 0, ignorees = 0, lettrees = 0, lignes = [], titres = null;
-    $("source").value.split(/\r?\n/).forEach(function (ligne, i) {
+    var alertes = [], lues = 0, ignorees = 0, lettrees = 0, lignes = [], titres = null, incomprise = false, collees = $("source").value.split(/\r?\n/);
+    var sansTitres = M.titresCollage($("source"), ["date", "journal", "piece", "libelle", "debit", "credit", "lettrage"]);
+    collees.forEach(function (ligne, i) {
       if (!ligne.trim()) return;
       var c = ligne.split(TAB).map(function (x) { return x.trim(); });
-      if (/^date\b/i.test(c[0])) { titres = L.lireTitres(c); return; }
+      if (M.estTitres(c)) {
+        titres = L.lireTitres(c);
+        // Titres non compris : les lignes qui suivent ne sont pas lues au hasard, et l'outil le dit.
+        incomprise = !titres;
+        if (incomprise) alertes.push("Ligne " + (i + 1) + " : aucune colonne « Débit » ni « Crédit » n'est reconnue dans les titres. Les lignes qui suivent ne sont pas lues : renommez les titres en « Débit » et « Crédit ».");
+        else if (titres.debit === -1 || titres.credit === -1) {
+          var absente = titres.debit === -1 ? "débit" : "crédit";
+          alertes.push("Ligne " + (i + 1) + " : la colonne de " + absente + " n'est pas reconnue dans les titres. Ses montants ne sont pas lus, le solde et les combinaisons peuvent être faux : renommez le titre en « " + (absente === "débit" ? "Débit" : "Crédit") + " ».");
+        }
+        return;
+      }
       if (/^(total|report|solde|cumul)/i.test(c[0])) return;
+      if (sansTitres || (!titres && !incomprise)) return;   // en-tête du compte, ou colonnes à indiquer
       lues++;
-      var p = titres || L.formatParDefaut(c);
+      if (incomprise) return;
+      var p = titres;
       var date = M.lireDate(c[p.date] || "");
       var debit = p.debit === -1 || !c[p.debit] ? 0 : M.centimes(c[p.debit]);
       var credit = p.credit === -1 || !c[p.credit] ? 0 : M.centimes(c[p.credit]);
-      var refus = !date ? M.refusDate(c[p.date]) : (isNaN(debit) || isNaN(credit) ? M.refusMontants(c[p.debit], c[p.credit]) : "");
+      var refus = !date ? M.refusDate(c[p.date]) : (isNaN(debit) || isNaN(credit) ? M.refusMontants(c[p.debit], c[p.credit])
+                : !c[p.debit] && !c[p.credit] ? (titres && (titres.debit === -1 || titres.credit === -1) ? "aucun montant dans la colonne reconnue" : "aucun montant au débit ni au crédit") : "");
       if (refus) {
         ignorees++;
         if (ignorees <= 5) alertes.push("Ligne " + (i + 1) + " ignorée : " + refus + ".");
         return;
       }
-      if (debit - credit === 0) return;   // ligne sans montant : rien à lettrer
+      if (debit - credit === 0) return;   // ligne à 0,00 : rien à lettrer
       var lettre = p.lettrage === -1 ? "" : (c[p.lettrage] || "");
       if (lettre && sansLettrees) { lettrees++; return; }
       lignes.push({ date: date, journal: p.journal === -1 ? "" : (c[p.journal] || "").toUpperCase(), piece: p.piece === -1 ? "" : (c[p.piece] || ""),
@@ -232,8 +254,9 @@ tr.combinaison .btn { height: auto; min-height: 32px; padding-top: 4px; padding-
     lignes.forEach(function (l) { solde += l.v; });
 
     var blocage = "";
-    if (!lues) blocage = "Collez le contenu du compte dans le cadre « Contenu du compte ».";
-    else if (!lignes.length) blocage = lettrees ? "Toutes les lignes lues sont déjà lettrées." : "Aucune ligne reconnue. Il faut des colonnes séparées par des tabulations (copie depuis ACDCompta, Sage Génération Experts ou Excel), avec une date jj/mm/aaaa et un montant au débit ou au crédit.";
+    if (sansTitres) blocage = sansTitres;
+    else if (!lues) blocage = "Collez le contenu du compte dans le cadre « Contenu du compte ».";
+    else if (!lignes.length) blocage = incomprise ? "Aucune ligne lue : la ligne de titres n'est pas comprise." : lettrees ? "Toutes les lignes lues sont déjà lettrées." : "Aucune ligne reconnue. Il faut des colonnes séparées par des tabulations (copie depuis ACDCompta, Sage Génération Experts ou Excel), avec une date jj/mm/aaaa et un montant au débit ou au crédit.";
     else if ($("cible").value.trim() === "") blocage = "Saisissez le montant du règlement à retrouver.";
     else if (!cibleValide) blocage = "Le montant du règlement doit être un nombre positif, par exemple 4318,22.";
     else if (!tolValide || !maxValide) blocage = "Corrigez l'écart toléré ou le nombre de lignes par combinaison (entre 1 et 12).";
@@ -245,13 +268,41 @@ tr.combinaison .btn { height: auto; min-height: 32px; padding-top: 4px; padding-
     // L'autre sens n'est essayé que si celui du solde ne donne rien.
     var reglement = null, candidates = [], cibles = [], recherche = { trouvees: [], arret: false };
     // Un règlement est de sens contraire au reste du compte : sur un compte client, une facture
-    // au débit du même montant n'est pas prise pour le règlement.
+    // au débit du même montant n'est pas prise pour le règlement. Hors banque, une facture ou un avoir ne l'est jamais.
     var estReglement = function (l) { return Math.abs(l.v) === cible && l.v * (solde - l.v) <= 0; };
+    // Une ligne de ce montant passée en banque, dans le sens habituel des lignes de banque du compte, est
+    // un règlement même si le reste du compte est de même sens (acompte ou trop-perçu non lettré).
+    var banque = lignes.filter(function (l) { return enBanque(l.journal); });
+    var sensBanque = banque.reduce(function (t, l) { return t + (l.v > 0 ? 1 : -1); }, 0);
+    var memeMontant = [
+      banque.filter(estReglement),
+      banque.filter(function (l) { return Math.abs(l.v) === cible && l.v * sensBanque > 0; }),
+      lignes.filter(function (l) { return !estFacture(l) && estReglement(l); })
+    ].filter(function (t) { return t.length; })[0] || [];
+    var douteuses = [], designe = function (l) { return "du " + M.dateFr(l.date) + (l.libelle ? " « " + l.libelle + " »" : "") + ", " + M.affiche(Math.abs(l.v)) + (l.v < 0 ? " au crédit" : " au débit"); };
     solutions = []; contexte = null;
     if (!blocage) {
-      lignes.forEach(function (l) {
-        if (estReglement(l) && (!reglement || rang(l.date) >= rang(reglement.date))) reglement = l;
+      memeMontant.forEach(function (l) {
+        if (!reglement || rang(l.date) >= rang(reglement.date)) reglement = l;
       });
+      // Seule ligne de banque, de même sens que le reste, et que rien ne solde : ce peut être un impayé à
+      // régler à nouveau. Elle redevient une ligne comme les autres.
+      if (reglement && !estReglement(reglement) && banque.length === 1 &&
+          !cherche(lignes.filter(function (l) { return l !== reglement; }), [-reglement.v], tolerance, maxK).trouvees.length) {
+        reglement = null; memeMontant = [];
+      }
+      // Sans journal de banque reconnu, une ligne de ce montant et de même sens que le reste du compte peut être
+      // le règlement ou une facture. Elle est prise pour le règlement si des lignes antérieures la soldent.
+      if (!memeMontant.length) {
+        douteuses = lignes.filter(function (l) { return Math.abs(l.v) === cible && !enBanque(l.journal) && !estFacture(l) && l.v * sensBanque >= 0; });
+        memeMontant = douteuses.filter(function (l) {
+          return cherche(lignes.filter(function (y) { return y !== l && rang(y.date) <= rang(l.date); }), [-l.v], tolerance, maxK).trouvees.length;
+        });
+        memeMontant.forEach(function (l) {
+          if (!reglement || rang(l.date) >= rang(reglement.date)) reglement = l;
+        });
+        if (reglement) alertes.push("Règlement supposé : la ligne " + designe(reglement) + " n'est pas dans un journal de banque reconnu, mais d'autres lignes la soldent. À vérifier.");
+      }
       candidates = lignes.filter(function (l) { return l !== reglement; });
       var sens = solde < 0 ? -1 : 1;
       cibles = reglement ? [-reglement.v] : (solde ? [sens * cible] : [cible, -cible]);
@@ -270,13 +321,18 @@ tr.combinaison .btn { height: auto; min-height: 32px; padding-top: 4px; padding-
       });
       // Les plus courtes d'abord ; à longueur égale, celles d'un seul sens, puis les plus exactes.
       solutions.sort(function (a, b) { return a.lignes.length - b.lignes.length || a.contraires - b.contraires || a.montantContraire - b.montantContraire || Math.abs(a.ecart) - Math.abs(b.ecart); });
+      // Combinaison d'une seule ligne qui pourrait être le règlement : l'outil ne peut pas trancher, il le dit.
+      if (!reglement) solutions.forEach(function (s) {
+        if (s.lignes.length === 1 && douteuses.indexOf(s.lignes[0]) !== -1)
+          alertes.push("La ligne " + designe(s.lignes[0]) + " est peut-être le règlement lui-même, et non ce qu'il règle : à vérifier avant de lettrer.");
+      });
       if (recherche.arret === "solutions") alertes.push("Seules les " + MAX_SOLUTIONS + " premières combinaisons sont affichées : réduisez l'écart toléré ou le nombre de lignes par combinaison.");
       if (recherche.arret === "essais") alertes.push("Recherche interrompue : le compte compte trop de lignes pour tout essayer. Les combinaisons affichées sont justes, mais d'autres peuvent exister. Réduisez le nombre de lignes par combinaison ou ne collez que la période utile.");
-      if (reglement && lignes.filter(estReglement).length > 1)
+      if (reglement && memeMontant.length > 1)
         alertes.push("Plusieurs lignes du compte portent ce montant : la plus récente est prise pour le règlement.");
       if (!solutions.length) blocage = "Aucune combinaison de " + (maxK > 1 ? "1 à " + maxK + " lignes" : "1 ligne") + " ne donne " + M.affiche(cible) +
                                        (tolerance ? " à " + M.affiche(tolerance) + " près" : "") + ". Augmentez le nombre de lignes par combinaison ou l'écart toléré.";
-      contexte = { cible: cible, reglement: reglement, nbCandidates: candidates.length, solde: solde };
+      contexte = { cible: cible, reglement: reglement, nbCandidates: candidates.length, solde: solde, partielle: recherche.arret === "essais" };
     }
     if (choisie >= solutions.length) choisie = 0;
 
@@ -338,9 +394,10 @@ tr.combinaison .btn { height: auto; min-height: 32px; padding-top: 4px; padding-
              (r ? " du " + M.dateFr(r.date) + (r.piece ? " (pièce " + r.piece + ")" : "") : "") + " correspond à " + pluriel(s.lignes.length, "ligne") + " : " +
              s.lignes.map(function (l) { return M.dateFr(l.date) + (l.piece ? " pièce " + l.piece : "") + (l.libelle ? " " + l.libelle : "") + " " + montant(l); }).join(" ; ") + ". " +
              "Total de ces lignes : " + M.affiche(Math.abs(s.somme)) + " Euros" + (s.ecart ? ", soit un écart de " + M.affiche(Math.abs(s.ecart)) + " Euros avec le règlement" : ", sans écart") + ". " +
-             (solutions.length > 1 ? pluriel(solutions.length - 1, "autre combinaison") + " possible" + (solutions.length > 2 ? "s" : "") + " : à confirmer avec le client ou l'avis de paiement. " : "") +
+             (solutions.length > 1 ? (solutions.length > 2 ? (solutions.length - 1) + " autres combinaisons possibles" : "1 autre combinaison possible") + " : à confirmer avec le client ou l'avis de paiement. " : "") +
+             (contexte.partielle ? "Recherche interrompue avant la fin : d'autres combinaisons peuvent exister, à confirmer avec le client ou l'avis de paiement. " : "") +
              (nbReste > 0 ? "Reste non lettré après ce rapprochement : " + pluriel(nbReste, "ligne") + ", solde " + M.affiche(Math.abs(reste)) + " Euros" + (reste < 0 ? " créditeur" : (reste > 0 ? " débiteur" : "")) + "."
-                          : "Le compte est soldé après ce rapprochement" + (reste ? ", à " + M.affiche(Math.abs(reste)) + " Euros près" : "") + ".");
+                          : "Le compte est soldé après ce rapprochement" + (s.ecart ? ", à " + M.affiche(Math.abs(s.ecart)) + " Euros près" : "") + ".");
     }
     note = M.aLaLigne(note);
     M.afficheNote($("note"), note || "La note s'affichera une fois une combinaison trouvée.");

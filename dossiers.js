@@ -115,14 +115,16 @@ window.MiniDossiers = (function () {
     return fichier.arrayBuffer().then(function (tampon) {
       var octets = new Uint8Array(tampon), texte = "";
       for (var i = 0; i < octets.length; i += 32768) texte += String.fromCharCode.apply(null, octets.subarray(i, i + 32768));
-      var m = /\/Subtype\s*\/application#2Fx-mini-outils([^]*?)stream\r?\n/.exec(texte);
+      var m = /\/Subtype\s*\/application#2[Ff]x-mini-outils[^]*?stream\r?\n/.exec(texte);
       if (!m) throw new Error("ce PDF ne contient pas le contenu d'un outil (PDF exporté avant la version 1.116, envoyé au client, ou réenregistré par un autre logiciel)");
+      // Dictionnaire de la pièce, en entier (depuis « 12 0 obj ») : l'ordre de ses entrées est libre.
+      var debut = m.index + m[0].length, dico = texte.slice(texte.lastIndexOf(" obj", m.index) + 1, debut);
       // Fin du flux : sa longueur (/Length), sinon « endstream » sans le saut de ligne qui le précède.
-      var debut = m.index + m[0].length, longueur = /\/Length\s+(\d+)(?!\s+\d+\s+R)/.exec(m[1]), fin = texte.indexOf("endstream", debut);
+      var longueur = /\/Length\s+(\d+)(?!\d|\s+\d+\s+R)/.exec(dico), fin = texte.indexOf("endstream", debut);
       if (longueur) fin = debut + Number(longueur[1]);
       else while (fin > debut && (texte[fin - 1] === "\n" || texte[fin - 1] === "\r")) fin--;
       var brut = octets.subarray(debut, fin).slice();
-      if (!/FlateDecode/.test(m[1])) return new TextDecoder().decode(brut).trim();
+      if (!/FlateDecode/.test(dico)) return new TextDecoder().decode(brut).trim();
       return new Response(new Blob([brut]).stream().pipeThrough(new DecompressionStream("deflate"))).text();
     });
   }
@@ -205,20 +207,44 @@ window.MiniDossiers = (function () {
   // Remet les champs d'une fiche, en trois temps : les valeurs d'abord, sans évènement ; puis les
   // évènements, comme une saisie ; enfin, les champs qu'un automatisme de la page a réécrits au
   // passage (un taux proposé au changement d'une liste, par exemple) sont reposés.
+  // Un champ absent de la fiche (enregistrée avant l'ajout de ce champ) reprend sa valeur de départ :
+  // la fiche donne ainsi le même résultat que sur une page neuve, quelle que soit la saisie en cours.
   function restaure(f) {
     var champs = champsPage().filter(function (c) { return Object.prototype.hasOwnProperty.call(f.champs, c.id); });
+    var depart = (M.valeursDepart && M.valeursDepart()) || {};
     enRestauration = true;
     try {
+      var absents = champsPage().filter(function (c) {
+        if (Object.prototype.hasOwnProperty.call(f.champs, c.id) || !Object.prototype.hasOwnProperty.call(depart, c.id) || !differe(c, depart[c.id])) return false;
+        var avant = c.value;
+        pose(c, depart[c.id]);
+        if (!differe(c, depart[c.id])) return true;
+        c.value = avant;   // valeur absente de la liste
+        return false;
+      });
       champs.forEach(function (c) { pose(c, f.champs[c.id]); });
       document.dispatchEvent(new Event("mini-outils-reinitialise"));
-      champs.forEach(function (c) {
+      absents.concat(champs).forEach(function (c) {
         c.dispatchEvent(new Event("input", { bubbles: true }));
         if (c.tagName === "SELECT" || estCase(c)) c.dispatchEvent(new Event("change", { bubbles: true }));
+      });
+      // Une liste remise à une autre valeur au passage (« Compte » du Lecteur de FEC, reconstruite à
+      // la lecture du fichier) : la page doit relire le choix d'origine, donc « change » compris. La
+      // passe suivante repose ce que cet évènement aurait réécrit ailleurs.
+      champs.forEach(function (c) {
+        if (c.tagName !== "SELECT" || !differe(c, f.champs[c.id])) return;
+        pose(c, f.champs[c.id]);
+        if (differe(c, f.champs[c.id])) return;   // valeur absente de la liste
+        c.dispatchEvent(new Event("input", { bubbles: true }));
+        c.dispatchEvent(new Event("change", { bubbles: true }));
       });
       champs.forEach(function (c) {
         if (!differe(c, f.champs[c.id])) return;
         pose(c, f.champs[c.id]);
         c.dispatchEvent(new Event("input", { bubbles: true }));
+        // Un champ de saisie peut n'être lu qu'à sa validation (montant de « Votre répartition »,
+        // Rémunération du dirigeant). Pas les listes ni les cases : leur automatisme repasserait.
+        if (c.tagName !== "SELECT" && !estCase(c)) c.dispatchEvent(new Event("change", { bubbles: true }));
       });
       var e = M.etatPage && M.etatPage();
       if (e && e.ecrit && f.etat !== null && f.etat !== undefined) {

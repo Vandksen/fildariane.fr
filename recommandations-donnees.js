@@ -34,16 +34,21 @@ window.RECO_PAQUETS = [
         // Phosphor Suitcase Simple, graisse Fill.
         trace: "M216,56H176V48a24,24,0,0,0-24-24H104A24,24,0,0,0,80,48v8H40A16,16,0,0,0,24,72V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V72A16,16,0,0,0,216,56ZM96,48a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8v8H96ZM176,200H80V72h96Z",
         mots: "cheques vacances ancv loisirs voyage tourisme tns exoneration csg crds",
-        accroche: "Jusqu'à 540 € par an pour les loisirs et les vacances, presque sans prélèvements.",
+        accroche: "Jusqu'à 560 € par an pour les loisirs et les vacances, presque sans prélèvements.",
         mail: {
           titre: "Chèques-vacances (dirigeant / TNS)",
           accroche: "Vous n'avez pas encore profité des chèques-vacances, une opportunité fiscalement avantageuse pour les dirigeants."
         },
+        sources: [
+          "Code du tourisme, art. L. 411-1 et L. 411-9 (exonération dans la limite de 30 % du Smic mensuel par an)",
+          "ANCV, Mettre en place le Chèque-Vacances (dirigeant non salarié : 560 € au 1er juin 2026)",
+          "Urssaf, Guide de la déclaration de revenus 2025 des travailleurs indépendants (541 € en 2025)"
+        ],
         rubriques: [
           { titre: "Intérêt", court: "Optimiser votre rémunération avec un avantage fiscal et social, en finançant vos loisirs et vos vacances." },
-          { titre: "Plafond indicatif", court: "Jusqu'à 540 € en 2026 (500 € en 2025)." },
-          { titre: "Fiscalité", court: "Minimale : pour 540 € de chèques-vacances, environ 52 € de CSG-CRDS.",
-            detail: "Minimale : les chèques-vacances sont exonérés d'impôt sur le revenu et de la plupart des cotisations sociales. Pour 540 € de chèques-vacances, vous ne payez qu'environ 52 € de CSG-CRDS." },
+          { titre: "Plafond indicatif", court: "Jusqu'à 560 € en 2026, soit 30 % du Smic mensuel brut au 1er juin 2026 (541 € en 2025)." },
+          { titre: "Fiscalité", court: "Minimale : pour 560 € de chèques-vacances, environ 54 € de CSG-CRDS.",
+            detail: "Minimale : les chèques-vacances sont exonérés d'impôt sur le revenu et de la plupart des cotisations sociales. Pour 560 € de chèques-vacances, vous ne payez qu'environ 54 € de CSG-CRDS." },
           { titre: "Flexibilité", court: "Valables pour de nombreuses activités de loisirs et de tourisme." },
           { titre: "Mise en œuvre", court: "Commande sur cheque-vacances.com, dans la limite du plafond.",
             detail: "La commande se fait en ligne :",
@@ -806,14 +811,15 @@ window.RECO_PAQUETS = [
           },
           {
             titre: "Attention",
-            court: "Un engagement rompu fait perdre l'exonération, avec intérêts de retard ; une attestation annuelle est exigée."
+            court: "Un engagement rompu fait perdre l'exonération, avec intérêts de retard. Une attestation de la société est à joindre lors de la transmission, puis à adresser au service des impôts dans les trois mois de la fin de l'engagement individuel, ou de sa demande."
           }
         ],
         sources: [
           "CGI, art. 787 B, 787 C et 790 : https://www.legifrance.gouv.fr",
           "Loi n° 2026-103 du 19 février 2026 de finances pour 2026, art. 8",
           "BOFiP, ACTU-2026-00114 : https://bofip.impots.gouv.fr/bofip/15125-PGP.html/ACTU-2026-00114",
-          "BOFiP, BOI-ENR-DMTG-10-20-40 (régime Dutreil) : https://bofip.impots.gouv.fr/bofip/2326-PGP.html"
+          "BOFiP, BOI-ENR-DMTG-10-20-40 (régime Dutreil) : https://bofip.impots.gouv.fr/bofip/2326-PGP.html",
+          "BOFiP, BOI-ENR-DMTG-10-20-40-30, § 42 et 75 (attestations) : https://bofip.impots.gouv.fr/bofip/6513-PGP.html"
         ]
       }
     ]
@@ -1346,7 +1352,7 @@ window.RECO_PAQUETS = [
         // Pompe à carburant, dessinée sur la grille de 256 des icônes Phosphor.
         trace: "M56,40H144a16,16,0,0,1,16,16V208h8a8,8,0,0,1,0,16H32a8,8,0,0,1,0-16h8V56A16,16,0,0,1,56,40ZM64,64v48h72V64ZM160,96h16a16,16,0,0,1,16,16v64a8,8,0,0,0,16,0V88L186.34,66.34a8,8,0,0,1,11.32-11.32l24,24A8,8,0,0,1,224,84v92a24,24,0,0,1-48,0V112H160Z",
         accroche: "80 % de la TVA sur le carburant d'une voiture, 100 % pour un utilitaire : à récupérer.",
-        mots: "tva carburant gazole essence superethanol e85 gpl electricite recharge borne vehicule de tourisme utilitaire pick up 80 100 50 298 cgi 206 annexe ii carte carburant note de frais deduction",
+        mots: "tva carburant gazole essence superethanol e85 gpl electricite recharge borne vehicule de tourisme utilitaire pick up gaz 80 100 298 cgi 206 annexe ii carte carburant note de frais deduction",
         mail: {
           titre: "Récupération de la TVA sur le carburant",
           accroche: "La TVA sur le carburant de vos véhicules n'est pas récupérée en totalité, alors qu'une part importante est déductible.",
@@ -1359,7 +1365,7 @@ window.RECO_PAQUETS = [
             detail: "Le taux dépend du véhicule et du carburant :",
             liste: [
               "voiture de tourisme : 80 % de la TVA sur le gazole, l'essence et le superéthanol E85 ;",
-              "voiture de tourisme au GPL : 50 % ;",
+              "voiture de tourisme au GPL (gaz liquéfié) : 100 % ;",
               "véhicule utilitaire : 100 % de la TVA sur le gazole et l'essence."
             ],
             apres: "Ces taux valent aussi pour un véhicule loué sans droit à déduction."
@@ -1367,7 +1373,7 @@ window.RECO_PAQUETS = [
           {
             titre: "Électricité",
             court: "La TVA sur l'électricité de recharge suit les règles générales : facture au nom de l'entreprise, usage professionnel.",
-            detail: "La limite de 80 % vise les produits pétroliers ; l'électricité n'en fait pas partie. La TVA sur l'électricité de recharge se récupère dans les conditions habituelles, même pour une voiture de tourisme dont l'achat reste exclu : facture au nom de l'entreprise et usage pour l'activité. Une recharge payée sur l'abonnement personnel du dirigeant ne permet pas de récupérer la TVA."
+            detail: "La limite de 80 % vise le gazole, l'essence et le superéthanol E85, pas l'électricité. La TVA sur l'électricité de recharge se récupère dans les conditions habituelles, même pour une voiture de tourisme dont l'achat reste exclu : facture au nom de l'entreprise et usage pour l'activité. Une recharge payée sur l'abonnement personnel du dirigeant ne permet pas de récupérer la TVA."
           },
           {
             titre: "Conditions",

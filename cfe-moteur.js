@@ -73,6 +73,21 @@
   function nombre(x) { return typeof x === "number" && isFinite(x) ? x : 0; }
   function postesReel(annee) { return REEL.filter(function (p) { return p.lignes[annee] !== null && p.lignes[annee] !== undefined; }); }
 
+  // Montant sans lequel la valeur ajoutée n'est pas renseignée : le chiffre d'affaires (au moins un
+  // de ses postes), les recettes totales en micro, la valeur ajoutée elle-même si elle est connue.
+  // saisi(id) dit si le champ est rempli : un 0 saisi compte, un champ vide non.
+  // Rend null si tout va bien, sinon { champ, message }.
+  function vaManquante(regime, annee, saisi) {
+    if (regime === "directe") return saisi("vaDirecte") ? null : { champ: "vaDirecte",
+      message: "Renseignez la valeur ajoutée : sans elle, le plafond ne peut pas être calculé. Saisissez 0 si elle est nulle." };
+    if (regime === "micro") return saisi("recettesMicro") ? null : { champ: "recettesMicro",
+      message: "Renseignez les recettes totales : sans elles, la valeur ajoutée et le plafond ne peuvent pas être calculés. Saisissez 0 s'il n'y en a pas." };
+    var ca = (regime === "bnc" ? BNC : postesReel(annee)).filter(function (p) { return p.ca > 0; });
+    if (ca.some(function (p) { return saisi(p.id); })) return null;
+    return { champ: ca[0].id, message: "Renseignez la valeur ajoutée, en commençant par " + (regime === "bnc" ? "les recettes" : "les ventes") + " (ligne " + (regime === "bnc" ? ca[0].ligne : ca[0].lignes[annee]) +
+      ") : sans chiffre d'affaires, le plafond ne peut pas être calculé. Saisissez 0 s'il n'y en a pas." };
+  }
+
   // Valeur ajoutée retenue (ligne 28e, 43e, ou ligne 7 × 80 % du 1327-S).
   // p : { annee, regime: "reel" | "bnc" | "micro" | "directe", postes: { id: montant },
   //       vaDirecte, mois (durée de la période de référence ; 12 par défaut), cession (bool),
@@ -128,6 +143,20 @@
     var etabs = (p.etablissements || []).filter(function (e) { return nombre(e.montant) > 0; });
     if (!etabs.length) return { erreur: "Renseignez le montant de la CFE d'au moins un établissement (total de cotisation foncière des entreprises de l'avis)." };
     var micro = p.regime === "micro";
+    // Cotisations, dégrèvements, cotisation minimum et CVAE due : jamais négatifs (cadres B et C).
+    if ((p.etablissements || []).some(function (e) { return e.montant < 0 || e.degrevBase < 0 || e.degrevAutres < 0; }) ||
+        p.cotisationMinimum < 0 || (!micro && p.cvae < 0)) {
+      return { erreur: "Les cotisations de CFE, les dégrèvements obtenus, la cotisation minimum et la CVAE ne peuvent pas être négatifs." };
+    }
+    // 1327-S, cadre C : recettes, achats et rétrocessions se portent en positif (1er total – 2e total).
+    if (micro && (p.recettesMicro < 0 || p.achatsMicro < 0 || p.retroMicro < 0)) {
+      return { erreur: "Les recettes, les achats et les rétrocessions d'honoraires se saisissent en positif : les achats et les rétrocessions sont déduits par le calcul." };
+    }
+    // Ligne 2 : établissement principal imposé sur la base minimum, la cotisation minimum est due
+    // et exclue du plafonnement ; sans elle, la ligne 3 et le dégrèvement seraient surévalués.
+    if (p.assujettiMinimum && !(arrondi(nombre(p.cotisationMinimum)) > 0)) {
+      return { erreur: "Renseignez la cotisation minimum : l'établissement principal est imposé sur la base minimum, et cette cotisation est exclue du plafonnement (ligne 2 du formulaire)." };
+    }
     var r = { annee: p.annee, taux: taux, micro: micro };
     r.l1 = { montant: 0, degrevBase: 0, degrevAutres: 0 };
     etabs.forEach(function (e) {
@@ -178,17 +207,24 @@
   // libellé, qui ne change pas d'une année à l'autre, alors que leur numéro change
   // (total de la CFE : ligne 25 en 2025, 23 en 2026).
   function simple(s) { return String(s).normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[’']/g, "'"); }
-  // Montant écrit « 1 167 », « 1 167,00 € » ou « 341 ». Les espaces fines et insécables
-  // séparent les milliers.
-  var NOMBRE = "(\\d{1,3}(?:[ \\u00a0\\u202f.]\\d{3})*(?:,\\d{2})?)(?![\\d,])";
+  // Montant ou borne de tranche : « 1 167 », « 1 167,00 € », « 341 » ou « 1167 » (espace des milliers
+  // perdue à la lecture). Les espaces fines et insécables séparent les milliers. Un nombre mal formé
+  // (« 12 5400 ») n'est pas lu, plutôt que tronqué.
+  var BORNE = "(?:\\d{1,3}(?:[ \\u00a0\\u202f.]\\d{3})+|\\d+)(?:,\\d{2})?(?![.,]?\\d|[ \\u00a0\\u202f]\\d{3})";
+  var NOMBRE = "(" + BORNE + ")";
+  // Montant de 1 000 € et plus écrit sans séparateur : sur un scan, un trait de cadre lu « 1 » peut s'y être collé.
+  function colle(txt) { return /^\d{4}/.test(txt); }
   function lireNombre(txt) {
     var t = String(txt).replace(/[   .]/g, "").replace(",", ".");
     var n = parseFloat(t);
     return isFinite(n) ? Math.round(n) : null;
   }
+  // Colonne suivante serrée contre un montant : dans « 612 183 - INFORMATION », 183 est un numéro de ligne
+  // (100 à 199 sur l'avis), pas un groupe de milliers. Deux espaces rétablissent la séparation des colonnes.
+  function separe(s) { return s.replace(/(\d)[ \u00a0\u202f](?=1\d{2} ?[-\u2013] ?[A-Z])/g, "$1  "); }
   function cherche(lignes, motif) {
     for (var i = 0; i < lignes.length; i++) {
-      var m = motif.exec(simple(lignes[i]));
+      var m = motif.exec(separe(simple(lignes[i])));
       if (m) return { m: m, ligne: lignes[i] };
     }
     return null;
@@ -201,7 +237,8 @@
     if (!a.reconnu) return a;
     function note(cle, libelle, valeur, trouve) {
       a[cle] = valeur;
-      a.rubriques.push({ cle: cle, libelle: libelle, valeur: valeur, ligne: trouve ? trouve.ligne : "" });
+      a.rubriques.push({ cle: cle, libelle: libelle, valeur: valeur, ligne: trouve ? trouve.ligne : "",
+                         colle: typeof valeur === "number" && cle !== "annee" && colle(trouve.m[1]) });
     }
     var annee = parseInt(titre.m[1], 10);
     note("annee", "Année d'imposition", annee, titre);
@@ -210,7 +247,8 @@
     if (t) note("recouvrement", "Date de mise en recouvrement", { j: +t.m[1], m: +t.m[2], a: +t.m[3] }, t);
     t = cherche(lignes, /Imposition sur la base minimum[^A-Za-z]*?(OUI|NON)\b/i);
     if (t) note("baseMinimum", "Imposition sur la base minimum", t.m[1].toUpperCase() === "OUI", t);
-    t = cherche(lignes, /Chiffre d'affaires retenu pour la base minimum\s*(?:\(\d+\))?\s+([<>]=?\s*\d{1,3}(?:[ \u00a0\u202f]\d{3})*(?:\s*et\s*[<>]=?\s*\d{1,3}(?:[ \u00a0\u202f]\d{3})*)?)/i);
+    t = cherche(lignes, new RegExp("Chiffre d'affaires retenu pour la base minimum\\s*(?:\\(\\d+\\))?\\s+([<>]=?\\s*" + BORNE +
+      "(?:\\s*et\\s*[<>]=?\\s*" + BORNE + ")?)(?!\\s*et\\s*[<>])", "i"));
     if (t) note("trancheCa", "Chiffre d'affaires retenu pour la base minimum", t.m[1].replace(/\s+/g, " ").trim(), t);
     t = cherche(lignes, new RegExp("Base minimum applicable\\s*(?:\\(\\d+\\))?\\s+" + NOMBRE, "i"));
     if (t) note("baseMinimumMontant", "Base minimum applicable", lireNombre(t.m[1]), t);
@@ -229,23 +267,34 @@
     if (a.totalCfe !== undefined && a.cotisationsLissees !== undefined && a.frais !== undefined) {
       a.ecartTotal = a.totalCfe - a.cotisationsLissees - a.frais;
     }
+    // Montants sans séparateur de milliers que l'addition de l'avis ne confirme pas : à relire sur un scan.
+    a.aVerifier = a.rubriques.filter(function (r) {
+      return r.colle && !(a.ecartTotal === 0 && (r.cle === "frais" || r.valeur === a.totalCfe));
+    });
     return a;
   }
 
   // Tranche de chiffre d'affaires lue sur l'avis (« <= 32 600 », « > 32 600 et <= 100 000 ») :
-  // rend { min, max } (bornes en euros, null si ouverte), ou null si illisible.
+  // rend { min, max, minInclus, maxInclus } (bornes en euros, null si ouverte), ou null si illisible.
   function tranche(txt) {
     if (!txt) return null;
-    var t = String(txt).replace(/[\s  ]/g, ""), r = { min: null, max: null }, m, ok = false;
+    var t = String(txt).replace(/[\s  .]/g, ""), r = { min: null, max: null, minInclus: false, maxInclus: false }, m, ok = false;
     var re = /(<=|>=|<|>)(\d+)/g;
     while ((m = re.exec(t))) {
       ok = true;
-      if (m[1][0] === "<") r.max = parseInt(m[2], 10); else r.min = parseInt(m[2], 10);
+      if (m[1][0] === "<") { r.max = parseInt(m[2], 10); r.maxInclus = m[1] === "<="; }
+      else { r.min = parseInt(m[2], 10); r.minInclus = m[1] === ">="; }
     }
     return ok ? r : null;
   }
+  // Place d'un chiffre d'affaires dans une tranche : -1 en dessous, 0 dedans, 1 au-dessus.
+  function placeTranche(t, ca) {
+    if (t.min !== null && (t.minInclus ? ca < t.min : ca <= t.min)) return -1;
+    if (t.max !== null && (t.maxInclus ? ca > t.max : ca >= t.max)) return 1;
+    return 0;
+  }
 
-  var api = { calcule: calcule, valeurAjoutee: valeurAjoutee, lisAvis: lisAvis, tranche: tranche, lireNombre: lireNombre,
+  var api = { calcule: calcule, vaManquante: vaManquante, valeurAjoutee: valeurAjoutee, lisAvis: lisAvis, tranche: tranche, placeTranche: placeTranche, lireNombre: lireNombre,
               postesReel: postesReel, REEL: REEL, BNC: BNC, TAUX: TAUX, ANNEES: ANNEES, LIGNES_AVIS: LIGNES_AVIS, SEUIL_CA: SEUIL_CA };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else racine.MoteurCFE = api;
