@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.160.0";
+  var VERSION = "1.160.1";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -1019,6 +1019,11 @@ window.MiniOutils = (function () {
              '" aria-expanded="' + ouverte + '" aria-controls="rubrique-' + cle + '"><span>' + titre + '</span>' + CHEVRON + '</button></h2>' +
              '<div class="groupe' + (classe ? ' ' + classe : '') + '" id="rubrique-' + cle + '"' + (ouverte ? '' : ' hidden') + '>' + contenu + '</div>';
     };
+    // Site, Mon espace et Réglages : titre qui déplie ses entrées, repliées à chaque chargement, dans le menu
+    // de gauche et sur téléphone. Dans le bandeau, la liste s'ouvre déjà sous son icône : simple intertitre.
+    var pli = function (titre) {
+      return '<button type="button" class="sous-menu-titre pli" aria-expanded="false"><span>' + titre + '</span>' + CHEVRON + '</button>';
+    };
     nav.innerHTML =
       // Petit écran : croix qui referme le volet (le bouton de la barre du haut est dessous).
       '<button type="button" id="fermer-menu" aria-label="Fermer le menu" title="Fermer le menu">' + ICONE_FERMER + '</button>' +
@@ -1037,20 +1042,20 @@ window.MiniOutils = (function () {
       // Résultats de la recherche : sous le champ dans le bandeau, à la place des catégories à gauche.
       '<div class="resultats-bandeau" id="resultats-bandeau" hidden></div>' +
       '<div class="defile">' +
-      // Accueil, manifeste, compte et dossiers : toujours affichés dans le menu de gauche, sans titre ;
+      // Accueil, manifeste, compte et dossiers : dans le menu de gauche, repliés sous Site et Mon espace ;
       // dans le bandeau, une liste comme les autres, sous une icône de maison.
       '<h2 class="titre-site"><button type="button" class="rubrique' + (/^(index|manifeste|connexion|dossiers|admin)\.html$/.test(page) ? ' ici' : '') +
       '" data-cle="site" aria-expanded="false" aria-controls="rubrique-site" aria-label="Accueil, compte et dossiers" title="Accueil, compte et dossiers">' + ICONE_ACCUEIL + '</button></h2>' +
       // Deux sous-menus, comme dans les catégories d'outils : Site et Mon espace (Réglages : bouton à part).
       '<div class="groupe libres" id="rubrique-site" hidden>' +
-      '<div class="sous-menu" role="group" aria-label="Site"><span class="sous-menu-titre" aria-hidden="true">Site</span>' +
+      '<div class="sous-menu pliable" role="group" aria-label="Site">' + pli("Site") +
       '<a class="entree" href="index.html"' + (page === "index.html" ? ' aria-current="page"' : '') +
       ' title="Accueil"><span class="num">' + ICONE_ACCUEIL + '</span><span class="lib">Accueil</span></a>' +
       '<a class="entree" href="manifeste.html"' + (page === "manifeste.html" ? ' aria-current="page"' : '') +
       ' title="Manifeste"><span class="num">' + ICONE_MANIFESTE + '</span><span class="lib">Manifeste</span></a>' +
       '<a class="entree" href="client"' + (page === "client.html" ? ' aria-current="page"' : '') +
       ' title="Espace client"><span class="num">' + ICONE_CLIENT + '</span><span class="lib">Espace client</span></a></div>' +
-      '<div class="sous-menu" role="group" aria-label="Mon espace"><span class="sous-menu-titre" aria-hidden="true">Mon espace</span>' +
+      '<div class="sous-menu pliable" role="group" aria-label="Mon espace">' + pli("Mon espace") +
       '<a class="entree" id="entree-compte" href="connexion.html"' + (page === "connexion.html" ? ' aria-current="page"' : '') +
       '><span class="num">' + ICONE_COMPTE + '</span><span class="lib"></span></a>' +
       '<a class="entree" href="dossiers.html"' + (page === "dossiers.html" ? ' aria-current="page"' : '') +
@@ -1087,12 +1092,12 @@ window.MiniOutils = (function () {
       ' title="Kit de communication"><span class="num">' + ICONE_GOODIES + '</span>' +
       '<span class="lib">Kit de communication</span></a>') + '</div>' +
       // Réglages (depuis 1.151.20) : dans le bandeau, un bouton à part, après « À propos », qui ouvre
-      // l'apparence et le rangement des outils ; dans le menu de gauche, le bloc reste en fin de liste.
+      // l'apparence et le rangement des outils ; dans le menu de gauche, un menu replié en fin de liste.
       '<h2 class="titre-site titre-reglages"><button type="button" class="rubrique" data-cle="reglages" aria-expanded="false" aria-controls="rubrique-reglages" ' +
       'aria-label="Réglages : apparence et rangement des outils" title="Réglages : apparence et rangement des outils">' + ICONE_REGLAGES + '</button></h2>' +
       '<div class="groupe libres" id="rubrique-reglages" hidden>' +
       // Réglages : toujours affiché, même sans le bouton d'installation (masqué dans l'application), pour l'apparence.
-      '<div class="sous-menu sous-menu-reglages" role="group" aria-label="Réglages"><span class="sous-menu-titre" aria-hidden="true">Réglages</span>' +
+      '<div class="sous-menu pliable sous-menu-reglages" role="group" aria-label="Réglages">' + pli("Réglages") +
       // Installer l'application : même fonctionnement que le bouton du pied du menu (voir installation).
       '<button type="button" class="entree" id="entree-installer" title="Installer le Fil d’Ariane comme une application sur ce poste"><span class="num">' + icone("installer", 14) +
       '</span><span class="lib">Installer l’application</span></button>' +
@@ -1257,8 +1262,21 @@ window.MiniOutils = (function () {
     var rubriquesSeules = function () { return rubriques().filter(function (b) { return b.getAttribute("data-cle") !== "plus"; }); };
     // Titres placés dans « Plus » : de simples intertitres quand le menu est en bandeau.
     var dansPlus = function (b) { return !!b.closest("#rubrique-plus"); };
+    // Site, Mon espace, Réglages : déplie celui de « choisi » (aucun sans lui) et replie les autres ;
+    // dans le bandeau, tous restent dépliés et leurs titres ne sont plus des boutons.
+    var deplieBloc = function (choisi) {
+      var fixe = enBandeau();
+      Array.prototype.forEach.call(nav.querySelectorAll(".pli"), function (b) {
+        var oui = fixe || b === choisi;
+        b.setAttribute("aria-expanded", String(oui));
+        b.parentNode.classList.toggle("deplie", oui);
+        if (fixe) b.setAttribute("aria-disabled", "true"); else b.removeAttribute("aria-disabled");
+        b.tabIndex = fixe ? -1 : 0;
+      });
+    };
     // Déplie une seule catégorie (aucune sans « cle ») et replie les autres.
     var deplie = function (cle) {
+      deplieBloc();
       rubriques().forEach(function (b) {
         var oui = b.getAttribute("data-cle") === cle;
         if (b.getAttribute("aria-disabled") !== "true") b.setAttribute("aria-expanded", String(oui));
@@ -1330,6 +1348,13 @@ window.MiniOutils = (function () {
     try { localStorage.removeItem("mini-outils-rubriques-repliees"); } catch (e) {}
 
     nav.addEventListener("click", function (e) {
+      var t = e.target.closest(".pli");
+      if (t && !enBandeau()) {
+        var ouvre = t.getAttribute("aria-expanded") !== "true";
+        deplie();
+        if (ouvre) { deplieBloc(t); t.parentNode.scrollIntoView({ block: "nearest" }); }   // Réglages, en fin de liste : son contenu reste visible
+        return;
+      }
       var b = e.target.closest(".rubrique");
       if (!b || b.getAttribute("aria-disabled") === "true") return;
       var ouvrir = b.getAttribute("aria-expanded") !== "true";
@@ -1489,10 +1514,10 @@ window.MiniOutils = (function () {
     };
     nav.addEventListener("keydown", function (e) {
       if (petit.matches || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || !/^Arrow/.test(e.key)) return;
-      var ici = e.target.closest(".rubrique, .entree");
+      var ici = e.target.closest(".rubrique, .pli, .entree");
       if (!ici || ici.closest("#resultats-bandeau")) return;
       var va = function (x) { if (x) { e.preventDefault(); x.focus(); } };
-      var titre = ici.classList.contains("rubrique"), pas = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : -1, l;
+      var titre = ici.matches(".rubrique, .pli"), pas = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : -1, l;
       if (enBandeau()) {
         l = visibles(".rubrique").filter(function (b) { return !dansPlus(b); });
         if (/Left|Right/.test(e.key)) {
@@ -1508,13 +1533,14 @@ window.MiniOutils = (function () {
         return;
       }
       if (/Left|Right/.test(e.key)) {
-        var cible = titre ? ici : ici.closest(".groupe") && nav.querySelector('.rubrique[aria-controls="' + ici.closest(".groupe").id + '"]');
+        var bloc = ici.closest(".pliable");
+        var cible = titre ? ici : bloc ? bloc.querySelector(".pli") : ici.closest(".groupe") && nav.querySelector('.rubrique[aria-controls="' + ici.closest(".groupe").id + '"]');
         if (!cible || !cible.offsetParent) return;
         if (titre && (ici.getAttribute("aria-expanded") === "true") !== (pas > 0)) { e.preventDefault(); ici.click(); }
         else if (!titre && pas < 0) va(cible);
         return;
       }
-      l = visibles(".defile .rubrique, .defile .entree");
+      l = visibles(".defile .rubrique, .defile .pli, .defile .entree");
       va(l[l.indexOf(ici) + pas]);
     });
 

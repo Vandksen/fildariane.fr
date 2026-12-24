@@ -192,6 +192,8 @@ body { --menu: 240px; display: grid; grid-template-columns: var(--menu) minmax(0
   body:not(.menu-replie) #menu .pied { padding-left: 18px; padding-right: 12px; font-family: var(--sans); }
   body:not(.menu-replie) #menu .sous-menu-titre { font-family: var(--sans); font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; }
   body:not(.menu-replie) #menu .sous-menu { border-top: 0; margin-top: 2px; padding-top: 0; }
+  body:not(.menu-replie) #menu .groupe .pliable:not(:first-child), body:not(.menu-replie) #menu #rubrique-reglages .pliable { margin-top: 6px; }
+  body:not(.menu-replie) #menu .pli { width: calc(100% - 4px); margin: 0 2px; padding: 4px 8px; font-size: 12px; line-height: 1.4; }
   body:not(.menu-replie) #menu .entree { padding: 5px 10px; font-size: 13.5px; }
 }
 .logo {
@@ -212,7 +214,7 @@ body { --menu: 240px; display: grid; grid-template-columns: var(--menu) minmax(0
 .marque .nom { font-family: 'Inter Tight', sans-serif; font-weight: 700; font-size: 21px; letter-spacing: -0.01em; }
 .marque .nom em { font-family: 'Instrument Serif', serif; font-style: italic; font-weight: 400; font-size: 1.3em; letter-spacing: 0; }
 #menu h2:not(:first-child) { margin-top: 15px; }
-/* Accueil, compte et dossiers : sans titre et toujours affichés, sauf dans le bandeau. */
+/* Site, Mon espace et Réglages : l'enveloppe est toujours là (sauf dans le bandeau), ses blocs sont pliables (.pli). */
 #menu h2.titre-site, .pile-bandeau, .resultats-bandeau { display: none; }
 #menu .libres[hidden] { display: block !important; }
 /* Titre de catégorie : un bouton qui replie ou déplie ses entrées (accordéon). */
@@ -297,6 +299,15 @@ body { --menu: 240px; display: grid; grid-template-columns: var(--menu) minmax(0
 .sous-menu:not(.sous-menu-reglages):not(:has(.entree:not([hidden]))) { display: none; }
 .sous-menu:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .sous-menu-titre { display: block; padding: 6px 12px 2px; font-family: var(--mono); font-size: 10px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--on-blue-muted); }
+/* Site, Mon espace, Réglages : titres pliables (commun.js, deplieBloc), au dessin des titres de catégorie. */
+.sous-menu.pliable:not(.deplie) > :not(.pli) { display: none !important; }
+#menu .pli { display: flex; align-items: center; width: 100%; margin: 0; border: 0; border-radius: 6px; background: none; text-align: left; cursor: pointer; transition: background .15s, color .15s; }
+#menu .pli:hover { background: color-mix(in srgb, var(--on-blue) 10%, transparent); color: var(--on-blue); }
+#menu .pli .chevron { flex: none; margin-left: auto; transition: transform .15s; }
+#menu .pli[aria-expanded="false"] .chevron { transform: rotate(-90deg); }
+#menu .pliable:not(.deplie):has([aria-current="page"]) > .pli { color: var(--blue-texte); }   /* page affichée dans un bloc replié */
+#menu .pli[aria-disabled="true"] { background: none; color: var(--on-blue-muted); cursor: default; }
+#menu .pli[aria-disabled="true"] .chevron { display: none; }
 .entree[aria-current="page"] { background: var(--voile-bleu); color: var(--blue-texte); font-weight: 500; }
 .entree[aria-current="page"] .num { color: var(--blue-texte); }
 /* Texte réservé aux lecteurs d'écran. */
@@ -1536,6 +1547,8 @@ body.avec-filtres { grid-template-columns: var(--menu) 300px minmax(0, 1fr); }
   .champ input[type="text"], .champ input[type="number"], .champ input[type="date"], .champ select,
   .saisie, .saisie-champ, #filtres input[type="search"], .menu-liste input, #recherche-accueil { font-size: calc(16px / var(--zoom)); }
   .entree { padding: 11px 12px; font-size: 16px; }
+  #menu .pliable { margin-top: 0; padding-top: 0; border-top: 0; }
+  #menu .pli { min-height: 44px; padding: 4px 12px; font-size: 11px; letter-spacing: .14em; }
   /* Les catégories d'outils se déplient comme sur ordinateur ; les autres restent dépliées,
      leurs titres ne sont plus des boutons. */
   #menu .groupe:not(.outil)[hidden] { display: block !important; }
