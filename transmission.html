@@ -38,6 +38,7 @@ table.saisie-table input[type="text"], table.saisie-table select, .entete-societ
 }
 table.saisie-table input.droite, .parametres input.droite { text-align: right; }
 table.saisie-table input:focus, .entete-societe input:focus, .entete-societe select:focus, .parametres input:focus { outline: 2px solid var(--blue); outline-offset: 1px; border-color: var(--blue); }
+table.saisie-table input.erreur, .entete-societe input.erreur, .parametres input.erreur { border-color: var(--rouge); background: var(--voile-rouge); }
 table.saisie-table td.lib { font-family: var(--sans); font-size: 14px; white-space: normal; min-width: 170px; }
 table.saisie-table th { padding-right: 8px; }
 table.saisie-table td.calcule { color: var(--muted); }
@@ -78,6 +79,8 @@ table.saisie-table tr.accordeon td .aide-retraitement { margin: 2px 0 4px 20px; 
 table.saisie-table tr.ligne-ecart.suite td { border-top: 0; padding-top: 0; }
 table.saisie-table tr.titre-groupe td { padding-top: 10px; font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); }
 .entete-exercice { display: grid; gap: 4px; min-width: 112px; }
+/* Écran de 1 280 px : l'aide d'un retraitement passe à la ligne au lieu d'élargir tout le tableau. */
+table.saisie-table tr.titre-groupe td { white-space: normal; }
 /* Une société : un encadré clair dans le cadre « Sociétés détenues ». */
 .societe { border: 1px solid var(--line); border-radius: var(--rayon-l); padding: 16px 18px 18px; margin-top: 18px; background: var(--cream); }
 .societe table.saisie-table input, .societe .parametres input, .societe .entete-societe input, .societe .entete-societe select { background: var(--paper); }
@@ -423,6 +426,20 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
   // Saisie en % (« 20 ») -> fraction (0,2), ou valeur par défaut.
   function fraction(txt, defaut) { var v = T.lit(txt); return v === null ? defaut : v / 100; }
   function somme(txt, defaut) { var v = T.litMontant(txt); return v === null ? (defaut === undefined ? null : defaut) : v; }   // montant en euros
+  // Case remplie mais illisible : en rouge, et citée dans les points d'attention. Sans cela, elle sort du calcul en silence.
+  var EN_TAUX = /(^|\.)poids$|^(detention|decote|taux|mEbe|mRex|mCa|coefReel|coefNorm)$/;
+  function signaleIllisibles(alertes) {
+    Array.prototype.forEach.call(document.querySelectorAll('#contenu input[inputmode="decimal"]'), function (c) {
+      var cle = c.getAttribute("data-cle") || "", euro = cle ? !EN_TAUX.test(cle) : c.id === "anterieur";
+      var ko = c.value.trim() !== "" && (euro ? T.litMontant : T.lit)(c.value) === null;
+      c.classList.toggle("erreur", ko);
+      if (ko) c.setAttribute("aria-invalid", "true"); else c.removeAttribute("aria-invalid");
+      if (!ko) return;
+      var bloc = c.closest("[data-societe]"), s = bloc && etat.societes[+bloc.getAttribute("data-societe")];
+      var nom = c.getAttribute("aria-label") || (c.labels && c.labels[0] && c.labels[0].firstChild.textContent.trim()) || "Case";
+      alertes.push((s && s.nom ? s.nom + " : " : "") + nom + ", « " + c.value.trim().slice(0, 24) + " » n'est pas lisible. La case est ignorée dans le calcul : corrigez-la.");
+    });
+  }
   function valeur(txt, defaut) { var v = T.lit(txt); return v === null ? (defaut === undefined ? null : defaut) : v; }
   function el(tag, classe, texte) {
     var e = document.createElement(tag);
@@ -1303,6 +1320,8 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
     if ($("anterieurs").checked && !somme($("anterieur").value)) alertes.push("Rappel fiscal coché, mais aucun montant de donation antérieure n'est saisi.");
     if (dutreil) alertes.push("Dutreil : engagement individuel de conservation de 6 ans pour les transmissions depuis le 21 février 2026 (loi de finances pour 2026). Vérifiez le texte en vigueur à la date de l'acte.");
 
+    signaleIllisibles(alertes);
+
     var ul = $("alertes");
     ul.textContent = "";
     alertes.forEach(function (a) { ul.appendChild(el("li", "", a)); });
@@ -1620,9 +1639,23 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
 
   // ---------- Dossiers : l'état de la page est enregistré avec les champs ----------
   M.etatDossier({
-    lit: function () { return JSON.parse(JSON.stringify(etat)); },
-    ecrit: function (e) { etat = normalise(JSON.parse(JSON.stringify(e))); dessine(); }
+    // lecture : 2 depuis que les négatifs entre parenthèses ou avec le moins à la fin sont lus. Un dossier plus ancien
+    // qui en contient les voyait ignorés : son résultat change, on le dit à l'ouverture.
+    lit: function () { var e = JSON.parse(JSON.stringify(etat)); e.lecture = 2; return e; },
+    ecrit: function (e) {
+      var ancien = e && Array.isArray(e.societes) && e.lecture !== 2 && negatifsIgnores(e);
+      etat = normalise(JSON.parse(JSON.stringify(e)));
+      dessine();
+      if (ancien) setTimeout(function () { M.notifie("Ce dossier contient un négatif écrit « (1 000) » ou « 1 000- », ignoré jusqu'ici. Il est maintenant compté : vérifiez la valorisation.", { duree: 15000 }); }, 600);
+    }
   });
+  function negatifsIgnores(e) {
+    var neg = function (t) { t = String(t == null ? "" : t).trim(); return /^\(.*\d.*\)|\d\s*(€|EUR)?\s*[-\u2212\u2013]$/.test(t) && T.litMontant(t) !== null; };
+    return neg($("anterieur").value) || (e.actifs || []).concat(e.passifs || []).some(function (a) { return neg(a.montant); }) ||
+      e.societes.some(function (s) {
+        return [s.valeurBrute, s.loyer, s.expertise].some(neg) || (s.exercices || []).some(function (x) { return Object.keys(x.v || {}).some(function (k) { return neg(x.v[k]); }); });
+      });
+  }
   document.addEventListener("mini-outils-reinitialise", function () { etat = exemple(); dessine(); });
 
   etat = exemple();

@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.163.3";
+  var VERSION = "1.164.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -3309,8 +3309,118 @@ window.MiniOutils = (function () {
     if (b) b.firstChild.textContent = texteMaj(b.getAttribute("data-version"));
   }
   document.addEventListener("drop", function (e) {
-    if (e.dataTransfer && e.target.closest && e.target.closest("#contenu, dialog")) noteDepot(e.dataTransfer.files);
+    if (!e.dataTransfer || !e.target.closest || !e.target.closest("#contenu, dialog")) return;
+    var l = Array.prototype.slice.call(e.dataTransfer.files);
+    // Compté seulement si une zone de l'outil l'a pris : ailleurs dans la page, rien n'est lu.
+    setTimeout(function () { if (e.defaultPrevented && !e.horsZone) noteDepot(l); }, 0);
   }, true);
+
+  // ---------- Fichier déposé hors d'une zone de dépôt ----------
+  // Un FEC propose le Lecteur de FEC, un PDF une courte liste d'outils ; rien ne s'ouvre sans accord. Sans cela, le
+  // navigateur quitterait la page pour afficher le fichier. Les « .ariane » passent avant (dossiers.js).
+  // Le fichier rejoint l'autre page par une base du navigateur, effacée dès la lecture : il ne quitte pas le poste.
+  var DEPOTS_PDF = [["recap-ca3.html", "Déclarations de TVA"], ["cotisations-urssaf.html", "Courrier de cotisations"], ["releve-carte.html", "Relevé de carte bancaire"]];
+  var LIT_FEC = ["lecteur-fec.html", "controle-coherence.html", "supervision-tenue.html", "cutoff.html"];
+  var CLE_DEPOT = "mini-outils-depot-attente", BASE_DEPOT = "mini-outils-depot";
+  function pageCourante() { return location.pathname.split("/").pop() || "index.html"; }
+  function entreeFichier() {
+    var c = document.querySelector("input.lecteur-fichier");
+    return c && !c.closest("[inert]") ? c : null;
+  }
+  function accepte(entree, f) {
+    var ext = (/\.[a-z0-9]+$/i.exec(f.name) || [""])[0].toLowerCase();
+    return !!ext && (entree.accept || "").toLowerCase().split(/\s*,\s*/).some(function (a) { return a === ext || (a === "image/*" && /^image\//.test(f.type)) || (a && a === f.type); });
+  }
+  function natureFichier(f) {
+    if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") return Promise.resolve("pdf");
+    if (!/\.(txt|csv|tsv)$/i.test(f.name)) return Promise.resolve("");
+    if (/^\d{9}FEC\d{8}/i.test(f.name)) return Promise.resolve("fec");
+    return f.slice(0, 2000).text().then(function (t) { return /JournalCode/i.test(t) && /CompteNum/i.test(t) ? "fec" : ""; }, function () { return ""; });
+  }
+  function donneFichiers(entree, l) {
+    var t = new DataTransfer();
+    (entree.multiple ? l : l.slice(0, 1)).forEach(function (f) { t.items.add(f); });
+    entree.files = t.files;
+    entree.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+  function baseDepot(faire) {
+    return new Promise(function (ok, ko) {
+      var d = indexedDB.open(BASE_DEPOT, 1);
+      d.onupgradeneeded = function () { d.result.createObjectStore("fichiers"); };
+      d.onerror = function () { ko(d.error); };
+      d.onsuccess = function () {
+        var b = d.result, t = b.transaction("fichiers", "readwrite"), r = faire(t.objectStore("fichiers"));
+        t.oncomplete = function () { b.close(); ok(r && r.result); };
+        t.onerror = t.onabort = function () { b.close(); ko(t.error); };
+      };
+    });
+  }
+  function effaceDepot() { try { localStorage.removeItem(CLE_DEPOT); indexedDB.deleteDatabase(BASE_DEPOT); } catch (e) {} }
+  function envoieFichiers(l, page) {
+    try { localStorage.setItem(CLE_DEPOT, String(Date.now())); } catch (e) {}
+    baseDepot(function (m) { return m.put(l, "attente"); }).then(function () {
+      sessionStorage.setItem(CLE_DEPOT, page);
+      location.href = page;
+    }).catch(function () { effaceDepot(); notifie("Le fichier n'a pas pu être transmis. Ouvrez l'outil, puis déposez-le dans sa zone.", { erreur: true, duree: 9000 }); });
+  }
+  // À l'arrivée dans l'outil : le fichier est remis à sa zone de dépôt, comme s'il y avait été déposé.
+  function recoitFichiers() {
+    var page = null, depuis = 0;
+    try { page = sessionStorage.getItem(CLE_DEPOT); sessionStorage.removeItem(CLE_DEPOT); depuis = +localStorage.getItem(CLE_DEPOT) || 0; } catch (e) { return; }
+    if (page !== pageCourante()) { if (depuis && Date.now() - depuis > 60000) effaceDepot(); return; }
+    baseDepot(function (m) { return m.get("attente"); }).then(function (l) {
+      effaceDepot();
+      if (!l || !l.length) return;
+      var c = entreeFichier();
+      if (c) donneFichiers(c, l);
+    }).catch(effaceDepot);
+  }
+  function nomOutil(page) { return OUTILS.filter(function (x) { return x.fichier === page; })[0].nom; }
+  function texteDepot(l) {
+    return "« " + l[0].name + " »" + (l.length > 1 ? " et " + (l.length - 1) + " autre" + (l.length > 2 ? "s" : "") : "") + ". Lu sur votre poste, jamais envoyé." +
+      (!saisieEnCours ? "" : document.querySelector("#ongletDossier") ? " La saisie en cours ici reste proposée à la reprise." : " La saisie en cours ici ne sera pas gardée.");
+  }
+  function choisitOutil(l) {
+    var d = document.createElement("dialog");
+    d.className = "confirmation choix-outil";
+    d.setAttribute("aria-labelledby", "choix-outil-titre");
+    d.setAttribute("aria-describedby", "choix-outil-texte");
+    d.innerHTML = '<p class="confirmation-titre" id="choix-outil-titre">Ouvrir ce PDF dans quel outil ?</p><p class="confirmation-texte" id="choix-outil-texte"></p><div class="choix-outil-liste"></div>' +
+      '<div class="confirmation-actions"><button class="btn ghost" type="button" data-choix="non">Annuler</button></div>';
+    d.querySelector(".confirmation-texte").textContent = texteDepot(l);
+    DEPOTS_PDF.forEach(function (x) {
+      var b = document.createElement("button"), s = document.createElement("strong"), a = document.createElement("small");
+      b.type = "button";
+      s.textContent = nomOutil(x[0]); a.textContent = x[1];
+      b.appendChild(s); b.appendChild(a);
+      b.addEventListener("click", function () { d.close(); envoieFichiers(l, x[0]); });
+      d.querySelector(".choix-outil-liste").appendChild(b);
+    });
+    d.addEventListener("click", function (e) { if (e.target === d || e.target.closest('[data-choix="non"]')) d.close(); });
+    d.addEventListener("close", function () { d.remove(); });
+    document.body.appendChild(d);
+    d.showModal();
+    d.querySelector('[data-choix="non"]').focus();
+  }
+  function avecFichiers(e) { return !!e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], "Files") !== -1; }
+  // Écoutés sur la fenêtre, après les zones de l'outil et avant le script de la page : un dépôt déjà pris est « defaultPrevented ».
+  window.addEventListener("dragover", function (e) { if (!e.defaultPrevented && avecFichiers(e)) e.preventDefault(); });
+  window.addEventListener("drop", function (e) {
+    if (e.defaultPrevented || !avecFichiers(e)) return;
+    e.preventDefault();
+    e.horsZone = true;
+    var l = Array.prototype.slice.call(e.dataTransfer.files);
+    if (!l.length || document.querySelector("dialog[open]")) return;
+    natureFichier(l[0]).then(function (nature) {
+      // L'outil ouvert attend ce fichier : c'est sa zone qui le reçoit, comme avant.
+      var ici = nature === "fec" ? LIT_FEC.indexOf(pageCourante()) !== -1 :
+        Array.prototype.some.call(document.querySelectorAll("#fichier, input.lecteur-fichier, #fichiersAnnexes"), function (c) { return !c.closest("[inert]") && accepte(c, l[0]); });
+      if (ici) notifie("Cette page lit ce fichier : " + (document.querySelector("#fichier[hidden]") ? "passez par son bouton d'import." : "déposez-le dans la zone prévue."), { duree: 6000 });
+      else if (nature === "fec") confirmer("Ouvrir ce FEC ?", texteDepot(l), "Ouvrir le Lecteur de FEC", function () { envoieFichiers(l, "lecteur-fec.html"); }, true);
+      else if (nature === "pdf") choisitOutil(l);
+      else notifie(/\.(ariane|fa|mo)$/i.test(l[0].name) ? "Pour ouvrir un fichier .ariane, passez par « Mes dossiers »." : "Aucun outil ne lit « " + (l[0].name.length > 40 ? l[0].name.slice(0, 39) + "…" : l[0].name) + " » déposé ici. Rien n'a changé.", { duree: 7000 });
+    });
+  });
   document.addEventListener("change", function (e) { if (e.target.type === "file") noteDepot(e.target.files); }, true);
   function texteMaj(version) { return "Version " + version + " disponible" + (fichierDepose ? ". Le fichier déposé pourra être à redéposer." : ""); }
   function proposeMaj(version) {
@@ -3933,6 +4043,43 @@ window.MiniOutils = (function () {
     });
   }
 
+  // Colonne, ligne ou bloc copié d'un tableur : une cellule par case de montant, vers le bas et vers la droite. Les lignes
+  // et colonnes calculées, sans case, sont sautées. Tout ou rien : si le bloc dépasse ou si une valeur est illisible, rien
+  // n'est écrit. Rend faux quand la case n'est pas dans un tableau de saisie.
+  function colleBloc(c, texte) {
+    var td = c.closest("td, th"), tr = td && td.parentNode;
+    if (!tr || !tr.closest("table") || tr.closest("dialog")) return false;
+    var caseDe = function (ligne, col) {
+      var l = ligne.cells[col] ? ligne.cells[col].querySelectorAll("input[inputmode=decimal]") : [];
+      return l.length === 1 && l[0].offsetParent && !l[0].disabled && !l[0].readOnly ? l[0] : null;
+    };
+    if (caseDe(tr, td.cellIndex) !== c) return false;
+    var bloc = texte.replace(/\r\n?/g, "\n").replace(/\n+$/, "").split("\n").map(function (l) { return l.split("\t").map(function (v) { return v.trim(); }); });
+    var large = Math.max.apply(null, bloc.map(function (l) { return l.length; })), haut = bloc.length;
+    var cols = [], lignes = [], i;
+    for (i = td.cellIndex; i < tr.cells.length; i++) if (caseDe(tr, i)) cols.push(i);
+    for (var x = tr; x; x = x.nextElementSibling) if (x.cells && caseDe(x, td.cellIndex)) lignes.push(x);
+    var refuse = function (motif) { notifie("Rien n'a été collé : " + motif, { erreur: true, duree: 9000 }); return true; };
+    if (large > cols.length) return refuse(large + " colonnes copiées, " + cols.length + " à remplir à partir de cette case.");
+    if (haut > lignes.length) return refuse(haut + " lignes copiées, " + lignes.length + " à remplir à partir de cette case.");
+    var poses = [], fautive = "", sansCase = false;
+    bloc.forEach(function (l, a) {
+      l.forEach(function (v, b) {
+        var k = caseDe(lignes[a], cols[b]);
+        if (/^-\s*€?$/.test(v)) v = "0";   // zéro du format comptable d'Excel
+        if (!k) { if (v) sansCase = true; return; }
+        if (isNaN(centimes(v)) && isNaN(centiemes(v)) && !fautive) fautive = v;
+        poses.push([k, v, k.value]);
+      });
+    });
+    if (fautive) return refuse(cite(fautive) + " n'est pas un nombre.");
+    if (sansCase) return refuse("le bloc ne suit pas les cases du tableau.");
+    var ecris = function (n) { poses.forEach(function (p) { p[0].value = p[n]; p[0].dispatchEvent(new Event("input", { bubbles: true })); p[0].dispatchEvent(new Event("change", { bubbles: true })); }); };
+    ecris(1);
+    annulable(poses.length + " montants collés" + (large === 1 ? ", un par ligne." : haut === 1 ? ", un par colonne." : "."), function () { ecris(2); }, "Montants d'avant remis.");
+    return true;
+  }
+
   // Champs de montant et de date : saisie à la souris et au clavier, sur tous les outils.
   var CHAMP_DATE = ".date-champ input, input[placeholder='jj/mm/aaaa' i]";
   function saisieChamps() {
@@ -3957,7 +4104,8 @@ window.MiniOutils = (function () {
       if (c && e.target === c && document.activeElement === c && c.value && c.selectionStart === c.selectionEnd) c.select();
     });
     // Date collée avec des espaces autour ou dedans : nettoyée avant la limite de dix caractères du champ.
-    // Plusieurs montants collés dans une seule case : la valeur est refusée, jamais réunie en un seul nombre.
+    // Plusieurs montants collés : répartis dans le tableau à partir de la case choisie (colleBloc). Hors d'un tableau,
+    // la valeur est refusée, jamais réunie en un seul nombre.
     document.addEventListener("paste", function (e) {
       var c = e.target, colle = e.clipboardData && e.clipboardData.getData("text/plain");
       if (!colle || !c.matches || c.readOnly || c.disabled) return;
@@ -3969,6 +4117,7 @@ window.MiniOutils = (function () {
         insere(c, dateFr(d));
       } else if (c.matches("input[inputmode=decimal]") && /[\t\r\n]/.test(colle.trim())) {
         e.preventDefault();
+        if (colleBloc(c, colle)) return;
         insere(c, colle.trim().split(/\s*[\t\r\n]+\s*/).join(" / "));
       }
     });
@@ -4416,6 +4565,7 @@ window.MiniOutils = (function () {
   lienPage();
   // Après la réinitialisation (qui relève les données de départ au même moment).
   document.addEventListener("DOMContentLoaded", recoitScanner);
+  document.addEventListener("DOMContentLoaded", recoitFichiers);
   chargeDossiers();
 
   return { VERSION: VERSION, $: $, centimes: centimes, taux: centiemes, ecritureMontant: ecritureMontant, refusMontants: refusMontants, refusDate: refusDate, refusColonnes: refusColonnes, deux: deux, code6: code6, affiche: affiche, lireDate: lireDate,

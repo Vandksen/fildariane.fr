@@ -46,10 +46,15 @@
     if (s === "" || !/^-?\d*\.?\d*$/.test(s) || s === "." || s === "-") return null;
     return parseFloat(s);
   }
-  // Même lecture pour un montant en euros : le point des milliers est admis (« 12.000 », « 1.250,00 »).
+  // Même lecture pour un montant en euros, avec les écritures admises dans tous les outils (ecritureMontant, commun.js) :
+  // point des milliers (« 12.000 », « 1.250,00 »), négatif entre parenthèses ou avec le moins à la fin, « EUR ».
   function litMontant(txt) {
     if (nombre(txt)) return txt;
-    var s = String(txt === undefined || txt === null ? "" : txt).replace(/[\s\u00a0\u202f€]/g, "").replace(/[\u2212\u2013]/g, "-");
+    var t = String(txt === undefined || txt === null ? "" : txt).trim();
+    if (/[\t\r\n]/.test(t)) return null;   // plusieurs cellules collées
+    var s = t.replace(/[\s\u00a0\u202f€]/g, "").replace(/^EUR|EUR$/i, "").replace(/[\u2212\u2013]/g, "-");
+    var p = /^\(([\d.,]+)\)$/.exec(s), m = /^([\d.,]+)-$/.exec(s);
+    if (p) s = "-" + p[1]; else if (m) s = "-" + m[1];
     if (/^-?[1-9]\d{0,2}(\.\d{3})+(,\d*)?$/.test(s)) s = s.replace(/\./g, "");
     return lit(s);
   }
