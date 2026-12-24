@@ -749,3 +749,52 @@ $function$;
 grant execute on function public.depose_wiki_page(text, text, text) to anon, authenticated;
 -- Nouveau jeton (empreinte calculée hors de la base, le jeton lui-même n'y entre pas) :
 -- insert into public.wiki_jeton(empreinte) values ('<sha256 hex du jeton>');
+
+-- ---------------------------------------------------------------------------------------------
+-- 1.165.0 : fichiers d'un outil PRO gardés hors du dépôt public (Minotaure : moteur.js, catalogue.json).
+-- Lecture : comptes qui ont l'accès à l'outil (ou admin). Écriture : jamais par l'API, sauf la fonction
+-- depose_outil_prive, avec un jeton de dépôt de 24 h propre à cette table (seule l'empreinte est gardée).
+-- ---------------------------------------------------------------------------------------------
+create table if not exists public.outils_prives (
+  outil text not null check (outil ~ '^[a-z0-9-]+$'),
+  nom text not null check (nom ~ '^[a-z0-9.-]+$'),
+  contenu text not null,
+  modifie_le timestamptz not null default now(),
+  constraint outils_prives_pkey primary key (outil, nom)
+);
+alter table public.outils_prives enable row level security;
+revoke all on public.outils_prives from anon, authenticated;
+grant select on public.outils_prives to authenticated;
+drop policy if exists "outils_prives : lire avec l'accès à l'outil" on public.outils_prives;
+create policy "outils_prives : lire avec l'accès à l'outil" on public.outils_prives
+  for select to authenticated
+  using ((select public.est_admin()) or (not (select public.est_bloque()) and exists (
+    select 1 from public.acces a where a.compte = (select auth.uid()) and a.outil = outils_prives.outil)));
+
+create table if not exists public.outils_prives_jeton (
+  empreinte text primary key,
+  expire_le timestamptz not null default now() + interval '24 hours'
+);
+alter table public.outils_prives_jeton enable row level security;
+revoke all on public.outils_prives_jeton from anon, authenticated;
+
+create or replace function public.depose_outil_prive(jeton text, outil text, nom text, contenu text)
+returns void language plpgsql security definer set search_path to '' as $function$
+#variable_conflict use_variable
+begin
+  if jeton is null or not exists (
+    select 1 from public.outils_prives_jeton j
+    where j.empreinte = encode(sha256(convert_to(jeton, 'UTF8')), 'hex') and j.expire_le > now()
+  ) then
+    raise exception 'Jeton de dépôt refusé ou expiré' using errcode = '42501';
+  end if;
+  if coalesce(length(contenu), 0) = 0 or length(contenu) > 2000000 then
+    raise exception 'Fichier vide ou trop long';
+  end if;
+  insert into public.outils_prives as o (outil, nom, contenu, modifie_le)
+    values (depose_outil_prive.outil, depose_outil_prive.nom, depose_outil_prive.contenu, now())
+    on conflict on constraint outils_prives_pkey do update set contenu = excluded.contenu, modifie_le = now();
+end;
+$function$;
+revoke all on function public.depose_outil_prive(text, text, text, text) from public;
+grant execute on function public.depose_outil_prive(text, text, text, text) to anon, authenticated;

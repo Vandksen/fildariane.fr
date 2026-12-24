@@ -380,6 +380,22 @@ window.MiniCompte = (function () {
     });
   }
 
+  // ---------- Fichier d'un outil PRO (table protégée) ----------
+  // Table outils_prives : la base ne rend un fichier qu'aux comptes qui ont l'accès à l'outil
+  // (scripts/supabase.sql). Rend son contenu (texte).
+  function outilPrive(outil, nom) {
+    return jeton().then(function (j) {
+      return fetch(URL_PROJET + "/rest/v1/outils_prives?select=contenu&outil=eq." + encodeURIComponent(outil) + "&nom=eq." + encodeURIComponent(nom),
+        { headers: { apikey: CLE_PUBLIQUE, Authorization: "Bearer " + j }, cache: "no-store" });
+    }).then(function (rep) {
+      if (!rep.ok) { var e = new Error("Erreur " + rep.status); e.statut = rep.status; throw e; }
+      return rep.json();
+    }).then(function (l) {
+      if (!l || !l.length) { var e = new Error("Fichier introuvable ou accès refusé"); e.statut = 404; throw e; }
+      return l[0].contenu;
+    });
+  }
+
   // ---------- Verrou d'un outil PRO ----------
   // zone : élément de classe « zone-pro » qui contient « .contenu-pro » (l'outil) et « .verrou-pro »
   // (le cadre affiché par-dessus). L'outil est débloqué aussitôt d'après la session du poste, puis
@@ -434,7 +450,7 @@ window.MiniCompte = (function () {
            verifieCode: verifieCode, jetonDuLien: jetonDuLien, valideLien: valideLien,
            profil: profil, deconnecte: deconnecte, comptes: comptes, donneAcces: donneAcces, retireAcces: retireAcces,
            invite: invite, bloqueCompte: bloqueCompte, definitAdmin: definitAdmin, supprimeCompte: supprimeCompte, journal: journal, rapportsRoutine: rapportsRoutine, rapportRoutine: rapportRoutine, supprimeRapportRoutine: supprimeRapportRoutine, noteInvitation: noteInvitation, noteAnnonce: noteAnnonce, annonces: annonces, noteActivite: noteActivite,
-           fichierPrive: fichierPrive, pageWiki: pageWiki, verrouPro: verrouPro, domaineDe: domaineDe, categoriesDomaines: categoriesDomaines, definitCategorie: definitCategorie,
+           fichierPrive: fichierPrive, pageWiki: pageWiki, outilPrive: outilPrive, verrouPro: verrouPro, domaineDe: domaineDe, categoriesDomaines: categoriesDomaines, definitCategorie: definitCategorie,
            outilsPortail: outilsPortail, definitOutilPortail: definitOutilPortail,
            affectations: affectations, affecte: affecte, retireAffectation: retireAffectation };
 })();

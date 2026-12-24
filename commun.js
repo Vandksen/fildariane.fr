@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.164.1";
+  var VERSION = "1.165.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -110,6 +110,13 @@ window.MiniOutils = (function () {
     { fichier: "lecteur-fec.html", nom: "Lecteur de FEC", sous: "Lecture des données", type: "detail", mots: "fec fichier ecritures" },
     { fichier: "analyse-achats.html", nom: "Analyse des achats et ventes", sous: "Lecture des données", type: "detail", mots: "achats ventes fournisseurs clients" }
   ];
+  // Catégorie « Contrôles du FEC » du menu : Minotaure et la liste expliquée de ses contrôles (une vue de la même page).
+  // FEC_OUTIL : la seule entrée qui compte comme un outil (accès PRO, recherche, accueil), comme pour le wiki.
+  var CONTROLES_FEC = [
+    { fichier: "minotaure.html", nom: "Minotaure", pro: true, nouveau: "2026-12-24", mots: "minotaure minotaur controles fec fichier ecritures comptables revision cloture anomalies tva lettrage caisse doublons numerotation" },
+    { fichier: "minotaure.html#controles", nom: "Liste des contrôles", mots: "minotaure liste controles fec fonctionnement regles explication" }
+  ];
+  var FEC_OUTIL = [CONTROLES_FEC[0]];
   // Catégorie « Tableau de bord » du menu : outils qui s'appuient sur les comptes 4886 et 4887
   // tenus par cycle. Pour y ajouter une page :
   // une ligne ici, de la même forme que dans OUTILS.
@@ -782,13 +789,13 @@ window.MiniOutils = (function () {
     return 6;
   }
   function rechercheAccueil() {
-    var nombre = OUTILS.concat(ANALYSE, DASHBOARD).filter(function (o) { return !(o.horsCabinet && estCabinet()); }).length;
+    var nombre = OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD).filter(function (o) { return !(o.horsCabinet && estCabinet()); }).length;
     if ($("outils")) marqueHorsCabinet($("outils"));
     Array.prototype.forEach.call(document.querySelectorAll("[data-nombre-outils]"), function (n) { n.textContent = nombre; });
     var champ = $("recherche-accueil"), liste = $("resultats-accueil");
     if (!champ || !liste) return;
     var simple = function (t) { return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); };
-    var tous = OUTILS.concat(ANALYSE, DASHBOARD, REFERENTIEL, WIKI_OUTIL);
+    var tous = OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD, REFERENTIEL, WIKI_OUTIL);
     var trouves = [], active = 0;
     var dessine = function () {
       liste.textContent = "";
@@ -949,7 +956,7 @@ window.MiniOutils = (function () {
     var page = location.pathname.split("/").pop() || "index.html", suite = SUITES[page];
     var main = document.querySelector("main > .conteneur");
     if (!suite || !main) return;
-    var cible = OUTILS.concat(ANALYSE, DASHBOARD, REFERENTIEL, WIKI_OUTIL).filter(function (o) { return o.fichier === suite[0]; })[0];
+    var cible = OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD, REFERENTIEL, WIKI_OUTIL).filter(function (o) { return o.fichier === suite[0]; })[0];
     if (!cible || (cible.horsCabinet && estCabinet())) return;
     var a = document.createElement("a");
     a.className = "etape-suivante" + (cible.horsCabinet ? " hors-cabinet" : "");
@@ -1076,6 +1083,7 @@ window.MiniOutils = (function () {
       rubrique("fiscalite", "Fiscalité", entreesOutils(FISCALITE), "outil") +
       rubrique("conseil", "Conseil", entreesOutils(CONSEIL), "outil") +
       rubrique("analyse", "Analyse", entreesOutils(ANALYSE), "outil") +
+      rubrique("controles-fec", "Contrôles du FEC", entreesOutils(CONTROLES_FEC), "outil") +
       (!DASHBOARD.length ? "" : rubrique("dashboard", "Tableau de bord", DASHBOARD.map(function (o, i) {
         return '<a class="entree outil" href="' + o.fichier + '"' + (o.fichier === page ? ' aria-current="page"' : '') +
                ' title="' + o.nom + '"' + (o.mots ? ' data-mots="' + o.mots + '"' : '') + '><span class="lib">' + o.nom + '</span></a>';
@@ -1138,7 +1146,7 @@ window.MiniOutils = (function () {
       '<span><a class="compte-email" id="compte-email" href="connexion.html" hidden>Connecté</a>' +
       '<span id="pied-envoi">Saisies jamais envoyées</span> — <a class="version" href="versions.html" title="Version ' + VERSION + ' : nouveautés">v' + VERSION + '</a></span></div>';
     // Pastille PRO au bout de l'entrée de chaque outil PRO, et libellé de l'entrée du compte.
-    OUTILS.concat(ANALYSE, DASHBOARD, REFERENTIEL, WIKI_OUTIL).forEach(function (o) {
+    OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD, REFERENTIEL, WIKI_OUTIL).forEach(function (o) {
       var a = (o.pro || o.beta) && nav.querySelector('a.entree[href="' + o.fichier + '"]');
       if (a) a.insertAdjacentHTML("beforeend", o.pro ? PASTILLE_PRO : PASTILLE_BETA);
       var n = estNouveau(o) && nav.querySelector('a.entree[href="' + o.fichier + '"]');
@@ -1158,7 +1166,7 @@ window.MiniOutils = (function () {
         ["TVA", ["recap-ca3.html", "tva-avantages-nature.html", "marchand-de-biens.html", "regularisation-tva.html"]],
         ["Contrôle", ["supervision-tenue.html"]], ["Tableau de bord", ["cutoff.html"]]]],
       ["c-cloture", "Clôture", [["Écritures d'inventaire", ["fnp.html", "interets-courus.html", "decomposition-immeuble.html", "subventions.html", "revalorisation-loyer.html", "avantage-nature.html", "plafond-vehicule.html"]],
-        ["Révision", ["lecteur-fec.html", "controle-coherence.html", "analyse-achats.html", "combinaisons.html", "revue-tiers.html", "points-suspens.html"]]]],
+        ["Révision", ["lecteur-fec.html", "minotaure.html", "minotaure.html#controles", "controle-coherence.html", "analyse-achats.html", "combinaisons.html", "revue-tiers.html", "points-suspens.html"]]]],
       ["c-liasse", "Liasse", [["Impôts et taxes", ["tva-annee.html", "tvs.html", "cfe-plafonnement.html", "medecins-secteur1.html", "taxes-marque.html", "plus-values-is.html"]]]],
       ["c-restitution", "Restitution", [["", ["note-synthese.html", "reunion-synthese.html", "juridique-annuel.html"]]]],
       ["c-conseil", "Conseil", [["Dirigeant", ["remuneration-dirigeant.html", "recommandations.html", "transmission.html"]], ["Recouvrement", ["penalites-retard.html"]]]]
@@ -2163,7 +2171,7 @@ window.MiniOutils = (function () {
     if (!ecritures.length) return;
     var p = litPile();
     var page = pageCourante(), j = journal();
-    var outil = ONBOARDING.concat(PRODUCTION, CLOTURE, FISCALITE, CONSEIL, ANALYSE, DASHBOARD).filter(function (o) { return o.fichier === page; })[0];
+    var outil = ONBOARDING.concat(PRODUCTION, CLOTURE, FISCALITE, CONSEIL, ANALYSE, FEC_OUTIL, DASHBOARD).filter(function (o) { return o.fichier === page; })[0];
     p.lots.push({
       nom: outil ? outil.nom : document.title.split(" — ")[0],
       lignes: ecritures.map(function (e) {
@@ -2484,6 +2492,7 @@ window.MiniOutils = (function () {
     "juridique-annuel.html": [["pdf", "PDF justificatif", "Capitaux propres, affectation, comptes courants", "Interne"]],
     "resiliation-mission.html": [["pdf", "Courrier PDF", "La lettre de résiliation", "Client"]],
     "reunion-synthese.html": [["pdf", "PDF client", "Compte rendu à envoyer au client", "Client"], ["pdfInterne", "PDF interne", "Document interne au cabinet", "Interne"]],
+    "minotaure.html": [["exportPdf", "PDF de contrôle", "Les points relevés et les contrôles menés", "Interne"]],
     "supervision-tenue.html": [["exportPdf", "PDF de supervision", "Les constats de la supervision", "Interne"]],
     "analyse-achats.html": [["pdf", "Justificatif PDF", "L'analyse, pour le dossier", "Interne"]],
     "controle-coherence.html": [["pdf", "Justificatif PDF", "Le contrôle, pour le dossier", "Interne"]],
@@ -2953,8 +2962,8 @@ window.MiniOutils = (function () {
   // Étiquette du type d'outil (Calcul, Balance, Détail d'un compte) : sur la page de l'outil, à la
   // suite du surtitre au-dessus du titre ; sur l'accueil, sur la carte de chaque outil.
   function etiquettesType() {
-    var tous = OUTILS.concat(ANALYSE, DASHBOARD);
-    var pro = OUTILS.concat(ANALYSE, DASHBOARD, REFERENTIEL, WIKI_OUTIL).filter(function (o) { return o.pro; });
+    var tous = OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD);
+    var pro = OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD, REFERENTIEL, WIKI_OUTIL).filter(function (o) { return o.pro; });
     var etiquette = function (outil) {
       var t = TYPES[outil.type];
       if (!t) return null;
@@ -3324,7 +3333,7 @@ window.MiniOutils = (function () {
   // navigateur quitterait la page pour afficher le fichier. Les « .ariane » passent avant (dossiers.js).
   // Le fichier rejoint l'autre page par une base du navigateur, effacée dès la lecture : il ne quitte pas le poste.
   var DEPOTS_PDF = [["recap-ca3.html", "Déclarations de TVA"], ["cotisations-urssaf.html", "Courrier de cotisations"], ["releve-carte.html", "Relevé de carte bancaire"]];
-  var LIT_FEC = ["lecteur-fec.html", "controle-coherence.html", "supervision-tenue.html", "cutoff.html"];
+  var LIT_FEC = ["lecteur-fec.html", "controle-coherence.html", "supervision-tenue.html", "minotaure.html", "cutoff.html"];
   var CLE_DEPOT = "mini-outils-depot-attente", BASE_DEPOT = "mini-outils-depot";
   function pageCourante() { return location.pathname.split("/").pop() || "index.html"; }
   function entreeFichier() {
@@ -3728,7 +3737,7 @@ window.MiniOutils = (function () {
     var section = $("outils"), titres = section ? section.querySelectorAll("h3.cartes-titre") : [];
     if (!titres.length) return;
     var premier = titres[0];
-    var tous = OUTILS.concat(ANALYSE, DASHBOARD, REFERENTIEL, WIKI_OUTIL);
+    var tous = OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD, REFERENTIEL, WIKI_OUTIL);
     var raccourcis = document.createElement("div");
     raccourcis.className = "plus-utilises";
     // Sur ce poste : les outils les plus copiés d'abord (au moins deux copies), complétés par la liste fixe.
@@ -4267,7 +4276,7 @@ window.MiniOutils = (function () {
   function outilPage() {
     var page = location.pathname.split("/").pop() || "index.html";
     if (page === "mini-scanner.html") return null;   // un document déposé, aucun champ à garder
-    return OUTILS.concat(ANALYSE, DASHBOARD, HORS_MENU).filter(function (o) { return o.fichier === page; })[0] || null;
+    return OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD, HORS_MENU).filter(function (o) { return o.fichier === page; })[0] || null;
   }
   // Une page qui garde un choix hors de ses champs le déclare ici : { lit: function () → état,
   // ecrit: function (état) }. L'état est enregistré avec les champs et remis à l'ouverture.
@@ -4352,7 +4361,7 @@ window.MiniOutils = (function () {
   var CLE_DERNIER = "mini-outils-dernier-outil", repris = false;
   function noteDernierOutil(fiche) {
     var page = location.pathname.split("/").pop();
-    if (!enApplication() || !OUTILS.concat(ANALYSE, DASHBOARD, REFERENTIEL).some(function (o) { return o.fichier === page; })) return;
+    if (!enApplication() || !OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD, REFERENTIEL).some(function (o) { return o.fichier === page; })) return;
     try { localStorage.setItem(CLE_DERNIER, JSON.stringify({ page: page, fiche: fiche || "" })); } catch (e) {}
   }
   function repriseOutil() {
@@ -4580,7 +4589,7 @@ window.MiniOutils = (function () {
            envoieScanner: envoieScanner, fenetreLocal: fenetreLocal, brancheLocal: brancheLocal, aLaLigne: aLaLigne, afficheNote: afficheNote, calculs: calculs,
            TRACE_COMPTE: TRACE_COMPTE, touches: touches, notifie: notifie, annulable: annulable, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, etatPage: function () { return etatDeLaPage; },
            // Outils PRO : { cle (nom de la page sans « .html », utilisé dans la table « acces »), nom, fichier }.
-           outilsPro: OUTILS.concat(ANALYSE, DASHBOARD, REFERENTIEL, WIKI_OUTIL).filter(function (o) { return o.pro; }).map(function (o) {
+           outilsPro: OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD, REFERENTIEL, WIKI_OUTIL).filter(function (o) { return o.pro; }).map(function (o) {
              return { cle: o.fichier.replace(/\.html$/, ""), nom: o.nom, fichier: o.fichier };
            }) };
 })();
