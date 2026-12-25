@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.170.1";
+  var VERSION = "1.170.2";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -89,8 +89,10 @@ window.MiniOutils = (function () {
   // ils gardent l'encadré « Menu » des dossiers (outilPage).
   // Pour en retirer un : sa ligne de OUTILS vient ici.
   // Contrôle de cohérence : remplacé par Minotaure en 1.168.0 ; la page reste pour rouvrir les dossiers sauvegardés.
+  // Supervision de la tenue : remplacée par Minotaure en 1.170.2 ; même règle.
   var HORS_MENU = [
-    { fichier: "controle-coherence.html", nom: "Contrôle de cohérence", sous: "Contrôles", type: "balance", mots: "balance controle anomalies" }
+    { fichier: "controle-coherence.html", nom: "Contrôle de cohérence", sous: "Contrôles", type: "balance", mots: "balance controle anomalies" },
+    { fichier: "supervision-tenue.html", nom: "Supervision de la tenue", sous: "Contrôles", type: "detail", mots: "supervision tenue fec provisoire doublons lettrage caisse attente 471 tva od paie numerotation factures cabinet" }
   ];
   // horsCabinet: true : outil masqué en mode cabinet (html.categorie-cabinet, comptes du domaine
   // du cabinet) : absent du menu, de l'accueil, des recherches et des « Étape suivante ».
@@ -107,7 +109,6 @@ window.MiniOutils = (function () {
   // Catégorie « Analyse » du menu : contrôles et revues à partir de données collées.
   // Pour y ajouter une page : une ligne ici, de la même forme que dans OUTILS.
   var ANALYSE = [
-    { fichier: "supervision-tenue.html", nom: "Supervision de la tenue", sous: "Contrôles", type: "detail", nouveau: "2026-12-14", mots: "supervision tenue fec provisoire doublons lettrage caisse attente 471 tva od paie numerotation factures cabinet" },
     { fichier: "dates-week-end.html", nom: "Dates de week-end", sous: "Contrôles", type: "detail", mots: "dimanche ferie dates" },
     { fichier: "lecteur-fec.html", nom: "Lecteur de FEC", sous: "Lecture des données", type: "detail", mots: "fec fichier ecritures" },
     { fichier: "analyse-achats.html", nom: "Analyse des achats et ventes", sous: "Lecture des données", type: "detail", mots: "achats ventes fournisseurs clients" }
@@ -1170,7 +1171,7 @@ window.MiniOutils = (function () {
         ["Écritures courantes", ["extournes.html", "abo-mensuel.html"]],
         ["Dirigeant", ["loyer-bureau.html", "rem-gerance.html", "indemnites-km.html", "cotisations-urssaf.html"]],
         ["TVA", ["recap-ca3.html", "tva-avantages-nature.html", "marchand-de-biens.html", "regularisation-tva.html"]],
-        ["Contrôle", ["supervision-tenue.html"]], ["Tableau de bord", ["cutoff.html"]]]],
+        ["Tableau de bord", ["cutoff.html"]]]],
       ["c-cloture", "Clôture", [["Écritures d'inventaire", ["fnp.html", "interets-courus.html", "decomposition-immeuble.html", "subventions.html", "revalorisation-loyer.html", "avantage-nature.html", "plafond-vehicule.html"]],
         ["Révision", ["lecteur-fec.html", "minotaure.html", "minotaure.html#controles", "analyse-achats.html", "combinaisons.html", "revue-tiers.html", "points-suspens.html"]]]],
       ["c-liasse", "Liasse", [["Impôts et taxes", ["tva-annee.html", "tvs.html", "cfe-plafonnement.html", "medecins-secteur1.html", "taxes-marque.html", "plus-values-is.html"]]]],

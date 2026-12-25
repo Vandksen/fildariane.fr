@@ -119,7 +119,7 @@ Textes de référence conservés dans [`sources/`](sources/), sur lesquels les m
 | [`manifeste.html`](manifeste.html) | Pourquoi le Fil d’Ariane existe. |
 | [`securite.html`](securite.html) | Sécurité et confidentialité. |
 | [`logiciels-compatibles.html`](logiciels-compatibles.html) | Écritures à coller dans ACDCompta ou Sage Génération Experts. |
-| [`supervision-tenue-aide.html`](supervision-tenue-aide.html) | Fonctionnement de la Supervision de la tenue. |
+| [`supervision-tenue-aide.html`](supervision-tenue-aide.html) | Fonctionnement de la Supervision de la tenue (outil retiré, remplacé par Minotaure). |
 | [`documentation-client.html`](documentation-client.html) | Documentation de l'espace client. |
 | [`guide-bnc.html`](guide-bnc.html) | Guide fiscal BNC 2026 (outil PRO). |
 | [`reglement-pcg.html`](reglement-pcg.html), [`pcg.html`](pcg.html) | Règlement du PCG et plan de comptes. |
