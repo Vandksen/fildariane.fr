@@ -249,6 +249,8 @@
     var pages = [[]], contenu = pages[0], liens = [[]], images = [], champs = [[]], noms = {}, courante = 0;
     // Icône d'Ariane : un seul dessin par document, rangé avec les images (numéro dans « images »).
     var formeAriane = 0;
+    // Vrai quand le PDF produit porte les saisies de l'outil (doc.joindre).
+    var porteSaisies = false;
     // Deux champs ne peuvent pas porter le même nom : le second reçoit un numéro.
     var unique = function (nom) {
       nom = String(nom || "champ").replace(/[.()\\]/g, "_");
@@ -478,6 +480,7 @@
         // Contenu de l'outil joint au PDF (doc.joindre), pour le réimporter avec « Importer » :
         // fichier « fil-ariane.ariane » (même contenu qu'un export .ariane), en pièce jointe du PDF.
         var donnees = doc.joindre && window.MiniDossiers && window.MiniDossiers.contenuOutil ? window.MiniDossiers.contenuOutil() : null;
+        porteSaisies = !!donnees;
         if (donnees) {
           // JSON en ASCII : chaque caractère accentué est écrit \uXXXX, un caractère par octet.
           var json = JSON.stringify(donnees).replace(/[\u007f-\uffff]/g, function (c) { return "\\u" + ("000" + c.charCodeAt(0).toString(16)).slice(-4); });
@@ -510,9 +513,23 @@
         lien.click();
         document.body.removeChild(lien);
         setTimeout(function () { URL.revokeObjectURL(url); }, 10000);
+        if (porteSaisies) setTimeout(annonceReouverture, 0);
       }
     };
     return doc;
+  }
+
+  // Aux trois premiers justificatifs téléchargés sur ce poste : le PDF rouvre son dossier. Seulement s'il porte
+  // les saisies, donc jamais pour un document destiné au client. Un message déjà affiché passe avant.
+  var CLE_ANNONCE = "mini-outils-annonce-pdf";
+  function annonceReouverture() {
+    var M = window.MiniOutils, n = 3;
+    try { n = +localStorage.getItem(CLE_ANNONCE) || 0; } catch (e) {}
+    if (!M || !M.notifie || n >= 3 || document.querySelector("#message-bref.visible")) return;
+    try { localStorage.setItem(CLE_ANNONCE, String(n + 1)); } catch (e) { return; }
+    // Au doigt, un fichier ne se glisse pas : le message nomme la commande.
+    var doigt = window.matchMedia("(pointer: coarse)").matches;
+    M.notifie(doigt ? "PDF téléchargé. Pour rouvrir ce dossier : « Dossier », puis « Importer »." : "PDF téléchargé. Glissez-le sur cet outil pour rouvrir ce dossier.", { duree: 9000 });
   }
 
   // En-tête et pied communs à tous les justificatifs, y compris ceux qu'une page dessine

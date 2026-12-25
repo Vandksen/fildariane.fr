@@ -53,6 +53,8 @@ async function vue(nav, cote) {
     p.textContent = c.n;
     p.style.cssText = "position:absolute;right:-13px;top:-13px;width:26px;height:26px;border-radius:13px;background:#C2410C;color:#fff;font:700 15px/26px Arial,sans-serif;text-align:center";
     d.appendChild(p); document.documentElement.appendChild(d);
+    // Au-dessus des fenêtres de dialogue ouvertes, qui recouvrent tout le reste.
+    if (d.showPopover) { d.style.cssText += ";inset-inline-end:auto;inset-block-end:auto;margin:0;padding:0;background:transparent;overflow:visible"; d.popover = "manual"; d.showPopover(); }
   }), cibles);
   const fichier = path.join(SORTIE, cote + ".png");
   if (cadre) await cadre.screenshot({ path: fichier }); else await page.screenshot({ path: fichier });

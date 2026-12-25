@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.171.1";
+  var VERSION = "1.172.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -3460,8 +3460,12 @@ window.MiniOutils = (function () {
     var ext = (/\.[a-z0-9]+$/i.exec(f.name) || [""])[0].toLowerCase();
     return !!ext && (entree.accept || "").toLowerCase().split(/\s*,\s*/).some(function (a) { return a === ext || (a === "image/*" && /^image\//.test(f.type)) || (a && a === f.type); });
   }
+  // PDF qui porte les saisies d'un outil en pièce jointe (justificatif exporté par le site, pdf.js).
+  function porteSaisies(f) {
+    return f.arrayBuffer().then(function (t) { return /\/application#2[Ff]x-mini-outils/.test(new TextDecoder("latin1").decode(t)); }).catch(function () { return false; });
+  }
   function natureFichier(f) {
-    if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") return Promise.resolve("pdf");
+    if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") return porteSaisies(f).then(function (oui) { return oui ? "saisies" : "pdf"; });
     if (!/\.(txt|csv|tsv)$/i.test(f.name)) return Promise.resolve("");
     if (/^\d{9}FEC\d{8}/i.test(f.name)) return Promise.resolve("fec");
     return f.slice(0, 2000).text().then(function (t) { return /JournalCode/i.test(t) && /CompteNum/i.test(t) ? "fec" : ""; }, function () { return ""; });
@@ -3544,7 +3548,8 @@ window.MiniOutils = (function () {
       // L'outil ouvert attend ce fichier : c'est sa zone qui le reçoit, comme avant.
       var ici = nature === "fec" ? LIT_FEC.indexOf(pageCourante()) !== -1 :
         Array.prototype.some.call(document.querySelectorAll("#fichier, input.lecteur-fichier, #fichiersAnnexes"), function (c) { return !c.closest("[inert]") && accepte(c, l[0]); });
-      if (ici) notifie("Cette page lit ce fichier : " + (document.querySelector("#fichier[hidden]") ? "passez par son bouton d'import." : "déposez-le dans la zone prévue."), { duree: 6000 });
+      if (nature === "saisies") notifie("Ce PDF contient un dossier du Fil d’Ariane. Déposez-le sur son outil, ou dans « Mes dossiers ».", { duree: 9000 });
+      else if (ici) notifie("Cette page lit ce fichier : " + (document.querySelector("#fichier[hidden]") ? "passez par son bouton d'import." : "déposez-le dans la zone prévue."), { duree: 6000 });
       else if (nature === "fec") confirmer("Ouvrir ce FEC ?", texteDepot(l), "Ouvrir le Lecteur de FEC", function () { envoieFichiers(l, "lecteur-fec.html"); }, true);
       else if (nature === "pdf") choisitOutil(l);
       else notifie(/\.(ariane|fa|mo)$/i.test(l[0].name) ? "Pour ouvrir un fichier .ariane, passez par « Mes dossiers »." : "Aucun outil ne lit « " + (l[0].name.length > 40 ? l[0].name.slice(0, 39) + "…" : l[0].name) + " » déposé ici. Rien n'a changé.", { duree: 7000 });
@@ -4782,7 +4787,7 @@ window.MiniOutils = (function () {
            decale: decale, dateFr: dateFr, copierTexte: copierTexte, pressePapiers: pressePapiers, fete: fete, tempsGagne: tempsGagne, verifieVersion: verifieVersion, rendre: rendre, texteACopier: texteACopier, texteLignes: texteLignes, brancher: brancher,
            annuaire: annuaire, sirenValide: sirenLuhn, sigleForme: sigleForme, avecForme: avecForme,
            envoieScanner: envoieScanner, fenetreLocal: fenetreLocal, brancheLocal: brancheLocal, aLaLigne: aLaLigne, afficheNote: afficheNote, calculs: calculs,
-           TRACE_COMPTE: TRACE_COMPTE, touches: touches, notifie: notifie, annulable: annulable, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, ficheImpression: ficheImpression, feuilleImpression: feuilleImpression, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
+           TRACE_COMPTE: TRACE_COMPTE, touches: touches, notifie: notifie, annulable: annulable, porteSaisies: porteSaisies, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, ficheImpression: ficheImpression, feuilleImpression: feuilleImpression, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
            // Outils PRO : { cle (nom de la page sans « .html », utilisé dans la table « acces »), nom, fichier }.
            outilsPro: OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD, REFERENTIEL, WIKI_OUTIL).filter(function (o) { return o.pro; }).map(function (o) {
              return { cle: o.fichier.replace(/\.html$/, ""), nom: o.nom, fichier: o.fichier };

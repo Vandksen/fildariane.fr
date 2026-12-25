@@ -594,8 +594,10 @@ window.MiniDossiers = (function () {
   // « faire » le reçoit. Le nom n'est pas connu pendant le survol : le voile ne paraît que pour un
   // fichier unique au type inconnu du navigateur, jamais pour un PDF, une image, un texte ou un
   // tableur, que les zones de dépôt des outils attendent. Tout autre fichier suit son chemin habituel.
+  // Un PDF est d'abord lu : s'il porte les saisies d'un outil (justificatif exporté par le site), « faire »
+  // le reçoit ; sinon, le dépôt est refait à l'identique au même endroit, pour la zone ou la page.
   function depotFichier(faire) {
-    var voile = null, fin = 0;
+    var voile = null, fin = 0, refait = false;
     var cache = function () { clearTimeout(fin); if (voile) voile.hidden = true; };
     var possible = function (e) {
       var t = e.dataTransfer, l = t && t.items ? Array.prototype.filter.call(t.items, function (i) { return i.kind === "file"; }) : [];
@@ -617,10 +619,20 @@ window.MiniDossiers = (function () {
     window.addEventListener("drop", function (e) {
       cache();
       var l = e.dataTransfer && e.dataTransfer.files;
-      if (!l || l.length !== 1 || !/\.(ariane|fa|mo)$/i.test(l[0].name) || document.querySelector("dialog[open]")) return;
+      if (refait || !l || l.length !== 1 || document.querySelector("dialog[open]")) return;
+      var f = l[0], cible = e.target, pdf = estPdf(f);
+      if (!pdf && !/\.(ariane|fa|mo)$/i.test(f.name)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
-      faire(l[0]);
+      if (!pdf) { faire(f); return; }
+      M.porteSaisies(f).then(function (oui) {
+        if (oui) { faire(f); return; }
+        var t = new DataTransfer();
+        t.items.add(f);
+        refait = true;
+        try { (cible.isConnected ? cible : document.body).dispatchEvent(new DragEvent("drop", { dataTransfer: t, bubbles: true, cancelable: true, composed: true })); }
+        finally { refait = false; }
+      });
     }, true);
   }
   // Importe un fichier « .ariane » (ou un ancien « .json ») : ses enregistrements rejoignent les dossiers
@@ -628,7 +640,9 @@ window.MiniDossiers = (function () {
   function importeOutil(fichier) {
     messageOutil("");
     contenuDe(fichier).then(function (contenu) {
-      var s = instantane(), annule = function (texte) { $("message-outil").textContent = texte; M.annulable(texte, function () { rappelle(s); }); };
+      // Le message de la page peut porter un complément, que la notification laisse de côté (« bref »).
+      var s = instantane(), annule = function (texte, bref) { $("message-outil").textContent = texte; M.annulable(bref || texte, function () { rappelle(s); }); };
+      var rouvert = function (f) { return (f.dossier ? "Dossier " + titreFiche(f) : "Contenu") + " rouvert depuis le PDF."; };
       // Un seul enregistrement, d'un autre outil : cet outil s'ouvre avec lui, après accord.
       var valides = fichesDe(contenu);
       if (valides.length === 1 && valides[0].outil !== outil.fichier) {
@@ -646,6 +660,7 @@ window.MiniDossiers = (function () {
         restaure(ici[0]);
         courante = null;
         majRappel();
+        if (estPdf(fichier)) { annule(rouvert(ici[0]) + " Connectez-vous pour l'enregistrer dans vos dossiers.", rouvert(ici[0])); return; }
         annule("Contenu importé" + (ici[0].dossier ? " (« " + titreFiche(ici[0]) + " »)" : "") +
           (ici.length > 1 ? ", le plus récent des " + ici.length + " enregistrements du fichier" : "") +
           ". Connectez-vous pour l'enregistrer dans vos dossiers.");
@@ -662,7 +677,7 @@ window.MiniDossiers = (function () {
         return lit(ici[0].id).then(function (f) {
           if (!f) return;
           ouvreFiche(f);
-          annule(f.modifieLe > ici[0].modifieLe ? "La version de ce poste est plus récente que celle du fichier : c'est elle qui est ouverte." : "Enregistrement importé et ouvert.");
+          annule(f.modifieLe > ici[0].modifieLe ? "La version de ce poste est plus récente que celle du fichier : c'est elle qui est ouverte." : estPdf(fichier) ? rouvert(f) : "Enregistrement importé et ouvert.");
         });
       });
     }).catch(function (e) { messageOutil("Import impossible : " + (e && e.message || "erreur") + ".", true); });
