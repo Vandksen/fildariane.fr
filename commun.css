@@ -332,7 +332,7 @@ html.theme-sombre #menu :is(.groupe.outil, .pliable.deplie) .entree[aria-current
 #menu h2[hidden] { display: none; }
 #menu .defile { flex: 1; overflow-y: auto; padding: 0 14px 12px; scrollbar-width: thin; scrollbar-color: color-mix(in srgb, var(--on-blue) 25%, transparent) transparent; }
 #menu h2 {
-  margin: 6px 12px 8px; color: var(--on-blue-muted);
+  margin: 6px 12px 8px; color: var(--on-blue);
   font-family: var(--mono); font-size: 11px; font-weight: 500; line-height: 1.4; letter-spacing: .14em; text-transform: uppercase;
 }
 .entree {
@@ -351,11 +351,12 @@ html.theme-sombre #menu :is(.groupe.outil, .pliable.deplie) .entree[aria-current
 .sous-menu:not(.sous-menu-reglages):not(:has(.entree:not([hidden]))) { display: none; }
 .sous-menu:first-child { margin-top: 0; padding-top: 0; border-top: 0; }
 .sous-menu-titre { display: block; padding: 6px 12px 2px; font-family: var(--mono); font-size: 10px; font-weight: 500; letter-spacing: .12em; text-transform: uppercase; color: var(--on-blue-muted); }
-/* Sous-catégories (Banque, Dirigeant…) en couleur d'accent, pour les distinguer des titres de catégorie, en gris. */
+/* Sous-catégories (Banque, Dirigeant…) en couleur d'accent, pour les distinguer des titres de catégorie, en encre. */
 .sous-menu-titre:not(.pli), #menu .pli[aria-disabled="true"] { color: var(--blue-texte); }
 /* Site, Mon espace, Réglages : titres pliables (commun.js, deplieBloc), au dessin des titres de catégorie. */
 .sous-menu.pliable:not(.deplie) > :not(.pli) { display: none !important; }
 #menu .pli { display: flex; align-items: center; width: 100%; margin: 0; border: 0; border-radius: 6px; background: none; text-align: left; cursor: pointer; transition: background .15s, color .15s; }
+#menu .pli:not([aria-disabled="true"]) { color: var(--on-blue); }   /* titres de catégorie : couleur d'encre, comme les autres */
 #menu .pli:hover { background: color-mix(in srgb, var(--on-blue) 10%, transparent); color: var(--on-blue); }
 #menu .pli .chevron { flex: none; margin-left: auto; transition: transform .15s; }
 #menu .pli[aria-expanded="false"] .chevron { transform: rotate(-90deg); }
@@ -1909,6 +1910,13 @@ main:focus { outline: none; }
 @media (max-width: 600px) { .barre-actions { right: 12px; bottom: 12px; } .barre-actions .ba-onglet .ba-libelle { display: none; } .barre-actions .ba-onglet { padding: 0 12px; } }
 /* Téléphone : la barre n'a que des icônes ; ouverte, elle prend jusqu'à 340 px pour que les lignes se lisent. */
 @media (max-width: 600px) { .barre-actions.ouvert { width: min(340px, calc(100vw - 24px)); } .barre-actions.ouvert .ba-barre { justify-content: flex-end; } }
+/* Téléphone : la barre d'actions, les avis et les messages se posent au-dessus de la barre de résultat, jamais dessus ;
+   sans elle, ils restent au-dessus de la barre d'accueil de l'iPhone. */
+@media screen and (max-width: 820px) {
+  .barre-actions { bottom: calc(12px + max(var(--bas-resultat, 0px), env(safe-area-inset-bottom))); transition: bottom .2s; }
+  .barre-actions.ouvert .ba-panneau { max-height: calc(100vh - 110px - var(--bas-resultat, 0px)); }
+  body.avec-barre-resultat:has(.barre-actions) { padding-bottom: calc(var(--bas-resultat, 72px) + 78px); }
+}
 @media print { .barre-actions { display: none; } }
 /* Barre d'outils de la page (commun.js, barrePage ; lot 3 des réglages façon application Mac, depuis 1.157.0) :
    collée en haut au défilement, sous le bandeau du menu. Titre court à gauche, qui apparaît quand le grand
@@ -1954,7 +1962,7 @@ main:focus { outline: none; }
   border: 1px solid var(--line); box-shadow: 0 18px 44px color-mix(in srgb, var(--ink) 18%, transparent); font-size: 14px; }
 #avis-outil p { margin: 0; flex: 1 1 200px; color: var(--ink); }
 #avis-outil .btn-icone-seule { background: transparent; color: var(--muted); }
-@media (max-width: 820px) { #avis-outil { left: 12px; right: 12px; bottom: 92px; max-width: none; } }
+@media (max-width: 820px) { #avis-outil { left: 12px; right: 12px; bottom: calc(92px + var(--bas-resultat, 0px)); max-width: none; } }
 /* Première visite d'un outil (commun.js) : une ligne d'explication sous le titre du premier cadre. */
 .message.premiers-pas { margin: 0 0 14px; }
 .message.premiers-pas .icone { color: var(--blue-texte); }
@@ -2011,7 +2019,7 @@ dialog.raccourcis kbd { display: inline-block; min-width: 24px; padding: 2px 7px
 #message-bref button:hover { background: var(--chip); }
 #message-bref button:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 2px; }
 #message-bref button[hidden] { display: none; }
-@media (max-width: 820px) { #message-bref { width: max-content; bottom: 92px; } #message-bref button { height: 44px; } }   /* au-dessus de la barre d'actions */
+@media (max-width: 820px) { #message-bref { width: max-content; bottom: calc(92px + var(--bas-resultat, 0px)); } #message-bref button { height: 44px; } }   /* au-dessus de la barre d'actions */
 @media (prefers-reduced-motion: reduce) { #message-bref { transition: none; } }
 @media print { #message-bref { display: none; } }
 /* Tableau long (classe « table-suivie », posée quand il tient en largeur : commun.js, tablesSuivies) : ses en-têtes

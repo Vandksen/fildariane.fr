@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.173.0";
+  var VERSION = "1.173.1";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -3968,7 +3968,11 @@ window.MiniOutils = (function () {
       var vide = !val.textContent || res.offsetParent === null;
       barre.classList.toggle("visible", !vide && !visibleCadre);
       document.body.classList.toggle("avec-barre-resultat", !vide && !visibleCadre);
+      mesure();
     };
+    // Hauteur réelle de la barre : la barre d'actions et les messages du bas se posent au-dessus (commun.css, --bas-resultat).
+    function mesure() { document.body.style.setProperty("--bas-resultat", (barre.classList.contains("visible") ? barre.offsetHeight : 0) + "px"); }
+    window.addEventListener("resize", mesure);
     if ("IntersectionObserver" in window) {
       new IntersectionObserver(function (l) { visibleCadre = l[0].isIntersecting; maj(); }, { threshold: 0.15 }).observe(cadre);
     }
