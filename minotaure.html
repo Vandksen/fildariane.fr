@@ -51,6 +51,10 @@ details.ctl > summary:focus-visible { outline: 2px solid var(--blue-texte); outl
 .statut.s-alerte { background: var(--voile-attention); border-color: var(--trait-attention); color: var(--attention-texte); }
 .statut.s-conforme { background: var(--voile-succes); border-color: var(--trait-succes); color: var(--succes); }
 .statut.s-a_verifier { background: var(--voile-violet); border-color: var(--trait-violet); color: var(--violet); }
+.statut.s-a_la_cloture { background: var(--chip); border-style: dashed; color: var(--ink); }
+.bandeau-provisoire { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: space-between; margin: 6px 0 16px; padding: 12px 16px; background: var(--voile-bleu); border-radius: 12px; font-size: 14px; line-height: 1.5; }
+.bandeau-provisoire[hidden] { display: none; }
+.bandeau-provisoire p { margin: 0; flex: 1 1 320px; }
 .statut.s-anomalie { background: var(--voile-rouge); border-color: var(--trait-rouge); color: var(--rouge-etiquette); }
 .piece-demandee { padding: 8px 12px; margin: 12px 0 0; background: var(--chip); border-radius: 8px; font-size: 13px; line-height: 1.5; }
 .identite { display: grid; grid-template-columns: minmax(150px, 220px) minmax(0, 1fr); gap: 0 16px; margin: 14px 0 0; font-size: 13px; }
@@ -217,6 +221,18 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
               <option value="tresorerie">Trésorerie</option>
             </select>
           </div>
+          <div class="champ pleine">
+            <label for="passage">Moment du contrôle<span class="aide" id="aidePassage">Détecté d'après la dernière écriture</span></label>
+            <select id="passage" class="segments">
+              <option value="auto">Détecté</option>
+              <option value="cloture">Clôture</option>
+              <option value="provisoire">Provisoire</option>
+            </select>
+          </div>
+          <div class="champ" id="blocArrete" hidden>
+            <label for="arrete">Arrêté au<span class="aide" id="aideArrete">Les retards sont comptés à cette date</span></label>
+            <input id="arrete" type="date">
+          </div>
           <div class="synthese">
             <div class="champ"><span class="etiquette">Fichier</span><span class="valeur droite fichier" id="nomFichier"></span></div>
             <div class="champ"><span class="etiquette">Exercice</span><span class="valeur droite" id="exercice"></span></div>
@@ -236,6 +252,10 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
           <button class="btn" id="exportPdf" type="button" disabled>PDF de contrôle</button>
         </div>
       </div>
+      <div class="bandeau-provisoire" id="bandeauProvisoire" hidden>
+        <p><strong id="titreProvisoire"></strong> <span id="texteProvisoire"></span></p>
+        <button class="btn ghost" id="versCloture" type="button">Contrôler comme une clôture</button>
+      </div>
       <div class="compteurs" id="compteurs"></div>
       <div class="filtres">
         <div class="filtre"><label for="filtreAffichage">Afficher</label>
@@ -243,6 +263,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
             <option value="revoir">Points à revoir</option>
             <option value="calcules">Tous les contrôles calculés</option>
             <option value="pieces">Pièces à vérifier</option>
+            <option value="attente">À la clôture (FEC provisoire)</option>
             <option value="main">À vérifier à la main</option>
             <option value="tous">Tout</option>
           </select></div>
@@ -294,6 +315,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
       <ol class="etapes">
         <li><strong>Il lit le fichier</strong> dans votre navigateur : les 18 champs du FEC, les dates, les montants. Les lignes illisibles sont comptées et signalées.</li>
         <li><strong>Il écarte ce qui fausserait le calcul</strong> : les à-nouveaux sont séparés des mouvements de l'exercice, et une écriture qui solde les comptes en fin d'exercice n'est pas reprise.</li>
+        <li><strong>Il reconnaît un FEC provisoire</strong> : quand la saisie s'arrête au moins un mois avant la clôture, il propose une date d'arrêté, que vous pouvez changer. Les retards se comptent à cette date, les écritures postérieures sont écartées, et les contrôles de fin d'exercice attendent la clôture.</li>
         <li><strong>Il passe les contrôles un par un.</strong> Chacun compare des écritures ou des soldes à une règle fixe, écrite ci-dessous. Le même fichier donne toujours le même résultat.</li>
         <li><strong>Il conclut</strong> par un statut, et donne pour chaque montant la piste de calcul et les lignes du FEC d'où il vient.</li>
         <li><strong>Il nomme la pièce à demander</strong> quand le fichier ne suffit pas : le calcul est fait, et vous concluez avec le document (inventaire, contrat, relevé).</li>
@@ -310,6 +332,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
         <span class="statut s-conforme">Conforme</span><span>Le contrôle est passé et n'a rien relevé.</span>
         <span class="statut s-a_verifier">Pièce à vérifier</span><span>Le calcul est fait et n'a rien relevé ; un document reste à regarder pour conclure.</span>
         <span class="statut s-info">Information</span><span>Un calcul est donné, sans jugement.</span>
+        <span class="statut s-a_la_cloture">À la clôture</span><span>Le FEC est provisoire : ce contrôle porte sur la fin de l'exercice et attend le fichier complet.</span>
         <span class="statut">Sans objet</span><span>Le contrôle ne concerne pas ce dossier (type, mode de tenue, compte absent).</span>
         <span class="statut">Non évalué</span><span>Le fichier ne contient pas ce qu'il faut pour conclure.</span>
         <span class="statut">À vérifier à la main</span><span>Le sujet n'est pas dans le FEC : vous le vérifiez et donnez la conclusion.</span>
@@ -318,7 +341,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
       <div class="filtres">
         <div class="filtre"><label for="chercheListe">Rechercher</label><input id="chercheListe" type="search" placeholder="Caisse, TVA, 471…" autocomplete="off"></div>
         <div class="filtre"><label for="listeNature">Nature</label>
-          <select id="listeNature"><option value="">Tous</option><option value="auto">Calculés par Minotaure</option><option value="piece">Calculés, avec une pièce à vérifier</option><option value="main">À vérifier à la main</option></select></div>
+          <select id="listeNature"><option value="">Tous</option><option value="auto">Calculés par Minotaure</option><option value="piece">Calculés, avec une pièce à vérifier</option><option value="main">À vérifier à la main</option><option value="attente">Reportés à la clôture en FEC provisoire</option><option value="mixte">Reportés en partie en FEC provisoire</option></select></div>
         <div class="filtre"><label for="listeDossier">Type de dossier</label>
           <select id="listeDossier"><option value="">Tous</option><option value="commercial">Société commerciale ou artisanale</option><option value="bnc">Profession libérale (BNC)</option><option value="sci">SCI</option><option value="holding">Holding</option></select></div>
       </div>
@@ -352,11 +375,11 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
   // Le moteur et la liste des contrôles ne sont pas dans cette page : ils sont lus dans une table
   // protégée, que la base ne rend qu'aux comptes qui ont l'accès « minotaure » (compte.js, outilPrive).
   // Le moteur n'est lancé que si son empreinte est celle-ci : toute mise à jour du moteur se publie avec la page.
-  var EMPREINTE = "db5b88fb863e59b5b727742ce64ec61cc8d7ec30dbff91251ce72667977c3f49";
+  var EMPREINTE = "c91d9075b891849a01053b4ef8fdf3cc2b5a655974349462af9ac6b3d34df437";
   var LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   var G = null, CAT = null, calcules = {}, fiches = {};
   var brut = null, brutN1 = null, resultat = null, attente = null;
-  var STATUTS = { non_conforme: "À corriger", alerte: "À revoir", conforme: "Conforme", a_verifier: "Pièce à vérifier", info: "Information", sans_objet: "Sans objet", non_evalue: "Non évalué", a_mener: "À vérifier à la main", anomalie: "Anomalie", non_verifie: "Non vérifié" };
+  var STATUTS = { non_conforme: "À corriger", alerte: "À revoir", conforme: "Conforme", a_verifier: "Pièce à vérifier", info: "Information", a_la_cloture: "À la clôture", sans_objet: "Sans objet", non_evalue: "Non évalué", a_mener: "À vérifier à la main", anomalie: "Anomalie", non_verifie: "Non vérifié" };
   var TYPES = { commercial: "société commerciale ou artisanale", bnc: "profession libérale (BNC)", sci: "SCI", holding: "holding" };
 
   function el(nom, classe, texte) { var e = document.createElement(nom); if (classe) e.className = classe; if (texte != null) e.textContent = texte; return e; }
@@ -404,7 +427,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
 
   // ---------- État gardé avec le dossier ----------
   var suivi;
-  function vide() { return { traites: {}, notes: {}, avis: {}, remarques: {}, passages: [], lecture: {} }; }
+  function vide() { return { traites: {}, notes: {}, avis: {}, remarques: {}, passages: [], lecture: {}, arrete: {} }; }
   suivi = vide();
   M.etatDossier({
     lit: function () { return suivi; },
@@ -463,6 +486,26 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     lu.lignes.forEach(function (l) { if (/^(401|411)/.test(l.compte)) n++; if (/^[67]/.test(l.compte)) t++; });
     return n > Math.max(5, t * 0.1) ? "engagement" : "tresorerie";
   }
+  // Date d'arrêté : celle que vous avez choisie pour ce fichier, sinon celle que le moteur propose.
+  function cleFichier() { return brut.empreinte || brut.nom; }
+  function jourSaisi(t) { var d = /^\d{2}\/\d{2}\/\d{4}$/.test(t) ? G.lisDate(t) : null; return d == null || isNaN(d) ? null : d; }
+  function choisitArrete(lu) {
+    var p = G.provisoire(lu), v = $("passage").value, oui = v === "provisoire" || v === "auto" && p.provisoire, a = suivi.arrete.fichier === cleFichier() ? jourSaisi(suivi.arrete.jour) : null;
+    $("blocArrete").hidden = !oui;
+    $("aidePassage").textContent = p.provisoire ? "Détecté : provisoire, saisie arrêtée au " + G.dateFr(p.arrete) : "Détecté : exercice complet";
+    if (!oui) return null;
+    if (a == null) a = p.arrete;
+    if (document.activeElement !== $("arrete")) $("arrete").value = G.dateFr(a);
+    $("aideArrete").textContent = a === p.arrete ? "Date proposée ; les retards sont comptés à cette date" : "Date choisie ; proposée : " + G.dateFr(p.arrete);
+    return a;
+  }
+  function provisoire() { return resultat && resultat.provisoire ? "FEC provisoire arrêté au " + G.dateFr(resultat.provisoire.arrete) : ""; }
+  function bandeau() {
+    var z = $("bandeauProvisoire"), q = resultat && resultat.provisoire; z.hidden = !q; if (!q) return;
+    var n = elements().filter(function (e) { return e.statut === "a_la_cloture"; }).length;
+    $("titreProvisoire").textContent = provisoire() + ".";
+    $("texteProvisoire").textContent = n + (n > 1 ? " contrôles attendent" : " contrôle attend") + " la clôture et ne donnent aucun point." + (q.ecritures ? " " + q.ecritures.toLocaleString("fr-FR") + (q.ecritures > 1 ? " écritures postérieures à cette date sont écartées." : " écriture postérieure à cette date est écartée.") : "");
+  }
   function analyse() {
     if (!G || !brut) return;
     var lu = G.lire(brut.texte, brut.nom, brut.code);
@@ -470,7 +513,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     var detecte = detecteMode(lu), mode = $("modeTenue").value === "auto" ? detecte : $("modeTenue").value;
     var prec = brutN1 ? G.lire(brutN1.texte, brutN1.nom, brutN1.code) : null;
     if (prec && prec.erreur) { $("etatN1").textContent = "FEC N-1 : " + prec.erreur; prec = null; }
-    resultat = G.analyser(lu, { type: $("typeDossier").value, mode: mode, seuils: CAT.seuils, plan: CAT.plan, precedent: prec });
+    resultat = G.analyser(lu, { type: $("typeDossier").value, mode: mode, seuils: CAT.seuils, plan: CAT.plan, precedent: prec, arrete: choisitArrete(lu) });
     if (resultat.erreur) { $("etatLecture").textContent = resultat.erreur; resultat = null; affiche(); dessineRapport(); dessineLecture(); return; }
     if (lu.rejets.length) $("etatLecture").textContent = "Fichier lu : " + brut.nom + ". " + lu.rejets.length + (lu.rejets.length > 1 ? " lignes illisibles ont été écartées" : " ligne illisible a été écartée") + " (voir CONF-003 et CONF-004).";
     var ex = resultat.exercice;
@@ -482,7 +525,18 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     resultat.quand = new Date(); inscrit();
     affiche(); dessineRapport(); dessineLecture();
   }
-  ["typeDossier", "modeTenue"].forEach(function (id) { $(id).addEventListener("change", analyse); $(id).addEventListener("input", analyse); });
+  $("arrete").addEventListener("change", poseArrete); $("arrete").addEventListener("input", poseArrete); $("arrete").addEventListener("blur", poseArrete);
+  function poseArrete() {
+    if (!G || !brut) return;
+    var t = $("arrete").value.trim(), fini = document.activeElement !== $("arrete");
+    if (t && jourSaisi(t) == null) { if (fini) analyse(); return; }
+    var av = suivi.arrete.fichier === cleFichier() ? suivi.arrete.jour : "", propose = G.dateFr(G.provisoire(G.lire(brut.texte, brut.nom, brut.code)).arrete);
+    if (t === propose) t = "";
+    if (t === av) { if (fini && !$("arrete").value.trim()) analyse(); return; }
+    suivi.arrete = t ? { fichier: cleFichier(), jour: t } : {}; analyse();
+  }
+  $("versCloture").addEventListener("click", function () { var l = $("passage"); l.value = "cloture"; l.dispatchEvent(new Event("input", { bubbles: true })); l.dispatchEvent(new Event("change", { bubbles: true })); M.notifie("Contrôle de clôture. Pour revenir : Réglages, « Moment du contrôle »."); });
+  ["typeDossier", "modeTenue", "passage"].forEach(function (id) { $(id).addEventListener("change", analyse); $(id).addEventListener("input", analyse); });
 
   // ---------- Contrôles à afficher ----------
   function concerne(c, type) { var k = calcules[c.id]; return k && k.type ? k.type.indexOf(type) >= 0 : c.dossier === "commun" || c.dossier === type; }
@@ -507,6 +561,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
       if (aff === "revoir" && !(e.r && e.r.anomalies.length || e.statut === "anomalie")) return false;
       if (aff === "calcules" && !e.r) return false;
       if (aff === "main" && e.r) return false;
+      if (aff === "attente" && e.statut !== "a_la_cloture") return false;
       if (aff === "pieces" && !(e.r && e.r.statut === "a_verifier")) return false;
       if (masque && e.r && e.r.anomalies.length && !ouverts(e)) return false;
       return true;
@@ -521,6 +576,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     var n = { Rouge: 0, Jaune: 0, Vert: 0 }, tot = 0, tr = 0, conf = 0, calc = 0, main = 0, faits = 0, pcs = 0, vues = 0;
     elements().forEach(function (e) {
       if (!e.r) { main++; if (e.statut !== "a_mener") faits++; return; }
+      if (e.r.statut === "a_la_cloture") return;
       if (e.r.statut === "a_verifier") { pcs++; if (e.statut !== "a_verifier") vues++; }
       else if (e.r.statut !== "sans_objet" && e.r.statut !== "non_evalue") { calc++; if (e.r.statut === "conforme") conf++; }
       e.r.anomalies.forEach(function (a) { n[a.importance]++; tot++; if (suivi.traites[a.id]) tr++; });
@@ -549,7 +605,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
   }
   function affiche() {
     var z = $("revue"), garde = Array.prototype.map.call(z.querySelectorAll("details.ctl[open]"), function (d) { return d.id; });
-    z.textContent = ""; compteurs();
+    z.textContent = ""; compteurs(); bandeau();
     $("exportExcel").disabled = $("exportPdf").disabled = !resultat;
     if (!resultat) { $("etatRevue").textContent = ""; z.appendChild(el("p", "vide-revue", "Déposez un FEC pour lancer les contrôles.")); return; }
     var l = visibles();
@@ -601,7 +657,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     }
     r.notes.forEach(function (n) { c.appendChild(el("p", "aide-bloc", n)); });
     if (r.piece && r.statut !== "sans_objet") {
-      var pd = el("p", "piece-demandee"); pd.appendChild(el("strong", "", "Pièce à demander : ")); pd.appendChild(document.createTextNode(r.piece + ".")); c.appendChild(pd);
+      var pd = el("p", "piece-demandee"); pd.appendChild(el("strong", "", r.statut === "a_la_cloture" ? "Pièce à demander à la clôture : " : "Pièce à demander : ")); pd.appendChild(document.createTextNode(r.piece + ".")); c.appendChild(pd);
       if (r.statut === "a_verifier") conclusion(c, e, "a_verifier");
     }
     if (r.lu) c.appendChild(el("p", "aide-bloc", "Données lues : " + luPar(r) + "."));
@@ -654,6 +710,8 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
       if (k.mode) q.push("réservé à la comptabilité " + (k.mode === "engagement" ? "d'engagement" : "de trésorerie"));
       if (k.nouveauPlan) q.push("exercices ouverts à compter du 1er janvier 2025");
       if (k.n1) q.push("demande le FEC de l'exercice précédent");
+      if (k.moment === "cloture") q.push("sur un FEC provisoire, il attend la clôture (" + k.attente + ")");
+      if (k.moment === "mixte") q.push("sur un FEC provisoire, une partie attend la clôture : " + k.attente);
       if (q.length) bloc("Quand il s'applique", q.join(" ; ").replace(/^./, function (x) { return x.toUpperCase(); }) + ".");
     } else if (f.dossier !== "commun") bloc("Quand il s'applique", "Dossier concerné : " + TYPES[f.dossier] + ".");
     bloc("Référence", f.reference);
@@ -679,7 +737,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     z.textContent = "";
     var l = CAT.controles.filter(function (c) {
       var k = calcules[c.id];
-      if (na === "auto" && !k || na === "piece" && !(k && k.piece) || na === "main" && k) return false;
+      if (na === "auto" && !k || na === "piece" && !(k && k.piece) || na === "main" && k || na === "attente" && !(k && k.moment === "cloture") || na === "mixte" && !(k && k.moment === "mixte")) return false;
       if (ty && !concerne(c, ty)) return false;
       var t = simple([c.id, c.titre, c.regle, c.raison, k ? k.fait : ""].join(" "));
       return m.every(function (x) { return t.indexOf(x) >= 0; });
@@ -864,7 +922,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
   }
 
   // ---------- Rapport de passage ----------
-  var CODES = { conforme: "c", non_conforme: "n", alerte: "a", a_verifier: "p", info: "i", sans_objet: "o", non_evalue: "e" }, DECODE = {};
+  var CODES = { conforme: "c", non_conforme: "n", alerte: "a", a_verifier: "p", info: "i", sans_objet: "o", non_evalue: "e", a_la_cloture: "f" }, DECODE = {};
   Object.keys(CODES).forEach(function (k) { DECODE[CODES[k]] = k; });
   function deux(n) { return ("0" + n).slice(-2); }
   function moment(d) { d = new Date(d); return deux(d.getDate()) + "/" + deux(d.getMonth() + 1) + "/" + d.getFullYear() + " à " + deux(d.getHours()) + ":" + deux(d.getMinutes()); }
@@ -873,15 +931,16 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     if (brut.exemple) return;
     var ex = resultat.exercice, n = { Rouge: 0, Jaune: 0, Vert: 0 };
     resultat.resultats.forEach(function (r) { r.anomalies.forEach(function (a) { n[a.importance]++; }); });
-    var p = { quand: resultat.quand.toISOString(), fichier: brut.nom, empreinte: brut.empreinte, debut: G.dateFr(ex.debut), cloture: G.dateFr(ex.cloture), lignes: resultat.nbLignes, ecritures: resultat.nbEcritures, n1: resultat.avecN1 ? brutN1.nom : "", empreinteN1: resultat.avecN1 ? brutN1.empreinte : "", type: resultat.type, mode: resultat.mode, moteur: resultat.version, points: [n.Rouge, n.Jaune, n.Vert],
+    var p = { quand: resultat.quand.toISOString(), fichier: brut.nom, empreinte: brut.empreinte, debut: G.dateFr(ex.debut), cloture: G.dateFr(ex.cloture), lignes: resultat.nbLignes, ecritures: resultat.nbEcritures, n1: resultat.avecN1 ? brutN1.nom : "", empreinteN1: resultat.avecN1 ? brutN1.empreinte : "", type: resultat.type, mode: resultat.mode, arrete: resultat.provisoire ? G.dateFr(resultat.provisoire.arrete) : "", moteur: resultat.version, points: [n.Rouge, n.Jaune, n.Vert],
       // Un mot par contrôle : code, première lettre du statut, nombre de points (« COH-007n2 »).
       controles: resultat.resultats.filter(function (r) { return concerne(fiches[r.id], resultat.type); }).map(function (r) { return r.id + CODES[r.statut] + (r.anomalies.length || ""); }).join(" ") };
-    var cle = function (q) { return [q.empreinte, q.empreinteN1, q.type, q.mode, q.moteur].join("|"); }, d = suivi.passages[suivi.passages.length - 1];
+    var cle = function (q) { return [q.empreinte, q.empreinteN1, q.type, q.mode, q.arrete || "", q.moteur].join("|"); }, d = suivi.passages[suivi.passages.length - 1];
     if (d && cle(d) === cle(p)) return;
     suivi.passages = suivi.passages.concat([p]).slice(-20);
   }
   function identite() {
     var ex = resultat.exercice, b = [["Passage", moment(resultat.quand)], ["Dossier", $("dossier").value.trim()], ["Fichier contrôlé", brut.nom + (brut.exemple ? " (exemple fictif)" : "")], ["Empreinte du fichier (SHA-256)", brut.empreinte || ""], ["Encodage", brut.code],
+      ["Moment du contrôle", provisoire() ? "Contrôle provisoire au " + G.dateFr(resultat.provisoire.arrete) : "clôture"], ["Écritures postérieures écartées", provisoire() && resultat.provisoire.ecritures ? resultat.provisoire.ecritures.toLocaleString("fr-FR") : ""],
       ["Exercice", G.dateFr(ex.debut) + " au " + G.dateFr(ex.cloture) + " (" + ex.mois + " mois)"], ["Écritures et lignes lues", resultat.nbEcritures.toLocaleString("fr-FR") + " écritures, " + resultat.nbLignes.toLocaleString("fr-FR") + " lignes"], ["Lignes écartées", resultat.rejets.length ? resultat.rejets.length + " (voir CONF-003 et CONF-004)" : "aucune"],
       ["Total des débits", G.eur(resultat.debit)], ["Total des crédits", G.eur(resultat.credit)], ["FEC de l'exercice précédent", resultat.avecN1 ? brutN1.nom : "non déposé"], ["Empreinte du FEC précédent", resultat.avecN1 ? brutN1.empreinte || "" : ""],
       ["Type de dossier", TYPES[resultat.type]], ["Comptabilité", (resultat.mode === "engagement" ? "engagement" : "trésorerie") + ($("modeTenue").value === "auto" ? " (détectée)" : " (choisie)")], ["Version des contrôles", resultat.version], ["Empreinte des contrôles", EMPREINTE]];
@@ -891,7 +950,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
   function bilan() {
     var E = elements(), n = {}, o = [];
     E.forEach(function (e) { var k = e.r ? e.r.statut : "a_mener"; n[k] = (n[k] || 0) + 1; });
-    ["conforme", "non_conforme", "alerte", "a_verifier", "info", "sans_objet", "non_evalue", "a_mener"].forEach(function (k) { if (n[k]) o.push([n[k] > 1 && PLURIEL[k] || STATUTS[k], n[k]]); });
+    ["conforme", "non_conforme", "alerte", "a_verifier", "info", "a_la_cloture", "sans_objet", "non_evalue", "a_mener"].forEach(function (k) { if (n[k]) o.push([n[k] > 1 && PLURIEL[k] || STATUTS[k], n[k]]); });
     o.push(["Total des contrôles de ce type de dossier", E.length]);
     if (CAT.controles.length > E.length) o.push(["Contrôles propres à d'autres types, non passés", CAT.controles.length - E.length]);
     return o;
@@ -899,9 +958,9 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
   // Une ligne du rapport par contrôle : la même matière pour l'écran, le PDF et Excel.
   function rapportDe(e) {
     var r = e.r, k = calcules[e.c.id], av = suivi.avis[e.c.id], pts = r ? r.anomalies : [], tr = pts.filter(function (a) { return suivi.traites[a.id]; }).length;
-    return { id: e.c.id, titre: e.c.titre, theme: e.c.theme, statut: r ? r.statut : "a_mener", lu: r && r.lu ? luPar(r) : r ? "aucune donnée concernée" : "rien : sujet absent du FEC", fait: k ? k.fait : e.c.regle,
+    return { id: e.c.id, titre: e.c.titre, theme: e.c.theme, statut: r ? r.statut : "a_mener", lu: r && r.lu ? luPar(r) : r && r.statut === "a_la_cloture" ? "rien : contrôle en attente" : r ? "aucune donnée concernée" : "rien : sujet absent du FEC", fait: k ? k.fait : e.c.regle,
       resultat: (r ? r.constat : "Non calculé.") + (pts.length ? " " + pts.slice(0, 3).map(function (a) { return a.sujet + (a.montant != null ? " (" + G.eur(a.montant) + ")" : ""); }).join(" ; ") + (pts.length > 3 ? " ; et " + (pts.length - 3) + " de plus." : ".") + (tr ? " " + tr + (tr > 1 ? " points traités." : " point traité.") : "") : ""),
-      piece: r && r.piece && r.statut !== "sans_objet" ? r.piece : "", conclusion: av && (!r || r.statut === "a_verifier") ? STATUTS[av] : "", note: suivi.remarques[e.c.id] || "" };
+      piece: r && r.piece && r.statut !== "sans_objet" && r.statut !== "a_la_cloture" ? r.piece : "", conclusion: av && (!r || r.statut === "a_verifier") ? STATUTS[av] : "", note: suivi.remarques[e.c.id] || "" };
   }
   function seuilsLus() {
     var o = [];
@@ -941,11 +1000,11 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     if (!suivi.passages.length) j.appendChild(el("p", "vide-revue", "Aucun passage inscrit : déposez un FEC."));
     suivi.passages.slice().reverse().forEach(function (p, i, T) {
       var d = el("details", "passage"), av = T[i + 1];
-      d.appendChild(el("summary", "", "Passage du " + moment(p.quand) + " : " + p.fichier + ", " + p.points[0] + " à corriger, " + p.points[1] + " à vérifier, " + p.points[2] + " à améliorer"));
+      d.appendChild(el("summary", "", "Passage du " + moment(p.quand) + " : " + p.fichier + (p.arrete ? ", provisoire au " + p.arrete : "") + ", " + p.points[0] + " à corriger, " + p.points[1] + " à vérifier, " + p.points[2] + " à améliorer"));
       d.addEventListener("toggle", function () {
         if (!d.open || d.children.length > 1) return;
         var c = el("div", "corps-passage"), g = el("div", "identite"), lit = function (q) { var o = {}; q.controles.split(" ").forEach(function (m) { var k = /^(.+-\d+)([a-z])(\d*)$/.exec(m); if (k) o[k[1]] = { s: DECODE[k[2]], n: +k[3] || 0 }; }); return o; }, o = lit(p);
-        [["Exercice", p.debut + " au " + p.cloture], ["Lignes et écritures", p.lignes.toLocaleString("fr-FR") + " lignes, " + p.ecritures.toLocaleString("fr-FR") + " écritures"], ["Empreinte du fichier", p.empreinte], ["FEC précédent", p.n1 || "non déposé"], ["Réglages", TYPES[p.type] + ", " + (p.mode === "engagement" ? "engagement" : "trésorerie")], ["Version des contrôles", p.moteur]].forEach(function (l) { g.appendChild(el("span", "", l[0])); g.appendChild(el("span", "", l[1])); }); c.appendChild(g);
+        [["Exercice", p.debut + " au " + p.cloture], ["Moment du contrôle", p.arrete ? "Contrôle provisoire au " + p.arrete : "clôture"], ["Lignes et écritures", p.lignes.toLocaleString("fr-FR") + " lignes, " + p.ecritures.toLocaleString("fr-FR") + " écritures"], ["Empreinte du fichier", p.empreinte], ["FEC précédent", p.n1 || "non déposé"], ["Réglages", TYPES[p.type] + ", " + (p.mode === "engagement" ? "engagement" : "trésorerie")], ["Version des contrôles", p.moteur]].forEach(function (l) { g.appendChild(el("span", "", l[0])); g.appendChild(el("span", "", l[1])); }); c.appendChild(g);
         if (av) { var a = lit(av), ch = Object.keys(o).filter(function (k) { return a[k] && (a[k].s !== o[k].s || a[k].n !== o[k].n); }); c.appendChild(el("p", "aide-bloc", ch.length ? "Changements depuis le passage précédent : " + ch.map(function (k) { return k + " (" + dit1(a[k]) + ", puis " + dit1(o[k]) + ")"; }).join(" ; ") + "." : "Aucun changement depuis le passage précédent.")); }
         Object.keys(CODES).forEach(function (st) { var l = Object.keys(o).filter(function (k) { return o[k].s === st; }); if (l.length) { var q = el("p", ""); q.appendChild(el("strong", "", STATUTS[st] + " (" + l.length + ") : ")); q.appendChild(document.createTextNode(l.map(function (k) { return k + (fiches[k] ? " " + fiches[k].titre : "") + (o[k].n ? " (" + o[k].n + (o[k].n > 1 ? " points)" : " point)") : ""); }).join(" ; ") + ".")); c.appendChild(q); } });
         d.appendChild(c);
@@ -1023,7 +1082,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     feuilles.forEach(function (f, k) { zip.ajoute("xl/worksheets/sheet" + (k + 1) + ".xml", feuille(f)); });
     return zip.octets();
   }
-  function nomExport(ext) { return "Minotaure - " + ($("dossier").value.trim().replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ") || (resultat && resultat.siren) || "dossier") + "." + ext; }
+  function nomExport(ext) { return "Minotaure - " + (resultat && resultat.provisoire ? "Provisoire au " + G.dateFr(resultat.provisoire.arrete).replace(/\//g, "-") + " - " : "") + ($("dossier").value.trim().replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ") || (resultat && resultat.siren) || "dossier") + "." + ext; }
   function telecharge(octets, type, nom) {
     var url = URL.createObjectURL(new Blob([octets], { type: type })), a = document.createElement("a");
     a.href = url; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
@@ -1034,7 +1093,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     var S = { Rouge: 2, Jaune: 3, Vert: 4 }, E = elements(), pts = [], ex = resultat.exercice;
     E.forEach(function (e) { if (e.r) e.r.anomalies.forEach(function (a) { pts.push([{ texte: a.importance, style: S[a.importance] }, e.c.id, e.c.titre, a.sujet, a.probleme, a.montant == null ? "" : { nombre: (a.montant / 100).toFixed(2) }, suivi.traites[a.id] ? "Oui" : "Non", suivi.notes[a.id] || "", e.c.theme]); }); });
     pts.sort(function (a, b) { return a[0].style - b[0].style; });
-    var t = ($("dossier").value.trim() || brut.nom) + " — exercice du " + G.dateFr(ex.debut) + " au " + G.dateFr(ex.cloture);
+    var t = ($("dossier").value.trim() || brut.nom) + " — exercice du " + G.dateFr(ex.debut) + " au " + G.dateFr(ex.cloture) + (resultat.provisoire ? " — contrôle provisoire au " + G.dateFr(resultat.provisoire.arrete) : "");
     var F = [
       { nom: "Points à revoir", titre: "Minotaure, points à revoir — " + t, entetes: ["Importance", "Contrôle", "Titre", "Sujet", "Point à revoir", "Montant", "Traité", "Note", "Thème"], lignes: pts, largeurs: [12, 11, 28, 18, 80, 15, 8, 30, 22] },
       { nom: "Contrôles passés", titre: "Minotaure, rapport de passage — " + t, entetes: ["Contrôle", "Titre", "Thème", "Statut", "Données lues", "Vérification faite", "Résultat", "Pièce à demander", "Votre conclusion", "Note"],
@@ -1042,8 +1101,8 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
       { nom: "Passage", titre: "Minotaure, identité du passage — " + t, entetes: ["Élément", "Valeur"], lignes: identite().concat(bilan().map(function (l) { return [l[0], String(l[1])]; })), largeurs: [42, 80] },
       { nom: "Seuils", titre: "Minotaure, seuils et barèmes utilisés", entetes: ["Seuil", "Valeurs", "Source"], lignes: seuilsLus(), largeurs: [34, 60, 90] }];
     F.splice(1, 0, { nom: "Lecture du dossier", titre: "Minotaure, lecture du dossier — " + t, entetes: ["Rubrique", "Sujet", "Détail", "Montant", "Avis", "Note ou motif"], lignes: lectureExport().map(function (l) { return [l[0], l[1], l[2], l[3] == null ? "" : { nombre: (l[3] / 100).toFixed(2) }, l[4], l[5]]; }), largeurs: [24, 36, 80, 15, 14, 50] });
-    if (suivi.passages.length) F.push({ nom: "Journal", titre: "Minotaure, journal des passages — " + t, entetes: ["Passage", "Fichier", "Exercice", "Lignes", "FEC précédent", "Type", "Comptabilité", "À corriger", "À vérifier", "À améliorer", "Version des contrôles", "Empreinte du fichier"],
-      lignes: suivi.passages.map(function (p) { return [moment(p.quand), p.fichier, p.debut + " au " + p.cloture, String(p.lignes), p.n1 || "non déposé", TYPES[p.type], p.mode === "engagement" ? "engagement" : "trésorerie", String(p.points[0]), String(p.points[1]), String(p.points[2]), p.moteur, p.empreinte]; }), largeurs: [20, 34, 26, 10, 30, 30, 14, 11, 11, 12, 20, 70] });
+    if (suivi.passages.length) F.push({ nom: "Journal", titre: "Minotaure, journal des passages — " + t, entetes: ["Passage", "Fichier", "Exercice", "Moment du contrôle", "Lignes", "FEC précédent", "Type", "Comptabilité", "À corriger", "À vérifier", "À améliorer", "Version des contrôles", "Empreinte du fichier"],
+      lignes: suivi.passages.map(function (p) { return [moment(p.quand), p.fichier, p.debut + " au " + p.cloture, p.arrete ? "provisoire au " + p.arrete : "clôture", String(p.lignes), p.n1 || "non déposé", TYPES[p.type], p.mode === "engagement" ? "engagement" : "trésorerie", String(p.points[0]), String(p.points[1]), String(p.points[2]), p.moteur, p.empreinte]; }), largeurs: [20, 34, 26, 24, 10, 30, 30, 14, 11, 11, 12, 20, 70] });
     if (rapportDAbord) F.unshift(F.splice(2, 1)[0], F.splice(1, 1)[0]);
     telecharge(classeur(F), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", rapportDAbord ? nomExport("xlsx").replace("Minotaure - ", "Minotaure - Rapport de passage - ") : nomExport("xlsx"));
   }
@@ -1051,12 +1110,18 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
   $("exportRapportExcel").addEventListener("click", function () { exporteExcel(true); });
 
   // ---------- PDF de contrôle (document interne) ----------
+  function mentionPdf(f, E) {
+    var n = E.filter(function (e) { return e.statut === "a_la_cloture"; }).length;
+    f.paragraphe("Contrôle provisoire au " + G.dateFr(resultat.provisoire.arrete), { taille: 11, gras: true, avant: 16 });
+    f.paragraphe("Les retards sont comptés à cette date et les écritures postérieures sont écartées. " + n + (n > 1 ? " contrôles attendent" : " contrôle attend") + " la clôture : ce document ne vaut pas contrôle des comptes annuels.", { taille: 9, avant: 13 });
+  }
   $("exportPdf").addEventListener("click", function () {
     if (!resultat) return;
-    var P = window.MiniPdf, f = P.fiche("Contrôles du FEC"), ex = resultat.exercice, E = elements(), n = { Rouge: 0, Jaune: 0, Vert: 0 }, tr = 0;
+    var P = window.MiniPdf, f = P.fiche(resultat.provisoire ? "Contrôle provisoire du FEC" : "Contrôles du FEC"), ex = resultat.exercice, E = elements(), n = { Rouge: 0, Jaune: 0, Vert: 0 }, tr = 0;
     var net = function (t) { return String(t).replace(/→/g, "vers").replace(/−/g, "-"); };
     var haut = function (t, taille, gras) { return P.couper(t, 499, taille, gras).length * taille * 1.45; };
     E.forEach(function (e) { if (e.r) e.r.anomalies.forEach(function (a) { n[a.importance]++; if (suivi.traites[a.id]) tr++; }); });
+    if (resultat.provisoire) mentionPdf(f, E);
     f.section("Dossier");
     f.ligne("Dossier", $("dossier").value.trim()); f.ligne("Fichier", brut.nom); f.ligne("Exercice", G.dateFr(ex.debut) + " au " + G.dateFr(ex.cloture));
     f.ligne("Type de dossier", TYPES[resultat.type]); f.ligne("Comptabilité", resultat.mode === "engagement" ? "engagement" : "trésorerie");
@@ -1077,6 +1142,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     var par = function (titre, l) { if (!l.length) return; f.section(titre + " (" + l.length + ")"); f.paragraphe(l.map(function (e) { return e.c.id + " " + net(e.c.titre); }).join(" ; ") + ".", { taille: 8.5, avant: 14 }); };
     par("Contrôles conformes", E.filter(function (e) { return e.r && e.r.statut === "conforme"; }));
     par("Contrôles sans objet ou non évalués", E.filter(function (e) { return e.r && (e.r.statut === "sans_objet" || e.r.statut === "non_evalue"); }));
+    par("Contrôles en attente de la clôture", E.filter(function (e) { return e.statut === "a_la_cloture"; }));
     var pc = E.filter(function (e) { return e.r && e.r.statut === "a_verifier"; });
     if (pc.length) { f.section("Pièces à vérifier (" + pc.length + ")"); pc.forEach(function (e, k) { f.paragraphe(e.c.id + " " + net(e.c.titre) + " : " + net(e.r.piece) + (e.statut !== "a_verifier" ? ". Conclusion : " + STATUTS[e.statut].toLowerCase() : "") + (suivi.remarques[e.c.id] ? ". Note : " + suivi.remarques[e.c.id] : "") + ".", { taille: 8.5, avant: k ? 11 : 14 }); }); }
     var m = E.filter(function (e) { return !e.r && e.statut !== "a_mener"; });
@@ -1088,8 +1154,9 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
   // ---------- PDF du rapport de passage (document interne) ----------
   $("exportRapport").addEventListener("click", function () {
     if (!resultat) return;
-    var P = window.MiniPdf, f = P.fiche("Rapport de passage"), th = null, net = function (t) { return String(t).replace(/→/g, "vers").replace(/−/g, "-").replace(/ ;/g, " ;"); };
+    var P = window.MiniPdf, f = P.fiche(resultat.provisoire ? "Rapport de passage provisoire" : "Rapport de passage"), th = null, net = function (t) { return String(t).replace(/→/g, "vers").replace(/−/g, "-").replace(/ ;/g, " ;"); };
     var haut = function (t, taille, gras) { return P.couper(t, 499, taille, gras).length * taille * 1.45; };
+    if (resultat.provisoire) mentionPdf(f, elements());
     f.section("Fichier et réglages");
     identite().forEach(function (l) { if (/^Empreinte/.test(l[0])) f.paragraphe(l[0] + " : " + l[1], { taille: 8, avant: 15, couleur: "gris" }); else f.ligne(l[0], net(l[1])); });
     f.section("Contrôles passés"); bilan().forEach(function (l) { f.ligne(l[0], String(l[1])); });
@@ -1106,7 +1173,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     f.section("Lecture du dossier"); f.paragraphe(RS.length ? "Revue non terminée : " + RS.length + (RS.length > 1 ? " points restent" : " point reste") + " à statuer sur " + AS.length + "." : "Revue terminée : les " + AS.length + " points sont statués.", { taille: 8.5, gras: true, avant: 13, couleur: RS.length ? "rouge" : null });
     LX.forEach(function (l) { var t = net(l[0] + ", " + l[1] + (l[3] != null ? " (" + G.eur(l[3]) + ")" : "")) + " : " + net([l[4] && l[4] !== "À lire" ? l[4].toLowerCase() : "", l[5]].filter(Boolean).join(". ")); f.garde(haut(t, 8) + 14); f.paragraphe(t, { taille: 8, avant: 11 }); });
     f.section("Seuils et barèmes utilisés"); seuilsLus().forEach(function (l) { f.paragraphe(net(l[0]) + " : " + net(l[1]), { taille: 8, gras: true, avant: 13 }); f.paragraphe(net(l[2]), { taille: 8, avant: 11 }); });
-    if (suivi.passages.length) { f.section("Journal des passages"); suivi.passages.forEach(function (p) { f.paragraphe(moment(p.quand) + " : " + p.fichier + ", exercice du " + p.debut + " au " + p.cloture + ", " + p.points[0] + " à corriger, " + p.points[1] + " à vérifier, " + p.points[2] + " à améliorer, contrôles version " + p.moteur + ".", { taille: 8, avant: 12 }); }); }
+    if (suivi.passages.length) { f.section("Journal des passages"); suivi.passages.forEach(function (p) { f.paragraphe(moment(p.quand) + " : " + p.fichier + ", exercice du " + p.debut + " au " + p.cloture + (p.arrete ? ", contrôle provisoire au " + p.arrete : "") + ", " + p.points[0] + " à corriger, " + p.points[1] + " à vérifier, " + p.points[2] + " à améliorer, contrôles version " + p.moteur + ".", { taille: 8, avant: 12 }); }); }
     f.texte("Document interne. Il décrit les vérifications faites par calcul sur le FEC ; il ne remplace ni les pièces à vérifier, ni les contrôles à la main.");
     f.telecharger(nomExport("pdf").replace("Minotaure - ", "Minotaure - Rapport de passage - "));
   });
