@@ -132,6 +132,7 @@
   /* Fenêtre d'import : balance collée ou FEC. */
   dialog.fenetre.import { width: min(900px, calc(100vw - 32px)); max-height: calc(100vh - 32px); }
   .import textarea { min-height: 150px; margin: 10px 0 6px; }
+  .import .lecteur-depot { position: relative; padding: 16px; margin: 12px 0; }
   .import .reglages { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: end; margin: 8px 0 4px; }
   .import .reglages label { display: block; font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; margin-bottom: 4px; }
   .import .reglages select { height: 34px; padding: 0 8px; font-family: var(--mono); font-size: 13px; background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: var(--rayon-s); color: var(--ink); }
@@ -152,12 +153,15 @@
 <dialog class="fenetre import" id="fenetreImport" aria-labelledby="importTitre">
   <div class="fenetre-corps">
     <div class="barre"><p class="eyebrow" id="importTitre">Importer la balance ou le FEC</p><button class="fermer" type="button" id="importFermer" aria-label="Fermer" title="Fermer"></button></div>
-    <p class="aide-bloc">Collez la balance copiée depuis le logiciel comptable (une ligne par compte, le numéro puis les montants en fin de ligne), ou choisissez le FEC. Les capitaux propres (classe 1) donnent le montant distribuable ; les comptes 455 donnent les comptes courants d'associés, un par compte ou par compte auxiliaire ; les intérêts courus (4558) sont portés sur le compte courant de l'associé s'il est seul, ou nommé dans l'intitulé, sinon signalés comme restant à répartir, de même que les intérêts du compte 6615 qui n'y figurent pas. Si un compte courant du groupe (451) est créditeur, les intérêts du 6615 non lus au 455 restent à répartir : complétez « Intérêts crédités » dans les fiches, ou la ligne « Intérêts revenant au groupe » sous les associés. Rien n'est envoyé.</p>
+    <p class="aide-bloc">Collez la balance copiée depuis le logiciel comptable (une ligne par compte, le numéro puis les montants en fin de ligne), ou déposez le FEC. Les capitaux propres (classe 1) donnent le montant distribuable ; les comptes 455 donnent les comptes courants d'associés, un par compte ou par compte auxiliaire ; les intérêts courus (4558) sont portés sur le compte courant de l'associé s'il est seul, ou nommé dans l'intitulé, sinon signalés comme restant à répartir, de même que les intérêts du compte 6615 qui n'y figurent pas. Si un compte courant du groupe (451) est créditeur, les intérêts du 6615 non lus au 455 restent à répartir : complétez « Intérêts crédités » dans les fiches, ou la ligne « Intérêts revenant au groupe » sous les associés. Rien n'est envoyé.</p>
+    <label class="lecteur-depot" id="importDepot">
+      <input type="file" id="importFichier" class="lecteur-fichier" accept=".txt,.csv,.tsv,text/plain">
+      <span class="lecteur-titre">Glisser le FEC ici</span>
+      <span class="lecteur-sous">ou cliquer pour choisir — fichier texte (.txt), lu dans votre navigateur</span>
+    </label>
     <div class="reglages">
       <div><label for="importFormat">Colonnes de montants</label>
         <select id="importFormat"><option value="comparative">Solde N puis solde N-1</option><option value="solde">Un seul solde</option><option value="debitcredit">Débit puis crédit</option></select></div>
-      <button class="btn ghost" type="button" id="importChoisir">Choisir le FEC (.txt)</button>
-      <input type="file" id="importFichier" accept=".txt,.csv,.tsv,text/plain" hidden>
     </div>
     <textarea class="saisie" id="importTexte" spellcheck="false" placeholder="Compte	Intitulé	Solde N	Solde N-1"></textarea>
     <p class="message" id="importMessage" role="status"></p>
@@ -1180,12 +1184,26 @@
   });
   $("importTexte").addEventListener("input", function () { fichierFec = null; apercuImport(); });
   $("importFormat").addEventListener("change", apercuImport);
-  $("importChoisir").addEventListener("click", function () { $("importFichier").click(); });
-  $("importFichier").addEventListener("change", function () {
-    var f = this.files && this.files[0];
+  // FEC choisi ou déposé. Un fichier refusé laisse en place ce qui était déjà lu ou collé.
+  function lisFichierImport(f) {
     if (!f) return;
-    f.arrayBuffer().then(function (t) { fichierFec = { nom: f.name, texte: decode(t) }; $("importTexte").value = ""; apercuImport(); });
-    this.value = "";
+    var refus = function (t) { $("importMessage").textContent = t; $("importMessage").classList.add("erreur"); };
+    if (!/\.(txt|csv|tsv)$/i.test(f.name)) { refus("« " + f.name + " » n'est pas un fichier texte : déposez le FEC (.txt), ou collez la balance."); return; }
+    f.arrayBuffer().then(function (t) { fichierFec = { nom: f.name, texte: decode(t) }; $("importTexte").value = ""; apercuImport(); },
+      function () { refus("Lecture de « " + f.name + " » impossible : déposez-le à nouveau."); });
+  }
+  $("importFichier").addEventListener("change", function () { lisFichierImport(this.files && this.files[0]); this.value = ""; });
+  // Le dépôt est pris dans toute la fenêtre, zone de collage comprise ; un texte glissé garde son effet habituel.
+  function porteFichier(e) { return !!e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], "Files") !== -1; }
+  ["dragenter", "dragover"].forEach(function (t) {
+    $("fenetreImport").addEventListener(t, function (e) { if (porteFichier(e)) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; $("importDepot").classList.add("survol"); } });
+  });
+  $("fenetreImport").addEventListener("dragleave", function (e) { if (!this.contains(e.relatedTarget)) $("importDepot").classList.remove("survol"); });
+  $("fenetreImport").addEventListener("drop", function (e) {
+    $("importDepot").classList.remove("survol");
+    if (!porteFichier(e)) return;
+    e.preventDefault();
+    lisFichierImport(e.dataTransfer.files[0]);
   });
   $("importValider").addEventListener("click", importe);
   $("importAnnuler").addEventListener("click", function () { $("fenetreImport").close(); });
