@@ -792,7 +792,7 @@
     var cl = jour("cloture");
     return window.MiniPdf.nomFichier([nomSociete() || "Societe", type, cl ? cl.getFullYear() : ""].filter(Boolean).join(" "));
   }
-  // Word : tous les documents du dossier, à retoucher ; documents destinés au client (sans pièce jointe).
+  // Word : tous les documents du dossier, à retoucher ; documents destinés au client (ni pièce jointe, ni pied de page).
   function word() {
     var d = window.MiniDocx.creer({ marges: 2.5, charte: { accent: "000000", encre: "000000", gris: "444444", numero: "000000", section: "000000", justifie: true } });
     dernier.docs.forEach(function (doc, k) {
@@ -814,10 +814,10 @@
         else d.paragraphe(sansCrochets(x.texte), { gras: x.gras, italique: x.italique, align: { centre: "centre", droite: "droite" }[x.align] || (/\n/.test(x.texte) ? "gauche" : undefined) });
       });
     });
-    d.telecharger(nomFichier("Approbation des comptes") + ".docx", nomSociete() || "Approbation des comptes");
+    d.telecharger(nomFichier("Approbation des comptes") + ".docx");
   }
   // PDF complet : tous les documents du dossier, dans l'ordre affiché. Chaque document (et chaque
-  // convocation) ouvre une page et a sa propre numérotation. Documents destinés au client : ni marque du site, ni
+  // convocation) ouvre une page. Documents destinés au client : ni marque du site, ni pied de page, ni
   // contenu de l'outil en pièce jointe. Une donnée manquante reste entre crochets, pour ne pas passer inaperçue.
   function pdfComplet() {
     var d = window.MiniPdf.creer(), G = 71, D = d.largeur - 71, L = D - G, HAUT = 64, BAS = 770, T = 10.5, PAS = 15, y = HAUT, ouvert = false;
@@ -915,26 +915,14 @@
       else ecritPdf((x.t === "rediger" ? "À rédiger : " : "") + x.texte, { gras: x.gras || x.t === "vote", align: x.align || (/\n/.test(x.texte) ? "gauche" : ""),
         suite: garde });
     };
-    var pieds = [];
     dernier.docs.forEach(function (doc) {
       // Une convocation par associé : chacune est une lettre à part, séparée par « saut ».
       var lettres = [[]];
       doc.blocs.forEach(function (x) { if (x.t === "saut") lettres.push([]); else lettres[lettres.length - 1].push(x); });
       lettres.forEach(function (blocs) {
         page();
-        var debut = d.nbPages() - 1;
         blocs.forEach(bloc);
-        pieds.push({ nom: lettres.length > 1 ? "Convocation" : doc.nom, debut: debut, nb: d.nbPages() - debut });
       });
-    });
-    pieds.forEach(function (p) {
-      for (var i = 0; i < p.nb; i++) {
-        d.allerPage(p.debut + i);
-        var nom = nomSociete(), type = (nom ? " — " : "") + p.nom, max = L - 60 - d.mesure(type, 8);
-        if (d.mesure(nom, 8) > max) { while (nom && d.mesure(nom + "…", 8) > max) nom = nom.slice(0, -1); nom = nom.trim() + "…"; }
-        d.texte(G, 806, nom + type, { taille: 8, couleur: "grisCharte" });
-        d.texte(D, 806, "Page " + (i + 1) + "/" + p.nb, { taille: 8, couleur: "grisCharte", align: "droite" });
-      }
     });
     d.telecharger(nomFichier("Approbation des comptes") + ".pdf");
     return dernier.docs.reduce(function (t, doc) { return t + manques(doc.blocs); }, 0);
