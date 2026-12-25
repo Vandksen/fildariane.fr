@@ -95,9 +95,11 @@ main section.panel + section.panel { margin-top: 32px; }
 .ns-associe { display: flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
 .ns-libelle { font: 12px var(--mono); color: var(--muted); }
 .ns-texte { display: block; width: 100%; padding: 6px 10px; font: 13.5px/1.5 var(--sans); color: var(--ink);
-  background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: 6px; resize: vertical; min-height: 44px; }
+  background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: 6px; resize: vertical; min-height: 56px; field-sizing: content; }
 .ns-texte.vide-a-remplir { border-style: dashed; border-color: var(--attention); background: var(--voile-attention); }
 .ns-texte:focus { outline: 2px solid var(--blue-texte); outline-offset: 1px; }
+.ns-source { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
+.ns-source a { color: var(--blue-texte); }
 .ns-montants { display: flex; flex-wrap: wrap; gap: 8px; align-items: end; }
 .ns-montant { display: grid; gap: 2px; font: 11.5px var(--sans); color: var(--muted); }
 .ns-montant input { width: 120px; height: 32px; padding: 0 8px; text-align: right; font: 13px var(--mono); color: var(--ink); background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: 6px; }
@@ -137,7 +139,7 @@ main section.panel + section.panel { margin-top: 32px; }
 .ns-fige .ns-etiquette { margin-left: 8px; font: 700 11.5px var(--mono); color: var(--muted); }
 .ns-fige .ns-etiquette.surveiller { color: var(--attention-texte); }
 .ns-fige .ns-etiquette.bloquant { color: var(--rouge); }
-.ns-fige .ns-ligne-fige { padding-left: 16px; font-size: 13.5px; }
+.ns-fige .ns-ligne-fige { padding-left: 16px; font-size: 13.5px; white-space: pre-line; }
 .ns-fige .ns-ligne-fige b { font-weight: 600; }
 .ns-fige .ns-modifier { font: 600 12px var(--sans); color: var(--blue-texte); opacity: 0; }
 .ns-fige:hover .ns-modifier, .ns-fige:focus-visible .ns-modifier { opacity: 1; }
@@ -165,13 +167,6 @@ main section.panel + section.panel { margin-top: 32px; }
 @media (max-width: 820px) {
     .visa { grid-template-columns: 50px 1fr 1fr; }
   .visa label { grid-column: 1 / -1; }
-}
-@media print {
-  body * { visibility: hidden; }
-  #cadreNote, #cadreNote * { visibility: visible; }
-  #cadreNote { position: absolute; left: 0; top: 0; width: 100%; }
-  #cadreNote .actions, #cadreNote .bilan-controles { display: none !important; }
-  .apercu { max-height: none; overflow: visible; background: none; border: 0; font-size: 11px; }
 }
 </style>
 </head>
@@ -366,10 +361,6 @@ main section.panel + section.panel { margin-top: 32px; }
              suite: s.suite || "", statut: s.statut || "valide", associe: !!s.associe, libre: !!s.libre, voirMontants: !!s.montants, fige: false };
   }
   function pointDe(cle) { return cle ? etat.points.filter(function (p) { return p.cle === cle; })[0] : null; }
-  function aDuContenu(p) {
-    var s = sujetDe(p.cle) || {};
-    return !!(p.n || p.n1 || (p.commentaire && p.commentaire !== (s.modele || "")) || (p.suite && p.suite !== (s.suite || "")));
-  }
   function ajoute(s) {
     var p = nouveauPoint(s);
     etat.points.push(p);
@@ -377,11 +368,12 @@ main section.panel + section.panel { margin-top: 32px; }
     rendTout();
     return p;
   }
+  // Point retiré : « Annuler » (ou Ctrl+Z) le remet à sa place, avec son constat et ses montants.
   function retire(p) {
-    if (aDuContenu(p) && !window.confirm("Retirer « " + p.titre + " » de la note ? Le constat et les montants saisis seront perdus.")) return false;
-    etat.points.splice(etat.points.indexOf(p), 1);
+    var liste = etat.points, k = liste.indexOf(p); if (k < 0) return;
+    liste.splice(k, 1);
     rendTout();
-    return true;
+    M.annulable("« " + resume(p.titre || p.commentaire || "Point libre", 60) + " » retiré de la note.", function () { liste.splice(Math.min(k, liste.length), 0, p); dernierAjout = p.id; rendTout(); }, "Point rétabli.");
   }
   function bascule(s) {
     var p = pointDe(s.cle);
@@ -465,6 +457,9 @@ main section.panel + section.panel { margin-top: 32px; }
   function controles(p) {
     var a = [], s = sujetDe(p.cle) || {}, v = variationDe(p), txt = sansAccent(p.commentaire);
     // Pertinence : un point sans constat ne fait que répéter les comptes annuels.
+    // Modèle laissé avec ses trous (« Emprunt de … pour … ») : un « … » isolé ne termine pas une phrase, il attend une valeur.
+    var trous = (p.commentaire.match(/(^|\s)…(?=[\s.,;:%€)]|$)/g) || []).length;
+    if (trous) a.push(["alerte", "Constat à compléter : " + (trous > 1 ? trous + " « … » restent à remplacer." : "un « … » reste à remplacer.")]);
     if (!p.commentaire.trim()) a.push(["alerte", "Sans constat, ce point se lit déjà dans les comptes annuels. Dites ce qui doit retenir l'attention (cause, risque, jugement), ou retirez-le."]);
     // Sens écrit dans le commentaire contre sens du montant. Le premier sens cité est celui du poste ; celui qui
     // suit « malgré » ou « alors que » concerne un autre montant (« Hausse…, alors que l'activité baisse »). « Progressif » ne dit aucun sens (« Désendettement progressif »).
@@ -490,9 +485,18 @@ main section.panel + section.panel { margin-top: 32px; }
     if (s.controle === "is") {
       var du = val(p.n), ac = val(p.details.acomptes), cr = val(p.details.credits), so = val(p.details.solde);
       if (du != null && (ac != null || cr != null)) {
-        var att = du - (ac || 0) - (cr || 0);
-        a.push(["info", "Solde attendu : " + (att >= 0 ? montant(att) + " à payer" : montant(-att) + " à recevoir") + " (IS dû − acomptes − crédits)."]);
-        if (so != null && Math.abs(so - att) > 100) a.push(["alerte", "Le solde comptabilisé (" + signe(so) + ") ne correspond pas au solde attendu (" + signe(att) + ")."]);
+        var att = du - (ac || 0) - (cr || 0), ecart = function (x) { return Math.abs(so - x) > 100; };
+        var sens = function (x) { return !x ? "nul" : x > 0 ? montant(x) + " à payer" : montant(-x) + " à recevoir"; };
+        if ((cr || 0) > du && du >= 0) {
+          // Crédits supérieurs à l'impôt : seul un crédit restituable donne lieu à remboursement. L'excédent d'une réduction
+          // mécénat se reporte sur les cinq exercices suivants (BOFiP, 6502-PGP).
+          var sansExcedent = -(ac || 0);
+          a.push(["info", "Crédits supérieurs à l'IS dû de " + montant(cr - du) + ". Réduction mécénat : cet excédent ne se rembourse pas, il se reporte sur cinq exercices ; solde attendu : " + sens(sansExcedent) + ". Crédit restituable : " + sens(att) + "."]);
+          if (so != null && ecart(att) && ecart(sansExcedent)) a.push(["alerte", "Le solde comptabilisé (" + signe(so) + ") ne correspond à aucun des deux soldes attendus."]);
+        } else {
+          a.push(["info", "Solde attendu : " + sens(att) + " (IS dû − acomptes − crédits)."]);
+          if (so != null && ecart(att)) a.push(["alerte", "Le solde comptabilisé (" + signe(so) + ") ne correspond pas au solde attendu (" + signe(att) + ")."]);
+        }
       }
     }
     // TVA à régulariser = déductible − collectée − intracommunautaire.
@@ -556,12 +560,22 @@ main section.panel + section.panel { margin-top: 32px; }
   // Nom court d'un point dans les récapitulatifs : son intitulé, ou le début de son constat.
   function resume(t, max) { t = String(t || "").trim().replace(/\s+/g, " "); return t.length > max ? t.slice(0, max - 1).replace(/\s+\S*$/, "") + "…" : t; }
   function intitule(p) { return p.titre.trim() || resume(p.commentaire, 80) || "(point sans constat)"; }
+  // Le champ prend la hauteur de son texte : réglage du navigateur (field-sizing), sinon mesuré ici.
+  var GRANDIT_SEUL = !!(window.CSS && CSS.supports && CSS.supports("field-sizing", "content"));
+  function grandit(t) {
+    if (GRANDIT_SEUL || !t.isConnected) return;
+    var doc = $("doc"), haut = doc.scrollTop;
+    t.style.height = "auto"; t.style.height = (t.scrollHeight + 2) + "px";
+    doc.scrollTop = haut;
+  }
+  function granditTout() { if (!GRANDIT_SEUL) Array.prototype.forEach.call($("doc").querySelectorAll(".ns-texte"), grandit); }
+  window.addEventListener("resize", granditTout);
   function zoneTexte(p, cle, libelle, invite) {
     var w = el("div");
     w.appendChild(el("span", "ns-libelle", libelle));
     var t = el("textarea", "ns-texte"); t.rows = 2; t.value = p[cle] || ""; t.placeholder = invite; t.dataset.cle = cle; t.setAttribute("aria-label", libelle + " — " + (p.titre || "point"));
-    var marque = function () { t.classList.toggle("vide-a-remplir", cle === "commentaire" && !t.value.trim()); };
-    t.addEventListener("input", function () { p[cle] = t.value; marque(); majTout(); });
+    var marque = function () { t.classList.toggle("vide-a-remplir", cle === "commentaire" && (!t.value.trim() || /(^|\s)…(?=[\s.,;:%€)]|$)/.test(t.value))); };
+    t.addEventListener("input", function () { p[cle] = t.value; marque(); grandit(t); majTout(); });
     marque();
     w.appendChild(t);
     return w;
@@ -592,6 +606,7 @@ main section.panel + section.panel { margin-top: 32px; }
     });
     var recap = el("div"); recap.id = "recapNote"; recap.dataset.n = n; zone.appendChild(recap);
     rendRecap();
+    granditTout();
     if (dernierAjout) {
       var v = zone.querySelector('[data-point="' + dernierAjout + '"]');
       if (v) { v.classList.add("vient"); v.scrollIntoView({ block: "nearest" }); }
@@ -697,7 +712,7 @@ main section.panel + section.panel { margin-top: 32px; }
     if (p.associe) h.appendChild(el("span", "ns-etiquette", "Associé"));
     h.appendChild(el("span", "ns-etiquette ns-modifier", "✎ Modifier"));
     b.appendChild(h);
-    c.lignes.forEach(function (x) { var d = el("div", "ns-ligne-fige"); d.appendChild(el("b", "", x[0] + " : ")); d.appendChild(document.createTextNode(x[1])); b.appendChild(d); });
+    c.lignes.forEach(function (x) { var d = el("div", "ns-ligne-fige"); if (x[0]) d.appendChild(el("b", "", x[0] + " : ")); d.appendChild(document.createTextNode(x[1])); b.appendChild(d); });
     b.addEventListener("click", function () {
       p.fige = false; dernierAjout = p.id; rendDoc(); majNote();
       var t = document.querySelector('[data-point="' + p.id + '"] textarea'); if (t) t.focus();
@@ -765,7 +780,14 @@ main section.panel + section.panel { margin-top: 32px; }
       });
       corps.appendChild(fm);
     }
-    corps.appendChild(zoneTexte(p, "suite", "Suite à donner", "Action, responsable, pièce à obtenir"));
+    var zs = zoneTexte(p, "suite", "Suite à donner", "Action, responsable, pièce à obtenir");
+    // Règle fiscale citée dans la suite proposée : sa source et la date à laquelle elle a été relue. Reste dans l'outil.
+    if (s.source) {
+      var src = el("p", "ns-source", "Source : "), lien = el("a", "", s.source[0]);
+      lien.href = s.source[1]; lien.target = "_blank"; lien.rel = "noopener";
+      src.appendChild(lien); src.appendChild(document.createTextNode(", relue le " + s.source[2] + ".")); zs.appendChild(src);
+    }
+    corps.appendChild(zs);
     corps.appendChild(ctl);
     if (p.libre && !p.cle) {
       var g = el("button", "ns-lien", "Garder ce sujet dans ma bibliothèque"); g.type = "button";
@@ -805,7 +827,10 @@ main section.panel + section.panel { margin-top: 32px; }
     l.forEach(function (s, k) {
       var li = el("li"); li.appendChild(el("span", "", s.titre + " — " + nomCat(s.cat)));
       var b = el("button", "btn-retirer", "×"); b.type = "button"; b.title = "Retirer de ma bibliothèque"; b.setAttribute("aria-label", "Retirer " + s.titre + " de ma bibliothèque");
-      b.addEventListener("click", function () { var x = perso(); x.splice(k, 1); gardePerso(x); rendPerso(); rendBiblio(); });
+      b.addEventListener("click", function () {
+        var x = perso(), ote = x.splice(k, 1)[0]; gardePerso(x); rendPerso(); rendBiblio();
+        M.annulable("« " + resume(s.titre, 60) + " » retiré de ma bibliothèque.", function () { var y = perso(); y.splice(Math.min(k, y.length), 0, ote); gardePerso(y); rendPerso(); rendBiblio(); }, "Sujet rétabli.");
+      });
       li.appendChild(b); ul.appendChild(li);
     });
   }
@@ -850,55 +875,69 @@ main section.panel + section.panel { margin-top: 32px; }
     if (com && p.titre.trim()) lignes.push(["Constat", com]);
     if (morceaux.length) lignes.push(["Chiffres", morceaux.join(" ; ") + "."]);
     if (sui) lignes.push(["Suite à donner", sui]);
-    return { tete: p.titre.trim() || com || "(point sans constat)", statut: p.statut === "surveiller" ? "À surveiller" : p.statut === "bloquant" ? "Bloquant" : "", lignes: lignes };
+    // Point libre sans intitulé : la première ligne du constat fait le titre, les suivantes le détail.
+    var tete = p.titre.trim();
+    if (!tete) { var l1 = com.split("\n"); tete = l1.shift().trim() || "(point sans constat)"; if (l1.join("").trim()) lignes.unshift(["", l1.join("\n").trim()]); }
+    return { tete: tete, statut: p.statut === "surveiller" ? "À surveiller" : p.statut === "bloquant" ? "Bloquant" : "", lignes: lignes };
   }
-  function lignePoint(p) {
-    var c = contenuPoint(p), l = [c.tete + (c.statut ? " [" + c.statut + "]" : "")];
-    c.lignes.forEach(function (x) { l.push("    " + x[0] + " : " + x[1]); });
-    return l.join("\n");
-  }
-  function texteNote() {
-    var t = [], nom = $("dossier").value.trim().toUpperCase();
-    t.push(intituleDoc().toUpperCase());
-    t.push("Client : " + (nom || "—"));
-    t.push("Date de clôture : " + (dateTexte($("cloture").value) || "—"));
-    var vs = visas(), manque = vs.filter(function (v) { return !v.vise; });
-    t.push("Circuit : " + vs.map(function (v) { return v.role + " " + (v.ini || "—") + (v.date ? " le " + v.date : "") + (v.vise ? " (visé)" : " (non visé)"); }).join(" ; "));
-    if (manque.length) t.push("Note non visée : " + manque.map(function (v) { return v.role; }).join(", ") + ".");
+  // La note, bloc par bloc. Le texte, la copie, le PDF, le Word et l'impression en partent tous : une ligne d'un constat
+  // reste une ligne de ce constat, même si elle commence par « 10. ».
+  //   { t: "infos", lignes: [[nom, valeur]] } · { t: "eco", lignes } · { t: "section", texte } · { t: "point", num, tete, statut, lignes: [[nom, texte]] }
+  //   { t: "recap", num, texte } · { t: "rien", texte }
+  function blocsNote() {
+    var b = [], vs = visas(), manque = vs.filter(function (v) { return !v.vise; });
+    b.push({ t: "infos", lignes: [["Client", $("dossier").value.trim().toUpperCase() || "—"], ["Date de clôture", dateTexte($("cloture").value) || "—"],
+      ["Circuit", vs.map(function (v) { return v.role + " " + (v.ini || "—") + (v.date ? " le " + v.date : "") + (v.vise ? " (visé)" : " (non visé)"); }).join(" ; ")]]
+      .concat(manque.length ? [["Note non visée", manque.map(function (v) { return v.role; }).join(", ") + "."]] : []) });
     var eco = ecoLignes();
-    if (eco.length) {
-      t.push("", "Encart économique");
-      eco.forEach(function (l) {
-        t.push("    " + l.x[1] + " : " + (l.n && l.n1 ? l.n + " contre " + l.n1 + " en N-1, soit " + l.v : l.n ? l.n + " en N" : l.n1 + " en N-1"));
-      });
-    }
+    if (eco.length) b.push({ t: "eco", lignes: eco });
     var n = 10;
     CATS.forEach(function (c) {
       var l = etat.points.filter(function (p) { return p.cat === c[0]; });
       if (!l.length) return;
-      t.push("", n + ". " + c[1]);
-      l.forEach(function (p, k) { t.push(numeroPoint(n, k) + ". " + lignePoint(p)); });
+      b.push({ t: "section", texte: n + ". " + c[1] });
+      l.forEach(function (p, k) { var x = contenuPoint(p); b.push({ t: "point", num: numeroPoint(n, k), tete: x.tete, statut: x.statut, lignes: x.lignes }); });
       n = dizaineSuivante(n, l.length);
     });
-    var bloq = etat.points.filter(function (p) { return p.statut === "bloquant"; });
-    t.push("", n + ". Points à voir en synthèse");
-    if (bloq.length) bloq.forEach(function (p, k) { t.push(numeroPoint(n, k) + ". " + intitule(p) + (String(p.suite || "").trim() ? " — " + p.suite.trim() : "")); });
-    else t.push("Aucun point bloquant.");
-    var asso = etat.points.filter(function (p) { return p.associe; });
-    n = dizaineSuivante(n, bloq.length); t.push("", n + ". Informations à destination de l'associé");
-    if (asso.length) asso.forEach(function (p, k) { t.push(numeroPoint(n, k) + ". " + (p.titre.trim() ? p.titre.trim() + (p.commentaire.trim() ? " — " + p.commentaire.trim() : "") : p.commentaire.trim() || "(point sans constat)")); });
-    else t.push("Aucune information particulière.");
-    t.push("", "Note préparée avec fildariane.fr");
+    var bloq = etat.points.filter(function (p) { return p.statut === "bloquant"; }), asso = etat.points.filter(function (p) { return p.associe; });
+    b.push({ t: "section", texte: n + ". Points à voir en synthèse" });
+    if (bloq.length) bloq.forEach(function (p, k) { b.push({ t: "recap", num: numeroPoint(n, k), texte: intitule(p) + (String(p.suite || "").trim() ? " — " + p.suite.trim() : "") }); });
+    else b.push({ t: "rien", texte: "Aucun point bloquant." });
+    n = dizaineSuivante(n, bloq.length); b.push({ t: "section", texte: n + ". Informations à destination de l'associé" });
+    if (asso.length) asso.forEach(function (p, k) { b.push({ t: "recap", num: numeroPoint(n, k), texte: p.titre.trim() ? p.titre.trim() + (p.commentaire.trim() ? " — " + p.commentaire.trim() : "") : p.commentaire.trim() || "(point sans constat)" }); });
+    else b.push({ t: "rien", texte: "Aucune information particulière." });
+    return b;
+  }
+  function detail(x) { return (x[0] ? x[0] + " : " : "") + x[1]; }
+  function ecoTexte(l) { return l.x[1] + " : " + (l.n && l.n1 ? l.n + " contre " + l.n1 + " en N-1, soit " + l.v : l.n ? l.n + " en N" : l.n1 + " en N-1"); }
+  function tetePoint(b) { return b.num + ". " + b.tete + (b.statut ? " [" + b.statut + "]" : ""); }
+  var SIGNATURE = "Note préparée avec fildariane.fr";
+  function texteNote() {
+    var t = [intituleDoc().toUpperCase()], retrait = function (x) { return "    " + x.replace(/\n/g, "\n    "); };
+    blocsNote().forEach(function (b) {
+      if (b.t === "infos") b.lignes.forEach(function (l) { t.push(l[0] + " : " + l[1]); });
+      else if (b.t === "eco") { t.push("", "Encart économique"); b.lignes.forEach(function (l) { t.push("    " + ecoTexte(l)); }); }
+      else if (b.t === "section") t.push("", b.texte);
+      else if (b.t === "point") { t.push(tetePoint(b)); b.lignes.forEach(function (x) { t.push(retrait(detail(x))); }); }
+      else if (b.t === "recap") t.push(b.num + ". " + b.texte.replace(/\n/g, "\n    "));
+      else t.push(b.texte);
+    });
+    t.push("", SIGNATURE);
     return t.join("\n");
   }
   function echappe(s) { return String(s).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;"); }
   function htmlNote() {
-    var h = texteNote().split("\n").map(function (l, i) {
-      if (i === 0) return "<p><strong>" + echappe(l) + "</strong></p>";
-      if (/^\d+0\. /.test(l)) return "<p><strong><u>" + echappe(l) + "</u></strong></p>";
-      if (/^    /.test(l)) return "<p style=\"margin:0 0 2px 24px\">" + echappe(l.trim()) + "</p>";
-      return l ? "<p style=\"margin:6px 0 2px\">" + echappe(l) + "</p>" : "";
+    var h = ["<p><strong>" + echappe(intituleDoc().toUpperCase()) + "</strong></p>"], br = function (x) { return echappe(x).replace(/\n/g, "<br>"); };
+    var normal = function (x) { return "<p style=\"margin:6px 0 2px\">" + br(x) + "</p>"; }, enRetrait = function (x) { return "<p style=\"margin:0 0 2px 24px\">" + br(x) + "</p>"; };
+    blocsNote().forEach(function (b) {
+      if (b.t === "infos") b.lignes.forEach(function (l) { h.push(normal(l[0] + " : " + l[1])); });
+      else if (b.t === "eco") { h.push(normal("Encart économique")); b.lignes.forEach(function (l) { h.push(enRetrait(ecoTexte(l))); }); }
+      else if (b.t === "section") h.push("<p><strong><u>" + echappe(b.texte) + "</u></strong></p>");
+      else if (b.t === "point") { h.push(normal(tetePoint(b))); b.lignes.forEach(function (x) { h.push(enRetrait(detail(x))); }); }
+      else if (b.t === "recap") h.push(normal(b.num + ". " + b.texte));
+      else h.push(normal(b.texte));
     });
+    h.push(normal(SIGNATURE));
     return '<div style="font-family: Arial, sans-serif; font-size: 14px;">' + h.join("") + "</div>";
   }
   function majNote() {
@@ -924,79 +963,72 @@ main section.panel + section.panel { margin-top: 32px; }
   $("imprimer").addEventListener("click", function () { window.print(); });
 
   // ---------- PDF ----------
-  // Construit à partir du texte de la note : en-tête en lignes, catégories en sections (« 10. »),
-  // points en gras, constat, chiffres et suite en retrait. Document interne : le contenu
-  // de l'outil y est joint (MiniPdf.fiche), pour être relu avec « Importer ».
-  function pdfNote() {
+  // En-tête en lignes, catégories en sections (« 10. »), points en gras, constat, chiffres et suite en retrait.
+  // Document interne : le contenu de l'outil y est joint (MiniPdf.fiche), pour être relu avec « Importer ».
+  // « creer » : MiniPdf.fiche pour le fichier, M.ficheImpression pour le papier.
+  function remplisNote(creer) {
     var nom = $("dossier").value.trim().toUpperCase();
-    var f = window.MiniPdf.fiche(intituleDoc() + (nom ? " — " + nom : ""), { pied: "" });
-    var lignes = texteNote().split("\n"), k = 1;
+    var f = creer(intituleDoc() + (nom ? " — " + nom : ""), { etiquette: "Document interne", pied: "" });
     f.section("Identification");
-    for (; k < lignes.length && lignes[k]; k++) {
-      var l = lignes[k], i = l.indexOf(" : ");
-      // Le circuit de visa reste dans l'outil : il ne paraît pas dans le PDF.
-      if (/^(Circuit|Note non visée) : /.test(l)) continue;
-      if (i > 0) f.ligne(l.slice(0, i), l.slice(i + 3));
-      else f.paragraphe(l);
-    }
-    // Date et heure où le PDF est produit.
-    var d = new Date(), h = (d.getHours() < 10 ? "0" : "") + d.getHours() + ":" + (d.getMinutes() < 10 ? "0" : "") + d.getMinutes();
-    f.ligne("Établie le", M.deux(d.getDate()) + "/" + M.deux(d.getMonth() + 1) + "/" + d.getFullYear() + " à " + h);
-    var eco = ecoLignes();
-    if (eco.length) {
-      f.section("Encart économique");
-      f.tableau([{ nom: "Indicateur", largeur: 199 }, { nom: "N", largeur: 95, droite: true }, { nom: "N-1", largeur: 95, droite: true }, { nom: "Variation", largeur: 110, droite: true }],
-        eco.map(function (l) { return [l.x[1], l.n, l.n1, l.v]; }));
-    }
-    var recap = false;
-    for (; k < lignes.length; k++) {
-      var t = lignes[k];
-      if (!t || /^Note préparée/.test(t)) continue;
-      if (t === "Encart économique") { while (k + 1 < lignes.length && /^    /.test(lignes[k + 1])) k += 1; continue; }
-      if (/^\d+0\. /.test(t)) { f.section(t); recap = /Points à voir|Informations à destination/.test(t); }
-      else if (recap) f.paragraphe(t, { avant: 12 });
-      else if (/^\d+\. /.test(t)) {
-        // Le titre du point reste sur la même page que son détail.
-        var n = 0; while (k + n + 1 < lignes.length && /^    /.test(lignes[k + n + 1])) n += 1;
-        f.garde(16 + 14 + n * 15);
-        f.paragraphe(t, { gras: true, taille: 9.5, avant: 16 });
+    blocsNote().forEach(function (b) {
+      if (b.t === "infos") {
+        // Le détail du circuit reste dans l'outil et le Word ; le PDF dit seulement si un visa manque.
+        b.lignes.forEach(function (l) { if (l[0] !== "Circuit") f.ligne(l[0], l[1]); });
+        var d = new Date();   // date et heure où le document est produit
+        f.ligne("Établie le", M.deux(d.getDate()) + "/" + M.deux(d.getMonth() + 1) + "/" + d.getFullYear() + " à " + M.deux(d.getHours()) + ":" + M.deux(d.getMinutes()));
+      } else if (b.t === "eco") {
+        f.section("Encart économique");
+        f.tableau([{ nom: "Indicateur", largeur: 199 }, { nom: "N", largeur: 95, droite: true }, { nom: "N-1", largeur: 95, droite: true }, { nom: "Variation", largeur: 110, droite: true }],
+          b.lignes.map(function (l) { return [l.x[1], l.n, l.n1, l.v]; }));
+      } else if (b.t === "section") f.section(b.texte);
+      else if (b.t === "point") {
+        // Le titre du point reste sur la même page que le début de son détail.
+        f.garde(Math.min(150, 30 + b.lignes.reduce(function (n, x) { return n + 15 * x[1].split("\n").length; }, 0)));
+        f.paragraphe(tetePoint(b), { gras: true, taille: 9.5, avant: 16 });
+        b.lignes.forEach(function (x) { f.paragraphe(detail(x), { retrait: 22, avant: 12 }); });
       }
-      else if (/^    /.test(t)) f.paragraphe(t.trim(), { retrait: 22, avant: 12 });
-      else f.paragraphe(t, { couleur: "gris" });
-    }
+      else if (b.t === "recap") f.paragraphe(b.num + ". " + b.texte, { avant: 12 });
+      else f.paragraphe(b.texte, { avant: 12 });
+    });
     return f;
   }
+  function pdfNote() { return remplisNote(window.MiniPdf.fiche); }
+  // Impression (bouton ou Ctrl+P) : la note, mise en page comme le PDF.
+  M.feuilleImpression(function () { return remplisNote(M.ficheImpression); });
   // ---------- Word (.docx) : le même contenu que le PDF, à retoucher dans Word ----------
   function wordNote() {
     var nom = $("dossier").value.trim().toUpperCase();
     var d = window.MiniDocx.creer({ marges: 2 });
     d.titre(intituleDoc() + (nom ? " — " + nom : ""));
-    var lignes = texteNote().split("\n"), k = 1, couples = [], recap = false;
-    for (; k < lignes.length && lignes[k]; k++) {
-      var l = lignes[k], i = l.indexOf(" : ");
-      if (i > 0) couples.push([l.slice(0, i), l.slice(i + 3)]);
-    }
-    d.infos(couples.filter(function (c) { return c[0] === "Client" || c[0] === "Date de clôture"; }));
-    couples.filter(function (c) { return c[0] !== "Client" && c[0] !== "Date de clôture"; }).forEach(function (c) {
-      d.paragraphe(c[0] + " : " + c[1], { gras: c[0] === "Note non visée", couleur: c[0] === "Note non visée" ? "C0392B" : undefined, align: "gauche" });
+    blocsNote().forEach(function (b) {
+      if (b.t === "infos") {
+        d.infos(b.lignes.slice(0, 2));
+        b.lignes.slice(2).forEach(function (c) {
+          var non = c[0] === "Note non visée";
+          d.paragraphe(c[0] + " : " + c[1], { gras: non, couleur: non ? "C0392B" : undefined, align: "gauche" });
+        });
+      }
+      else if (b.t === "eco") {
+        d.section("Encart économique");
+        b.lignes.forEach(function (l) { var x = ecoTexte(l), j = l.x[1].length; d.morceaux([[x.slice(0, j) + " : ", { gras: true }], [x.slice(j + 3)]], { retrait: 0.75, apres: 60 }); });
+      }
+      else if (b.t === "section") d.section(b.texte);
+      else if (b.t === "point") {
+        d.morceaux([[b.num + ".  ", { gras: true, couleur: "1136DB" }], [b.tete + (b.statut ? " [" + b.statut + "]" : ""), { gras: true }]], { avant: 160, garde: true, align: "gauche" });
+        b.lignes.forEach(function (x) {
+          x[1].split("\n").forEach(function (l, k) {
+            if (!k && x[0]) d.morceaux([[x[0] + " : ", { gras: true }], [l]], { retrait: 0.75, apres: 60 });
+            else if (l.trim()) d.paragraphe(l, { retrait: 0.75, apres: 60 });
+          });
+        });
+      }
+      else if (b.t === "recap") {
+        var l = b.texte.split("\n");
+        d.point(b.num + ".", l[0]);
+        l.slice(1).forEach(function (x) { if (x.trim()) d.paragraphe(x, { retrait: 0.75, apres: 60 }); });
+      }
+      else d.paragraphe(b.texte);
     });
-    for (; k < lignes.length; k++) {
-      var t = lignes[k];
-      if (!t || /^Note préparée/.test(t)) continue;
-      var m = /^(\d+)\. (.*)$/.exec(t);
-      if (t === "Encart économique") { d.section(t); recap = false; continue; }
-      if (m && /0$/.test(m[1])) { d.section(t); recap = /Points à voir|Informations à destination/.test(t); }
-      else if (m) {
-        if (recap) d.point(m[1] + ".", m[2]);
-        else d.morceaux([[m[1] + ".  ", { gras: true, couleur: "1136DB" }], [m[2], { gras: true }]], { avant: 160, garde: true, align: "gauche" });
-      }
-      else if (/^    /.test(t)) {
-        var j = t.trim().indexOf(" : ");
-        if (j > 0) d.morceaux([[t.trim().slice(0, j) + " : ", { gras: true }], [t.trim().slice(j + 3)]], { retrait: 0.75, apres: 60 });
-        else d.paragraphe(t.trim(), { retrait: 0.75, apres: 60 });
-      }
-      else d.paragraphe(t);
-    }
     return d;
   }
   $("word").insertAdjacentHTML("afterbegin", M.icone("telecharger", 16));
@@ -1032,13 +1064,25 @@ main section.panel + section.panel { margin-top: 32px; }
     ]
   };
   $("exemple").addEventListener("click", function () {
-    if (etat.points.length && !window.confirm("Remplacer les points actuels par l'exemple ?")) return;
+    // Remplace toute la note en cours ; « Annuler » la rend telle qu'elle était.
+    var ids = ["dossier", "cloture", "unite", "visaCollIni", "visaCollDate", "visaColl", "visaCmIni", "visaCmDate", "visaCm", "visaRtIni", "visaRtDate", "visaRt"];
+    var champ = function (c) { return c.type === "checkbox" ? c.checked : c.value; }, pose = function (c, v) { if (c.type === "checkbox") c.checked = v; else c.value = v; };
+    var avant = ids.map(function (id) { return champ($(id)); }), noteAvant = etat;
+    var remplie = etat.points.length || $("dossier").value.trim() || Object.keys(etat.eco).some(function (k) { return etat.eco[k]; });
+    etat = { points: [], eco: {} };
+    ids.slice(3).forEach(function (id) { var c = $(id); pose(c, c.type === "checkbox" ? false : ""); });
     $("dossier").value = EXEMPLE.dossier; $("cloture").value = EXEMPLE.cloture;
     $("unite").value = "k"; uniteAvant = "k"; $("unite").dispatchEvent(new Event("change", { bubbles: true }));
     etat.points = EXEMPLE.points.map(function (x) {
       var p = nouveauPoint(sujetDe(x[0])); p.n = x[1]; p.n1 = x[2]; if (x[3]) p.commentaire = x[3]; p.details = x[4] || {}; p.voirMontants = !!(x[1] || x[2]); return p;
     });
     rendTout();
+    if (remplie) M.annulable("Exemple chargé à la place de votre note.", function () {
+      uniteAvant = avant[2];   // l'unité d'avant est remise sans convertir les montants
+      ids.forEach(function (id, k) { pose($(id), avant[k]); });
+      $("unite").dispatchEvent(new Event("change", { bubbles: true }));
+      etat = noteAvant; rendTout();
+    }, "Votre note est rétablie.");
   });
 
 

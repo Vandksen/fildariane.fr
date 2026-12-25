@@ -150,6 +150,9 @@ body.sans-defilement { overflow: hidden; }
   #tModes td { font-size: 12px; }
   #tModes tr.groupe td { font-size: 11px; }
 }
+#repMontant.erreur { border-color: var(--rouge); background: var(--voile-rouge); }
+.rep-erreur { flex-basis: 100%; font-size: 13px; color: var(--rouge); }
+.rep-erreur:empty { display: none; }
 </style>
 </head>
 <body>
@@ -287,9 +290,10 @@ body.sans-defilement { overflow: hidden; }
           <div class="rep-legende" id="repLegende"></div>
           <div class="rep-actions">
             <label for="repMontant" id="repLibMontant">Rémunération décidée</label>
-            <input id="repMontant" type="text" inputmode="decimal">
+            <input id="repMontant" type="text" inputmode="decimal" aria-describedby="repErreur">
             <button class="btn ghost" id="repMoins" type="button">− 1 %</button>
             <button class="btn ghost" id="repPlus" type="button">+ 1 %</button>
+            <span class="rep-erreur" id="repErreur" role="alert"></span>
           </div>
           <div class="rep-kpis" id="repKpis"></div>
           <p id="repPhrase"></p>
@@ -1113,7 +1117,7 @@ body.sans-defilement { overflow: hidden; }
     r.value = String(env ? Math.round(curseur * 1000 / env) : 0);
     r.setAttribute("aria-valuetext", "Rémunération " + euro(dec) + ", dividendes " + euro(env - dec));
     r.style.setProperty("--pos", x);
-    $("repMontant").value = M.affiche(dec);
+    $("repMontant").value = M.affiche(dec); erreurCurseur(false);
 
     // Scénarios calculés : un repère par position, les noms réunis quand ils tombent au même endroit.
     var groupes = [];
@@ -1235,8 +1239,13 @@ body.sans-defilement { overflow: hidden; }
     curseur = Math.round(Number(this.value) * enveloppeCourante() / 1000);
     calcule();
   });
+  function erreurCurseur(faux) {
+    $("repMontant").classList.toggle("erreur", faux); $("repMontant").setAttribute("aria-invalid", String(faux));
+    $("repErreur").textContent = faux ? "Montant non reconnu : écrivez-le comme 45000." : "";
+  }
   function saisieCurseur() {
     var c = M.centimes($("repMontant").value.trim());
+    erreurCurseur(isNaN(c));   // la saisie illisible reste affichée, en rouge ; la répartition garde le montant d'avant
     if (dernier && !isNaN(c)) { curseur = c; calcule(); }
   }
   $("repMontant").addEventListener("change", saisieCurseur);

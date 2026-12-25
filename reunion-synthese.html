@@ -42,7 +42,7 @@
 .rubrique-actions .tete .btn { margin-left: auto; white-space: nowrap; }
 .rubrique-actions.sans-action .lignes { display: none; }
 .lignes { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
-.ligne-action { display: grid; grid-template-columns: 18px 22px minmax(0, 1fr) 140px 150px 34px 32px 32px; gap: 6px; align-items: center;
+.ligne-action { display: grid; grid-template-columns: 18px 22px minmax(0, 1fr) 130px 116px 72px 34px 32px 32px; gap: 6px; align-items: center;
   padding: 4px 6px; border-radius: var(--rayon-l); background: var(--surface-elevee); }
 .ligne-action.glisse { opacity: .45; }
 .ligne-action .poignee { cursor: grab; color: var(--muted); font-size: 14px; line-height: 1; text-align: center; user-select: none; }
@@ -60,16 +60,30 @@
 .btn-retirer:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
 
 /* Recommandations et décisions : lignes simples. */
-.ligne-reco, .ligne-decision { display: grid; grid-template-columns: minmax(0, 1fr) 32px; gap: 6px; align-items: center; }
+.ligne-reco { display: grid; grid-template-columns: minmax(0, 1fr) 32px; gap: 6px; align-items: center; }
+.ligne-decision { display: grid; grid-template-columns: minmax(0, 1fr) 72px 32px; gap: 6px; align-items: center; }
+/* Interne ou Client : ce qui part dans le compte rendu du client. Interne par défaut ; Client en fond plein. */
+.portee { height: 32px; padding: 0; border: 1px solid var(--line); border-radius: var(--rayon-bouton); background: transparent; color: var(--muted);
+  font: 500 12px var(--sans); cursor: pointer; }
+.portee:hover { border-color: var(--blue-texte); }
+.portee[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: var(--on-blue); font-weight: 700; }
 
 /* Reprise des actions ouvertes d'une réunion précédente, et liaison avec Recommandations. */
 .encart-reprise { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 0 0 14px; padding: 10px 14px; border-radius: var(--rayon-l);
   background: color-mix(in srgb, var(--attention) 12%, var(--paper)); }
 .encart-reprise p { margin: 0; flex: 1 1 260px; }
+.encart-reprise[hidden] { display: none; }
+.encart-reprise .choix { flex: 1 1 340px; min-width: 0; display: grid; gap: 4px; }
+.encart-reprise .choix label { display: flex; align-items: flex-start; gap: 8px; font-size: 14px; cursor: pointer; }
+.encart-reprise .choix input { flex: none; width: 18px; height: 18px; margin: 1px 0 0; accent-color: var(--blue); }
+.encart-reprise .retard { color: var(--attention-texte); font-weight: 700; }
 
 /* Récapitulatif : aperçu du mail. */
 .apercu { white-space: pre-wrap; font-family: var(--mono); font-size: 13px; line-height: 1.55; background: var(--surface-elevee);
   border-radius: var(--rayon-l); padding: 14px 16px; max-height: 520px; overflow: auto; }
+#versions { display: inline-flex; margin: 4px 0 10px; }
+#versions button { white-space: nowrap; padding: 4px 14px; }
+#internes:empty { display: none; }
 #etat:empty { display: none; }   /* sinon l'état vide décale la première ligne de boutons */
 .avertissement-long { color: var(--attention-texte); font-size: 13px; }
 
@@ -95,16 +109,14 @@
   .participant { grid-template-columns: 60px minmax(0, 1fr) 32px; }
   .participant > .menu-liste { grid-column: 2; grid-row: 2; }
   .participant > .btn-retirer { grid-column: 3; grid-row: 1; }
-  .ligne-action { grid-template-columns: 18px 22px minmax(0, 1fr) minmax(0, 1fr) 34px 32px 32px; }
+  .ligne-action { grid-template-columns: 18px 22px minmax(0, 1fr) 106px 34px 32px 32px; }
   .ligne-action > .libelle { grid-column: 3 / 5; grid-row: 1; }
   .ligne-action > .urgent { grid-column: 5; grid-row: 1; }
   .ligne-action > .dupliquer { grid-column: 6; grid-row: 1; }
   .ligne-action > .btn-retirer { grid-column: 7; grid-row: 1; }
-  .ligne-action > .menu-liste { grid-column: 3; grid-row: 2; }
-  .ligne-action > .echeance { grid-column: 4 / -1; grid-row: 2; }
-}
-@media print {
-  .rubrique-actions.sans-action, .ajout-participant, .btn-retirer, .dupliquer, .poignee, .encart-reprise, #zoneRecap .actions, .tete .btn { display: none !important; }
+  .ligne-action > .menu-liste { grid-column: 1 / 4; grid-row: 2; }
+  .ligne-action > .echeance { grid-column: 4; grid-row: 2; }
+  .ligne-action > .portee { grid-column: 5 / -1; grid-row: 2; }
 }
 </style>
 </head>
@@ -123,8 +135,8 @@
   <div class="conteneur">
     <p class="eyebrow">Revue de dossier — réunion de synthèse</p>
     <h1>Réunion <em>de synthèse.</em></h1>
-    <p class="lead">Cet outil sert pendant la réunion qui clôt la revue d'un dossier. Vous y notez les actions à mener, rubrique par rubrique, avec un responsable et une échéance, les recommandations à faire au client et les décisions prises. Vous copiez ensuite le récapitulatif pour l'envoyer au client et à l'équipe.</p>
-    <p class="note-regles">Enregistrez la réunion dans « Mes dossiers » : à la réunion suivante sur le même dossier, l'outil propose de reprendre les actions restées ouvertes. Rien n'est envoyé.</p>
+    <p class="lead">Cet outil sert pendant la réunion qui clôt la revue d'un dossier. Vous y notez les actions à mener, rubrique par rubrique, avec un responsable et une échéance, les recommandations à faire au client et les décisions prises. Le récapitulatif existe en deux versions : celle du client, sans vos points internes, et celle de l'équipe.</p>
+    <p class="note-regles">Enregistrez la réunion dans « Mes dossiers » : à la réunion suivante sur le même dossier, l'outil propose de reprendre les actions restées ouvertes, et les points de la Note de synthèse. Rien n'est envoyé.</p>
 
     <div class="zone-pro" id="zonePro">
     <div class="contenu-pro">
@@ -157,7 +169,8 @@
       <section class="panel">
         <p class="eyebrow">02 — Actions à réaliser</p>
         <div class="encart-reprise" id="reprise" hidden></div>
-        <p class="aide-bloc">Entrée : nouvelle ligne dans la même rubrique. Retour arrière sur une ligne vide : suppression. La poignée ⋮⋮ (ou Alt + flèches) déplace une ligne. « ! » marque une action urgente, remontée en tête du récapitulatif. Le bouton de copie (ou Ctrl + D) duplique une action juste en dessous.</p>
+        <div class="encart-reprise" id="repriseNote" hidden></div>
+        <p class="aide-bloc"><strong>Interne</strong> ou <strong>Client</strong> : seules les actions marquées « Client » figurent dans le compte rendu du client. Une action est interne par défaut, sauf les pièces à obtenir. Entrée : nouvelle ligne dans la même rubrique. Retour arrière sur une ligne vide : suppression. La poignée ⋮⋮ (ou Alt + flèches) déplace une ligne. « ! » marque une action urgente, remontée en tête du récapitulatif. Le bouton de copie (ou Ctrl + D) duplique une action juste en dessous.</p>
         <div id="rubriques"></div>
       </section>
 
@@ -178,7 +191,7 @@
           <p class="eyebrow">04 — Décisions prises</p>
           <div class="actions"><button class="btn ghost" id="ajouterDecision" type="button">Ajouter</button></div>
         </div>
-        <p class="aide-bloc">Ce qui a été arrêté pendant la réunion (option retenue, chiffre validé, arbitrage). Entrée : nouvelle ligne ; retour arrière sur une ligne vide : suppression.</p>
+        <p class="aide-bloc">Ce qui a été arrêté pendant la réunion (option retenue, chiffre validé, arbitrage). Une décision est interne tant qu'elle n'est pas marquée « Client ». Entrée : nouvelle ligne ; retour arrière sur une ligne vide : suppression.</p>
         <div class="participants" id="decisions"></div>
       </section>
 
@@ -192,12 +205,17 @@
             <button class="btn ghost" id="imprimer" type="button">Imprimer</button>
             <button class="btn ghost" id="pdfInterne" type="button" title="Document interne au cabinet, avec le contenu de l'outil en pièce jointe (réimportable avec « Importer »)">PDF interne</button>
             <button class="btn ghost" id="pdf" type="button" title="Compte rendu à envoyer au client, sans pièce jointe">PDF client</button>
-            <button class="btn" id="copier" type="button">Copier le récapitulatif</button>
+            <button class="btn" id="copier" type="button">Copier la version client</button>
           </div>
         </div>
         <p class="resultat" id="resume">—</p>
+        <div class="segments" id="versions" role="group" aria-label="Version du récapitulatif">
+          <button type="button" data-version="client">Version client</button>
+          <button type="button" data-version="interne">Version interne</button>
+        </div>
         <p class="aide-bloc" id="destinataires"></p>
-        <p class="aide-bloc"><strong>PDF client</strong> : compte rendu de la réunion à joindre au mail du client, sans pièce jointe. <strong>PDF interne</strong> : même contenu, marqué « document interne », avec la réunion jointe au fichier pour la rouvrir avec « Importer » ; à garder au dossier, à ne pas transmettre au client.</p>
+        <p class="aide-bloc" id="internes" role="status"></p>
+        <p class="aide-bloc">La version choisie vaut pour l'aperçu, la copie, le mail et l'impression. <strong>PDF client</strong> : compte rendu à joindre au mail du client, sans les points internes ni pièce jointe. <strong>PDF interne</strong> : tous les points, marqué « document interne », avec la réunion jointe au fichier pour la rouvrir avec « Importer » ; à garder au dossier, à ne pas transmettre au client.</p>
         <p class="avertissement-long" id="avertissementLong" hidden>Récapitulatif long : certaines messageries coupent le lien d'ouverture. Copiez-le plutôt et collez-le dans le mail.</p>
         <div class="apercu" id="apercu"></div>
       </section>
@@ -252,11 +270,30 @@
     var a = {};
     RUBRIQUES.forEach(function (r) { a[r[0]] = []; });
     // Le client figure d'office parmi les participants : son adresse se saisit sur sa ligne, et il peut être responsable d'une action.
-    return { participants: [participantClient()], actions: a, recos: [], decisions: [] };
+    return { participants: [participantClient()], actions: a, recos: [], decisions: [], classees: [] };
   }
   etat = etatVide();
 
   // ---------- Petits outils ----------
+  // Bouton « Interne / Client » d'une action ou d'une décision (o.pourClient).
+  function boutonPortee(o, quoi) {
+    var b = el("button", "portee"); b.type = "button";
+    var maj = function () {
+      b.textContent = o.pourClient ? "Client" : "Interne";
+      b.setAttribute("aria-pressed", String(!!o.pourClient)); b.setAttribute("aria-label", quoi + " communiquée au client");
+      b.title = o.pourClient ? "Figure dans le compte rendu du client. Cliquer pour la garder interne." : "Reste au cabinet. Cliquer pour la communiquer au client.";
+    };
+    b.addEventListener("click", function () { o.pourClient = !o.pourClient; maj(); majRecap(); });
+    maj();
+    return b;
+  }
+  // Retire un élément d'une liste ; « Annuler » (ou Ctrl+Z) le remet à sa place. Une ligne vide part sans message.
+  function retireDe(liste, k, message, rend) {
+    var x = liste.splice(k, 1)[0];
+    rend();
+    if (message) M.annulable(message, function () { liste.splice(Math.min(k, liste.length), 0, x); rend(); }, "Rétabli.");
+  }
+  function court(t) { t = String(t || "").trim().replace(/\s+/g, " "); return t.length > 60 ? t.slice(0, 58).replace(/\s+\S*$/, "") + "…" : t; }
   function el(balise, classe, texte) {
     var e = document.createElement(balise);
     if (classe) e.className = classe;
@@ -299,6 +336,7 @@
     morceaux.forEach(function (m) { if (!ajouteParticipant(m, true)) { ok = false; garde.push(m); } });
     return { ok: ok && morceaux.length > 0, reste: garde.join(", ") };
   }
+  function initialesPrises(i, sauf) { return etat.participants.some(function (x) { return x !== sauf && x.initiales === i; }); }
   function ajouteParticipant(texte, garderAlertes) {
     var t = String(texte || "").trim(), alertes = $("alertesParticipants");
     if (!garderAlertes) alertes.textContent = "";
@@ -307,12 +345,16 @@
     if (t.indexOf("@") !== -1) {
       if (!estMail(t)) { alertes.appendChild(el("li", "", "« " + t + " » n'est pas une adresse mail valide.")); return false; }
       p = { initiales: initialesDe(t), email: t.toLowerCase(), role: "" };
+      if (etat.participants.some(function (x) { return x.email === p.email; })) { alertes.appendChild(el("li", "", p.email + " est déjà dans la liste.")); return false; }
+      // Initiales déjà prises (Jean Dupont, Julie Durand) : une lettre de plus au nom, « JDU ».
+      var nom = t.split("@")[0].split(/[._-]+/).filter(Boolean);
+      if (initialesPrises(p.initiales) && nom.length > 1) for (var n = 2; n <= 3 && initialesPrises(p.initiales); n++) p.initiales = (nom[0][0] + nom[1].slice(0, n)).toUpperCase();
     } else {
       var i = t.replace(/[^A-Za-zÀ-ÿ]/g, "").toUpperCase();
       if (i.length < 2 || i.length > 4) { alertes.appendChild(el("li", "", "Les initiales comptent de 2 à 4 lettres.")); return false; }
       p = { initiales: i, email: carnet()[i] || "", role: "" };
     }
-    if (etat.participants.some(function (x) { return x.initiales === p.initiales; })) {
+    if (initialesPrises(p.initiales)) {
       alertes.appendChild(el("li", "", p.initiales + " est déjà dans la liste."));
       return false;
     }
@@ -329,7 +371,13 @@
       var ini = el("input", "initiales"); ini.value = p.initiales; ini.maxLength = estClient(p) ? 6 : 4; ini.setAttribute("aria-label", "Initiales");
       ini.addEventListener("change", function () {
         var v = ini.value.replace(/[^A-Za-zÀ-ÿ]/g, "").toUpperCase();
+        $("alertesParticipants").textContent = "";
         if (v.length < 2) { ini.value = p.initiales; return; }
+        // Deux personnes aux mêmes initiales : leurs actions ne se distingueraient plus.
+        if (initialesPrises(v, p)) {
+          $("alertesParticipants").appendChild(el("li", "", v + " désigne déjà un autre participant : " + p.initiales + " est gardé."));
+          ini.value = p.initiales; return;
+        }
         var ancien = p.initiales; p.initiales = v;
         // Les actions suivent le changement d'initiales.
         RUBRIQUES.forEach(function (r) { etat.actions[r[0]].forEach(function (a) { if (a.resp === ancien) a.resp = v; }); });
@@ -345,7 +393,7 @@
       var role = el("select"); ROLES.forEach(function (r) { option(role, r[0], r[1]); }); role.value = p.role || ""; role.setAttribute("aria-label", "Rôle de " + p.initiales);
       role.addEventListener("change", function () { p.role = role.value; majRecap(); });
       l.appendChild(ini); l.appendChild(mail); l.appendChild(role);
-      l.appendChild(boutonRetirer("Retirer " + p.initiales, function () { etat.participants.splice(k, 1); rendTout(); }));
+      l.appendChild(boutonRetirer("Retirer " + p.initiales, function () { retireDe(etat.participants, k, p.initiales + " retiré des participants.", rendTout); }));
       zone.appendChild(l);
     });
   }
@@ -390,14 +438,14 @@
     if (focus) { var c = zone.querySelector('[data-focus="' + focus + '"]'); if (c) { c.focus(); if (c.setSelectionRange) c.setSelectionRange(c.value.length, c.value.length); } }
   }
   function ajouteAction(cle, position) {
-    var a = { id: nouvelId(), libelle: "", resp: "", echeance: "", fait: false, urgent: false };
+    var a = { id: nouvelId(), libelle: "", resp: "", echeance: "", fait: false, urgent: false, pourClient: cle === "client" };
     etat.actions[cle].splice(position, 0, a);
     rendRubriques(); majRecap();
     var c = $("rubriques").querySelector('[data-focus="' + a.id + '"]'); if (c) c.focus();
   }
   function duplique(cle, k) {
     var o = etat.actions[cle][k];
-    var a = { id: nouvelId(), libelle: o.libelle, resp: o.resp, echeance: o.echeance, refusee: o.refusee, fait: false, urgent: !!o.urgent };
+    var a = { id: nouvelId(), libelle: o.libelle, resp: o.resp, echeance: o.echeance, refusee: o.refusee, fait: false, urgent: !!o.urgent, pourClient: !!o.pourClient };
     etat.actions[cle].splice(k + 1, 0, a);
     rendRubriques(); majRecap();
     var c = $("rubriques").querySelector('[data-focus="' + a.id + '"]'); if (c) { c.focus(); c.select(); }
@@ -427,6 +475,8 @@
       else if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "d") { e.preventDefault(); duplique(cle, k); }
       else if (e.key === "Backspace" && !lib.value) {
         e.preventDefault();
+        // Touche maintenue, ou ligne qui porte déjà un responsable, une échéance ou une marque : rien n'est supprimé.
+        if (e.repeat || a.resp || a.echeance || a.refusee || a.fait || a.urgent) return;
         etat.actions[cle].splice(k, 1);
         var prec = etat.actions[cle][Math.max(0, k - 1)];
         rendRubriques(); majRecap();
@@ -455,8 +505,11 @@
     var dup = el("button", "dupliquer"); dup.type = "button"; dup.innerHTML = M.icone("copier", 15);
     dup.title = "Dupliquer l'action (Ctrl + D)"; dup.setAttribute("aria-label", "Dupliquer l'action");
     dup.addEventListener("click", function () { duplique(cle, k); });
-    [poignee, coche, lib, resp, ech, urg, dup].forEach(function (x) { li.appendChild(x); });
-    li.appendChild(boutonRetirer("Supprimer l'action", function () { etat.actions[cle].splice(k, 1); rendRubriques(); majRecap(); }));
+    [poignee, coche, lib, resp, ech, boutonPortee(a, "Action"), urg, dup].forEach(function (x) { li.appendChild(x); });
+    li.appendChild(boutonRetirer("Supprimer l'action", function () {
+      var remplie = a.libelle.trim() || a.resp || a.echeance || a.refusee;
+      retireDe(etat.actions[cle], k, remplie ? "Action " + (a.libelle.trim() ? "« " + court(a.libelle) + " » " : "") + "supprimée." : "", function () { rendRubriques(); majRecap(); });
+    }));
     return li;
   }
 
@@ -470,10 +523,14 @@
       t.addEventListener("input", function () { r.texte = t.value; majRecap(); });
       t.addEventListener("keydown", function (e) {
         if (e.key === "Enter") { e.preventDefault(); ajouteReco("", k + 1); }
-        else if (e.key === "Backspace" && !t.value) { e.preventDefault(); etat.recos.splice(k, 1); rendRecos(); majRecap(); }
+        else if (e.key === "Backspace" && !t.value) {
+          e.preventDefault(); if (e.repeat) return;
+          etat.recos.splice(k, 1); rendRecos(); majRecap();
+          var prec = etat.recos[Math.max(0, k - 1)]; if (prec) { var c = zone.querySelector('[data-focus="' + prec.id + '"]'); if (c) c.focus(); }
+        }
       });
       l.appendChild(t);
-      l.appendChild(boutonRetirer("Retirer la recommandation", function () { etat.recos.splice(k, 1); rendRecos(); majRecap(); }));
+      l.appendChild(boutonRetirer("Retirer la recommandation", function () { retireDe(etat.recos, k, r.texte.trim() ? "Recommandation « " + court(r.texte) + " » retirée." : "", function () { rendRecos(); majRecap(); }); }));
       zone.appendChild(l);
     });
   }
@@ -494,17 +551,19 @@
       t.addEventListener("keydown", function (e) {
         if (e.key === "Enter") { e.preventDefault(); ajouteDecision(k + 1); }
         else if (e.key === "Backspace" && !t.value) {
-          e.preventDefault(); etat.decisions.splice(k, 1); rendDecisions(); majRecap();
+          e.preventDefault(); if (e.repeat) return;
+          etat.decisions.splice(k, 1); rendDecisions(); majRecap();
           var prec = etat.decisions[Math.max(0, k - 1)]; if (prec) { var c = zone.querySelector('[data-focus="' + prec.id + '"]'); if (c) c.focus(); }
         }
       });
       l.appendChild(t);
-      l.appendChild(boutonRetirer("Retirer la décision", function () { etat.decisions.splice(k, 1); rendDecisions(); majRecap(); }));
+      l.appendChild(boutonPortee(d, "Décision"));
+      l.appendChild(boutonRetirer("Retirer la décision", function () { retireDe(etat.decisions, k, d.texte.trim() ? "Décision « " + court(d.texte) + " » retirée." : "", function () { rendDecisions(); majRecap(); }); }));
       zone.appendChild(l);
     });
   }
   function ajouteDecision(position) {
-    var d = { id: nouvelId(), texte: "" };
+    var d = { id: nouvelId(), texte: "", pourClient: false };
     etat.decisions.splice(position == null ? etat.decisions.length : position, 0, d);
     rendDecisions(); majRecap();
     var c = $("decisions").querySelector('[data-focus="' + d.id + '"]'); if (c) c.focus();
@@ -536,9 +595,15 @@
   }
 
   // ---------- Récapitulatif ----------
+  // Deux versions : « client » (points marqués Client, recommandations) et « interne » (tout).
+  var version = "client";
+  function retenues(l, interne) { return l.filter(function (a) { return a.libelle.trim() && (interne || a.pourClient); }); }
+  function decisionsRetenues(interne) { return etat.decisions.filter(function (d) { return d.texte.trim() && (interne || d.pourClient); }).map(function (d) { return d.texte.trim(); }); }
+  // Urgentes non faites d'abord, puis les autres dans l'ordre de saisie.
+  function ordre(l) { return l.filter(function (a) { return a.urgent && !a.fait; }).concat(l.filter(function (a) { return !(a.urgent && !a.fait); })); }
   function objet() {
     var nom = $("dossier").value.trim() || "Dossier", d = dateFr($("dateReunion").value);
-    return "Réunion de synthèse — " + nom + (d ? " — " + d : "");
+    return "Réunion de synthèse" + (version === "interne" ? " (interne)" : "") + " — " + nom + (d ? " — " + d : "");
   }
   function libelleParticipant(p) {
     if (estClient(p) && p.initiales === "CLIENT") return "Client";
@@ -554,17 +619,16 @@
   }
   // Blocs du récapitulatif : { titre, lignes[] }, communs au texte et au HTML copiés.
   function blocs() {
-    var b = [], n = 10;
+    var b = [], n = 10, interne = version === "interne";
     var tete = ["Dossier : " + ($("dossier").value.trim() || "—"), "Date de la réunion : " + (dateFr($("dateReunion").value) || "—")];
     if ($("cloture").value) tete.push("Clôture : " + dateFr($("cloture").value));
     if (etat.participants.length) tete.push("Participants : " + etat.participants.map(libelleParticipant).join(", "));
+    if (interne) tete.push("Document interne au cabinet, à ne pas transmettre au client.");
     b.push({ titre: "", lignes: tete });
     var sous = [];
     RUBRIQUES.forEach(function (r) {
-      var l = etat.actions[r[0]].filter(function (a) { return a.libelle.trim(); });
+      var l = ordre(retenues(etat.actions[r[0]], interne));
       if (!l.length) return;
-      // Urgentes non faites d'abord, puis les autres dans l'ordre de saisie.
-      l = l.filter(function (a) { return a.urgent && !a.fait; }).concat(l.filter(function (a) { return !(a.urgent && !a.fait); }));
       var faites = l.filter(function (a) { return a.fait; }).length;
       sous.push({ titre: r[1] + " — " + l.length + " action" + (l.length > 1 ? "s" : "") + " dont " + faites + " réalisée" + (faites > 1 ? "s" : ""), lignes: l.map(texteAction) });
     });
@@ -575,7 +639,7 @@
     }
     var recos = etat.recos.map(function (r) { return r.texte.trim(); }).filter(Boolean);
     if (recos.length) { b.push({ titre: n + ". Recommandations au client", lignes: recos }); n += 10; }
-    var decisions = etat.decisions.map(function (d) { return d.texte.trim(); }).filter(Boolean);
+    var decisions = decisionsRetenues(interne);
     if (decisions.length) { b.push({ titre: n + ". Décisions prises", lignes: decisions }); n += 10; }
     return b;
   }
@@ -600,8 +664,10 @@
     h.push("<p><em>" + PIED + "</em></p>");
     return '<div style="font-family: Arial, sans-serif; font-size: 14px;">' + h.join("") + "</div>";
   }
+  // Le mail suit la version : le client pour la sienne, les autres participants pour l'interne.
+  function destinataires() { return etat.participants.filter(function (p) { return estClient(p) === (version === "client"); }); }
   function lienMail() {
-    var a = etat.participants.filter(function (p) { return p.email; }).map(function (p) { return p.email; });
+    var a = destinataires().filter(function (p) { return p.email; }).map(function (p) { return p.email; });
     return "mailto:" + a.map(encodeURIComponent).join(",") + "?subject=" + encodeURIComponent(objet()) + "&body=" + encodeURIComponent(texteRecap().replace(/\n/g, "\r\n"));
   }
   function majRecap() {
@@ -611,51 +677,149 @@
     RUBRIQUES.forEach(function (r) { toutes = toutes.concat(etat.actions[r[0]]); });
     $("resume").textContent = decompte(toutes);
     Array.prototype.forEach.call($("rubriques").querySelectorAll(".compteur"), function (c) { c.textContent = decompte(etat.actions[c.dataset.rubrique]); });
-    var avec = etat.participants.filter(function (p) { return p.email; }), sans = etat.participants.filter(function (p) { return !p.email; });
-    $("destinataires").textContent = !etat.participants.length ? "Ajoutez les participants pour préparer l'envoi." :
-      "Destinataires : " + (avec.length ? avec.map(function (p) { return p.email; }).join(", ") : "aucun") +
-      (sans.length ? ". Sans adresse, ne recevront pas le mail : " + sans.map(function (p) { return p.initiales; }).join(", ") + "." : ".");
+    var client = version === "client", dest = destinataires();
+    var avec = dest.filter(function (p) { return p.email; }), sans = dest.filter(function (p) { return !p.email; });
+    $("destinataires").textContent = !dest.length ? (client ? "Aucun participant n'a le rôle « Client »." : "Ajoutez les participants du cabinet pour préparer l'envoi.") :
+      "Destinataire" + (avec.length > 1 ? "s" : "") + " du mail : " + (avec.length ? avec.map(function (p) { return p.email; }).join(", ") : "aucun") +
+      (sans.length ? ". Sans adresse, ne recevront pas le mail : " + sans.map(function (p) { return libelleParticipant(p); }).join(", ") + "." : ".");
+    // Ce que le client ne verra pas, dit en toutes lettres.
+    var na = toutes.filter(function (a) { return a.libelle.trim() && !a.pourClient; }).length, nd = etat.decisions.filter(function (d) { return d.texte.trim() && !d.pourClient; }).length;
+    var tus = [na ? na + " action" + (na > 1 ? "s" : "") : "", nd ? nd + " décision" + (nd > 1 ? "s" : "") : ""].filter(Boolean);
+    $("internes").textContent = !tus.length ? "" : client ? "Points internes absents de cette version : " + tus.join(" et ") + "." : "Cette version contient des points internes : " + tus.join(" et ") + ". À ne pas transmettre au client.";
+    Array.prototype.forEach.call($("versions").children, function (b) { b.setAttribute("aria-pressed", String(b.dataset.version === version)); });
+    $("copier").textContent = client ? "Copier la version client" : "Copier la version interne";
     $("avertissementLong").hidden = lienMail().length < 1900;
     $("etat").textContent = "";
   }
 
   function rendTout() { rendParticipants(); rendRubriques(); rendRecos(); rendDecisions(); majRecap(); }
 
-  // ---------- Reprise des actions ouvertes d'une réunion précédente ----------
-  function proposeReprise() {
-    var D = window.MiniDossiers, encart = $("reprise"), nom = $("dossier").value.trim();
-    encart.hidden = true; encart.textContent = "";
-    if (!nom || !D || !D.liste) return;
-    var ouverte = D.dossierOuvert ? D.dossierOuvert() : "";
-    D.liste({ outil: "reunion-synthese.html" }).then(function (l) {
-      var cible = nom.toLowerCase(), dateCourante = $("dateReunion").value;
-      // La liste arrive par date de modification : la réunion précédente est la plus récente par sa date de réunion.
-      var f = l.filter(function (x) {
-        var c = x.champs || {};
-        return String(c.dossier || x.dossier || "").trim().toLowerCase() === cible && D.titreFiche(x) !== ouverte && (!triable(dateCourante) || !triable(c.dateReunion) || triable(c.dateReunion) < triable(dateCourante));
-      }).sort(function (x, y) { return triable((y.champs || {}).dateReunion) - triable((x.champs || {}).dateReunion); })[0];
-      if (!f || !f.etat || !f.etat.actions) return;
-      var ouvertes = [];
-      RUBRIQUES.forEach(function (r) { (f.etat.actions[r[0]] || []).forEach(function (a) { if (!a.fait && String(a.libelle || "").trim()) ouvertes.push([r[0], a]); }); });
-      var deja = {};
-      RUBRIQUES.forEach(function (r) { etat.actions[r[0]].forEach(function (a) { deja[r[0] + "|" + a.libelle.trim().toLowerCase()] = true; }); });
-      ouvertes = ouvertes.filter(function (x) { return !deja[x[0] + "|" + String(x[1].libelle).trim().toLowerCase()]; });
-      if (!ouvertes.length) return;
-      var quand = (f.champs && dateFr(f.champs.dateReunion)) || D.jourFr(f.modifieLe);
-      encart.appendChild(el("p", "", ouvertes.length + " action" + (ouvertes.length > 1 ? "s restées ouvertes" : " restée ouverte") + " depuis la réunion du " + quand + ". Les reprendre ?"));
-      var oui = el("button", "btn", "Reprendre"); oui.type = "button";
-      var non = el("button", "btn ghost", "Non merci"); non.type = "button";
-      oui.addEventListener("click", function () {
-        ouvertes.forEach(function (x) {
-          var a = x[1];
-          etat.actions[x[0]].push({ id: nouvelId(), libelle: String(a.libelle), resp: a.resp || "", echeance: a.echeance || "", fait: false, urgent: !!a.urgent });
+  // ---------- Reprise : actions restées ouvertes et points de la Note de synthèse ----------
+  // « SARL MARTIN » et « Martin SARL » sont le même dossier : mêmes mots, sans accent ni ordre.
+  function memeNom(t) { return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase().split(/[^A-Z0-9]+/).filter(Boolean).sort().join(" "); }
+  function cleAction(rubrique, libelle) { return rubrique + "|" + String(libelle || "").trim().toLowerCase(); }
+  function chaines(l) { return Array.isArray(l) ? l.map(String) : []; }
+  // Actions encore ouvertes au fil des réunions passées, de la plus ancienne à la plus récente. Une action reprise
+  // garde la trace de celles dont elle vient (origines) : faite ou reformulée plus tard, l'ancienne ne revient pas.
+  function actionsOuvertes(fiches) {
+    var ouvertes = {}, vues = {};
+    fiches.forEach(function (f) {
+      var quand = dateFr((f.champs || {}).dateReunion);
+      RUBRIQUES.forEach(function (r) {
+        (f.etat.actions[r[0]] || []).forEach(function (a) {
+          if (!a || !String(a.libelle || "").trim()) return;
+          var cle = cleAction(r[0], a.libelle), avant = ouvertes[cle], origines = chaines(a.origines);
+          origines.forEach(function (o) { avant = avant || ouvertes[o]; delete ouvertes[o]; vues[o] = true; });
+          delete ouvertes[cle];
+          if (!a.fait) ouvertes[cle] = { rubrique: r[0], a: a, cle: cle, origines: origines, depuis: String(a.depuis || "") || (avant && avant.depuis) || quand };
         });
-        encart.hidden = true; rendRubriques(); majRecap();
       });
-      non.addEventListener("click", function () { encart.hidden = true; });
-      encart.appendChild(oui); encart.appendChild(non);
-      encart.hidden = false;
+      chaines(f.etat.classees).forEach(function (c) { delete ouvertes[c]; vues[c] = true; });
+    });
+    return { liste: Object.keys(ouvertes).map(function (c) { return ouvertes[c]; }), vues: vues };
+  }
+  // Encart à cocher : titre, lignes [{ texte, retard }], puis ses boutons [{ texte, plein, action(lignes cochées) }].
+  function encartChoix(encart, titre, lignes, boutons) {
+    encart.textContent = "";
+    var zone = el("div", "choix"); zone.appendChild(el("strong", "", titre));
+    var cases = lignes.map(function (x) {
+      var l = el("label"), c = el("input"); c.type = "checkbox"; c.checked = true;
+      var t = el("span", "", x.texte); if (x.retard) { t.appendChild(document.createTextNode(", ")); t.appendChild(el("span", "retard", "en retard")); }
+      l.appendChild(c); l.appendChild(t); zone.appendChild(l);
+      return c;
+    });
+    encart.appendChild(zone);
+    boutons.forEach(function (b) {
+      var x = el("button", b.plein ? "btn" : "btn ghost", b.texte); x.type = "button";
+      x.addEventListener("click", function () { b.action(lignes.filter(function (l, k) { return cases[k].checked; })); });
+      encart.appendChild(x);
+    });
+    encart.hidden = false;
+  }
+  var tourReprise = 0;
+  function proposeReprise() {
+    var D = window.MiniDossiers, nom = memeNom($("dossier").value), tour = tourReprise += 1;
+    [$("reprise"), $("repriseNote")].forEach(function (e) { e.hidden = true; e.textContent = ""; });
+    if (!nom || !D || !D.liste) return;
+    var ouverte = D.dossierOuvert ? D.dossierOuvert() : "", dateCourante = $("dateReunion").value;
+    var memeDossier = function (x) { return memeNom((x.champs || {}).dossier || x.dossier) === nom; };
+    Promise.all([D.liste({ outil: "reunion-synthese.html" }), D.liste({ outil: "note-synthese.html" })]).then(function (l) {
+      if (tour !== tourReprise) return;   // une demande plus récente a pris le relais
+      var passees = l[0].filter(function (x) {
+        var c = x.champs || {};
+        return x.etat && x.etat.actions && memeDossier(x) && D.titreFiche(x) !== ouverte && (!triable(dateCourante) || !triable(c.dateReunion) || triable(c.dateReunion) < triable(dateCourante));
+      }).sort(function (x, y) { return triable((x.champs || {}).dateReunion) - triable((y.champs || {}).dateReunion); });
+      var suivi = actionsOuvertes(passees);
+      proposeOuvertes(suivi, passees.length, dateCourante);
+      proposeNote(l[1].filter(memeDossier), suivi.vues);
     }, function () { /* pas de « Mes dossiers » : pas de reprise */ });
+  }
+  // Ce que la réunion en cours contient déjà, ou a classé.
+  function dejaLa() {
+    var d = {};
+    RUBRIQUES.forEach(function (r) { etat.actions[r[0]].forEach(function (a) { d[cleAction(r[0], a.libelle)] = true; chaines(a.origines).forEach(function (o) { d[o] = true; }); }); });
+    etat.classees.forEach(function (c) { d[c] = true; });
+    return d;
+  }
+  // Classer sans suite (ou écarter un point de la note) : gardé avec la réunion, pour ne plus le proposer.
+  function classe(cles, message) {
+    if (!cles.length) return;
+    etat.classees = etat.classees.concat(cles);
+    M.annulable(message, function () { etat.classees = etat.classees.filter(function (c) { return cles.indexOf(c) === -1; }); proposeReprise(); }, "Rétabli.");
+  }
+  function proposeOuvertes(suivi, nb, dateCourante) {
+    var deja = dejaLa(), encart = $("reprise");
+    var l = suivi.liste.filter(function (x) { return !deja[x.cle] && !x.origines.some(function (o) { return deja[o] && o.indexOf("note|") !== 0; }); });
+    if (!l.length) return;
+    var rubrique = {}; RUBRIQUES.forEach(function (r) { rubrique[r[0]] = r[1]; });
+    encartChoix(encart, l.length + " action" + (l.length > 1 ? "s restées ouvertes" : " restée ouverte") + (nb > 1 ? ", sur " + nb + " réunions passées" : ""), l.map(function (x) {
+      var ech = triable(x.a.echeance), ref = triable(dateCourante) || triable(aujourdhui());
+      return { x: x, texte: String(x.a.libelle).trim() + (x.depuis ? " — depuis le " + x.depuis : ""), retard: !!ech && ech < ref };
+    }), [
+      { texte: "Reprendre", plein: true, action: function (choisies) {
+        choisies.forEach(function (c) {
+          var x = c.x, a = x.a;
+          etat.actions[x.rubrique].push({ id: nouvelId(), libelle: String(a.libelle), resp: String(a.resp || ""), echeance: String(a.echeance || ""), refusee: String(a.refusee || ""), fait: false, urgent: !!a.urgent,
+            pourClient: a.pourClient == null ? x.rubrique === "client" : !!a.pourClient, depuis: x.depuis, origines: x.origines.concat(x.cle) });
+        });
+        rendRubriques(); majRecap(); proposeReprise();
+      } },
+      { texte: "Classer sans suite", action: function (choisies) {
+        classe(choisies.map(function (c) { return c.x.cle; }), choisies.length > 1 ? choisies.length + " actions classées sans suite." : "Action classée sans suite.");
+        proposeReprise();
+      } },
+      { texte: "Plus tard", action: function () { encart.hidden = true; } }
+    ]);
+  }
+  // Rubrique d'un point de la note, d'après sa catégorie.
+  var RUBRIQUE_NOTE = { etat: "fiscal", capitaux: "juridique", personnel: "social", cloture: "organisation" };
+  function proposeNote(fiches, vues) {
+    var clot = triable($("cloture").value), encart = $("repriseNote");
+    // Même clôture si elle est renseignée des deux côtés ; sinon la note de la clôture la plus récente.
+    var f = fiches.filter(function (x) { var c = triable((x.champs || {}).cloture); return x.etat && Array.isArray(x.etat.points) && (!clot || !c || c === clot); })
+      .sort(function (x, y) { return triable((y.champs || {}).cloture) - triable((x.champs || {}).cloture) || String(y.modifieLe || "").localeCompare(String(x.modifieLe || "")); })[0];
+    if (!f) return;
+    var deja = dejaLa(), quand = dateFr((f.champs || {}).cloture);
+    var l = f.etat.points.filter(function (p) { return p && (p.statut === "bloquant" || p.statut === "surveiller"); }).map(function (p) {
+      var intitule = String(p.titre || "").trim() || court(p.commentaire) || "Point de la note", suite = String(p.suite || "").trim().replace(/\s+/g, " ");
+      return { p: p, cle: "note|" + quand + "|" + (p.cle || intitule.toLowerCase()), rubrique: RUBRIQUE_NOTE[p.cat] || "comptable", libelle: intitule + (suite ? " : " + suite : ""),
+               texte: (p.statut === "bloquant" ? "Bloquant — " : "À surveiller — ") + intitule };
+    }).filter(function (x) { return !deja[x.cle] && !vues[x.cle]; });
+    if (!l.length) return;
+    l.sort(function (x, y) { return (y.p.statut === "bloquant") - (x.p.statut === "bloquant"); });
+    encartChoix(encart, "Note de synthèse" + (quand ? " au " + quand : "") + " : " + l.length + " point" + (l.length > 1 ? "s" : "") + " à reprendre", l, [
+      { texte: "Ajouter aux actions", plein: true, action: function (choisis) {
+        choisis.forEach(function (x) {
+          etat.actions[x.rubrique].push({ id: nouvelId(), libelle: x.libelle, resp: "", echeance: "", fait: false, urgent: x.p.statut === "bloquant", pourClient: false, origines: [x.cle] });
+        });
+        rendRubriques(); majRecap(); proposeReprise();
+      } },
+      { texte: "Écarter", action: function (choisis) {
+        classe(choisis.map(function (x) { return x.cle; }), choisis.length > 1 ? choisis.length + " points écartés de cette réunion." : "Point écarté de cette réunion.");
+        proposeReprise();
+      } },
+      { texte: "Plus tard", action: function () { encart.hidden = true; } }
+    ]);
   }
 
   // ---------- Branchements ----------
@@ -671,12 +835,23 @@
 
   ["dossier", "dateReunion", "cloture"].forEach(function (id) {
     $(id).addEventListener("input", majRecap);
-    $(id).addEventListener("change", function () { majRecap(); if (id !== "cloture") proposeReprise(); });
+    $(id).addEventListener("change", function () { majRecap(); proposeReprise(); });
   });
+
+  $("versions").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    version = b.dataset.version; majRecap();
+  });
+  // Ctrl+S pendant la frappe : la valeur du champ en cours est validée avant la sauvegarde.
+  document.addEventListener("keydown", function (e) {
+    var c = document.activeElement;
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || (e.key || "").toLowerCase() !== "s" || !c || c.tagName !== "INPUT" || !$("zonePro").contains(c)) return;
+    c.dispatchEvent(new Event("change", { bubbles: true }));
+  }, true);
 
   $("copier").addEventListener("click", function () {
     var bouton = $("copier"), texte = texteRecap();
-    var ok = function () { $("etat").textContent = "Récapitulatif copié"; M.fete(bouton); };
+    var ok = function () { $("etat").textContent = version === "client" ? "Version client copiée" : "Version interne copiée"; M.fete(bouton); };
     var echec = function () { $("etat").textContent = "Copie impossible dans ce navigateur"; };
     if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
       navigator.clipboard.write([new ClipboardItem({
@@ -691,39 +866,44 @@
                     function () { $("etat").textContent = "Copie impossible dans ce navigateur"; });
   });
   $("ouvrirMail").addEventListener("click", function () {
-    if (!etat.participants.some(function (p) { return p.email; })) { $("etat").textContent = "Aucun participant n'a d'adresse mail"; return; }
+    if (!destinataires().some(function (p) { return p.email; })) {
+      $("etat").textContent = version === "client" ? "Saisissez d'abord l'adresse mail du client (01 — Réunion)" : "Aucun participant du cabinet n'a d'adresse mail"; return;
+    }
     window.location.href = lienMail();
   });
   $("imprimer").addEventListener("click", function () { window.print(); });
 
   // Deux PDF, comme la Revue des tiers : réunion, actions par rubrique, recommandations et décisions.
   // PDF client : compte rendu sans pièce jointe (aucun document destiné au client n'en porte).
-  // PDF interne : même contenu, marqué interne, avec le contenu de l'outil joint pour « Importer ».
-  function sauvegardePdf(interne) {
+  // PDF client : points marqués « Client » seulement. PDF interne : tout, marqué interne, avec le contenu de l'outil joint pour « Importer ».
+  // « creer » : MiniPdf.fiche pour un fichier, M.ficheImpression pour le papier, avec les mêmes lignes.
+  function remplisFiche(creer, interne) {
     var nom = $("dossier").value.trim(), date = dateFr($("dateReunion").value);
-    var f = window.MiniPdf.fiche("Réunion de synthèse" + (date ? " du " + date : ""), interne ?
+    var f = creer("Réunion de synthèse" + (date ? " du " + date : ""), interne ?
       { etiquette: "Document interne", pied: "Document interne — à ne pas transmettre au client", joindre: true } :
       { etiquette: "Compte rendu de réunion", pied: "Compte rendu de réunion", joindre: false });
-    if (interne) f.paragraphe("Document interne au cabinet, à ne pas transmettre au client. La réunion est jointe à ce fichier : « Importer » la rouvre dans l'outil.", { couleur: "gris", avant: 18 });
+    if (interne) f.paragraphe("Document interne au cabinet, à ne pas transmettre au client." + (f.papier ? "" : " La réunion est jointe à ce fichier : « Importer » la rouvre dans l'outil."), { couleur: "gris", avant: 18 });
     f.section("Réunion");
     f.ligne("Dossier", nom || "—").ligne("Date de la réunion", date || "—").ligne("Clôture", dateFr($("cloture").value));
     if (etat.participants.length) f.ligne("Participants", etat.participants.map(libelleParticipant).join(", "));
     var toutes = 0, faites = 0;
     RUBRIQUES.forEach(function (r) {
-      var l = etat.actions[r[0]].filter(function (a) { return a.libelle.trim(); });
+      var l = ordre(retenues(etat.actions[r[0]], interne));
       if (!l.length) return;
-      l = l.filter(function (a) { return a.urgent && !a.fait; }).concat(l.filter(function (a) { return !(a.urgent && !a.fait); }));
       var n = l.filter(function (a) { return a.fait; }).length; toutes += l.length; faites += n;
       f.section(r[1] + " — " + l.length + " action" + (l.length > 1 ? "s" : "") + " dont " + n + " réalisée" + (n > 1 ? "s" : ""));
       l.forEach(function (a, i) { f.paragraphe("- " + texteAction(a), { avant: i ? 16 : 14 }); });
     });
     var recos = etat.recos.map(function (r) { return r.texte.trim(); }).filter(Boolean);
     if (recos.length) { f.section("Recommandations au client"); recos.forEach(function (t, i) { f.paragraphe("- " + t, { avant: i ? 16 : 14 }); }); }
-    var decisions = etat.decisions.map(function (d) { return d.texte.trim(); }).filter(Boolean);
+    var decisions = decisionsRetenues(interne);
     if (decisions.length) { f.section("Décisions prises"); decisions.forEach(function (t, i) { f.paragraphe("- " + t, { avant: i ? 16 : 14 }); }); }
-    f.total("Actions", toutes ? toutes + " dont " + faites + " réalisée" + (faites > 1 ? "s" : "") : "aucune");
+    if (toutes || interne) f.total("Actions", toutes ? toutes + " dont " + faites + " réalisée" + (faites > 1 ? "s" : "") : "aucune");
     return f;
   }
+  function sauvegardePdf(interne) { return remplisFiche(window.MiniPdf.fiche, interne); }
+  // Impression (bouton ou Ctrl+P) : la version choisie, mise en page comme le PDF.
+  M.feuilleImpression(function () { return remplisFiche(M.ficheImpression, version === "interne"); });
   [["pdf", false], ["pdfInterne", true]].forEach(function (b) {
     $(b[0]).insertAdjacentHTML("afterbegin", M.icone("telecharger", 16));
     $(b[0]).addEventListener("click", function () {
@@ -742,12 +922,14 @@
         .map(function (p) { return { initiales: String(p.initiales), email: String(p.email || ""), role: String(p.role || "") }; });
       RUBRIQUES.forEach(function (r) {
         n.actions[r[0]] = ((e.actions && Array.isArray(e.actions[r[0]])) ? e.actions[r[0]] : []).map(function (a) {
-          return { id: nouvelId(), libelle: String(a.libelle || ""), resp: String(a.resp || ""), echeance: String(a.echeance || ""), fait: !!a.fait, urgent: !!a.urgent };
+          return { id: nouvelId(), libelle: String(a.libelle || ""), resp: String(a.resp || ""), echeance: String(a.echeance || ""), fait: !!a.fait, urgent: !!a.urgent,
+                   // Réunions d'avant la marque « Client » : tout reste interne, sauf les pièces à obtenir.
+                   pourClient: a.pourClient == null ? r[0] === "client" : !!a.pourClient, refusee: String(a.refusee || ""), depuis: String(a.depuis || ""), origines: chaines(a.origines) };
         });
       });
       n.recos = (Array.isArray(e.recos) ? e.recos : []).map(function (r) { return { id: nouvelId(), texte: String(r.texte || "") }; });
-      n.decisions = (Array.isArray(e.decisions) ? e.decisions : []).map(function (d) { return { id: nouvelId(), texte: String(d.texte || "") }; });
-
+      n.decisions = (Array.isArray(e.decisions) ? e.decisions : []).map(function (d) { return { id: nouvelId(), texte: String(d.texte || ""), pourClient: !!d.pourClient }; });
+      n.classees = chaines(e.classees);
     }
     etat = n;
     rendTout();
@@ -755,13 +937,13 @@
   M.etatDossier({
     lit: function () {
       var c = JSON.parse(JSON.stringify(etat));
-      RUBRIQUES.forEach(function (r) { c.actions[r[0]].forEach(function (a) { delete a.id; delete a.refusee; }); });
+      RUBRIQUES.forEach(function (r) { c.actions[r[0]].forEach(function (a) { delete a.id; }); });
       c.recos.forEach(function (r) { delete r.id; }); c.decisions.forEach(function (d) { delete d.id; });
       return c;
     },
     ecrit: function (e) { poseEtat(e); proposeReprise(); }
   });
-  document.addEventListener("mini-outils-reinitialise", function () { $("dateReunion").value = aujourdhui(); poseEtat(null); $("reprise").hidden = true; });
+  document.addEventListener("mini-outils-reinitialise", function () { $("dateReunion").value = aujourdhui(); poseEtat(null); version = "client"; majRecap(); $("reprise").hidden = $("repriseNote").hidden = true; });
 
   $("dateReunion").value = aujourdhui();
   rendTout();

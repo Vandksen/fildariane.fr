@@ -509,7 +509,10 @@ td.montant, th.montant { text-align: right; font-family: var(--mono); white-spac
     if (!offices.length) alertes.push("Choisissez au moins un office.");
     if (!date) alertes.push("Indiquez la date de dépôt pour le calendrier.");
     if (isNaN(marge) || marge < 0) { alertes.push("Marge illisible : elle est comptée à zéro."); marge = 0; }
-    if (isNaN(taux)) { if (marge) alertes.push("Taux de TVA illisible : la TVA sur les honoraires est comptée à zéro."); taux = 0; }
+    // Taux illisible : la TVA et le total attendent, plutôt qu'une TVA à zéro.
+    var attente = isNaN(taux) && !!marge;
+    $("tauxTva").classList.toggle("erreur", isNaN(taux) && (attente || !!tauxLu));
+    if (isNaN(taux)) { if (marge) alertes.push("Taux de TVA illisible : la TVA et le total à facturer attendent un taux, par exemple 20."); taux = 0; }
 
     // Détail des taxes, office par office.
     var corps = $("detail"), debours = 0;
@@ -543,8 +546,8 @@ td.montant, th.montant { text-align: right; font-family: var(--mono); white-spac
     var margeTotale = marge * offices.length, tva = Math.round(margeTotale * taux / 100);
     $("vDebours").textContent = euros(debours);
     $("vMarge").textContent = euros(margeTotale) + (offices.length > 1 && marge ? " (" + offices.length + " dépôts)" : "");
-    $("vTva").textContent = euros(tva);
-    $("vTotal").textContent = euros(debours + margeTotale + tva);
+    $("vTva").textContent = attente ? "en attente du taux" : euros(tva);
+    $("vTotal").textContent = attente ? "en attente du taux" : euros(debours + margeTotale + tva);
     $("ligneFacture").textContent = "Débours, taxes de dépôt : " + euros(debours);
     $("copier").disabled = !debours;
 
@@ -576,14 +579,14 @@ td.montant, th.montant { text-align: right; font-family: var(--mono); white-spac
     }
     $("ics").disabled = !depots.length;
     $("copierCalendrier").disabled = !depots.length;
-    $("pdf").disabled = !debours;
+    $("pdf").disabled = !debours || attente;
 
     var ul = $("alertes");
     ul.textContent = "";
     alertes.forEach(function (a) { var li = document.createElement("li"); li.textContent = a; ul.appendChild(li); });
 
     dernier = { debours: debours, depots: depots, echeances: echeances, offices: offices, n: n, date: date,
-                marge: marge, margeTotale: margeTotale, tva: tva, taux: taux };
+                marge: marge, margeTotale: margeTotale, tva: tva, taux: taux, attente: attente };
   }
 
   function telecharge() {
@@ -652,12 +655,12 @@ td.montant, th.montant { text-align: right; font-family: var(--mono); white-spac
     return f;
   }
   $("pdf").addEventListener("click", function () {
-    if (!dernier || !dernier.debours) return;
+    if (!dernier || !dernier.debours || dernier.attente) return;
     var marque = $("marque").value.trim();
     justificatif(dernier).telecharger(window.MiniPdf.nomFichier(["Taxes marque", marque, dernier.date ? T.iso(dernier.date) : ""].filter(Boolean).join(" ")) + ".pdf");
     $("etat").textContent = "Justificatif téléchargé";
   });
-  window.justificatifPdf = function () { return dernier && dernier.debours ? justificatif(dernier) : null; };   // pour les contrôles
+  window.justificatifPdf = function () { return dernier && dernier.debours && !dernier.attente ? justificatif(dernier) : null; };   // pour les contrôles
 
   $("activite").addEventListener("input", function (e) {
     if (!e.isTrusted || !classesExemple) return;   // les champs remis par un dossier rouvert ne comptent pas

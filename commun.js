@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.170.2";
+  var VERSION = "1.171.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -4428,6 +4428,55 @@ window.MiniOutils = (function () {
   // ecrit: function (état) }. L'état est enregistré avec les champs et remis à l'ouverture.
   var etatDeLaPage = null;
   function etatDossier(o) { etatDeLaPage = o; }
+  // ---------- Impression d'un document, mis en page comme son PDF ----------
+  // M.ficheImpression(titre, options) a les mêmes méthodes que MiniPdf.fiche (section, ligne, paragraphe, texte, tableau,
+  // total, garde, filet) et bâtit une page à imprimer : l'outil remplit l'une ou l'autre avec le même code.
+  // M.feuilleImpression(construit) : au moment d'imprimer (bouton ou Ctrl+P), seule la fiche rendue par « construit » sort.
+  function ficheImpression(titre, o) {
+    o = o || {};
+    var noeud = document.createElement("article"), tab = null;
+    function ajoute(balise, classe, texte, dans) {
+      var e = document.createElement(balise); if (classe) e.className = classe; if (texte != null) e.textContent = texte;
+      (dans || noeud).appendChild(e); return e;
+    }
+    ajoute("p", "fi-etiquette", o.etiquette || "Justificatif de calcul");
+    ajoute("h1", "", titre);
+    var f = {
+      papier: true, noeud: noeud,
+      section: function (t) { tab = null; ajoute("h2", "", t); return f; },
+      ligne: function (nom, valeur) {
+        if (valeur === "" || valeur == null) return f;
+        if (!tab) tab = ajoute("div", "fi-lignes");
+        var l = ajoute("p", "", null, tab); ajoute("span", "", nom, l); ajoute("span", "", valeur, l);
+        return f;
+      },
+      paragraphe: function (t, s) {
+        s = s || {}; tab = null;
+        var p = ajoute("p", "fi-texte" + (s.gras ? " gras" : "") + (s.couleur === "gris" ? " gris" : ""), t);
+        if (s.retrait) p.style.paddingLeft = s.retrait + "pt";
+        if (s.avant != null) p.style.marginTop = Math.max(0, s.avant - 9) + "pt";
+        return f;
+      },
+      texte: function (t) { return f.paragraphe(t, { couleur: "gris" }); },
+      tableau: function (colonnes, lignes) {
+        tab = null;
+        var t = ajoute("table", ""), tr = ajoute("tr", "", null, ajoute("thead", "", null, t)), corps = ajoute("tbody", "", null, t);
+        colonnes.forEach(function (c) { ajoute("th", c.droite ? "droite" : "", c.nom, tr); });
+        lignes.forEach(function (l) { var x = ajoute("tr", l.gras ? "gras" : "", null, corps); l.forEach(function (v, k) { ajoute("td", colonnes[k].droite ? "droite" : "", v == null ? "" : v, x); }); });
+        return f;
+      },
+      total: function (nom, valeur) { tab = null; var p = ajoute("p", "fi-total"); ajoute("span", "", nom, p); ajoute("strong", "", valeur, p); return f; },
+      filet: function () { tab = null; ajoute("hr"); return f; },
+      garde: function () { return f; },
+      fin: function () { if (o.pied) ajoute("p", "fi-pied", o.pied); return noeud; }
+    };
+    return f;
+  }
+  function feuilleImpression(construit) {
+    var feuille = document.createElement("div"); feuille.id = "feuille-impression";
+    document.body.appendChild(feuille); document.body.classList.add("imprime-feuille");
+    window.addEventListener("beforeprint", function () { feuille.textContent = ""; feuille.appendChild(construit().fin()); });
+  }
   // Dernière activité d'un compte connecté (colonne de admin.html) : signalée à la base au plus
   // une fois par jour et par poste, une fois la page chargée. compte.js est demandé s'il n'est
   // pas déjà dans la page.
@@ -4733,7 +4782,7 @@ window.MiniOutils = (function () {
            decale: decale, dateFr: dateFr, copierTexte: copierTexte, pressePapiers: pressePapiers, fete: fete, tempsGagne: tempsGagne, verifieVersion: verifieVersion, rendre: rendre, texteACopier: texteACopier, texteLignes: texteLignes, brancher: brancher,
            annuaire: annuaire, sirenValide: sirenLuhn, sigleForme: sigleForme, avecForme: avecForme,
            envoieScanner: envoieScanner, fenetreLocal: fenetreLocal, brancheLocal: brancheLocal, aLaLigne: aLaLigne, afficheNote: afficheNote, calculs: calculs,
-           TRACE_COMPTE: TRACE_COMPTE, touches: touches, notifie: notifie, annulable: annulable, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
+           TRACE_COMPTE: TRACE_COMPTE, touches: touches, notifie: notifie, annulable: annulable, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, ficheImpression: ficheImpression, feuilleImpression: feuilleImpression, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
            // Outils PRO : { cle (nom de la page sans « .html », utilisé dans la table « acces »), nom, fichier }.
            outilsPro: OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD, REFERENTIEL, WIKI_OUTIL).filter(function (o) { return o.pro; }).map(function (o) {
              return { cle: o.fichier.replace(/\.html$/, ""), nom: o.nom, fichier: o.fichier };

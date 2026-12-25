@@ -364,9 +364,11 @@
     $("titreRegul").textContent = (d.anneeDef || "N-1") + "";
     $("titreProv").textContent = "Prov " + (d.anneeProv || "N");
 
-    var tauxDed = parseFloat(String($("tauxDed").value).replace(",", "."));
-    $("tauxDed").classList.toggle("erreur", !(tauxDed > 0 && tauxDed < 10));
-    if (!(tauxDed > 0 && tauxDed < 10)) tauxDed = 6.8;
+    // Un seul nombre attendu : « 2,4 / 6,8 », deux cellules collées, n'est pas lu comme 2,4. Sans taux, l'écriture attend.
+    var tauxLu = String($("tauxDed").value).replace(/[\s%]/g, "").replace(",", "."), tauxDed = /^\d+(\.\d+)?$/.test(tauxLu) ? parseFloat(tauxLu) : NaN;
+    var tauxFaux = !(tauxDed > 0 && tauxDed < 10);
+    $("tauxDed").classList.toggle("erreur", tauxFaux);
+    if (tauxFaux) tauxDed = 6.8;   // pour le calendrier, qui n'en dépend pas ; ventilation et écriture restent vides
 
     var donnees = { modele: d.modele, anneeDef: d.anneeDef, anneeProv: d.anneeProv, def: nonNuls(d.def), appele: nonNuls(d.appele), prov: nonNuls(d.prov), tauxCsg: d.tauxCsg, echeances: d.echeances };
     var v = U.ventiler(donnees, { tauxCsgDed: tauxDed, exclues: exclues });
@@ -392,12 +394,12 @@
     if (v.supplement > 0) alertes.push("Le calendrier " + aProv + " porte " + M.affiche(v.supplement) + " € de provisionnels " + aDef + " en plus de la régularisation (" + M.affiche(v.regulTotal) + " €) : ils sont ajoutés aux charges " + aDef + ", au prorata des provisionnels déjà appelés de chaque nature.");
     if (!d.echeances.length && !manque.length && (totDef || totProv)) alertes.push("Aucune échéance : le compte Urssaf est crédité en une seule ligne. Ajoutez le calendrier pour un crédit par échéance.");
     // CSG déductible annoncée par l'Urssaf (courrier TNS) : contrôle du calcul.
-    if (d.csgDeductible.prov && d.prov.csg) {
+    if (!tauxFaux && d.csgDeductible.prov && d.prov.csg) {
       var calc = Math.round(d.prov.csg * tauxDed / U.tauxCsgDe(d, "prov") / 100) * 100;
       if (Math.abs(calc - d.csgDeductible.prov) > 100) alertes.push("CSG déductible " + aProv + " calculée (" + M.affiche(calc) + " €) différente de celle du courrier (" + M.affiche(d.csgDeductible.prov) + " €) : vérifiez le taux de CSG déductible.");
     }
 
-    dessineVentilation(v);
+    dessineVentilation(tauxFaux ? { lignes: [] } : v);
 
     var comptes = {};
     U.GROUPES.forEach(function (g) { comptes[g.code] = $("compte-" + g.code).value.trim() || g.compte; });
@@ -408,6 +410,7 @@
     else if (!totDef && !totProv) { blocage = "Déposez le courrier Urssaf, ou saisissez les montants dans le tableau 03."; ecr = []; }
     else if (provManque) { blocage = "Courrier incomplet : déposez toutes ses pages dans un même PDF, ou saisissez dans le tableau 03 " + manque.join(" et ") + ". Si le courrier n'a pas de provisionnel, effacez l'année du provisionnel."; ecr = []; }
     else if (manque.length) { blocage = pagesNonLues(d.pagesNonLues) + " : saisissez dans le tableau 03 " + manque.join(", ") + ", ou déposez un PDF limité aux pages utiles."; ecr = []; }
+    else if (tauxFaux) { blocage = "Taux de CSG déductible à corriger au cadre 02 : un seul nombre, par exemple 6,8."; ecr = []; }
     else if (!dt) { blocage = "Renseignez la date de l'écriture."; ecr = []; }
     M.rendre(ecr, blocage, alertes);
   }

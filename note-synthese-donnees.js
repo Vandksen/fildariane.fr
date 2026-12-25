@@ -16,7 +16,8 @@
      controle : contrôle de cohérence rattaché (voir note-synthese.html) ;
      statut   : statut proposé (valide, surveiller, bloquant) ;
      associe  : true si le point part par défaut dans les informations à l'associé ;
-     secteur  : vide pour un sujet commun, sinon « sante » ou « reseau ». */
+     secteur  : vide pour un sujet commun, sinon « sante » ou « reseau » ;
+     source   : règle citée dans la suite [libellé, adresse, date de relecture], affichée sous la suite. À relire chaque année. */
 window.NOTE_CATEGORIES = [
   ["tresorerie", "Trésorerie et financement"],
   ["achats", "Achats et fournisseurs"],
@@ -68,7 +69,7 @@ window.NOTE_SUJETS = [
     titre: "Compte courant d'associé débiteur", mots: "cca compte courant associe debiteur 455 avance dirigeant abus de biens sociaux",
     enjeu: "Interdit en SARL et SA (prêt à un associé ou dirigeant) ; risque pénal et fiscal (revenu distribué).",
     modele: "",
-    suite: "Régulariser avant la clôture suivante ; prévoir des intérêts et en informer le dirigeant par écrit." },
+    suite: "Régulariser sans attendre ; prévoir des intérêts et en informer le dirigeant par écrit." },
   { cle: "dividendes-cca", cat: "tresorerie", statut: "surveiller",
     titre: "Dividendes portés en compte courant : date et PFU", mots: "dividendes cca compte courant pfu prelevement forfaitaire 2777 mise a disposition",
     enjeu: "L'inscription en compte courant vaut mise à disposition : elle déclenche le PFU et la déclaration 2777.",
@@ -138,7 +139,8 @@ window.NOTE_SUJETS = [
     titre: "Dons : réduction d'impôt mécénat à vérifier", mots: "dons mecenat 6238 reduction impot 2069 rf recu fiscal",
     enjeu: "Réduction d'impôt de 60 % souvent oubliée ; reçus fiscaux nécessaires.",
     modele: "",
-    suite: "Vérifier les reçus et reporter la réduction sur la 2069-RCI." },
+    suite: "Vérifier les reçus et reporter la réduction sur la 2069-RCI ; la part qui dépasse l'IS se reporte sur les cinq exercices suivants.",
+    source: ["BOFiP, réduction d'impôt mécénat", "https://bofip.impots.gouv.fr/bofip/6502-PGP.html", "25/12/2026"] },
 
   // ---------- Ventes et clients ----------
   { cle: "ca", cat: "ventes", statut: "valide", montants: true,
@@ -254,13 +256,15 @@ window.NOTE_SUJETS = [
     enjeu: "Le solde d'IS mêle acomptes, crédits et trop-payés : une erreur fait payer deux fois ou oublier un remboursement.",
     modele: "",
     details: [["acomptes", "Acomptes versés"], ["credits", "Crédits d'impôt imputés (RIM…)"], ["solde", "Solde comptabilisé (+ à payer, − à recevoir)"]],
-    suite: "Demander le remboursement de l'excédent sur la 2573." },
+    suite: "Demander le remboursement de l'excédent sur le relevé de solde 2572.",
+    source: ["BOFiP, liquidation et relevé de solde de l'IS", "https://bofip.impots.gouv.fr/bofip/3560-PGP.html", "25/12/2026"] },
   { cle: "tva-regul", cat: "etat", statut: "surveiller", montants: true, controle: "tva",
     titre: "TVA à régulariser", mots: "tva regularisation 4455 4456 4457 deductible collectee intracommunautaire",
     enjeu: "Une régularisation non déclarée expose à des intérêts de retard ou fait perdre un droit à déduction.",
     modele: "",
     details: [["deductible", "TVA déductible à déduire"], ["collectee", "TVA collectée à déclarer"], ["intracom", "TVA intracommunautaire à déclarer"]],
-    suite: "Porter la régularisation sur la prochaine CA3." },
+    suite: "Porter la régularisation sur la prochaine CA3. Recettes omises sur un exercice antérieur : au-delà de 4 000 € de droits, déposer une déclaration rectificative.",
+    source: ["BOFiP, déclarations rectificatives de TVA, § 240 et 245", "https://bofip.impots.gouv.fr/bofip/2883-PGP.html", "25/12/2026"] },
   { cle: "risque-fiscal", cat: "etat", statut: "bloquant", associe: true,
     titre: "Risque fiscal identifié ou contrôle en cours", mots: "controle fiscal verification redressement risque fiscal position",
     enjeu: "Peut appeler une provision et une information en annexe.",

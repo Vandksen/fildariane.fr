@@ -133,6 +133,7 @@
     "€": [128, 556, 556], "’": [146, 222, 278], "‘": [145, 222, 278], "“": [147, 333, 500], "”": [148, 333, 500],
     "–": [150, 556, 556], "—": [151, 1000, 1000], "…": [133, 1000, 1000], "œ": [156, 944, 944], "Œ": [140, 1000, 1000],
     "«": [171, 556, 556], "»": [187, 556, 556], "°": [176, 400, 400], "×": [215, 584, 584], "·": [183, 278, 278], "§": [167, 556, 556],
+    "•": [149, 350, 350], "±": [177, 584, 584], "¼": [188, 834, 834], "½": [189, 834, 834], "¾": [190, 834, 834],
     // Signe moins (U+2212) des montants : écrit comme le trait d'union, absent du jeu WinAnsi.
     "−": [45, 333, 333]
   };
@@ -154,7 +155,12 @@
     return [63, table[63 - 32]];
   }
 
+  // Signes que les polices du PDF n'ont pas, écrits autrement plutôt qu'en « ? » : « ≥ 5 000 € » devient « >= 5 000 € ».
+  var ECRITS = { "≥": ">=", "≤": "<=", "→": "->", "⇒": "=>", "←": "<-", "≠": "<>", "≈": "~", "✓": "v", "‑": "-", "\u200b": "", "\ufe0f": "" };
+  function lisible(texte) { return String(texte).replace(/[≥≤→⇒←≠≈✓‑\u200b\ufe0f]/g, function (c) { return ECRITS[c]; }); }
+
   function largeur(texte, taille, gras) {
+    texte = lisible(texte);
     var total = 0;
     for (var i = 0; i < texte.length; i++) total += car(texte.charAt(i), gras)[1];
     return total * taille / 1000;
@@ -162,6 +168,7 @@
 
   // Texte -> chaîne PDF entre parenthèses, en octets WinAnsi.
   function chaine(texte, gras) {
+    texte = lisible(texte);
     var s = "(";
     for (var i = 0; i < texte.length; i++) {
       var code = car(texte.charAt(i), gras)[0];
@@ -762,11 +769,21 @@
         return f;
       },
       // Paragraphe sur toute la largeur, coupé en lignes : o = { taille (9), gras, couleur (encre),
-      // retrait (points), avant (espace au-dessus, 14) }. Il ne se coupe pas d'une page à l'autre.
+      // retrait (points), avant (espace au-dessus, 14) }. Il ne se coupe pas d'une page à l'autre, sauf
+      // s'il est plus long qu'une page entière : il continue alors sur la suivante.
       paragraphe: function (texte, o) {
         o = o || {};
         var t = o.taille || 9, x = G + (o.retrait || 0), avant = o.avant == null ? 14 : o.avant;
-        place(avant + couper(texte, D - x, t, o.gras).length * t * 1.45);
+        var coupees = couper(texte, D - x, t, o.gras), pas = t * 1.45;
+        if (avant + coupees.length * pas > BAS - 66) {
+          coupees.forEach(function (l, k) {
+            place(k ? pas : avant + pas);
+            y += k ? pas : avant;
+            doc.texte(x, y, l, { taille: t, gras: o.gras, couleur: o.couleur });
+          });
+          return f;
+        }
+        place(avant + coupees.length * pas);
         y += avant;
         y = doc.paragraphe(x, y, D - x, texte, { taille: t, gras: o.gras, couleur: o.couleur }) - t * 1.45;
         return f;
