@@ -565,17 +565,35 @@ window.MiniDossiers = (function () {
     return lisFichier(fichier).then(function (t) { try { return JSON.parse(t); } catch (e) { throw new Error("fichier illisible"); } });
   }
   function fichesDe(contenu) { return contenu && contenu.format === FORMAT && Array.isArray(contenu.fiches) ? contenu.fiches.filter(ficheValide) : []; }
+  // Ce qui vient d'être ouvert, pour le message : le dossier (à défaut la dénomination saisie dans l'outil), le fichier
+  // d'où il vient et sa date d'export. Ex. : « Dossier MTM rouvert depuis le PDF exporté le 24/12/2026 à 10h15. »
+  var CHAMPS_NOM = ["dossier", "denomination", "societe", "nomClient", "client"];   // « client » est un choix de liste dans Pénalités de retard
+  function nomFiche(f) {
+    if (f.dossier) return titreFiche(f);
+    if (f.outil === "penalites-retard.html") return "";
+    return CHAMPS_NOM.map(function (c) { return typeof f.champs[c] === "string" ? f.champs[c].trim() : ""; }).filter(Boolean)[0] || "";
+  }
+  function dateExport(contenu, f) { return jourFr(contenu.exporteLe) || jourFr(f.modifieLe); }
+  function texteOuvert(f, contenu, pdf) {
+    var nom = nomFiche(f), le = dateExport(contenu, f);
+    if (nom.length > 60) nom = nom.slice(0, 59) + "…";
+    return (nom ? "Dossier " + nom : "Contenu") + " rouvert depuis le " + (pdf ? "PDF" : "fichier") + (le ? " exporté le " + le : "") + ".";
+  }
+  // Compte connecté : « local », l'enregistrement du poste, est gardé quand il est plus récent que celui du fichier.
+  function texteLocal(local, contenu, f) {
+    return "La version de ce poste, du " + jourFr(local.modifieLe) + ", est plus récente que celle du fichier, du " + dateExport(contenu, f) + " : c'est elle qui est ouverte.";
+  }
   // Ouvre un enregistrement d'un fichier dans son outil, depuis une autre page. Avec un compte, il rejoint
   // les dossiers du poste (une version locale plus récente est gardée) ; sans compte, il passe par la
   // mémoire de l'onglet, lue puis effacée par l'outil, et rien n'est enregistré.
   var CLE_A_OUVRIR = "mini-outils-a-ouvrir";
-  function versOutil(contenu, f) {
+  function versOutil(contenu, f, pdf) {
     var note = function (o) { try { sessionStorage.setItem(CLE_A_OUVRIR, JSON.stringify(o)); return true; } catch (e) { return false; } };
     if (connecte()) return importe(contenu).then(function () { return lit(f.id); }).then(function (g) {
-      note({ message: g && g.modifieLe > f.modifieLe ? "La version de ce poste est plus récente que celle du fichier : c'est elle qui est ouverte." : "Enregistrement importé et ouvert." });
+      note({ message: g && g.modifieLe > f.modifieLe ? texteLocal(g, contenu, f) : texteOuvert(f, contenu, pdf) });
       location.href = f.outil + "?fiche=" + encodeURIComponent(f.id);
     });
-    if (!note({ fiche: f })) return Promise.reject(new Error("fichier trop volumineux ; ouvrez l'outil, puis « Importer »"));
+    if (!note({ fiche: f, texte: texteOuvert(f, contenu, pdf) })) return Promise.reject(new Error("fichier trop volumineux ; ouvrez l'outil, puis « Importer »"));
     location.href = f.outil;
     return Promise.resolve();
   }
@@ -588,7 +606,7 @@ window.MiniDossiers = (function () {
     restaure(o.fiche);
     courante = null;
     majRappel();
-    messageOutil("Fichier ouvert" + (o.fiche.dossier ? " (« " + titreFiche(o.fiche) + " »)" : "") + ". " + (connecte() ? "« Sauvegarder » le garde dans vos dossiers." : "Connectez-vous pour l'enregistrer dans vos dossiers."));
+    messageOutil((o.texte || "Fichier ouvert.") + " " + (connecte() ? "« Sauvegarder » le garde dans vos dossiers." : "Connectez-vous pour l'enregistrer dans vos dossiers."));
   }
   // Fichier « .ariane » (ou .fa, .mo) déposé n'importe où dans la page : un voile l'annonce, puis
   // « faire » le reçoit. Le nom n'est pas connu pendant le survol : le voile ne paraît que pour un
@@ -642,12 +660,12 @@ window.MiniDossiers = (function () {
     contenuDe(fichier).then(function (contenu) {
       // Le message de la page peut porter un complément, que la notification laisse de côté (« bref »).
       var s = instantane(), annule = function (texte, bref) { $("message-outil").textContent = texte; M.annulable(bref || texte, function () { rappelle(s); }); };
-      var rouvert = function (f) { return (f.dossier ? "Dossier " + titreFiche(f) : "Contenu") + " rouvert depuis le PDF."; };
+      var rouvert = function (f) { return texteOuvert(f, contenu, estPdf(fichier)); };
       // Un seul enregistrement, d'un autre outil : cet outil s'ouvre avec lui, après accord.
       var valides = fichesDe(contenu);
       if (valides.length === 1 && valides[0].outil !== outil.fichier) {
         M.confirmer("Ouvrir un autre outil ?", "Ce fichier vient de l'outil « " + (valides[0].nomOutil || valides[0].outil) + " ». La saisie en cours ici reste proposée à la reprise.",
-          "Ouvrir", function () { versOutil(contenu, valides[0]).catch(function (e) { messageOutil("Ouverture impossible : " + (e && e.message || "erreur") + ".", true); }); }, true);
+          "Ouvrir", function () { versOutil(contenu, valides[0], estPdf(fichier)).catch(function (e) { messageOutil("Ouverture impossible : " + (e && e.message || "erreur") + ".", true); }); }, true);
         return;
       }
       // Sans compte : l'outil est rempli avec l'enregistrement le plus récent du fichier, rien
@@ -660,10 +678,8 @@ window.MiniDossiers = (function () {
         restaure(ici[0]);
         courante = null;
         majRappel();
-        if (estPdf(fichier)) { annule(rouvert(ici[0]) + " Connectez-vous pour l'enregistrer dans vos dossiers.", rouvert(ici[0])); return; }
-        annule("Contenu importé" + (ici[0].dossier ? " (« " + titreFiche(ici[0]) + " »)" : "") +
-          (ici.length > 1 ? ", le plus récent des " + ici.length + " enregistrements du fichier" : "") +
-          ". Connectez-vous pour l'enregistrer dans vos dossiers.");
+        annule(rouvert(ici[0]) + (ici.length > 1 ? " C'est le plus récent des " + ici.length + " enregistrements du fichier." : "") +
+          " Connectez-vous pour l'enregistrer dans vos dossiers.", rouvert(ici[0]));
         return;
       }
       return importe(contenu).then(function (b) {
@@ -677,7 +693,7 @@ window.MiniDossiers = (function () {
         return lit(ici[0].id).then(function (f) {
           if (!f) return;
           ouvreFiche(f);
-          annule(f.modifieLe > ici[0].modifieLe ? "La version de ce poste est plus récente que celle du fichier : c'est elle qui est ouverte." : estPdf(fichier) ? rouvert(f) : "Enregistrement importé et ouvert.");
+          annule(f.modifieLe > ici[0].modifieLe ? texteLocal(f, contenu, ici[0]) : rouvert(f));
         });
       });
     }).catch(function (e) { messageOutil("Import impossible : " + (e && e.message || "erreur") + ".", true); });

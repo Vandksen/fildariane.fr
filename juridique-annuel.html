@@ -275,12 +275,13 @@
         <div class="actions">
           <span class="etat" id="etat" role="status"></span>
           <button class="btn ghost" id="pdf" type="button" title="Justificatif interne : capitaux propres, affectation et comptes courants">PDF justificatif</button>
+          <button class="btn ghost" id="pdfComplet" type="button" title="Tous les documents proposés dans un seul PDF, chacun sur sa page, de la convocation à la déclaration de confidentialité">PDF complet</button>
           <button class="btn ghost" id="word" type="button" title="Tous les documents proposés, à retoucher dans Word, un document par page">Word du dossier</button>
           <button class="btn" id="copier" type="button">Copier le document affiché</button>
         </div>
       </div>
       <ul class="ja-controles" id="controles"></ul>
-      <p class="ja-aide-envoi">Documents proposés selon la forme : convocations et rapport spécial pour les sociétés à plusieurs associés, déclaration de confidentialité pour les sociétés commerciales. Le Word du dossier se retouche avant signature ; le PDF justificatif reste au dossier (il porte le contenu de l'outil, réimportable avec « Importer »).</p>
+      <p class="ja-aide-envoi">Documents proposés selon la forme : convocations et rapport spécial pour les sociétés à plusieurs associés, déclaration de confidentialité pour les sociétés commerciales. Le PDF complet réunit tous ces documents, chacun sur sa page, à relire avant signature : ce qui reste à compléter y figure entre crochets. Le Word du dossier se retouche avant signature ; le PDF justificatif reste au dossier (il porte le contenu de l'outil, réimportable avec « Importer »).</p>
     </section>
   </div>
 </main>
@@ -815,6 +816,129 @@
     });
     d.telecharger(nomFichier("Approbation des comptes") + ".docx", nomSociete() || "Approbation des comptes");
   }
+  // PDF complet : tous les documents du dossier, dans l'ordre affiché. Chaque document (et chaque
+  // convocation) ouvre une page et a sa propre numérotation. Documents destinés au client : ni marque du site, ni
+  // contenu de l'outil en pièce jointe. Une donnée manquante reste entre crochets, pour ne pas passer inaperçue.
+  function pdfComplet() {
+    var d = window.MiniPdf.creer(), G = 71, D = d.largeur - 71, L = D - G, HAUT = 64, BAS = 770, T = 10.5, PAS = 15, y = HAUT, ouvert = false;
+    // Espaces insécables : dans les montants, avant un signe double ou « euros », après un guillemet ouvrant.
+    var net = function (t) {
+      return String(t).replace(/\[\[/g, "[").replace(/\]\]/g, "]").replace(/(\d)[ \u202f](?=\d{3}(?!\d))/g, "$1\u00a0").replace(/ (?=[€%:;»?!])/g, "\u00a0").replace(/(\d) (?=euros?\b)/g, "$1\u00a0").replace(/« /g, "«\u00a0")
+        .replace(/\b([LR]\.) (?=\d)/g, "$1\u00a0").replace(/(\d|1er) (?=(?:janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre)\b)/gi, "$1\u00a0").replace(/\b(articles?) (?=\d)/g, "$1\u00a0");
+    };
+    // Lignes d'un texte ; « fin » : dernière ligne de son paragraphe, jamais étirée. Un mot plus large que la place est coupé.
+    var coupe = function (texte, max, t, gras) {
+      var l = [];
+      net(texte).split("\n").forEach(function (bloc) {
+        var ligne = "";
+        bloc.split(" ").forEach(function (mot) {
+          var essai = ligne ? ligne + " " + mot : mot;
+          if (ligne && d.mesure(essai, t, gras) > max) { l.push({ t: ligne }); ligne = mot; } else ligne = essai;
+          while (ligne.length > 1 && d.mesure(ligne, t, gras) > max) {
+            var n = ligne.length - 1;
+            while (n > 1 && d.mesure(ligne.slice(0, n), t, gras) > max) n--;
+            l.push({ t: ligne.slice(0, n), fin: true }); ligne = ligne.slice(n);
+          }
+        });
+        l.push({ t: ligne, fin: true });
+      });
+      return l;
+    };
+    var page = function () { if (ouvert) d.nouvellePage(); ouvert = true; y = HAUT; };
+    var place = function (h) { if (y + h > BAS && y > HAUT) page(); };
+    // o : gras, align (centre, droite), taille, retrait, avant, apres, puce, ensemble (ne se coupe pas), suite (place gardée dessous).
+    var ecritPdf = function (texte, o) {
+      var t = o.taille || T, x = G + (o.retrait || 0), max = D - x, l = coupe(texte, max, t, o.gras);
+      if (y > HAUT) y += o.avant || 0;
+      // Ni première ni dernière ligne d'un paragraphe seule sur une page.
+      place((o.ensemble || l.length < 4 ? l.length : 2) * PAS + (o.suite || 0));
+      l.forEach(function (m, k) {
+        if (k && !o.ensemble) place(k === l.length - 2 ? 2 * PAS : PAS);
+        var lw = d.mesure(m.t, t, o.gras), n = (m.t.match(/[ \u00a0\u202f]/g) || []).length;   // les insécables sont écrits en espaces ordinaires (pdf.js) : ils s'étirent aussi
+        d.texte(o.align === "centre" ? x + (max - lw) / 2 : o.align === "droite" ? D - lw : x, y + t, m.t,
+          { taille: t, gras: o.gras, couleur: "noir", espaceMots: !o.align && !m.fin && n ? (max - lw) / n : 0 });
+        if (o.puce && !k) d.texte(x - 12, y + t, "–", { taille: t, couleur: "noir" });
+        y += PAS;
+      });
+      y += o.apres == null ? 7 : o.apres;
+    };
+    // Hauteur d'un tableau de montants : il reste entier, avec la fin du paragraphe qui l'annonce.
+    var hauteurMontants = function (x) { return Math.min(300, x.lignes.reduce(function (t, l) { return t + coupe(l[0], L - 36 - d.mesure(net(l[1]), T), T).length * PAS + 3; }, 0)); };
+    // Place à garder sous un bloc pour ne pas le séparer du suivant : un titre et son texte, une phrase et son tableau, la
+    // fin du texte et les signatures (jamais seules sur une page).
+    var lies = { montants: 1, liste: 1, vote: 1, signature: 1 };
+    var tient = function (tous, k) {
+      var x = tous[k], n = tous[k + 1], h;
+      if (!x) return 0;
+      if (x.t === "montants") return hauteurMontants(x);
+      if (x.t === "liste") return 2 * PAS;
+      if (x.t === "signature") return x.align === "colonnes" ? 14 + 2 * PAS + 52 : 24 + x.lignes.length * PAS + (n && n.t === "signature" ? tient(tous, k + 1) : 0);
+      if (x.t === "entete") return 0;
+      h = coupe(x.texte, L, T, x.gras || x.t !== "p").length;
+      return (h < 4 ? h : 2) * PAS + 7 + (n && (lies[n.t] || /^h/.test(x.t)) ? tient(tous, k + 1) : 0);
+    };
+    var bloc = function (x, k, tous) {
+      var n = tous[k + 1], garde = n && (lies[n.t] || /^h/.test(x.t) || (x.gras && x.t === "p")) ? Math.min(420, 7 + tient(tous, k + 1)) : 0;
+      if (x.t === "entete") { x.lignes.forEach(function (l, k) { ecritPdf(l, { align: "centre", gras: true, taille: k ? T : 13, apres: k ? 0 : 3 }); }); y += 22; }
+      else if (x.t === "h2") ecritPdf(x.texte, { align: "centre", gras: true, taille: 12, avant: 6, apres: 18, ensemble: true, suite: garde });
+      else if (x.t === "h3") ecritPdf(x.texte, { align: x.centre ? "centre" : "gauche", gras: true, avant: 10, apres: 6, ensemble: true, suite: garde });
+      else if (x.t === "liste") { x.lignes.forEach(function (l) { ecritPdf(l, { retrait: 24, puce: true, apres: 3 }); }); y += 5; }
+      else if (x.t === "montants") {
+        place(hauteurMontants(x));
+        x.lignes.forEach(function (l) {
+          var v = net(l[1]), lv = d.mesure(v, T), noms = coupe(l[0], L - 36 - lv, T);
+          place(noms.length * PAS + 3);
+          noms.forEach(function (m, k) { d.texte(G + 12, y + T + k * PAS, m.t, { taille: T, couleur: "noir" }); });
+          y += noms.length * PAS + 3;
+          d.texte(D - 12, y - 3 - PAS + T, v, { taille: T, couleur: "noir", align: "droite" });
+        });
+        y += 7;
+      }
+      else if (x.t === "signature") {
+        if (x.align === "colonnes") {
+          // Deux signataires de front, avec la place de signer sous chaque nom.
+          for (var i = 0; i < x.lignes.length; i += 2) {
+            var paire = [x.lignes[i], x.lignes[i + 1] || ""].map(function (l) { return coupe(l, L / 2 - 12, T); });
+            var h = Math.max(paire[0].length, paire[1].length) * PAS + 52;
+            y += i ? 0 : 14; place(h);
+            paire.forEach(function (c2, k) { c2.forEach(function (m, j) { d.texte(G + k * (L / 2 + 12), y + T + j * PAS, m.t, { taille: T, couleur: "noir" }); }); });
+            y += h;
+          }
+        } else {
+          y += 14;
+          var blocs = x.lignes.map(function (l) { return coupe(l, L * 0.6, T); }), total = blocs.reduce(function (t, l) { return t + l.length; }, 0);
+          place(total * PAS + (n && n.t === "signature" ? garde : 0));
+          blocs.forEach(function (c2) { c2.forEach(function (m) { d.texte(D, y + T, m.t, { taille: T, couleur: "noir", align: "droite" }); y += PAS; }); });
+          y += 10;
+        }
+      }
+      else ecritPdf((x.t === "rediger" ? "À rédiger : " : "") + x.texte, { gras: x.gras || x.t === "vote", align: x.align || (/\n/.test(x.texte) ? "gauche" : ""),
+        suite: garde });
+    };
+    var pieds = [];
+    dernier.docs.forEach(function (doc) {
+      // Une convocation par associé : chacune est une lettre à part, séparée par « saut ».
+      var lettres = [[]];
+      doc.blocs.forEach(function (x) { if (x.t === "saut") lettres.push([]); else lettres[lettres.length - 1].push(x); });
+      lettres.forEach(function (blocs) {
+        page();
+        var debut = d.nbPages() - 1;
+        blocs.forEach(bloc);
+        pieds.push({ nom: lettres.length > 1 ? "Convocation" : doc.nom, debut: debut, nb: d.nbPages() - debut });
+      });
+    });
+    pieds.forEach(function (p) {
+      for (var i = 0; i < p.nb; i++) {
+        d.allerPage(p.debut + i);
+        var nom = nomSociete(), type = (nom ? " — " : "") + p.nom, max = L - 60 - d.mesure(type, 8);
+        if (d.mesure(nom, 8) > max) { while (nom && d.mesure(nom + "…", 8) > max) nom = nom.slice(0, -1); nom = nom.trim() + "…"; }
+        d.texte(G, 806, nom + type, { taille: 8, couleur: "grisCharte" });
+        d.texte(D, 806, "Page " + (i + 1) + "/" + p.nb, { taille: 8, couleur: "grisCharte", align: "droite" });
+      }
+    });
+    d.telecharger(nomFichier("Approbation des comptes") + ".pdf");
+    return dernier.docs.reduce(function (t, doc) { return t + manques(doc.blocs); }, 0);
+  }
   // PDF justificatif : document interne, il porte le contenu de l'outil (MiniPdf.fiche).
   function pdf() {
     var r = dernier.r, f = window.MiniPdf.fiche("Juridique annuel" + (nomSociete() ? " — " + nomSociete() : ""));
@@ -849,6 +973,12 @@
   $("word").addEventListener("click", function () { word(); $("etat").textContent = "Word téléchargé"; M.fete(this); });
   $("pdf").insertAdjacentHTML("afterbegin", M.icone("telecharger", 16));
   $("pdf").addEventListener("click", function () { pdf(); $("etat").textContent = "PDF téléchargé"; M.fete(this); });
+  $("pdfComplet").insertAdjacentHTML("afterbegin", M.icone("telecharger", 16));
+  $("pdfComplet").addEventListener("click", function () {
+    var n = pdfComplet();
+    $("etat").textContent = "PDF complet téléchargé" + (n ? " : " + n + (n > 1 ? " données à compléter, entre crochets" : " donnée à compléter, entre crochets") : "");
+    M.fete(this);
+  });
   $("copier").insertAdjacentHTML("afterbegin", M.icone("copier", 16));
   $("copier").addEventListener("click", function () {
     var bouton = this;

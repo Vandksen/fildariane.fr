@@ -449,7 +449,7 @@
     D.contenuDe(f).then(function (contenu) {
       var l = D.fichesDe(contenu);
       if (!l.length) throw new Error("ce fichier ne contient aucun enregistrement du Fil d’Ariane");
-      if (l.length === 1) return D.versOutil(contenu, l[0]);
+      if (l.length === 1) return D.versOutil(contenu, l[0], /\.pdf$/i.test(f.name));
       if (D.connecte()) {
         M.confirmer("Importer ce fichier ?", "« " + f.name + " » : ses " + l.length + " enregistrements seront ajoutés à vos dossiers. Un enregistrement déjà présent n'est remplacé que si celui du fichier est plus récent.",
           "Importer", function () { importeFichier(f); }, true);
@@ -460,7 +460,7 @@
         var li = document.createElement("li"), b = document.createElement("button"), nom = document.createElement("strong"), outil = document.createElement("span");
         b.type = "button"; nom.textContent = D.titreFiche(x); outil.textContent = x.nomOutil || x.outil;
         b.append(nom, outil);
-        b.addEventListener("click", function () { D.versOutil(contenu, x).catch(echecOuverture); });
+        b.addEventListener("click", function () { D.versOutil(contenu, x, /\.pdf$/i.test(f.name)).catch(echecOuverture); });
         li.appendChild(b); ul.appendChild(li);
       });
       d.addEventListener("close", function () { d.remove(); });
