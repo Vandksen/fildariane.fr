@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.180.3";
+  var VERSION = "1.181.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -2182,6 +2182,61 @@ window.MiniOutils = (function () {
     bs[2].addEventListener("click", function () { repond(""); });
     document.body.appendChild(b);
   }
+  // ---------- Montants réglables aux flèches du clavier ----------
+  // Tout champ de saisie décimal (inputmode="decimal") : ↑ et ↓ changent la valeur de 1, de 10 avec Maj ;
+  // Page préc. et Page suiv. de 100, de 1 000 avec Maj (montants seulement). Les décimales et les espaces de
+  // milliers sont gardés. La valeur s'arrête à 0, sauf si elle est déjà négative ou si le champ porte
+  // data-negatif ; un taux s'arrête à 100. data-pas="0.1" donne un pas plus fin.
+  // Écouté sur le document, après la page : une touche qu'elle a déjà traitée n'est pas reprise.
+  var CHAMP_TAUX = /^(taux|pct|qp\d|quotePart|coef|hausse$|remise$|decote|emol\d|seuilPct$|seuilTotal$|part$|pro$)/;
+  function estTaux(c) { return CHAMP_TAUX.test(c.id) || /^(Taux|Pourcentage)\b/.test(((c.labels && c.labels[0] && c.labels[0].textContent) || "").trim()) && !/€/.test(c.labels[0].textContent); }
+  // Coefficients, multiples, parts et surfaces : ni euros ni pourcentages, donc sans saut de 100.
+  var CHAMP_SANS_SAUT = /^(m(Ebe|Rex|Ca)|coef|decote|detention|taux|parts$|multiple$|surface$|m2Force$|ex\.\d+\.poids$)/;
+  // Valeur suivante, ou null si rien ne change (texte illisible, borne atteinte).
+  function montantAuPas(texte, pas, taux, negatif) {
+    var brut = String(texte).trim(), s = taux ? brut.replace(/[\s\u00a0\u202f%]/g, "").replace(/[\u2212\u2013]/g, "-") : ecritureMontant(brut);
+    s = s.replace(",", ".");
+    if (s !== "" && !/^-?(\d+\.?\d*|\.\d+)$/.test(s)) return null;
+    var dec = Math.max((s.split(".")[1] || "").length, (String(pas).split(".")[1] || "").length), k = Math.pow(10, dec);
+    var v = Math.round((parseFloat(s) || 0) * k), n = v + Math.round(pas * k);
+    if (!negatif && v >= 0 && n < 0) n = 0;
+    if (taux && pas > 0 && n > 100 * k) n = Math.max(v, 100 * k);
+    if (n === v) return null;
+    var p = Math.abs(n / k).toFixed(dec).split(".");
+    // Espaces de milliers : seulement si le champ en a déjà.
+    var espace = /\d([\s\u00a0\u202f])\d/.exec(brut);
+    if (espace) p[0] = p[0].replace(/\B(?=(\d{3})+$)/g, espace[1]);
+    return (n < 0 ? "-" : "") + p.join(",");
+  }
+  function flechesMontants() {
+    var change = null;
+    document.addEventListener("keydown", function (e) {
+      var c = e.target, sens = { ArrowUp: 1, ArrowDown: -1, PageUp: 100, PageDown: -100 }[e.key];
+      if (!sens || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || e.isComposing) return;
+      if (!c || c.tagName !== "INPUT" || c.type !== "text" || c.inputMode !== "decimal" || c.readOnly || c.disabled || c.getAttribute("aria-expanded") === "true") return;
+      var taux = estTaux(c);
+      if (Math.abs(sens) === 100 && (taux || CHAMP_SANS_SAUT.test(c.getAttribute("data-cle") || c.id))) return;
+      e.preventDefault();
+      var n = montantAuPas(c.value, sens * (parseFloat(c.getAttribute("data-pas")) || 1) * (e.shiftKey ? 10 : 1), taux, c.hasAttribute("data-negatif"));
+      if (n === null) return;
+      // Écrit comme une frappe : les outils la reconnaissent (isTrusted) et Ctrl+Z la défait.
+      var fait = false;
+      if (document.activeElement === c) {
+        c.select();
+        try { fait = document.execCommand("insertText", false, n) && c.value !== ""; } catch (x) {}
+      }
+      if (!fait) { c.value = n; c.dispatchEvent(new Event("input", { bubbles: true })); }
+      change = c;
+    });
+    // « change » à la sortie du champ, si le navigateur ne l'a pas déjà émis.
+    document.addEventListener("change", function (e) { if (change === e.target) change = null; }, true);
+    document.addEventListener("focusout", function (e) {
+      if (change !== e.target) return;
+      change = null;
+      e.target.dispatchEvent(new Event("change", { bubbles: true }));
+    }, true);
+  }
+
   // Raccourcis clavier des outils : Ctrl+Entrée (⌘+Entrée) copie les écritures ; « ? » (hors d'un
   // champ) ouvre la liste des raccourcis.
   var fenetreRaccourcis = null;
@@ -2205,6 +2260,8 @@ window.MiniOutils = (function () {
                       [mod + " K", barreObliquePrise() ? "Chercher un outil, un dossier ou une commande" : "La même recherche, même depuis un champ de saisie"], [mod + " S", "Sauvegarder dans vos dossiers"], [mod + " Entrée", "Copier les écritures de l'outil"],
                       [mod + " Z", "Rétablir les saisies, juste après « Vider », « Remettre l'exemple », un import ou une suppression"],
                       ["← ↑ ↓ →", "Se déplacer dans le menu, ses listes et les panneaux de la barre"],
+                      ["↑ ↓", "Dans un montant ou un taux : 1 de plus ou de moins, 10 avec Maj"],
+                      ["PgPréc PgSuiv", "Dans un montant : 100 de plus ou de moins, 1 000 avec Maj"],
                       ["Échap", "Fermer une fenêtre, une liste ou la pile"], ["Tab", "Passer au champ suivant ; le premier Tab propose « Aller au contenu »"],
                       ["?", "Afficher cette liste"]];
         fenetreRaccourcis.innerHTML = '<p class="confirmation-titre" id="raccourcis-titre">Raccourcis clavier</p><dl></dl>' +
@@ -4733,6 +4790,7 @@ window.MiniOutils = (function () {
   apparence();
   lienEvitement();
   raccourcisClavier();
+  flechesMontants();
   barreOutil();
   rechercheAccueil();
   filtresAccueil();
@@ -4925,7 +4983,7 @@ window.MiniOutils = (function () {
   document.addEventListener("DOMContentLoaded", recoitFichiers);
   chargeDossiers();
 
-  return { VERSION: VERSION, $: $, centimes: centimes, taux: centiemes, ecritureMontant: ecritureMontant, estTitres: estTitres, titresCollage: titresCollage, refusMontants: refusMontants, refusDate: refusDate, refusColonnes: refusColonnes, deux: deux, code6: code6, affiche: affiche, lireDate: lireDate,
+  return { VERSION: VERSION, $: $, montantAuPas: montantAuPas, centimes: centimes, taux: centiemes, ecritureMontant: ecritureMontant, estTitres: estTitres, titresCollage: titresCollage, refusMontants: refusMontants, refusDate: refusDate, refusColonnes: refusColonnes, deux: deux, code6: code6, affiche: affiche, lireDate: lireDate,
            decale: decale, dateFr: dateFr, copierTexte: copierTexte, pressePapiers: pressePapiers, fete: fete, tempsGagne: tempsGagne, verifieVersion: verifieVersion, rendre: rendre, texteACopier: texteACopier, texteLignes: texteLignes, brancher: brancher,
            annuaire: annuaire, sirenValide: sirenLuhn, sigleForme: sigleForme, avecForme: avecForme,
            envoieScanner: envoieScanner, fenetreLocal: fenetreLocal, brancheLocal: brancheLocal, aLaLigne: aLaLigne, afficheNote: afficheNote, calculs: calculs,
