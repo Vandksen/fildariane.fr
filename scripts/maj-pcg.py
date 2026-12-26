@@ -117,6 +117,17 @@ CORRECTIONS = [
     (("503000", None, None), ("503000", "Actions")),
     (("657200", None, "K. Autres"), None),
     (("678800", "Reprise abandon de compte courant", None), ("678810", None)),
+    # Un numéro par libellé (Simon, 26/12/2026).
+    (("421100", "Notes de frais", None), ("421200", None)),
+    (("427000", "Indemnité journalière", None), ("421300", None)),
+    (("467000", "Avances/charges :", None), ("467200", "Avances sur charges")),
+    (("614000", "Charges de copropriété", None), ("614100", None)),
+    (("616000", "Assurance propriétaire non occupant", None), ("616610", None)),
+    (("622630", "Honoraires juridique", None), ("622670", None)),
+    (("635130", "Taxe sur les logements vacants", None), ("635131", None)),
+    (("635130", "Contribution revenus locatifs", None), ("635150", None)),
+    (("647000", "Médecine du travail", None), None),
+    (("647000", "Autres charges de personnel", None), ("647000", "Autres cotisations sociales")),
 ]
 # Comptes ajoutés par le site : (numéro, libellé, catégorie, code de réforme).
 AJOUTS = [
