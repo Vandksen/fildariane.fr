@@ -91,7 +91,11 @@ def lire_airtable(jeton):
 # (numéro, libellé), ou le retire (None). Une correction qui ne trouve plus son compte
 # (déjà corrigé dans Airtable) est simplement ignorée.
 CORRECTIONS = [
-    (("767", None, None), ("767", "Produits sur cession d'éléments financiers")),
+    (("767", None, None), ("767000", "Produits sur cession d'éléments financiers")),
+    # Numéros à six chiffres (Simon, 26/12/2026) ; 7671 est retiré, car 767100 est déjà dans la table.
+    (("747", None, None), ("747000", None)),
+    (("7671", None, None), None),
+    (("7673", None, None), ("767300", None)),
     (("758701", None, None), None),
     (("758702", None, None), None),
     (("518600", None, None), ("518100", "Intérêts courus à payer")),
