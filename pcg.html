@@ -128,6 +128,13 @@ html.fenetre-pcg .pcg-aide { display: none; }
 .fenetre-tete .fenetre-regroupement { flex: none; }
 .fenetre-tete #recherche { padding-right: 40px; }
 #contenu .fenetre-tete .fenetre-regroupement button { flex: none; height: 30px; min-height: 30px; padding: 0 10px; }
+/* Dans le panneau à droite d'un outil : compteur dans le champ, boutons « fenêtre à part » et « fermer » au bout. */
+html.dans-panneau .fenetre-tete .etat { grid-area: 1 / 1; justify-self: end; align-self: center; min-width: 0; margin-right: 12px; pointer-events: none; z-index: 1; }
+html.dans-panneau .fenetre-tete:has(#recherche:not(:placeholder-shown)) .etat { margin-right: 42px; }
+html.dans-panneau .fenetre-tete #recherche { padding-right: 104px; }
+.panneau-boutons { grid-area: 1 / 2; display: flex; gap: 2px; margin-right: -8px; }
+.panneau-boutons button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--rayon-bouton); background: none; color: var(--blue-texte); cursor: pointer; }
+.panneau-boutons button:hover { background: var(--chip); }
 html.fenetre-pcg #message-copie { top: auto; right: 16px; bottom: 16px; }
 @media (max-width: 480px) { .fenetre-tete .fenetre-reglages { flex-wrap: wrap; } .fenetre-tete .fenetre-categorie { flex-basis: 100%; }
   .fenetre-tete .fenetre-regroupement { flex: 1; } #contenu .fenetre-tete .fenetre-regroupement button { flex: 1 1 0; } }
@@ -1188,7 +1195,53 @@ function demarre() {
       $("recherche").focus({ preventScroll: true });
       $("recherche").select();
     });
-    $("recherche").focus();
+    // Panneau à droite d'un outil (panneauPcg, commun.js) : deux boutons au bout de la recherche, compteur dans le champ.
+    var hote = null;
+    try { if (window.parent !== window) hote = window.parent.MiniPanneauPcg || null; } catch (e) {}
+    var CLE_RECHERCHE = "mini-outils-pcg-recherche";
+    var reprend = window.reprendRecherche = function (r) {
+      $("recherche").value = r.q || "";
+      choisit(CATEGORIES[r.categorie] ? Number(r.categorie) : -1);
+      $("recherche").dispatchEvent(new Event("input", { bubbles: true }));
+    };
+    if (hote) {
+      document.documentElement.classList.add("dans-panneau");
+      var trait = function (d) { return '<svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' + d + '"/></svg>'; };
+      var boutons = document.createElement("div");
+      boutons.className = "panneau-boutons";
+      boutons.innerHTML = '<button type="button" aria-label="Ouvrir dans une fenêtre à part" title="Ouvrir dans une fenêtre à part">' + trait("M9.5 2.5h4v4M13.5 2.5 8 8M6.5 3.5h-4v10h10v-4") + '</button>' +
+        '<button type="button" aria-label="Fermer le plan de comptes" title="Fermer le plan de comptes">' + trait("M3.5 3.5l9 9M12.5 3.5l-9 9") + '</button>';
+      boutons.firstChild.addEventListener("click", function () {
+        if (!hote.detache({ q: $("recherche").value, categorie: categorie })) annonce("Fenêtre bloquée par le navigateur");
+      });
+      boutons.lastChild.addEventListener("click", function () { hote.ferme(); });
+      tete.append(boutons);
+      // La recherche suit d'un outil à l'autre : gardée dans l'onglet, avec la catégorie et la place dans la liste.
+      var garde = function () { try { sessionStorage.setItem(CLE_RECHERCHE, JSON.stringify({ q: $("recherche").value, categorie: categorie, y: window.scrollY })); } catch (e) {} };
+      setTimeout(function () {
+        try {
+          var r = JSON.parse(sessionStorage.getItem(CLE_RECHERCHE) || "null");
+          if (r) { reprend(r); window.scrollTo(0, r.y || 0); }
+        } catch (e) {}
+        $("recherche").addEventListener("input", garde);
+        liste.addEventListener("change", garde);
+        window.addEventListener("scroll", garde, { passive: true });
+        if (hote.prendCurseur()) { window.focus(); $("recherche").focus({ preventScroll: true }); $("recherche").select(); }
+      }, 0);
+      window.addEventListener("keydown", function (e) {
+        if (e.isComposing) return;
+        if (e.key === "Escape") {
+          if (e.target.getAttribute && e.target.getAttribute("aria-expanded") === "true") return;   // referme d'abord la liste des catégories
+          e.preventDefault(); e.stopImmediatePropagation(); hote.retour();
+        } else if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key || "").toLowerCase() === "k") {
+          e.preventDefault(); e.stopImmediatePropagation(); hote.chercheOutil();
+        }
+      }, true);
+    } else {
+      $("recherche").focus();
+      var transmis = new URLSearchParams(location.search);   // détaché du panneau : même recherche
+      if (transmis.has("q")) setTimeout(function () { reprend({ q: transmis.get("q"), categorie: transmis.get("categorie") }); $("recherche").select(); }, 0);
+    }
     // Après une copie à la souris, le champ est prêt pour la recherche suivante (pas au doigt : le clavier s'ouvrirait).
     $("liste").addEventListener("click", function (e) {
       if (!e.detail || !e.target.closest("td") || e.target.closest(".pcg-suite") || window.matchMedia("(pointer: coarse)").matches || !window.getSelection().isCollapsed) return;

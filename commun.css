@@ -2109,3 +2109,28 @@ dialog.raccourcis kbd { display: inline-block; min-width: 24px; padding: 2px 7px
   #feuille-impression .fi-total strong { color: #1136DB; font-size: 12pt; }
   #feuille-impression .fi-pied { margin-top: 18pt; font-size: 8pt; color: #565D78; }
 }
+
+/* ---------- Plan de comptes à droite de l'outil (panneauPcg, commun.js) ----------
+   Le panneau pousse la page au lieu de la recouvrir ; à l'impression et sur téléphone, il n'existe pas. */
+#panneau-pcg { display: none; }
+@media screen and (min-width: 821px) {
+  .lien-pcg.dans-la-page svg:last-child { visibility: hidden; }   /* la flèche annonce une fenêtre à part */
+  body.pcg-ouvert { --panneau: 380px; }
+  body.pcg-ouvert #panneau-pcg { display: block; position: fixed; z-index: 27; top: var(--bandeau, 0px); right: 0; bottom: 0; width: var(--panneau);
+    background: var(--cream); border-left: 1px solid var(--line); }
+  body.pcg-ouvert.menu-replie #panneau-pcg { top: calc(var(--bandeau, 0px) + var(--barre)); }
+  #panneau-pcg iframe { display: block; width: 100%; height: 100%; border: 0; }
+  body.pcg-ouvert #contenu { margin-right: calc(var(--panneau) / var(--zoom)); }
+  body.pcg-ouvert #menu :is(.ouvrir-pcg, .lien-pcg) { background: color-mix(in srgb, var(--on-blue) 16%, transparent); }
+  /* Rien de la page ne passe sur le panneau. */
+  body.pcg-ouvert :is(#nouveautes, #avis-outil) { right: calc(20px + var(--panneau)); }
+  body.pcg-ouvert #message-copie { right: calc(24px + var(--panneau)); max-width: min(420px, calc(100vw - var(--panneau) - 48px)); }
+  body.pcg-ouvert .barre-actions { right: calc(28px + var(--panneau)); max-width: calc(100vw - var(--panneau) - 24px); }
+  body.pcg-ouvert #message-bref { left: calc(50% - var(--panneau) / 2); }
+}
+/* Saisie et résultat restent côte à côte : saisie à 330 px jusqu'à 1 400 px de large, 356 px au-delà. */
+@media screen and (min-width: 1101px) and (max-width: 1859px) {
+  body.pcg-ouvert .grille { grid-template-columns: 356px minmax(0, 1fr); gap: 24px; }
+  body.pcg-ouvert #contenu .conteneur, body.pcg-ouvert .barre-page { padding-left: 24px; padding-right: 24px; }
+}
+@media screen and (min-width: 1101px) and (max-width: 1400px) { body.pcg-ouvert .grille { grid-template-columns: 330px minmax(0, 1fr); } }

@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.179.0";
+  var VERSION = "1.180.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -769,6 +769,7 @@ window.MiniOutils = (function () {
       applique();
     });
     if (media && media.addEventListener) media.addEventListener("change", applique);
+    if (DANS_PANNEAU) window.addEventListener("storage", function (e) { if (e.key === CLE || e.key === null) applique(); });   // changée dans la page
     // Le papier est blanc : on imprime toujours en clair, puis on revient au thème choisi.
     window.addEventListener("beforeprint", function () { document.documentElement.classList.remove("theme-sombre"); });
     window.addEventListener("afterprint", applique);
@@ -1012,6 +1013,9 @@ window.MiniOutils = (function () {
   // Bouton qui réduit ou rouvre le menu de gauche sur ordinateur : Square Half (Phosphor, graisse Fill).
   var ICONE_REPLIER = '<svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M200,40H56A16,16,0,0,0,40,56V200a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V56A16,16,0,0,0,200,40ZM56,56h72V200H56Z"/></svg>';
   var replieMenu = function () {};
+  var menuVoulu = function () { return true; }, poseMenu = function () {};   // voir panneauPcg
+  // Plan de comptes affiché dans le panneau de droite d'un outil : ni nouveautés, ni mesure d'audience, c'est la page qui les porte.
+  var DANS_PANNEAU = window.self !== window.top && document.documentElement.classList.contains("fenetre-pcg");
   function menu() {
     var nav = $("menu");
     if (!nav) return;
@@ -1375,6 +1379,11 @@ window.MiniOutils = (function () {
     var large = window.matchMedia("(min-width: 1440px)");
     var placeChoisie = function () { try { return localStorage.getItem(CLE_REPLIE); } catch (e) { return null; } };
     var enBandeauVoulu = function () { var c = placeChoisie(); return c ? c !== "0" : !large.matches; };
+    menuVoulu = enBandeauVoulu;
+    poseMenu = function (etat) {
+      if (document.body.classList.contains("menu-replie") === etat) return;
+      vide(); replieMenu(etat, false); majRecherche();
+    };
     replieMenu(enBandeauVoulu(), false);
     // Fenêtre élargie ou rétrécie : le menu suit, tant qu'aucune place n'a été choisie.
     if (large.addEventListener) large.addEventListener("change", function () {
@@ -3779,24 +3788,112 @@ window.MiniOutils = (function () {
     window.addEventListener("appinstalled", function () { actions.removeChild(b); info.hidden = true; });
   }
   // Le bouton du menu, et tout bouton de page portant data-installer="id de sa zone de message".
+  // Plan de comptes : panneau à droite de l'outil, qui pousse la page. S'il reste moins de 720 px à l'outil, fenêtre à part.
+  // Ouvert ou fermé : gardé dans l'onglet, d'un outil à l'autre. Sous 1 800 px, le menu de gauche passe en bandeau
+  // tant que le panneau est ouvert, sans toucher au choix gardé sur le poste. avant.js pose les mêmes classes avant l'affichage.
+  function panneauPcg() {
+    var CLE = "mini-outils-pcg", LARGEUR = 380, MINI = 720, LARGE = 1800, corps = document.body, icone1 = $("ouvrir-pcg"), lien = $("lien-pcg");
+    if (!icone1 || DANS_PANNEAU) { corps.classList.remove("pcg-ouvert"); return; }
+    var etat = {}, panneau = null, champ = null, idChamp = "", geste = false, enCours = false;
+    try { etat = JSON.parse(sessionStorage.getItem(CLE) || "null") || {}; } catch (e) {}
+    var garde = function () { try { sessionStorage.setItem(CLE, JSON.stringify(etat)); } catch (e) {} };
+    var surPcg = /(^|\/)pcg(\.html)?$/.test(location.pathname);
+    var visible = function () { return corps.classList.contains("pcg-ouvert"); };
+    // Place du menu panneau ouvert, et largeur qui reste alors à l'outil.
+    var enHaut = function (gauche) { return menuVoulu() || (window.innerWidth < LARGE && !gauche); };
+    var tient = function (gauche) {
+      var f = $("filtres"), reste = window.innerWidth - LARGEUR - (enHaut(gauche) ? 0 : 260) - (corps.classList.contains("avec-filtres") && f ? f.offsetWidth : 0);
+      return !surPcg && window.innerWidth > 820 && reste >= MINI;
+    };
+    var cadre = function () { return panneau && panneau.firstChild.contentWindow; };
+    var place = function () {
+      if (enCours) return;
+      enCours = true;
+      var avant = visible(), oui = !!etat.ouvert && tient(etat.gauche);
+      if (oui && !panneau) {
+        panneau = document.createElement("aside");
+        panneau.id = "panneau-pcg";
+        panneau.setAttribute("aria-label", "Plan de comptes");
+        panneau.innerHTML = '<iframe title="Plan de comptes" src="pcg.html?fenetre" allow="clipboard-write"></iframe>';
+        corps.appendChild(panneau);
+      }
+      corps.classList.toggle("pcg-ouvert", oui);
+      if (window.innerWidth > 820 && (oui || avant)) poseMenu(oui ? enHaut(etat.gauche) : menuVoulu());
+      var ici = tient(false), titre = "Plan de comptes : " + (oui ? "fermer" : ici ? "ouvrir à droite de l'outil" : "ouvrir dans une fenêtre à part");
+      [icone1, lien].forEach(function (b) {
+        if (!b) return;
+        b.title = titre;
+        if (ici) b.setAttribute("aria-expanded", String(oui)); else b.removeAttribute("aria-expanded");
+      });
+      if (lien) lien.classList.toggle("dans-la-page", ici);
+      if (oui !== avant) window.dispatchEvent(new Event("resize"));   // la page change de largeur : ce qui s'y mesure se recale
+      enCours = false;
+    };
+    // Fenêtre à part, réutilisée si elle est déjà ouverte : elle revient devant avec sa recherche et ses filtres.
+    // Rend false si le navigateur la bloque.
+    var fenetre = function (recherche) {
+      var l = 560, h = Math.min(900, screen.availHeight - 60), x = Math.max(0, screen.availWidth - l - 20);
+      var f = window.open("", "plan-de-comptes", "popup=yes,width=" + l + ",height=" + h + ",left=" + x + ",top=30"), deja = false;
+      if (!f) return false;
+      try { deja = /\/pcg(\.html)?$/.test(f.location.pathname) && !!f.document.getElementById("recherche"); } catch (err) {}
+      if (!deja) f.location.href = new URL("pcg.html?fenetre" + (recherche ? "&q=" + encodeURIComponent(recherche.q) + "&categorie=" + recherche.categorie : ""), location.href).href;
+      else if (recherche && f.reprendRecherche) f.reprendRecherche(recherche);
+      f.focus();
+      return true;
+    };
+    var ferme = function () { etat.ouvert = 0; etat.gauche = 0; garde(); place(); };
+    var visibleA = function (e) { return !!(e && e.isConnected && e.offsetParent && !e.disabled); };
+    var versIcone = function () { (visibleA(icone1) ? icone1 : lien).focus(); };   // celle du bandeau, ou le lien du menu de gauche
+    // Appelé par le plan de comptes, dans le panneau.
+    window.MiniPanneauPcg = {
+      prendCurseur: function () { return geste; },   // ouvert d'un clic, et non rouvert avec la page
+      ferme: function () { ferme(); versIcone(); },
+      detache: function (recherche) { if (!fenetre(recherche)) return false; ferme(); return true; },
+      // Échap : le curseur revient au dernier champ de l'outil, contenu sélectionné pour que coller le remplace.
+      // Une zone de plusieurs lignes garde son texte : le curseur seul y revient.
+      retour: function () {
+        if (champ && !champ.isConnected && idChamp) champ = $(idChamp);
+        window.focus();
+        if (!visibleA(champ)) { versIcone(); return; }
+        champ.focus();
+        if (champ.tagName === "INPUT") champ.select();
+      },
+      chercheOutil: function () { window.focus(); var r = $("recherche-menu"); r.focus({ preventScroll: true }); r.select(); }
+    };
+    document.addEventListener("focusin", function (e) {
+      var c = e.target;
+      if (!c.closest || !c.closest("#contenu") || !(c.tagName === "TEXTAREA" || (c.tagName === "INPUT" && !/^(checkbox|radio|button|submit|reset|file|range|color)$/.test(c.type)))) return;
+      champ = c; idChamp = c.id;
+    });
+    document.addEventListener("click", function (e) {
+      if (!e.target.closest || !e.target.closest("#ouvrir-pcg, #lien-pcg")) return;
+      if (e.ctrlKey || e.metaKey || e.shiftKey) return;   // le navigateur ouvre le lien comme demandé
+      e.preventDefault();
+      if (visible()) { ferme(); versIcone(); return; }
+      if (!tient(false)) { if (!fenetre()) window.open("pcg.html?fenetre", "_blank"); return; }
+      geste = true; etat.ouvert = 1; etat.gauche = 0; garde();
+      var deja = !!panneau;
+      place();
+      var f = cadre(), r = deja && f.document.getElementById("recherche");
+      if (r) { f.focus(); r.focus({ preventScroll: true }); r.select(); }
+    });
+    // Menu remis à gauche pendant que le panneau est ouvert : c'est un choix, le panneau ne le déplace plus.
+    // Écouté avant le bouton lui-même (capture), qui recale la page aussitôt.
+    document.addEventListener("click", function (e) {
+      if (!etat.ouvert || !e.target.closest || !e.target.closest("#replier-menu")) return;
+      etat.gauche = corps.classList.contains("menu-replie") ? 1 : 0; garde();
+    }, true);
+    window.addEventListener("resize", place);
+    var large = window.matchMedia("(min-width: 1440px)");   // le menu vient de suivre la largeur : le panneau reprend la main
+    if (large.addEventListener) large.addEventListener("change", place);
+    place();
+  }
   function installation() {
     installationClient();
     brancheInstaller($("installer"), $("installer-info"));
     if ($("installer")) $("installer").insertAdjacentHTML("afterbegin", ICONE_INSTALLER);
     brancheInstaller($("entree-installer"), $("entree-installer-info"));
-    // Plan de comptes : fenêtre à part, réutilisée si elle est déjà ouverte ; sans fenêtre possible
-    // (bloqueur, téléphone), la page s'ouvre dans un nouvel onglet.
-    document.addEventListener("click", function (e) {
-      if (!e.target.closest || !e.target.closest("#ouvrir-pcg, #lien-pcg")) return;
-      if (e.ctrlKey || e.metaKey || e.shiftKey) return;   // le navigateur ouvre le lien comme demandé
-      e.preventDefault();
-      var l = 560, h = Math.min(900, screen.availHeight - 60), x = Math.max(0, screen.availWidth - l - 20);
-      // Fenêtre déjà ouverte : elle revient devant telle quelle, avec sa recherche et ses filtres.
-      var f = window.open("", "plan-de-comptes", "popup=yes,width=" + l + ",height=" + h + ",left=" + x + ",top=30"), deja = false;
-      try { deja = !!f && /\/pcg(\.html)?$/.test(f.location.pathname) && !!f.document.getElementById("recherche"); } catch (err) {}
-      if (f && !deja) f.location.href = new URL("pcg.html?fenetre", location.href).href;
-      if (f) f.focus(); else window.open("pcg.html?fenetre", "_blank");
-    });
+    panneauPcg();
     Array.prototype.forEach.call(document.querySelectorAll("[data-installer]"), function (b) {
       b.insertAdjacentHTML("afterbegin", ICONE_INSTALLER);
       brancheInstaller(b, $(b.getAttribute("data-installer")));
@@ -4600,7 +4697,7 @@ window.MiniOutils = (function () {
   function repriseOutil() {
     try { repris = sessionStorage.getItem("mini-outils-repris") === "1" && !/(^|\/)(index\.html)?$/.test(location.pathname); if (repris) sessionStorage.removeItem("mini-outils-repris"); } catch (e) {}
     var fiche = new URLSearchParams(location.search).get("fiche");
-    if (!fiche) noteDernierOutil("");
+    if (!fiche && !DANS_PANNEAU) noteDernierOutil("");
     // Avec un dossier, dossiers.js l'annonce une fois rouvert, ou revient à l'accueil s'il n'existe plus.
     if (repris && !(fiche && compteConnecte())) setTimeout(annonceReprise, 900);
   }
@@ -4612,11 +4709,11 @@ window.MiniOutils = (function () {
   calendrier();
   menu();
   avisMobile();
-  nouveautes();
+  if (!DANS_PANNEAU) nouveautes();
   rappelLocal();
   barreResultat();
   pied();
-  consentement();
+  if (!DANS_PANNEAU) consentement();
   installation();
   favicon();
   iconesDuTexte();

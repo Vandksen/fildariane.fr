@@ -22,6 +22,15 @@
     // Menu : le choix gardé sur ce poste (« 1 » en bandeau, « 0 » à gauche) ; sinon à gauche dès 1 440 px de large.
     var place = localStorage.getItem("mini-outils-menu-replie");
     if ((place ? place !== "0" : !matchMedia("(min-width: 1440px)").matches) && document.body) document.body.classList.add("menu-replie");
+    // Plan de comptes ouvert à droite (panneauPcg, commun.js) : sa place est faite avant l'affichage.
+    var pcg = JSON.parse(sessionStorage.getItem("mini-outils-pcg") || "null"), corps = document.body;
+    if (pcg && pcg.ouvert && corps && innerWidth > 820 && !/(^|\/)pcg(\.html)?$/.test(location.pathname)) {
+      var enHaut = corps.classList.contains("menu-replie") || (innerWidth < 1800 && !pcg.gauche);
+      if (innerWidth - 380 - (enHaut ? 0 : 260) - (corps.classList.contains("avec-filtres") ? 300 : 0) >= 720) {
+        corps.classList.add("pcg-ouvert");
+        if (enHaut) corps.classList.add("menu-replie");
+      }
+    }
     // Apparence : « clair », « sombre » ou rien (auto : le réglage de l'ordinateur).
     var a = localStorage.getItem("mini-outils-apparence");
     var sombre = a === "sombre" || (a !== "clair" && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);

@@ -239,7 +239,8 @@
   var zoom = 1;            // 1 = largeur de la colonne (plafonnée), puis par pas de 15 %
   // Sur grand écran, ouverture à deux pas d'agrandissement (1,15 × 1,15) : le texte se lit sans zoomer.
   // Sur fenêtre plus étroite, tablette et téléphone, la page tient dans la largeur.
-  if (window.innerWidth > 1280) zoom = 1.15 * 1.15;   // en dessous, le numéro de page sortait de l'écran
+  var panneauPcg = document.body.classList.contains("pcg-ouvert");   // plan de comptes à droite : la page tient dans la largeur
+  if (window.innerWidth > 1280 && !panneauPcg) zoom = 1.15 * 1.15;   // en dessous, le numéro de page sortait de l'écran
   var echelle = 1;         // points PDF → pixels CSS
   var cadres = [];         // un élément par page : { el, rendu, tache, texte }
   var CHEVRON = M.icone("caretDroite", 12);
@@ -401,6 +402,9 @@
   var minuteurTaille = null, largeurPrec = 0;
   window.addEventListener("resize", function () {
     clearTimeout(minuteurTaille);
+    var ouvert = document.body.classList.contains("pcg-ouvert");
+    if (ouvert && !panneauPcg) zoom = Math.min(zoom, 1);
+    panneauPcg = ouvert;
     placeBarre();
     minuteurTaille = setTimeout(function () { if (Math.abs(largeurDispo() - largeurPrec) > 20) { largeurPrec = largeurDispo(); changeZoom(zoom); } }, 200);
   });
