@@ -258,9 +258,10 @@ body { --menu: 260px; display: grid; grid-template-columns: var(--menu) minmax(0
 .astuce-entree kbd { display: inline-block; padding: 0 5px; border: 1px solid color-mix(in srgb, var(--on-blue) 60%, transparent); border-radius: 4px;
                      font-family: var(--mono); font-size: 11px; color: var(--on-blue); white-space: nowrap; }
 @media (max-width: 820px) { .astuce-entree { display: none; } }   /* écran tactile : pas de touche Entrée à montrer */
-/* Recherche sans résultat : « ERREUR 471 » en lettres pixel blanches, comme le logo, centré au-dessus du message. */
+/* Recherche sans résultat : « ERREUR 471 » en lettres pixel, dans la couleur d'accent du thème, centré au-dessus du message. */
 #menu-aucun { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 18px 12px; text-align: center; opacity: 1; }
-.entree-vide svg.erreur-471 { display: block; width: auto; height: 20px; }
+.entree-vide svg.erreur-471 { --ombre-erreur: color-mix(in srgb, currentColor 28%, transparent); display: block; width: auto; height: 20px; color: var(--blue-texte); }
+.resultats-bandeau .entree-vide { display: flex; flex-direction: column; align-items: center; gap: 12px; padding: 18px 12px; font-family: var(--sans); font-size: 13px; line-height: 1.5; text-align: center; }
 .entree .num svg { display: block; width: 14px; height: 14px; position: relative; top: 2px; }
 /* Un nom de logiciel garde sa casse, même dans un libellé en majuscules. */
 .nom-propre { text-transform: none; }
@@ -322,12 +323,25 @@ html.theme-sombre #menu :is(.groupe.outil, .pliable.deplie) .entree[aria-current
 .effacer-recherche[hidden] { display: none; }
 .effacer-recherche:hover { opacity: 1; }
 .effacer-recherche:focus-visible { outline: 2px solid var(--on-blue); outline-offset: 2px; border-radius: 50%; }
-/* Touche du raccourci (« / »), au bout du champ vide, à la place de la croix ; elle s'efface quand on y entre. */
-.touche-recherche { display: none; position: absolute; top: 7px; right: 8px; min-width: 18px; height: 18px; padding: 0 5px; box-sizing: border-box; pointer-events: none;
-  border: 1px solid color-mix(in srgb, var(--on-blue) 45%, transparent); border-radius: 4px; font-family: var(--mono); font-size: 11px; line-height: 16px; text-align: center; color: var(--on-blue-muted); }
+/* Invite du champ vide, sur ordinateur : « Pressez / pour chercher », la touche dessinée comme sur GitHub. Elle remplace
+   le texte d'invite et s'efface quand on entre dans le champ. Selon la place : la phrase, « Chercher / », ou « Chercher ». */
+.invite-recherche { display: none; }
 @media (min-width: 821px) {
-  #recherche-menu:placeholder-shown:not(:focus) ~ .touche-recherche { display: block; }
-  body:not(.menu-replie) .touche-recherche { right: 19px; }
+  #recherche-menu:placeholder-shown:not(:focus) ~ .invite-recherche { display: block; }
+  #menu #recherche-menu:placeholder-shown:not(:focus)::placeholder { color: transparent; }
+  .invite-recherche { position: absolute; top: 0; left: 44px; right: 20px; height: 32px; container-type: inline-size; overflow: hidden; pointer-events: none;
+    font-family: var(--sans); font-size: 13px; line-height: 32px; white-space: nowrap; color: var(--on-blue-muted); }
+  body.menu-replie #menu .invite-recherche { left: 71px; right: 8px; }
+  .invite-recherche kbd { display: inline-block; min-width: 18px; height: 18px; margin: 0 2px; padding: 0 5px; box-sizing: border-box; vertical-align: 1px;
+    border: 1px solid color-mix(in srgb, var(--on-blue) 45%, transparent); border-radius: 4px; font-family: var(--mono); font-size: 11px; line-height: 16px; text-align: center; }
+  .invite-phrase { display: none; }
+  .invite-courte { display: flex; align-items: center; justify-content: space-between; }
+  .invite-courte kbd { margin-right: 0; }
+  @container (max-width: 54px) { .invite-courte { display: none; } }   /* la loupe seule */
+  @container (max-width: 78px) { .invite-courte kbd { display: none; } }
+  @container (max-width: 104px) { .longue .invite-courte kbd { display: none; } }
+  @container (min-width: 152px) { .invite-recherche:not(.longue) .invite-phrase { display: inline; } .invite-recherche:not(.longue) .invite-courte { display: none; } }
+  @container (min-width: 184px) { .longue .invite-phrase { display: inline; } .longue .invite-courte { display: none; } }
 }
 /* Le texte d'invite est centré ; ce que l'on tape reste aligné à gauche. Champ vide : la croix est
    masquée, on rend donc à l'invite la place gardée pour elle. */
@@ -737,7 +751,6 @@ button.entree { border: 0; background: none; font: inherit; font-size: 14px; tex
   body.menu-replie #menu:not(.pile-ouverte) .pile-zone { display: none; }
   body.menu-replie #menu .pile-zone .pile { padding: 4px; border: 0; background: none; }
   body.menu-replie #menu :is(#menu-aucun, #menu-entree) { display: none; }
-  body.menu-replie .resultats-bandeau .entree-vide { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px 8px; text-align: center; opacity: 1; }
   body.menu-replie .pile-bandeau { display: flex; align-items: center; gap: 2px; flex: none; height: 34px; padding: 0 10px 0 4px; border: 0; border-radius: var(--rayon-bouton); background: transparent; color: var(--on-blue); cursor: pointer; }
   body.menu-replie .pile-bandeau:hover, body.menu-replie .pile-bandeau[aria-expanded="true"] { background: color-mix(in srgb, var(--on-blue) 16%, transparent); }
   .pile-bandeau .pile-icone { margin: 4px 6px 0 0; border-radius: var(--rayon-s); }
@@ -811,7 +824,6 @@ button.entree { border: 0; background: none; font: inherit; font-size: 14px; tex
   body.menu-replie #menu .rubrique { padding: 0 6px; }
   body.menu-replie #menu h2 { font-size: 14px; }
   body.menu-replie #menu .recherche-menu { min-width: 110px; }
-  body.menu-replie #menu .recherche-menu .touche-recherche { display: none; }   /* place laissée à « Chercher » */
   body.menu-replie #menu #recherche-menu:placeholder-shown { padding-right: 6px; }
 }
 /* Fenêtre de moins de 1 800 px : le bandeau ne tient plus avec le pied

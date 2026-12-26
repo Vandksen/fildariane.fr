@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.176.0";
+  var VERSION = "1.176.1";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -246,8 +246,8 @@ window.MiniOutils = (function () {
   // la couleur du texte (blanc sur le bleu du menu), suivie du nom « Le Fil d’Ariane », « Ariane » en italique.
   var MOT_LOGO = '<span class="mot marque" aria-hidden="true"><span class="silhouette"></span>' +
     '<span class="nom">Le Fil d’<em>Ariane</em></span></span>';
-  // Recherche du menu sans résultat : « ERREUR 471 » en blanc, dessiné comme le logo (« 471 » penché comme « OUTILS »).
-  var MOT_ERREUR = motPixel("ERREUR ", "471", "#ffffff", "#0A1F8C").replace('class="mot"', 'class="mot erreur-471"');
+  // Recherche du menu sans résultat : « ERREUR 471 » en lettres pixel (« 471 » penché), aux couleurs du menu (commun.css, .erreur-471).
+  var MOT_ERREUR = motPixel("ERREUR ", "471", "currentColor", "var(--ombre-erreur)").replace('class="mot"', 'class="mot erreur-471"');
   // Le « M » seul, pour le menu réduit en bandeau quand la fenêtre est étroite (voir replieMenu). Affiché plus grand que dans le nom,
   // il est dessiné sur une trame deux fois plus fine (demi-cases) : son centre est un vrai « V »,
   // deux diagonales qui descendent des montants et se rejoignent à mi-hauteur.
@@ -1066,7 +1066,10 @@ window.MiniOutils = (function () {
       '<input id="recherche-menu" type="search" autocomplete="off" spellcheck="false" ' +
       'placeholder="Chercher un outil" aria-label="Rechercher un outil dans le menu" aria-keyshortcuts="' + (barreObliquePrise() ? "" : "/ ") + 'Control+K Meta+K" ' +
       'title="' + (barreObliquePrise() ? "" : "/ ou ") + RACCOURCI + '">' +
-      '<kbd class="touche-recherche" aria-hidden="true">' + (barreObliquePrise() ? RACCOURCI : "/") + '</kbd>' +
+      // Invite dessinée sur le champ vide : « Pressez / pour chercher », ou plus court s'il est étroit (commun.css).
+      '<span class="invite-recherche' + (barreObliquePrise() ? " longue" : "") + '" aria-hidden="true">' +
+      '<span class="invite-phrase">Pressez <kbd>' + (barreObliquePrise() ? RACCOURCI : "/") + '</kbd> pour chercher</span>' +
+      '<span class="invite-courte">Chercher <kbd>' + (barreObliquePrise() ? RACCOURCI : "/") + '</kbd></span></span>' +
       '<button type="button" id="effacer-recherche" class="effacer-recherche" aria-label="Annuler la recherche" title="Annuler la recherche" hidden>' +
       ICONE_EFFACER + '</button></div>' +
       '<a class="lien-pcg" id="lien-pcg" href="pcg.html?fenetre" target="_blank" title="Plan de comptes : ouvrir dans une fenêtre à part, pour lire les libellés des comptes">' +
@@ -1147,7 +1150,7 @@ window.MiniOutils = (function () {
       '<button type="button" data-tri="" title="Par catégorie : Production, Clôture, Fiscalité…">Catégories</button>' +
       '<button type="button" data-tri="cycle" title="Dans l’ordre du cycle comptable : de la mission à la restitution">Cycle</button></span></div></div>' +
       '</div>' +
-      '<span class="entree-vide" id="menu-aucun" hidden>' + MOT_ERREUR + 'Aucun outil pour cette recherche. Essayez « TVA », « loyer » ou un numéro de compte.</span>' +
+      '<span class="entree-vide" id="menu-aucun" hidden>' + MOT_ERREUR + 'Aucun outil pour cette recherche. Essayez «&nbsp;TVA&nbsp;», «&nbsp;loyer&nbsp;» ou un numéro de compte.</span>' +
       // Sous les résultats d'une recherche : ce que la touche Entrée ouvre.
       '<p class="astuce-entree" id="menu-entree" role="status" hidden></p>' +
       '</div>' +
@@ -1650,7 +1653,7 @@ window.MiniOutils = (function () {
       if (etat) fermer.focus(); else ouvrir.focus();
     };
     fermer.addEventListener("click", function () { bascule(false); });
-    // La touche du raccourci est dessinée au bout du champ (.touche-recherche), masquée sur petit écran.
+    // Sur ordinateur, l'invite dessinée (.invite-recherche) couvre ce texte tant que le curseur n'est pas dans le champ.
     var majRecherche = function () {
       champ.placeholder = !petit.matches && enBandeau() ? "Chercher" : "Chercher un outil";
     };
