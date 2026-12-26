@@ -504,6 +504,9 @@ verifie("montant 1,234.56", R.centimes("1,234.56"), 123456);
 verifie("montant 1,234,567.89", R.centimes("1,234,567.89"), 123456789);
 var serie = R.lireTableau([["Compte", "Date", "Débit", "Crédit"], ["F11", 46022.75, "", 10], ["F11", 46022, "", 10]]);
 verifie("numéro de série Excel avec une heure : même jour", serie.comptes[0].lignes.map(function (l) { return R.dateFr(l.date); }), ["31/12/2025", "31/12/2025"]);
+// Point des milliers d'une édition scannée : même lecture qu'avec une espace (tiers-14-4).
+var millier = function (s) { return R.lire(("Compte CBATI  BATI SA\n01/02/2026 P1 VE FACT 130 1#380,00 1#380,00\n03/02/2026 P2 VE FACT 131 540,00 1#920,00\n05/02/2026 P3 BQ VIR 1#920,00 0,00").replace(/#/g, s)); };
+verifie("édition, point des milliers : même lecture", [millier("."), millier(" ")].map(function (x) { return [x.ecartees.length, x.comptes[0].lignes.map(function (l) { return l.debit - l.credit; })]; }), [[0, [138000, 54000, -192000]], [0, [138000, 54000, -192000]]]);
 var illis = R.lire("Compte FDUP  DUPONT SA\n01/02/2026 P1 AC FACT 100,00 -100,00\n03/02/2026 P2 AC FACT 50,00 -1x0,00\n05/02/2026 P3 BQ VIR 30,00 -120,00\n06/02/2026 P4 AC FACT 15,00 -135,00");
 verifie("édition : solde illisible, la ligne suivante n'est pas devinée",
         [illis.comptes[0].lignes.map(function (l) { return [l.piece, l.debit, l.credit]; }), illis.ecartees.map(function (e) { return e.motif; })],

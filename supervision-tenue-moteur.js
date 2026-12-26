@@ -11,6 +11,7 @@
     toleranceTva: 100,       // 1 € : écart admis entre TVA calculée et TVA comptabilisée
     ecartDoublon: 3,         // jours : écart de dates entre deux factures d'achat jugées en double
     ecartPiece: 30,          // jours : écart admis entre date de pièce et date d'écriture
+    ouverture: null,         // { a, m, j } : ouverture de l'exercice saisie, quand le fichier ne la dit pas
     debutActivite: null,     // { a, m, j } : société créée en cours d'exercice, ni paie ni TVA réclamées avant
     regimeTva: "auto",       // auto | mensuel | trimestriel | ca12 | aucun
     salaries: "auto",        // auto | oui | non
@@ -167,7 +168,7 @@
     }
     return null;
   }
-  function exercice(r, lignes) {
+  function exercice(r, lignes, saisie) {
     var min = null, max = null;
     lignes.forEach(function (l) {
       var d = estAN(l) ? dateAN(l) : l.date;
@@ -199,7 +200,12 @@
       if (min) debut = ouvertureReprise(lignes, reprise, debut, min) || debut;
       fin = debut ? deJour(jour({ a: debut.a + 1, m: debut.m, j: 1 }) - 1) : null;
     }
-    return { debut: debut, fin: fin, arrete: max };
+    // Ouverture saisie : elle l'emporte. Sans date de clôture dans le nom du fichier, l'exercice compte douze mois.
+    if (saisie && debut) {
+      debut = saisie;
+      if (!r.cloture) fin = deJour(jour({ a: debut.a + 1, m: debut.m, j: debut.j }) - 1);
+    }
+    return { debut: debut, fin: fin, arrete: max, sure: !!r.cloture || !!saisie, saisie: !!saisie };
   }
   function moisListe(debut, jusqua) {
     var out = [], a = debut.a, m = debut.m;
@@ -853,7 +859,8 @@
     var douzeMois = ex.fin && rang(deJour(jour({ a: ex.debut.a + 1, m: ex.debut.m, j: ex.debut.j }) - 1)) === rang(ex.fin);
     var reprises = ecr.filter(function (e) { return e.an; });
     var ouverture = reprises.reduce(function (m, e) { var d = dateAN(e); return !m || rang(d) < rang(m) ? d : m; }, null);
-    if (!ouverture || douzeMois || rang(ouverture) < rang(ex.debut)) ouverture = ex.debut;
+    // Sans date de clôture, les douze mois sont supposés : la reprise reste incertaine, et le point la cite.
+    if (!ouverture || ex.saisie || (douzeMois && ex.sure) || rang(ouverture) < rang(ex.debut)) ouverture = ex.debut;
     if (premiere && rang(premiere.debut) >= rang(ouverture)) premiere = null;
     var incertaine = premiere && rang(premiere.debut) >= rang(ex.debut);
     if (premiere) reprises.forEach(function (e) { reprise += collecteeExigible(e, "credit"); });
@@ -930,7 +937,7 @@
         rv.ajoute({ controle: "73", categorie: CATEGORIES.tva, importance: Math.abs(x.ecart) >= 10000 && !(x.possible && Math.abs(x.ecart + x.possible) <= R.toleranceTva) ? "rouge" : "jaune", cle: "tva|" + rang(p.debut),
           compte: "4457 TVA collectée – " + libPeriode(p),
           correction: "La TVA collectée comptabilisée (" + euros(collectee) + (x.repris ? ", dont " + euros(x.repris) + " repris en à-nouveau" : "") + ") diffère de la TVA reprise dans l'OD de déclaration (" + euros(declaree) + "), soit " + euros(collectee - declaree) + ". Rapprocher la déclaration du grand livre : vente saisie après le dépôt, erreur de déclaration ou OD erronée." +
-            (x.possible ? " La TVA collectée reprise en à-nouveau (" + euros(x.possible) + ") n'est pas comptée. Si l'exercice s'est ouvert le " + dateFr(ouverture) + ", date des à-nouveaux, elle s'ajoute à la période et l'écart est de " + euros(x.ecart + x.possible) + " : vérifier la date d'ouverture." : ""),
+            (x.possible ? " La TVA collectée reprise en à-nouveau (" + euros(x.possible) + ") n'est pas comptée. Si l'exercice s'est ouvert le " + dateFr(ouverture) + ", date des à-nouveaux, elle s'ajoute à la période et l'écart est de " + euros(x.ecart + x.possible) + " : vérifier la date d'ouverture, et la saisir dans « Ouverture de l'exercice »." : ""),
           justification: "La TVA déclarée doit correspondre à la TVA comptabilisée sur la période. Un écart non expliqué devient soit un rappel de TVA (déclaration trop faible), soit une perte (TVA payée en trop). On le corrige sur la déclaration suivante ou par une déclaration rectificative.",
           montant: collectee - declaree,
           piste: { titre: "TVA collectée – " + libPeriode(p), lignes: (x.repris ? [["", "TVA collectée depuis l'ouverture", collectee - x.repris], [x.repris < 0 ? "−" : "+", "TVA collectée reprise en à-nouveau", Math.abs(x.repris)], ["=", "TVA collectée comptabilisée", collectee]] : [["", "TVA collectée comptabilisée", collectee]]).concat([["−", "TVA collectée déclarée (OD)", declaree], ["=", "Écart", collectee - declaree]]) },
@@ -1145,7 +1152,7 @@
     var rv = new Revue();
     var res = { reglages: R, constats: rv.constats, exercice: null, regimeTva: "aucun", regimeDetecte: "aucun", salaries: false, salariesDetectes: false, methode: "engagement", methodeDetectee: "engagement", nbEcritures: 0 };
     if (!lignes.length) return res;
-    var ex = exercice(r, lignes);
+    var ex = exercice(r, lignes, R.ouverture);
     var ecr = ecritures(lignes);
     res.exercice = { debut: dateFr(ex.debut), fin: dateFr(ex.fin), arrete: dateFr(ex.arrete) };
     res.nbEcritures = ecr.length;

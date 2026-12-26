@@ -156,6 +156,10 @@ details.lignes td.droite, details.lignes th.droite { text-align: right; font-fam
             </select>
           </div>
           <div class="champ">
+            <label for="ouverture">Ouverture de l'exercice<span class="aide">À saisir si l'exercice affiché plus bas est faux. Vide sinon</span></label>
+            <input id="ouverture" type="date">
+          </div>
+          <div class="champ">
             <label for="debutActivite">Début d'activité<span class="aide" id="aideDebut">Société créée en cours d'exercice : ni paie ni TVA réclamées pour les mois d'avant. Vide sinon</span></label>
             <input id="debutActivite" type="date">
           </div>
@@ -317,10 +321,17 @@ details.lignes td.droite, details.lignes th.droite { text-align: right; font-fam
     $("debutActivite").classList.toggle("erreur", !!t && !d);
     return d;
   }
+  // Ouverture de l'exercice saisie, ou null. Illisible, ou postérieure à la dernière écriture ou à la clôture : en rouge, et ignorée.
+  function ouverture() {
+    var t = $("ouverture").value.trim(), d = t ? M.lireDate(t) : null, rang = function (x) { return x.a * 10000 + x.m * 100 + x.j; };
+    if (d && (!lecture.lignes.some(function (l) { return rang(l.date) >= rang(d); }) || (lecture.cloture && rang(d) > rang(lecture.cloture)))) d = null;
+    $("ouverture").classList.toggle("erreur", !!t && !d);
+    return d;
+  }
   function analyse() {
     if (!lecture) { resultat = null; affiche(); return; }
     resultat = S.analyser(lecture, {
-      debutActivite: debutActivite(), regimeTva: $("regimeTva").value, salaries: $("salaries").value, methode: $("methode").value,
+      ouverture: ouverture(), debutActivite: debutActivite(), regimeTva: $("regimeTva").value, salaries: $("salaries").value, methode: $("methode").value,
       plafondCaisse: plafondCaisse(), delaiLettrage: Math.round(nombre("delaiLettrage", 60))
     });
     var ex = resultat.exercice || {};
@@ -341,7 +352,7 @@ details.lignes td.droite, details.lignes th.droite { text-align: right; font-fam
     affiche();
   }
   // Les réglages et les filtres sont des champs du dossier : relus à l'ouverture d'un enregistrement.
-  ["methode", "regimeTva", "salaries", "debutActivite", "plafondCaisse", "delaiLettrage"].forEach(function (id) {
+  ["methode", "regimeTva", "salaries", "ouverture", "debutActivite", "plafondCaisse", "delaiLettrage"].forEach(function (id) {
     $(id).addEventListener("change", analyse);
     $(id).addEventListener("input", function () { if ($(id).tagName === "SELECT") analyse(); });
   });
@@ -570,7 +581,7 @@ details.lignes td.droite, details.lignes th.droite { text-align: right; font-fam
     f.section("Dossier");
     f.ligne("Dossier", $("dossier").value.trim());
     f.ligne("Fichier", nomLu);
-    f.ligne("Exercice", ex.debut ? ex.debut + " au " + ex.fin : "");
+    f.ligne("Exercice", ex.debut ? ex.debut + " au " + ex.fin + (resultat.reglages.ouverture ? " (ouverture saisie)" : "") : "");
     f.ligne("Écritures jusqu'au", ex.arrete);
     var da = resultat.reglages.debutActivite;
     if (da) f.ligne("Début d'activité", M.dateFr(da) + " (ni paie ni TVA réclamées pour les mois d'avant)");

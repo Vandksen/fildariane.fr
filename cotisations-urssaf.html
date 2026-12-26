@@ -36,6 +36,8 @@
   .annee-courte { width: 72px !important; min-width: 0 !important; text-align: center !important; }
   #ventilation tfoot td { font-weight: 600; }
   .table-saisie th:last-child, .table-saisie td:last-child { padding-left: 16px; }
+.confirme-pages { display: flex; gap: 8px; align-items: flex-start; margin: 0 0 12px; font-size: 14px; line-height: 1.5; }
+.confirme-pages[hidden] { display: none; }
 </style>
 </head>
 <body>
@@ -151,6 +153,7 @@
               <button class="btn" id="copier" type="button">Copier pour ACDCompta</button>
             </div>
           </div>
+          <label class="confirme-pages" id="confirmeTotaux" hidden><input type="checkbox"> J'ai vérifié le courrier : les montants du tableau 03 sont les bons, c'est le total qui est mal lu.</label>
           <div class="cadre-table">
             <table>
               <thead>
@@ -332,6 +335,11 @@
   });
 
   // ---------- Calcul ----------
+  var caseTotaux = document.querySelector("#confirmeTotaux input");
+  caseTotaux.addEventListener("click", function () {
+    d.totauxVerifies = caseTotaux.checked ? U.totauxContredits(d.totaux, { def: d.def, appele: d.appele, prov: d.prov }).map(function (x) { return x.cle + ":" + x.total + ":" + x.somme; }).join("|") : "";
+    calcule();
+  });
   function calcule() {
     ecritEtat();
     var alertes = (d.alertesLecture || []).slice();
@@ -353,6 +361,14 @@
       if (!d.echeances.length) manque.push("le calendrier des échéances");
       alertes.unshift("Courrier incomplet : il annonce des cotisations provisionnelles " + d.anneeProv + ", mais il manque " + manque.join(" et ") + ".");
     }
+    // Total imprimé contredit par la somme des lignes : montants ou total mal lus. L'écriture attend la correction du
+    // tableau 03, ou la case « J'ai vérifié le courrier », qui ne vaut que pour cet écart-là.
+    var contredits = U.totauxContredits(d.totaux, { def: d.def, appele: d.appele, prov: d.prov });
+    var signeTotaux = contredits.map(function (x) { return x.cle + ":" + x.total + ":" + x.somme; }).join("|");
+    var totauxVus = !!signeTotaux && d.totauxVerifies === signeTotaux;
+    contredits.forEach(function (x) { alertes.push("Le total des " + x.nom + " lu (" + M.affiche(x.total) + " €) ne correspond pas à la somme des lignes (" + M.affiche(x.somme) + " €) : " + (totauxVus ? "écart que vous avez vérifié." : "comparez chaque montant au courrier.")); });
+    $("confirmeTotaux").hidden = !signeTotaux;
+    caseTotaux.checked = totauxVus;
     $("totDef").textContent = M.affiche(totDef);
     $("totAppele").textContent = M.affiche(totApp);
     $("totRegul").textContent = M.affiche(totDef - totApp);
@@ -410,6 +426,7 @@
     else if (!totDef && !totProv) { blocage = "Déposez le courrier Urssaf, ou saisissez les montants dans le tableau 03."; ecr = []; }
     else if (provManque) { blocage = "Courrier incomplet : déposez toutes ses pages dans un même PDF, ou saisissez dans le tableau 03 " + manque.join(" et ") + ". Si le courrier n'a pas de provisionnel, effacez l'année du provisionnel."; ecr = []; }
     else if (manque.length) { blocage = pagesNonLues(d.pagesNonLues) + " : saisissez dans le tableau 03 " + manque.join(", ") + ", ou déposez un PDF limité aux pages utiles."; ecr = []; }
+    else if (contredits.length && !totauxVus) { blocage = "Le total des " + contredits.map(function (x) { return x.nom; }).join(" et celui des ") + (contredits.length > 1 ? " ne correspondent pas à" : " ne correspond pas à") + " la somme des lignes : corrigez le tableau 03 d'après le courrier, ou cochez la case ci-dessus après l'avoir vérifié."; ecr = []; }
     else if (tauxFaux) { blocage = "Taux de CSG déductible à corriger au cadre 02 : un seul nombre, par exemple 6,8."; ecr = []; }
     else if (!dt) { blocage = "Renseignez la date de l'écriture."; ecr = []; }
     M.rendre(ecr, blocage, alertes);
@@ -506,7 +523,7 @@
         $("etatLecture").textContent = "Courrier non reconnu : aucun tableau « Montant détaillé de vos cotisations » trouvé" + (nonLues ? " dans les pages lues (" + pagesNonLues(nonLues) + " : déposez un PDF limité aux pages utiles)" : "") + "." + effaceCourrier() + " Saisissez les montants dans le tableau 03.";
         return;
       }
-      d = { modele: r.modele, anneeDef: r.anneeDef, anneeProv: r.anneeProv, def: r.def, appele: r.appele, prov: r.prov, tauxCsg: r.tauxCsg, csgDeductible: r.csgDeductible, echeances: r.echeances, alertesLecture: r.alertes.slice(), pagesNonLues: nonLues, provNonLu: r.provNonLu };
+      d = { modele: r.modele, anneeDef: r.anneeDef, anneeProv: r.anneeProv, def: r.def, appele: r.appele, prov: r.prov, tauxCsg: r.tauxCsg, csgDeductible: r.csgDeductible, echeances: r.echeances, totaux: r.totaux, alertesLecture: r.alertes.filter(function (t) { return !/^Le total des .* ne correspond pas à la somme des lignes/.test(t); }), pagesNonLues: nonLues, provNonLu: r.provNonLu };
       if (doc.ocr) d.alertesLecture.unshift("Courrier scanné, lu par reconnaissance de caractères : vérifiez chaque montant.");
       // Sans ligne de total, une nature oubliée par la lecture passerait inaperçue : les échéances globales absorbent l'écart.
       if (r.sansTotal.length) d.alertesLecture.push("Total des cotisations " + r.sansTotal.join(" et ") + " non lu : vérifiez dans le tableau 03 qu'aucune ligne du courrier ne manque.");

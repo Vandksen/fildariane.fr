@@ -112,7 +112,7 @@ verifie("EDI : 22", d.v["22"], { m: 49800 });
 verifie("EDI : 25", d.v["25"], { m: 499600 });
 verifie("EDI : TD vide", d.v.TD, undefined);
 a = C.analyser(d);
-verifie("EDI : contrôles sans écart", a.controles.map(function (c) { return c.texte; }), ["Totaux cohérents (lignes 16, 23, TD ou 25, 27, 28 et 32)."]);
+verifie("EDI : contrôles sans écart", a.controles.map(function (c) { return c.texte; }), ["Totaux lus et cohérents : lignes 16, 23, 25, 27, 28 et 32."]);
 r = C.recapitulatif([d]);
 verifie("EDI : 4 trimestres affichés", r.lignes.length, 4);
 verifie("EDI : T2 crédit P", r.lignes[1].cols.P, 499600);
@@ -599,7 +599,8 @@ verifie("CA3 : montant de 29 € suivi d'un autre texte que le libellé de la li
 var CODES = "0207 … 0105 … 0703 … 0702 … 8900 … 0705";
 function lit3(lignes, codes) { return C.lire(["N° 3310-CA3-SD", "Période déclarée : Mars 2026"].concat(codes ? [CODES] : [], lignes), "x")[0]; }
 function lit12(lignes, codes) { return C.lire(["N° 3517-S-SD  CA 12", "Période du 01/01/2025 au 31/12/2025"].concat(codes ? [CODES] : [], lignes), "x")[0]; }
-function ecarts(d) { return C.analyser(d).controles.filter(function (c) { return !c.ok; }).length; }
+// Hors totaux absents : ces extraits ne portent que quelques lignes.
+function ecarts(d) { return C.analyser(d).controles.filter(function (c) { return !c.ok && !c.absents; }).length; }
 // 8 100 et 8 200 sont aussi les codes des lignes X1 et M1.
 var cc = lit3(["08 Taux nor mal 20 % …0207 …60 000 …12 000", "20 Autr es biens et ser vices … 0702 …8 200"], true);
 verifie("Montant égal au code 8200 : resté en ligne 20", [cc.v["20"], !!cc.v.M1, C.analyser(cc).valeurs["28"]], [{ m: 820000 }, false, 380000]);
@@ -798,6 +799,12 @@ verifie("Remboursement de 8 002 € : ligne 26 lue, rien à reporter", [valeurs(
 // Colonne « TVA nette » d'une CA12 : ligne 28, avant acomptes, et l'intitulé le dit.
 var colO = C.COLONNES.filter(function (c) { return c.col === "O"; })[0];
 verifie("CA12, colonne O : ligne 28, intitulé « avant acomptes »", [colO.ca12, /avant acomptes/.test(colO.titreCA12), colO.titre], [["28"], true, "à payer"]);
+
+// Page coupée sous la ligne 19 : les totaux absents sont calculés et cités, la déclaration n'est pas dite cohérente.
+cc = lit3(["08 Taux normal 20 % 100 000 20 000", "16 Total de la TVA brute due 20 000", "19 Biens constituant des immobilisations 6 634"]);
+var coupee = C.analyser(cc);
+verifie("Totaux absents du document : cités, pas cohérents", [coupee.controles.length, coupee.controles[0].ok, coupee.controles[0].absents, coupee.valeurs["32"], C.recapitulatif([cc]).lignes.filter(function (x) { return x.decl; })[0].obs], [1, false, ["23", "TD", "28", "32"], 1336600, "À vérifier"]);
+verifie("Totaux nuls absents : rien à signaler", C.analyser(lit3(["08 Taux normal 20 % 100 000 20 000", "16 Total 20 000", "20 Autres biens et services 20 000", "23 Total TVA déductible 20 000"])).controles, [{ ok: true, texte: "Totaux lus et cohérents : lignes 16 et 23." }]);
 
 console.log(echecs ? "\n" + echecs + " échec(s)" : "\nTous les contrôles passent.");
 process.exit(echecs ? 1 : 0);

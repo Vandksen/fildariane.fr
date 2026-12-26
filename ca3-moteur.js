@@ -1045,6 +1045,15 @@
     }
     function v(k) { return val[k] !== undefined ? val[k] : taxe(d, k); }
     // Taxe = base × taux, à l'euro près (la taxe se déclare à l'euro).
+    // Totaux imprimés comparés au calcul. Un total absent du document ne prouve rien : il est cité, et la déclaration n'est
+    // pas dite cohérente s'il devrait porter un montant (page coupée, bas de page manquant).
+    function conclut(lignes) {
+      var lus = lignes.filter(function (k) { return lu(d, k); }), absents = lignes.filter(function (k) { return calc[k] && ecart(val[k], 0) && !(k === "TD" && lu(d, "28")); });
+      if (absents.length) c.push({ ok: false, absents: absents, texte: (absents.length > 1 ? "Totaux absents du document : lignes " : "Total absent du document : ligne ") + enumere(absents.map(function (k) { return k + " (" + eu(val[k]) + ")"; })) +
+        ". " + (absents.length > 1 ? "Ces montants sont calculés par l'outil, et non lus" : "Ce montant est calculé par l'outil, et non lu") + " : vérifiez que la déclaration est complète." });
+      else if (!c.length) c.push({ ok: true, texte: lus.length ? (lus.length > 1 ? "Totaux lus et cohérents : lignes " : "Total lu et cohérent : ligne ") + enumere(lus) + "." : "Aucun total à payer ni à reporter." });
+    }
+    function enumere(l) { return l.length > 1 ? l.slice(0, -1).join(", ") + " et " + l[l.length - 1] : l.join(""); }
     F.bt.forEach(function (k) {
       var l = F.parLigne[k], x = d.v[k];
       if (!x || !l.taux || x.taxe === null || x.taxe === undefined) return;
@@ -1064,7 +1073,7 @@
       retient("33", net > 0 ? net : 0, "la ligne 28 − les lignes 29 et 30");
       retient("54", Math.max(0, v("33") - taxe(d, "X5")), "la ligne 33 − la ligne X5");
       retient("56", v("54") + taxe(d, "55") + taxe(d, "Z5"), "les lignes 54 + 55 + Z5");
-      if (!c.length) c.push({ ok: true, texte: "Totaux cohérents (lignes 16, 19, 22, 26, 28 ou 29, 33, 54 et 56)." });
+      conclut(["16", "19", "22", "26", "28", "29", "33", "54", "56"]);
     } else {
       retient("16", somme(d, F.bt.concat(["15", "5B"])), "la somme des lignes 08 à 5B");
       retient("23", somme(d, ["19", "20", "21", "22", "2C"]), "la somme des lignes 19 à 2C");
@@ -1077,7 +1086,7 @@
       if (lu(d, "B2") && !lu(d, "17")) c.push({ ok: false, texte: "Acquisitions intracommunautaires (B2) déclarées sans TVA en ligne 17 : vérifiez l'autoliquidation." });
       var ic = intracommunautaires(d);
       if (ic.b2 && !ic.retirees) c.push({ ok: false, texte: "Acquisitions intracommunautaires (B2) supérieures à la base du taux auquel elles sont taxées : elles n'en sont pas retirées, vérifiez la colonne Intraco." });
-      if (!c.length) c.push({ ok: true, texte: "Totaux cohérents (lignes 16, 23, TD ou 25, 27, 28 et 32)." });
+      conclut(["16", "23", "TD", "25", "27", "28", "32"]);
     }
     return { valeurs: val, calculees: calc, controles: c };
   }

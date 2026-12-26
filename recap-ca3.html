@@ -484,8 +484,9 @@ body.grand-ecran-ouvert { overflow: hidden; }
       fi.appendChild(el("span", "sous", d.presentation === "formulaire" ? "formulaire (logiciel, EDI)" : "récapitulatif (impots.gouv.fr, EFI)"));
       tr.appendChild(fi);
       tr.appendChild(el("td", "droite", String(Object.keys(d.v).length)));
-      var a = C.analyser(d), ko = a.controles.filter(function (c) { return !c.ok; }).length;
-      var pl = pointsLecture(d), etat = (C.rienLu(d) ? ["Aucune ligne lue"] : ko ? [ko + " écart" + (ko > 1 ? "s" : "")] : []).concat(pl ? [textePoints(pl)] : []).join(", ");
+      var a = C.analyser(d), ko = a.controles.filter(function (c) { return !c.ok && !c.absents; }).length;
+      var nb = a.controles.reduce(function (t, c) { return t + (c.absents ? c.absents.length : 0); }, 0);
+      var pl = pointsLecture(d), etat = (C.rienLu(d) ? ["Aucune ligne lue"] : (ko ? [ko + " écart" + (ko > 1 ? "s" : "")] : []).concat(nb ? [nb + (nb > 1 ? " totaux absents" : " total absent")] : [])).concat(pl ? [textePoints(pl)] : []).join(", ");
       tr.appendChild(el("td", etat ? "alerte" : "etat-ok", etat || (d.neant ? "Néant" : "Cohérente")));
       var act = el("td", "actions-ligne"), b = el("button", "btn ghost petit danger", "Retirer");
       b.type = "button";

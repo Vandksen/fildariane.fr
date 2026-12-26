@@ -322,7 +322,8 @@
   // Ce que les soldes imprimés comptent sans qu'une ligne retenue le détaille (report, lignes
   // écartées) est gardé dans compte.sansDetail : [{ date, montant, report, incertain }], date nulle
   // avant la première écriture ; incertain : solde imprimé illisible, ou de sens douteux, à cet endroit.
-  var NOMBRE_FR = "-?\\d{1,3}(?: \\d{3})*,\\d{2}";
+  // Point des milliers admis (« 1.920,00 », espace lu en point sur un scan) : la virgule et deux décimales lèvent le doute.
+  var NOMBRE_FR = "-?(?:\\d{1,3}(?:\\.\\d{3})+|\\d{1,3}(?: \\d{3})*),\\d{2}";
   var FIN_SOLDE = new RegExp("(?:^|\\s)(" + NOMBRE_FR + ")\\s*$");
   var DEBUT_ECRITURE = /^(\d{2}\/\d{2}\/\d{4})\s+(.*)$/;
   // Montant imprimé juste avant le solde, avec un lettrage éventuel.
@@ -497,7 +498,7 @@
           // Montant écrit juste avant le solde, avec le lettrage après un débit ou avant un crédit.
           var r = null;
           if (ecart) {
-            var motif = affiche(Math.abs(ecart)).replace(/ /g, " ?");
+            var motif = affiche(Math.abs(ecart)).replace(/ /g, "[ .]?");
             r = ecart > 0 ? new RegExp("(?:^|\\s)" + motif + "(?:\\s+([A-Za-z]{1,3}))?\\s*$").exec(corps)
                           : new RegExp("(?:(?:^|\\s)([A-Za-z]{1,3}))?(?:^|\\s)" + motif + "\\s*$").exec(corps);
           }

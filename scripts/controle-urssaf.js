@@ -162,4 +162,13 @@ assert.strictEqual(U.lire([objet].concat(tableaux.slice(0, 5), ["Maladie 0 € 0
   assert.deepStrictEqual([e.global ? e.montant : e.prov, e.global ? null : e.regul, x.alertes.length], c.slice(1), c[0]);
 });
 
+// Total lu contredit par la somme des lignes : rendu tant que le tableau n'est pas corrigé.
+var contredits = function (l, def) { var x = U.lire(l); return U.totauxContredits(x.totaux, { def: def || x.def, appele: x.appele, prov: x.prov }).map(function (c) { return [c.cle, c.total, c.somme]; }); };
+assert.deepStrictEqual(contredits(tableaux), []);
+var faux = tableaux.map(function (l, i) { return i === 2 ? l.replace(/900/, "400") : l; });
+assert.notDeepStrictEqual(faux, tableaux);
+assert.deepStrictEqual(contredits(faux), [["def", 90000, 40000]]);
+assert.deepStrictEqual(contredits(faux, { maladie: 90000 }), []);
+assert.deepStrictEqual(U.totauxContredits(undefined, { def: { maladie: 1 } }), []);
+
 console.log("Contrôle Urssaf : tout est juste.");

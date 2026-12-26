@@ -192,7 +192,7 @@
             <input id="jusqua" type="date" value="2026-09-30">
           </div>
           <div class="champ">
-            <label for="hausse">Hausse estimée (%)<span class="aide">Sur les montants N-1</span></label>
+            <label for="hausse">Hausse estimée (%)<span class="aide">Sur les montants N-1, sauf si une facture plus récente donne le prix</span></label>
             <input id="hausse" type="text" inputmode="decimal" value="0">
           </div>
           <div class="champ">
@@ -456,7 +456,7 @@
   function aLaCloture() { return C.mois(reglages.jusqua) >= C.mois(reglages.cloture); }
   function calculeAttente(p) {
     var c = choixPrev[p.code] || {};
-    p.montantRetenu = c.montant !== undefined ? c.montant : Math.round(p.montant * (1 + reglages.hausse / 100));
+    p.montantRetenu = c.montant !== undefined ? c.montant : Math.round(p.montant * (1 + (p.prix ? 0 : reglages.hausse) / 100));
     p.du = c.debut !== undefined ? c.debut : p.debut;
     p.au = c.fin !== undefined ? c.fin : p.fin;
     p.touche = c.montant !== undefined || c.debut !== undefined;
@@ -608,7 +608,7 @@
     var f = el("div", "attendue"), t = el("div", "tete"), z = el("div", "etaler"), l = p.source && p.source.l;
     t.appendChild(el("span", "numero", p.compte));
     t.appendChild(el("span", "nom", (p.tiersLib ? p.tiersLib + " — " : "") + p.libelle));
-    t.appendChild(el("span", "origine", l ? (C.rang(l.date) < C.rang(reglages.ouverture) ? "N-1 : " : "Exercice : ") + M.affiche(p.source.montant) + " € le " + C.dateFr(l.date) + (l.piece ? ", pièce " + l.piece : "") : "Estimation " + p.code));
+    t.appendChild(el("span", "origine", l ? (C.rang(l.date) < C.rang(reglages.ouverture) ? "N-1 : " : "Exercice : ") + M.affiche(p.source.montant) + " € le " + C.dateFr(l.date) + (l.piece ? ", pièce " + l.piece : "") + (p.prix ? ". Dernier prix : " + M.affiche(p.prix.montant) + " € le " + C.dateFr(p.prix.l.date) : "") : "Estimation " + p.code));
     f.appendChild(t);
     p.z = { zone: z };
     var lab = el("label", "choix"), coche = el("input");
@@ -1158,7 +1158,10 @@
       var refact = toutes(function (x) { return x.refactureDouteuse && C.rang(x.refactureDouteuse.periode.fin) > C.rang(reglages.cloture) && !x.touche && !x.on && !x.dejaEtalee && !x.etalement; });
       if (refact.length) alertes.push(pluriel(refact.length, "facture sans période remplace peut-être une facture annulée par un avoir, mais reste", "factures sans période remplacent peut-être une facture annulée par un avoir, mais restent") + " en charge pour " + (refact.length > 1 ? "leur" : "son") + " montant entier (" +
         cite(refact, function (x) { return x.compte + ", le " + C.dateFr(x.l.date) + ", " + M.affiche(x.montant) + " €, période annulée du " + C.dateFr(x.refactureDouteuse.periode.debut) + " au " + C.dateFr(x.refactureDouteuse.periode.fin); }) + ") : si c'est le cas, dans le cadre 05, cliquez sur « Étaler » et saisissez cette période.");
-      var ec = attentes.ecartees || [];
+      var ens = (attentes.ecartees || []).filter(function (a) { return a.ensemble; });
+      if (ens.length) alertes.push(pluriel(ens.length, "échéance de N-1 n'est pas attendue", "échéances de N-1 ne sont pas attendues") + ", car deux années du même libellé ont été facturées ensemble en N-1 et la plus récente semble la suite de l'autre (" +
+        cite(ens, function (a) { return a.compte + ", " + (a.tiersLib ? a.tiersLib + ", " : "") + a.libelle + ", du " + C.dateFr(a.debut) + " au " + C.dateFr(a.fin) + ", " + M.affiche(a.montant) + " €"; }) + ") : s'il s'agit de deux contrats, l'un à terme échu et l'autre à échoir, passez cette charge à la main.");
+      var ec = (attentes.ecartees || []).filter(function (a) { return !a.ensemble; });
       if (ec.length) alertes.push(pluriel(ec.length, "échéance de N-1 n'est pas attendue", "échéances de N-1 ne sont pas attendues") + ", car une facture plus récente au même libellé, d'un autre rythme, semble " + (ec.length > 1 ? "les" : "la") + " remplacer (" +
         cite(ec, function (a) { return a.compte + ", " + (a.tiersLib ? a.tiersLib + ", " : "") + a.libelle + ", du " + C.dateFr(a.debut) + " au " + C.dateFr(a.fin) + ", " + M.affiche(a.montant) + " €"; }) + ") : s'il s'agit de deux contrats, passez cette charge à la main.");
       var db = attentes.doubles || [];

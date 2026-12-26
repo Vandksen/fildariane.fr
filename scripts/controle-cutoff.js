@@ -615,7 +615,7 @@ verifie("une estimation, une seule ligne", [C.porteurs([P1, P2, PB]), C.porteurs
   verifie("dix-huit mois, contrat annuel commencé dans l'exercice : 1 200,00 × 6 / 12", [vu(K([A26])), vu(K([A26]), [])], [[["01/01/2027"], 600, 0], [["01/01/2027"], 600, 0]]);
   verifie("dix-huit mois, renouvellement reçu, ou exercice de douze mois : rien de plus", [vu(K([A26, A27])), vu(K([A26]), null, EX5)], [[[], 0, 0], [[], 0, 0]]);
   verifie("dix-huit mois, contrat annuel commencé en avril : 1 200,00 × 3 / 12", vu(K([["10/04/2026", "01.04.26 au 31.03.27", 120000]])), [["01/04/2027"], 300, 0]);
-  verifie("dix-huit mois, contrat connu en N-1 : attendu une seule fois, au montant de N-1", vu(K([["10/01/2026", "01.01.26 au 31.12.26", 132000]]), K([["10/01/2025", "01.01.25 au 31.12.25", 120000]])), [["01/01/2027"], 600, 0]);
+  verifie("dix-huit mois, contrat connu en N-1 : attendu une seule fois, au dernier prix connu (1 320,00 × 6 / 12)", vu(K([["10/01/2026", "01.01.26 au 31.12.26", 132000]]), K([["10/01/2025", "01.01.25 au 31.12.25", 120000]])), [["01/01/2027"], 660, 0]);
   verifie("dix-huit mois, deux trimestres qui se suivent : 2 × 300,00", vu(K([["05/07/2026", "01.07.26 au 30.09.26", 30000], ["05/10/2026", "01.10.26 au 31.12.26", 30000]])), [["01/01/2027", "01/04/2027"], 600, 0]);
   verifie("dix-huit mois, facture seule de deux mois : signalée, pas prolongée", vu(K([["05/02/2026", "01.02.26 au 31.03.26", 30000]])), [[], 0, 1]);
   verifie("dix-huit mois, facture sans période bien antérieure : ce n'est pas le renouvellement", vu(K([A26]).concat(fact("ASSU", "616000", d(5, 3, 2026), LX, 110000))), [["01/01/2027"], 600, 0]);
@@ -655,6 +655,18 @@ verifie("une estimation, une seule ligne", [C.porteurs([P1, P2, PB]), C.porteurs
   var inverse = [["408100", 120000, 0], ["4886D1", 0, 120000]].map(function (v) { return { date: EX5.cloture, compte: v[0], compteLib: "", journal: "OD", piece: a0.code, libelle: "Annulation FNP", debit: v[1], credit: v[2] }; });
   verifie("FNP sans facture, ou annulée : rien à signaler", [double(fnp, A25), double(fnp.concat(inverse, f), A25)], [[false], [false]]);
   verifie("FNP annulée : la facture reprend l'estimation", attend(fnp.concat(inverse, f), A25).n.lignes.filter(function (x) { return !x.etalement; })[0].estimation, a0.code);
+})();
+
+// Dernier prix connu : terme échu reçu dans l'exercice à 1 230,00, l'année suivante n'est plus estimée au prix de N-1.
+(function () {
+  var K = function (l, nom) { return ech("615600", "CH", nom || "Maintenance chaudière", l); }, E = ["05/07/2025", "01.07.24 au 30.06.25", 118000], R = ["05/07/2026", "01.07.25 au 30.06.26", 123000];
+  var vu = function (n, p) { var l = attend(n, p).l; return [l.filter(function (a) { return !a.recue; }).map(function (a) { return [C.dateFr(a.debut), a.montant]; }), l.ecartees.map(function (a) { return [C.dateFr(a.debut), !!a.ensemble]; })]; };
+  verifie("dernier prix connu : 1 230,00, et non 1 180,00", vu(K([R]), K([E])), [[["01/07/2026", 123000]], []]);
+  verifie("dernier prix connu : sans facture dans l'exercice, prix de N-1", vu([], K([E])), [[["01/07/2025", 118000], ["01/07/2026", 118000]], []]);
+  // Deux années facturées ensemble en N-1 : un contrat rattrapé, ou deux contrats. Signalé ; pas si les factures ont un an d'écart.
+  var A = ["05/01/2025", "01.01.24 au 31.12.24", 240000], B = ["05/01/2025", "01.01.25 au 31.12.25", 240000];
+  verifie("deux années facturées ensemble en N-1 : échéance remplacée signalée", vu([], K([A, B]))[1], [["01/01/2026", true]]);
+  verifie("deux années facturées à un an d'écart : rien à signaler", vu([], K([["05/01/2024", A[1], A[2]], B]))[1], []);
 })();
 
 console.log(echecs ? echecs + " échec(s)" : "Tous les contrôles passent.");

@@ -627,6 +627,15 @@ verifie("T14 : T4 2025 encore en à-nouveau, soldé par une OD de février", k14
 verifie("T14 : janvier soldé avant l'ouverture", k14t(0, 400), "");
 // Clôture au 30/09 ou au 31/12 : ouverture incertaine, la reprise est citée et non comptée (tour 16).
 verifie("T14 : mensuel, ouverture au 16/09/2025, clôture au 15/09, au 30/09, au 31/12/2026", ["20260915", "20260930", "20261231"].map(function (f) { return k14("123456789FEC" + f + ".txt", "mensuel", ["20250916", 100], [["20250920", 200]], [["20250930", 300, "TVA 09/2025"]]); }).join(), ",jaune -10000,jaune -10000");
+// Clôture absente du nom du fichier (supervision-16-2) : la reprise est citée ; l'ouverture saisie tranche.
+(function () {
+  var l = [["AN", "A1", "20250915", "44571000", 0, 100], ["AN", "A1", "20250915", "51200000", 100, 0]].concat(vte("V1", "20250920", 100), odTva("T1", "20250930", 200, "TVA septembre 2025"), banal("Z", "20251130"));
+  var x = function (ouv, nom) { var a = S.analyser(lisSous(l, nom || "export.txt"), { regimeTva: "mensuel", salaries: "non", ouverture: ouv || null }); return [a.exercice.debut + " " + a.exercice.fin, points(a, "73").map(function (c) { return c.importance + " " + c.montant + " " + /Ouverture de l'exercice/.test(c.correction); }).join()].join(" | "); };
+  verifie("16-2 : sans date de clôture, reprise citée, à vérifier", x(), "01/09/2025 31/08/2026 | jaune -10000 true");
+  verifie("16-2 : ouverture saisie au 15/09/2025, reprise comptée", x({ a: 2025, m: 9, j: 15 }), "15/09/2025 14/09/2026 | ");
+  verifie("16-2 : ouverture saisie au 01/09/2025, écart confirmé", x({ a: 2025, m: 9, j: 1 }), "01/09/2025 31/08/2026 | rouge -10000 false");
+  verifie("16-2 : clôture dans le nom, rien de changé", x(null, "123456789FEC20260914.txt"), "15/09/2025 14/09/2026 | ");
+})();
 verifie("T14 : à-nouveaux saisis le 05/01, TVA de décembre soldée en janvier", k14("123456789FEC20261231.txt", "mensuel", ["20260105", 500], [["20260110", 200]], [["20260120", 500, "TVA décembre 2025"], ["20260220", 200, "TVA janvier 2026"]]), "");
 verifie("T14 : exercice civil, à-nouveau du 4457 hors comparaison", k14("123456789FEC20261231.txt", "trimestriel", ["20260101", 500], [["20260110", 200]], [["20260120", 500, "TVA T4 2025"], ["20260420", 200, "TVA T1 2026"]]), "");
 

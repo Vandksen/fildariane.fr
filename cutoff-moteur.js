@@ -549,6 +549,14 @@
         if ((datees[cleTiers(a.source)] || []).some(function (z) { return z !== a.source && memeRythme(a.source, z) && memeObjet(a.source, z) && commun(z.periode, a) > 15; })) return;
         ecartees.push({ source: a.source, compte: a.compte, tiersLib: a.tiersLib, libelle: a.libelle, debut: a.debut, fin: a.fin, montant: a.montant });
       };
+      // Même rythme, mais deux années facturées ensemble en N-1, l'une échue et l'autre à échoir : un contrat rattrapé puis renouvelé,
+      // ou deux contrats que rien ne distingue. L'échéance « a », remplacée par « b », est signalée.
+      var ensemble = function (a, b) {
+        if (!memeRythme(a.source, b.source) || nbJours(a.source.periode) < 330 || ecartees.some(function (c) { return c.source === a.source; })) return;
+        if (Math.abs(jours(a.source.l.date) - jours(b.source.l.date)) > nbJours(a.source.periode) / 2) return;
+        if ((datees[cleTiers(a.source)] || []).some(function (z) { return z !== a.source && z !== b.source && memeObjet(a.source, z) && commun(z.periode, a) > 15; })) return;
+        ecartees.push({ source: a.source, compte: a.compte, tiersLib: a.tiersLib, libelle: a.libelle, debut: a.debut, fin: a.fin, montant: a.montant, ensemble: true });
+      };
       var pose = function (l, x, a, deN) { l.push({ source: x, recente: deN, origine: x.periode && !x.periode.incoherente ? x.periode : null, compte: x.compte, compteLib: x.l.compteLib, tiers: x.l.tiers || "", tiersLib: x.l.tiersLib || "", libelle: libelleBase(x.l.libelle, x.periode), initiale: { debut: a.debut, fin: a.fin },
         montantN1: x.montant, montant: x.montant, debut: a.debut, fin: a.fin, lue: a.lue, ancien: a.ancien || null, recue: false, factures: [], couvre: [], codes: [], estimation: null }); };
       // La facture N-1 « b » est annulée dans l'exercice, et « x » la remplace : avoir ou extourne de même période, ou sans période, du
@@ -610,7 +618,7 @@
       liste = liste.filter(function (a) {
         return !liste.some(function (b) {
           var r = a !== b && a.origine && b.origine && semblable(a, b.source) >= 0 && !autreContrat(a.libelle, b.source.l.libelle) && commun(a, b) && !commun(a.origine, b.origine) && rang(b.origine.debut) > rang(a.origine.debut) && !distincts(a.source, b.source) && !decousues(a.source, b.source);
-          if (r) ecarte(a, b);
+          if (r) { ecarte(a, b); if (!b.recente) ensemble(a, b); }
           return r;
         });
       });
@@ -792,6 +800,13 @@
 
       liste.forEach(function (a) {
         var cle = function () { a.codes.push(code6(a.base + "|" + rang(a.debut))); };
+        // Dernier prix connu : la facture la plus récente du même contrat, de même rythme, reçue dans l'exercice. Deux contrats au même
+        // libellé et aux mêmes dates : rien ne dit duquel vient cette facture, le prix de N-1 est gardé.
+        if (a.origine && !(datees[cleTiers(a.source)] || []).some(function (z) { return z !== a.source && memeRythme(z, a.source) && ecartDebuts(z, a.source) <= 15 && memeObjet(a.source, z); })) {
+          var l = jumelles(a.source).filter(function (y) { return y !== a.source && rang(y.periode.debut) > rang(a.origine.debut) && rang(y.periode.debut) < rang(a.debut); });
+          var y = l.reduce(function (g, z) { return !g || rang(z.periode.debut) > rang(g.periode.debut) ? z : g; }, null);
+          if (y && n.lignes.indexOf(y) !== -1 && y.montant !== a.montantN1 && !l.some(function (z) { return z !== y && ecartDebuts(z, y) <= 15; }) && !doubles.some(function (z) { return z.source === y; })) a.prix = y;
+        }
         var total = duree(a.debut, a.fin), encore = true;
         // Facturation devenue trimestrielle, par exemple : l'attente repart après la dernière période facturée.
         a.couvre.sort(function (x, y) { return rang(x.debut) - rang(y.debut); });
@@ -808,7 +823,7 @@
           if (jours(q.debut) > jours(a.debut) + 15 && rang(q.debut) <= rang(a.fin) && rang(q.fin) >= rang(a.fin)) { a.fin = dateDe(jours(q.debut) - 1); a.coupee = true; }
         });
         if (rang(a.debut) > rang(a.fin) || jours(a.fin) - jours(a.debut) < 15 || part(a, a.couvre) >= 0.5) a.recue = true;
-        else a.montant = Math.round(a.montantN1 * duree(a.debut, a.fin) / total);
+        else a.montant = Math.round((a.prix ? a.prix.montant : a.montantN1) * duree(a.debut, a.fin) / total);
         a.autre = a.recue && a.factures.some(function (x) { return autreContrat(a.libelle, x.l.libelle); });
         a.code = a.codes[a.codes.length - 1];
       });

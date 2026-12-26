@@ -194,6 +194,8 @@
     if (d.totalDef !== null && somme(d.def) !== d.totalDef) d.alertes.push("Le total des cotisations définitives lu (" + affiche(d.totalDef) + " €) ne correspond pas à la somme des lignes (" + affiche(somme(d.def)) + " €) : vérifiez les montants.");
     if (d.totalProv !== null && somme(d.prov) !== d.totalProv) d.alertes.push("Le total des cotisations provisionnelles lu (" + affiche(d.totalProv) + " €) ne correspond pas à la somme des lignes (" + affiche(somme(d.prov)) + " €) : vérifiez les montants.");
     if (d.appeleTotal !== null && somme(d.appele) !== d.appeleTotal) d.alertes.push("Le total des provisionnels déjà appelés lu (" + affiche(d.appeleTotal) + " €) ne correspond pas à la somme des lignes (" + affiche(somme(d.appele)) + " €).");
+    // Totaux imprimés, comparés dans la page aux montants du tableau 03 : l'écriture attend tant qu'ils se contredisent.
+    d.totaux = { def: d.totalDef, appele: d.appeleReparti ? null : d.appeleTotal, prov: d.totalProv };
     if (ecartsCal.length) d.alertes.push("Calendrier : le reste à payer lu ne correspond pas à la somme du provisionnel et de la régularisation (" + ecartsCal.join(", ") + ") : vérifiez ces échéances et leur signe.");
     // Tableaux lus sans leur ligne de total : la somme des lignes n'a pas pu être contrôlée.
     d.sansTotal = [];
@@ -204,6 +206,13 @@
     d.provNonLu = !!d.anneeProv && !(d.anneeDef >= d.anneeProv) && !Object.keys(d.prov).length;
     d.reconnu = Object.keys(d.def).length > 0 || Object.keys(d.prov).length > 0;
     return d;
+  }
+
+  // Totaux lus que la somme des lignes contredit : [{ cle, nom, total, somme }]. totaux : { def, appele, prov }, null si non lu.
+  function totauxContredits(totaux, montants) {
+    return [["def", "cotisations définitives"], ["appele", "provisionnels déjà appelés"], ["prov", "cotisations provisionnelles"]].map(function (x) {
+      return { cle: x[0], nom: x[1], total: totaux ? totaux[x[0]] : null, somme: somme(montants[x[0]] || {}) };
+    }).filter(function (x) { return typeof x.total === "number" && x.total !== x.somme; });
   }
 
   // ---------- Ventilation ----------
@@ -442,7 +451,7 @@
     return s + String(e).replace(/\B(?=(\d{3})+(?!\d))/g, " ") + (ct ? "," + deux(ct) : "");
   }
 
-  var api = { NATURES: NATURES, GROUPES: GROUPES, lire: lire, ventiler: ventiler, ecritures: ecritures,
+  var api = { NATURES: NATURES, GROUPES: GROUPES, lire: lire, totauxContredits: totauxContredits, ventiler: ventiler, ecritures: ecritures,
               partageEcheances: partageEcheances, prorata: prorata, tauxCsgDe: tauxCsgDe, euros: euros, affiche: affiche, nomNature: nomNature };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else racine.MoteurUrssaf = api;
