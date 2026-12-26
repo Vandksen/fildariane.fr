@@ -610,30 +610,42 @@ window.MiniDossiers = (function () {
   }
   // Fichier « .ariane » (ou .fa, .mo) déposé n'importe où dans la page : un voile l'annonce, puis
   // « faire » le reçoit. Le nom n'est pas connu pendant le survol : le voile ne paraît que pour un
-  // fichier unique au type inconnu du navigateur, jamais pour un PDF, une image, un texte ou un
-  // tableur, que les zones de dépôt des outils attendent. Tout autre fichier suit son chemin habituel.
+  // fichier unique au type inconnu du navigateur, ou pour un PDF tenu hors des zones de dépôt ; jamais pour
+  // une image, un texte ou un tableur, que ces zones attendent. Tout autre fichier suit son chemin habituel.
   // Un PDF est d'abord lu : s'il porte les saisies d'un outil (justificatif exporté par le site), « faire »
   // le reçoit ; sinon, le dépôt est refait à l'identique au même endroit, pour la zone ou la page.
   function depotFichier(faire) {
     var voile = null, fin = 0, refait = false;
     var cache = function () { clearTimeout(fin); if (voile) voile.hidden = true; };
-    var possible = function (e) {
+    var seul = function (e, type) {
       var t = e.dataTransfer, l = t && t.items ? Array.prototype.filter.call(t.items, function (i) { return i.kind === "file"; }) : [];
-      return l.length === 1 && (l[0].type === "" || /mini-outils|gettext|x-mo\b/.test(l[0].type));
+      return l.length === 1 && type.test(l[0].type) && !document.querySelector("dialog[open]");
     };
-    window.addEventListener("dragover", function (e) {
-      if (!possible(e) || document.querySelector("dialog[open]")) return;
-      e.preventDefault();
+    var montre = function (texte) {
       if (!voile) {
         voile = document.createElement("div");
         voile.className = "voile-depot";
-        voile.innerHTML = "<p>" + M.icone("importer", 24) + "<span><strong>Déposer pour ouvrir</strong><small>Fichier .ariane du Fil d’Ariane</small></span></p>";
+        voile.innerHTML = "<p>" + M.icone("importer", 24) + "<span><strong>Déposer pour ouvrir</strong><small></small></span></p>";
         document.body.appendChild(voile);
       }
+      var s = voile.querySelector("small");
+      if (s.textContent !== texte) s.textContent = texte;
       voile.hidden = false;
       clearTimeout(fin);
       fin = setTimeout(cache, 400);   // dragover se répète tant que le fichier est au-dessus de la page
+    };
+    window.addEventListener("dragover", function (e) {
+      if (!seul(e, /^$|mini-outils|gettext|x-mo\b/)) return;
+      e.preventDefault();
+      montre("Fichier .ariane du Fil d’Ariane");
     }, true);
+    // PDF : après les zones de l'outil. Celle qui l'attend l'a déjà pris (« defaultPrevented »), et le voile s'efface.
+    // Le contenu n'est pas connu pendant le survol : le texte dit quel PDF s'ouvre, le tri se fait au dépôt.
+    document.addEventListener("dragover", function (e) {
+      if (!seul(e, /^application\/pdf$/)) return;
+      if (e.defaultPrevented) { cache(); return; }
+      montre("PDF exporté du Fil d’Ariane");
+    });
     window.addEventListener("drop", function (e) {
       cache();
       var l = e.dataTransfer && e.dataTransfer.files;
