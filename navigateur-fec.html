@@ -311,9 +311,27 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
       if ($("dossier").value.trim() === DOSSIER_EXEMPLE) { $("dossier").value = ""; $("dossier").dispatchEvent(new Event("input", { bubbles: true })); }
       $("etatLecture").textContent = lus.length > 1 ? lus.length + " fichiers lus." : "Fichier lu.";
       demarre();
+      nomDuDossier(lus[0]);
     }, function () {
       $("etatLecture").textContent = "Lecture impossible : le fichier n'a pas pu être ouvert.";
     }).then(function () { $("depot").classList.remove("occupe"); });
+  }
+
+  // Nom du dossier : SIREN lu dans le nom du FEC (9 premiers chiffres), cherché dans l'annuaire public
+  // des entreprises. Seul le SIREN est envoyé. Un dossier déjà saisi n'est pas remplacé.
+  function nomDuDossier(x) {
+    var s = x && x.r && x.r.siren, champ = $("dossier");
+    if (!s || !M.entrepriseParSiren || !M.sirenValide(s) || champ.value.trim()) return;
+    var etat = $("etatLecture"), avant = etat.textContent;
+    etat.textContent = avant + " Recherche du nom de la société (SIREN " + s + ")…";
+    M.entrepriseParSiren(s).then(function (e) {
+      if (champ.value.trim() || exos[0] !== x) { etat.textContent = avant; return; }
+      if (e === false) { etat.textContent = avant + " Annuaire des entreprises injoignable : saisissez le nom du dossier."; return; }
+      if (!e) { etat.textContent = avant + " SIREN " + s + " introuvable dans l'annuaire : saisissez le nom du dossier."; return; }
+      champ.value = M.avecForme(e.forme, e.nom).toUpperCase();
+      champ.dispatchEvent(new Event("input", { bubbles: true }));
+      etat.textContent = avant + " Dossier : " + champ.value + " (SIREN " + s + ", annuaire des entreprises)" + (e.cessee ? ", entreprise cessée" : "") + ".";
+    });
   }
 
   function demarre() {
