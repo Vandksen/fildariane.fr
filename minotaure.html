@@ -134,11 +134,21 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
 .menu-cycles button:disabled { opacity: .45; cursor: default; }
 .menu-cycles span { font-family: var(--mono); font-size: 12px; color: var(--muted); }
 #liste > .theme-titre:first-child { margin-top: 6px; }
-.point-statuer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(220px, 320px); gap: 8px 20px; padding: 12px 4px; border-top: 1px solid var(--line); font-size: 14px; }
+.point-statuer { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 372px); gap: 8px 24px; padding: 12px 4px; border-top: 1px solid var(--line); font-size: 14px; }
 .point-statuer .constat { display: block; font-size: 13px; color: var(--muted); margin-top: 3px; line-height: 1.45; overflow-wrap: anywhere; }
 .point-statuer.est-statue strong::after { content: " ✓ statué"; color: var(--succes); font-size: 12px; }
 .avis-ligne { min-width: 170px; } .avis-ligne .note-point { margin-top: 6px; }
-.avis-choix { width: 100%; height: 34px; padding: 0 8px; border: 1px solid var(--trait-champ); border-radius: 8px; background: var(--fond-champ); color: var(--ink); font: inherit; font-size: 13px; }
+.avis-boutons { display: flex; flex-wrap: wrap; gap: 6px; }
+.avis-boutons button { flex: 1 0 auto; height: 32px; padding: 0 9px; border: 1px solid var(--trait-champ); border-radius: 8px; background: var(--fond-champ); color: var(--ink); font: inherit; font-size: 12.5px; white-space: nowrap; cursor: pointer; }
+.avis-boutons button:hover { background: var(--chip); }
+.avis-boutons button:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 2px; }
+.avis-boutons button[aria-pressed="true"] { background: var(--voile-bleu); border-color: var(--blue-texte); color: var(--blue-texte); font-weight: 600; }
+.avis-boutons button:is(.a-conforme, .a-normal)[aria-pressed="true"] { background: var(--voile-succes); border-color: var(--trait-succes); color: var(--succes); }
+.avis-boutons button:is(.a-anomalie, .a-corriger)[aria-pressed="true"] { background: var(--voile-rouge); border-color: var(--trait-rouge); color: var(--rouge-etiquette); }
+.point-statuer .constat.calcul { color: var(--ink); }
+.calcul-piece { padding: 2px 0 8px; } .calcul-piece h4 { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 12px 0 6px; font-weight: 600; }
+.statue-lecture { margin: 6px 0 0; padding: 8px 12px; background: var(--chip); border-radius: 8px; font-size: 13px; line-height: 1.5; }
+.lien { padding: 0; border: 0; background: none; color: var(--blue-texte); font: inherit; text-decoration: underline; cursor: pointer; }
 .vide-revue { padding: 28px 8px; text-align: center; color: var(--muted); }
 .repli { border-top: 1px solid var(--line); }
 .repli:last-of-type { border-bottom: 1px solid var(--line); }
@@ -163,7 +173,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
   .point { grid-template-columns: 12px minmax(0, 1fr) auto; } .point .texte { grid-column: 2 / 4; } .point .montant { grid-column: 2; grid-row: 2; align-self: center; text-align: left; } .point .btn-traite { grid-column: 3; grid-row: 2; height: 52px; min-width: 104px; font-size: 15px; }
   .ligne-vues .vues { display: grid !important; grid-template-columns: repeat(3, 1fr); width: 100%; margin-bottom: 0; } .ligne-vues { gap: 4px; margin-bottom: 10px; } .vues button { padding: 8px 6px !important; white-space: normal !important; line-height: 1.25; } .lien-liste { min-height: 52px; }
   .liste-cycles { grid-template-columns: minmax(0, 1fr); gap: 10px; } .menu-cycles { position: static; flex-direction: row; overflow-x: auto; } .menu-cycles button { width: auto; flex: none; white-space: nowrap; }
-  .point-statuer { grid-template-columns: 1fr; } .lecture .ctl-corps { padding-left: 4px; }
+  .point-statuer { grid-template-columns: minmax(0, 1fr); } .avis-boutons button { height: 52px; font-size: 14px; } .statue-lecture .lien { min-height: 44px; } .lecture .ctl-corps { padding-left: 4px; }
   .filtre { flex: 1 1 100%; }
 }
 </style>
@@ -313,7 +323,8 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     <section class="panel" id="panneauLecture" hidden>
       <div class="barre">
         <div><p class="eyebrow">Supervision</p><h2>Lecture du dossier</h2></div>
-        <span class="etat" id="etatLecture2" role="status"></span>
+        <div class="actions"><span class="etat" id="etatLecture2" role="status"></span>
+          <button class="btn ghost" id="annuleAvis" type="button" disabled>Annuler le dernier avis</button></div>
       </div>
       <p class="aide-bloc">Ce que les contrôles ne peuvent pas juger : Minotaure range et signale, vous lisez et donnez votre avis. Vos avis et motifs sont gardés avec le dossier.</p>
       <div class="filtres">
@@ -461,7 +472,8 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
 
   // ---------- État gardé avec le dossier ----------
   var suivi;
-  function vide() { return { traites: {}, notes: {}, avis: {}, remarques: {}, passages: [], lecture: {}, arrete: {} }; }
+  function vide() { pile = []; return { traites: {}, notes: {}, avis: {}, remarques: {}, passages: [], lecture: {}, arrete: {} }; }
+  var pile = [];   // avis et motifs donnés dans « Lecture », du plus ancien au plus récent, pour « Annuler »
   suivi = vide();
   M.etatDossier({
     lit: function () { return suivi; },
@@ -683,6 +695,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     }
     z.appendChild(pastille(etiquette(e)));
     var n = P.filter(function (a) { return suivi.traites[a.id]; }).length;
+    if (P.length === 1 && !n && statueLecture(P[0])) z.appendChild(el("span", "avance", "statué dans Lecture"));
     if (P.length > 1) z.appendChild(el("span", "avance", n + " / " + P.length + " traités"));
   }
 
@@ -745,27 +758,8 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     n.addEventListener("change", function () { if (n.value.trim()) objet[cle] = n.value.trim(); else delete objet[cle]; });
     return n;
   }
-  function corpsCalcule(c, e) {
-    var r = e.r, masque = $("masquerTraites").checked;
-    var pts = points(e).filter(function (a) { return !(masque && suivi.traites[a.id]); });
-    if (pts.length) c.appendChild(el("h4", "", pts.length > 1 ? "Points à revoir (" + pts.length + ")" : "Point à revoir"));
-    var cadre = el("div"); c.appendChild(cadre);
-    pts.forEach(function (a) {
-      var p = el("div", "point" + (suivi.traites[a.id] ? " est-traite" : "")), t = el("div", "texte"), m = el("div", "montant");
-      p.setAttribute("data-point", a.id);
-      p.appendChild(el("span", "point-imp imp-" + a.importance));
-      t.appendChild(el("strong", "", a.sujet + " : ")); t.appendChild(document.createTextNode(a.probleme));
-      if (a.lignes.length) t.appendChild(lignesFec(a));
-      t.appendChild(noteDe(a.id, suivi.notes, "Note sur le point " + a.sujet));
-      p.appendChild(t);
-      if (a.montant != null) { var s = el("span", "", G.eur(a.montant)); m.appendChild(s); piste(s, a.piste, a.sujet, e.c.id + " · " + e.c.titre); }
-      p.appendChild(m);
-      var b = el("input"); b.type = "checkbox"; b.checked = !!suivi.traites[a.id]; b.setAttribute("aria-label", "Traité : " + a.sujet);
-      b.addEventListener("change", function () { if (b.checked) suivi.traites[a.id] = new Date().toISOString().slice(0, 10); else delete suivi.traites[a.id]; p.classList.toggle("est-traite", b.checked); compteurs(); majLigne(document.getElementById("ctl-" + e.c.id), e); courant = a.id; marque(); etatParcours(); });
-      b.addEventListener("keydown", function (x) { if (x.key === "Enter") { x.preventDefault(); courant = a.id; suivant(); } });
-      var bt = el("label", "btn-traite"); bt.appendChild(b); bt.appendChild(el("span", "", "Traité")); p.appendChild(bt);
-      cadre.appendChild(p);
-    });
+  function chiffres(c, e) {
+    var r = e.r;
     if (r.donnees.length) {
       c.appendChild(el("h4", "", "Chiffres du contrôle"));
       var g = el("div", "donnees");
@@ -777,6 +771,40 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
       });
       c.appendChild(g);
     }
+  }
+  // Un même solde peut être relevé par un contrôle et jugé dans « Lecture » (même tiers, même montant) : l'avis est rappelé, sans cocher « Traité ».
+  function statueLecture(a) {
+    if (!resultat || a.montant == null || !Object.keys(suivi.lecture).length) return null;
+    var n = resultat.lecture().nonLettres.filter(function (n) { return n.aStatuer && (n.compte + " " + n.aux).trim() === a.sujet && Math.abs(n.solde) === Math.abs(a.montant); })[0], v = n && avisDe(n.ref);
+    return v && v.s && v.m ? { ref: n.ref, avis: nomAvis(AVIS_STATUT, v.s), motif: v.m } : null;
+  }
+  function corpsCalcule(c, e) {
+    var r = e.r, masque = $("masquerTraites").checked;
+    var pts = points(e).filter(function (a) { return !(masque && suivi.traites[a.id]); });
+    if (pts.length) c.appendChild(el("h4", "", pts.length > 1 ? "Points à revoir (" + pts.length + ")" : "Point à revoir"));
+    var cadre = el("div"); c.appendChild(cadre);
+    pts.forEach(function (a) {
+      var p = el("div", "point" + (suivi.traites[a.id] ? " est-traite" : "")), t = el("div", "texte"), m = el("div", "montant");
+      p.setAttribute("data-point", a.id);
+      p.appendChild(el("span", "point-imp imp-" + a.importance));
+      t.appendChild(el("strong", "", a.sujet + " : ")); t.appendChild(document.createTextNode(a.probleme));
+      var sl = statueLecture(a);
+      if (sl) {
+        var ps = el("p", "statue-lecture"), voir = el("button", "lien", "Voir l'avis"); voir.type = "button"; ps.appendChild(el("strong", "", "Statué dans Lecture : " + sl.avis.toLowerCase() + ".")); ps.appendChild(document.createTextNode(" " + sl.motif + " ")); ps.appendChild(voir); t.appendChild(ps);
+        voir.addEventListener("click", function () { $("lectureRubrique").value = "statuer"; $("lectureFiltre").value = "tous"; history.pushState(null, "", "#lecture"); vue(); montre(sl.ref); });
+      }
+      if (a.lignes.length) t.appendChild(lignesFec(a));
+      t.appendChild(noteDe(a.id, suivi.notes, "Note sur le point " + a.sujet));
+      p.appendChild(t);
+      if (a.montant != null) { var s = el("span", "", G.eur(a.montant)); m.appendChild(s); piste(s, a.piste, a.sujet, e.c.id + " · " + e.c.titre); }
+      p.appendChild(m);
+      var b = el("input"); b.type = "checkbox"; b.checked = !!suivi.traites[a.id]; b.setAttribute("aria-label", "Traité : " + a.sujet);
+      b.addEventListener("change", function () { if (b.checked) suivi.traites[a.id] = new Date().toISOString().slice(0, 10); else delete suivi.traites[a.id]; p.classList.toggle("est-traite", b.checked); compteurs(); majLigne(document.getElementById("ctl-" + e.c.id), e); courant = a.id; marque(); etatParcours(); });
+      b.addEventListener("keydown", function (x) { if (x.key === "Enter") { x.preventDefault(); courant = a.id; suivant(); } });
+      var bt = el("label", "btn-traite"); bt.appendChild(b); bt.appendChild(el("span", "", "Traité")); p.appendChild(bt);
+      cadre.appendChild(p);
+    });
+    chiffres(c, e);
     r.notes.forEach(function (n) { c.appendChild(el("p", "aide-bloc", n)); });
     if (r.piece && r.statut !== "sans_objet") {
       var pd = el("p", "piece-demandee"); pd.appendChild(el("strong", "", r.statut === "a_la_cloture" ? "Pièce à demander à la clôture : " : "Pièce à demander : ")); pd.appendChild(document.createTextNode(r.piece + ".")); c.appendChild(pd);
@@ -898,22 +926,56 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
   RUBRIQUES.forEach(function (r) { var o = el("option", "", r[1]); o.value = r[0]; $("lectureRubrique").appendChild(o); });
   function nomAvis(liste, v) { return liste.filter(function (a) { return a[0] === v; }).map(function (a) { return a[1]; })[0] || ""; }
   function avisDe(ref) { return suivi.lecture[ref] || {}; }
-  function poseAvis(ref, k, v) { var a = Object.assign({}, avisDe(ref)); if (v) a[k] = v; else delete a[k]; if (Object.keys(a).length) suivi.lecture[ref] = a; else delete suivi.lecture[ref]; }
+  // Où est gardé un avis : contrôles (suivi.avis, suivi.remarques) ou lignes et soldes (suivi.lecture).
+  function litAvis(ou, ref, k) { return ou === "lecture" ? avisDe(ref)[k] || "" : suivi[ou][ref] || ""; }
+  function ecritAvis(ou, ref, k, v) {
+    if (ou !== "lecture") { if (v) suivi[ou][ref] = v; else delete suivi[ou][ref]; return; }
+    var a = Object.assign({}, avisDe(ref)); if (v) a[k] = v; else delete a[k];
+    if (Object.keys(a).length) suivi.lecture[ref] = a; else delete suivi.lecture[ref];
+  }
+  function inscritAvis(ou, ref, k, v, nom, mot) {
+    var q = { ou: ou, ref: ref, k: k, avant: litAvis(ou, ref, k), nom: nom, rubrique: $("lectureRubrique").value }; if (q.avant === v) return;
+    ecritAvis(ou, ref, k, v); perime = true; pile = pile.concat([q]).slice(-50); majAnnule();
+    if (mot != null) M.annulable(mot ? "« " + mot + " » : " + nom + "." : "Avis retiré : " + nom + ".", function () { annule(q); }, "Annulé : " + nom + ".");
+  }
+  function poseAvis(ref, k, v, nom, mot) { inscritAvis("lecture", ref, k, v, nom || "note", mot); }
+  function majAnnule() { var b = $("annuleAvis"), q = pile[pile.length - 1]; b.disabled = !q; b.title = q ? "Annuler : " + q.nom : ""; }
+  var retrouve = "";   // point qu'une annulation vient de changer : il reste affiché, même statué
+  function annule(q) {
+    if (pile.indexOf(q) < 0) return;
+    pile = pile.filter(function (x) { return x !== q; }); ecritAvis(q.ou, q.ref, q.k, q.avant); perime = true;
+    if ($("lectureRubrique").value !== q.rubrique) { $("lectureRubrique").value = q.rubrique; }
+    retrouve = q.ref; dessineLecture(); retrouve = ""; montre(q.ref, q.k === "m");
+  }
+  // Va à la ligne d'un avis : le curseur s'y place, sur les boutons ou sur le motif.
+  function montre(ref, motif) {
+    var l = Array.prototype.filter.call($("zoneLecture").querySelectorAll("[data-avis]"), function (x) { return x.getAttribute("data-avis") === ref; })[0]; if (!l) return;
+    var f = l.querySelector(motif ? ".note-point" : ".avis-boutons button[tabindex='0']") || l.querySelector("button, input"); if (f) f.focus({ preventScroll: true }); l.scrollIntoView({ block: "center" });
+  }
   // Un point est statué quand il a un avis et un motif.
   function aStatuer() {
     if (!resultat) return [];
     var L = resultat.lecture();
     return elements().filter(function (e) { return !e.r || e.r.statut === "a_verifier"; }).map(function (e) {
-      return { ref: e.c.id, titre: e.c.titre, theme: e.r ? "Pièces à vérifier" : "Contrôles à faire à la main", sous: e.r ? "Pièce à demander : " + e.r.piece + "." : e.c.regle, avis: suivi.avis[e.c.id] || "", motif: suivi.remarques[e.c.id] || "", controle: true };
+      return { ref: e.c.id, titre: e.c.titre, theme: e.r ? "Pièces à vérifier" : "Contrôles à faire à la main", sous: e.r ? "Pièce à demander : " + e.r.piece + "." : e.c.regle, avis: suivi.avis[e.c.id] || "", motif: suivi.remarques[e.c.id] || "", controle: true, e: e };
     }).concat(L.nonLettres.filter(function (n) { return n.aStatuer; }).map(function (n) {
-      return { ref: n.ref, titre: (n.compte + " " + n.aux).trim() + " « " + n.nom + " »", theme: "Non-lettrés anciens", sous: n.nb + (n.nb > 1 ? " lignes" : " ligne") + " depuis le " + n.depuis + ".", montant: n.solde, piste: n.piste, avis: avisDe(n.ref).s || "", motif: avisDe(n.ref).m || "" };
+      return { ref: n.ref, titre: (n.compte + " " + n.aux).trim() + " « " + n.nom + " »", theme: "Non-lettrés anciens", sous: n.nb + (n.nb > 1 ? " lignes" : " ligne") + " depuis le " + n.depuis + ".", montant: n.solde, piste: n.piste, avis: avisDe(n.ref).s || "", motif: avisDe(n.ref).m || "", lignes: n.lignes, nb: n.nb };
     })).sort(function (a, b) { return ORDRE.indexOf(a.theme) - ORDRE.indexOf(b.theme); });
   }
   var ORDRE = ["Non-lettrés anciens", "Pièces à vérifier", "Contrôles à faire à la main"];
   function statue(p) { return !!(p.avis && p.motif); }
+  // Avis en boutons : une lettre tapée par mégarde ne change rien ; les flèches déplacent, Espace ou Entrée choisit, un second appui retire.
   function choix(liste, valeur, nom, fait) {
-    var s = el("select", "avis-choix"); s.setAttribute("data-natif", ""); liste.forEach(function (a) { var o = el("option", "", a[1]); o.value = a[0]; s.appendChild(o); });
-    s.value = valeur || ""; s.setAttribute("aria-label", nom); s.addEventListener("change", function () { fait(s.value); }); return s;
+    var g = el("div", "avis-boutons"), B = liste.filter(function (a) { return a[0]; }).map(function (a) { var b = el("button", "a-" + a[0], a[1]); b.type = "button"; b.setAttribute("data-v", a[0]); g.appendChild(b); return b; });
+    g.setAttribute("role", "group"); g.setAttribute("aria-label", nom);
+    var pose = function (v) { valeur = v; B.forEach(function (b, i) { var p = b.getAttribute("data-v") === v; b.setAttribute("aria-pressed", String(p)); b.tabIndex = p || !v && !i ? 0 : -1; }); };
+    pose(valeur || "");
+    g.addEventListener("click", function (e) { var b = e.target.closest("button"); if (!b) return; var v = b.getAttribute("data-v"); pose(v === valeur ? "" : v); B.forEach(function (x) { x.tabIndex = x === b ? 0 : -1; }); fait(valeur, valeur ? b.textContent : ""); });
+    g.addEventListener("keydown", function (e) {
+      var i = B.indexOf(e.target), s = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key]; if (i < 0 || !s) return;
+      e.preventDefault(); var b = B[(i + s + B.length) % B.length]; B.forEach(function (x) { x.tabIndex = x === b ? 0 : -1; }); b.focus();
+    });
+    return g;
   }
   function motif(valeur, nom, indice, fait) { var n = el("input", "note-point"); n.type = "text"; n.value = valeur || ""; n.placeholder = indice; n.setAttribute("aria-label", nom); n.addEventListener("change", function () { fait(n.value.trim()); }); return n; }
   function montantDe(v, p, titre, contexte) { var s = el("span", "chiffre", G.eur(v)); piste(s, p, titre, contexte); return s; }
@@ -927,8 +989,14 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
   }
   function bloc(id, titre, sous, droite, remplit) {
     var d = el("details", "ctl lecture"), s = el("summary"), t = el("span", "titre bloc-titre", titre); d.id = "lec-" + id;
-    if (sous) t.appendChild(el("span", "constat", sous)); s.appendChild(t); if (droite) s.appendChild(droite); d.appendChild(s);
-    d.addEventListener("toggle", function () { if (d.open && !d.querySelector(".ctl-corps")) { var c = el("div", "ctl-corps"); remplit(c); d.appendChild(c); M.navigationFleches(c, ".a-piste"); } });
+    if (sous) t.appendChild(el("span", "constat", sous)); s.appendChild(t); if (droite) { s.appendChild(droite); droite.addEventListener("click", function (x) { x.preventDefault(); }); } d.appendChild(s);   // le clic sur le montant ouvre sa piste, pas la ligne
+    d.construit = function () { if (d.querySelector(".ctl-corps")) return; var c = el("div", "ctl-corps"); remplit(c); d.appendChild(c); M.navigationFleches(c, ".a-piste"); };
+    d.addEventListener("toggle", function () { if (d.open) d.construit(); });
+    return d;
+  }
+  function detailCalcul(titre, remplit) {
+    var d = el("details", "lignes"); d.appendChild(el("summary", "", titre));
+    d.addEventListener("toggle", function () { if (!d.open || d.children.length > 1) return; var c = el("div", "calcul-piece"); remplit(c); d.appendChild(c); M.navigationFleches(c, ".a-piste"); });
     return d;
   }
   function compteLecture() {
@@ -936,15 +1004,18 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
   }
   var FAIRE = {
     statuer: function (z, L, dit) {
-      var A = aStatuer(), F = $("lectureFiltre").value, V = A.filter(function (p) { return F === "tous" || !statue(p); }), th = null;
-      dit("Chaque point demande un avis et un motif : contrôles à faire à la main, pièces à vérifier, soldes anciens non lettrés de plus de " + G.eur(L.seuil) + ". Tant qu'il en reste, le rapport porte la mention « revue non terminée ».");
+      var A = aStatuer(), F = $("lectureFiltre").value, V = A.filter(function (p) { return F === "tous" || !statue(p) || p.ref === retrouve; }), th = null;
+      dit("Chaque point demande un avis et un motif : contrôles à faire à la main, pièces à vérifier, soldes anciens non lettrés de plus de " + G.eur(L.seuil) + ". Tant qu'il en reste, le rapport porte la mention « revue non terminée ». Un second appui sur un avis le retire ; « Annuler » ou Ctrl+Z revient en arrière.");
       if (!V.length) z.appendChild(el("p", "vide-revue", A.length ? "Tous les points sont statués." : "Aucun point à statuer."));
       V.forEach(function (p) {
         if (p.theme !== th) { th = p.theme; z.appendChild(el("h3", "theme-titre", th)); }
-        var d = el("div", "point-statuer"), t = el("div"), m = el("div", "avis-ligne"), pose = function (k, v) { if (p.controle) { var o = k === "s" ? suivi.avis : suivi.remarques; if (v) o[p.ref] = v; else delete o[p.ref]; } else poseAvis(p.ref, k, v); p[k === "s" ? "avis" : "motif"] = v; d.classList.toggle("est-statue", statue(p)); compteLecture(); perime = true; };
+        var d = el("div", "point-statuer"), t = el("div"), m = el("div", "avis-ligne"), pose = function (k, v, mot) { inscritAvis(!p.controle ? "lecture" : k === "s" ? "avis" : "remarques", p.ref, k, v, (p.controle ? p.ref + " " : "") + p.titre, mot); p[k === "s" ? "avis" : "motif"] = v; d.classList.toggle("est-statue", statue(p)); compteLecture(); };
+        d.setAttribute("data-avis", p.ref);
         d.classList.toggle("est-statue", statue(p));
-        var nom = el("strong", "", (p.controle ? p.ref + " · " : "") + p.titre); t.appendChild(nom); if (p.montant != null) { t.appendChild(document.createTextNode(" ")); t.appendChild(montantDe(p.montant, p.piste, p.titre, "Non-lettrés anciens")); } t.appendChild(el("span", "constat", p.sous));
-        m.appendChild(choix(AVIS_STATUT, p.avis, "Avis sur " + p.titre, function (v) { pose("s", v); })); m.appendChild(motif(p.motif, "Motif pour " + p.titre, "Motif (obligatoire)", function (v) { pose("m", v); }));
+        var nom = el("strong", "", (p.controle ? p.ref + " · " : "") + p.titre); t.appendChild(nom); if (p.montant != null) { t.appendChild(document.createTextNode(" ")); t.appendChild(montantDe(p.montant, p.piste, p.titre, "Non-lettrés anciens")); } if (p.e && p.e.r) t.appendChild(el("span", "constat calcul", p.e.r.constat)); t.appendChild(el("span", "constat", p.sous));
+        if (p.e && p.e.r) t.appendChild(detailCalcul("Voir le calcul", function (c) { chiffres(c, p.e); if (p.e.r.lu) c.appendChild(el("p", "aide-bloc", "Données lues : " + luPar(p.e.r) + ".")); explique(c, p.e.c, true); }));
+        else if (p.lignes) t.appendChild(detailCalcul(p.nb > 1 ? "Voir les " + p.nb + " lignes" + (p.nb > p.lignes.length ? " (" + p.lignes.length + " premières)" : "") : "Voir la ligne", function (c) { c.appendChild(lignesTable(p.lignes)); }));
+        m.appendChild(choix(AVIS_STATUT, p.avis, "Avis sur " + p.titre, function (v, mot) { pose("s", v, mot); })); m.appendChild(motif(p.motif, "Motif pour " + p.titre, "Motif (obligatoire)", function (v) { pose("m", v); }));
         d.appendChild(t); d.appendChild(m); z.appendChild(d);
       });
     },
@@ -958,9 +1029,9 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
         z.appendChild(bloc("c" + c.compte, c.compte + " " + c.libelle, K.length + (K.length > 1 ? " lignes" : " ligne") + (F === "tous" ? "" : " à lire sur " + c.lignes.length) + (lus ? ", " + lus + (lus > 1 ? " lues" : " lue") : ""), montantDe(c.total, c.piste, c.compte + " " + c.libelle, "Grand livre des charges"), function (corps) {
           K = K.slice().sort(function (a, b) { return Math.abs(b.montant) - Math.abs(a.montant); }); var n = 0, suite = el("button", "btn ghost", "Afficher la suite"); suite.type = "button";
           var pousse = function () { corps.insertBefore(tableau(["Date", "Pièce", "Libellé", "Contrepartie", "Montant", "Signaux", "Avis"], [4], K.slice(n, n += 100).map(function (l) {
-            var a = el("div", "avis-ligne"); a.appendChild(choix(AVIS_LIGNE, avisDe(l.ref).s, "Avis sur " + l.libelle, function (v) { poseAvis(l.ref, "s", v); })); a.appendChild(motif(avisDe(l.ref).m, "Note sur " + l.libelle, "Note", function (v) { poseAvis(l.ref, "m", v); }));
+            var a = el("div", "avis-ligne"); a.setAttribute("data-avis", l.ref); a.appendChild(choix(AVIS_LIGNE, avisDe(l.ref).s, "Avis sur " + l.libelle, function (v, mot) { poseAvis(l.ref, "s", v, l.libelle, mot); })); a.appendChild(motif(avisDe(l.ref).m, "Note sur " + l.libelle, "Note", function (v) { poseAvis(l.ref, "m", v, "note sur " + l.libelle); }));
             return [l.date, l.piece || "aucune", l.libelle, l.contrepartie, G.eur(l.montant), l.signaux.join(", "), a];
-          }), "980px"), suite); suite.hidden = n >= K.length; }; corps.appendChild(suite); pousse(); suite.addEventListener("click", pousse);
+          }), "1080px"), suite); suite.hidden = n >= K.length; }; corps.appendChild(suite); pousse(); suite.addEventListener("click", pousse);
         }));
       });
       if (!vus) z.appendChild(el("p", "vide-revue", "Aucune ligne de charge pour ces filtres."));
@@ -1020,15 +1091,21 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     }
   };
   function lignesTable(l) { return tableau(["Date", "Journal", "Pièce", "Compte", "Libellé", "Débit", "Crédit"], [5, 6], l.map(function (k) { return [k.date, k.journal, k.piece, (k.compte + " " + k.aux).trim(), k.libelle, k.debit ? G.eur(k.debit) : "", k.credit ? G.eur(k.credit) : ""]; }), "760px"); }
-  var perime = false;
+  var perime = false, rubriqueVue = "";
+  $("annuleAvis").addEventListener("click", function () { var q = pile[pile.length - 1]; if (q) { annule(q); M.notifie("Annulé : " + q.nom + "."); } });
   function dessineLecture() {
     if (perime && $("panneauLecture").hidden) { perime = false; affiche(); }
     if ($("panneauLecture").hidden || !G) return;
-    var z = $("zoneLecture"), r = $("lectureRubrique").value; z.textContent = ""; $("lectureTexte").textContent = "";
+    majAnnule();
+    var z = $("zoneLecture"), r = $("lectureRubrique").value, haut = window.scrollY, garde = Array.prototype.map.call(z.querySelectorAll("details.ctl[open]"), function (d) { return d.id; }); z.textContent = ""; $("lectureTexte").textContent = "";
     $("blocFiltre").hidden = r !== "statuer" && r !== "charges"; $("blocSignal").hidden = r !== "charges";
     $("lectureFiltre").options[0].textContent = r === "charges" ? "Lignes signalées" : "Reste à statuer"; $("lectureFiltre").value = $("lectureFiltre").value;
     if (!resultat) { $("etatLecture2").textContent = ""; z.appendChild(el("p", "vide-revue", "Déposez un FEC pour lire le dossier.")); return; }
-    compteLecture(); FAIRE[r](z, resultat.lecture(), function (t) { $("lectureTexte").textContent = t; }); M.navigationFleches(z, ".a-piste");
+    compteLecture(); FAIRE[r](z, resultat.lecture(), function (t) { $("lectureTexte").textContent = t; });
+    // Un tableau : un seul arrêt de tabulation, puis les flèches. Les montants des lignes fermées gardent chacun le leur.
+    Array.prototype.forEach.call(z.querySelectorAll(".cadre-lignes"), function (t) { M.navigationFleches(t, ".a-piste"); });
+    if (rubriqueVue === r) { garde.forEach(function (id) { var d = document.getElementById(id); if (d) { d.construit(); d.open = true; } }); window.scrollTo(0, haut); }
+    rubriqueVue = r;
   }
   ["lectureRubrique", "lectureFiltre", "lectureSignal"].forEach(function (id) { $(id).addEventListener("change", dessineLecture); });
   // Avis donnés dans la lecture, pour le PDF et Excel.
