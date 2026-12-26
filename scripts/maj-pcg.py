@@ -117,6 +117,7 @@ CORRECTIONS = [
 # Comptes ajoutés par le site : (numéro, libellé, catégorie, code de réforme).
 AJOUTS = [
     ("778000", "Autres produits exceptionnels", "K. Autres", SANS_REFORME),
+    ("741000", "Subventions d'exploitation", "I. État", NOUVEAU_PLAN),   # remplace 740000 depuis la réforme
 ]
 
 

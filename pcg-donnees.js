@@ -435,6 +435,7 @@ window.PCG = {
     ["713500", "Variation de stocks de prod. finis", 6, 0],
     ["720000", "Production immobilisée", 6, 0],
     ["740000", "Subventions d'exploitation", 8, 2],
+    ["741000", "Subventions d'exploitation", 8, 1],
     ["742000", "Subvention d'équilibre", 9, 1],
     ["747", "Quote-part des subventions d'investissement virée au résultat", 9, 1],
     ["755000", "Quote-part résultat", 10, 0],
