@@ -346,7 +346,14 @@
         dh = Math.round(numerateur / diviseur);
         if (!base) { dh = 0; etapes = ["sans objet : base nulle"]; }
         deductions.push({ cas: "DH", nom: "Forfait du groupe III", calcul: etapes.join(" "), montant: dh, sansObjet: !base });
-        g3 = { jours: jours, annuelle: annuelle, lecture: lecture, forfait: forfait, tranche: tranche(cat.seuils, rangTranche) };
+        // Prorata : règle du guide fiscal 2035, non retrouvée au BOFiP (vérifié en décembre 2026).
+        var causes = [];
+        if (base && jours < 360) causes.push("activité sur une partie de l'année");
+        if (base && salaires) causes.push("salaires médicaux");
+        var reserve = causes.length ? "Règle à confirmer : le forfait du groupe III est réduit au prorata (" + causes.join(" et ") +
+                      "). Le BOFiP donne le barème, mais pas cette réduction : vérifiez-la dans le guide fiscal 2035 avant de déclarer." : "";
+        if (reserve) alertes.push(reserve);
+        g3 = { reserve: reserve, jours: jours, annuelle: annuelle, lecture: lecture, forfait: forfait, tranche: tranche(cat.seuils, rangTranche) };
         alertes.push("La déduction de 3 % (case DG) est réintégrée dans le revenu brut social du cadre 8 de la 2035-B ; le groupe III et les 2 % ne réduisent que le résultat fiscal.");
       }
       if (v.option2) {
@@ -443,6 +450,7 @@
       f.ligne("Honoraires retenus pour lire le barème", M.affiche(d.g3.lecture) + " €");
       f.ligne("Tranche", d.g3.tranche).ligne("Forfait annuel", M.affiche(d.g3.forfait) + " €");
       if (d.g3.jours < 360) f.ligne("Prorata du temps d'activité", d.g3.jours + " / 360 jours");
+      if (d.g3.reserve) f.texte(d.g3.reserve);
     }
     f.texte("Abattement de 2 % sur les recettes brutes, dépassements compris ; déduction de 3 % et groupe III sur les seuls honoraires " +
             "conventionnels, hors permanence des soins exonérée (guide fiscal 2035, n° 390, 391 et 560 ; BOI-BAREME-000025).");
