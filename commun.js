@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.174.0";
+  var VERSION = "1.175.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -646,6 +646,13 @@ window.MiniOutils = (function () {
       var sens = { ArrowUp: [-1, 0], ArrowDown: [1, 0], ArrowLeft: [0, -1], ArrowRight: [0, 1] }[e.key];
       var c = sens && e.target.closest && e.target.closest(selecteur);
       if (!c) return;
+      if (!c.closest("td, th")) {   // montants hors d'un tableau : les flèches suivent l'ordre de lecture
+        var suite = Array.prototype.filter.call(conteneur.querySelectorAll(selecteur), function (x) { return x.offsetParent; });
+        var voisin = suite[suite.indexOf(c) + (sens[0] + sens[1])];
+        e.preventDefault();
+        if (voisin) voisin.focus();
+        return;
+      }
       var p = position(c), choisi = null, meilleur = Infinity;
       Array.prototype.forEach.call(conteneur.querySelectorAll(selecteur), function (x) {
         if (x === c || !x.offsetParent) return;
