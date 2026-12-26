@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.180.0";
+  var VERSION = "1.180.1";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -624,6 +624,17 @@ window.MiniOutils = (function () {
     });
     return el;
   }
+  // Menu : une page peut y avoir plusieurs entrées, qui ne diffèrent que par l'ancre (« Minotaure » et « Liste des contrôles »,
+  // les fiches du Wiki). Celle de l'ancre affichée est surlignée ; sans entrée pour cette ancre, celle de la page.
+  function menuIci() {
+    var page = location.pathname.split("/").pop() || "index.html", L = Array.prototype.filter.call(document.querySelectorAll("#menu a.entree"), function (a) { return (a.getAttribute("href") || "").split("#")[0] === page; });
+    if (!L.some(function (a) { return a.getAttribute("href").indexOf("#") > 0; })) return;
+    var ancre = location.hash.split("~")[0];   // Wiki : « #fiche~paragraphe »
+    var exact = ancre.length > 1 && L.some(function (a) { return a.getAttribute("href") === page + ancre; }), cible = page + (exact ? ancre : "");
+    L.forEach(function (a) { if (a.getAttribute("href") === cible) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
+  }
+  window.addEventListener("hashchange", menuIci);
+  window.addEventListener("popstate", menuIci);
   // Flèches du clavier dans un tableau de montants : un seul arrêt de tabulation pour tout le
   // tableau, puis ← → ↑ ↓ d'un montant à l'autre (même ligne, ou même colonne). À rappeler après
   // chaque nouveau rendu du tableau.
@@ -4708,6 +4719,7 @@ window.MiniOutils = (function () {
   saisieChamps();
   calendrier();
   menu();
+  menuIci();
   avisMobile();
   if (!DANS_PANNEAU) nouveautes();
   rappelLocal();
@@ -4917,7 +4929,7 @@ window.MiniOutils = (function () {
            decale: decale, dateFr: dateFr, copierTexte: copierTexte, pressePapiers: pressePapiers, fete: fete, tempsGagne: tempsGagne, verifieVersion: verifieVersion, rendre: rendre, texteACopier: texteACopier, texteLignes: texteLignes, brancher: brancher,
            annuaire: annuaire, sirenValide: sirenLuhn, sigleForme: sigleForme, avecForme: avecForme,
            envoieScanner: envoieScanner, fenetreLocal: fenetreLocal, brancheLocal: brancheLocal, aLaLigne: aLaLigne, afficheNote: afficheNote, calculs: calculs,
-           TRACE_COMPTE: TRACE_COMPTE, touches: touches, notifie: notifie, annulable: annulable, porteSaisies: porteSaisies, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, ficheImpression: ficheImpression, feuilleImpression: feuilleImpression, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
+           TRACE_COMPTE: TRACE_COMPTE, touches: touches, notifie: notifie, annulable: annulable, porteSaisies: porteSaisies, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, menuIci: menuIci, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, ficheImpression: ficheImpression, feuilleImpression: feuilleImpression, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
            // Outils PRO : { cle (nom de la page sans « .html », utilisé dans la table « acces »), nom, fichier }.
            outilsPro: OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD, REFERENTIEL, WIKI_OUTIL).filter(function (o) { return o.pro; }).map(function (o) {
              return { cle: o.fichier.replace(/\.html$/, ""), nom: o.nom, fichier: o.fichier };
