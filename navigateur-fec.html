@@ -1,0 +1,669 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Navigateur de FEC : déposez le fichier des écritures comptables, parcourez la balance par cycle de révision, ouvrez le grand livre de chaque compte et l'écriture complète de chaque ligne. Gratuit, sans envoi de vos fichiers.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Navigateur de FEC — Le Fil d’Ariane</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Le Fil d’Ariane">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Navigateur de FEC — Le Fil d’Ariane">
+<meta property="og:description" content="Parcourez un FEC comme dans un logiciel de révision : balance par cycle, grand livre de chaque compte, écriture complète. Gratuit, sans envoi de vos fichiers.">
+<meta property="og:url" content="https://fildariane.fr/navigateur-fec.html">
+<link rel="canonical" href="https://fildariane.fr/navigateur-fec.html">
+<link rel="stylesheet" href="commun.css">
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* ---------- Disposition : cycles à gauche, vue à droite ---------- */
+.nav-fec { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 20px; align-items: start; margin-top: 18px; }
+.cycles { position: sticky; top: calc(var(--barre-page, 0px) + 16px); display: flex; flex-direction: column; gap: 2px; padding: 8px; background: var(--chip); border-radius: 12px; }
+.cycles .titre-cycles { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 6px 10px 8px; margin: 0; }
+.cycles button { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; align-items: center; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-size: 13px; line-height: 1.3; text-align: left; cursor: pointer; }
+.cycles button:hover { background: var(--paper); }
+.cycles button[aria-pressed="true"] { background: var(--paper); font-weight: 600; color: var(--blue-texte); }
+.cycles button:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: -2px; }
+.cycles button:disabled { opacity: .45; cursor: default; }
+.cycles .lettre { font-family: var(--mono); font-size: 12px; font-weight: 600; text-align: center; }
+.cycles .avance { font-family: var(--mono); font-size: 11px; color: var(--muted); white-space: nowrap; }
+
+/* ---------- Barre d'outils de la vue ---------- */
+.vue-tete { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin: 0 0 12px; }
+.vue-tete h2 { margin: 0; font-size: 20px; }
+.vue-tete h2 .num { font-family: var(--mono); font-weight: 600; padding: 2px 8px; border-radius: 6px; background: var(--voile-attention); }
+.vue-tete .actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.options { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: flex-end; padding: 12px 14px; margin: 0 0 14px; background: var(--chip); border-radius: 12px; }
+.options .opt { display: flex; flex-direction: column; gap: 5px; }
+.options label, .options .etiq { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--ink); }
+.options :is(input, select) { height: 34px; padding: 0 10px; font-family: var(--mono); font-size: 13px; color: var(--ink); background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: 8px; }
+.options input[type="search"] { min-width: 200px; }
+.options .bascule-opt { flex-direction: row; align-items: center; gap: 8px; height: 34px; font-size: 13px; cursor: pointer; }
+.options .bascule-opt input { height: auto; }
+
+/* ---------- Tableaux ---------- */
+.grille-fec { max-height: calc(100vh - 230px); min-height: 260px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
+.grille-fec table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.grille-fec thead th { position: sticky; top: 0; z-index: 1; background: var(--chip); font-family: var(--mono); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; text-align: left; padding: 8px 8px; white-space: nowrap; }
+.grille-fec td { padding: 5px 8px; border-top: 1px solid var(--line); white-space: nowrap; }
+.grille-fec td.lib { white-space: normal; min-width: 180px; }
+.grille-fec .droite { text-align: right; font-variant-numeric: tabular-nums; }
+.grille-fec .compte, .grille-fec .mono { font-family: var(--mono); font-size: 12px; }
+.grille-fec tbody tr.ligne { cursor: pointer; }
+.grille-fec tbody tr.ligne:hover { background: var(--voile-bleu); }
+.grille-fec tbody tr.ligne:focus { outline: 2px solid var(--blue-texte); outline-offset: -2px; }
+.grille-fec tbody tr.choisie, .grille-fec tbody tr.choisie:hover { background: var(--blue); color: var(--on-blue); font-weight: 600; }
+.grille-fec tbody tr.choisie .neg, .grille-fec tbody tr.choisie .muet { color: var(--on-blue); }
+.grille-fec tr.st td { background: var(--chip); font-weight: 600; }
+.grille-fec tr.tc td { background: color-mix(in srgb, var(--chip) 70%, var(--line)); font-weight: 700; }
+.neg { color: var(--rouge); }
+.muet { color: var(--muted); }
+.fort { font-weight: 700; color: var(--attention-texte); }
+.legende { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
+
+/* ---------- Fiche d'un compte ---------- */
+.ecriture { margin-top: 14px; padding: 12px 14px; background: var(--voile-bleu); border-radius: 12px; }
+.ecriture h3 { margin: 0 0 8px; font-size: 15px; }
+.ecriture table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ecriture th { text-align: left; font-family: var(--mono); font-size: 11px; text-transform: uppercase; color: var(--muted); padding: 4px 8px; }
+.ecriture td { padding: 4px 8px; border-top: 1px solid var(--line); }
+.ecriture tr.ici td { font-weight: 700; }
+.ecriture .lien-compte { border: 0; background: none; padding: 0; font: inherit; font-family: var(--mono); font-size: 12px; color: var(--blue-texte); text-decoration: underline; cursor: pointer; }
+.depot-nav { margin-top: 8px; }
+.fichiers-lus { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
+.fichiers-lus li { font-family: var(--mono); font-size: 12px; padding: 4px 10px; border-radius: 999px; background: var(--chip); overflow-wrap: anywhere; }
+/* ---------- Recherche d'un compte (Cmd+K / Ctrl+K) ---------- */
+.palette { width: min(640px, calc(100vw - 32px)); max-height: 70vh; padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); color: var(--ink); box-shadow: var(--ombre-bulle); margin-top: 12vh; }
+.palette::backdrop { background: var(--voile-fenetre); }
+.palette input { width: 100%; box-sizing: border-box; height: 54px; padding: 0 18px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit; font-size: 17px; outline: none; }
+.palette ul { list-style: none; margin: 0; padding: 6px; max-height: calc(70vh - 90px); overflow-y: auto; }
+.palette li { display: grid; grid-template-columns: 90px minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 9px 12px; border-radius: 8px; cursor: pointer; font-size: 14px; }
+.palette li .compte { font-family: var(--mono); font-size: 13px; }
+.palette li .cyc { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.palette li[aria-selected="true"] { background: var(--blue); color: var(--on-blue); font-weight: 600; }
+.palette li[aria-selected="true"] .cyc { color: var(--on-blue); }
+.palette .vide-palette { padding: 14px 18px; color: var(--muted); font-size: 14px; }
+.palette .pied-palette { padding: 8px 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px solid var(--line); border-radius: 4px; background: var(--paper); }
+
+@media (max-width: 820px) {
+  .nav-fec { grid-template-columns: minmax(0, 1fr); gap: 10px; }
+  .cycles { position: static; flex-direction: row; overflow-x: auto; }
+  .cycles .titre-cycles { display: none; }
+  .cycles button { width: auto; flex: none; white-space: nowrap; grid-template-columns: auto auto auto; }
+  .grille-fec { max-height: none; }
+}
+</style>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur">
+    <p class="eyebrow">Fichier des écritures comptables — révision</p>
+    <h1>Navigateur de <em>FEC.</em></h1>
+    <p class="lead">Parcourez un FEC comme dans votre logiciel de révision : la balance par cycle, puis le grand livre de chaque compte et l'écriture complète de chaque ligne.</p>
+
+    <section class="panel">
+      <div class="champ">
+        <label for="dossier">Dossier<span class="aide">Facultatif, repris dans l'enregistrement</span></label>
+        <input id="dossier" type="text" value="SAS EXEMPLE FICTIF">
+      </div>
+      <label class="lecteur-depot depot-nav" id="depot">
+        <input id="fichier" class="lecteur-fichier" type="file" multiple accept=".txt,.csv,.tsv,text/plain">
+        <span class="lecteur-titre">Glisser ici le FEC de l'exercice, et ceux des exercices précédents</span>
+        <span class="lecteur-sous">jusqu'à cinq fichiers, lus dans votre navigateur et jamais envoyés ; le plus récent est l'exercice N</span>
+      </label>
+      <p class="lecteur-etat" id="etatLecture" role="status"></p>
+      <ul class="fichiers-lus" id="fichiersLus"></ul>
+      <ul class="alertes" id="alertes"></ul>
+    </section>
+
+    <div class="nav-fec">
+      <nav class="cycles" id="cycles" aria-label="Cycles de révision"></nav>
+
+      <div>
+        <!-- ---------- Vue 1 : balance du cycle ---------- -->
+        <section id="vueBalance">
+          <div class="vue-tete">
+            <h2 id="titreBalance">Balance</h2>
+            <div class="actions">
+              <span class="etat" id="etatBalance" role="status"></span>
+              <button class="btn ghost petit" data-chercher type="button" title="Rechercher un compte (Cmd+K ou Ctrl+K)">Rechercher un compte <kbd class="touche-k">Ctrl K</kbd></button>
+              <button class="btn ghost petit" id="copierBalance" type="button">Copier la balance</button>
+            </div>
+          </div>
+          <div class="grille-fec" id="cadreBalance">
+            <table>
+              <thead>
+                <tr><th>Cyc</th><th>N° de compte</th><th>Intitulé</th><th class="droite" id="thSoldeN">Solde N</th><th class="droite" id="thSoldeP">Solde N-1</th><th class="droite">Variation N/N-1</th><th class="droite">% var.</th></tr>
+              </thead>
+              <tbody id="balance"></tbody>
+            </table>
+          </div>
+          <p class="legende">Solde positif : débiteur ; négatif : créditeur. Écritures de clôture écartées. Cliquez sur un compte, ou choisissez-le avec les flèches ou <kbd>J</kbd> / <kbd>K</kbd> puis <kbd>Entrée</kbd>, pour ouvrir son grand livre. <kbd>Ctrl K</kbd> (<kbd>⌘K</kbd> sur Mac) cherche un compte.</p>
+        </section>
+
+        <!-- ---------- Vue 2 : fiche d'un compte ---------- -->
+        <section id="vueCompte" hidden>
+          <div class="vue-tete">
+            <h2><span class="num" id="titreCompte"></span></h2>
+            <div class="actions">
+              <span class="etat" id="etatCompte" role="status"></span>
+              <button class="btn ghost petit" data-chercher type="button" title="Rechercher un compte (Cmd+K ou Ctrl+K)">Rechercher <kbd class="touche-k">Ctrl K</kbd></button>
+              <button class="btn ghost petit" id="precedent" type="button" title="Compte précédent (K)">← Précédent</button>
+              <button class="btn ghost petit" id="suivant" type="button" title="Compte suivant (J)">Suivant →</button>
+              <button class="btn ghost petit" id="copierGl" type="button">Copier le grand livre</button>
+              <button class="btn petit" id="retour" type="button" title="Retour à la balance (Échap)">Retour à la balance</button>
+            </div>
+          </div>
+
+          <div class="grille-fec" id="cadreGl">
+            <table>
+              <thead>
+                <tr><th>Date</th><th>Jnl</th><th>Pièce</th><th>Libellé</th><th class="droite">Débit</th><th>Lettrage</th><th class="droite">Crédit</th><th class="droite">Solde cumulé</th></tr>
+              </thead>
+              <tbody id="grandLivre"></tbody>
+            </table>
+          </div>
+          <p class="legende" id="legendeGl"></p>
+          <div class="ecriture" id="ecriture" hidden></div>
+        </section>
+      </div>
+    </div>
+  </div>
+</main>
+
+<dialog class="palette" id="palette" aria-label="Rechercher un compte">
+  <input id="champPalette" type="search" autocomplete="off" spellcheck="false" placeholder="Numéro de compte ou libellé" aria-controls="listePalette" aria-autocomplete="list" aria-label="Numéro de compte ou libellé">
+  <ul id="listePalette" role="listbox" aria-label="Comptes trouvés"></ul>
+  <p class="pied-palette"><kbd>↑</kbd> <kbd>↓</kbd> pour choisir, <kbd>Entrée</kbd> pour ouvrir le grand livre, <kbd>Échap</kbd> pour fermer</p>
+</dialog>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>FEC : livre des procédures fiscales, article A47 A-1 ; cycles de révision repérés par les numéros de compte du plan comptable général</span>
+    <span>Lecture effectuée dans votre navigateur : vos fichiers ne sont jamais envoyés.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script src="fec-moteur.js"></script>
+<script src="minotaure-demo.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, $ = M.$, F = window.MoteurFec;
+  var MAX_LIGNES = 3000;     // lignes de grand livre affichées ; la copie les prend toutes
+  var DOSSIER_EXEMPLE = "SAS EXEMPLE FICTIF";
+
+  // ---------- Cycles de révision ----------
+  // Un compte appartient au cycle de sa racine la plus longue. Le reste va en « K - Autres comptes ».
+  var CYCLES = [
+    { code: "B", nom: "Trésorerie / finances", racines: ["5", "16", "17", "66", "76"] },
+    { code: "C", nom: "Achats / Fournisseurs", racines: ["40", "60"] },
+    { code: "D", nom: "Charges externes", racines: ["61", "62"] },
+    { code: "E", nom: "Ventes / Clients", racines: ["41", "70"] },
+    { code: "F", nom: "Stocks", racines: ["3", "603", "713"] },
+    { code: "G", nom: "Immobilisations", racines: ["2", "68", "78", "675", "775"] },
+    { code: "H", nom: "Personnel", racines: ["42", "43", "64"] },
+    { code: "I", nom: "État", racines: ["44", "63", "69"] },
+    { code: "J", nom: "Capitaux et provisions", racines: ["10", "11", "12", "13", "14", "15"] },
+    { code: "K", nom: "Autres comptes", racines: [] }
+  ];
+  var RACINES = [];
+  CYCLES.forEach(function (c) { c.racines.forEach(function (r) { RACINES.push([r, c.code]); }); });
+  RACINES.sort(function (a, b) { return b[0].length - a[0].length; });
+  function cycleDe(compte) {
+    for (var i = 0; i < RACINES.length; i++) if (compte.indexOf(RACINES[i][0]) === 0) return RACINES[i][1];
+    return "K";
+  }
+
+  // ---------- Données ----------
+  // exos : exercices lus, du plus récent (N) au plus ancien ; chacun { nom, r, lignes (sans clôture), toutes,
+  // bal { compte: { libelle, debit, credit, solde } }, premiere, derniere, index (lignes par écriture) }.
+  var exos = [];
+  var comptes = [];          // [{ compte, libelle, cycle, n, p }] : union des comptes de N et N-1
+  var cycleChoisi = "";      // "" : tous
+  var choisi = "";           // compte sélectionné dans la balance
+  var ouvert = "";           // compte dont la fiche est ouverte
+  var listeVisible = [];     // comptes de la balance affichée, pour Précédent / Suivant
+  var ligneChoisie = null;   // ligne du grand livre dont l'écriture est montrée
+  var texteGl = "";
+
+
+  function decode(tampon) {
+    try { return new TextDecoder("utf-8", { fatal: true }).decode(tampon); }
+    catch (e) { return new TextDecoder("windows-1252").decode(tampon); }
+  }
+  function prepare(nom, texte) {
+    var r = F.lire(texte, nom), toutes = r.lignes, lignes = F.sansCloture(toutes), bal = {}, premiere = 0, derniere = 0;
+    F.balance(lignes).forEach(function (b) { bal[b.compte] = b; });
+    toutes.forEach(function (l) { var k = F.rang(l.date); if (!premiere || k < premiere) premiere = k; if (k > derniere) derniere = k; });
+    return { nom: nom, r: r, toutes: toutes, lignes: lignes, bal: bal, premiere: premiere, derniere: derniere, index: null, cloture: toutes.length - lignes.length };
+  }
+  function anneeDe(x) { return x.derniere ? Math.floor(x.derniere / 10000) : ""; }
+  function libelleExo(k) { return k === 0 ? "N" : "N-" + k; }
+  function dateDeRang(k) { return k ? F.dateFr({ a: Math.floor(k / 10000), m: Math.floor(k / 100) % 100, j: k % 100 }) : ""; }
+  
+  function construitComptes() {
+    var par = {};
+    comptes = [];
+    [0, 1].forEach(function (k) {
+      var x = exos[k];
+      if (!x) return;
+      Object.keys(x.bal).forEach(function (c) {
+        var b = x.bal[c], e = par[c];
+        if (!e) { e = par[c] = { compte: c, libelle: b.libelle, cycle: cycleDe(c), n: 0, p: 0 }; comptes.push(e); }
+        if (!e.libelle) e.libelle = b.libelle;
+        e[k ? "p" : "n"] = b.solde;
+      });
+    });
+    comptes.sort(function (a, b) { return a.compte < b.compte ? -1 : (a.compte > b.compte ? 1 : 0); });
+  }
+
+  // ---------- Lecture des fichiers ----------
+  function lisFichiers(liste) {
+    var fichiers = Array.prototype.slice.call(liste || []).slice(0, 5);
+    if (!fichiers.length) return;
+    $("depot").classList.add("occupe");
+    $("etatLecture").textContent = "Lecture en cours…";
+    Promise.all(fichiers.map(function (f) {
+      return f.arrayBuffer().then(function (t) { return prepare(f.name, decode(t)); });
+    })).then(function (lus) {
+      lus.sort(function (a, b) { return b.derniere - a.derniere; });
+      exos = lus;
+      if ($("dossier").value.trim() === DOSSIER_EXEMPLE) { $("dossier").value = ""; $("dossier").dispatchEvent(new Event("input", { bubbles: true })); }
+      $("etatLecture").textContent = lus.length > 1 ? lus.length + " fichiers lus." : "Fichier lu.";
+      demarre();
+    }, function () {
+      $("etatLecture").textContent = "Lecture impossible : le fichier n'a pas pu être ouvert.";
+    }).then(function () { $("depot").classList.remove("occupe"); });
+  }
+
+  function demarre() {
+    construitComptes();
+    choisi = ""; ouvert = ""; ligneChoisie = null;
+    var alertes = $("alertes"), fl = $("fichiersLus");
+    alertes.textContent = ""; fl.textContent = "";
+    exos.forEach(function (x, k) {
+      var li = document.createElement("li");
+      li.textContent = libelleExo(k) + " : " + x.nom + (x.premiere ? " (du " + dateDeRang(x.premiere) + " au " + dateDeRang(x.derniere) + ")" : "");
+      fl.appendChild(li);
+      if (x.r.manquantes.length) puce(alertes, x.nom + " : ce n'est pas un FEC lisible, colonnes absentes : " + x.r.manquantes.join(", ") + ".");
+      else if (x.r.rejets.length) puce(alertes, x.nom + " : " + x.r.rejets.length + " ligne(s) ignorée(s), par exemple ligne " + x.r.rejets[0].ligne + " (" + x.r.rejets[0].motif + ").");
+    });
+    montreBalance();
+  }
+  function puce(ul, t) { var li = document.createElement("li"); li.textContent = t; ul.appendChild(li); }
+
+  // ---------- Affichage ----------
+  function td(tr, texte, classe) { var c = document.createElement("td"); c.textContent = texte; if (classe) c.className = classe; tr.appendChild(c); return c; }
+  function mt(c, vide) { return c ? M.affiche(c) : (vide ? "" : "0,00"); }
+  function pct(n, p) { return p ? (Math.round((n - p) / Math.abs(p) * 10000) / 100).toFixed(2).replace(".", ",") : ""; }
+
+  function dessineCycles() {
+    var z = $("cycles"), focus = document.activeElement && document.activeElement.parentNode === z ? document.activeElement.getAttribute("data-cycle") : null;
+    z.textContent = "";
+    var t = document.createElement("p"); t.className = "titre-cycles"; t.textContent = "Cycles de révision"; z.appendChild(t);
+    [{ code: "", nom: "Tous" }].concat(CYCLES).forEach(function (c) {
+      var l = comptes.filter(function (x) { return !c.code || x.cycle === c.code; });
+      var b = document.createElement("button");
+      b.type = "button";
+      b.setAttribute("data-cycle", c.code);
+      b.setAttribute("aria-pressed", String(c.code === cycleChoisi));
+      b.disabled = !l.length && c.code !== cycleChoisi;
+      var s1 = document.createElement("span"); s1.className = "lettre"; s1.textContent = c.code || "·";
+      var s2 = document.createElement("span"); s2.textContent = c.nom;
+      var s3 = document.createElement("span"); s3.className = "avance"; s3.textContent = l.length ? String(l.length) : "—";
+      s3.title = l.length + " compte(s)";
+      b.appendChild(s1); b.appendChild(s2); b.appendChild(s3);
+      b.addEventListener("click", function () { cycleChoisi = c.code; montreBalance(); });
+      z.appendChild(b);
+      if (c.code === focus) b.focus({ preventScroll: true });
+    });
+  }
+
+  function filtres() {
+    return comptes.filter(function (x) { return !cycleChoisi || x.cycle === cycleChoisi; });
+  }
+
+  function dessineBalance() {
+    var corps = $("balance"), l = filtres(), totaux = true, aP = !!exos[1];
+    listeVisible = l.map(function (x) { return x.compte; });
+    corps.textContent = "";
+    var cyc = CYCLES.filter(function (c) { return c.code === cycleChoisi; })[0];
+    $("titreBalance").textContent = cyc ? cyc.code + " - " + cyc.nom : "Tous les cycles";
+    $("thSoldeN").textContent = "Solde " + (exos[0] ? anneeDe(exos[0]) || "N" : "N");
+    $("thSoldeP").textContent = aP ? "Solde " + (anneeDe(exos[1]) || "N-1") : "Solde N-1";
+    var acc = { sc: null, cl: null };
+    function ligneTotal(niveau, cle, t) {
+      var tr = document.createElement("tr"); tr.className = niveau === "sc" ? "st" : "tc";
+      td(tr, "-", "muet"); var c = td(tr, (niveau === "sc" ? "TOTAL SOUS-CLASSE " : "TOTAL CLASSE ") + cle); c.colSpan = 2;
+      td(tr, mt(t.n), "droite" + (t.n < 0 ? " neg" : "")); td(tr, aP ? mt(t.p) : "", "droite" + (t.p < 0 ? " neg" : ""));
+      td(tr, aP ? mt(t.n - t.p) : "", "droite" + (t.n - t.p < 0 ? " neg" : "")); td(tr, aP ? pct(t.n, t.p) : "", "droite");
+      corps.appendChild(tr);
+    }
+    function ferme(niveau) { if (acc[niveau]) { ligneTotal(niveau, acc[niveau].cle, acc[niveau]); acc[niveau] = null; } }
+    l.forEach(function (x) {
+      if (totaux) {
+        var sc = x.compte.slice(0, 2), cl = x.compte.slice(0, 1);
+        if (acc.sc && acc.sc.cle !== sc) ferme("sc");
+        if (acc.cl && acc.cl.cle !== cl) { ferme("sc"); ferme("cl"); }
+        acc.sc = acc.sc || { cle: sc, n: 0, p: 0 }; acc.cl = acc.cl || { cle: cl, n: 0, p: 0 };
+        acc.sc.n += x.n; acc.sc.p += x.p; acc.cl.n += x.n; acc.cl.p += x.p;
+      }
+      var tr = document.createElement("tr");
+      tr.className = "ligne" + (x.compte === choisi ? " choisie" : "");
+      tr.tabIndex = x.compte === choisi || (!choisi && corps.querySelector("tr.ligne") === null) ? 0 : -1;
+      tr.setAttribute("data-compte", x.compte);
+      td(tr, x.cycle, "mono");
+      td(tr, x.compte, "compte");
+      td(tr, x.libelle || "sans intitulé", "lib");
+      var v = x.n - x.p;
+      td(tr, mt(x.n, true), "droite" + (x.n < 0 ? " neg" : ""));
+      td(tr, aP ? mt(x.p, true) : "", "droite" + (x.p < 0 ? " neg" : ""));
+      td(tr, aP && (x.n || x.p) ? mt(v) : "", "droite" + (v < 0 ? " neg" : ""));
+      td(tr, aP ? pct(x.n, x.p) : "", "droite");
+      tr.addEventListener("click", function () { choisi = x.compte; ouvreCompte(x.compte); });
+      corps.appendChild(tr);
+    });
+    if (totaux) { ferme("sc"); ferme("cl"); }
+    if (!l.length) {
+      var tr = document.createElement("tr"), c = td(tr, exos.length ? "Aucun compte ne répond à ces critères." : "Déposez un FEC pour afficher la balance.", "muet"); c.colSpan = 7; corps.appendChild(tr);
+    }
+    if (!corps.querySelector("tr.ligne[tabindex='0']")) { var p = corps.querySelector("tr.ligne"); if (p) p.tabIndex = 0; }
+    $("copierBalance").disabled = !l.length;
+    $("etatBalance").textContent = "";
+  }
+
+  function montreBalance(garderFocus) {
+    ouvert = "";
+    $("vueCompte").hidden = true;
+    $("vueBalance").hidden = false;
+    dessineCycles();
+    dessineBalance();
+    if (garderFocus) {
+      var tr = $("balance").querySelector("tr.choisie") || $("balance").querySelector("tr.ligne");
+      if (tr) { tr.focus({ preventScroll: true }); tr.scrollIntoView({ block: "nearest" }); }
+    }
+  }
+
+  // Flèches dans la balance : d'un compte à l'autre ; Entrée ouvre.
+  $("balance").addEventListener("keydown", function (e) {
+    var tr = e.target.closest && e.target.closest("tr.ligne");
+    if (!tr) return;
+    var lignes = Array.prototype.slice.call($("balance").querySelectorAll("tr.ligne")), i = lignes.indexOf(tr), cible = null;
+    var simpleTouche = !e.ctrlKey && !e.metaKey && !e.altKey;
+    if (e.key === "ArrowDown" || simpleTouche && e.key === "j") cible = lignes[i + 1];
+    else if (e.key === "ArrowUp" || simpleTouche && e.key === "k") cible = lignes[i - 1];
+    else if (e.key === "Home") cible = lignes[0];
+    else if (e.key === "End") cible = lignes[lignes.length - 1];
+    else if (e.key === "Enter") { e.preventDefault(); choisi = tr.getAttribute("data-compte"); ouvreCompte(choisi); return; }
+    if (!cible) return;
+    e.preventDefault();
+    lignes.forEach(function (x) { x.tabIndex = -1; x.classList.remove("choisie"); });
+    cible.tabIndex = 0; cible.classList.add("choisie"); cible.focus(); cible.scrollIntoView({ block: "nearest" });
+    choisi = cible.getAttribute("data-compte");
+  });
+
+  // ---------- Fiche d'un compte ----------
+  function ouvreCompte(compte) {
+    ouvert = compte; choisi = compte; ligneChoisie = null;
+    $("vueBalance").hidden = true;
+    $("vueCompte").hidden = false;
+    dessineFiche();
+    $("retour").focus({ preventScroll: true });
+    window.scrollTo({ top: $("vueCompte").getBoundingClientRect().top + window.scrollY - 90, behavior: "auto" });
+  }
+
+  function lignesCompte(x, compte) {
+    return x.lignes.filter(function (l) { return l.compte === compte; }).sort(function (a, b) { return F.rang(a.date) - F.rang(b.date) || a.ligne - b.ligne; });
+  }
+
+  function dessineFiche() {
+    var compte = ouvert, x = exos[0];
+    var info = comptes.filter(function (c) { return c.compte === compte; })[0];
+    var lib = info ? info.libelle : (x && x.bal[compte] ? x.bal[compte].libelle : "");
+    $("titreCompte").textContent = compte + " - " + (lib || "sans intitulé");
+    var i = listeVisible.indexOf(compte);
+    $("precedent").disabled = i <= 0;
+    $("suivant").disabled = i === -1 || i >= listeVisible.length - 1;
+
+    // Grand livre de l'exercice N, toutes les lignes.
+    var l = x ? lignesCompte(x, compte) : [];
+    var corps = $("grandLivre"), cumul = 0, td_ = 0, tc = 0;
+    corps.textContent = "";
+    l.forEach(function (li, n) {
+      cumul += li.debit - li.credit; td_ += li.debit; tc += li.credit;
+      if (n >= MAX_LIGNES) return;
+      var tr = document.createElement("tr");
+      tr.className = "ligne" + (li === ligneChoisie ? " choisie" : "");
+      tr.tabIndex = n === 0 ? 0 : -1;
+      tr.ligneFec = li;
+      td(tr, F.dateFr(li.date), "mono"); td(tr, li.journal, "mono"); td(tr, li.piece, "mono");
+      td(tr, li.libelle + (li.auxLib && li.libelle.indexOf(li.auxLib) === -1 ? " - " + li.auxLib : ""), "lib");
+      td(tr, mt(li.debit, true), "droite"); td(tr, li.lettrage, "mono"); td(tr, mt(li.credit, true), "droite");
+      td(tr, mt(cumul), "droite" + (cumul < 0 ? " neg" : ""));
+      tr.addEventListener("click", function () { choisitLigne(li); });
+      tr.addEventListener("keydown", function (e) {
+        var s = e.key === "ArrowDown" ? tr.nextElementSibling : e.key === "ArrowUp" ? tr.previousElementSibling : null;
+        if (e.key === "Enter") { e.preventDefault(); choisitLigne(li); return; }
+        if (s && s.classList.contains("ligne")) { e.preventDefault(); tr.tabIndex = -1; s.tabIndex = 0; s.focus(); }
+      });
+      corps.appendChild(tr);
+    });
+    if (l.length) {
+      var tot = document.createElement("tr"); tot.className = "tc";
+      var c0 = td(tot, "Total (" + l.length + " lignes)"); c0.colSpan = 4;
+      td(tot, mt(td_), "droite"); td(tot, ""); td(tot, mt(tc), "droite"); td(tot, mt(td_ - tc), "droite" + (td_ - tc < 0 ? " neg" : ""));
+      corps.appendChild(tot);
+    } else {
+      var tr0 = document.createElement("tr"), c = td(tr0, x ? "Aucune ligne pour ce compte dans l'exercice N." : "Déposez un FEC.", "muet"); c.colSpan = 8; corps.appendChild(tr0);
+    }
+    $("legendeGl").textContent = (l.length > MAX_LIGNES ? "Les " + MAX_LIGNES + " premières lignes sont affichées ; le total et la copie les reprennent toutes. " : "") +
+      (x && x.cloture ? "Écritures de clôture écartées. " : "") + "J : compte suivant, K : compte précédent, Échap : retour à la balance. Cliquez sur une ligne pour voir l'écriture complète.";
+    texteGl = l.length ? F.texteGrandLivre(l) : "";
+    $("copierGl").disabled = !texteGl;
+    $("etatCompte").textContent = "";
+    dessineEcriture();
+  }
+
+  // Écriture complète d'une ligne : toutes les lignes de la même écriture, avec la contrepartie.
+  function indexEcritures(x) {
+    if (x.index) return x.index;
+    var ix = {};
+    x.toutes.forEach(function (l) { var k = F.cleEcriture(l); (ix[k] = ix[k] || []).push(l); });
+    return (x.index = ix);
+  }
+  function choisitLigne(li) {
+    ligneChoisie = li;
+    Array.prototype.forEach.call($("grandLivre").querySelectorAll("tr.ligne"), function (t) { t.classList.toggle("choisie", t.ligneFec === li); });
+    dessineEcriture();
+    $("ecriture").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  }
+  function dessineEcriture() {
+    var z = $("ecriture"), li = ligneChoisie, x = exos[0];
+    z.textContent = "";
+    z.hidden = !li || !x;
+    if (z.hidden) return;
+    var l = (indexEcritures(x)[F.cleEcriture(li)] || [li]).slice().sort(function (a, b) { return a.ligne - b.ligne; });
+    var h = document.createElement("h3");
+    h.textContent = "Écriture " + li.journal + (li.num ? " n° " + li.num : "") + " du " + F.dateFr(li.date) + (li.piece ? ", pièce " + li.piece : "");
+    z.appendChild(h);
+    var t = document.createElement("table"), th = document.createElement("thead"), tb = document.createElement("tbody");
+    th.innerHTML = "<tr><th>Compte</th><th>Intitulé</th><th>Libellé</th><th style='text-align:right'>Débit</th><th style='text-align:right'>Crédit</th><th>Let.</th></tr>";
+    var d = 0, c = 0;
+    l.forEach(function (e) {
+      d += e.debit; c += e.credit;
+      var tr = document.createElement("tr"); if (e === li) tr.className = "ici";
+      var cc = td(tr, "");
+      if (e.compte !== ouvert) {
+        var b = document.createElement("button"); b.type = "button"; b.className = "lien-compte"; b.textContent = e.compte; b.title = "Ouvrir le grand livre du compte " + e.compte;
+        b.addEventListener("click", function () { ouvreCompte(e.compte); });
+        cc.appendChild(b);
+      } else cc.textContent = e.compte;
+      td(tr, e.compteLib + (e.aux ? " (" + e.aux + ")" : ""));
+      td(tr, e.libelle);
+      td(tr, mt(e.debit, true), "droite"); td(tr, mt(e.credit, true), "droite"); td(tr, e.lettrage);
+      tb.appendChild(tr);
+    });
+    var tr = document.createElement("tr"); tr.className = "ici";
+    var c0 = td(tr, "Total" + (d === c ? "" : " — écart de " + M.affiche(Math.abs(d - c)))); c0.colSpan = 3;
+    td(tr, mt(d), "droite"); td(tr, mt(c), "droite"); td(tr, "");
+    tb.appendChild(tr);
+    t.appendChild(th); t.appendChild(tb); z.appendChild(t);
+    Array.prototype.forEach.call(z.querySelectorAll("td.droite"), function (x) { x.style.textAlign = "right"; });
+  }
+
+  function voisin(pas) {
+    var i = listeVisible.indexOf(ouvert), c = listeVisible[i + pas];
+    if (c) ouvreCompte(c);
+  }
+
+  // ---------- Évènements ----------
+  $("cycles").addEventListener("keydown", function (e) {
+    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    var b = Array.prototype.filter.call($("cycles").querySelectorAll("button"), function (x) { return !x.disabled; }), i = b.indexOf(document.activeElement);
+    if (i === -1) return;
+    e.preventDefault();
+    var c = b[i + (e.key === "ArrowDown" ? 1 : -1)]; if (c) c.focus();
+  });
+  $("retour").addEventListener("click", function () { montreBalance(true); });
+  $("precedent").addEventListener("click", function () { voisin(-1); });
+  $("suivant").addEventListener("click", function () { voisin(1); });
+  document.addEventListener("keydown", function (e) {
+    if ($("vueCompte").hidden || $("palette").open) return;
+    var saisie = e.target.closest && e.target.closest("input, textarea, select");
+    if (e.key === "Escape" && !saisie) { e.preventDefault(); montreBalance(true); }
+    else if (e.altKey && e.key === "ArrowDown") { e.preventDefault(); voisin(1); }
+    else if (e.altKey && e.key === "ArrowUp") { e.preventDefault(); voisin(-1); }
+    else if (!saisie && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "j" || e.key === "k")) { e.preventDefault(); voisin(e.key === "j" ? 1 : -1); }
+  });
+
+  // ---------- Recherche d'un compte : Cmd+K (Mac) ou Ctrl+K ----------
+  // Sur cette page, le raccourci ouvre la recherche des comptes plutôt que celle du menu (« / » reste
+  // pour le menu). Écouté sur window en capture, donc avant le raccourci général de commun.js.
+  var MAX_PALETTE = 50, trouves = [], rangPalette = 0;
+  function simple(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
+  function cherche(q) {
+    q = simple(q).trim();
+    if (!q) return comptes.slice(0, MAX_PALETTE);
+    var mots = q.split(/\s+/), debut = [], dedans = [];
+    comptes.forEach(function (x) {
+      var lib = simple(x.libelle);
+      if (x.compte.indexOf(q.replace(/\s/g, "")) === 0) debut.push(x);
+      else if (mots.every(function (m) { return lib.indexOf(m) !== -1 || x.compte.indexOf(m) === 0; })) dedans.push(x);
+    });
+    return debut.concat(dedans).slice(0, MAX_PALETTE);
+  }
+  function dessinePalette() {
+    var ul = $("listePalette");
+    trouves = cherche($("champPalette").value);
+    rangPalette = Math.min(rangPalette, Math.max(trouves.length - 1, 0));
+    ul.textContent = "";
+    if (!trouves.length) { var v = document.createElement("li"); v.className = "vide-palette"; v.textContent = exos.length ? "Aucun compte trouvé." : "Déposez un FEC."; v.setAttribute("aria-disabled", "true"); ul.appendChild(v); return; }
+    trouves.forEach(function (x, k) {
+      var li = document.createElement("li");
+      li.id = "palette-" + k; li.setAttribute("role", "option"); li.setAttribute("aria-selected", String(k === rangPalette));
+      var a = document.createElement("span"); a.className = "compte"; a.textContent = x.compte;
+      var b = document.createElement("span"); b.textContent = x.libelle || "sans intitulé";
+      var c = document.createElement("span"); c.className = "cyc"; c.textContent = x.cycle;
+      li.appendChild(a); li.appendChild(b); li.appendChild(c);
+      li.addEventListener("mousemove", function () { if (rangPalette !== k) { rangPalette = k; marquePalette(); } });
+      li.addEventListener("click", function () { rangPalette = k; ouvreTrouve(); });
+      ul.appendChild(li);
+    });
+    marquePalette();
+  }
+  function marquePalette() {
+    Array.prototype.forEach.call($("listePalette").querySelectorAll("li[role=option]"), function (li, k) { li.setAttribute("aria-selected", String(k === rangPalette)); if (k === rangPalette) li.scrollIntoView({ block: "nearest" }); });
+    $("champPalette").setAttribute("aria-activedescendant", trouves.length ? "palette-" + rangPalette : "");
+  }
+  function ouvrePalette() {
+    var d = $("palette");
+    if (!d.open) d.showModal();
+    $("champPalette").value = ""; rangPalette = 0; dessinePalette();
+    $("champPalette").focus();
+  }
+  function ouvreTrouve() {
+    var x = trouves[rangPalette];
+    if (!x) return;
+    $("palette").close();
+    // Le cycle du compte devient le cycle choisi : Précédent et Suivant restent dans ce cycle.
+    cycleChoisi = x.cycle;
+    dessineCycles();
+    listeVisible = filtres().map(function (c) { return c.compte; });
+    ouvreCompte(x.compte);
+  }
+  $("champPalette").addEventListener("input", function () { rangPalette = 0; dessinePalette(); });
+  $("champPalette").addEventListener("keydown", function (e) {
+    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (trouves.length) { rangPalette = (rangPalette + (e.key === "ArrowDown" ? 1 : -1) + trouves.length) % trouves.length; marquePalette(); } }
+    else if (e.key === "Enter") { e.preventDefault(); ouvreTrouve(); }
+  });
+  $("palette").addEventListener("click", function (e) { if (e.target === $("palette")) $("palette").close(); });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-chercher]"), function (b) { b.addEventListener("click", ouvrePalette); });
+  if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) Array.prototype.forEach.call(document.querySelectorAll(".touche-k"), function (k) { k.textContent = "⌘K"; });
+  window.addEventListener("keydown", function (e) {
+    var touche = (e.key || "").toLowerCase();
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || (touche !== "k" && e.code !== "KeyK")) return;
+    e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation();
+    if ($("palette").open) $("palette").close(); else ouvrePalette();
+  }, true);
+
+  function copie(texte, etat, message) {
+    M.pressePapiers(texte, function () { $(etat).textContent = message; }, function () { $(etat).textContent = "Copie impossible dans ce navigateur"; });
+  }
+  $("copierGl").addEventListener("click", function () { copie(texteGl, "etatCompte", "Grand livre copié"); });
+  $("copierBalance").addEventListener("click", function () {
+    var aP = !!exos[1];
+    var t = ["Cycle\tCompte\tIntitulé\tSolde N" + (aP ? "\tSolde N-1\tVariation\t% var." : "")].concat(filtres().map(function (x) {
+      return [x.cycle, x.compte, String(x.libelle || "").replace(/[\t\r\n]+/g, " "), F.brut(x.n)]
+        .concat(aP ? [F.brut(x.p), F.brut(x.n - x.p), pct(x.n, x.p)] : []).join("\t");
+    })).join("\n");
+    copie(t, "etatBalance", "Balance copiée");
+  });
+
+  // Dépôt par glisser-déposer ou par le sélecteur de fichiers.
+  $("fichier").addEventListener("change", function () { lisFichiers($("fichier").files); });
+  ["dragenter", "dragover"].forEach(function (t) { $("depot").addEventListener(t, function (e) { e.preventDefault(); $("depot").classList.add("survol"); }); });
+  ["dragleave", "drop"].forEach(function (t) { $("depot").addEventListener(t, function () { $("depot").classList.remove("survol"); }); });
+  $("depot").addEventListener("drop", function (e) { e.preventDefault(); lisFichiers(e.dataTransfer.files); });
+
+  // ---------- Exemple fictif ----------
+  function chargeExemple() {
+    var fab = window.FecFictif;
+    // N-1 : mêmes écritures, montants changés d'une écriture à l'autre, pour que les variations parlent.
+    // L'écart d'arrondi va sur la plus grosse ligne : chaque écriture reste équilibrée.
+    var autreAnnee = function (o) {
+      o.E.forEach(function (e, k) {
+        if (e.j === "AN") return;
+        var f = 0.7 + ((k * 37) % 50) / 100, d = 0, c = 0, grosse = null;
+        e.l.forEach(function (l) { l.d = Math.round(l.d * f); l.k = Math.round(l.k * f); d += l.d; c += l.k; if (!grosse || l.d + l.k > grosse.d + grosse.k) grosse = l; });
+        if (d !== c) { if (grosse.d) grosse.d += c - d; else grosse.k += d - c; }
+      });
+    };
+    exos = [prepare("900000001FEC20261231.txt", fab(2026)), prepare("900000001FEC20251231.txt", fab(2025, autreAnnee))];
+    $("etatLecture").textContent = "Exemple fictif affiché : déposez vos FEC pour le remplacer.";
+    demarre();
+  }
+  document.addEventListener("mini-outils-reinitialise", function () { cycleChoisi = ""; setTimeout(chargeExemple, 0); });
+  window.navigateurFec = function () { return { exos: exos, comptes: comptes }; };   // pour les contrôles
+  chargeExemple();
+})();
+</script>
+</body>
+</html>

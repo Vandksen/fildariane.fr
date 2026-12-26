@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.182.1";
+  var VERSION = "1.183.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -111,6 +111,7 @@ window.MiniOutils = (function () {
   var ANALYSE = [
     { fichier: "dates-week-end.html", nom: "Dates de week-end", sous: "Contrôles", type: "detail", mots: "dimanche ferie dates" },
     { fichier: "lecteur-fec.html", nom: "Lecteur de FEC", sous: "Lecture des données", type: "detail", mots: "fec fichier ecritures" },
+    { fichier: "navigateur-fec.html", nom: "Navigateur de FEC", sous: "Lecture des données", type: "detail", nouveau: "2026-12-26", mots: "fec navigateur balance grand livre ecriture cycles revision revue comptes" },
     { fichier: "analyse-achats.html", nom: "Analyse des achats et ventes", sous: "Lecture des données", type: "detail", mots: "achats ventes fournisseurs clients" }
   ];
   // Catégorie « Contrôles du FEC » du menu : Minotaure et la liste expliquée de ses contrôles (une vue de la même page).
@@ -1203,7 +1204,7 @@ window.MiniOutils = (function () {
         ["TVA", ["recap-ca3.html", "tva-avantages-nature.html", "marchand-de-biens.html", "regularisation-tva.html"]],
         ["Tableau de bord", ["cutoff.html"]]]],
       ["c-cloture", "Clôture", [["Écritures d'inventaire", ["fnp.html", "interets-courus.html", "decomposition-immeuble.html", "subventions.html", "revalorisation-loyer.html", "avantage-nature.html", "plafond-vehicule.html"]],
-        ["Révision", ["lecteur-fec.html", "minotaure.html", "minotaure.html#controles", "analyse-achats.html", "combinaisons.html", "revue-tiers.html", "points-suspens.html"]]]],
+        ["Révision", ["lecteur-fec.html", "navigateur-fec.html", "minotaure.html", "minotaure.html#controles", "analyse-achats.html", "combinaisons.html", "revue-tiers.html", "points-suspens.html"]]]],
       ["c-liasse", "Liasse", [["Impôts et taxes", ["tva-annee.html", "tvs.html", "cfe-plafonnement.html", "medecins-secteur1.html", "taxes-marque.html", "plus-values-is.html"]]]],
       ["c-restitution", "Restitution", [["", ["note-synthese.html", "reunion-synthese.html", "juridique-annuel.html"]]]],
       ["c-conseil", "Conseil", [["Dirigeant", ["remuneration-dirigeant.html", "recommandations.html", "transmission.html"]], ["Recouvrement", ["penalites-retard.html"]]]]
@@ -3552,7 +3553,7 @@ window.MiniOutils = (function () {
   // navigateur quitterait la page pour afficher le fichier. Les « .ariane » passent avant (dossiers.js).
   // Le fichier rejoint l'autre page par une base du navigateur, effacée dès la lecture : il ne quitte pas le poste.
   var DEPOTS_PDF = [["recap-ca3.html", "Déclarations de TVA"], ["cotisations-urssaf.html", "Courrier de cotisations"], ["releve-carte.html", "Relevé de carte bancaire"]];
-  var LIT_FEC = ["lecteur-fec.html", "controle-coherence.html", "supervision-tenue.html", "minotaure.html", "cutoff.html"];
+  var LIT_FEC = ["lecteur-fec.html", "navigateur-fec.html", "controle-coherence.html", "supervision-tenue.html", "minotaure.html", "cutoff.html"];
   var CLE_DEPOT = "mini-outils-depot-attente", BASE_DEPOT = "mini-outils-depot";
   function pageCourante() { return location.pathname.split("/").pop() || "index.html"; }
   function entreeFichier() {
