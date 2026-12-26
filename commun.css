@@ -831,18 +831,29 @@ button.entree { border: 0; background: none; font: inherit; font-size: 14px; tex
   body.menu-replie #menu .recherche-menu { min-width: 110px; }
   body.menu-replie #menu #recherche-menu:placeholder-shown { padding-right: 6px; }
 }
-/* Fenêtre de moins de 1 060 px : « Contrôles du FEC » devient « FEC », l'icône du plan de comptes s'efface (il reste
-   dans « Plus ») et la recherche se réduit à sa loupe ; elle s'élargit par-dessus les titres quand on y entre. */
+/* Fenêtre de moins de 1 060 px : « Contrôles du FEC » devient « FEC », la recherche se réduit à sa loupe ; elle s'élargit par-dessus les titres quand on y entre. */
 @media screen and (min-width: 821px) and (max-width: 1060px) {
   body.menu-replie #menu .defile { gap: 0; }
   body.menu-replie #menu .rubrique { padding: 0 5px; }
-  body.menu-replie #menu :is(.debut-titre, .ouvrir-pcg) { display: none; }
-  body.menu-replie #menu .recherche-menu { min-width: 38px; }
-  body.menu-replie #menu .recherche-menu .loupe { left: 11px; }
-  body.menu-replie #menu .invite-recherche { left: 34px; }
+  body.menu-replie #menu .debut-titre { display: none; }
+  body.menu-replie #menu { --icone-pcg: 38px; }   /* place de l'icône du plan de comptes, avant le champ */
+  body.menu-replie #menu .recherche-menu { min-width: calc(38px + var(--icone-pcg)); }
+  body.menu-replie #menu .recherche-menu .loupe { left: calc(11px + var(--icone-pcg)); }
+  body.menu-replie #menu .invite-recherche { left: calc(32px + var(--icone-pcg)); }
+  body.menu-replie #menu:is(.en-recherche, :has(#recherche-menu:focus)) { --icone-pcg: 0px; }
+  body.menu-replie #menu:is(.en-recherche, :has(#recherche-menu:focus)) .ouvrir-pcg { display: none; }
   body.menu-replie #menu .recherche-menu:has(#recherche-menu:focus), body.menu-replie #menu.en-recherche .recherche-menu { flex: none; width: 238px; margin-left: -200px; z-index: 4; }
 }
 @media screen and (min-width: 821px) and (max-width: 850px) { body.menu-replie #menu .rubrique { padding: 0 3px; } }   /* place du bouton de la pile */
+/* Écritures empilées, bandeau étroit : « Contrôles du FEC » devient « FEC » un peu plus tôt, puis le bouton de la pile se réduit
+   à son icône et à son nombre (son nom reste dans la bulle). */
+@media screen and (min-width: 821px) and (max-width: 1100px) { body.menu-replie #menu:has(#pile-bandeau:not([hidden])) .debut-titre { display: none; } }
+@media screen and (min-width: 821px) and (max-width: 949px) { body.menu-replie #menu .pile-bandeau .pile-libelle { display: none; } }
+/* Écritures empilées et moins de 900 px : plus de place pour l'icône du plan de comptes, qui reste dans « Plus ». */
+@media screen and (min-width: 821px) and (max-width: 899px) {
+  body.menu-replie #menu:has(#pile-bandeau:not([hidden])) { --icone-pcg: 0px; }
+  body.menu-replie #menu:has(#pile-bandeau:not([hidden])) .ouvrir-pcg { display: none; }
+}
 /* Fenêtre de moins de 1 860 px : le bandeau ne tient plus avec le pied
    (calcul local, version), qui le faisait déborder à droite avec le bouton de remise à gauche. Le pied
    reste dans le menu de gauche. */

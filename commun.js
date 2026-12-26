@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.181.4";
+  var VERSION = "1.182.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -3859,12 +3859,15 @@ window.MiniOutils = (function () {
   // Plan de comptes : panneau à droite de l'outil, qui pousse la page. S'il reste moins de 720 px à l'outil, fenêtre à part.
   // Ouvert ou fermé : gardé dans l'onglet, d'un outil à l'autre. Sous 1 800 px, le menu de gauche passe en bandeau
   // tant que le panneau est ouvert, sans toucher au choix gardé sur le poste. avant.js pose les mêmes classes avant l'affichage.
+  // Détaché : le choix de la fenêtre à part est gardé sur le poste, jusqu'à « Remettre dans la page » (pcg.html).
   function panneauPcg() {
-    var CLE = "mini-outils-pcg", LARGEUR = 380, MINI = 720, LARGE = 1800, corps = document.body, icone1 = $("ouvrir-pcg"), lien = $("lien-pcg");
+    var CLE = "mini-outils-pcg", CLE_FENETRE = "mini-outils-pcg-fenetre", LARGEUR = 380, MINI = 720, LARGE = 1800, corps = document.body, icone1 = $("ouvrir-pcg"), lien = $("lien-pcg");
     if (!icone1 || DANS_PANNEAU) { corps.classList.remove("pcg-ouvert"); return; }
     var etat = {}, panneau = null, champ = null, idChamp = "", geste = false, enCours = false;
     try { etat = JSON.parse(sessionStorage.getItem(CLE) || "null") || {}; } catch (e) {}
     var garde = function () { try { sessionStorage.setItem(CLE, JSON.stringify(etat)); } catch (e) {} };
+    var aPart = function () { try { return localStorage.getItem(CLE_FENETRE) === "1"; } catch (e) { return false; } };
+    var noteAPart = function (oui) { try { if (oui) localStorage.setItem(CLE_FENETRE, "1"); else localStorage.removeItem(CLE_FENETRE); } catch (e) {} };
     var surPcg = /(^|\/)pcg(\.html)?$/.test(location.pathname);
     var visible = function () { return corps.classList.contains("pcg-ouvert"); };
     // Place du menu panneau ouvert, et largeur qui reste alors à l'outil.
@@ -3887,7 +3890,7 @@ window.MiniOutils = (function () {
       }
       corps.classList.toggle("pcg-ouvert", oui);
       if (window.innerWidth > 820 && (oui || avant)) poseMenu(oui ? enHaut(etat.gauche) : menuVoulu());
-      var ici = tient(false), titre = "Plan de comptes : " + (oui ? "fermer" : ici ? "ouvrir à droite de l'outil" : "ouvrir dans une fenêtre à part");
+      var ici = oui || (tient(false) && !aPart()), titre = "Plan de comptes : " + (oui ? "fermer" : ici ? "ouvrir à droite de l'outil" : "ouvrir dans une fenêtre à part");
       [icone1, lien].forEach(function (b) {
         if (!b) return;
         b.title = titre;
@@ -3912,17 +3915,35 @@ window.MiniOutils = (function () {
     var ferme = function () { etat.ouvert = 0; etat.gauche = 0; garde(); place(); };
     var visibleA = function (e) { return !!(e && e.isConnected && e.offsetParent && !e.disabled); };
     var versIcone = function () { (visibleA(icone1) ? icone1 : lien).focus(); };   // celle du bandeau, ou le lien du menu de gauche
-    // Appelé par le plan de comptes, dans le panneau.
+    var champPret = function () {
+      if (champ && !champ.isConnected && idChamp) champ = $(idChamp);
+      return visibleA(champ);
+    };
+    // Appelé par le plan de comptes, dans le panneau ou dans la fenêtre à part.
     window.MiniPanneauPcg = {
       prendCurseur: function () { return geste; },   // ouvert d'un clic, et non rouvert avec la page
       ferme: function () { ferme(); versIcone(); },
-      detache: function (recherche) { if (!fenetre(recherche)) return false; ferme(); return true; },
+      // Différé : la fenêtre a ainsi pour origine la page, et non le cadre du panneau, qui disparaît au changement d'outil.
+      detache: function (recherche, bloquee) {
+        setTimeout(function () { if (!fenetre(recherche)) { bloquee(); return; } noteAPart(true); ferme(); }, 0);
+      },
+      // Depuis la fenêtre à part : le panneau revient avec la recherche. Rend false s'il n'a pas la place.
+      remet: function (recherche) {
+        if (!tient(false)) return false;
+        noteAPart(false);
+        try { sessionStorage.setItem("mini-outils-pcg-recherche", JSON.stringify(recherche)); } catch (e) {}
+        geste = true; etat.ouvert = 1; etat.gauche = 0; garde();
+        place();
+        var f = cadre();
+        if (f.reprendRecherche) { f.reprendRecherche(recherche); f.focus(); f.document.getElementById("recherche").focus({ preventScroll: true }); }
+        return true;
+      },
+      champPret: champPret,   // Échap a un champ où revenir
       // Échap : le curseur revient au dernier champ de l'outil, contenu sélectionné pour que coller le remplace.
       // Une zone de plusieurs lignes garde son texte : le curseur seul y revient.
       retour: function () {
-        if (champ && !champ.isConnected && idChamp) champ = $(idChamp);
         window.focus();
-        if (!visibleA(champ)) { versIcone(); return; }
+        if (!champPret()) { versIcone(); return; }
         champ.focus();
         if (champ.tagName === "INPUT") champ.select();
       },
@@ -3939,6 +3960,7 @@ window.MiniOutils = (function () {
       e.preventDefault();
       if (visible()) { ferme(); versIcone(); return; }
       if (!tient(false)) { if (!fenetre()) window.open("pcg.html?fenetre", "_blank"); return; }
+      if (aPart() && fenetre()) return;   // bloquée par le navigateur : le panneau s'ouvre
       geste = true; etat.ouvert = 1; etat.gauche = 0; garde();
       var deja = !!panneau;
       place();
@@ -3952,6 +3974,7 @@ window.MiniOutils = (function () {
       etat.gauche = corps.classList.contains("menu-replie") ? 1 : 0; garde();
     }, true);
     window.addEventListener("resize", place);
+    window.addEventListener("storage", function (e) { if (e.key === CLE_FENETRE) place(); });   // choix fait dans un autre onglet
     var large = window.matchMedia("(min-width: 1440px)");   // le menu vient de suivre la largeur : le panneau reprend la main
     if (large.addEventListener) large.addEventListener("change", place);
     place();

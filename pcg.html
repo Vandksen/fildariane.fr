@@ -129,12 +129,18 @@ html.fenetre-pcg .pcg-aide { display: none; }
 .fenetre-tete #recherche { padding-right: 40px; }
 #contenu .fenetre-tete .fenetre-regroupement button { flex: none; height: 30px; min-height: 30px; padding: 0 10px; }
 /* Dans le panneau à droite d'un outil : compteur dans le champ, boutons « fenêtre à part » et « fermer » au bout. */
-html.dans-panneau .fenetre-tete .etat { grid-area: 1 / 1; justify-self: end; align-self: center; min-width: 0; margin-right: 12px; pointer-events: none; z-index: 1; }
-html.dans-panneau .fenetre-tete:has(#recherche:not(:placeholder-shown)) .etat { margin-right: 42px; }
-html.dans-panneau .fenetre-tete #recherche { padding-right: 104px; }
+html:is(.dans-panneau, .avec-retour) .fenetre-tete .etat { grid-area: 1 / 1; justify-self: end; align-self: center; min-width: 0; margin-right: 12px; pointer-events: none; z-index: 1; }
+html:is(.dans-panneau, .avec-retour) .fenetre-tete:has(#recherche:not(:placeholder-shown)) .etat { margin-right: 42px; }
+html:is(.dans-panneau, .avec-retour) .fenetre-tete #recherche { padding-right: 104px; }
 .panneau-boutons { grid-area: 1 / 2; display: flex; gap: 2px; margin-right: -8px; }
 .panneau-boutons button { display: grid; place-items: center; width: 40px; height: 40px; padding: 0; border: 0; border-radius: var(--rayon-bouton); background: none; color: var(--blue-texte); cursor: pointer; }
 .panneau-boutons button:hover { background: var(--chip); }
+/* Fenêtre à part choisie sur ce poste : bouton pour revenir au panneau. */
+#contenu .fenetre-tete .remettre { grid-area: 1 / 2; align-self: center; height: 38px; min-height: 0; padding: 0 14px; font-size: 13px; white-space: nowrap; }
+#contenu .fenetre-tete .remettre[hidden] { display: none; }
+#message-copie :is(b, span) { display: block; overflow: hidden; text-overflow: ellipsis; }
+#message-copie b { font-weight: 600; }
+#message-copie .suite { margin-top: 3px; font-size: 13px; opacity: .85; }
 html.fenetre-pcg #message-copie { top: auto; right: 16px; bottom: 16px; }
 @media (max-width: 480px) { .fenetre-tete .fenetre-reglages { flex-wrap: wrap; } .fenetre-tete .fenetre-categorie { flex-basis: 100%; }
   .fenetre-tete .fenetre-regroupement { flex: 1; } #contenu .fenetre-tete .fenetre-regroupement button { flex: 1 1 0; } }
@@ -1072,20 +1078,29 @@ function demarre() {
   }
 
   // ---------- Copie d'un libellé ----------
-  var minuterie;
-  function annonce(texte) {
-    var m = $("message-copie");
-    m.textContent = texte;
+  var minuterie, hote = null;   // hote : la page de l'outil, quand le plan de comptes est dans son panneau
+  // detail : seconde ligne ; dans le panneau, une troisième rappelle Échap si un champ de l'outil attend le compte.
+  function annonce(texte, detail) {
+    var m = $("message-copie"), ligne = function (balise, t, classe) {
+      var e = document.createElement(balise);
+      e.textContent = t; e.className = classe || "";
+      m.append(e, " ");
+    };
+    m.textContent = detail ? "" : texte;
+    if (detail) {
+      ligne("b", texte); ligne("span", detail);
+      if (hote && hote.champPret()) ligne("span", "Échap : revenir au champ", "suite");
+    }
     m.classList.add("visible");
     clearTimeout(minuterie);
-    minuterie = setTimeout(function () { m.classList.remove("visible"); }, 1600);
+    minuterie = setTimeout(function () { m.classList.remove("visible"); }, detail ? 2600 : 1600);
   }
   function copieNumero(tr) {
-    copie(numeroDe(tr), tr.querySelector(".pcg-numero"), "Numéro copié : " + numeroDe(tr) + " — " + libelleDe(tr));
+    copie(numeroDe(tr), tr.querySelector(".pcg-numero"), numeroDe(tr) + " copié", libelleDe(tr));
   }
-  function copie(texte, bouton, message) {
+  function copie(texte, bouton, message, detail) {
     var ok = function () {
-      annonce(message || "Libellé copié : " + bouton.closest("tr").querySelector(".pcg-numero").textContent + " — " + texte);
+      annonce(message || "Libellé copié", detail || bouton.closest("tr").querySelector(".pcg-numero").textContent + " — " + texte);
       bouton.classList.add("fait");
       setTimeout(function () { bouton.classList.remove("fait"); }, 1600);
     };
@@ -1197,7 +1212,6 @@ function demarre() {
       $("recherche").select();
     });
     // Panneau à droite d'un outil (panneauPcg, commun.js) : deux boutons au bout de la recherche, compteur dans le champ.
-    var hote = null;
     try { if (window.parent !== window) hote = window.parent.MiniPanneauPcg || null; } catch (e) {}
     var CLE_RECHERCHE = "mini-outils-pcg-recherche";
     var reprend = window.reprendRecherche = function (r) {
@@ -1213,7 +1227,7 @@ function demarre() {
       boutons.innerHTML = '<button type="button" aria-label="Ouvrir dans une fenêtre à part" title="Ouvrir dans une fenêtre à part">' + trait("M9.5 2.5h4v4M13.5 2.5 8 8M6.5 3.5h-4v10h10v-4") + '</button>' +
         '<button type="button" aria-label="Fermer le plan de comptes" title="Fermer le plan de comptes">' + trait("M3.5 3.5l9 9M12.5 3.5l-9 9") + '</button>';
       boutons.firstChild.addEventListener("click", function () {
-        if (!hote.detache({ q: $("recherche").value, categorie: categorie })) annonce("Fenêtre bloquée par le navigateur");
+        hote.detache({ q: $("recherche").value, categorie: categorie }, function () { annonce("Fenêtre bloquée par le navigateur"); });
       });
       boutons.lastChild.addEventListener("click", function () { hote.ferme(); });
       tete.append(boutons);
@@ -1239,6 +1253,25 @@ function demarre() {
         }
       }, true);
     } else {
+      // Fenêtre à part choisie en détachant le panneau : un bouton la remet dans la page qui l'a ouverte.
+      var retour = document.createElement("button");
+      retour.type = "button"; retour.className = "btn ghost remettre"; retour.textContent = "Remettre dans la page";
+      tete.append(retour);
+      var page = function () { try { return window.opener && !window.opener.closed && window.opener.MiniPanneauPcg || null; } catch (e) { return null; } };
+      var majRetour = function () {
+        var choisie = false;
+        try { choisie = localStorage.getItem("mini-outils-pcg-fenetre") === "1"; } catch (e) {}
+        retour.hidden = !(choisie && window.opener && !window.opener.closed);
+        document.documentElement.classList.toggle("avec-retour", !retour.hidden);
+      };
+      majRetour();
+      window.addEventListener("focus", majRetour);
+      window.addEventListener("storage", majRetour);
+      retour.addEventListener("click", function () {
+        var p = page();
+        if (p && p.remet({ q: $("recherche").value, categorie: categorie })) { window.opener.focus(); window.close(); }
+        else annonce(p ? "La page n'a pas la place : élargissez-la" : "Ouvrez d'abord un outil dans la page");
+      });
       $("recherche").focus();
       var transmis = new URLSearchParams(location.search);   // détaché du panneau : même recherche
       if (transmis.has("q")) setTimeout(function () { reprend({ q: transmis.get("q"), categorie: transmis.get("categorie") }); $("recherche").select(); }, 0);
