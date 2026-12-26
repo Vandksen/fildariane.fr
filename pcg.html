@@ -56,6 +56,108 @@ html.fenetre-pcg #page { max-width: none; padding: 0 16px 24px !important; }
 .fenetre-tete .fenetre-regroupement button { flex: 1 1 0; height: 30px; min-height: 0; padding: 0 8px; font-size: 13px; white-space: nowrap; }
 /* Coche de la pastille « PCG 2025 » (commun.css, .pcg-reforme), à la taille du texte. */
 .pcg-reforme svg.icone { margin-right: 4px; vertical-align: -2px; }
+.pcg-usuel { margin-left: 8px; font-size: 12px; line-height: 1; color: var(--muted); }   /* mot de la facture qui a fait trouver le compte */
+#aucun .btn { display: block; margin-top: 12px; }
+/* Le numéro se copie aussi : un bouton, avec la même icône que le libellé, en petit. */
+.pcg-numero { display: inline-flex; align-items: center; gap: 5px; margin: -6px 0; padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; cursor: copy; }
+.pcg-numero svg { flex: none; opacity: 0; transition: opacity .15s; }   /* sa place est réservée : rien ne bouge */
+.pcg tbody tr:is(:hover, .actif) .pcg-numero svg, .pcg-numero:focus-visible svg { opacity: 1; }
+@media (pointer: coarse) { .pcg-numero { min-height: 52px; } .pcg-numero svg { opacity: 1; } }
+.pcg-numero:hover { text-decoration: underline; text-underline-offset: 3px; }
+.pcg-numero:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 2px; }
+/* Compte choisi : celui qu'Entrée copie. */
+.pcg tbody tr.actif td { background: var(--voile-bleu); }
+.pcg tbody tr.actif td.compte { font-weight: 700; }
+#voir-comptes, .pcg-recherche-tel { display: none; }
+@media (max-width: 820px) {
+  .pcg-recherche-tel { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; position: sticky; top: calc(var(--ligne, 58px) / var(--zoom, 1)); z-index: 20;
+    margin: 0 -10px 12px; padding: 10px; background: var(--cream); border-bottom: 1px solid var(--line); }
+  .pcg-recherche-tel #recherche { width: 100%; height: 52px; padding: 0 40px 0 14px; font-family: var(--mono); font-size: calc(16px / var(--zoom)); color: var(--ink);
+    background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: var(--rayon-bouton); }
+  .pcg-recherche-tel #recherche:focus { outline: 2px solid var(--blue-texte); outline-offset: 1px; border-color: var(--blue-texte); }
+  .pcg-recherche-tel #recherche::placeholder { color: var(--muted); opacity: 1; }
+  .pcg-recherche-tel #compteur { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+  body.pcg-tel #filtres label[for="recherche"], body.pcg-cherche #page > :is(.lead, .mode-emploi) { display: none; }
+  body.pcg-tel #page > .mode-emploi { margin: 0; }
+  body.pcg-tel #page > .mode-emploi summary { min-height: 44px; }
+  body.pcg-tel .pcg-groupe:first-child h2 { margin-top: 12px; }
+  #filtres footer { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+  #filtres footer #voir-comptes { display: block; min-height: 44px; padding: 0 16px; border-radius: var(--rayon-bouton); background: var(--blue); color: var(--on-blue); }
+}
+/* Cibles au doigt : 52 px écrits = 44 px affichés. La petite fenêtre, à la souris, garde ses lignes serrées. */
+@media (max-width: 820px) and (pointer: coarse) {
+  .pcg tbody td { padding-top: 0; padding-bottom: 0; }
+  .pcg tbody td.copie, .pcg-copier { width: 52px; }
+  .pcg-copier { height: 52px; }
+}
+/* Racines nommées, en-tête collé sous la barre du haut. */
+.pcg-groupe { margin-top: 26px; }
+.pcg-groupe h2 { position: sticky; z-index: 10; top: calc(var(--barre-page, 0px) + 52px); margin: 0; padding: 7px 0; background: var(--cream);
+  font-family: var(--sans); font-size: 15px; font-weight: 600; letter-spacing: 0; line-height: 1.3; text-transform: none; color: var(--ink); }
+.pcg-groupe h2 .numero, .pcg-sous h3 .numero { flex: none; font-family: var(--mono); font-size: 13px; }
+.pcg-groupe h2 .nom-racine { flex: 1; min-width: 0; }
+.pcg-groupe h2 .nombre { flex: none; font-size: 13px; font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
+.pcg-sous h3 { margin: 10px 0 0; font-family: var(--sans); font-size: 13px; line-height: 1.3; letter-spacing: 0; text-transform: none; color: var(--ink); }
+.pcg-groupe:first-child { margin-top: 12px; }
+.pcg-sous.sans-nom { margin-top: 0; }
+html.fenetre-pcg .pcg-groupe h2 { top: var(--haut-tete, 0px); }
+@media (max-width: 820px) { html:not(.fenetre-pcg) .pcg-groupe h2 { position: static; } }
+/* « Comment ça marche ». */
+.pcg-aide { margin: 6px 0 0; }
+.pcg-aide > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 28px; margin-top: 12px; padding: 16px 20px; border-radius: 12px; background: var(--chip); font-size: 14px; line-height: 1.5; }
+.pcg-aide h2 { margin: 0 0 6px; font-family: var(--sans); font-size: 15px; font-weight: 500; letter-spacing: 0; color: var(--ink); }
+.pcg-aide p { margin: 0 0 8px; }
+.pcg-aide p:last-child { margin: 0; }
+.pcg-aide b { font-family: var(--mono); font-size: 13px; font-weight: 500; color: var(--blue-texte); }
+.pcg-aide .pcg-reforme { margin-left: 0; }
+.pcg-aide .regle { grid-column: 1 / -1; }
+@media (max-width: 820px) { .pcg-aide > div { grid-template-columns: minmax(0, 1fr); padding: 14px 16px; } }
+html.fenetre-pcg .pcg-aide { display: none; }
+/* Compte qui remplace un ancien compte. */
+.pcg-suite { display: block; margin-top: 3px; font-size: 13px; line-height: 1.5; color: var(--muted); cursor: default; }
+.pcg-renvoi { padding: 0; border: 0; background: none; font: inherit; font-family: var(--mono); font-size: 12px; color: var(--blue-texte); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.pcg-renvoi:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 2px; border-radius: 4px; }
+@media (pointer: coarse) { .pcg-renvoi { padding: 14px 6px; margin: -14px -6px; } .pcg-suite { line-height: 2; } }
+/* En-tête de la petite fenêtre, sur deux lignes. */
+.fenetre-tete { grid-template-columns: minmax(0, 1fr) auto; }
+.fenetre-tete strong { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.fenetre-tete .recherche-ref { grid-area: 1 / 1; }
+.fenetre-tete .etat { grid-area: 1 / 2; min-width: 62px; text-align: right; }
+.fenetre-tete .fenetre-reglages { grid-area: 2 / 1 / 3 / 3; display: flex; gap: 10px; min-width: 0; }
+.fenetre-tete .fenetre-categorie { flex: 1 1 0; }
+.fenetre-tete .fenetre-regroupement { flex: none; }
+.fenetre-tete #recherche { padding-right: 40px; }
+#contenu .fenetre-tete .fenetre-regroupement button { flex: none; height: 30px; min-height: 30px; padding: 0 10px; }
+html.fenetre-pcg #message-copie { top: auto; right: 16px; bottom: 16px; }
+@media (max-width: 480px) { .fenetre-tete .fenetre-reglages { flex-wrap: wrap; } .fenetre-tete .fenetre-categorie { flex-basis: 100%; }
+  .fenetre-tete .fenetre-regroupement { flex: 1; } #contenu .fenetre-tete .fenetre-regroupement button { flex: 1 1 0; } }
+html.fenetre-pcg .pcg-groupe:first-child h2 { margin-top: 0; }
+@media (pointer: coarse) {
+  .fenetre-tete :is(#recherche, .fenetre-categorie input), #contenu .fenetre-tete .fenetre-regroupement button { height: 52px; }
+  .fenetre-tete { padding: 10px 16px; }
+}
+/* Ouverte au téléphone (onglet de moins de 480 px) : le regroupement, retenu sur le poste, laisse sa ligne à la liste. */
+@media (pointer: coarse) and (max-width: 480px) { .fenetre-tete .fenetre-regroupement { display: none; } }
+/* Message de copie en bas sur téléphone aussi : règle placée dans pcg.html, jamais dans commun.css. */
+@media (max-width: 820px) { html:not(.fenetre-pcg) #message-copie { top: auto; left: 16px; right: 16px; bottom: calc(16px + env(safe-area-inset-bottom)); max-width: none; } }
+/* Colonne des filtres resserrée ; regroupement à droite du titre. */
+@media (min-width: 821px) {
+  #filtres header { padding: 12px 22px 9px; }
+  #filtres header strong { display: none; }
+  #filtres label.titre { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  #filtres .recherche-ref { margin-top: 10px; }
+  #filtres .titre { margin: 9px 8px 4px; }
+  #filtres .pcg-categories { gap: 1px; }
+  #filtres .pcg-categorie { align-items: center; padding: 3px 12px; line-height: 18px; }
+  #filtres .defile { padding-bottom: 6px; }
+  #filtres footer { padding: 7px 22px; }
+}
+/* Regroupement à droite du titre : même contrôle que dans la petite fenêtre, sans ligne de plus. */
+#page > .pcg-affichage { float: right; margin: 2px 0 0 16px; }
+#page > .pcg-affichage button { flex: none; padding: 4px 10px; white-space: nowrap; }
+.pcg-affichage button .nb { display: none; }
+.pcg-affichage::before { content: "Regrouper par"; align-self: center; padding: 0 6px 0 8px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+@media (max-width: 1100px) { .pcg-affichage::before { display: none; } }
 </style>
 </head>
 <body class="avec-filtres">
@@ -72,15 +174,15 @@ html.fenetre-pcg #page { max-width: none; padding: 0 16px 24px !important; }
   </header>
   <div class="defile">
     <label class="titre" for="recherche">Rechercher</label>
-    <input id="recherche" type="search" autocomplete="off" spellcheck="false" placeholder="6226, honoraires…">
+    <input id="recherche" type="search" autocomplete="off" spellcheck="false" enterkeyhint="search" placeholder="6226, honoraires…">
     <p class="titre" id="titre-categories">Catégories</p>
     <div class="pcg-categories" id="categories" role="group" aria-labelledby="titre-categories"></div>
     <p class="titre" id="titre-reforme">Réforme PCG 2025</p>
     <div class="pcg-categories" id="reforme" role="group" aria-labelledby="titre-reforme"></div>
     <p class="titre" id="titre-regroupement">Regroupement</p>
-    <div class="pcg-categories" id="regroupement" role="group" aria-labelledby="titre-regroupement"></div>
+    <div class="pcg-categories" id="regroupement" role="group" aria-label="Regroupement des comptes"></div>
   </div>
-  <footer><button id="effacer" type="button" disabled>Tout afficher</button></footer>
+  <footer><button id="effacer" type="button" disabled>Tout afficher</button><button id="voir-comptes" type="button">Voir les comptes</button></footer>
 </aside>
 
 <div id="fond"></div>
@@ -95,11 +197,21 @@ html.fenetre-pcg #page { max-width: none; padding: 0 16px 24px !important; }
   <div class="conteneur prose pcg" id="page">
     <p class="eyebrow">Référentiel</p>
     <h1>Plan de comptes <em>normé.</em></h1>
-    <p class="lead">Cet outil retrouve le compte à utiliser, avec un numéro à six chiffres et un libellé clair, pour tenir tous les dossiers avec les mêmes comptes.</p>
-    <p class="lead">Tapez un numéro ou un mot du libellé, ou choisissez une catégorie. Les comptes sont regroupés par racine : leurs deux premiers chiffres, divisés par défaut selon les trois premiers ; le choix « Regroupement » propose aussi deux ou trois chiffres seuls. Un clic sur un libellé, ou sur le bouton placé après lui, le copie. Une pastille signale les comptes touchés par la réforme du plan comptable de 2025 : « <span class="icone-texte" data-icone="valide" aria-hidden="true"></span> PCG 2025 » pour un compte du nouveau plan, « Avant 2025 » pour un compte de l'ancien plan.</p>
+    <p class="lead">Tapez un numéro ou un mot : l’outil donne le compte à utiliser, le même dans tous les dossiers.</p>
+    <details class="mode-emploi pcg-aide"><summary>Comment ça marche</summary><div>
+      <section><h2>Lire et copier un compte</h2>
+        <p>Chaque chiffre précise le précédent : <b>6</b> charges, <b>62</b> autres services extérieurs, <b>6226</b> honoraires. Les derniers chiffres sont propres au cabinet : <b>622610</b> honoraires comptable.</p>
+        <p>Un clic sur un numéro ou sur un libellé le copie. Au clavier, depuis la recherche : les flèches choisissent un compte, Entrée copie son numéro, Maj + Entrée son libellé.</p>
+        <p>Les choix « 2 chiffres » et « 3 chiffres », à droite du titre (dans « Filtres » sur téléphone), changent le regroupement de la liste.</p></section>
+      <section><h2>La réforme de 2025</h2>
+        <p>Elle vaut pour les exercices ouverts à partir du 1er janvier 2025. <span class="pcg-reforme nouveau" id="pastille-aide">PCG 2025</span> : compte du nouveau plan. <span class="pcg-reforme ancien">Avant 2025</span> : compte de l’ancien plan ; le compte qui le remplace est indiqué dessous.</p>
+        <p>Un compte exceptionnel demande désormais un événement majeur et inhabituel, sauf écritures purement fiscales et autres cas de l’article 513-5.</p></section>
+      <p class="regle"><a href="reglement-pcg.html#art=513-5">Lire le règlement du plan comptable général</a></p>
+    </div></details>
 
+    <div class="vide" id="aucun" hidden>Aucun compte ne correspond à cette recherche.</div>
     <div id="liste"></div>
-    <p class="vide" id="aucun" hidden>Aucun compte ne correspond à cette recherche.</p>
+    <span class="sr-only" id="compte-choisi" role="status"></span>
   </div>
 </main>
 
@@ -145,6 +257,7 @@ function demarre() {
     1: ['nouveau', window.MiniOutils.icone("valide", 12) + 'PCG 2025', 'Compte du nouveau plan comptable (réforme 2025)'],
     2: ['ancien', 'Avant 2025', 'Compte de l’ancien plan comptable, d’avant la réforme 2025']
   };
+  var ICONE_NUMERO = window.MiniOutils.icone("copier", 12);
   var ICONE_COPIER = window.MiniOutils.icone("copier", 16);
 
   // Texte comparable : minuscules, sans accents, pour que « tresorerie » trouve « Trésorerie ».
@@ -166,8 +279,178 @@ function demarre() {
   function racine(numero) { return cle(numero, chiffres === 3 ? 3 : 2); }
   function pluriel(n, mot) { return n + " " + mot + (n > 1 ? "s" : ""); }
 
-  // Le texte de recherche de chaque compte est préparé une seule fois.
-  var INDEX = COMPTES.map(function (c) { return simple(c[0] + " " + c[1]); });
+  // Noms des racines de deux et trois chiffres : règlement ANC n° 2014-03, version au 1er janvier 2026
+  // (les plus longs sont abrégés).
+  var NOMS = {
+    "10": "Capital et réserves", "11": "Report à nouveau", "12": "Résultat de l’exercice", "13": "Subventions d’investissement", "15": "Provisions",
+    "16": "Emprunts et dettes assimilées", "17": "Dettes rattachées à des participations",
+    "20": "Immobilisations incorporelles et frais d’établissement", "21": "Immobilisations corporelles",
+    "23": "Immobilisations en cours, avances et acomptes", "26": "Participations et créances rattachées", "27": "Autres immobilisations financières",
+    "28": "Amortissements des immobilisations", "29": "Dépréciations des immobilisations", "31": "Matières premières et fournitures",
+    "32": "Autres approvisionnements", "33": "En-cours de production de biens", "34": "En-cours de production de services",
+    "35": "Stocks de produits", "37": "Stocks de marchandises", "39": "Dépréciations des stocks et en-cours",
+    "40": "Fournisseurs et comptes rattachés", "41": "Clients et comptes rattachés", "42": "Personnel et comptes rattachés",
+    "43": "Sécurité sociale et autres organismes sociaux", "44": "État et autres collectivités publiques", "45": "Groupe et associés",
+    "46": "Débiteurs divers et créditeurs divers", "47": "Comptes transitoires ou d’attente", "48": "Comptes de régularisation",
+    "49": "Dépréciations des comptes de tiers", "50": "Valeurs mobilières de placement", "51": "Banques, établissements financiers et assimilés",
+    "53": "Caisse", "58": "Virements internes", "60": "Achats", "61": "Services extérieurs", "62": "Autres services extérieurs",
+    "63": "Impôts, taxes et versements assimilés", "64": "Charges de personnel", "65": "Autres charges de gestion courante",
+    "66": "Charges financières", "67": "Charges exceptionnelles", "68": "Dotations aux amortissements, dépréciations et provisions",
+    "69": "Participation des salariés, impôts sur les bénéfices", "70": "Ventes et prestations de services",
+    "71": "Production stockée (ou déstockage)", "72": "Production immobilisée", "74": "Subventions", "75": "Autres produits de gestion courante",
+    "76": "Produits financiers", "77": "Produits exceptionnels", "78": "Reprises d’amortissements, dépréciations et provisions",
+    "79": "Transferts de charges (avant 2025)", "101": "Capital", "104": "Primes liées au capital", "106": "Réserves",
+    "108": "Compte de l’exploitant", "109": "Actionnaires : capital souscrit - non appelé", "110": "Report à nouveau - solde créditeur",
+    "119": "Report à nouveau - solde débiteur", "120": "Résultat de l’exercice - bénéfice", "129": "Résultat de l’exercice - perte",
+    "131": "Subventions d’investissement octroyées", "139": "Subventions d’investissement virées au résultat", "151": "Provisions pour risques",
+    "164": "Emprunts auprès des établissements de crédit", "165": "Dépôts et cautionnements reçus",
+    "171": "Dettes rattachées à des participations - groupe", "201": "Frais d’établissement", "203": "Frais de développement",
+    "205": "Brevets, licences, marques, solutions informatiques", "206": "Droit au bail", "207": "Fonds commercial", "211": "Terrains",
+    "213": "Constructions", "214": "Constructions sur sol d’autrui", "215": "Installations techniques, matériels et outillages",
+    "218": "Autres immobilisations corporelles", "231": "Immobilisations corporelles en cours", "232": "Immobilisations incorporelles en cours",
+    "237": "Avances versées sur immobilisations incorporelles", "238": "Avances versées sur immobilisations corporelles",
+    "261": "Titres de participation", "267": "Créances rattachées à des participations", "271": "Titres immobilisés (droit de propriété)",
+    "274": "Prêts", "275": "Dépôts et cautionnements versés", "280": "Amortissements des immobilisations incorporelles et des frais d’établissement",
+    "281": "Amortissements des immobilisations corporelles", "290": "Dépréciations des immobilisations incorporelles",
+    "296": "Dépréciations des participations et créances", "297": "Dépréciations des autres immobilisations financières", "326": "Emballages",
+    "355": "Produits finis", "391": "Dépréciations des matières premières et fournitures", "401": "Fournisseurs",
+    "404": "Fournisseurs d’immobilisations", "408": "Fournisseurs - Factures non parvenues", "409": "Fournisseurs débiteurs", "411": "Clients",
+    "416": "Clients douteux ou litigieux", "418": "Clients - Produits non encore facturés", "419": "Clients créditeurs",
+    "421": "Personnel - Rémunérations dues", "425": "Personnel - Avances et autres comptes débiteurs", "427": "Personnel - Oppositions",
+    "428": "Personnel - Charges à payer", "431": "Sécurité sociale", "437": "Autres organismes sociaux",
+    "438": "Organismes sociaux - Charges à payer", "442": "Impôts et taxes recouvrés pour le compte de l’État",
+    "444": "État - Impôts sur les bénéfices", "445": "État - Taxes sur le chiffre d’affaires", "448": "État - Charges à payer et produits à recevoir",
+    "451": "Groupe", "455": "Associés - Comptes courants", "456": "Associés - Opérations sur le capital", "457": "Associés - Dividendes à payer",
+    "462": "Créances sur cessions d’immobilisations", "467": "Divers comptes débiteurs et produits à recevoir",
+    "468": "Divers comptes créditeurs et charges à payer", "481": "Frais d’émission des emprunts", "486": "Charges constatées d’avance",
+    "487": "Produits constatés d’avance", "488": "Répartition périodique des charges et produits", "491": "Dépréciations des comptes de clients",
+    "496": "Dépréciations des comptes de débiteurs divers", "503": "Actions", "508": "Autres valeurs mobilières de placement",
+    "511": "Valeurs à l’encaissement", "512": "Banques", "518": "Intérêts courus", "601": "Achats stockés - Matières premières et fournitures",
+    "602": "Achats stockés - Autres approvisionnements", "603": "Variation des stocks d’approvisionnements et de marchandises",
+    "604": "Achats d’études et prestations de services", "605": "Achats de matériel, équipements et travaux",
+    "606": "Achats non stockés de matière et fournitures", "607": "Achats de marchandises", "609": "Rabais, remises et ristournes obtenus sur achats",
+    "611": "Sous-traitance générale", "612": "Redevances de crédit-bail", "613": "Locations", "614": "Charges locatives et de copropriété",
+    "615": "Entretien et réparation", "616": "Primes d’assurances", "618": "Divers", "621": "Personnel extérieur à l’entité",
+    "622": "Rémunérations d’intermédiaires et honoraires", "623": "Publicité, publications, relations publiques",
+    "625": "Déplacements, missions et réceptions", "626": "Frais postaux et de télécommunications", "627": "Services bancaires et assimilés",
+    "628": "Divers", "631": "Taxes sur rémunérations (administration des impôts)", "633": "Taxes sur rémunérations (autres organismes)",
+    "635": "Autres impôts et taxes (administration des impôts)", "637": "Autres impôts et taxes (autres organismes)",
+    "641": "Rémunérations du personnel", "644": "Rémunération du travail de l’exploitant", "645": "Cotisations de sécurité sociale et de prévoyance",
+    "646": "Cotisations sociales personnelles de l’exploitant", "647": "Autres cotisations sociales", "648": "Autres charges de personnel",
+    "649": "Remboursements de charges de personnel", "651": "Redevances de brevets, licences, marques", "654": "Pertes sur créances irrécouvrables",
+    "655": "Quote-part de résultat sur opérations en commun", "657": "Valeurs comptables des immobilisations incorporelles et corporelles cédées",
+    "658": "Pénalités et autres charges", "661": "Charges d’intérêts", "666": "Pertes de change financières",
+    "667": "Charges sur cession d’éléments financiers", "671": "Charges exceptionnelles de gestion (avant 2025)",
+    "672": "Charges sur exercices antérieurs, à répartir", "675": "Valeurs comptables des actifs cédés (avant 2025)",
+    "678": "Autres charges exceptionnelles", "681": "Dotations d’exploitation", "686": "Dotations financières", "687": "Dotations exceptionnelles",
+    "695": "Impôts sur les bénéfices", "699": "Produits - Reports en arrière des déficits", "701": "Ventes de produits finis", "704": "Travaux",
+    "705": "Études", "706": "Prestations de services", "707": "Ventes de marchandises", "708": "Produits des activités annexes",
+    "709": "Rabais, remises et ristournes accordés", "713": "Variation des en-cours et des produits stockés", "742": "Subventions d’équilibre",
+    "747": "Subventions d’investissement virées au résultat", "755": "Quote-part de résultat sur opérations faites en commun",
+    "757": "Produits des cessions d’immobilisations incorporelles et corporelles", "758": "Indemnités et autres produits",
+    "761": "Produits de participations", "762": "Produits des autres immobilisations financières", "763": "Revenus des autres créances",
+    "764": "Revenus des valeurs mobilières de placement", "766": "Gains de change financiers", "767": "Produits sur cession d’éléments financiers",
+    "768": "Autres produits financiers", "771": "Produits exceptionnels de gestion (avant 2025)",
+    "772": "Produits sur exercices antérieurs, à répartir", "775": "Produits des cessions d’actif (avant 2025)",
+    "777": "Subventions d’investissement virées au résultat (avant 2025)", "778": "Autres produits exceptionnels", "781": "Reprises d’exploitation",
+    "787": "Reprises exceptionnelles", "791": "Transferts de charges d’exploitation (avant 2025)"
+  };
+  // Compte à utiliser à la place d'un compte de l'ancien plan ; un numéro entre crochets devient un lien.
+  // Équivalences établies d'après les intitulés du règlement : il n'existe pas de table officielle de passage.
+  var SUITE = {
+    "448600": "[448120]", "448610": "[448121]", "448630": "[448123]", "448700": "[448200]",
+    "481100": "Sans équivalent : le compte 481 ne reçoit plus que les frais d’émission des emprunts.",
+    "481800": "Sans équivalent : le compte 481 ne reçoit plus que les frais d’émission des emprunts.",
+    "671300": "Selon le cas : [623800] pour un don courant. Pour un autre don, demander au responsable du dossier.",
+    "671800": "Selon le cas : [658000] en général, [678800] si la charge vient d’un événement majeur et inhabituel.", "675100": "[657100]",
+    "675200": "[657200]", "675600": "[667100]", "740000": "Devenu le compte 741 dans le plan comptable général.", "771500": "[742000]",
+    "771800": "Selon le cas : [758000] en général, [778000] si le produit vient d’un événement majeur et inhabituel.", "775100": "[757100]",
+    "775200": "[757200]", "775600": "[767100]", "777000": "[747]",
+    "791000": "Selon le cas : [649000] pour des charges de personnel remboursées, [758700] pour une indemnité d’assurance, [757200] si elle compense la destruction totale ou le vol d’une immobilisation."
+  };
+  var LIBELLES = {};
+  COMPTES.forEach(function (c) { if (!LIBELLES[c[0]]) LIBELLES[c[0]] = c[1]; });
+  function suite(n) {
+    var s = SUITE[n], direct = s && /^\[(\w+)\]$/.exec(s);
+    if (!s) return "";
+    var nom = direct && LIBELLES[direct[1]] && LIBELLES[direct[1]] !== LIBELLES[n] ? " " + echappe(LIBELLES[direct[1]]) : "";
+    return '<span class="pcg-suite">' + (direct ? "Depuis 2025 : " : "") + s.replace(/\[(\w+)\]/g, function (t, k) {
+      if (!LIBELLES[k]) return k;               // compte absent de la liste : numéro sans lien
+      return '<button type="button" class="pcg-renvoi" data-numero="' + k + '" aria-label="Voir le compte ' + k + ', ' + echappe(LIBELLES[k]) + '">' + k + '</button>';
+    }) + nom + '</span>';
+  }
+
+  // Mots des factures et du cabinet qui mènent au compte, avec une précision quand le mot a deux sens.
+  // Le mot s'affiche à côté du libellé : on voit pourquoi le compte est là.
+  var MOTS = {
+    "amende": { 658200: "" }, "annonce": { 623100: "" }, "caution": { 165000: "reçue", 275000: "versée" },
+    "licence": { 205000: "achetée", 651100: "redevance" }, "mutuelle": { 645200: "" }, "pourboire": { 623800: "" },
+    "timbre": { 626000: "timbre-poste", 635400: "timbre fiscal" }, "cac": { 622640: "" },
+    "cca": { 455010: "compte courant d’associé", 486000: "charge constatée d’avance" }, "cet": { 635100: "" }, "cfe": { 635110: "" },
+    "cvae": { 635111: "" }, "fae": { 418100: "facture", 445870: "TVA" }, "fnp": { 408100: "facture", 408400: "immobilisation", 445860: "TVA" },
+    "is": { 444000: "dette ou créance", 695100: "charge" }, "pca": { 487000: "" }, "tvs": { 635140: "" }, "affranchissement": { 626000: "" },
+    "agios": { 661600: "" }, "avion": { 625100: "" }, "cb": { 511930: "encaissement", 627810: "frais" }, "diesel": { 606141: "" },
+    "edf": { 606110: "" }, "engie": { 606110: "électricité", 606130: "gaz" }, "expert": { 622610: "" }, "flyer": { 623600: "" },
+    "garage": { 615520: "" }, "gasoil": { 606141: "" }, "gazoil": { 606141: "" }, "greffe": { 622700: "" }, "hôtel": { 625600: "" }, "huissier": { 622700: "" },
+    "imprimante": { 218300: "immobilisée", 606300: "petit matériel" }, "kbis": { 622700: "" }, "leasing": { 612200: "" }, "lld": { 613520: "" },
+    "loa": { 612200: "" }, "loyer": { 613200: "local", 613500: "matériel", 613520: "véhicule" },
+    "ménage": { 602220: "produits", 615200: "prestataire" }, "nettoyage": { 602220: "produits", 615200: "prestataire" },
+    "notaire": { 622700: "frais d’acte" }, "ordinateur": { 218300: "immobilisé", 606300: "petit matériel" }, "papeterie": { 606400: "" },
+    "parking": { 625100: "" }, "péage": { 625100: "" }, "photocopieur": { 218300: "acheté", 613500: "loué" }, "poste": { 626000: "" },
+    "repas": { 625600: "en mission", 625700: "avec un client" }, "restaurant": { 625600: "en mission", 625700: "avec un client" },
+    "resto": { 625600: "en mission", 625700: "avec un client" }, "saas": { 613550: "" }, "sacem": { 651600: "" }, "sncf": { 625100: "" },
+    "syndic": { 614000: "" }, "taxi": { 625100: "" }, "télépéage": { 625100: "" }, "téléphone": { 626100: "mobile", 626200: "fixe" },
+    "train": { 625100: "" }, "voiture": { 218200: "achetée", 613520: "louée", 615520: "entretien" }
+  };
+  // Texte comparable : ponctuation et apostrophes deviennent des espaces, « œ » devient « oe ».
+  // Un taux reste entier : « 5,5 » n'est pas « 5 » et « 5 », et « 20 % » s'écrit « 20% ».
+  function epure(s) {
+    return simple(s).replace(/œ/g, "oe").replace(/(\d)[.,](\d{1,2})(?!\d)/g, "$1,$2").replace(/(\d)\s*%/g, "$1%")
+      .replace(/[^a-z0-9%,]+/g, " ").replace(/,(?!\d)/g, " ").replace(/\s+/g, " ").trim();
+  }
+  // Le texte de recherche de chaque compte est préparé une seule fois : son libellé, les lettres de son
+  // numéro (« 467NOT ») et sa pastille (« 2025 » trouve les comptes de la réforme).
+  var PLANS = ["", "pcg 2025 nouveau plan reforme", "avant 2025 ancien plan reforme"];
+  var INDEX = COMPTES.map(function (c) { return " " + epure(c[1] + " " + c[0].replace(/^\d+/, "") + " " + PLANS[c[3] || 0]) + " "; });
+  var USUELS = {};
+  Object.keys(MOTS).forEach(function (mot) {
+    Object.keys(MOTS[mot]).forEach(function (n) { (USUELS[n] = USUELS[n] || []).push([" " + epure(mot) + " ", mot, MOTS[mot][n]]); });
+  });
+  var VIDES = / (de|du|des|la|le|les|l|d|et|en|a|au|aux|sur|pour)(?= [a-z0-9])/g;   // sauf en fin de saisie : « tva d » attend « déductible »
+  // Une saisie toute en chiffres est un numéro, même collée avec des espaces ou des points (« 613 200 »).
+  function decoupe(saisie) {
+    var s = epure(saisie);
+    if (/^[\d ]+$/.test(s)) return [s.replace(/ /g, "")];
+    return ((" " + s + " ").replace(VIDES, "").trim() || s).split(" ").filter(Boolean);
+  }
+  function singulier(m) { return m.length > 3 ? m.replace(/[sx]$/, "") : m; }
+  function motUsuel(c, m) {
+    return /^\d/.test(m) ? null : (USUELS[c[0]] || []).filter(function (u) { return u[0].indexOf(" " + singulier(m)) !== -1; })[0];
+  }
+  // Un nombre vise le début du numéro, ou un nombre entier du libellé (« tva 20 ») ; un mot vise le
+  // début d'un mot, au singulier comme au pluriel. partout : n'importe où, si rien n'a été trouvé.
+  function correspond(i, m, partout) {
+    var numero = simple(COMPTES[i][0]);
+    if (numero.indexOf(m) === 0) return true;
+    if (/^\d+$/.test(m)) return new RegExp(" " + m + "[ %]").test(INDEX[i]) || (partout && numero.indexOf(m) !== -1);
+    return INDEX[i].indexOf((partout ? "" : " ") + singulier(m)) !== -1 || !!motUsuel(COMPTES[i], m);
+  }
+  function trouves(liste, partout) {
+    return COMPTES.map(function (c, i) { return liste.every(function (m) { return correspond(i, m, partout); }); });
+  }
+
+  // Aucun compte ne réunit tous les mots : ceux que chaque mot trouve seul. Si cela en fait trop,
+  // seulement ceux du mot le plus précis. « facture » n'apprend rien : il est laissé de côté.
+  function unSeulMot(mots) {
+    var utiles = mots.filter(function (m) { return !/^factures?$/.test(m); }).map(function (m) {
+      var b = trouves([m]);
+      return { mot: m, bons: b, nombre: b.filter(Boolean).length };
+    }).filter(function (x) { return x.nombre; }).sort(function (a, b) { return a.nombre - b.nombre; });
+    if (!utiles.length) return null;
+    var tous = COMPTES.map(function (c, i) { return utiles.some(function (x) { return x.bons[i]; }); });
+    if (tous.filter(Boolean).length > 40) return { mots: [utiles[0].mot], bons: utiles[0].bons };
+    return { mots: utiles.map(function (x) { return x.mot; }), bons: tous };
+  }
 
   function boutonsCategories() {
     var total = CATEGORIES.map(function () { return 0; });
@@ -211,8 +494,26 @@ function demarre() {
   }
 
   function affiche() {
-    // Chaque mot saisi doit se retrouver dans le numéro ou le libellé.
-    var mots = simple($("recherche").value).split(/\s+/).filter(Boolean);
+    // Chaque mot saisi doit se retrouver dans le numéro, le libellé, la pastille ou les mots usuels.
+    var mots = decoupe($("recherche").value), bons = trouves(mots), avis = "";
+    // Rien : pour un numéro, la racine la plus proche ; sinon, le mot n'importe où, comme avant.
+    if (bons.indexOf(true) === -1) {
+      var racineProche = mots.length === 1 && /^\d{3,}$/.test(mots[0]) ? mots[0] : "";
+      while (racineProche.length > 2 && bons.indexOf(true) === -1) { racineProche = racineProche.slice(0, -1); bons = trouves([racineProche]); }
+      if (bons.indexOf(true) !== -1) avis = "Pas de compte " + mots[0] + " dans ce plan. Voici les comptes en " + racineProche + ".";
+      else {
+        bons = trouves(mots, true);
+        if (racineProche && bons.indexOf(true) !== -1) avis = "Aucun numéro ne commence par " + mots[0] + ". Voici les comptes qui contiennent ces chiffres.";
+        if (bons.indexOf(true) === -1 && mots.length > 1) {
+          var parMots = unSeulMot(mots), tapes = $("recherche").value.split(/\s+/);   // tels que tapés, avec leurs accents
+          if (parMots) {
+            bons = parMots.bons;
+            avis = "Aucun compte ne réunit tous ces mots. Voici les comptes trouvés avec " +
+              parMots.mots.map(function (m) { return "« " + (tapes.filter(function (t) { return epure(t) === m; })[0] || m) + " »"; }).join(" ou ") + ".";
+          }
+        }
+      }
+    }
     var groupes = [], parRacine = {}, nombre = 0;
     // Les compteurs des deux filtres tiennent compte l'un de l'autre et de la recherche :
     // celui d'une catégorie compte ses comptes dans le choix de réforme en cours, et
@@ -220,7 +521,7 @@ function demarre() {
     var parCategorie = CATEGORIES.map(function () { return 0; }), toutesCategories = 0;
     var parReforme = [0, 0, 0], tousReforme = 0;
     COMPTES.forEach(function (c, i) {
-      for (var m = 0; m < mots.length; m++) if (INDEX[i].indexOf(mots[m]) === -1) return;
+      if (!bons[i]) return;
       var ref = c[3] || 0;
       var dansCategorie = categorie === -1 || c[2] === categorie;
       var dansReforme = reforme === -1 || ref === reforme;
@@ -237,21 +538,29 @@ function demarre() {
       return '<div class="cadre-table"><table><tbody>' +
         lignes.map(function (c) {
           var lib = echappe(c[1]), p = PASTILLES[c[3]];
+          var u = mots.map(function (m) { return motUsuel(c, m); }).filter(Boolean)[0];
+          var usuel = u && simple(c[1]).indexOf(simple(u[1])) === -1 ? ' <span class="pcg-usuel">« ' + echappe(u[1]) + ' »' + (u[2] ? ' : ' + echappe(u[2]) : '') + '</span>' : '';
           var pastille = p ? ' <span class="pcg-reforme ' + p[0] + '" title="' + p[2] + '">' + p[1] + '</span>' : '';
-          return '<tr><td class="compte">' + echappe(c[0]) + '</td><td class="libelle">' + lib + pastille + '</td>' +
+          return '<tr><td class="compte"><button type="button" class="pcg-numero" tabindex="-1" title="Copier le numéro" aria-label="Copier le numéro ' + echappe(c[0]) + '">' + echappe(c[0]) + ICONE_NUMERO + '</button></td><td class="libelle">' + lib + usuel + pastille + suite(c[0]) + '</td>' +
                  '<td class="copie"><button type="button" class="pcg-copier" data-libelle="' + lib +
                  '" title="Copier le libellé" aria-label="Copier le libellé « ' + lib + ' »">' + ICONE_COPIER + '</button></td></tr>';
         }).join("") + '</tbody></table></div>';
     };
     $("liste").innerHTML = groupes.map(function (r) {
       var lignes = parRacine[r];
-      var tete = '<section class="pcg-groupe"><h2><span class="numero">' + echappe(r) + '</span> ' + pluriel(lignes.length, "compte") + '</h2>';
+      var nom = NOMS[r] || NOMS[r.slice(0, 2)] || "";       // trois chiffres sans nom propre : celui de la racine
+      var tete = '<section class="pcg-groupe"><h2><span class="numero">' + echappe(r) + '</span><span class="nom-racine">' + echappe(nom) +
+        '</span><span class="nombre">' + pluriel(lignes.length, "compte") + '</span></h2>';
       if (chiffres !== 23 || r === "Auxiliaires") return tete + table(lignes) + '</section>';
       // Mode 2 et 3 chiffres : sous-groupes de trois chiffres dans la racine de deux chiffres.
-      var sous = [], parSous = {};
+      var sous = [], parSous = {}, titres = false;
       lignes.forEach(function (c) { var k = cle(c[0], 3); if (!parSous[k]) { parSous[k] = []; sous.push(k); } parSous[k].push(c); });
       return tete + sous.map(function (k) {
-        return '<div class="pcg-sous"><h3><span class="numero">' + echappe(k) + '</span> ' + pluriel(parSous[k].length, "compte") + '</h3>' + table(parSous[k]) + '</div>';
+        var n = NOMS[k] || "";
+        // Sans nom, ou même nom que la racine : pas de titre, les comptes suivent directement celui de la racine.
+        if (!titres && (!n || n.toLowerCase() === nom.toLowerCase())) return '<div class="pcg-sous sans-nom">' + table(parSous[k]) + '</div>';
+        titres = true;
+        return '<div class="pcg-sous"><h3><span class="numero">' + echappe(k) + '</span><span class="nom-sous">' + echappe(n) + '</span></h3>' + table(parSous[k]) + '</div>';
       }).join("") + '</section>';
     }).join("");
 
@@ -268,14 +577,83 @@ function demarre() {
       $("aucun").textContent = actifs.length > 1
         ? "Aucun compte ne réunit à la fois " + actifs.join(actifs.length > 2 ? ", " : " et ") + "."
         : "Aucun compte ne correspond à cette recherche.";
-    }
+      // Une sortie, toujours : lever les filtres si la recherche donne ailleurs, sinon quoi essayer.
+      var ailleurs = mots.length ? bons.filter(Boolean).length : 0;
+      if (ailleurs) {
+        var lever = document.createElement("button");
+        lever.type = "button"; lever.className = "btn"; lever.id = "lever-filtres";
+        lever.textContent = "Chercher dans tous les comptes (" + ailleurs + ")";
+        lever.addEventListener("click", function () { choisitReforme(-1); choisit(-1); $("recherche").focus(); });
+        $("aucun").appendChild(lever);
+      } else if (mots.length) $("aucun").append(" Essayez un mot plus général, ou les premiers chiffres du compte.");
+    } else if (avis) $("aucun").textContent = avis;
 
     var filtre = mots.length > 0 || categorie !== -1 || reforme !== -1;
+    var actives = (categorie !== -1) + (reforme !== -1);
+    $("voir-comptes").textContent = nombre ? "Voir " + (nombre > 1 ? "les " + nombre + " comptes" : "le compte") : "Fermer";
+    $("ouvrir-filtres").textContent = "Filtres" + (actives ? " (" + actives + ")" : "");
+    document.body.classList.toggle("pcg-cherche", mots.length > 0);
     $("compteur").textContent = filtre ? nombre + " / " + COMPTES.length : String(COMPTES.length);
     $("titre-filtre").textContent = categorie === -1 ? "Toutes les catégories" : CATEGORIES[categorie];
-    $("aucun").hidden = nombre > 0;
+    $("aucun").hidden = nombre > 0 && !avis;
     $("effacer").disabled = !filtre;
+    // Entrée ne copie qu'un compte sûr. Sûr d'emblée : le seul résultat, ou un numéro tapé en entier.
+    var l = lignes(), n = $("recherche").value.replace(/[\s.]/g, "");
+    var exact = n && l.length && l.every(function (tr) { return numeroDe(tr).toLowerCase() === n.toLowerCase(); });
+    var seul = l.length === 1 && n && !avis && (!/^\d+$/.test(n) || numeroDe(l[0]).indexOf(n) === 0);
+    partage = exact && l.length > 1;
+    vise(exact || seul ? 0 : -1);
   }
+
+  // ---------- Compte choisi, au clavier ----------
+  var partage;                                    // numéro tapé en entier, mais porté par plusieurs comptes
+  function lignes() { return Array.prototype.slice.call($("liste").querySelectorAll("tr")); }
+  function numeroDe(tr) { return tr.querySelector(".pcg-numero").textContent; }
+  function libelleDe(tr) { return tr.querySelector(".pcg-copier").getAttribute("data-libelle"); }
+  function vise(rang, montre) {
+    var l = lignes(), tr = l[rang], avant = $("liste").querySelector("tr.actif");
+    if (avant) avant.classList.remove("actif");
+    $("compte-choisi").textContent = tr ? numeroDe(tr) + " " + libelleDe(tr) + ", " + (rang + 1) + " sur " + l.length : "";
+    if (!tr) return;
+    tr.classList.add("actif");
+    if (!montre) return;
+    // Toujours à l'écran, sous ce qui reste collé en haut.
+    var r = tr.getBoundingClientRect(), marge = hautOccupe(tr);
+    if (r.top < marge) window.scrollBy(0, r.top - marge);
+    else if (r.bottom > window.innerHeight - 24) window.scrollBy(0, r.bottom - window.innerHeight + 24);
+  }
+  // Hauteur prise en haut de l'écran : la barre de recherche, et l'en-tête de racine s'il reste collé.
+  function hautOccupe(tr) {
+    var h = tr.closest(".pcg-groupe").querySelector("h2"), s = getComputedStyle(h), t = document.querySelector(".fenetre-tete, .pcg-recherche-tel"),
+        zoom = parseFloat(getComputedStyle($("contenu")).zoom) || 1;
+    if (s.position === "sticky") return parseFloat(s.top) * zoom + h.getBoundingClientRect().height + 8;
+    return (t && t.offsetParent ? Math.max(0, t.getBoundingClientRect().bottom) : 48) + 60;   // 60 : la barre « Copier le lien », collée elle aussi
+  }
+  $("recherche").addEventListener("keydown", function (e) {
+    if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
+    var l = lignes(), rang = l.indexOf($("liste").querySelector("tr.actif"));
+    if ((e.key === "ArrowDown" || e.key === "ArrowUp") && !e.shiftKey && l.length) {
+      e.preventDefault();
+      partage = false;
+      vise(Math.max(0, Math.min(l.length - 1, rang + (e.key === "ArrowDown" ? 1 : -1))), true);
+    } else if (e.key === "Enter" && !window.matchMedia("(pointer: coarse)").matches) {
+      e.preventDefault();
+      if (e.repeat) return;                       // touche restée enfoncée : ne vaut pas une seconde Entrée
+      if (!$("recherche").value.trim() && rang === -1) return;
+      if (!l.length) { annonce("Rien à copier : aucun compte trouvé"); return; }
+      // Un numéro porté par deux comptes : le numéro est sûr, pas le libellé.
+      var doute = e.shiftKey && partage;
+      partage = false;
+      if (rang === -1 || doute) {                 // rien de sûr : montre d'abord, ne copie pas
+        vise(Math.max(0, rang), true);
+        annonce((e.shiftKey ? "Maj+Entrée" : "Entrée") + " de nouveau pour copier " + numeroDe(l[Math.max(0, rang)]) + " — " + libelleDe(l[Math.max(0, rang)]));
+        return;
+      }
+      if (e.shiftKey) copie(libelleDe(l[rang]), l[rang].querySelector(".pcg-copier"));
+      else copieNumero(l[rang]);
+      $("recherche").select();                    // la frappe suivante commence une autre recherche
+    }
+  });
 
   // Met à jour le nombre affiché sur chaque bouton d'un filtre, et estompe ceux à zéro.
   function compteurs(groupe, nombrePour) {
@@ -311,9 +689,12 @@ function demarre() {
     clearTimeout(minuterie);
     minuterie = setTimeout(function () { m.classList.remove("visible"); }, 1600);
   }
-  function copie(texte, bouton) {
+  function copieNumero(tr) {
+    copie(numeroDe(tr), tr.querySelector(".pcg-numero"), "Numéro copié : " + numeroDe(tr) + " — " + libelleDe(tr));
+  }
+  function copie(texte, bouton, message) {
     var ok = function () {
-      annonce("Libellé copié : " + texte);
+      annonce(message || "Libellé copié : " + bouton.closest("tr").querySelector(".pcg-numero").textContent + " — " + texte);
       bouton.classList.add("fait");
       setTimeout(function () { bouton.classList.remove("fait"); }, 1600);
     };
@@ -332,13 +713,26 @@ function demarre() {
     else secours();
   }
   $("liste").addEventListener("click", function (e) {
+    if (e.target.closest(".pcg-suite")) {           // la phrase ne copie rien ; son numéro mène au compte
+      var renvoi = e.target.closest(".pcg-renvoi");
+      if (!renvoi) return;
+      var k = renvoi.getAttribute("data-numero");
+      $("recherche").value = k;
+      choisitReforme(-1);                           // un filtre actif cacherait le compte visé
+      choisit(-1);
+      var vu = $("liste").querySelector(".pcg-numero");
+      if (vu) { vu.focus({ preventScroll: true }); vu.closest("tr").scrollIntoView({ block: "center" }); }
+      return;
+    }
+    var numero = e.target.closest("td.compte");
+    if (numero) { copieNumero(numero.parentNode); return; }
     var b = e.target.closest(".pcg-copier");
     if (b) { copie(b.getAttribute("data-libelle"), b); return; }
     // Un clic sur le texte du libellé le copie aussi, sauf si l'on sélectionne une partie du texte.
     var td = e.target.closest("td.libelle");
     if (!td) return;
-    var sel = window.getSelection && String(window.getSelection());
-    if (sel) return;
+    var sel = window.getSelection && window.getSelection();
+    if (sel && !sel.isCollapsed && td.contains(sel.anchorNode)) return;   // pas la recherche sélectionnée
     var bouton = td.parentNode.querySelector(".pcg-copier");
     if (bouton) copie(bouton.getAttribute("data-libelle"), bouton);
   });
@@ -374,7 +768,7 @@ function demarre() {
     liste.setAttribute("aria-label", "Catégorie");
     var total = CATEGORIES.map(function () { return 0; });
     COMPTES.forEach(function (c) { total[c[2]]++; });
-    liste.add(new Option("Toutes les catégories (" + COMPTES.length + ")", "-1"));
+    liste.add(new Option("Toutes les catégories", "-1"));
     CATEGORIES.forEach(function (n, i) { liste.add(new Option(n + " (" + total[i] + ")", String(i))); });
     liste.addEventListener("change", function () { choisit(Number(liste.value)); });
     cadreListe.className = "fenetre-categorie";
@@ -394,12 +788,38 @@ function demarre() {
       var b = e.target.closest("button");
       if (b) choisitRegroupement(Number(b.getAttribute("data-rang")));
     });
-    tete.append(nom, $("compteur"), $("recherche"), cadreListe, regroupe);
+    var reglages = document.createElement("div");
+    reglages.className = "fenetre-reglages";
+    reglages.append(cadreListe, regroupe);
+    tete.append($("recherche").closest(".recherche-ref") || $("recherche"), nom, $("compteur"), reglages);   // avec sa croix (commun.js)
     $("page").insertBefore(tete, $("page").firstChild);
+    // Hauteur de la barre : les en-têtes de racine se collent juste dessous.
+    var mesure = function () { document.documentElement.style.setProperty("--haut-tete", tete.offsetHeight + "px"); };
+    mesure();
+    if (window.ResizeObserver) new ResizeObserver(mesure).observe(tete);
     document.title = "Plan de comptes — Le Fil d’Ariane";
+    // Retour dans la fenêtre : le champ est prêt, sa dernière recherche sélectionnée.
+    window.addEventListener("focus", function () {
+      var a = document.activeElement;
+      if (window.matchMedia("(pointer: coarse)").matches || (a !== document.body && a !== $("recherche"))) return;
+      $("recherche").focus({ preventScroll: true });
+      $("recherche").select();
+    });
     $("recherche").focus();
+    // Après une copie à la souris, le champ est prêt pour la recherche suivante (pas au doigt : le clavier s'ouvrirait).
+    $("liste").addEventListener("click", function (e) {
+      if (!e.detail || !e.target.closest("td") || e.target.closest(".pcg-suite") || window.matchMedia("(pointer: coarse)").matches || !window.getSelection().isCollapsed) return;
+      $("recherche").focus({ preventScroll: true });
+      $("recherche").select();
+    });
   }
-  $("recherche").addEventListener("input", affiche);
+  $("recherche").addEventListener("input", function () {
+    affiche();
+    // Recherche faite plus bas dans la page : la liste revient sous la barre du haut.
+    var barre = document.querySelector(".fenetre-tete, .pcg-recherche-tel"), haut = $("liste").getBoundingClientRect().top;
+    var marge = (barre && barre.offsetParent ? Math.max(0, barre.getBoundingClientRect().bottom) : 0) + 60;
+    if (haut < marge - 60) window.scrollBy(0, haut - marge);
+  });
   $("effacer").addEventListener("click", function () {
     $("recherche").value = "";
     reforme = -1;
@@ -407,6 +827,32 @@ function demarre() {
     choisit(-1);
     $("recherche").focus();
   });
+
+  // Téléphone : la recherche sort du volet et reste en haut de la page .
+  if (!document.documentElement.classList.contains("fenetre-pcg")) {
+    var champ = $("recherche").closest(".recherche-ref") || $("recherche");   // avec sa croix (commun.js)
+    var barreTel = document.createElement("div"), etroit = window.matchMedia("(max-width: 820px)");
+    barreTel.className = "pcg-recherche-tel";
+    $("page").querySelector("h1").after(barreTel);
+    var place = function () {
+      document.body.classList.toggle("pcg-tel", etroit.matches);
+      if (etroit.matches) {
+        barreTel.append(champ, $("compteur"));
+        $("recherche").setAttribute("aria-label", "Rechercher un compte");
+      } else {
+        $("filtres").querySelector('label[for="recherche"]').after(champ);
+        $("filtres").querySelector("header div").append($("compteur"));
+        $("recherche").removeAttribute("aria-label");
+      }
+    };
+    etroit.addEventListener("change", place);
+    place();
+  }
+  // Au doigt, « Rechercher » sur le clavier du téléphone le range : les comptes apparaissent.
+  $("recherche").addEventListener("keydown", function (e) {
+    if (e.key === "Enter" && window.matchMedia("(pointer: coarse)").matches) $("recherche").blur();
+  });
+  $("voir-comptes").addEventListener("click", function () { volet(false); window.scrollTo(0, 0); $("ouvrir-filtres").focus({ preventScroll: true }); });
 
   // Téléphone : le second menu est un volet, ouvert par le bouton « Filtres ».
   function volet(etat) {
@@ -419,7 +865,24 @@ function demarre() {
   $("ouvrir").addEventListener("click", function () { volet(false); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") volet(false); });
 
+  $("pastille-aide").innerHTML = PASTILLES[1][1];   // avec sa coche
   boutonsCategories();
+  // Ordinateur : le regroupement est à droite du titre, en boutons courts ; téléphone : dans le volet « Filtres ».
+  if (!document.documentElement.classList.contains("fenetre-pcg")) {
+    var groupement = $("regroupement"), large = window.matchMedia("(min-width: 821px)"), COURTS = { 23: "2 et 3 chiffres", 2: "2 chiffres", 3: "3 chiffres" };
+    var libelles = Array.prototype.map.call(groupement.children, function (b) { return b.querySelector(".lib").textContent; });
+    var placeGroupement = function () {
+      groupement.className = large.matches ? "segments pcg-affichage" : "pcg-categories";
+      $("titre-regroupement").hidden = large.matches;
+      Array.prototype.forEach.call(groupement.children, function (b, i) {
+        b.className = large.matches ? "" : "pcg-categorie";
+        b.querySelector(".lib").textContent = large.matches ? COURTS[b.getAttribute("data-rang")] : libelles[i];
+      });
+      if (large.matches) $("page").querySelector("h1").before(groupement); else $("titre-regroupement").after(groupement);
+    };
+    large.addEventListener("change", placeGroupement);
+    placeGroupement();
+  }
   if (!AVEC_REFORME) { $("titre-reforme").hidden = true; $("reforme").hidden = true; }
   affiche();
 }

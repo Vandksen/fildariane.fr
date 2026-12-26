@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.173.5";
+  var VERSION = "1.174.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -3765,7 +3765,10 @@ window.MiniOutils = (function () {
       if (e.ctrlKey || e.metaKey || e.shiftKey) return;   // le navigateur ouvre le lien comme demandé
       e.preventDefault();
       var l = 560, h = Math.min(900, screen.availHeight - 60), x = Math.max(0, screen.availWidth - l - 20);
-      var f = window.open("pcg.html?fenetre", "plan-de-comptes", "popup=yes,width=" + l + ",height=" + h + ",left=" + x + ",top=30");
+      // Fenêtre déjà ouverte : elle revient devant telle quelle, avec sa recherche et ses filtres.
+      var f = window.open("", "plan-de-comptes", "popup=yes,width=" + l + ",height=" + h + ",left=" + x + ",top=30"), deja = false;
+      try { deja = !!f && /\/pcg(\.html)?$/.test(f.location.pathname) && !!f.document.getElementById("recherche"); } catch (err) {}
+      if (f && !deja) f.location.href = new URL("pcg.html?fenetre", location.href).href;
       if (f) f.focus(); else window.open("pcg.html?fenetre", "_blank");
     });
     Array.prototype.forEach.call(document.querySelectorAll("[data-installer]"), function (b) {
