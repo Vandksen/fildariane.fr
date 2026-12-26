@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.175.0";
+  var VERSION = "1.175.1";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -1001,9 +1001,12 @@ window.MiniOutils = (function () {
   }
 
   // Remplit <nav id="menu"> et branche l'ouverture du menu sur petit écran.
-  // Raccourci de la recherche du menu, écrit comme sur le clavier du poste : ⌘K sur Mac, Ctrl+K ailleurs.
+  // Raccourci de la recherche du menu : « / », comme sur GitHub ; ⌘K sur Mac, Ctrl+K ailleurs, marche aussi, même
+  // depuis un champ. Une page dont la recherche prend déjà « / » l'annonce par aria-keyshortcuts="/" sur son champ :
+  // la touche y reste, et le menu affiche ⌘K ou Ctrl+K.
   var SUR_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
   var RACCOURCI = SUR_MAC ? "⌘K" : "Ctrl+K";
+  function barreObliquePrise() { return !!document.querySelector('input[aria-keyshortcuts="/"]'); }
   // Un raccourci cité dans un texte (« Ctrl+S », « Ctrl S ») : « ⌘S » sur Mac.
   function touches(texte) { return SUR_MAC ? String(texte).replace(/Ctrl[+ ]([A-Z])\b/g, "⌘$1") : texte; }
   // Bouton qui réduit ou rouvre le menu de gauche sur ordinateur : Square Half (Phosphor, graisse Fill).
@@ -1061,7 +1064,9 @@ window.MiniOutils = (function () {
       'title="Plan de comptes : ouvrir dans une fenêtre à part, pour lire les libellés des comptes">' + icone("listeNumeros", 16) + '</button>' +
       '<svg class="loupe" width="16" height="16" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M229.66,218.34l-50.07-50.06a88.11,88.11,0,1,0-11.31,11.31l50.06,50.07a8,8,0,0,0,11.32-11.32ZM40,112a72,72,0,1,1,72,72A72.08,72.08,0,0,1,40,112Z"/></svg>' +
       '<input id="recherche-menu" type="search" autocomplete="off" spellcheck="false" ' +
-      'placeholder="Chercher un outil ' + RACCOURCI + '" aria-label="Rechercher un outil dans le menu" aria-keyshortcuts="Control+K Meta+K" title="Ctrl+K ou ⌘K">' +
+      'placeholder="Chercher un outil" aria-label="Rechercher un outil dans le menu" aria-keyshortcuts="' + (barreObliquePrise() ? "" : "/ ") + 'Control+K Meta+K" ' +
+      'title="' + (barreObliquePrise() ? "" : "/ ou ") + RACCOURCI + '">' +
+      '<kbd class="touche-recherche" aria-hidden="true">' + (barreObliquePrise() ? RACCOURCI : "/") + '</kbd>' +
       '<button type="button" id="effacer-recherche" class="effacer-recherche" aria-label="Annuler la recherche" title="Annuler la recherche" hidden>' +
       ICONE_EFFACER + '</button></div>' +
       '<a class="lien-pcg" id="lien-pcg" href="pcg.html?fenetre" target="_blank" title="Plan de comptes : ouvrir dans une fenêtre à part, pour lire les libellés des comptes">' +
@@ -1645,9 +1650,9 @@ window.MiniOutils = (function () {
       if (etat) fermer.focus(); else ouvrir.focus();
     };
     fermer.addEventListener("click", function () { bascule(false); });
-    // Petit écran : pas de raccourci clavier.
+    // La touche du raccourci est dessinée au bout du champ (.touche-recherche), masquée sur petit écran.
     var majRecherche = function () {
-      champ.placeholder = petit.matches ? "Chercher un outil" : enBandeau() ? "Chercher " + RACCOURCI : "Chercher un outil " + RACCOURCI;
+      champ.placeholder = !petit.matches && enBandeau() ? "Chercher" : "Chercher un outil";
     };
     majRecherche();
     inertes();
@@ -1655,18 +1660,28 @@ window.MiniOutils = (function () {
     if (ouvrir) ouvrir.addEventListener("click", function () { bascule(!document.body.classList.contains("menu-ouvert")); });
     if (fond) fond.addEventListener("click", function () { bascule(false); });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") bascule(false); });
-    // Ctrl+K (Cmd+K sur Mac) place le curseur dans la recherche du menu, en ouvrant le
+    // « / », ou Ctrl+K (Cmd+K sur Mac), place le curseur dans la recherche du menu, en ouvrant le
     // menu sur petit écran ; le texte déjà tapé est sélectionné pour être remplacé. Ctrl+F
     // reste la recherche dans la page du navigateur, utile sur les pages longues.
+    var versRecherche = function (e) {
+      e.preventDefault();
+      bascule(true);
+      champ.focus({ preventScroll: true });
+      champ.select();
+    };
     document.addEventListener("keydown", function (e) {
       var touche = (e.key || "").toLowerCase();
-      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (touche === "k" || e.code === "KeyK")) {
-        e.preventDefault();
-        bascule(true);
-        champ.focus({ preventScroll: true });
-        champ.select();
-      }
+      if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (touche === "k" || e.code === "KeyK")) versRecherche(e);
     }, true);
+    // « / » ne vaut raccourci que hors saisie et hors fenêtre ouverte. Majuscule admise : sur un clavier français, « / »
+    // se tape Maj + « : ». Écouté sur window, après la page : une touche qu'elle a déjà traitée n'est pas reprise.
+    window.addEventListener("keydown", function (e) {
+      if (e.key !== "/" || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.isComposing || barreObliquePrise()) return;
+      var c = e.target;
+      if (c && (c.isContentEditable || /^(TEXTAREA|SELECT)$/.test(c.tagName) || (c.tagName === "INPUT" && !/^(checkbox|radio|button|submit|reset|file|range)$/.test(c.type)))) return;
+      if (document.querySelector("dialog[open]")) return;
+      versRecherche(e);
+    });
   }
 
   // Écriture d'un montant ramenée à « -1234,56 » : point des milliers (« 12.000 », « 1.250,00 »),
@@ -2163,7 +2178,8 @@ window.MiniOutils = (function () {
         fenetreRaccourcis = document.createElement("dialog");
         fenetreRaccourcis.className = "confirmation raccourcis";
         fenetreRaccourcis.setAttribute("aria-labelledby", "raccourcis-titre");
-        var lignes = [[mod + " K", "Chercher un outil, un dossier ou une commande"], [mod + " S", "Sauvegarder dans vos dossiers"], [mod + " Entrée", "Copier les écritures de l'outil"],
+        var lignes = [["/", barreObliquePrise() ? "Chercher dans la page" : "Chercher un outil, un dossier ou une commande"],
+                      [mod + " K", barreObliquePrise() ? "Chercher un outil, un dossier ou une commande" : "La même recherche, même depuis un champ de saisie"], [mod + " S", "Sauvegarder dans vos dossiers"], [mod + " Entrée", "Copier les écritures de l'outil"],
                       [mod + " Z", "Rétablir les saisies, juste après « Vider », « Remettre l'exemple », un import ou une suppression"],
                       ["← ↑ ↓ →", "Se déplacer dans le menu, ses listes et les panneaux de la barre"],
                       ["Échap", "Fermer une fenêtre, une liste ou la pile"], ["Tab", "Passer au champ suivant ; le premier Tab propose « Aller au contenu »"],
