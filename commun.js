@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.178.0";
+  var VERSION = "1.178.1";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -1104,7 +1104,7 @@ window.MiniOutils = (function () {
       rubrique("fiscalite", "Fiscalité", entreesOutils(FISCALITE), "outil") +
       rubrique("conseil", "Conseil", entreesOutils(CONSEIL), "outil") +
       rubrique("analyse", "Analyse", entreesOutils(ANALYSE), "outil") +
-      rubrique("controles-fec", "Contrôles du FEC", entreesOutils(CONTROLES_FEC), "outil") +
+      rubrique("controles-fec", '<span class="debut-titre">Contrôles du </span>FEC', entreesOutils(CONTROLES_FEC), "outil") +
       (!DASHBOARD.length ? "" : rubrique("dashboard", "Tableau de bord", DASHBOARD.map(function (o, i) {
         return '<a class="entree outil" href="' + o.fichier + '"' + (o.fichier === page ? ' aria-current="page"' : '') +
                ' title="' + o.nom + '"' + (o.mots ? ' data-mots="' + o.mots + '"' : '') + '><span class="lib">' + o.nom + '</span></a>';
