@@ -61,6 +61,14 @@ details.ctl > summary:focus-visible { outline: 2px solid var(--blue-texte); outl
 .identite > * { padding: 6px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
 .identite > :nth-child(odd) { color: var(--muted); }
 .identite > :nth-child(even) { font-family: var(--mono); }
+#zoneRapport .bandeau-provisoire .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+#zoneRapport > .compteurs { margin-bottom: 18px; }
+#zoneRapport .themes-rapport + details.ctl { border-top: 0; }
+#rapJournal { border-top: 0; }
+#zoneRapport .btn.vers { margin-top: 14px; }
+#zoneRapport .bloc-titre > .code { margin-right: 6px; font-weight: 400; }
+.retour-rapport[hidden] { display: none; }
+.ctl-corps > .retour-rapport { margin: 0 0 12px; }
 .cadre-rapport { overflow-x: auto; }
 .cadre-rapport table { width: 100%; min-width: 860px; border-collapse: collapse; table-layout: fixed; }
 .cadre-rapport :is(td, th) { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); font-size: 12.5px; line-height: 1.45; text-align: left; vertical-align: top; font-family: var(--sans); white-space: normal; overflow-wrap: anywhere; }
@@ -175,6 +183,8 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
   .liste-cycles { grid-template-columns: minmax(0, 1fr); gap: 10px; } .menu-cycles { position: static; flex-direction: row; overflow-x: auto; } .menu-cycles button { width: auto; flex: none; white-space: nowrap; }
   .point-statuer { grid-template-columns: minmax(0, 1fr); } .avis-boutons button { height: 52px; font-size: 14px; } .statue-lecture .lien { min-height: 44px; } .lecture .ctl-corps { padding-left: 4px; }
   .filtre { flex: 1 1 100%; }
+  #panneauRapport details.ctl > summary { padding: 14px 0; } #panneauRapport details.ctl > summary .bloc-titre { grid-column: 2 / 4; grid-row: 1; } #panneauRapport details.ctl > summary > :is(.statut, .ctl-fin) { grid-column: 2 / 4; grid-row: 2; justify-self: start; justify-content: flex-start; }
+  .retour-rapport, #zoneRapport :is(.btn.vers, .bandeau-provisoire .btn) { height: 52px; } #zoneRapport .bandeau-provisoire .actions { flex: 1 1 100%; } #zoneRapport .bandeau-provisoire .btn { flex: 1; } #retourRapport { flex: 1 1 100%; }
 }
 </style>
 </head>
@@ -206,6 +216,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
       <button type="button" data-vue="lecture" aria-pressed="false">Lecture du dossier</button>
       <button type="button" data-vue="rapport" aria-pressed="false">Rapport de passage</button>
     </div>
+    <button type="button" class="btn ghost retour-rapport" id="retourRapport" hidden>Retour au rapport</button>
     <a class="lien-liste" href="#controles">Liste des contrôles</a>
     </div>
 
@@ -346,9 +357,13 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
       </div>
       <p class="aide-bloc">Ce que Minotaure a vérifié sur ce fichier, contrôle par contrôle : comptes et lignes lus, vérification faite, résultat, pièce à demander et conclusion.</p>
       <div id="zoneRapport"></div>
-      <h3 class="theme-titre">Journal des passages</h3>
-      <p class="aide-bloc">Chaque FEC déposé, chaque changement de réglage et chaque nouvelle version des contrôles ajoute un passage. Les vingt derniers sont gardés avec le dossier ; l'exemple fictif n'est pas inscrit.</p>
-      <div id="journal"></div>
+      <details class="ctl lecture" id="rapJournal">
+        <summary><span class="titre bloc-titre">Journal des passages<span class="constat" id="etatJournal"></span></span></summary>
+        <div class="ctl-corps">
+          <p class="aide-bloc">Chaque FEC déposé, chaque changement de réglage et chaque nouvelle version des contrôles ajoute un passage. Les vingt derniers sont gardés avec le dossier ; l'exemple fictif n'est pas inscrit.</p>
+          <div id="journal"></div>
+        </div>
+      </details>
     </section>
 
     <section class="panel" id="panneauListe" hidden>
@@ -914,7 +929,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     $("vueControle").hidden = v !== "controle"; $("panneauListe").hidden = v !== "liste"; $("panneauRapport").hidden = v !== "rapport"; $("panneauLecture").hidden = v !== "lecture";
     Array.prototype.forEach.call($("vues").children, function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-vue") === v)); });
     var lien = document.querySelector(".lien-liste"); if (v === "liste") lien.setAttribute("aria-current", "page"); else lien.removeAttribute("aria-current");
-    M.menuIci(); dessineRapport(); dessineLecture();
+    M.menuIci(); dessineRapport(); dessineLecture(); if (v === "rapport") reprend();
   }
   $("vues").addEventListener("click", function (e) { var b = e.target.closest("button"), v = b && b.getAttribute("data-vue"); if (!b) return; if (v !== "controle") location.hash = v; else { history.pushState(null, "", location.pathname); vue(); } });
   window.addEventListener("hashchange", vue); window.addEventListener("popstate", vue);
@@ -1151,7 +1166,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
   function bilan() {
     var E = elements(), n = {}, o = [];
     E.forEach(function (e) { var k = e.r ? juge(e.r) : "a_mener"; n[k] = (n[k] || 0) + 1; });
-    ["conforme", "non_conforme", "alerte", "amelioration", "a_verifier", "info", "a_la_cloture", "sans_objet", "non_evalue", "a_mener"].forEach(function (k) { if (n[k]) o.push([n[k] > 1 && PLURIEL[k] || STATUTS[k], n[k]]); });
+    ORDRE_BILAN.forEach(function (k) { if (n[k]) o.push([n[k] > 1 && PLURIEL[k] || STATUTS[k], n[k]]); });
     o.push(["Total des contrôles de ce type de dossier", E.length]);
     if (CAT.controles.length > E.length) o.push(["Contrôles propres à d'autres types, non passés", CAT.controles.length - E.length]);
     return o;
@@ -1181,23 +1196,100 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     t.appendChild(b); c.appendChild(t); return c;
   }
   function boite() { var f = document.createDocumentFragment(); Array.prototype.forEach.call(arguments, function (x) { if (x) f.appendChild(x.nodeType ? x : document.createTextNode(x)); }); return f; }
+  var ORDRE_BILAN = ["conforme", "non_conforme", "alerte", "amelioration", "a_verifier", "info", "a_la_cloture", "sans_objet", "non_evalue", "a_mener"];
+  // Où en est la revue : points relevés à traiter, points à statuer. Même phrase à l'écran et dans le PDF.
+  function etatRevue() {
+    var A = aStatuer(), s = A.filter(function (p) { return !statue(p); }).length, n = 0, t = 0;
+    resultat.resultats.forEach(function (r) { r.anomalies.forEach(function (a) { n++; if (!suivi.traites[a.id]) t++; }); });
+    var reste = function (k, v, verbe, fait) { return !v ? "aucun point " + verbe : k ? k + (k > 1 ? " points restent " : " point reste ") + verbe + " sur " + v : v > 1 ? "les " + v + " points sont " + fait + "s" : "le point est " + fait; };
+    return { points: t, statuer: s, finie: !t && !s, titre: !t && !s ? "Revue terminée." : "Revue non terminée.", texte: (reste(t, n, "à traiter", "traité") + ", " + reste(s, A.length, "à statuer", "statué") + ".").replace(/^./, function (c) { return c.toUpperCase(); }) };
+  }
+  function blocRevue() {
+    var e = etatRevue(), b = el("div", "bandeau-provisoire"), p = el("p"), z = el("div", "actions"); b.id = "etatRapport";
+    p.appendChild(el("strong", "", e.titre)); p.appendChild(document.createTextNode(" " + e.texte)); b.appendChild(p);
+    var bt = function (cle, texte, fait) { var x = el("button", "btn ghost", texte); x.type = "button"; x.setAttribute("data-depart", cle); x.addEventListener("click", function () { depart(cle); fait(); }); z.appendChild(x); };
+    if (e.points) bt("points", "Voir les points", function () { versPoints(""); });
+    if (e.statuer) bt("statuer", "Continuer la lecture", function () { versAvis(""); });
+    if (z.children.length) b.appendChild(z);
+    return b;
+  }
+  // Un contrôle du rapport, replié : son détail (données lues, chiffres et pistes, points) se construit à l'ouverture.
+  function statutRapport(e) { return e.r && e.r.anomalies.length ? etiquette(e) : e.r ? juge(e.r) : "a_mener"; }
+  function ligneRapport(e) {
+    var q = rapportDe(e), P = e.r ? e.r.anomalies.slice().sort(function (a, b) { return RANG[a.importance] - RANG[b.importance] || Math.abs(b.montant || 0) - Math.abs(a.montant || 0); }) : [], tr = P.filter(function (a) { return suivi.traites[a.id]; }).length;
+    var d = bloc("rap-" + q.id, q.titre, e.r ? e.r.constat : "Non calculé : le sujet n'est pas dans le FEC.", null, function (c) {
+      var dit = function (t, v) { if (v) { c.appendChild(el("h4", "", t)); c.appendChild(el("p", "", v)); } };
+      if (P.length) {
+        c.appendChild(el("h4", "", P.length > 1 ? "Points relevés (" + P.length + (tr ? ", dont " + tr + (tr > 1 ? " traités" : " traité") : "") + ")" : "Point relevé" + (tr ? " (traité)" : "")));
+        var g = el("div", "donnees"); P.slice(0, 10).forEach(function (a) {
+          var v = el("div", "v"); g.appendChild(el("div", "", a.sujet)); if (a.montant != null) { var m = el("span", "", G.eur(a.montant)); v.appendChild(m); piste(m, a.piste, a.sujet, q.id + " · " + q.titre); } g.appendChild(v);
+        }); c.appendChild(g);
+        if (P.length > 10) c.appendChild(el("p", "aide-bloc", "Et " + (P.length - 10) + " de plus, dans « Contrôler un FEC »."));
+      }
+      if (e.r) chiffres(c, e);
+      dit("Données lues", q.lu.charAt(0).toUpperCase() + q.lu.slice(1) + "."); dit("Vérification faite", q.fait);
+      dit("Pièce à demander", q.piece && q.piece + "."); dit("Votre conclusion", q.conclusion && q.conclusion + "."); dit("Note", q.note);
+      var va = function (texte, fait) { var x = el("button", "btn ghost vers", texte); x.type = "button"; x.setAttribute("data-depart", q.id); x.addEventListener("click", function () { depart(q.id); fait(q.id); }); c.appendChild(x); };
+      if (P.length) va(P.length > 1 ? "Voir les " + P.length + " points" : "Voir le point", versPoints);
+      else if (!e.r || e.r.statut === "a_verifier") va(q.conclusion ? "Voir l'avis" : "Donner un avis", versAvis);
+    });
+    d.querySelector(".bloc-titre").insertBefore(el("span", "code", q.id + " "), d.querySelector(".bloc-titre").firstChild);
+    d.querySelector("summary").appendChild(pastille(statutRapport(e)));
+    return d;
+  }
+  // Du rapport vers un point ou un avis, puis retour au même endroit, curseur compris.
+  var origine = null;
+  function depart(cle) { origine = { cle: cle, haut: window.scrollY }; $("retourRapport").hidden = false; }
+  function boutonRetour() { var b = el("button", "btn ghost retour-rapport", "Retour au rapport"); b.type = "button"; b.addEventListener("click", rentre); return b; }
+  function rentre() { history.pushState(null, "", "#rapport"); vue(); }
+  $("retourRapport").addEventListener("click", rentre);
+  function reprend() {
+    var o = origine; if (!o) return; origine = null; $("retourRapport").hidden = true; Array.prototype.forEach.call($("revue").querySelectorAll(".retour-rapport"), function (b) { b.remove(); });
+    var pose = function () { window.scrollTo(0, o.haut); var b = Array.prototype.filter.call($("zoneRapport").querySelectorAll("[data-depart]"), function (x) { return x.getAttribute("data-depart") === o.cle; })[0]; if (b) b.focus({ preventScroll: true }); };
+    pose(); setTimeout(pose, 0);   // après un « Précédent » du navigateur, qui replace lui-même la page
+  }
+  function versPoints(id) {
+    history.pushState(null, "", location.pathname); vue();
+    if (!id) { var q = ordre.filter(function (x) { return !suivi.traites[x.id]; })[0]; if (!q) { leveFiltres(); q = ordre.filter(function (x) { return !suivi.traites[x.id]; })[0]; } if (q) va(q); return; }
+    var L = function () { return ordre.filter(function (x) { return x.ctl === id; }); };
+    if (!L().length) leveFiltres();
+    var c = L().filter(function (x) { return !suivi.traites[x.id]; })[0] || L()[0]; if (!c) return;
+    va(c); var d = document.getElementById("ctl-" + id); if (!d.querySelector(".retour-rapport")) d.querySelector(".ctl-corps").insertBefore(boutonRetour(), d.querySelector(".ctl-corps").firstChild);
+  }
+  function leveFiltres() { $("filtreAffichage").value = "revoir"; $("filtreImportance").value = ""; $("filtreTheme").value = ""; $("masquerTraites").checked = false; affiche(); }
+  function versAvis(ref) {
+    var A = aStatuer(), c = ref || (A.filter(function (p) { return !statue(p); })[0] || {}).ref; $("lectureRubrique").value = "statuer"; if (ref) $("lectureFiltre").value = "tous";
+    history.pushState(null, "", "#lecture"); vue(); montre(c);
+  }
   function dessineRapport() {
     if (!$("exportRapport")) return;
     $("exportRapport").disabled = $("exportRapportExcel").disabled = !resultat;
     if ($("panneauRapport").hidden || !G) return;
-    var z = $("zoneRapport"), j = $("journal"); z.textContent = ""; j.textContent = "";
+    var z = $("zoneRapport"), j = $("journal"), ouverts0 = Array.prototype.map.call(z.querySelectorAll("details.ctl[open]"), function (d) { return d.id; }); z.textContent = ""; j.textContent = "";
     if (!resultat) z.appendChild(el("p", "vide-revue", suivi.passages.length ? "Déposez de nouveau le FEC pour retrouver le rapport complet. Les passages précédents restent ci-dessous." : "Déposez un FEC pour obtenir son rapport de passage."));
     else {
-      var g = el("div", "identite"); identite().forEach(function (l) { g.appendChild(el("span", "", l[0])); g.appendChild(el("span", "", l[1])); }); z.appendChild(g);
+      z.appendChild(blocRevue());
+      var ex = resultat.exercice;
+      z.appendChild(bloc("rap-fichier", "Fichier et réglages", brut.nom + ", exercice du " + G.dateFr(ex.debut) + " au " + G.dateFr(ex.cloture) + ", " + resultat.nbLignes.toLocaleString("fr-FR") + " lignes, contrôles version " + resultat.version + (resultat.rejets.length ? ", " + resultat.rejets.length + (resultat.rejets.length > 1 ? " lignes écartées" : " ligne écartée") : "") + ".", null, function (c) {
+        var g = el("div", "identite"); identite().forEach(function (l) { g.appendChild(el("span", "", l[0])); g.appendChild(el("span", "", l[1])); }); c.appendChild(g);
+      }));
       z.appendChild(el("h3", "theme-titre", "Contrôles passés")); var b = el("div", "compteurs");
       bilan().forEach(function (l) { var s = el("span", "compteur"); s.appendChild(el("strong", "", String(l[1]))); s.appendChild(document.createTextNode(l[0].charAt(0).toLowerCase() + l[0].slice(1))); b.appendChild(s); }); z.appendChild(b);
-      var th = null, l = [], pousse = function () { if (!l.length) return; z.appendChild(el("h3", "theme-titre", th)); z.appendChild(table(["Contrôle", "Données lues", "Vérification faite", "Résultat"], ["20%", "20%", "32%", "28%"], l)); l = []; };
-      elements().map(rapportDe).forEach(function (q) {
-        if (q.theme !== th) { pousse(); th = q.theme; }
-        l.push([boite(el("span", "code", q.id), el("br"), q.titre), q.lu.charAt(0).toUpperCase() + q.lu.slice(1) + ".", q.fait, boite(pastille(q.statut), el("small", "", q.resultat), q.piece && el("small", "", "Pièce à demander : " + q.piece + "."), q.conclusion && el("small", "", "Votre conclusion : " + q.conclusion + "."), q.note && el("small", "", "Note : " + q.note))]);
-      }); pousse();
-      z.appendChild(el("h3", "theme-titre", "Seuils et barèmes utilisés")); z.appendChild(table(["Seuil", "Valeurs", "Source"], ["20%", "35%", "45%"], seuilsLus()));
+      var themes = [], par = {};
+      elements().forEach(function (e) { var t = e.c.theme; if (!par[t]) { par[t] = []; themes.push(t); } par[t].push(e); });
+      var cadre = el("div", "themes-rapport"); z.appendChild(cadre);
+      themes.forEach(function (t) {
+        var n = {}, dit = []; par[t].forEach(function (e) { var k = statutRapport(e); n[k] = (n[k] || 0) + 1; });
+        ORDRE_BILAN.forEach(function (k) { if (n[k] && DIT.indexOf(k) < 0) dit.push(n[k] + " " + (n[k] > 1 && PLURIEL[k] || STATUTS[k]).toLowerCase()); });
+        if (n.traite) dit.push(n.traite + (n.traite > 1 ? " traités" : " traité"));
+        var d = bloc("rap-" + t, t, par[t].length + (par[t].length > 1 ? " contrôles" : " contrôle") + (dit.length ? " : " + dit.join(", ") : "") + ".", null, function (c) { par[t].forEach(function (e) { c.appendChild(ligneRapport(e)); }); });
+        var q = el("span", "ctl-fin"); DIT.forEach(function (k) { if (n[k]) q.appendChild(el("span", "statut s-" + k, n[k] + " " + STATUTS[k].toLowerCase())); }); d.querySelector("summary").appendChild(q);
+        cadre.appendChild(d);
+      });
+      z.appendChild(bloc("rap-seuils", "Seuils et barèmes utilisés", "Valeurs de l'année, avec leur source.", null, function (c) { c.appendChild(table(["Seuil", "Valeurs", "Source"], ["20%", "35%", "45%"], seuilsLus())); }));
+      ouverts0.forEach(function (id) { var d = document.getElementById(id); if (d) { d.construit(); d.open = true; } });   // le thème d'abord, puis ses contrôles
     }
+    $("etatJournal").textContent = suivi.passages.length ? suivi.passages.length + (suivi.passages.length > 1 ? " passages inscrits." : " passage inscrit.") : "Aucun passage inscrit.";
     if (!suivi.passages.length) j.appendChild(el("p", "vide-revue", "Aucun passage inscrit : déposez un FEC."));
     suivi.passages.slice().reverse().forEach(function (p, i, T) {
       var d = el("details", "passage"), av = T[i + 1];
@@ -1359,6 +1451,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     var P = window.MiniPdf, f = P.fiche(resultat.provisoire ? "Rapport de passage provisoire" : "Rapport de passage"), th = null, net = function (t) { return String(t).replace(/→/g, "vers").replace(/−/g, "-").replace(/ ;/g, " ;"); };
     var haut = function (t, taille, gras) { return P.couper(t, 499, taille, gras).length * taille * 1.45; };
     if (resultat.provisoire) mentionPdf(f, elements());
+    var ER = etatRevue(); f.paragraphe(ER.titre + " " + ER.texte, { taille: 9, gras: true, avant: 14, couleur: ER.finie ? null : "rouge" });
     f.section("Fichier et réglages");
     identite().forEach(function (l) { if (/^Empreinte/.test(l[0])) f.paragraphe(l[0] + " : " + l[1], { taille: 8, avant: 15, couleur: "gris" }); else f.ligne(l[0], net(l[1])); });
     f.section("Contrôles passés"); bilan().forEach(function (l) { f.ligne(l[0], String(l[1])); });
@@ -1372,7 +1465,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
       L.forEach(function (x) { f.paragraphe(x, { taille: 8, avant: 11 }); });
     });
     var AS = aStatuer(), RS = AS.filter(function (p) { return !statue(p); }), LX = lectureExport().filter(function (l) { return l[4] && l[4] !== "À lire" && l[4] !== "À statuer" || l[5]; });
-    f.section("Lecture du dossier"); f.paragraphe(RS.length ? "Revue non terminée : " + RS.length + (RS.length > 1 ? " points restent" : " point reste") + " à statuer sur " + AS.length + "." : "Revue terminée : les " + AS.length + " points sont statués.", { taille: 8.5, gras: true, avant: 13, couleur: RS.length ? "rouge" : null });
+    f.section("Lecture du dossier"); f.paragraphe(RS.length ? "Lecture non terminée : " + RS.length + (RS.length > 1 ? " points restent" : " point reste") + " à statuer sur " + AS.length + "." : "Lecture terminée : les " + AS.length + " points sont statués.", { taille: 8.5, gras: true, avant: 13, couleur: RS.length ? "rouge" : null });
     LX.forEach(function (l) { var t = net(l[0] + ", " + l[1] + (l[3] != null ? " (" + G.eur(l[3]) + ")" : "")) + " : " + net([l[4] && l[4] !== "À lire" ? l[4].toLowerCase() : "", l[5]].filter(Boolean).join(". ")); f.garde(haut(t, 8) + 14); f.paragraphe(t, { taille: 8, avant: 11 }); });
     f.section("Seuils et barèmes utilisés"); seuilsLus().forEach(function (l) { f.paragraphe(net(l[0]) + " : " + net(l[1]), { taille: 8, gras: true, avant: 13 }); f.paragraphe(net(l[2]), { taille: 8, avant: 11 }); });
     if (suivi.passages.length) { f.section("Journal des passages"); suivi.passages.forEach(function (p) { f.paragraphe(moment(p.quand) + " : " + p.fichier + ", exercice du " + p.debut + " au " + p.cloture + (p.arrete ? ", contrôle provisoire au " + p.arrete : "") + ", " + p.points[0] + " à corriger, " + p.points[1] + " à vérifier, " + p.points[2] + " à améliorer, contrôles version " + p.moteur + ".", { taille: 8, avant: 12 }); }); }
