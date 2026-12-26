@@ -70,7 +70,7 @@ details.ctl > summary:focus-visible { outline: 2px solid var(--blue-texte); outl
 .passage > summary { cursor: pointer; padding: 10px 4px; border-top: 1px solid var(--line); font-size: 13px; line-height: 1.5; }
 .passage > summary:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: -2px; }
 .passage .corps-passage { padding: 0 4px 16px; font-size: 13px; line-height: 1.6; }
-.statut.s-info { background: var(--voile-bleu); border-color: transparent; color: var(--blue-texte); }
+.statut:is(.s-info, .s-amelioration) { background: var(--voile-bleu); border-color: transparent; color: var(--blue-texte); }
 .ctl-corps { padding: 2px 4px 20px 128px; font-size: 14px; line-height: 1.5; }
 .ctl-corps h4 { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); margin: 18px 0 6px; font-weight: 600; }
 .ctl-corps p { margin: 0 0 6px; max-width: 78ch; overflow-wrap: anywhere; }
@@ -87,6 +87,10 @@ details.ctl > summary:focus-visible { outline: 2px solid var(--blue-texte); outl
 .ctl-fin { display: inline-flex; flex-wrap: wrap; align-items: baseline; justify-content: flex-end; gap: 4px 12px; }
 .ctl-fin .avance { flex-basis: 100%; text-align: right; font-size: 12px; color: var(--muted); }
 .statut.s-traite { background: var(--voile-succes); border-color: var(--trait-succes); color: var(--succes); }
+.ligne-vues { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 20px; }
+.lien-liste { display: inline-flex; align-items: center; min-height: 32px; font-size: 14px; color: var(--blue-texte); text-decoration: none; }
+.lien-liste:hover { text-decoration: underline; }
+.lien-liste[aria-current] { color: var(--ink); font-weight: 600; }
 .resume-depot { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; justify-content: space-between; margin: 0 0 18px; padding: 14px 18px; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; }
 .resume-depot[hidden] { display: none; }
 .resume-depot.survol { background: var(--voile-bleu); }
@@ -157,7 +161,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
   .cadre-rapport table { min-width: 0; } .cadre-rapport :is(colgroup, thead) { display: none; }
   .cadre-rapport :is(table, tbody, tr, td) { display: block; } .cadre-rapport tr { padding: 10px 0; border-bottom: 1px solid var(--line); } .cadre-rapport td { border: 0; padding: 2px 0; }
   .point { grid-template-columns: 12px minmax(0, 1fr) auto; } .point .texte { grid-column: 2 / 4; } .point .montant { grid-column: 2; grid-row: 2; align-self: center; text-align: left; } .point .btn-traite { grid-column: 3; grid-row: 2; height: 52px; min-width: 104px; font-size: 15px; }
-  .vues { display: grid !important; grid-template-columns: 1fr 1fr; } .vues button { padding: 8px 6px !important; }
+  .ligne-vues .vues { display: grid !important; grid-template-columns: repeat(3, 1fr); width: 100%; margin-bottom: 0; } .ligne-vues { gap: 4px; margin-bottom: 10px; } .vues button { padding: 8px 6px !important; white-space: normal !important; line-height: 1.25; } .lien-liste { min-height: 52px; }
   .liste-cycles { grid-template-columns: minmax(0, 1fr); gap: 10px; } .menu-cycles { position: static; flex-direction: row; overflow-x: auto; } .menu-cycles button { width: auto; flex: none; white-space: nowrap; }
   .point-statuer { grid-template-columns: 1fr; } .lecture .ctl-corps { padding-left: 4px; }
   .filtre { flex: 1 1 100%; }
@@ -186,11 +190,13 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     <div class="contenu-pro">
     <p class="rodage"><strong>En rodage.</strong> Les résultats sont des points à vérifier sur pièce : ils ne remplacent ni la revue du dossier, ni le contrôle de la liasse.</p>
     <p class="aide-bloc" id="etatMoteur" role="status">Chargement des contrôles…</p>
+    <div class="ligne-vues">
     <div class="segments vues" role="group" aria-label="Vue" id="vues">
       <button type="button" data-vue="controle" aria-pressed="true">Contrôler un FEC</button>
       <button type="button" data-vue="lecture" aria-pressed="false">Lecture du dossier</button>
       <button type="button" data-vue="rapport" aria-pressed="false">Rapport de passage</button>
-      <button type="button" data-vue="liste" aria-pressed="false">Liste des contrôles</button>
+    </div>
+    <a class="lien-liste" href="#controles">Liste des contrôles</a>
     </div>
 
     <div id="vueControle">
@@ -288,7 +294,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
             <option value="tous">Tout</option>
           </select></div>
         <div class="filtre"><label for="filtreImportance">Importance</label>
-          <select id="filtreImportance"><option value="">Toutes</option><option value="Rouge">Rouge</option><option value="Jaune">Jaune</option><option value="Vert">Vert</option></select></div>
+          <select id="filtreImportance"><option value="">Toutes</option><option value="Rouge">À corriger</option><option value="Jaune">À vérifier</option><option value="Vert">À améliorer</option></select></div>
         <div class="filtre"><label for="filtreTheme">Thème</label><select id="filtreTheme"><option value="">Tous</option></select></div>
         <label class="filtre-bascule"><input type="checkbox" class="bascule" role="switch" id="masquerTraites"> Masquer les points traités</label>
       </div>
@@ -355,7 +361,8 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
       <summary>Ce que veulent dire les étiquettes</summary>
       <div class="legende-statuts">
         <span class="statut s-non_conforme">À corriger</span><span>Une règle comptable ou fiscale n'est pas respectée, ou un solde est anormal.</span>
-        <span class="statut s-alerte">À revoir</span><span>Un point sort de l'ordinaire : il peut être justifié, sur pièce.</span>
+        <span class="statut s-alerte">À vérifier</span><span>Un point sort de l'ordinaire : il peut être justifié, sur pièce.</span>
+        <span class="statut s-amelioration">À améliorer</span><span>Rien n'est faux : la tenue ou la présentation peut être améliorée.</span>
         <span class="statut s-conforme">Conforme</span><span>Le contrôle est passé et n'a rien relevé.</span>
         <span class="statut s-a_verifier">Pièce à vérifier</span><span>Le calcul est fait et n'a rien relevé ; un document reste à regarder pour conclure.</span>
         <span class="statut s-info">Information</span><span>Un calcul est donné, sans jugement.</span>
@@ -406,7 +413,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
   var LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   var G = null, CAT = null, calcules = {}, fiches = {};
   var brut = null, brutN1 = null, resultat = null, attente = null;
-  var STATUTS = { non_conforme: "À corriger", alerte: "À revoir", traite: "Traité", conforme: "Conforme", a_verifier: "Pièce à vérifier", info: "Information", a_la_cloture: "À la clôture", sans_objet: "Sans objet", non_evalue: "Non évalué", a_mener: "À vérifier à la main", anomalie: "Anomalie", non_verifie: "Non vérifié" };
+  var STATUTS = { non_conforme: "À corriger", alerte: "À vérifier", amelioration: "À améliorer", traite: "Traité", conforme: "Conforme", a_verifier: "Pièce à vérifier", info: "Information", a_la_cloture: "À la clôture", sans_objet: "Sans objet", non_evalue: "Non évalué", a_mener: "À vérifier à la main", anomalie: "Anomalie", non_verifie: "Non vérifié" };
   var TYPES = { commercial: "société commerciale ou artisanale", bnc: "profession libérale (BNC)", sci: "SCI", holding: "holding" };
 
   function el(nom, classe, texte) { var e = document.createElement(nom); if (classe) e.className = classe; if (texte != null) e.textContent = texte; return e; }
@@ -541,7 +548,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     b.textContent = ouvert ? "Replier" : "Changer de fichier ou de réglage"; b.setAttribute("aria-expanded", String(ouvert));
     if (!lu) return;
     $("resumeFichier").textContent = ($("dossier").value.trim() ? $("dossier").value.trim() + " : " : "") + brut.nom;
-    var t = TYPES[resultat.type], rejets = resultat.rejets || 0;
+    var t = TYPES[resultat.type], rejets = resultat.rejets.length;
     $("resumeReglages").textContent = ["Exercice du " + $("exercice").textContent, $("nbEcritures").textContent.replace(" (", " écritures ("), t.charAt(0).toUpperCase() + t.slice(1), "comptabilité " + (resultat.mode === "engagement" ? "d'engagement" : "de trésorerie"), "exercice précédent " + (resultat.avecN1 ? "déposé" : "non déposé")].join(" · ") + (rejets ? " · " + rejets + (rejets > 1 ? " lignes illisibles écartées" : " ligne illisible écartée") : "");
   }
   $("deplieDepot").addEventListener("click", function () { deplie = !deplie; resumeDepot(); });
@@ -565,7 +572,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     $("nbEcritures").textContent = resultat.nbEcritures.toLocaleString("fr-FR") + " (" + resultat.nbLignes.toLocaleString("fr-FR") + " lignes)";
     $("avecN1").textContent = resultat.avecN1 ? brutN1.nom : "non déposé";
     $("aideMode").textContent = "Détectée : " + (detecte === "engagement" ? "engagement (factures et comptes de tiers)" : "trésorerie (recettes et dépenses au relevé)");
-    resultat.rejets = lu.rejets.length; resultat.quand = new Date(); inscrit();
+    resultat.quand = new Date(); inscrit();
     affiche(); dessineRapport(); dessineLecture();
   }
   $("arrete").addEventListener("change", poseArrete); $("arrete").addEventListener("input", poseArrete); $("arrete").addEventListener("blur", poseArrete);
@@ -583,6 +590,9 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
 
   // ---------- Contrôles à afficher ----------
   function concerne(c, type) { var k = calcules[c.id]; return k && k.type ? k.type.indexOf(type) >= 0 : c.dossier === "commun" || c.dossier === type; }
+  // Étiquette d'un contrôle qui a relevé des points : celle du point le plus grave, avec les mots des compteurs.
+  function juge(r) { return r.anomalies.length && (r.statut === "non_conforme" || r.statut === "alerte") ? DIT[Math.min.apply(null, r.anomalies.map(function (a) { return RANG[a.importance]; }))] : r.statut; }
+  var DIT = ["non_conforme", "alerte", "amelioration"];
   // Un élément par contrôle qui concerne ce type de dossier : calculé (r) ou à vérifier à la main.
   function elements() {
     var par = {};
@@ -590,7 +600,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     return CAT.controles.filter(function (c) { return concerne(c, resultat.type); }).map(function (c) {
       var r = par[c.id], avis = suivi.avis[c.id];
       // La conclusion donnée par l'utilisateur remplace « Pièce à vérifier » ; un point relevé par le calcul reste affiché tel quel.
-      return { c: c, r: r || null, statut: r ? (r.statut === "a_verifier" && avis || r.statut) : avis || "a_mener" };
+      return { c: c, r: r || null, statut: r ? (r.statut === "a_verifier" && avis || juge(r)) : avis || "a_mener" };
     });
   }
   var RANG = { Rouge: 0, Jaune: 1, Vert: 2 };
@@ -612,8 +622,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     if (!e.r || !e.r.anomalies.length) return e.statut;
     var o = e.r.anomalies.filter(function (a) { return !suivi.traites[a.id]; }).map(function (a) { return RANG[a.importance]; });
     if (!o.length) return "traite";
-    var tous = Math.min.apply(null, e.r.anomalies.map(function (a) { return RANG[a.importance]; }));
-    return Math.min.apply(null, o) === tous ? e.statut : "alerte";
+    return DIT[Math.min.apply(null, o)];
   }
   function visibles() {
     var aff = $("filtreAffichage").value, imp = $("filtreImportance").value, th = $("filtreTheme").value, masque = $("masquerTraites").checked;
@@ -875,9 +884,10 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     var v = { "#controles": "liste", "#rapport": "rapport", "#lecture": "lecture" }[location.hash] || "controle";
     $("vueControle").hidden = v !== "controle"; $("panneauListe").hidden = v !== "liste"; $("panneauRapport").hidden = v !== "rapport"; $("panneauLecture").hidden = v !== "lecture";
     Array.prototype.forEach.call($("vues").children, function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-vue") === v)); });
+    var lien = document.querySelector(".lien-liste"); if (v === "liste") lien.setAttribute("aria-current", "page"); else lien.removeAttribute("aria-current");
     dessineRapport(); dessineLecture();
   }
-  $("vues").addEventListener("click", function (e) { var b = e.target.closest("button"), v = b && b.getAttribute("data-vue"); if (!b) return; if (v !== "controle") location.hash = v === "liste" ? "controles" : v; else { history.pushState(null, "", location.pathname); vue(); } });
+  $("vues").addEventListener("click", function (e) { var b = e.target.closest("button"), v = b && b.getAttribute("data-vue"); if (!b) return; if (v !== "controle") location.hash = v; else { history.pushState(null, "", location.pathname); vue(); } });
   window.addEventListener("hashchange", vue); window.addEventListener("popstate", vue);
 
   // ---------- Lecture du dossier ----------
@@ -1035,7 +1045,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
   }
 
   // ---------- Rapport de passage ----------
-  var CODES = { conforme: "c", non_conforme: "n", alerte: "a", a_verifier: "p", info: "i", sans_objet: "o", non_evalue: "e", a_la_cloture: "f" }, DECODE = {};
+  var CODES = { conforme: "c", non_conforme: "n", alerte: "a", amelioration: "m", a_verifier: "p", info: "i", sans_objet: "o", non_evalue: "e", a_la_cloture: "f" }, DECODE = {};
   Object.keys(CODES).forEach(function (k) { DECODE[CODES[k]] = k; });
   function deux(n) { return ("0" + n).slice(-2); }
   function moment(d) { d = new Date(d); return deux(d.getDate()) + "/" + deux(d.getMonth() + 1) + "/" + d.getFullYear() + " à " + deux(d.getHours()) + ":" + deux(d.getMinutes()); }
@@ -1046,7 +1056,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     resultat.resultats.forEach(function (r) { r.anomalies.forEach(function (a) { n[a.importance]++; }); });
     var p = { quand: resultat.quand.toISOString(), fichier: brut.nom, empreinte: brut.empreinte, debut: G.dateFr(ex.debut), cloture: G.dateFr(ex.cloture), lignes: resultat.nbLignes, ecritures: resultat.nbEcritures, n1: resultat.avecN1 ? brutN1.nom : "", empreinteN1: resultat.avecN1 ? brutN1.empreinte : "", type: resultat.type, mode: resultat.mode, arrete: resultat.provisoire ? G.dateFr(resultat.provisoire.arrete) : "", moteur: resultat.version, points: [n.Rouge, n.Jaune, n.Vert],
       // Un mot par contrôle : code, première lettre du statut, nombre de points (« COH-007n2 »).
-      controles: resultat.resultats.filter(function (r) { return concerne(fiches[r.id], resultat.type); }).map(function (r) { return r.id + CODES[r.statut] + (r.anomalies.length || ""); }).join(" ") };
+      controles: resultat.resultats.filter(function (r) { return concerne(fiches[r.id], resultat.type); }).map(function (r) { return r.id + CODES[juge(r)] + (r.anomalies.length || ""); }).join(" ") };
     var cle = function (q) { return [q.empreinte, q.empreinteN1, q.type, q.mode, q.arrete || "", q.moteur].join("|"); }, d = suivi.passages[suivi.passages.length - 1];
     if (d && cle(d) === cle(p)) return;
     suivi.passages = suivi.passages.concat([p]).slice(-20);
@@ -1062,8 +1072,8 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
   var PLURIEL = { conforme: "Conformes", a_verifier: "Pièces à vérifier", info: "Informations", non_evalue: "Non évalués" };
   function bilan() {
     var E = elements(), n = {}, o = [];
-    E.forEach(function (e) { var k = e.r ? e.r.statut : "a_mener"; n[k] = (n[k] || 0) + 1; });
-    ["conforme", "non_conforme", "alerte", "a_verifier", "info", "a_la_cloture", "sans_objet", "non_evalue", "a_mener"].forEach(function (k) { if (n[k]) o.push([n[k] > 1 && PLURIEL[k] || STATUTS[k], n[k]]); });
+    E.forEach(function (e) { var k = e.r ? juge(e.r) : "a_mener"; n[k] = (n[k] || 0) + 1; });
+    ["conforme", "non_conforme", "alerte", "amelioration", "a_verifier", "info", "a_la_cloture", "sans_objet", "non_evalue", "a_mener"].forEach(function (k) { if (n[k]) o.push([n[k] > 1 && PLURIEL[k] || STATUTS[k], n[k]]); });
     o.push(["Total des contrôles de ce type de dossier", E.length]);
     if (CAT.controles.length > E.length) o.push(["Contrôles propres à d'autres types, non passés", CAT.controles.length - E.length]);
     return o;
@@ -1071,7 +1081,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
   // Une ligne du rapport par contrôle : la même matière pour l'écran, le PDF et Excel.
   function rapportDe(e) {
     var r = e.r, k = calcules[e.c.id], av = suivi.avis[e.c.id], pts = r ? r.anomalies : [], tr = pts.filter(function (a) { return suivi.traites[a.id]; }).length;
-    return { id: e.c.id, titre: e.c.titre, theme: e.c.theme, statut: r ? r.statut : "a_mener", lu: r && r.lu ? luPar(r) : r && r.statut === "a_la_cloture" ? "rien : contrôle en attente" : r ? "aucune donnée concernée" : "rien : sujet absent du FEC", fait: k ? k.fait : e.c.regle,
+    return { id: e.c.id, titre: e.c.titre, theme: e.c.theme, statut: r ? juge(r) : "a_mener", lu: r && r.lu ? luPar(r) : r && r.statut === "a_la_cloture" ? "rien : contrôle en attente" : r ? "aucune donnée concernée" : "rien : sujet absent du FEC", fait: k ? k.fait : e.c.regle,
       resultat: (r ? r.constat : "Non calculé.") + (pts.length ? " " + pts.slice(0, 3).map(function (a) { return a.sujet + (a.montant != null ? " (" + G.eur(a.montant) + ")" : ""); }).join(" ; ") + (pts.length > 3 ? " ; et " + (pts.length - 3) + " de plus." : ".") + (tr ? " " + tr + (tr > 1 ? " points traités." : " point traité.") : "") : ""),
       piece: r && r.piece && r.statut !== "sans_objet" && r.statut !== "a_la_cloture" ? r.piece : "", conclusion: av && (!r || r.statut === "a_verifier") ? STATUTS[av] : "", note: suivi.remarques[e.c.id] || "" };
   }
@@ -1118,7 +1128,8 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
         if (!d.open || d.children.length > 1) return;
         var c = el("div", "corps-passage"), g = el("div", "identite"), lit = function (q) { var o = {}; q.controles.split(" ").forEach(function (m) { var k = /^(.+-\d+)([a-z])(\d*)$/.exec(m); if (k) o[k[1]] = { s: DECODE[k[2]], n: +k[3] || 0 }; }); return o; }, o = lit(p);
         [["Exercice", p.debut + " au " + p.cloture], ["Moment du contrôle", p.arrete ? "Contrôle provisoire au " + p.arrete : "clôture"], ["Lignes et écritures", p.lignes.toLocaleString("fr-FR") + " lignes, " + p.ecritures.toLocaleString("fr-FR") + " écritures"], ["Empreinte du fichier", p.empreinte], ["FEC précédent", p.n1 || "non déposé"], ["Réglages", TYPES[p.type] + ", " + (p.mode === "engagement" ? "engagement" : "trésorerie")], ["Version des contrôles", p.moteur]].forEach(function (l) { g.appendChild(el("span", "", l[0])); g.appendChild(el("span", "", l[1])); }); c.appendChild(g);
-        if (av) { var a = lit(av), ch = Object.keys(o).filter(function (k) { return a[k] && (a[k].s !== o[k].s || a[k].n !== o[k].n); }); c.appendChild(el("p", "aide-bloc", ch.length ? "Changements depuis le passage précédent : " + ch.map(function (k) { return k + " (" + dit1(a[k]) + ", puis " + dit1(o[k]) + ")"; }).join(" ; ") + "." : "Aucun changement depuis le passage précédent.")); }
+        if (av) { var a = lit(av), ch = Object.keys(o).filter(function (k) { return a[k] && (a[k].n !== o[k].n || a[k].s !== o[k].s && !(o[k].s === "amelioration" && a[k].s === "alerte")); });   // avant la 1.178.0, « à améliorer » était inscrit « à revoir »
+           c.appendChild(el("p", "aide-bloc", ch.length ? "Changements depuis le passage précédent : " + ch.map(function (k) { return k + " (" + dit1(a[k]) + ", puis " + dit1(o[k]) + ")"; }).join(" ; ") + "." : "Aucun changement depuis le passage précédent.")); }
         Object.keys(CODES).forEach(function (st) { var l = Object.keys(o).filter(function (k) { return o[k].s === st; }); if (l.length) { var q = el("p", ""); q.appendChild(el("strong", "", STATUTS[st] + " (" + l.length + ") : ")); q.appendChild(document.createTextNode(l.map(function (k) { return k + (fiches[k] ? " " + fiches[k].titre : "") + (o[k].n ? " (" + o[k].n + (o[k].n > 1 ? " points)" : " point)") : ""); }).join(" ; ") + ".")); c.appendChild(q); } });
         d.appendChild(c);
       });
