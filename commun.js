@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.183.0";
+  var VERSION = "1.184.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -110,8 +110,7 @@ window.MiniOutils = (function () {
   // Pour y ajouter une page : une ligne ici, de la même forme que dans OUTILS.
   var ANALYSE = [
     { fichier: "dates-week-end.html", nom: "Dates de week-end", sous: "Contrôles", type: "detail", mots: "dimanche ferie dates" },
-    { fichier: "lecteur-fec.html", nom: "Lecteur de FEC", sous: "Lecture des données", type: "detail", mots: "fec fichier ecritures" },
-    { fichier: "navigateur-fec.html", nom: "Navigateur de FEC", sous: "Lecture des données", type: "detail", nouveau: "2026-12-26", mots: "fec navigateur balance grand livre ecriture cycles revision revue comptes" },
+    { fichier: "navigateur-fec.html", nom: "Navigateur de FEC", sous: "Lecture des données", type: "detail", nouveau: "2026-12-26", mots: "fec fichier ecritures lecteur navigateur balance grand livre ecriture cycles revision revue comptes" },
     { fichier: "analyse-achats.html", nom: "Analyse des achats et ventes", sous: "Lecture des données", type: "detail", mots: "achats ventes fournisseurs clients" }
   ];
   // Catégorie « Contrôles du FEC » du menu : Minotaure et la liste expliquée de ses contrôles (une vue de la même page).
@@ -973,7 +972,7 @@ window.MiniOutils = (function () {
     "avantage-nature.html": ["tva-avantages-nature.html", "Calculez la TVA collectée sur ces avantages."],
     "plafond-vehicule.html": ["tvs.html", "Préparez aussi les taxes annuelles du véhicule."],
     "tva-annee.html": ["recap-ca3.html", "Rapprochez avec les déclarations CA3 déposées."],
-    "lecteur-fec.html": ["minotaure.html", "Passez ce FEC au contrôle avant la clôture."],
+    "navigateur-fec.html": ["minotaure.html", "Passez ce FEC au contrôle avant la clôture."],
     "rem-gerance.html": ["remuneration-dirigeant.html", "Pour choisir entre salaire et dividendes, comparez les scénarios."],
     "remuneration-dirigeant.html": ["rem-gerance.html", "Rémunération décidée : préparez ses écritures."],
     "recommandations.html": ["remuneration-dirigeant.html", "Pour chiffrer la rémunération elle-même, comparez salaire et dividendes."]
@@ -1204,7 +1203,8 @@ window.MiniOutils = (function () {
         ["TVA", ["recap-ca3.html", "tva-avantages-nature.html", "marchand-de-biens.html", "regularisation-tva.html"]],
         ["Tableau de bord", ["cutoff.html"]]]],
       ["c-cloture", "Clôture", [["Écritures d'inventaire", ["fnp.html", "interets-courus.html", "decomposition-immeuble.html", "subventions.html", "revalorisation-loyer.html", "avantage-nature.html", "plafond-vehicule.html"]],
-        ["Révision", ["lecteur-fec.html", "navigateur-fec.html", "minotaure.html", "minotaure.html#controles", "analyse-achats.html", "combinaisons.html", "revue-tiers.html", "points-suspens.html"]]]],
+        ["Révision", ["navigateur-fec.html", "analyse-achats.html", "combinaisons.html", "revue-tiers.html", "points-suspens.html"]]]],
+      ["c-minotaure", "Minotaure", [["", ["minotaure.html", "minotaure.html#controles"]]]],
       ["c-liasse", "Liasse", [["Impôts et taxes", ["tva-annee.html", "tvs.html", "cfe-plafonnement.html", "medecins-secteur1.html", "taxes-marque.html", "plus-values-is.html"]]]],
       ["c-restitution", "Restitution", [["", ["note-synthese.html", "reunion-synthese.html", "juridique-annuel.html"]]]],
       ["c-conseil", "Conseil", [["Dirigeant", ["remuneration-dirigeant.html", "recommandations.html", "transmission.html"]], ["Recouvrement", ["penalites-retard.html"]]]]
@@ -2894,7 +2894,7 @@ window.MiniOutils = (function () {
 
   // Démos : outils qui ont un GIF de démonstration, rangé dans demos/<page>.gif (réalisé avec le
   // skill gif-outil). Pour en ajouter un : déposer le GIF et ajouter la page ici.
-  var DEMOS = ["abo-mensuel.html", "analyse-achats.html", "avantage-nature.html", "cfe-plafonnement.html", "combinaisons.html", "controle-coherence.html", "cotisations-urssaf.html", "dates-week-end.html", "decomposition-immeuble.html", "extournes.html", "fnp.html", "import-banque.html", "indemnites-km.html", "interets-courus.html", "lecteur-fec.html", "loyer-bureau.html", "marchand-de-biens.html", "medecins-secteur1.html", "penalites-retard.html", "plafond-vehicule.html", "points-suspens.html", "recap-ca3.html", "recommandations.html", "releve-carte.html", "releve-factor.html", "rem-gerance.html", "remuneration-dirigeant.html", "reprise-dossier.html", "resiliation-mission.html", "revalorisation-loyer.html", "revue-tiers.html", "subventions.html", "supervision-tenue.html", "taxes-marque.html", "transmission.html", "tva-annee.html", "tva-avantages-nature.html", "tvs.html"];
+  var DEMOS = ["abo-mensuel.html", "analyse-achats.html", "avantage-nature.html", "cfe-plafonnement.html", "combinaisons.html", "controle-coherence.html", "cotisations-urssaf.html", "dates-week-end.html", "decomposition-immeuble.html", "extournes.html", "fnp.html", "import-banque.html", "indemnites-km.html", "interets-courus.html", "loyer-bureau.html", "marchand-de-biens.html", "medecins-secteur1.html", "penalites-retard.html", "plafond-vehicule.html", "points-suspens.html", "recap-ca3.html", "recommandations.html", "releve-carte.html", "releve-factor.html", "rem-gerance.html", "remuneration-dirigeant.html", "reprise-dossier.html", "resiliation-mission.html", "revalorisation-loyer.html", "revue-tiers.html", "subventions.html", "supervision-tenue.html", "taxes-marque.html", "transmission.html", "tva-annee.html", "tva-avantages-nature.html", "tvs.html"];
   // « Menu-up » (nom donné par Simon) : barre d'outils de la page (lot 3 des réglages façon application Mac, depuis 1.157.0) : collée en haut
   // au défilement, avec le titre court de la page à gauche, qui apparaît quand le grand titre sort de
   // l'écran, et les actions à droite (« Démo », « Copier le lien », puis Dossier, PDF et Sauvegarder,
@@ -3553,7 +3553,7 @@ window.MiniOutils = (function () {
   // navigateur quitterait la page pour afficher le fichier. Les « .ariane » passent avant (dossiers.js).
   // Le fichier rejoint l'autre page par une base du navigateur, effacée dès la lecture : il ne quitte pas le poste.
   var DEPOTS_PDF = [["recap-ca3.html", "Déclarations de TVA"], ["cotisations-urssaf.html", "Courrier de cotisations"], ["releve-carte.html", "Relevé de carte bancaire"]];
-  var LIT_FEC = ["lecteur-fec.html", "navigateur-fec.html", "controle-coherence.html", "supervision-tenue.html", "minotaure.html", "cutoff.html"];
+  var LIT_FEC = ["navigateur-fec.html", "controle-coherence.html", "supervision-tenue.html", "minotaure.html", "cutoff.html"];
   var CLE_DEPOT = "mini-outils-depot-attente", BASE_DEPOT = "mini-outils-depot";
   function pageCourante() { return location.pathname.split("/").pop() || "index.html"; }
   function entreeFichier() {
@@ -3612,6 +3612,80 @@ window.MiniOutils = (function () {
       if (c) donneFichiers(c, l);
     }).catch(effaceDepot);
   }
+  // ---------- « Naviguer dans ce FEC » ----------
+  // Sur un outil qui lit un FEC, les fichiers déposés dans ses zones sont relevés au passage (sélection ou
+  // glisser-déposer), sans toucher au code de l'outil. Le bouton, posé sous les zones de dépôt, ouvre le
+  // Navigateur de FEC dans une nouvelle fenêtre avec ces fichiers : ils passent par une base du navigateur,
+  // lue puis effacée par le Navigateur. Rien ne quitte le poste.
+  var BASE_NAV = "fil-ariane-navigation", fecDeposes = {};
+  function baseNav(faire) {
+    return new Promise(function (ok, ko) {
+      var d = indexedDB.open(BASE_NAV, 1);
+      d.onupgradeneeded = function () { d.result.createObjectStore("fichiers"); };
+      d.onerror = function () { ko(d.error); };
+      d.onsuccess = function () {
+        var b = d.result, t = b.transaction("fichiers", "readwrite"), r = faire(t.objectStore("fichiers"));
+        t.oncomplete = function () { b.close(); ok(r && r.result); };
+        t.onerror = t.onabort = function () { b.close(); ko(t.error); };
+      };
+    });
+  }
+  // Ouvre le Navigateur sur ces fichiers (File ou Blob nommés), dans une nouvelle fenêtre.
+  function naviguerFec(fichiers) {
+    var cle = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    baseNav(function (m) { return m.put(fichiers, cle); }).then(function () {
+      var w = window.open("navigateur-fec.html#fec=" + cle, "_blank");
+      if (!w) notifie("La nouvelle fenêtre a été bloquée par le navigateur. Autorisez les fenêtres pour ce site, puis recommencez.", { erreur: true, duree: 9000 });
+    }).catch(function () { notifie("Le FEC n'a pas pu être transmis au Navigateur.", { erreur: true, duree: 9000 }); });
+  }
+  // Côté Navigateur : les fichiers transmis, puis effacés. La fenêtre peut s'ouvrir avant la fin de
+  // l'écriture : quelques essais, une demi-seconde d'écart.
+  function fichiersTransmis(cle, essai) {
+    essai = essai || 0;
+    return baseNav(function (m) { return m.get(cle); }).then(function (l) {
+      if (l && l.length) return baseNav(function (m) { return m.delete(cle); }).then(function () { return l; }, function () { return l; });
+      if (essai < 6) return new Promise(function (ok) { setTimeout(ok, 500); }).then(function () { return fichiersTransmis(cle, essai + 1); });
+      return [];
+    });
+  }
+  function boutonNaviguer() {
+    var page = pageCourante();
+    if (LIT_FEC.indexOf(page) === -1 || page === "navigateur-fec.html") return;
+    var zones = document.querySelectorAll("#contenu .lecteur-depot");
+    if (!zones.length) return;
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "btn ghost petit naviguer-fec"; b.hidden = true;
+    b.innerHTML = icone("lien", 14) + "Naviguer dans ce FEC";
+    b.title = "Ouvrir le Navigateur de FEC dans une nouvelle fenêtre, avec le FEC déposé";
+    b.addEventListener("click", function () {
+      var l = Object.keys(fecDeposes).map(function (k) { return fecDeposes[k]; });
+      if (l.length) naviguerFec(l);
+    });
+    // Sous la dernière zone de dépôt, après sa ligne d'état.
+    var der = zones[zones.length - 1], apres = der;
+    while (apres.nextElementSibling && apres.nextElementSibling.matches(".lecteur-etat, .lecteur-suivi")) apres = apres.nextElementSibling;
+    apres.parentNode.insertBefore(b, apres.nextSibling);
+    var montre = function () { b.hidden = !Object.keys(fecDeposes).length; };
+    var releve = function (zone, liste) {
+      var f = Array.prototype.filter.call(liste || [], function (x) { return /\.(txt|csv|tsv)$/i.test(x.name); });
+      if (!f.length) return;
+      var cle = zone.id || "zone" + Array.prototype.indexOf.call(zones, zone);
+      Object.keys(fecDeposes).forEach(function (k) { if (k === cle || k.indexOf(cle + "\u0001") === 0) delete fecDeposes[k]; });
+      f.slice(0, 5).forEach(function (x, i) { fecDeposes[i ? cle + "\u0001" + i : cle] = x; });
+      montre();
+    };
+    document.addEventListener("change", function (e) {
+      var z = e.target.closest && e.target.matches("input[type=file]") && e.target.closest(".lecteur-depot");
+      if (z) releve(z, e.target.files);
+    }, true);
+    document.addEventListener("drop", function (e) {
+      var z = e.target.closest && e.target.closest(".lecteur-depot");
+      if (z && e.dataTransfer) releve(z, e.dataTransfer.files);
+    }, true);
+    document.addEventListener("mini-outils-reinitialise", function () { fecDeposes = {}; montre(); });
+    document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("#vider")) { fecDeposes = {}; montre(); } });
+  }
+  document.addEventListener("DOMContentLoaded", boutonNaviguer);
   function nomOutil(page) { return OUTILS.filter(function (x) { return x.fichier === page; })[0].nom; }
   function texteDepot(l) {
     return "« " + l[0].name + " »" + (l.length > 1 ? " et " + (l.length - 1) + " autre" + (l.length > 2 ? "s" : "") : "") + ". Lu sur votre poste, jamais envoyé." +
@@ -3654,7 +3728,7 @@ window.MiniOutils = (function () {
         Array.prototype.some.call(document.querySelectorAll("#fichier, input.lecteur-fichier, #fichiersAnnexes"), function (c) { return !c.closest("[inert]") && accepte(c, l[0]); });
       if (nature === "saisies") notifie("Ce PDF contient un dossier du Fil d’Ariane. Déposez-le sur son outil, ou dans « Mes dossiers ».", { duree: 9000 });
       else if (ici) notifie("Cette page lit ce fichier : " + (document.querySelector("#fichier[hidden]") ? "passez par son bouton d'import." : "déposez-le dans la zone prévue."), { duree: 6000 });
-      else if (nature === "fec") confirmer("Ouvrir ce FEC ?", texteDepot(l), "Ouvrir le Lecteur de FEC", function () { envoieFichiers(l, "lecteur-fec.html"); }, true);
+      else if (nature === "fec") confirmer("Ouvrir ce FEC ?", texteDepot(l), "Ouvrir le Navigateur de FEC", function () { envoieFichiers(l, "navigateur-fec.html"); }, true);
       else if (nature === "pdf") choisitOutil(l);
       else notifie(/\.(ariane|fa|mo)$/i.test(l[0].name) ? "Pour ouvrir un fichier .ariane, passez par « Mes dossiers »." : "Aucun outil ne lit « " + (l[0].name.length > 40 ? l[0].name.slice(0, 39) + "…" : l[0].name) + " » déposé ici. Rien n'a changé.", { duree: 7000 });
     });
@@ -5011,7 +5085,7 @@ window.MiniOutils = (function () {
            decale: decale, dateFr: dateFr, copierTexte: copierTexte, pressePapiers: pressePapiers, fete: fete, tempsGagne: tempsGagne, verifieVersion: verifieVersion, rendre: rendre, texteACopier: texteACopier, texteLignes: texteLignes, brancher: brancher,
            annuaire: annuaire, sirenValide: sirenLuhn, sigleForme: sigleForme, avecForme: avecForme,
            envoieScanner: envoieScanner, fenetreLocal: fenetreLocal, brancheLocal: brancheLocal, aLaLigne: aLaLigne, afficheNote: afficheNote, calculs: calculs,
-           TRACE_COMPTE: TRACE_COMPTE, touches: touches, notifie: notifie, annulable: annulable, porteSaisies: porteSaisies, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, menuIci: menuIci, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, ficheImpression: ficheImpression, feuilleImpression: feuilleImpression, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
+           TRACE_COMPTE: TRACE_COMPTE, touches: touches, notifie: notifie, annulable: annulable, porteSaisies: porteSaisies, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, menuIci: menuIci, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, naviguerFec: naviguerFec, fichiersTransmis: fichiersTransmis, ficheImpression: ficheImpression, feuilleImpression: feuilleImpression, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
            // Outils PRO : { cle (nom de la page sans « .html », utilisé dans la table « acces »), nom, fichier }.
            outilsPro: OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD, REFERENTIEL, WIKI_OUTIL).filter(function (o) { return o.pro; }).map(function (o) {
              return { cle: o.fichier.replace(/\.html$/, ""), nom: o.nom, fichier: o.fichier };
