@@ -88,7 +88,7 @@ def lire_airtable(jeton):
 # documentation du 2026-12-09, version 1.82.1) : la table d'Airtable n'est pas modifiée,
 # ces corrections sont donc réappliquées à chaque mise à jour. Chaque correction désigne un
 # compte par (numéro, libellé, catégorie ; None = quelconque) et le remplace par
-# (numéro, libellé), ou le retire (None). Une correction qui ne trouve plus son compte
+# (numéro, libellé) ou (numéro, libellé, code de réforme), ou le retire (None). Une correction qui ne trouve plus son compte
 # (déjà corrigé dans Airtable) est simplement ignorée.
 CORRECTIONS = [
     (("767", None, None), ("767000", "Produits sur cession d'éléments financiers")),
@@ -117,6 +117,10 @@ CORRECTIONS = [
     (("503000", None, None), ("503000", "Actions")),
     (("657200", None, "K. Autres"), None),
     (("678800", "Reprise abandon de compte courant", None), ("678810", None)),
+    # Produits à recevoir : comptes de l'ancien plan, remplacés par 425700, 439000 et 467700 (AJOUTS).
+    (("428700", None, None), ("428700", None, ANCIEN_PLAN)),
+    (("438700", None, None), ("438700", None, ANCIEN_PLAN)),
+    (("468700", None, None), ("468700", None, ANCIEN_PLAN)),
     # Un numéro par libellé (Simon, 26/12/2026).
     (("421100", "Notes de frais", None), ("421200", None)),
     (("427000", "Indemnité journalière", None), ("421300", None)),
@@ -133,6 +137,9 @@ CORRECTIONS = [
 AJOUTS = [
     ("778000", "Autres produits exceptionnels", "K. Autres", SANS_REFORME),
     ("741000", "Subventions d'exploitation", "I. État", NOUVEAU_PLAN),   # remplace 740000 depuis la réforme
+    ("425700", "Personnel - Produits à recevoir", "H1. Personnel", NOUVEAU_PLAN),
+    ("439000", "Organismes sociaux - Produits à recevoir", "H1. Personnel", NOUVEAU_PLAN),
+    ("467700", "Produits à recevoir", "K. Autres", NOUVEAU_PLAN),
 ]
 
 
@@ -148,7 +155,8 @@ def corrige(comptes):
             del resultat[i]
         else:
             ancien = resultat[i]
-            resultat[i] = (remplacement[0], remplacement[1] or ancien[1], ancien[2], ancien[3])
+            resultat[i] = (remplacement[0], remplacement[1] or ancien[1], ancien[2],
+                            remplacement[2] if len(remplacement) > 2 else ancien[3])
     numeros = set(c[0] for c in resultat)
     resultat += [a for a in AJOUTS if a[0] not in numeros]
     return resultat
