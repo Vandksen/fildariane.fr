@@ -76,7 +76,7 @@ Chaque script porte sa documentation dans son en-tête. Tous se lancent depuis l
 
 | Fichier | Produit |
 |---|---|
-| `scripts/maj-pcg.py` | `pcg-donnees.js`, depuis la table PCG d'Airtable. |
+| `scripts/maj-pcg.py` | À l'arrêt : `pcg-donnees.js` se modifie directement, Airtable n'est plus mis à jour. |
 | `scripts/maj-reglement-pcg.py` | `reglement-pcg-donnees.js`, depuis le PDF de l'ANC. |
 | `scripts/maj-guide-bnc.py` | Fichiers de `guide-bnc.html` (outil PRO), depuis le PDF source. |
 | `scripts/maj-nice.py`, `maj-nice-liste.py` | `nice-donnees.js` et `nice-liste.js` (classification de Nice). |

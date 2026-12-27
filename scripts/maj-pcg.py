@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Met à jour pcg-donnees.js (page « Plan de comptes ») depuis la table « PCG » d'Airtable.
+"""À L'ARRÊT depuis le 27/12/2026 : Airtable n'est plus mis à jour, pcg-donnees.js se modifie directement.
+Lancé, ce script effacerait les comptes ajoutés depuis : main() s'arrête donc aussitôt.
+
+Met à jour pcg-donnees.js (page « Plan de comptes ») depuis la table « PCG » d'Airtable.
 
 Usage, depuis la racine du dépôt :
 
@@ -233,6 +236,7 @@ def montre(titre, lignes, maximum=40):
 
 
 def main():
+    sys.exit("Script à l'arrêt : Airtable n'est plus mis à jour. Modifier pcg-donnees.js directement.")
     analyseur = argparse.ArgumentParser(description="Met à jour pcg-donnees.js depuis Airtable.")
     analyseur.add_argument("--apercu", action="store_true", help="montrer les écarts sans écrire le fichier")
     analyseur.add_argument("--depuis", metavar="FICHIER", help="lire une réponse Airtable enregistrée (JSON) au lieu d'appeler Airtable")

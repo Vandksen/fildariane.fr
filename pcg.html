@@ -263,7 +263,7 @@ function demarre() {
   var CATEGORIES = window.PCG.categories;
   var COMPTES = window.PCG.comptes;          // [numéro, libellé, rang de la catégorie, réforme]
   var categorie = -1;                        // -1 = toutes les catégories
-  // Réforme du PCG 2025, d'après la colonne d'Airtable : 0 = compte non concerné,
+  // Réforme du PCG 2025, quatrième valeur de chaque compte : 0 = compte non concerné,
   // 1 = compte du nouveau plan, 2 = compte de l'ancien plan.
   var reforme = -1;                          // -1 = tous les comptes
   // Garde-fou : des données d'avant la colonne de réforme n'ont que trois valeurs par compte.
@@ -298,18 +298,18 @@ function demarre() {
   // Noms des racines de deux et trois chiffres : règlement ANC n° 2014-03, version au 1er janvier 2026
   // (les plus longs sont abrégés).
   var NOMS = {
-    "10": "Capital et réserves", "11": "Report à nouveau", "12": "Résultat de l’exercice", "13": "Subventions d’investissement", "15": "Provisions",
-    "16": "Emprunts et dettes assimilées", "17": "Dettes rattachées à des participations",
-    "20": "Immobilisations incorporelles et frais d’établissement", "21": "Immobilisations corporelles",
+    "10": "Capital et réserves", "11": "Report à nouveau", "12": "Résultat de l’exercice", "13": "Subventions d’investissement", "14": "Provisions réglementées", "15": "Provisions",
+    "16": "Emprunts et dettes assimilées", "17": "Dettes rattachées à des participations", "18": "Comptes de liaison",
+    "20": "Immobilisations incorporelles et frais d’établissement", "21": "Immobilisations corporelles", "22": "Immobilisations mises en concession",
     "23": "Immobilisations en cours, avances et acomptes", "26": "Participations et créances rattachées", "27": "Autres immobilisations financières",
     "28": "Amortissements des immobilisations", "29": "Dépréciations des immobilisations", "31": "Matières premières et fournitures",
     "32": "Autres approvisionnements", "33": "En-cours de production de biens", "34": "En-cours de production de services",
-    "35": "Stocks de produits", "37": "Stocks de marchandises", "39": "Dépréciations des stocks et en-cours",
+    "35": "Stocks de produits", "36": "Stocks provenant d’immobilisations", "37": "Stocks de marchandises", "38": "Stocks en voie d’acheminement", "39": "Dépréciations des stocks et en-cours",
     "40": "Fournisseurs et comptes rattachés", "41": "Clients et comptes rattachés", "42": "Personnel et comptes rattachés",
     "43": "Sécurité sociale et autres organismes sociaux", "44": "État et autres collectivités publiques", "45": "Groupe et associés",
     "46": "Débiteurs divers et créditeurs divers", "47": "Comptes transitoires ou d’attente", "48": "Comptes de régularisation",
     "49": "Dépréciations des comptes de tiers", "50": "Valeurs mobilières de placement", "51": "Banques, établissements financiers et assimilés",
-    "53": "Caisse", "58": "Virements internes", "60": "Achats", "61": "Services extérieurs", "62": "Autres services extérieurs",
+    "52": "Instruments financiers à terme et jetons détenus", "53": "Caisse", "58": "Virements internes", "59": "Dépréciations des comptes financiers", "60": "Achats", "61": "Services extérieurs", "62": "Autres services extérieurs",
     "63": "Impôts, taxes et versements assimilés", "64": "Charges de personnel", "65": "Autres charges de gestion courante",
     "66": "Charges financières", "67": "Charges exceptionnelles", "68": "Dotations aux amortissements, dépréciations et provisions",
     "69": "Participation des salariés, impôts sur les bénéfices", "70": "Ventes et prestations de services",
@@ -387,6 +387,8 @@ function demarre() {
   };
   var LIBELLES = {};
   COMPTES.forEach(function (c) { if (!LIBELLES[c[0]]) LIBELLES[c[0]] = c[1]; });
+  // Nom d'une racine : NOMS, sinon le libellé de son compte de regroupement (« 152 » : celui du 152000).
+  function nomRacine(r) { return NOMS[r] || (r.length === 3 && LIBELLES[r + "000"] || "").replace(" (compte global)", ""); }
   function suite(n) {
     var s = SUITE[n], direct = s && /^\[(\w+)\]$/.exec(s);
     if (!s) return "";
@@ -948,7 +950,7 @@ function demarre() {
     };
     $("liste").innerHTML = groupes.map(function (r) {
       var lignes = parRacine[r];
-      var nom = NOMS[r] || NOMS[r.slice(0, 2)] || "";       // trois chiffres sans nom propre : celui de la racine
+      var nom = nomRacine(r) || NOMS[r.slice(0, 2)] || "";       // trois chiffres sans nom propre : celui de la racine
       var tete = '<section class="pcg-groupe"><h2><span class="numero">' + echappe(r) + '</span><span class="nom-racine">' + echappe(nom) +
         '</span><span class="nombre">' + pluriel(lignes.length, "compte") + '</span></h2>';
       if (chiffres !== 23 || r === "Auxiliaires") return tete + table(lignes) + '</section>';
@@ -956,7 +958,7 @@ function demarre() {
       var sous = [], parSous = {}, titres = false;
       lignes.forEach(function (c) { var k = cle(c[0], 3); if (!parSous[k]) { parSous[k] = []; sous.push(k); } parSous[k].push(c); });
       return tete + sous.map(function (k) {
-        var n = NOMS[k] || "";
+        var n = nomRacine(k);
         // Sans nom, ou même nom que la racine : pas de titre, les comptes suivent directement celui de la racine.
         if (!titres && (!n || n.toLowerCase() === nom.toLowerCase())) return '<div class="pcg-sous sans-nom">' + table(parSous[k]) + '</div>';
         titres = true;
