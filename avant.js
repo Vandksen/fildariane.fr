@@ -60,9 +60,9 @@
       "#chargement .ariane{width:112px;height:118px;background:#1B2450;-webkit-mask:url(images/fil-ariane-logo.svg) center/contain no-repeat;mask:url(images/fil-ariane-logo.svg) center/contain no-repeat;" +
       "animation:chargement-entree .5s ease both}" +
       "#chargement .barre{width:180px;height:3px;border-radius:3px;background:rgba(27,36,80,.14);overflow:hidden}" +
-      "#chargement .barre i{display:block;height:100%;width:100%;background:#1136DB;border-radius:3px;transform-origin:left;transform:scaleX(0);animation:chargement-barre " + DUREE + "ms cubic-bezier(.4,.1,.3,1) forwards}" +
+      "#chargement .barre i{display:block;height:100%;width:100%;background:#1136DB;border-radius:3px;transform-origin:left;transform:scaleX(0);animation:chargement-barre " + DUREE + "ms linear forwards}" +
       "#chargement .tache{margin:-8px 0 0;min-height:18px;font:500 13px/18px 'Inter Tight',system-ui,sans-serif;color:#5B6280;letter-spacing:.01em;text-align:center;padding:0 24px}" +
-      "@keyframes chargement-barre{to{transform:scaleX(1)}}" +
+      "@keyframes chargement-barre{0%{transform:scaleX(0);animation-timing-function:cubic-bezier(.3,.2,.6,1)}72%{transform:scaleX(.38);animation-timing-function:cubic-bezier(.7,0,1,.5)}100%{transform:scaleX(1)}}" +   // lente, puis accélération finale
       "@keyframes chargement-entree{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}" +
       "@media (prefers-reduced-motion: reduce){#chargement .ariane{animation:none}}" +
       "@media print{#chargement{display:none}}";
@@ -71,7 +71,7 @@
     e.id = "chargement"; e.setAttribute("role", "status"); e.setAttribute("aria-label", "Chargement du Fil d’Ariane");
     e.innerHTML = '<div class="ariane" aria-hidden="true"></div><div class="barre" aria-hidden="true"><i></i></div><p class="tache"></p>';
     document.body.appendChild(e);
-    var tache = e.querySelector(".tache"), k = 0, pas = reduit ? 600 : 480;
+    var tache = e.querySelector(".tache"), k = 0, pas = 1000;   // une tâche par seconde : le temps de la lire
     var change = function () { tache.textContent = TACHES[k++ % TACHES.length] + "…"; };
     change();
     var minuteur = setInterval(change, pas);
