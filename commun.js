@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.185.2";
+  var VERSION = "1.185.3";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -3650,8 +3650,11 @@ window.MiniOutils = (function () {
   }
   function boutonNaviguer() {
     var page = pageCourante();
-    if (LIT_FEC.indexOf(page) === -1 || page === "navigateur-fec.html") return;
-    var zones = document.querySelectorAll("#contenu .lecteur-depot");
+    // Outils dont le FEC se dépose ailleurs que dans la page (fenêtre d'import) : le bouton se pose
+    // à côté de l'élément nommé, et la zone de dépôt est cherchée dans toute la page.
+    var AILLEURS = { "juridique-annuel.html": "#ouvrirImport" };
+    if ((LIT_FEC.indexOf(page) === -1 && !AILLEURS[page]) || page === "navigateur-fec.html") return;
+    var zones = document.querySelectorAll(AILLEURS[page] ? ".lecteur-depot" : "#contenu .lecteur-depot");
     if (!zones.length) return;
     var b = document.createElement("button");
     b.type = "button"; b.className = "btn ghost petit naviguer-fec"; b.hidden = true;
@@ -3661,9 +3664,9 @@ window.MiniOutils = (function () {
       var l = Object.keys(fecDeposes).map(function (k) { return fecDeposes[k]; });
       if (l.length) naviguerFec(l);
     });
-    // Sous la dernière zone de dépôt, après sa ligne d'état.
-    var der = zones[zones.length - 1], apres = der;
-    while (apres.nextElementSibling && apres.nextElementSibling.matches(".lecteur-etat, .lecteur-suivi")) apres = apres.nextElementSibling;
+    // Sous la dernière zone de dépôt, après sa ligne d'état ; ou à côté de l'élément nommé dans AILLEURS.
+    var der = zones[zones.length - 1], apres = AILLEURS[page] && document.querySelector(AILLEURS[page]) || der;
+    if (!AILLEURS[page]) while (apres.nextElementSibling && apres.nextElementSibling.matches(".lecteur-etat, .lecteur-suivi")) apres = apres.nextElementSibling;
     apres.parentNode.insertBefore(b, apres.nextSibling);
     var montre = function () { b.hidden = !Object.keys(fecDeposes).length; };
     var releve = function (zone, liste) {
