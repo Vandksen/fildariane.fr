@@ -35,3 +35,54 @@
     if (titre && teinte && document.querySelector('link[href="manifest.webmanifest"]')) titre.content = teinte;
   } catch (e) { /* stockage indisponible : commun.js s'en charge */ }
 })();
+
+/* Écran de chargement (1.190.0) : à l'ouverture du site, une fois par session (onglet), ordinateur et téléphone.
+   Fond crème, Ariane au centre, petite barre qui se remplit, et une tâche comptable qui change sous la barre.
+   Il est factice : la page se charge derrière lui. 2,4 s, ou moins : un clic, une touche ou un toucher le passent.
+   Pas dans un cadre (panneau du Plan de comptes), ni dans une fenêtre à part, ni à l'impression. */
+(function () {
+  try {
+    var CLE = "fil-ariane-chargement-vu", DUREE = 2400;
+    if (window.top !== window || /[?&]fenetre(=|&|$)/.test(location.search) || sessionStorage.getItem(CLE) || !document.body) return;
+    sessionStorage.setItem(CLE, "1");
+    var reduit = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduit) DUREE = 1200;
+    var TACHES = ["Amortissement des immobilisations", "Vidage du 471", "Relance des clients", "Préparation de la TVA", "Lettrage des fournisseurs",
+      "Rapprochement bancaire", "Calcul des charges constatées d'avance", "Pointage de la caisse", "Équilibrage de la balance",
+      "Provision pour congés payés", "Contrôle du FEC", "Inventaire des stocks", "Calcul de l'impôt sur les sociétés", "Cut-off des factures"];
+    for (var i = TACHES.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = TACHES[i]; TACHES[i] = TACHES[j]; TACHES[j] = t; }
+    var style = document.createElement("style");
+    style.textContent =
+      "#chargement{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;" +
+      "background:#F4EFE3;color:#1B2450;opacity:1;transition:opacity .35s ease;cursor:default}" +
+      "#chargement.fin{opacity:0;pointer-events:none}" +
+      "#chargement .ariane{width:112px;height:118px;background:#1B2450;-webkit-mask:url(images/fil-ariane-logo.svg) center/contain no-repeat;mask:url(images/fil-ariane-logo.svg) center/contain no-repeat;" +
+      "animation:chargement-entree .5s ease both}" +
+      "#chargement .barre{width:180px;height:3px;border-radius:3px;background:rgba(27,36,80,.14);overflow:hidden}" +
+      "#chargement .barre i{display:block;height:100%;width:100%;background:#1136DB;border-radius:3px;transform-origin:left;transform:scaleX(0);animation:chargement-barre " + DUREE + "ms cubic-bezier(.4,.1,.3,1) forwards}" +
+      "#chargement .tache{margin:-8px 0 0;min-height:18px;font:500 13px/18px 'Inter Tight',system-ui,sans-serif;color:#5B6280;letter-spacing:.01em;text-align:center;padding:0 24px}" +
+      "@keyframes chargement-barre{to{transform:scaleX(1)}}" +
+      "@keyframes chargement-entree{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}" +
+      "@media (prefers-reduced-motion: reduce){#chargement .ariane{animation:none}}" +
+      "@media print{#chargement{display:none}}";
+    document.head.appendChild(style);
+    var e = document.createElement("div");
+    e.id = "chargement"; e.setAttribute("role", "status"); e.setAttribute("aria-label", "Chargement du Fil d’Ariane");
+    e.innerHTML = '<div class="ariane" aria-hidden="true"></div><div class="barre" aria-hidden="true"><i></i></div><p class="tache"></p>';
+    document.body.appendChild(e);
+    var tache = e.querySelector(".tache"), k = 0, pas = reduit ? 600 : 480;
+    var change = function () { tache.textContent = TACHES[k++ % TACHES.length] + "…"; };
+    change();
+    var minuteur = setInterval(change, pas);
+    var fini = false;
+    var termine = function () {
+      if (fini) return; fini = true;
+      clearInterval(minuteur);
+      e.classList.add("fin");
+      ["click", "keydown", "touchstart"].forEach(function (t) { document.removeEventListener(t, termine, true); });
+      setTimeout(function () { e.remove(); style.remove(); }, 400);
+    };
+    setTimeout(termine, DUREE + 150);
+    ["click", "keydown", "touchstart"].forEach(function (t) { document.addEventListener(t, termine, true); });
+  } catch (err) { /* stockage indisponible : pas d'écran de chargement */ }
+})();
