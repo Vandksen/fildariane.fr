@@ -218,7 +218,7 @@ html.fenetre-pcg .pcg-groupe:first-child h2 { margin-top: 0; }
       <section><h2>Lire et copier un compte</h2>
         <p>Chaque chiffre précise le précédent : <b>6</b> charges, <b>62</b> autres services extérieurs, <b>6226</b> honoraires. Les derniers chiffres sont propres au cabinet : <b>622610</b> honoraires comptable.</p>
         <p>Un clic sur un numéro ou sur un libellé le copie. Au clavier, depuis la recherche : les flèches choisissent un compte, Entrée copie son numéro, Maj + Entrée son libellé.</p>
-        <p>Les choix « 2 chiffres » et « 3 chiffres », à droite du titre (dans « Filtres » sur téléphone), changent le regroupement de la liste.</p></section>
+        <p>La liste est rangée par racine de deux chiffres (<b>40</b>), divisée en sous-groupes de trois chiffres (<b>401</b>).</p></section>
       <section><h2>La réforme de 2025</h2>
         <p>Elle vaut pour les exercices ouverts à partir du 1er janvier 2025. <span class="pcg-reforme nouveau" id="pastille-aide">PCG 2025</span> : compte du nouveau plan. <span class="pcg-reforme ancien">Avant 2025</span> : compte de l’ancien plan ; le compte qui le remplace est indiqué dessous.</p>
         <p>Un compte exceptionnel demande désormais un événement majeur et inhabituel, sauf écritures purement fiscales et autres cas de l’article 513-5.</p></section>
@@ -289,8 +289,9 @@ function demarre() {
   var CLE_REGROUPEMENT = "mini-outils-pcg-regroupement";
   // Trois modes : 2 (racine de deux chiffres), 3 (trois chiffres) ou 23 (par défaut : racine de deux
   // chiffres, divisée en sous-groupes de trois chiffres).
+  // Depuis 1.193.5, seule la présentation « 2 et 3 chiffres » reste : le choix du regroupement est retiré.
   var chiffres = 23;
-  try { var garde = localStorage.getItem(CLE_REGROUPEMENT); if (garde === "2" || garde === "3") chiffres = Number(garde); } catch (e) {}
+  try { localStorage.removeItem(CLE_REGROUPEMENT); } catch (e) {}
   function cle(numero, n) { return new RegExp("^\\d{" + n + "}").test(numero) ? numero.slice(0, n) : "Auxiliaires"; }
   function racine(numero) { return cle(numero, chiffres === 3 ? 3 : 2); }
   function pluriel(n, mot) { return n + " " + mot + (n > 1 ? "s" : ""); }
@@ -1203,7 +1204,7 @@ function demarre() {
     });
     var reglages = document.createElement("div");
     reglages.className = "fenetre-reglages";
-    reglages.append(cadreListe, regroupe);
+    reglages.append(cadreListe);   // regroupement retiré (1.193.5)
     tete.append($("recherche").closest(".recherche-ref") || $("recherche"), nom, $("compteur"), reglages);   // avec sa croix (commun.js)
     $("page").insertBefore(tete, $("page").firstChild);
     // Hauteur de la barre : les en-têtes de racine se collent juste dessous.
@@ -1351,7 +1352,7 @@ function demarre() {
     var libelles = Array.prototype.map.call(groupement.children, function (b) { return b.querySelector(".lib").textContent; });
     var placeGroupement = function () {
       groupement.className = large.matches ? "segments pcg-affichage" : "pcg-categories";
-      $("titre-regroupement").hidden = large.matches;
+      $("titre-regroupement").hidden = true;   // regroupement retiré (1.193.5)
       Array.prototype.forEach.call(groupement.children, function (b, i) {
         b.className = large.matches ? "" : "pcg-categorie";
         b.querySelector(".lib").textContent = large.matches ? COURTS[b.getAttribute("data-rang")] : libelles[i];
@@ -1361,6 +1362,8 @@ function demarre() {
     large.addEventListener("change", placeGroupement);
     placeGroupement();
   }
+  // Regroupement : une seule présentation (2 et 3 chiffres), le choix n'est plus proposé (1.193.5).
+  $("regroupement").hidden = true; $("titre-regroupement").hidden = true;
   if (!AVEC_REFORME) { $("titre-reforme").hidden = true; $("reforme").hidden = true; }
   affiche();
 }
