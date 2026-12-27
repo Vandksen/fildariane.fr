@@ -22,7 +22,7 @@
    fichier du site demandé.
 
    Quand un outil est ajouté, ajouter sa page à FICHIERS et augmenter VERSION. */
-const VERSION = "mini-outils-v590";
+const VERSION = "mini-outils-v591";
 const FICHIERS = [
   "./",
   "index.html",
@@ -109,7 +109,6 @@ const FICHIERS = [
   "images/fil-ariane-icone.svg",
   "images/fil-ariane-buste.svg",
   "images/fil-ariane-dessin.svg",
-  "images/fil-ariane-logo-petit.svg",
   "outils-client.js",
   "client.webmanifest",
   "dates-week-end.html",
