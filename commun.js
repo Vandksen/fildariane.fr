@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.194.0";
+  var VERSION = "1.194.1";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -331,8 +331,7 @@ window.MiniOutils = (function () {
       "#veille{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;background:#F4EFE3;color:#1B2450;cursor:none;opacity:0;transition:opacity .5s ease}" +
       "#veille.visible{opacity:1}" +
       "#veille .ariane{width:150px;height:158px;background:#1B2450;-webkit-mask:url(images/fil-ariane-logo.svg) center/contain no-repeat;mask:url(images/fil-ariane-logo.svg) center/contain no-repeat;animation:veille-flotte 6s ease-in-out infinite}" +
-      "#veille .tache{margin:0;min-height:20px;font:500 15px/20px 'Inter Tight',system-ui,sans-serif;color:#5B6280;letter-spacing:.01em;text-align:center;padding:0 24px;transition:opacity .4s ease}" +
-      "#veille .tache.cache{opacity:0}" +
+      "#veille .tache{margin:0;min-height:20px;font:500 15px/20px 'Inter Tight',system-ui,sans-serif;color:#5B6280;letter-spacing:.01em;text-align:center;padding:0 24px;}" +
       "html.theme-sombre #veille{background:#0E1328;color:#E9E6DC}html.theme-sombre #veille .ariane{background:#E9E6DC}html.theme-sombre #veille .tache{color:#A7ADC4}" +
       "@keyframes veille-flotte{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}" +
       "@media (prefers-reduced-motion: reduce){#veille .ariane{animation:none}}";
@@ -342,12 +341,9 @@ window.MiniOutils = (function () {
     e.innerHTML = '<div class="ariane" aria-hidden="true"></div><p class="tache"></p>';
     document.body.appendChild(e);
     var tache = e.querySelector(".tache"), k = Math.floor(Math.random() * TACHES.length), sortie = false;
-    var change = function () {
-      tache.classList.add("cache");
-      setTimeout(function () { tache.textContent = TACHES[k++ % TACHES.length] + "…"; tache.classList.remove("cache"); }, 400);
-    };
+    var change = function () { tache.textContent = TACHES[k++ % TACHES.length] + "…"; };
     tache.textContent = TACHES[k++ % TACHES.length] + "…";
-    var minuteur = setInterval(change, 2200);
+    var minuteur = setInterval(change, 1000);   // même rythme que l'écran de chargement : une tâche par seconde
     requestAnimationFrame(function () { e.classList.add("visible"); });
     try { if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(function () {}); } catch (err) {}
     var EVTS = ["click", "keydown", "touchstart", "mousedown"];
