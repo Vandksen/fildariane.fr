@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.190.4";
+  var VERSION = "1.191.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -3646,10 +3646,13 @@ window.MiniOutils = (function () {
     });
   }
   // Ouvre le Navigateur sur ces fichiers (File ou Blob nommés), dans une nouvelle fenêtre.
-  function naviguerFec(fichiers) {
+  // cible (facultative, 1.191.0) : la ligne à ouvrir dans le Navigateur, { ligne, compte, piece, date } ;
+  // il ouvre alors le grand livre du compte et l'écriture de cette ligne.
+  function naviguerFec(fichiers, cible) {
     var cle = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    var suite = cible ? "&ecriture=" + encodeURIComponent(JSON.stringify(cible)) : "";
     baseNav(function (m) { return m.put(fichiers, cle); }).then(function () {
-      var w = window.open("navigateur-fec.html#fec=" + cle, "_blank");
+      var w = window.open("navigateur-fec.html#fec=" + cle + suite, "_blank");
       if (!w) notifie("La nouvelle fenêtre a été bloquée par le navigateur. Autorisez les fenêtres pour ce site, puis recommencez.", { erreur: true, duree: 9000 });
     }).catch(function () { notifie("Le FEC n'a pas pu être transmis au Navigateur.", { erreur: true, duree: 9000 }); });
   }
@@ -3662,6 +3665,12 @@ window.MiniOutils = (function () {
       if (essai < 6) return new Promise(function (ok) { setTimeout(ok, 500); }).then(function () { return fichiersTransmis(cle, essai + 1); });
       return [];
     });
+  }
+  // Une ligne du FEC citée par un outil (Minotaure) : ouverte dans le Navigateur, avec le FEC déposé.
+  function naviguerEcriture(cible) {
+    var l = Object.keys(fecDeposes).map(function (k) { return fecDeposes[k]; });
+    if (!l.length) { notifie("Déposez à nouveau le FEC pour ouvrir cette écriture dans le Navigateur.", { erreur: true, duree: 7000 }); return; }
+    naviguerFec(l, cible);
   }
   function boutonNaviguer() {
     var page = pageCourante();
@@ -5113,7 +5122,7 @@ window.MiniOutils = (function () {
            decale: decale, dateFr: dateFr, copierTexte: copierTexte, pressePapiers: pressePapiers, fete: fete, tempsGagne: tempsGagne, verifieVersion: verifieVersion, rendre: rendre, texteACopier: texteACopier, texteLignes: texteLignes, brancher: brancher,
            annuaire: annuaire, entrepriseParSiren: entrepriseParSiren, sirenValide: sirenLuhn, sigleForme: sigleForme, avecForme: avecForme,
            envoieScanner: envoieScanner, fenetreLocal: fenetreLocal, brancheLocal: brancheLocal, aLaLigne: aLaLigne, afficheNote: afficheNote, calculs: calculs,
-           TRACE_COMPTE: TRACE_COMPTE, touches: touches, notifie: notifie, annulable: annulable, porteSaisies: porteSaisies, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, menuIci: menuIci, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, naviguerFec: naviguerFec, fichiersTransmis: fichiersTransmis, ficheImpression: ficheImpression, feuilleImpression: feuilleImpression, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
+           TRACE_COMPTE: TRACE_COMPTE, touches: touches, notifie: notifie, annulable: annulable, porteSaisies: porteSaisies, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, menuIci: menuIci, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, naviguerFec: naviguerFec, naviguerEcriture: naviguerEcriture, fichiersTransmis: fichiersTransmis, ficheImpression: ficheImpression, feuilleImpression: feuilleImpression, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
            // Outils PRO : { cle (nom de la page sans « .html », utilisé dans la table « acces »), nom, fichier }.
            outilsPro: OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD, REFERENTIEL, WIKI_OUTIL).filter(function (o) { return o.pro; }).map(function (o) {
              return { cle: o.fichier.replace(/\.html$/, ""), nom: o.nom, fichier: o.fichier };

@@ -303,7 +303,7 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
     if (!fichiers.length) return;
     $("depot").classList.add("occupe");
     $("etatLecture").textContent = "Lecture en cours…";
-    Promise.all(fichiers.map(function (f) {
+    return Promise.all(fichiers.map(function (f) {
       return f.arrayBuffer().then(function (t) { return prepare(f.name, decode(t)); });
     })).then(function (lus) {
       lus.sort(function (a, b) { return b.derniere - a.derniere; });
@@ -823,11 +823,28 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
   document.addEventListener("mini-outils-reinitialise", function () { cycleChoisi = ""; setTimeout(chargeExemple, 0); });
   window.navigateurFec = function () { return { exos: exos, comptes: comptes }; };   // pour les contrôles
   // Ouvert depuis un autre outil par « Naviguer dans ce FEC » : les fichiers attendent dans le navigateur.
-  var transmis = /#fec=([a-z0-9]+)/.exec(location.hash);
+  var transmis = /#fec=([a-z0-9]+)/.exec(location.hash), cible = null;
+  try { var ce = /[#&]ecriture=([^&]+)/.exec(location.hash); if (ce) cible = JSON.parse(decodeURIComponent(ce[1])); } catch (e) { cible = null; }
+  // Ligne citée par un autre outil (Minotaure) : retrouvée par son numéro de ligne, sinon par compte,
+  // pièce et date ; son compte s'ouvre, puis son écriture.
+  function ouvreLigneCitee(c) {
+    if (!c || !exos.length) return;
+    var date = function (l) { return F.dateFr(l.date); }, trouve = null, k = -1;
+    exos.forEach(function (x, i) {
+      if (trouve) return;
+      var l = x.lignes.filter(function (l) { return l.compte === c.compte && (l.ligne === c.ligne || (l.piece === c.piece && date(l) === c.date)); });
+      var exacte = l.filter(function (l) { return l.ligne === c.ligne && l.piece === c.piece; })[0] || l.filter(function (l) { return l.piece === c.piece && date(l) === c.date; })[0];
+      if (exacte) { trouve = exacte; k = i; }
+    });
+    if (!trouve) { M.notifie("La ligne citée (compte " + c.compte + ", pièce " + c.piece + ") n'a pas été retrouvée dans ce FEC.", { erreur: true, duree: 9000 }); return; }
+    ouvreCompte(trouve.compte);
+    if (k === 0) choisitLigne(trouve);
+    else $("etatCompte").textContent = "La ligne citée est dans l'exercice " + libelleExo(k) + " (" + c.date + ") : le grand livre affiche l'exercice N.";
+  }
   if (transmis && M.fichiersTransmis) {
     history.replaceState(null, "", location.pathname + location.search);
     $("etatLecture").textContent = "Lecture du FEC transmis…";
-    M.fichiersTransmis(transmis[1]).then(function (l) { if (l.length) lisFichiers(l); else chargeExemple(); }, chargeExemple);
+    M.fichiersTransmis(transmis[1]).then(function (l) { if (l.length) return lisFichiers(l).then(function () { ouvreLigneCitee(cible); }); chargeExemple(); }, chargeExemple);
   } else chargeExemple();
 })();
 </script>

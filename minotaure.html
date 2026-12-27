@@ -116,6 +116,10 @@ details.ctl > summary:focus-visible { outline: 2px solid var(--blue-texte); outl
 details.lignes { margin-top: 6px; font-size: 12px; }
 details.lignes summary { cursor: pointer; color: var(--blue-texte); }
 .cadre-lignes { overflow-x: auto; }
+.cadre-lignes tr.vers-navigateur { cursor: pointer; }
+.cadre-lignes tr.vers-navigateur:hover td { background: var(--chip); }
+.cadre-lignes tr.vers-navigateur:focus-visible { outline: 2px solid var(--blue); outline-offset: -2px; }
+.cadre-lignes .aide-lignes { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
 .cadre-lignes table { width: 100%; border-collapse: collapse; margin-top: 6px; min-width: 620px; }
 .cadre-lignes :is(td, th) { padding: 3px 6px; border-bottom: 1px solid var(--line); font-size: 12px; text-align: left; font-family: var(--sans); white-space: normal; }
 .cadre-lignes :is(td, th).droite { text-align: right; font-family: var(--mono); white-space: nowrap; }
@@ -839,8 +843,16 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
       var k = el("div", "cadre-lignes"), t = el("table"), h = el("tr"), b = el("tbody"), th = el("thead");
       ["Ligne", "Date", "Jnl", "Pièce", "Compte", "Libellé", "Débit", "Crédit"].forEach(function (x, i) { h.appendChild(el("th", i > 5 ? "droite" : "", x)); });
       th.appendChild(h); t.appendChild(th);
-      a.lignes.forEach(function (l) { var tr = el("tr"); [l.ligne, l.date, l.journal, l.piece, (l.compte + " " + (l.aux || "")).trim(), l.libelle, l.debit ? G.eur(l.debit) : "", l.credit ? G.eur(l.credit) : ""].forEach(function (v, i) { tr.appendChild(el("td", i > 5 ? "droite" : "", v == null ? "" : String(v))); }); b.appendChild(tr); });
-      t.appendChild(b); k.appendChild(t); d.appendChild(k);
+      a.lignes.forEach(function (l) {
+        var tr = el("tr", "vers-navigateur"); [l.ligne, l.date, l.journal, l.piece, (l.compte + " " + (l.aux || "")).trim(), l.libelle, l.debit ? G.eur(l.debit) : "", l.credit ? G.eur(l.credit) : ""].forEach(function (v, i) { tr.appendChild(el("td", i > 5 ? "droite" : "", v == null ? "" : String(v))); });
+        // Clic ou Entrée : l'écriture s'ouvre dans le Navigateur de FEC, dans une nouvelle fenêtre (1.191.0).
+        tr.tabIndex = 0; tr.title = "Ouvrir cette écriture dans le Navigateur de FEC (nouvelle fenêtre)";
+        var ouvre = function () { if (M.naviguerEcriture) M.naviguerEcriture({ ligne: Number(l.ligne), compte: String(l.compte), piece: String(l.piece || ""), date: String(l.date || "") }); };
+        tr.addEventListener("click", ouvre);
+        tr.addEventListener("keydown", function (x) { if (x.key === "Enter") { x.preventDefault(); ouvre(); } });
+        b.appendChild(tr);
+      });
+      t.appendChild(b); k.appendChild(t); k.appendChild(el("p", "aide-lignes", "Cliquez sur une ligne pour ouvrir son écriture dans le Navigateur de FEC, dans une nouvelle fenêtre.")); d.appendChild(k);
     });
     return d;
   }
