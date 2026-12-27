@@ -38,15 +38,15 @@
 
 /* Écran de chargement (1.190.0) : à l'ouverture du site, une fois par session (onglet), ordinateur et téléphone.
    Fond crème, Ariane au centre, petite barre qui se remplit, et une tâche comptable qui change sous la barre.
-   Il est factice : la page se charge derrière lui. 2,4 s, ou moins : un clic, une touche ou un toucher le passent.
+   Il est factice : la page se charge derrière lui. 3,5 s, ou moins : un clic, une touche ou un toucher le passent.
    Pas dans un cadre (panneau du Plan de comptes), ni dans une fenêtre à part, ni à l'impression. */
 (function () {
   try {
-    var CLE = "fil-ariane-chargement-vu", DUREE = 2400;
+    var CLE = "fil-ariane-chargement-vu", DUREE = 3500;
     if (window.top !== window || /[?&]fenetre(=|&|$)/.test(location.search) || sessionStorage.getItem(CLE) || !document.body) return;
     sessionStorage.setItem(CLE, "1");
     var reduit = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduit) DUREE = 1200;
+    if (reduit) DUREE = 1750;
     var TACHES = ["Amortissement des immobilisations", "Vidage du 471", "Relance des clients", "Préparation de la TVA", "Lettrage des fournisseurs",
       "Rapprochement bancaire", "Calcul des charges constatées d'avance", "Pointage de la caisse", "Équilibrage de la balance",
       "Provision pour congés payés", "Contrôle du FEC", "Inventaire des stocks", "Calcul de l'impôt sur les sociétés", "Cut-off des factures"];
