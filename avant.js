@@ -64,6 +64,12 @@
       "#chargement .tache{margin:-8px 0 0;min-height:18px;font:500 13px/18px 'Inter Tight',system-ui,sans-serif;color:#5B6280;letter-spacing:.01em;text-align:center;padding:0 24px}" +
       "@keyframes chargement-barre{0%{transform:scaleX(0);animation-timing-function:cubic-bezier(.3,.2,.6,1)}72%{transform:scaleX(.38);animation-timing-function:cubic-bezier(.7,0,1,.5)}100%{transform:scaleX(1)}}" +   // lente, puis accélération finale
       "@keyframes chargement-entree{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}" +
+      // Apparence sombre (classe theme-sombre posée plus haut) : bleu nuit du site, Ariane et texte crème, barre bleu clair.
+      "html.theme-sombre #chargement{background:#0E1328;color:#E9E6DC}" +
+      "html.theme-sombre #chargement .ariane{background:#E9E6DC}" +
+      "html.theme-sombre #chargement .barre{background:rgba(233,230,220,.16)}" +
+      "html.theme-sombre #chargement .barre i{background:#9DB0FF}" +
+      "html.theme-sombre #chargement .tache{color:#A7ADC4}" +
       "@media (prefers-reduced-motion: reduce){#chargement .ariane{animation:none}}" +
       "@media print{#chargement{display:none}}";
     document.head.appendChild(style);
