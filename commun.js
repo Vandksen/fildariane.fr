@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.185.3";
+  var VERSION = "1.186.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -1070,8 +1070,8 @@ window.MiniOutils = (function () {
     nav.innerHTML =
       // Petit écran : croix qui referme le volet (le bouton de la barre du haut est dessous).
       '<button type="button" id="fermer-menu" aria-label="Fermer le menu" title="Fermer le menu">' + ICONE_FERMER + '</button>' +
-      // Ordinateur : bouton qui réduit le menu à un bandeau en haut de la page, ou le remet à gauche.
-      '<button type="button" id="replier-menu" aria-controls="menu">' + ICONE_REPLIER + '</button>' +
+      // Bouton qui réduisait le menu à un bandeau en haut de la page : retiré depuis 1.186.0, le menu reste à gauche.
+      '<button type="button" id="replier-menu" aria-controls="menu" hidden>' + ICONE_REPLIER + '</button>' +
       '<a class="logo" href="index.html" title="Accueil" aria-label="Le Fil d’Ariane, accueil"><span class="logo-mot">' + MOT_LOGO + LETTRE_LOGO + '</span></a>' +
       // Plan de comptes en fenêtre à part (petite icône à gauche de la recherche), à garder à côté
       // de l'outil pour lire les libellés des comptes.
@@ -1390,7 +1390,9 @@ window.MiniOutils = (function () {
     };
     var large = window.matchMedia("(min-width: 1440px)");
     var placeChoisie = function () { try { return localStorage.getItem(CLE_REPLIE); } catch (e) { return null; } };
-    var enBandeauVoulu = function () { var c = placeChoisie(); return c ? c !== "0" : !large.matches; };
+    // Le menu en haut est retiré (1.186.0) : toujours à gauche, et l'ancien choix gardé sur le poste est effacé.
+    var enBandeauVoulu = function () { return false; };
+    try { localStorage.removeItem(CLE_REPLIE); } catch (e) {}
     menuVoulu = enBandeauVoulu;
     poseMenu = function (etat) {
       if (document.body.classList.contains("menu-replie") === etat) return;
@@ -3949,7 +3951,7 @@ window.MiniOutils = (function () {
     var surPcg = /(^|\/)pcg(\.html)?$/.test(location.pathname);
     var visible = function () { return corps.classList.contains("pcg-ouvert"); };
     // Place du menu panneau ouvert, et largeur qui reste alors à l'outil.
-    var enHaut = function (gauche) { return menuVoulu() || (window.innerWidth < LARGE && !gauche); };
+    var enHaut = function () { return false; };   // menu toujours à gauche depuis 1.186.0
     var tient = function (gauche) {
       var f = $("filtres"), reste = window.innerWidth - LARGEUR - (enHaut(gauche) ? 0 : 260) - (corps.classList.contains("avec-filtres") && f ? f.offsetWidth : 0);
       return !surPcg && window.innerWidth > 820 && reste >= MINI;
