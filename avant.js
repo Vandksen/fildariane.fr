@@ -19,11 +19,12 @@
   try {
     var s = JSON.parse(localStorage.getItem("mini-outils-compte") || "null");
     if (s && s.email && s.categorie === "cabinet") document.documentElement.classList.add("categorie-cabinet");
-    // Menu : toujours à gauche depuis 1.186.0 (le menu en haut est retiré).
+    // Menu : toujours à gauche depuis 1.186.0 ; replié si on l'a replié sur ce poste (1.187.0).
+    if (localStorage.getItem("mini-outils-menu-ferme") === "1" && document.body && innerWidth > 820) document.body.classList.add("menu-ferme");
     // Plan de comptes ouvert à droite (panneauPcg, commun.js) : sa place est faite avant l'affichage.
     var pcg = JSON.parse(sessionStorage.getItem("mini-outils-pcg") || "null"), corps = document.body;
     if (pcg && pcg.ouvert && corps && innerWidth > 820 && !/(^|\/)pcg(\.html)?$/.test(location.pathname)) {
-      if (innerWidth - 380 - 260 - (corps.classList.contains("avec-filtres") ? 300 : 0) >= 720) corps.classList.add("pcg-ouvert");
+      if (innerWidth - 380 - (corps.classList.contains("menu-ferme") ? 0 : 260) - (corps.classList.contains("avec-filtres") ? 300 : 0) >= 720) corps.classList.add("pcg-ouvert");
     }
     // Apparence : « clair », « sombre » ou rien (auto : le réglage de l'ordinateur).
     var a = localStorage.getItem("mini-outils-apparence");

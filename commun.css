@@ -2149,4 +2149,15 @@ dialog.raccourcis kbd { display: inline-block; min-width: 24px; padding: 2px 7px
   body.pcg-ouvert #contenu .conteneur, body.pcg-ouvert .barre-page { padding-left: 24px; padding-right: 24px; }
 }
 @media screen and (min-width: 1101px) and (max-width: 1400px) { body.pcg-ouvert .grille { grid-template-columns: 330px minmax(0, 1fr); } }
-#replier-menu[hidden] { display: none !important; }   /* menu en haut retiré (1.186.0) */
+/* ---------- Menu replié, façon Claude (1.187.0) ----------
+   #replier-menu, en haut du menu, le replie ; #deplier-menu, en haut à gauche de la page, le rouvre. */
+#deplier-menu { display: none; }
+@media (min-width: 821px) {
+  body.menu-ferme { --menu: 0px; }
+  body.menu-ferme #menu { visibility: hidden; overflow: hidden; width: 0; min-width: 0; padding: 0; box-shadow: none; }   /* garde sa colonne (vide) dans la grille */
+  body.menu-ferme #deplier-menu { display: grid; place-items: center; position: fixed; z-index: 40; top: calc(var(--bandeau, 0px) + 10px); left: 10px; width: 32px; height: 32px; padding: 0;
+    border: 0; border-radius: var(--rayon-bouton); background: transparent; color: var(--ink); cursor: pointer; opacity: .75; transition: background .15s, opacity .15s; }
+  body.menu-ferme #deplier-menu:hover { background: var(--chip); opacity: 1; }
+  body.menu-ferme #deplier-menu:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 2px; }
+  body.menu-ferme .barre-page { padding-left: 52px; }
+}

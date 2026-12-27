@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.186.0";
+  var VERSION = "1.187.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -1022,7 +1022,8 @@ window.MiniOutils = (function () {
   // Un raccourci cité dans un texte (« Ctrl+S », « Ctrl S ») : « ⌘S » sur Mac.
   function touches(texte) { return SUR_MAC ? String(texte).replace(/Ctrl[+ ]([A-Z])\b/g, "⌘$1") : texte; }
   // Bouton qui réduit ou rouvre le menu de gauche sur ordinateur : Square Half (Phosphor, graisse Fill).
-  var ICONE_REPLIER = '<svg width="20" height="20" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M200,40H56A16,16,0,0,0,40,56V200a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V56A16,16,0,0,0,200,40ZM56,56h72V200H56Z"/></svg>';
+  // Barre latérale (contour, façon Claude) : panneau à gauche pour le menu.
+  var ICONE_REPLIER = '<svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.75" width="12" height="10.5" rx="2"/><path d="M6 2.75v10.5"/></svg>';
   var replieMenu = function () {};
   var menuVoulu = function () { return true; }, poseMenu = function () {};   // voir panneauPcg
   // Plan de comptes affiché dans le panneau de droite d'un outil : ni nouveautés, ni mesure d'audience, c'est la page qui les porte.
@@ -1070,8 +1071,8 @@ window.MiniOutils = (function () {
     nav.innerHTML =
       // Petit écran : croix qui referme le volet (le bouton de la barre du haut est dessous).
       '<button type="button" id="fermer-menu" aria-label="Fermer le menu" title="Fermer le menu">' + ICONE_FERMER + '</button>' +
-      // Bouton qui réduisait le menu à un bandeau en haut de la page : retiré depuis 1.186.0, le menu reste à gauche.
-      '<button type="button" id="replier-menu" aria-controls="menu" hidden>' + ICONE_REPLIER + '</button>' +
+      // Ordinateur : bouton qui replie le menu, façon Claude (1.187.0) ; #deplier-menu, hors du menu, le rouvre.
+      '<button type="button" id="replier-menu" aria-controls="menu" aria-expanded="true" title="Replier le menu" aria-label="Replier le menu">' + ICONE_REPLIER + '</button>' +
       '<a class="logo" href="index.html" title="Accueil" aria-label="Le Fil d’Ariane, accueil"><span class="logo-mot">' + MOT_LOGO + LETTRE_LOGO + '</span></a>' +
       // Plan de comptes en fenêtre à part (petite icône à gauche de la recherche), à garder à côté
       // de l'outil pour lire les libellés des comptes.
@@ -1382,9 +1383,6 @@ window.MiniOutils = (function () {
     };
     replieMenu = function (etat, memorise) {
       document.body.classList.toggle("menu-replie", etat);
-      boutonReplier.setAttribute("aria-expanded", String(!etat));
-      boutonReplier.title = etat ? "Remettre le menu à gauche" : "Réduire le menu en bandeau";
-      boutonReplier.setAttribute("aria-label", boutonReplier.title);
       remetRubriques();
       if (memorise) try { localStorage.setItem(CLE_REPLIE, etat ? "1" : "0"); } catch (e) {}
     };
@@ -1404,11 +1402,26 @@ window.MiniOutils = (function () {
       if (placeChoisie()) return;
       vide(); replieMenu(enBandeauVoulu(), false); majRecherche();
     });
-    boutonReplier.addEventListener("click", function () {
-      vide();   // une recherche en cours n'a pas le même affichage des deux côtés
-      replieMenu(!document.body.classList.contains("menu-replie"), true);
-      majRecherche();
+    // Menu replié (1.187.0, façon Claude) : la barre de gauche disparaît, la page prend toute la largeur ;
+    // un bouton en haut à gauche de la page la rouvre. Le choix est gardé sur le poste (avant.js le pose avant l'affichage).
+    var CLE_FERME = "mini-outils-menu-ferme";
+    var deplier = document.createElement("button");
+    deplier.type = "button"; deplier.id = "deplier-menu"; deplier.setAttribute("aria-controls", "menu");
+    deplier.title = "Ouvrir le menu"; deplier.setAttribute("aria-label", "Ouvrir le menu"); deplier.innerHTML = ICONE_REPLIER;
+    document.body.appendChild(deplier);
+    var fermeMenu = function (oui, memorise) {
+      document.body.classList.toggle("menu-ferme", oui);
+      boutonReplier.setAttribute("aria-expanded", String(!oui));
+      if (memorise) try { if (oui) localStorage.setItem(CLE_FERME, "1"); else localStorage.removeItem(CLE_FERME); } catch (e) {}
       window.dispatchEvent(new Event("resize"));   // la page change de largeur : ce qui s'y mesure se recale
+    };
+    try { fermeMenu(localStorage.getItem(CLE_FERME) === "1", false); } catch (e) {}
+    boutonReplier.addEventListener("click", function () { fermeMenu(true, true); deplier.focus(); });
+    deplier.addEventListener("click", function () { fermeMenu(false, true); boutonReplier.focus(); });
+    // Ctrl + Maj + S (Cmd + Maj + S sur Mac), comme dans Claude : ouvre ou replie le menu.
+    document.addEventListener("keydown", function (e) {
+      if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || e.altKey || (e.key || "").toLowerCase() !== "s" || petit.matches) return;
+      e.preventDefault(); fermeMenu(!document.body.classList.contains("menu-ferme"), true);
     });
     // Les accordéons ne mémorisent plus rien non plus.
     try { localStorage.removeItem("mini-outils-rubriques-repliees"); } catch (e) {}
@@ -3953,7 +3966,7 @@ window.MiniOutils = (function () {
     // Place du menu panneau ouvert, et largeur qui reste alors à l'outil.
     var enHaut = function () { return false; };   // menu toujours à gauche depuis 1.186.0
     var tient = function (gauche) {
-      var f = $("filtres"), reste = window.innerWidth - LARGEUR - (enHaut(gauche) ? 0 : 260) - (corps.classList.contains("avec-filtres") && f ? f.offsetWidth : 0);
+      var f = $("filtres"), reste = window.innerWidth - LARGEUR - (enHaut(gauche) || corps.classList.contains("menu-ferme") ? 0 : 260) - (corps.classList.contains("avec-filtres") && f ? f.offsetWidth : 0);
       return !surPcg && window.innerWidth > 820 && reste >= MINI;
     };
     var cadre = function () { return panneau && panneau.firstChild.contentWindow; };
