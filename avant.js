@@ -10,6 +10,7 @@
       var d = JSON.parse(localStorage.getItem("mini-outils-dernier-outil") || "null");
       if (d && /^[a-z0-9-]+\.html$/.test(d.page || "")) {
         sessionStorage.setItem("mini-outils-repris", "1");
+        window.filArianeRedirige = true;   // l'écran de chargement attend la page de l'outil (plus bas)
         location.replace(d.page + (d.fiche ? "?fiche=" + encodeURIComponent(d.fiche) : ""));
         return;
       }
@@ -43,7 +44,7 @@
 (function () {
   try {
     var CLE = "fil-ariane-chargement-vu", DUREE = 3500;
-    if (window.top !== window || /[?&]fenetre(=|&|$)/.test(location.search) || sessionStorage.getItem(CLE) || !document.body) return;
+    if (window.filArianeRedirige || window.top !== window || /[?&]fenetre(=|&|$)/.test(location.search) || sessionStorage.getItem(CLE) || !document.body) return;
     sessionStorage.setItem(CLE, "1");
     var reduit = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduit) DUREE = 1750;
