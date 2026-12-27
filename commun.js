@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.193.7";
+  var VERSION = "1.194.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -319,6 +319,55 @@ window.MiniOutils = (function () {
   };
   // Tracés dessinés sur une autre grille que 256 : leur taille de viewBox.
   var VUES = { lien: 32 };
+  // Écran de veille (1.194.0) : même dessin que l'écran de chargement (avant.js), sans barre, sans fin.
+  // Plein écran ; un clic, une touche, un toucher ou la sortie du plein écran le ferment.
+  function ecranVeille() {
+    if (document.getElementById("veille")) return;
+    var TACHES = ["Amortissement des immobilisations", "Vidage du 471", "Relance des clients", "Préparation de la TVA", "Lettrage des fournisseurs",
+      "Rapprochement bancaire", "Calcul des charges constatées d'avance", "Pointage de la caisse", "Équilibrage de la balance",
+      "Provision pour congés payés", "Contrôle du FEC", "Inventaire des stocks", "Calcul de l'impôt sur les sociétés", "Cut-off des factures"];
+    var style = document.createElement("style");
+    style.textContent =
+      "#veille{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;background:#F4EFE3;color:#1B2450;cursor:none;opacity:0;transition:opacity .5s ease}" +
+      "#veille.visible{opacity:1}" +
+      "#veille .ariane{width:150px;height:158px;background:#1B2450;-webkit-mask:url(images/fil-ariane-logo.svg) center/contain no-repeat;mask:url(images/fil-ariane-logo.svg) center/contain no-repeat;animation:veille-flotte 6s ease-in-out infinite}" +
+      "#veille .tache{margin:0;min-height:20px;font:500 15px/20px 'Inter Tight',system-ui,sans-serif;color:#5B6280;letter-spacing:.01em;text-align:center;padding:0 24px;transition:opacity .4s ease}" +
+      "#veille .tache.cache{opacity:0}" +
+      "html.theme-sombre #veille{background:#0E1328;color:#E9E6DC}html.theme-sombre #veille .ariane{background:#E9E6DC}html.theme-sombre #veille .tache{color:#A7ADC4}" +
+      "@keyframes veille-flotte{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}" +
+      "@media (prefers-reduced-motion: reduce){#veille .ariane{animation:none}}";
+    document.head.appendChild(style);
+    var e = document.createElement("div");
+    e.id = "veille"; e.setAttribute("role", "dialog"); e.setAttribute("aria-label", "Écran de veille. Un clic ou une touche pour revenir.");
+    e.innerHTML = '<div class="ariane" aria-hidden="true"></div><p class="tache"></p>';
+    document.body.appendChild(e);
+    var tache = e.querySelector(".tache"), k = Math.floor(Math.random() * TACHES.length), sortie = false;
+    var change = function () {
+      tache.classList.add("cache");
+      setTimeout(function () { tache.textContent = TACHES[k++ % TACHES.length] + "…"; tache.classList.remove("cache"); }, 400);
+    };
+    tache.textContent = TACHES[k++ % TACHES.length] + "…";
+    var minuteur = setInterval(change, 2200);
+    requestAnimationFrame(function () { e.classList.add("visible"); });
+    try { if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(function () {}); } catch (err) {}
+    var EVTS = ["click", "keydown", "touchstart", "mousedown"];
+    var ferme = function (ev) {
+      if (sortie) return; sortie = true;
+      if (ev && ev.type === "keydown") ev.preventDefault();
+      clearInterval(minuteur);
+      EVTS.forEach(function (t) { document.removeEventListener(t, ferme, true); });
+      document.removeEventListener("fullscreenchange", horsPleinEcran);
+      try { if (document.fullscreenElement) document.exitFullscreen().catch(function () {}); } catch (err) {}
+      e.classList.remove("visible");
+      setTimeout(function () { e.remove(); style.remove(); var b = document.getElementById("entree-veille"); if (b && b.offsetParent) b.focus({ preventScroll: true }); }, 500);
+    };
+    var horsPleinEcran = function () { if (!document.fullscreenElement) ferme(); };
+    // Le clic qui l'a lancé ne doit pas le refermer : les écoutes partent un instant après.
+    setTimeout(function () {
+      EVTS.forEach(function (t) { document.addEventListener(t, ferme, true); });
+      document.addEventListener("fullscreenchange", horsPleinEcran);
+    }, 400);
+  }
   function icone(nom, taille, classe) {
     taille = taille || 16;
     var vue = VUES[nom] || 256;
@@ -1164,7 +1213,10 @@ window.MiniOutils = (function () {
       // Rangement des outils dans le menu : par catégorie (défaut) ou dans l'ordre du cycle comptable.
       '<div class="choix-apparence choix-tri" role="group" aria-label="Ranger les outils"><span>Ranger les outils</span><span class="apparence-boutons">' +
       '<button type="button" data-tri="" title="Par catégorie : Production, Clôture, Fiscalité…">Catégories</button>' +
-      '<button type="button" data-tri="cycle" title="Dans l’ordre du cycle comptable : de la mission à la restitution">Cycle</button></span></div></div>' +
+      '<button type="button" data-tri="cycle" title="Dans l’ordre du cycle comptable : de la mission à la restitution">Cycle</button></span></div>' +
+      // Écran de veille (1.194.0) : l'animation de l'ouverture, en plein écran, sans barre et sans fin.
+      '<button type="button" class="entree" id="entree-veille" title="Ariane et les tâches comptables, en plein écran, jusqu’à un clic ou une touche"><span class="num">' + icone("lune", 14) +
+      '</span><span class="lib">Écran de veille</span></button></div>' +
       '</div>' +
       '<span class="entree-vide" id="menu-aucun" hidden>' + MOT_ERREUR + 'Aucun outil pour cette recherche. Essayez «&nbsp;TVA&nbsp;», «&nbsp;loyer&nbsp;» ou un numéro de compte.</span>' +
       // Sous les résultats d'une recherche : ce que la touche Entrée ouvre.
@@ -4086,6 +4138,7 @@ window.MiniOutils = (function () {
     brancheInstaller($("installer"), $("installer-info"));
     if ($("installer")) $("installer").insertAdjacentHTML("afterbegin", ICONE_INSTALLER);
     brancheInstaller($("entree-installer"), $("entree-installer-info"));
+    if ($("entree-veille")) $("entree-veille").addEventListener("click", ecranVeille);
     panneauPcg();
     Array.prototype.forEach.call(document.querySelectorAll("[data-installer]"), function (b) {
       b.insertAdjacentHTML("afterbegin", ICONE_INSTALLER);
