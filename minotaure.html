@@ -327,7 +327,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
         </div>
       </div>
       <div id="revue"></div>
-      <p class="aide-bloc">Rouge : à corriger avant la clôture. Jaune : à vérifier sur pièce. Vert : amélioration ou simple information. Les points traités, les notes, vos conclusions et le journal des passages sont gardés avec le dossier ; le FEC ne l'est pas : déposez-le de nouveau à la réouverture.</p>
+      <p class="aide-bloc">Rouge : à corriger avant la clôture. Jaune : à vérifier sur pièce. Vert : amélioration ou simple information. Les points traités, vos conclusions et le journal des passages sont gardés avec le dossier ; le FEC ne l'est pas : déposez-le de nouveau à la réouverture.</p>
     </section>
     </div>
 
@@ -769,8 +769,10 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     if (!p) return;
     M.pisteCalcul(cible, p.lignes ? { titre: titre, lignes: p.lignes, contexte: contexte } : { titre: titre, texte: p.texte, contexte: contexte });
   }
-  function noteDe(cle, objet, libelle) {
-    var n = el("input", "note-point"); n.type = "text"; n.placeholder = "Note"; n.setAttribute("aria-label", libelle); n.value = objet[cle] || "";
+  // Aucune note n'est proposée ; une note saisie avant ce choix reste affichée, et s'efface en vidant le champ.
+  function noteDe(cle, objet, libelle, indice) {
+    if (!indice && !objet[cle]) return document.createTextNode("");
+    var n = el("input", "note-point"); n.type = "text"; n.placeholder = indice || "Note"; n.setAttribute("aria-label", libelle); n.value = objet[cle] || "";
     n.addEventListener("change", function () { if (n.value.trim()) objet[cle] = n.value.trim(); else delete objet[cle]; });
     return n;
   }
@@ -853,7 +855,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
       var d = document.getElementById("ctl-" + e.c.id), p = d && d.querySelector("summary .statut"); if (p) p.replaceWith(pastille(s.value || attente));
       compteurs(); dessineRapport();
     });
-    a.appendChild(s); c.appendChild(a); c.appendChild(noteDe(e.c.id, suivi.remarques, "Note sur le contrôle " + e.c.id));
+    a.appendChild(s); c.appendChild(a); c.appendChild(noteDe(e.c.id, suivi.remarques, "Motif pour le contrôle " + e.c.id, "Motif (obligatoire)"));
   }
   // Comptes et lignes lus par un contrôle (trace tenue par le moteur).
   function luPar(r) {
@@ -993,6 +995,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     });
     return g;
   }
+  function noteGardee(valeur, nom, fait) { return valeur ? motif(valeur, nom, "Note", fait) : document.createTextNode(""); }
   function motif(valeur, nom, indice, fait) { var n = el("input", "note-point"); n.type = "text"; n.value = valeur || ""; n.placeholder = indice; n.setAttribute("aria-label", nom); n.addEventListener("change", function () { fait(n.value.trim()); }); return n; }
   function montantDe(v, p, titre, contexte) { var s = el("span", "chiffre", G.eur(v)); piste(s, p, titre, contexte); return s; }
   // Tableau d'une rubrique : colonnes à droite d'après « montants » (rangs des colonnes de montants).
@@ -1045,7 +1048,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
         z.appendChild(bloc("c" + c.compte, c.compte + " " + c.libelle, K.length + (K.length > 1 ? " lignes" : " ligne") + (F === "tous" ? "" : " à lire sur " + c.lignes.length) + (lus ? ", " + lus + (lus > 1 ? " lues" : " lue") : ""), montantDe(c.total, c.piste, c.compte + " " + c.libelle, "Grand livre des charges"), function (corps) {
           K = K.slice().sort(function (a, b) { return Math.abs(b.montant) - Math.abs(a.montant); }); var n = 0, suite = el("button", "btn ghost", "Afficher la suite"); suite.type = "button";
           var pousse = function () { corps.insertBefore(tableau(["Date", "Pièce", "Libellé", "Contrepartie", "Montant", "Signaux", "Avis"], [4], K.slice(n, n += 100).map(function (l) {
-            var a = el("div", "avis-ligne"); a.setAttribute("data-avis", l.ref); a.appendChild(choix(AVIS_LIGNE, avisDe(l.ref).s, "Avis sur " + l.libelle, function (v, mot) { poseAvis(l.ref, "s", v, l.libelle, mot); })); a.appendChild(motif(avisDe(l.ref).m, "Note sur " + l.libelle, "Note", function (v) { poseAvis(l.ref, "m", v, "note sur " + l.libelle); }));
+            var a = el("div", "avis-ligne"); a.setAttribute("data-avis", l.ref); a.appendChild(choix(AVIS_LIGNE, avisDe(l.ref).s, "Avis sur " + l.libelle, function (v, mot) { poseAvis(l.ref, "s", v, l.libelle, mot); })); a.appendChild(noteGardee(avisDe(l.ref).m, "Note sur " + l.libelle, function (v) { poseAvis(l.ref, "m", v, "note sur " + l.libelle); }));
             return [l.date, l.piece || "aucune", l.libelle, l.contrepartie, G.eur(l.montant), l.signaux.join(", "), a];
           }), "1080px"), suite); suite.hidden = n >= K.length; }; corps.appendChild(suite); pousse(); suite.addEventListener("click", pousse);
         }));
@@ -1060,7 +1063,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
         var g = el("div", "donnees"), l = function (t, v) { g.appendChild(el("div", "", t)); var q = el("div", "v"); q.appendChild(v.nodeType ? v : document.createTextNode(v)); g.appendChild(q); };
         if (p.pisteFrais) l("Frais hors paie", montantDe(p.frais, p.pisteFrais, "Frais hors paie", p.nom)); if (p.pistePaie) l("Rémunération brute liée (641, 644)", montantDe(p.paie, p.pistePaie, "Rémunération brute liée", p.nom)); if (p.rapport) l("Frais rapportés à la rémunération", p.rapport); if (p.series.length) l("Séries de pièces", p.series.join(" ; ")); c.appendChild(g);
         if (p.kmEtCarburant) c.appendChild(el("p", "piece-demandee", "Indemnités kilométriques et carburant sont remboursés à la même personne : le barème kilométrique couvre déjà le carburant. Vérifier qu'il s'agit de deux véhicules."));
-        c.appendChild(motif(avisDe(p.ref).m, "Note sur " + p.nom, "Note", function (v) { poseAvis(p.ref, "m", v); }));
+        c.appendChild(noteGardee(avisDe(p.ref).m, "Note sur " + p.nom, function (v) { poseAvis(p.ref, "m", v); }));
       })); });
     },
     nonlettres: function (z, L, dit) {
@@ -1071,7 +1074,8 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     figes: function (z, L, dit) {
       dit("Comptes 15, 16, 4 et 5 repris à l'ouverture et sans aucun mouvement de l'exercice : dette ou créance oubliée, ou régularisation N-1 non reprise.");
       if (!L.figes.length) { z.appendChild(el("p", "vide-revue", "Aucun solde figé.")); return; }
-      z.appendChild(tableau(["Compte", "Nom", "Libellé d'à-nouveau", "Solde", "Note"], [3], L.figes.map(function (f) { return [(f.compte + " " + f.aux).trim(), f.nom, f.libelle, montantDe(f.solde, f.piste, "Solde figé " + f.compte + " " + f.aux, "Soldes figés"), motif(avisDe(f.ref).m, "Note sur " + f.compte + " " + f.nom, "Note", function (v) { poseAvis(f.ref, "m", v); })]; }), "860px"));
+      var annotes = L.figes.some(function (f) { return avisDe(f.ref).m; });
+      z.appendChild(tableau(["Compte", "Nom", "Libellé d'à-nouveau", "Solde"].concat(annotes ? ["Note"] : []), [3], L.figes.map(function (f) { return [(f.compte + " " + f.aux).trim(), f.nom, f.libelle, montantDe(f.solde, f.piste, "Solde figé " + f.compte + " " + f.aux, "Soldes figés")].concat(annotes ? [noteGardee(avisDe(f.ref).m, "Note sur " + f.compte + " " + f.nom, function (v) { poseAvis(f.ref, "m", v); })] : []); }), "860px"));
     },
     tresorerie: function (z, L, dit) {
       dit("Solde de chaque compte de banque (51), de caisse (53) et de virement interne (58), jour par jour. Un compte peut être à découvert pendant qu'une autre banque est positive : la première ligne réunit toutes les banques.");
@@ -1093,7 +1097,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
       if (!L.faits.length) z.appendChild(el("p", "vide-revue", "Aucun rapprochement parmi ceux prévus."));
       L.faits.forEach(function (f, i) { z.appendChild(bloc("f" + i, f.titre, f.texte, f.montant != null ? montantDe(f.montant, f.piste, f.titre, "Faits à relier") : null, function (c) {
         f.faits.forEach(function (q) { var p = el("p"); p.appendChild(el("strong", "", q.id + " " + q.titre + " : ")); p.appendChild(document.createTextNode(q.texte)); c.appendChild(p); }); if (f.lignes) c.appendChild(lignesTable(f.lignes));
-        c.appendChild(motif(avisDe(f.ref).m, "Note sur " + f.titre, "Note", function (v) { poseAvis(f.ref, "m", v); }));
+        c.appendChild(noteGardee(avisDe(f.ref).m, "Note sur " + f.titre, function (v) { poseAvis(f.ref, "m", v); }));
       })); });
     },
     note: function (z, L, dit) {
@@ -1228,7 +1232,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
       }
       if (e.r) chiffres(c, e);
       dit("Données lues", q.lu.charAt(0).toUpperCase() + q.lu.slice(1) + "."); dit("Vérification faite", q.fait);
-      dit("Pièce à demander", q.piece && q.piece + "."); dit("Votre conclusion", q.conclusion && q.conclusion + "."); dit("Note", q.note);
+      dit("Pièce à demander", q.piece && q.piece + "."); dit("Votre conclusion", q.conclusion && q.conclusion + "."); dit("Motif", q.note);
       var va = function (texte, fait) { var x = el("button", "btn ghost vers", texte); x.type = "button"; x.setAttribute("data-depart", q.id); x.addEventListener("click", function () { depart(q.id); fait(q.id); }); c.appendChild(x); };
       if (P.length) va(P.length > 1 ? "Voir les " + P.length + " points" : "Voir le point", versPoints);
       else if (!e.r || e.r.statut === "a_verifier") va(q.conclusion ? "Voir l'avis" : "Donner un avis", versAvis);
@@ -1388,9 +1392,10 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     E.forEach(function (e) { if (e.r) e.r.anomalies.forEach(function (a) { pts.push([{ texte: a.importance, style: S[a.importance] }, e.c.id, e.c.titre, a.sujet, a.probleme, a.montant == null ? "" : { nombre: (a.montant / 100).toFixed(2) }, suivi.traites[a.id] ? "Oui" : "Non", suivi.notes[a.id] || "", e.c.theme]); }); });
     pts.sort(function (a, b) { return a[0].style - b[0].style; });
     var t = ($("dossier").value.trim() || brut.nom) + " — exercice du " + G.dateFr(ex.debut) + " au " + G.dateFr(ex.cloture) + (resultat.provisoire ? " — contrôle provisoire au " + G.dateFr(resultat.provisoire.arrete) : "");
+    var annotes = pts.some(function (l) { return l[7]; }), sansNote = function (l) { return annotes ? l : l.filter(function (x, k) { return k !== 7; }); };   // colonne « Note » : seulement si d'anciennes notes existent
     var F = [
-      { nom: "Points à revoir", titre: "Minotaure, points à revoir — " + t, entetes: ["Importance", "Contrôle", "Titre", "Sujet", "Point à revoir", "Montant", "Traité", "Note", "Thème"], lignes: pts, largeurs: [12, 11, 28, 18, 80, 15, 8, 30, 22] },
-      { nom: "Contrôles passés", titre: "Minotaure, rapport de passage — " + t, entetes: ["Contrôle", "Titre", "Thème", "Statut", "Données lues", "Vérification faite", "Résultat", "Pièce à demander", "Votre conclusion", "Note"],
+      { nom: "Points à revoir", titre: "Minotaure, points à revoir — " + t, entetes: sansNote(["Importance", "Contrôle", "Titre", "Sujet", "Point à revoir", "Montant", "Traité", "Note", "Thème"]), lignes: pts.map(sansNote), largeurs: sansNote([12, 11, 28, 18, 80, 15, 8, 30, 22]) },
+      { nom: "Contrôles passés", titre: "Minotaure, rapport de passage — " + t, entetes: ["Contrôle", "Titre", "Thème", "Statut", "Données lues", "Vérification faite", "Résultat", "Pièce à demander", "Votre conclusion", "Motif"],
         lignes: E.map(rapportDe).map(function (q) { return [q.id, q.titre, q.theme, STATUTS[q.statut], q.lu, q.fait, q.resultat, q.piece, q.conclusion, q.note]; }), largeurs: [11, 30, 20, 18, 34, 70, 60, 34, 16, 30] },
       { nom: "Passage", titre: "Minotaure, identité du passage — " + t, entetes: ["Élément", "Valeur"], lignes: identite().concat(bilan().map(function (l) { return [l[0], String(l[1])]; })), largeurs: [42, 80] },
       { nom: "Seuils", titre: "Minotaure, seuils et barèmes utilisés", entetes: ["Seuil", "Valeurs", "Source"], lignes: seuilsLus(), largeurs: [34, 60, 90] }];
@@ -1438,7 +1443,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     par("Contrôles sans objet ou non évalués", E.filter(function (e) { return e.r && (e.r.statut === "sans_objet" || e.r.statut === "non_evalue"); }));
     par("Contrôles en attente de la clôture", E.filter(function (e) { return e.statut === "a_la_cloture"; }));
     var pc = E.filter(function (e) { return e.r && e.r.statut === "a_verifier"; });
-    if (pc.length) { f.section("Pièces à vérifier (" + pc.length + ")"); pc.forEach(function (e, k) { f.paragraphe(e.c.id + " " + net(e.c.titre) + " : " + net(e.r.piece) + (e.statut !== "a_verifier" ? ". Conclusion : " + STATUTS[e.statut].toLowerCase() : "") + (suivi.remarques[e.c.id] ? ". Note : " + suivi.remarques[e.c.id] : "") + ".", { taille: 8.5, avant: k ? 11 : 14 }); }); }
+    if (pc.length) { f.section("Pièces à vérifier (" + pc.length + ")"); pc.forEach(function (e, k) { f.paragraphe(e.c.id + " " + net(e.c.titre) + " : " + net(e.r.piece) + (e.statut !== "a_verifier" ? ". Conclusion : " + STATUTS[e.statut].toLowerCase() : "") + (suivi.remarques[e.c.id] ? ". Motif : " + suivi.remarques[e.c.id] : "") + ".", { taille: 8.5, avant: k ? 11 : 14 }); }); }
     var m = E.filter(function (e) { return !e.r && e.statut !== "a_mener"; });
     if (m.length) { f.section("Contrôles faits à la main (" + m.length + ")"); m.forEach(function (e) { f.ligne(e.c.id + " " + net(e.c.titre), STATUTS[e.statut] + (suivi.remarques[e.c.id] ? " : " + suivi.remarques[e.c.id] : "")); }); }
     f.texte("Document interne. Contrôles automatiques sur le FEC : chaque point est à vérifier sur pièce avant correction. " + E.filter(function (e) { return !e.r && e.statut === "a_mener"; }).length + " contrôles restent à vérifier à la main. Le détail de chaque contrôle est dans le rapport de passage.");
@@ -1458,7 +1463,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     elements().map(rapportDe).forEach(function (q) {
       var L = ["Lu : " + net(q.lu) + ".", "Vérifié : " + net(q.fait), "Résultat : " + net(q.resultat)];
       if (q.piece) L.push("Pièce à demander : " + net(q.piece) + ".");
-      if (q.conclusion || q.note) L.push([q.conclusion && "Conclusion : " + q.conclusion.toLowerCase(), q.note && "Note : " + net(q.note)].filter(Boolean).join(". ") + ".");
+      if (q.conclusion || q.note) L.push([q.conclusion && "Conclusion : " + q.conclusion.toLowerCase(), q.note && "Motif : " + net(q.note)].filter(Boolean).join(". ") + ".");
       var t = q.id + " " + net(q.titre) + " : " + STATUTS[q.statut].toLowerCase(), h = 26 + haut(t, 8.5, true); L.forEach(function (x) { h += haut(x, 8) + 2; });
       if (q.theme !== th) { th = q.theme; f.garde(h + 60); f.section(th); } else { f.garde(h); f.filet(8); }
       f.paragraphe(t, { taille: 8.5, gras: true, avant: 14, couleur: q.statut === "non_conforme" ? "rouge" : null });
