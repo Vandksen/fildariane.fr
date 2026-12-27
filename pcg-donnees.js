@@ -566,7 +566,7 @@ window.PCG = {
     ["602250", "Achats de fournitures de bureau", 2, 0],
     ["602600", "Achats d'emballages (compte global)", 2, 0],
     ["602610", "Achats d'emballages perdus (production)", 2, 0],
-    ["602620", "Achats d'emballages (vente)", 2, 0],
+    ["602620", "Malis sur emballage", 2, 0],
     ["602630", "Achats d'emballages (marchandises)", 2, 0],
     ["602650", "Achats d'emballages récupérables non identifiables", 2, 0],
     ["602670", "Achats d'emballages à usage mixte", 2, 0],
