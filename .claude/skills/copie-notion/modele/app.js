@@ -123,3 +123,112 @@ if (location.hash) {
   if (document.fonts && document.fonts.ready) document.fonts.ready.then(function () { var id = decodeURIComponent(location.hash.slice(1)), c = id && document.getElementById(id); if (c) c.scrollIntoView({ block: 'start', behavior: 'auto' }); });
   window.addEventListener('load', function () { var id = decodeURIComponent(location.hash.slice(1)), c = id && document.getElementById(id); if (c) c.scrollIntoView({ block: 'start', behavior: 'auto' }); });
 }
+
+// Recherche du wiki : le champ du haut interroge l'index « donnees-recherche » (titres, rubriques et
+// texte des sections de toutes les fiches en ligne), que la page wiki.html du site charge une fois
+// (window.parent.wikiIndex). Tous les mots tapés doivent se trouver ; titre et rubrique comptent plus.
+(function () {
+  var champ = document.querySelector('.recherche input');
+  if (!champ) return;
+  var parentOk = function () { try { return window.parent !== window && window.parent.wikiIndex; } catch (e) { return null; } };
+  var plat = function (s) { return (s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); };
+  var esc = function (s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
+  var boite = document.createElement('div');
+  boite.className = 'resultats'; boite.hidden = true; boite.setAttribute('role', 'listbox');
+  champ.closest('.recherche').appendChild(boite);
+  champ.setAttribute('autocomplete', 'off');
+  var index = null, attente = null, choix = -1;
+  // L'index garde les entités HTML des pages (&#x27;, &amp;…) : décodées une fois au chargement.
+  var deco = document.createElement('textarea');
+  var texte = function (h) { deco.innerHTML = h || ''; return deco.value; };
+  var decode = function (d) { return (d || []).map(function (f) {
+    return { p: f.p, t: texte(f.t), r: texte(f.r), s: (f.s || []).map(function (x) { return [x[0], texte(x[1]), texte(x[2])]; }) }; }); };
+
+  // Extrait autour du premier mot trouvé, mots surlignés.
+  function extrait(texte, mots) {
+    var p = plat(texte), pos = -1;
+    // Positions comparables : le texte « plat » garde la longueur si l'on remplace caractère par caractère.
+    var q = texte.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    for (var i = 0; i < mots.length && pos < 0; i++) pos = q.replace(/[^a-z0-9]/g, ' ').indexOf(mots[i]);
+    var debut = Math.max(0, pos - 60), bout = texte.slice(debut, debut + 170);
+    var h = esc(bout);
+    mots.forEach(function (m) {
+      if (m.length < 2) return;
+      h = h.replace(new RegExp('(' + m.split('').map(function (c) { return c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[\\u0300-\\u036f]?'; }).join('') + ')', 'gi'), '<mark>$1</mark>');
+    });
+    return (debut > 0 ? '… ' : '') + h + (debut + 170 < texte.length ? ' …' : '');
+  }
+
+  function cherche() {
+    var mots = plat(champ.value).split(' ').filter(Boolean);
+    choix = -1;
+    if (!mots.length) { boite.hidden = true; boite.innerHTML = ''; return; }
+    if (!index) { boite.hidden = false; boite.innerHTML = '<p class="res-vide">Chargement de l’index…</p>'; return; }
+    var res = [], phrase = mots.join(' ');
+    index.forEach(function (f) {
+      var tete = plat(f.t + ' ' + f.r);
+      var sections = f.s.length ? f.s : [['', '', '']];
+      var trouve = [];
+      sections.forEach(function (s) {
+        var tout = tete + ' ' + plat(s[1] + ' ' + s[2]);
+        if (!mots.every(function (m) { return tout.indexOf(m) >= 0; })) return;
+        var note = (' ' + tout + ' ').indexOf(' ' + phrase + ' ') >= 0 ? 100 : 0;
+        mots.forEach(function (m) { if (plat(f.t).indexOf(m) >= 0) note += 6; if (plat(s[1]).indexOf(m) >= 0) note += 4; if (plat(s[2]).indexOf(m) >= 0) note += 1; });
+        trouve.push({ s: s, note: note });
+      });
+      if (!trouve.length) return;
+      trouve.sort(function (a, b) { return b.note - a.note; });
+      res.push({ f: f, sections: trouve.slice(0, 3), note: trouve[0].note + trouve.length / 10 });
+    });
+    res.sort(function (a, b) { return b.note - a.note; });
+    // L'expression exacte (mots entiers, dans l'ordre) trouvée quelque part : seules ces fiches restent.
+    if (mots.length > 1 && res.some(function (r) { return r.note >= 100; })) res = res.filter(function (r) { return r.note >= 100; });
+    if (!res.length) { boite.hidden = false; boite.innerHTML = '<p class="res-vide">Aucune fiche ne contient « ' + esc(champ.value.trim()) + ' ».</p>'; return; }
+    boite.innerHTML = res.slice(0, 12).map(function (r) {
+      return '<div class="res-fiche"><span class="res-rub">' + esc(r.f.r) + '</span>' +
+        r.sections.map(function (x, k) {
+          var href = r.f.p + '.html' + (x.s[0] ? '#' + x.s[0] : '');
+          return '<a role="option" href="' + href + '"><b>' + (k ? '' : esc(r.f.t)) + (x.s[1] ? (k ? '' : ' › ') + esc(x.s[1]) : '') + '</b>' +
+            (x.s[2] ? '<span>' + extrait(x.s[2], mots) + '</span>' : '') + '</a>';
+        }).join('') + '</div>';
+    }).join('');
+    boite.hidden = false;
+  }
+
+  function charge() {
+    if (index || attente) return;
+    var p = parentOk();
+    if (!p) { boite.hidden = false; boite.innerHTML = '<p class="res-vide">La recherche fonctionne depuis le wiki du site (fildariane.fr).</p>'; return; }
+    attente = p().then(function (d) { index = decode(d); cherche(); }, function () {
+      attente = null; boite.hidden = false; boite.innerHTML = '<p class="res-vide">L’index de recherche n’a pas pu être chargé.</p>';
+    });
+  }
+
+  var minuterie = null;
+  champ.addEventListener('focus', charge);
+  champ.addEventListener('input', function () { charge(); clearTimeout(minuterie); minuterie = setTimeout(cherche, 120); });
+  champ.addEventListener('keydown', function (e) {
+    var liens = boite.querySelectorAll('a');
+    if (e.key === 'Escape') { champ.value = ''; cherche(); champ.blur(); return; }
+    if (!liens.length) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      e.preventDefault();
+      choix = (choix + (e.key === 'ArrowDown' ? 1 : -1) + liens.length) % liens.length;
+      liens.forEach(function (a, i) { a.classList.toggle('choisi', i === choix); });
+      liens[choix].scrollIntoView({ block: 'nearest' });
+    } else if (e.key === 'Enter') { e.preventDefault(); liens[Math.max(0, choix)].click(); }
+  });
+  document.addEventListener('click', function (e) { if (!e.target.closest('.recherche')) boite.hidden = true; });
+  // Touche « / » : place le curseur dans la recherche.
+  document.addEventListener('keydown', function (e) {
+    if (e.key === '/' && !/INPUT|TEXTAREA/.test(document.activeElement.tagName)) { e.preventDefault(); champ.focus(); }
+  });
+})();
+
+// Lien propre de la page (en-tête) : le bouton le copie.
+Array.prototype.forEach.call(document.querySelectorAll('.copier-page'), function (b) {
+  b.addEventListener('click', function () {
+    var l = b.getAttribute('data-lien');
+    copie(l).then(function () { annonce('Lien de la page copié'); }, function () { annonce('Copie impossible : ' + l); });
+  });
+});

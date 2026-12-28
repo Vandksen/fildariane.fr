@@ -55,10 +55,15 @@ def rubriques():
     return '\n'.join(o)
 
 # Fiche à la une : la dernière copiée.
+# Lien propre de chaque page du wiki (adresse du site) et bouton qui le copie (app.js).
+def lien_page(cle):
+    url = 'https://fildariane.fr/wiki.html' + ('' if cle == 'index' else '#' + cle)
+    return (f'<span class="lien-page"><a href="{url}">{e(url[8:])}</a>'
+            f'<button type="button" class="copier-page" data-lien="{url}">Copier le lien</button></span>')
 une = max(FICHES, key=lambda f: f.get('transfert') or '')
 index = tete('Accueil', 'index') + f'''
 <section class="heros" style="padding-bottom:24px"><span class="surtitre">Wiki du cabinet</span><h1>Le Fil d'Ariane</h1>
-<p>Les fiches copiées depuis Notion.</p></section>
+<div class="meta">{lien_page("index")}</div></section>
 <main class="page accueil">
 <h2 class="titre-fiches">Fiches du wiki</h2>
 <div class="haut4 sans-doc">
@@ -98,7 +103,7 @@ for f in FICHES:
 <div class="fil"><a href="index.html">Le Fil d'Ariane</a><span>›</span><a href="index.html#r-{slug(f["categorie"])}">{e(f["categorie"])}</a><span>›</span><span>{e(f.get("court") or f["titre"])}</span></div>
 <header class="fiche-tete"><span class="surtitre">{e(f["categorie"])}{(" · " + e(f["groupe"])) if f.get("groupe") else ""}</span>
 <h1>{e(f["titre"])}</h1>
-<div class="meta">{"".join(meta)}</div></header>
+<div class="meta">{"".join(meta)}{lien_page(cle)}</div></header>
 <div class="fiche">
 <aside class="sommaire"><span class="surtitre">Sommaire</span><nav aria-label="Sommaire de la fiche">{som}</nav>{rubs}</aside>
 <article class="contenu">

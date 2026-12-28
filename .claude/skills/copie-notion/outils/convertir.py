@@ -12,6 +12,7 @@ TITRE1 = len(re.findall(r'(?m)^# ', body)) >= 2
 if TITRE1: PLAT = False
 out = []; toc = []; stack = []
 in_list = None
+in_td = False  # dans une cellule de tableau : pas de liste Markdown
 def inline(s):
     s = re.sub(r'<span color="([a-z_]+)">', r'<span class="c-\1">', s)
     s = re.sub(r'<mention url="[^"]*">(.*?)</mention>', r'\1', s)  # page non copiée : texte seul
@@ -72,6 +73,7 @@ while i < n:
         close_list()
         lvl = m.group(1); title = inline(lines[i].strip()); i += 1
         if lvl == '1' and not any(t=='details' for t in stack):
+            if TITRE1 and stack == ['section']: out.append('</section>'); stack.pop()  # pas de section dans une section « # »
             sec += 1; sid = 's%d' % sec
             toc.append((sid, re.sub('<[^>]+>','',title)))
             out.append(f'<section class="sec" id="{sid}"><h2>{title}</h2>'); stack.append('section')
@@ -120,8 +122,9 @@ while i < n:
         close_list(); hdr = 'header-row="true"' in l
         out.append('<div class="tableau"><table%s>' % (' class="entete"' if hdr else '')); continue
     if l == '</table>': out.append('</table></div>'); continue
-    if l in ('<tr>','</tr>','</td>'): out.append(l); continue
-    if l == '<td>': out.append('<td>'); continue
+    if l == '</td>': close_list(); in_td = False; out.append(l); continue
+    if l in ('<tr>','</tr>'): out.append(l); continue
+    if l == '<td>': close_list(); in_td = True; out.append('<td>'); continue
     if l == '---': close_list(); out.append('<hr>'); continue
     m = re.match(r'(#{2,4}) (.*)', l)
     if m and PLAT and len(m.group(1)) == 2 and stack in ([], ['section']):
@@ -138,6 +141,7 @@ while i < n:
     if m: out.append('<li class="c-%s">' % m.group(1) if m.group(1) else '<li>'); continue
     if l in ('<p>','</p>'): continue  # paragraphe Notion à sauts de ligne : ses lignes deviennent des paragraphes
     l = re.sub(r'^- \[ \] ', '- ☐ ', l); l = re.sub(r'^- \[x\] ', '- ☑ ', l)
+    if in_td and re.match(r'(- |\d+\. )', l): out.append(f'<p>{inline(l)}</p>'); continue
     m = re.match(r'- (.*)', l); m2 = re.match(r'\d+\. (.*)', l)
     if (m or m2) and not raw.startswith('  '):
         tag = 'ul' if m else 'ol'

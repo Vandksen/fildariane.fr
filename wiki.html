@@ -85,6 +85,16 @@ main { padding: 0 !important; margin: 0 !important; max-width: none !important; 
     });
   }
 
+  // Index de la recherche (page « donnees-recherche », bâtie par recherche.sql de la skill copie-notion) :
+  // chargé une fois, à la demande du champ de recherche des pages du wiki (app.js).
+  var indexRecherche = null;
+  window.wikiIndex = function () {
+    if (!indexRecherche) indexRecherche = fichier("donnees-recherche.html").then(function (buf) {
+      return JSON.parse(new TextDecoder("utf-8").decode(buf));
+    }).catch(function (e) { indexRecherche = null; throw e; });
+    return indexRecherche;
+  };
+
   // Adresse : wiki.html#sci ou wiki.html#index~r-7 (page du wiki, puis ancre dans la page).
   function litAdresse() {
     var h = decodeURIComponent(location.hash.slice(1)).split("~");

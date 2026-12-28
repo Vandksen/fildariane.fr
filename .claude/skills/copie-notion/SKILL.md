@@ -74,6 +74,8 @@ Réponds en français, dans le style de Simon : phrases courtes, ton neutre, poi
 71. `python3 .claude/skills/copie-notion/outils/deposer.py $W index <cle> corrections-<cle>` — chaque ligne doit répondre 204. `corrections-<cle>` garde les corrections pour la prochaine copie ; il n'est jamais affiché.
 72. Contrôler : `select page, modifie_le, length(contenu) from public.wiki_pages order by page;`
 73. Une fiche de la même rubrique déjà en ligne garde son ancien encadré « Dans la même rubrique » : proposer à Simon de la recopier aussi si la liste a changé.
+74. Index de la recherche : exécuter `outils/recherche.sql` (execute_sql) après chaque dépôt, retrait de fiche ou correction faite en base. Il régénère la page « donnees-recherche » (titres, rubriques et texte des sections de toutes les fiches en ligne), que lit le champ « Rechercher dans le wiki ». Contrôle : le nombre de sections renvoyé doit dépasser nettement le nombre de fiches.
+75. Chaque page porte son lien propre (`https://fildariane.fr/wiki.html#<cle>`) et un bouton « Copier le lien » dans l'en-tête (construire.py, `lien_page`).
 
 ## 80. Mettre à jour Notion (deux propriétés seulement)
 
