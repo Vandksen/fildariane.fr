@@ -46,7 +46,7 @@ window.FilArianeAnimation = {
     "Provision pour congés payés", "Contrôle du FEC", "Inventaire des stocks", "Calcul de l'impôt sur les sociétés", "Cut-off des factures"],
   humour: ["Lancement d'une partie de baby-foot", "Sabrage du champagne", "Déconnexion des câbles du collègue",
     "Pilage des capsules de guarana dans le café du collègue", "Commande d'une tournée de B52",
-    "Déchirage des impressions des collègues",
+    "Déchirage des impressions du collègue",
     "Lancement du direct de Roland-Garros",
     "Digestion des pastis tomates"],
   pas: 1000,   // une tâche par seconde
