@@ -82,6 +82,10 @@ for f in FICHES:
     voisines = [v for v in FICHES if v['cle'] != cle and v['categorie'] == f['categorie']]
     som = ''.join((f'<a class="sous" href="#{a}">{e(b.strip())}</a>' if b.startswith('  ') else f'<a href="#{a}">{e(b)}</a>') for a, b in toc)
     if voisines: som += '<a href="#renvois">Dans la même rubrique</a>'
+    # Sommaire des rubriques, sous celui de la fiche : la rubrique de la fiche est mise en évidence.
+    rubs = ('<span class="surtitre som-rub-titre">Rubriques</span><nav class="som-rub" aria-label="Rubriques du wiki">' +
+            ''.join(f'<a class="ici" aria-current="true" href="index.html#r-{slug(c)}">{e(c)}</a>' if c == (f['categorie'] or 'Divers')
+                    else f'<a href="index.html#r-{slug(c)}">{e(c)}</a>' for c in CATS) + '</nav>')
     meta = [f'<span>Copie de la fiche Notion du {e(f.get("date_notion", ""))}</span>']
     if f.get('referents'): meta.append(f'<span>Référent.e : {e(", ".join(f["referents"]))}</span>')
     if f.get('statut'): meta.append(f'<span>Statut : {e(f["statut"])}</span>')
@@ -94,7 +98,7 @@ for f in FICHES:
 <h1>{e(f["titre"])}</h1>
 <div class="meta">{"".join(meta)}</div></header>
 <div class="fiche">
-<aside class="sommaire"><span class="surtitre">Sommaire</span><nav aria-label="Sommaire de la fiche">{som}</nav></aside>
+<aside class="sommaire"><span class="surtitre">Sommaire</span><nav aria-label="Sommaire de la fiche">{som}</nav>{rubs}</aside>
 <article class="contenu">
 {corps}
 {renvois}
