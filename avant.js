@@ -46,7 +46,8 @@ window.FilArianeAnimation = {
     "Provision pour congés payés", "Contrôle du FEC", "Inventaire des stocks", "Calcul de l'impôt sur les sociétés", "Cut-off des factures"],
   humour: ["Lancement d'une partie de baby-foot", "Sabrage du champagne", "Déconnexion des câbles du collègue",
     "Pilage des capsules de guarana dans le café du collègue", "Commande d'une tournée de B52",
-    "Déchirage des impressions des collègues"],
+    "Déchirage des impressions des collègues",
+    "Lancement du direct de Roland-Garros"],
   pas: 1000,   // une tâche par seconde
   // Suite des messages, commune aux deux animations : une phrase comptable, une phrase d'humour (50-50, 1.194.14).
   // Chaque liste est mélangée et parcourue sans répétition avant d'être reprise. humour() donne la prochaine phrase d'humour.
