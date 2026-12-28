@@ -51,13 +51,19 @@ window.FilArianeAnimation = {
     "Digestion des pastis tomates",
     "Sieste dans la salle serveur"],
   pas: 1100,   // une phrase toutes les 1,1 s (10 % plus lent qu'à une par seconde, 1.194.21)
-  // Suite des messages, commune aux deux animations : une phrase comptable, une phrase d'humour (50-50, 1.194.14).
-  // Chaque liste est mélangée et parcourue sans répétition avant d'être reprise. humour() donne la prochaine phrase d'humour.
-  serie: function (debutHumour) {
-    var A = this, t = A.melange(A.taches), h = A.melange(A.humour), i = 0, j = 0, n = debutHumour ? 1 : 0;
+  // Suite des messages, commune aux deux animations (1.194.22) : des groupes de trois phrases tirés au hasard,
+  // soit une comptable et deux d'humour, soit deux comptables et une d'humour, la phrase comptable en tête.
+  // Chaque liste est mélangée et parcourue sans répétition avant d'être reprise.
+  // humour() donne une phrase d'humour qui clôt le groupe en cours (dernier message de l'écran de chargement).
+  serie: function () {
+    var A = this, t = A.melange(A.taches), h = A.melange(A.humour), i = 0, j = 0, groupe = [];
+    var compta = function () { return t[i++ % t.length] + "…"; }, drole = function () { return h[j++ % h.length] + "…"; };
     return {
-      suivant: function () { return (n++ % 2 ? h[j++ % h.length] : t[i++ % t.length]) + "…"; },
-      humour: function () { n = 0; return h[j++ % h.length] + "…"; }
+      suivant: function () {
+        if (!groupe.length) groupe = Math.random() < 0.5 ? ["c", "h", "h"] : ["c", "c", "h"];
+        return groupe.shift() === "c" ? compta() : drole();
+      },
+      humour: function () { groupe = []; return drole(); }
     };
   },
   melange: function (l) { l = l.slice(); for (var i = l.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = l[i]; l[i] = l[j]; l[j] = t; } return l; },
@@ -86,9 +92,9 @@ window.FilArianeAnimation = {
     var reduit = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduit) DUREE = 1750;
     var A = window.FilArianeAnimation;
-    // Nombre de phrases qui tiennent dans la durée (la dernière reste lisible au moins 0,6 s) ; l'alternance commence
-    // par la bonne liste pour que la dernière phrase soit toujours une phrase d'humour.
-    var NB = Math.max(1, Math.floor((DUREE - 600) / A.pas) + 1), serie = A.serie(NB % 2 === 1);
+    // Nombre de phrases qui tiennent dans la durée (la dernière reste lisible au moins 0,6 s). La dernière est toujours
+    // une phrase d'humour : avec 3 phrases, comptable, humour, humour ou comptable, comptable, humour.
+    var NB = Math.max(1, Math.floor((DUREE - 600) / A.pas) + 1), serie = A.serie();
     var style = document.createElement("style");
     style.textContent =
       A.css("chargement") +   // Ariane, texte, couleurs, sombre, flottement : communs avec l'écran de veille
@@ -113,7 +119,7 @@ window.FilArianeAnimation = {
     // Dernier message : une note d'humour (1.194.4), affichée un peu avant la fin pour avoir le temps d'être lue.
     var tache = e.querySelector(".tache"), pas = A.pas;   // une tâche par seconde : le temps de la lire
     var vues = 0;
-    var change = function () { tache.textContent = serie.suivant(); if (++vues >= NB) clearInterval(minuteur); };   // en alternance, humour en dernier
+    var change = function () { tache.textContent = ++vues >= NB ? serie.humour() : serie.suivant(); if (vues >= NB) clearInterval(minuteur); };   // humour en dernier
     var minuteur = setInterval(change, pas);
     change();
     var fini = false;

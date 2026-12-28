@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.194.21";
+  var VERSION = "1.194.22";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -337,7 +337,7 @@ window.MiniOutils = (function () {
     e.innerHTML = '<div class="ariane" aria-hidden="true"></div><p class="tache"></p>';
     document.body.appendChild(e);
     var tache = e.querySelector(".tache"), sortie = false;
-    // Une phrase comptable, une phrase d'humour, en alternance (suite commune, avant.js).
+    // Groupes de trois au hasard : 1 comptable et 2 d'humour, ou 2 comptables et 1 d'humour (suite commune, avant.js).
     var change = function () { tache.textContent = serie.suivant(); };
     change();
     var minuteur = setInterval(change, A.pas);
