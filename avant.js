@@ -50,11 +50,11 @@ window.FilArianeAnimation = {
     "Lancement du direct de Roland-Garros",
     "Digestion des pastis tomates",
     "Sieste dans la salle serveur"],
-  pas: 1000,   // une tâche par seconde
+  pas: 1100,   // une phrase toutes les 1,1 s (10 % plus lent qu'à une par seconde, 1.194.21)
   // Suite des messages, commune aux deux animations : une phrase comptable, une phrase d'humour (50-50, 1.194.14).
   // Chaque liste est mélangée et parcourue sans répétition avant d'être reprise. humour() donne la prochaine phrase d'humour.
-  serie: function () {
-    var A = this, t = A.melange(A.taches), h = A.melange(A.humour), i = 0, j = 0, n = 0;
+  serie: function (debutHumour) {
+    var A = this, t = A.melange(A.taches), h = A.melange(A.humour), i = 0, j = 0, n = debutHumour ? 1 : 0;
     return {
       suivant: function () { return (n++ % 2 ? h[j++ % h.length] : t[i++ % t.length]) + "…"; },
       humour: function () { n = 0; return h[j++ % h.length] + "…"; }
@@ -85,7 +85,10 @@ window.FilArianeAnimation = {
     sessionStorage.setItem(CLE, "1");
     var reduit = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduit) DUREE = 1750;
-    var A = window.FilArianeAnimation, serie = A.serie();
+    var A = window.FilArianeAnimation;
+    // Nombre de phrases qui tiennent dans la durée (la dernière reste lisible au moins 0,6 s) ; l'alternance commence
+    // par la bonne liste pour que la dernière phrase soit toujours une phrase d'humour.
+    var NB = Math.max(1, Math.floor((DUREE - 600) / A.pas) + 1), serie = A.serie(NB % 2 === 1);
     var style = document.createElement("style");
     style.textContent =
       A.css("chargement") +   // Ariane, texte, couleurs, sombre, flottement : communs avec l'écran de veille
@@ -109,10 +112,10 @@ window.FilArianeAnimation = {
     document.body.appendChild(e);
     // Dernier message : une note d'humour (1.194.4), affichée un peu avant la fin pour avoir le temps d'être lue.
     var tache = e.querySelector(".tache"), pas = A.pas;   // une tâche par seconde : le temps de la lire
-    var change = function () { tache.textContent = serie.suivant(); };   // comptable, humour, comptable…
-    change();
+    var vues = 0;
+    var change = function () { tache.textContent = serie.suivant(); if (++vues >= NB) clearInterval(minuteur); };   // en alternance, humour en dernier
     var minuteur = setInterval(change, pas);
-    setTimeout(function () { clearInterval(minuteur); tache.textContent = serie.humour(); }, Math.max(0, DUREE - 1000));
+    change();
     var fini = false;
     var termine = function () {
       if (fini) return; fini = true;
