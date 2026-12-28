@@ -82,10 +82,12 @@ for f in FICHES:
     voisines = [v for v in FICHES if v['cle'] != cle and v['categorie'] == f['categorie']]
     som = ''.join((f'<a class="sous" href="#{a}">{e(b.strip())}</a>' if b.startswith('  ') else f'<a href="#{a}">{e(b)}</a>') for a, b in toc)
     if voisines: som += '<a href="#renvois">Dans la même rubrique</a>'
-    # Sommaire des rubriques, sous celui de la fiche : la rubrique de la fiche est mise en évidence.
-    rubs = ('<span class="surtitre som-rub-titre">Rubriques</span><nav class="som-rub" aria-label="Rubriques du wiki">' +
-            ''.join(f'<a class="ici" aria-current="true" href="index.html#r-{slug(c)}">{e(c)}</a>' if c == (f['categorie'] or 'Divers')
-                    else f'<a href="index.html#r-{slug(c)}">{e(c)}</a>' for c in CATS) + '</nav>')
+    # Sous le sommaire de la fiche : les fiches de sa rubrique, la fiche ouverte mise en évidence.
+    cat = f['categorie'] or 'Divers'
+    rubs = (f'<span class="surtitre som-rub-titre">{e(cat)}</span><nav class="som-rub" aria-label="Fiches de la rubrique {e(cat)}">' +
+            ''.join(f'<a class="ici" aria-current="page" href="{v["cle"]}.html">{e(v.get("court") or v["titre"])}</a>' if v['cle'] == cle
+                    else f'<a href="{v["cle"]}.html">{e(v.get("court") or v["titre"])}</a>'
+                    for v in FICHES if (v['categorie'] or 'Divers') == cat) + '</nav>')
     meta = [f'<span>Copie de la fiche Notion du {e(f.get("date_notion", ""))}</span>']
     if f.get('referents'): meta.append(f'<span>Référent.e : {e(", ".join(f["referents"]))}</span>')
     if f.get('statut'): meta.append(f'<span>Statut : {e(f["statut"])}</span>')
