@@ -1,6 +1,6 @@
 /* Le Fil d’Ariane — chargé tout en haut de <body>, avant l'affichage : pose tout de suite les classes
-   que commun.js poserait en fin de page (menu en bandeau, couleurs du cabinet), pour que la page
-   ne saute pas au chargement (colonne bleue qui devient bandeau, bleu qui passe à l'orange).
+   que commun.js poserait en fin de page (menu, compte connecté ou non), pour que la page ne saute
+   pas au chargement (menu qui se replie, outils PRO qui disparaissent sans compte).
    commun.js reste la référence : il repose ou retire ces classes ensuite. */
 (function () {
   // Application installée : elle s'ouvre sur « index.html?reprendre » (manifest.webmanifest) et rend le dernier outil
@@ -20,6 +20,7 @@
   try {
     var s = JSON.parse(localStorage.getItem("mini-outils-compte") || "null");
     if (s && s.email && s.categorie === "cabinet") document.documentElement.classList.add("categorie-cabinet");
+    if (!(s && s.email)) document.documentElement.classList.add("sans-compte");   // outils PRO et « Mes dossiers » masqués
     // Menu : toujours à gauche depuis 1.186.0 ; replié si on l'a replié sur ce poste (1.187.0).
     if (localStorage.getItem("mini-outils-menu-ferme") === "1" && document.body && innerWidth > 820) document.body.classList.add("menu-ferme");
     // Plan de comptes ouvert à droite (panneauPcg, commun.js) : sa place est faite avant l'affichage.

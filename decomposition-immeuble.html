@@ -52,6 +52,14 @@
 .reperes-bofip td.retenu { color: var(--blue-texte); font-weight: 700; white-space: nowrap; }
 .reperes-bofip .source { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 .reperes-bofip .source.adapte { color: var(--rouge); }
+/* Fiches d'immobilisation : réglages de l'import dans ACDCompta, repliés. */
+th.mode, td.mode { padding-left: 16px; }
+.reglages-immo .apres { margin: 12px 0 0; }
+.reglages-immo td small { color: var(--muted); }
+.reglages-immo { margin-top: 14px; font-size: 14px; }
+.reglages-immo summary { cursor: pointer; font-weight: 500; }
+.reglages-immo ol { margin: 10px 0 12px; padding-left: 22px; }
+.reglages-immo li { margin: 4px 0; }
 </style>
 </head>
 <body>
@@ -69,7 +77,7 @@
   <div class="conteneur">
     <p class="eyebrow">Immobilisations — approche par composants</p>
     <h1>Décomposition d'un <em>immeuble.</em></h1>
-    <p class="lead">Cet outil répartit le prix d'un bien entre le terrain, non amortissable, et les composants de la construction, chacun avec sa durée d'amortissement. Il prépare aussi l'écriture d'acquisition.</p>
+    <p class="lead">Cet outil répartit le prix d'un bien entre le terrain, non amortissable, et les composants de la construction, chacun avec sa durée d'amortissement. Il prépare aussi l'écriture d'acquisition et les fiches d'immobilisation à importer dans ACDCompta.</p>
     <p class="lead">Renseignez le bien et son prix. Choisissez le type de bien pour appliquer la décomposition moyenne du BOFiP, ou gardez « Personnalisé » et saisissez vos propres pourcentages et durées, à adapter au bien.</p>
 
     <div class="grille">
@@ -225,6 +233,42 @@
             </table>
           </div>
           <div class="vide" id="vide" hidden></div>
+        </section>
+
+        <section class="panel">
+          <div class="barre">
+            <p class="eyebrow">07 — Fiches d'immobilisation</p>
+            <div class="actions">
+              <span class="etat" id="etatImmo" role="status"></span>
+              <button class="btn" id="csvImmo" type="button">Télécharger le CSV pour ACDCompta</button>
+            </div>
+          </div>
+          <p class="aide-bloc">Une fiche par ligne, pour le terrain et chaque composant. Dans ACDCompta : <strong>Outils - Importation - Immobilisations paramétrables</strong>. Le fichier s'ouvre aussi dans Excel.</p>
+          <div class="cadre-table">
+            <table>
+              <thead><tr><th>Code</th><th>Désignation</th><th>Compte</th><th>Date</th><th class="droite">Valeur</th><th class="mode">Mode</th><th class="droite">Durée</th></tr></thead>
+              <tbody id="immoLignes"></tbody>
+            </table>
+          </div>
+          <div class="vide" id="immoVide" hidden></div>
+          <details class="reglages-immo">
+            <summary>Réglages à saisir dans ACDCompta, une seule fois</summary>
+            <ol>
+              <li>Cliquez sur « Ajouter », nommez l'import (par exemple « Fil d'Ariane »), puis choisissez le fichier.</li>
+              <li>Entête : 1 ligne. Séparateur : point-virgule. Durées exprimées en années. Format des dates : JJMMAAAA.</li>
+              <li>Correspondances pour les modes : L pour linéaire, D pour dégressif, N pour non amortissable.</li>
+              <li>Cochez « Numérotation des immobilisations (AAMMnn) » si le dossier contient déjà des fiches.</li>
+              <li>Laissez « Suppression des immobilisations existantes » décochée : cette option efface toutes les fiches du dossier.</li>
+              <li>Dans la grille, reportez les positions ci-dessous. Les autres informations restent à 0.</li>
+            </ol>
+            <div class="cadre-table">
+              <table>
+                <thead><tr><th>Information</th><th class="droite">Position</th></tr></thead>
+                <tbody id="immoPositions"></tbody>
+              </table>
+            </div>
+            <p class="aide-bloc apres">Le réglage sert ensuite pour tous les dossiers. Sauvegardez le dossier avant le premier import. L'amortissement part de la date d'acquisition : corrigez-la dans la fiche si le bien est mis en service plus tard. L'import crée les fiches, pas l'écriture d'acquisition, à coller à part (06). Source : ACD, fiche de synthèse « Import des Immobilisations paramétrables ».</p>
+          </details>
         </section>
       </div>
 
@@ -481,7 +525,8 @@
                                           : "Pourcentages et durées adaptés au bien, à partir de la décomposition moyenne du BOFiP (BOI-ANNX-000115-20141013).") : "");
 
       dernier = { dossier: v.dossier, adresse: adresse, ville: v.ville, date: d, valeur: valeur, droits: droits, honoraires: honoraires,
-                  total: total, terrain: terrain, taux: taux, reste: reste, lignes: lignes, ecritures: ecritures, reperes: reperes };
+                  total: total, terrain: terrain, taux: taux, reste: reste, lignes: lignes, ecritures: ecritures, reperes: reperes,
+                  cptTerrain: v.cptTerrain, composants: composants };
       if (!d) blocage = "Renseignez la date d'acquisition.";
       else if (!cptTiers) blocage = "Renseignez la ville du bien ou le compte vendeur forcé.";
       else if (composants.some(function (c) { return !c.cpt; })) blocage = "Renseignez le compte de chaque composant.";
@@ -505,7 +550,87 @@
     $("pdf").disabled = !dernier;
     $("etatNote").textContent = "";
     M.rendre(ecritures, blocage, alertes);
+    afficheImmo(blocage);
   }
+
+  // ---------- Fiches d'immobilisation, pour l'import d'ACDCompta ----------
+  // Outils - Importation - Immobilisations paramétrables : fichier .csv, .txt ou .xls (pas .xlsx),
+  // dont l'utilisateur indique la position de chaque colonne. Intitulés et ordre de la grille
+  // d'ACD (fiche de synthèse du 2 février 2023) ; true : information obligatoire. Quantité (1) et
+  // monnaie (€) sont remplies par défaut par ACDCompta.
+  var IMMO = [["Code immobilisation", true], ["Désignation immobilisation"], ["Date d'immobilisation", true],
+    ["Numéro de plan comptable d'immobilisation", true], ["Valeur immobilisée", true],
+    ["Mode d'amortissement économique"], ["Date de début d'amortissement économique"], ["Durée d'amortissement économique", true],
+    ["Taux d'amortissement économique"], ["Base d'amortissement économique"],
+    ["Mode d'amortissement fiscal"], ["Date de début d'amortissement fiscal"], ["Durée d'amortissement fiscal", true],
+    ["Taux d'amortissement fiscal"], ["Base d'amortissement fiscal"]];
+  // Code au format d'ACDCompta, AAMMnn : 98 pour 1998, A5 pour 2005, C6 pour 2026 ; nn part de 00.
+  function numeroImmo(jma, rang) {
+    var p = jma.split("/"), an = parseInt(p[2], 10);
+    var aa = an < 2000 ? p[2].slice(2) : String.fromCharCode(65 + Math.floor((an - 2000) / 10)) + an % 10;
+    return aa + p[1] + (rang < 10 ? "0" : "") + rang;
+  }
+  function montantCsv(c) { return (c / 100).toFixed(2).replace(".", ","); }
+  function lignesImmo(d) {
+    var date = M.dateFr(d.date), lieu = d.ville ? " à " + d.ville : "";
+    return [{ nom: "Terrain", cpt: d.cptTerrain, valeur: d.terrain, duree: 0 }].concat(d.composants)
+      .filter(function (c) { return c.valeur; })
+      .map(function (c, k) {
+        // Mêmes plans économique et fiscal : pas d'amortissement dérogatoire.
+        var plan = [c.duree ? "L" : "N", date, String(c.duree), c.duree ? (100 / c.duree).toFixed(2).replace(".", ",") : "0", montantCsv(c.valeur)];
+        return [numeroImmo(date, k), (c.nom + lieu).replace(/[;"\s]+/g, " ").trim(), date, c.cpt, montantCsv(c.valeur)].concat(plan, plan);
+      });
+  }
+  var immo = [];   // lignes du fichier, vides tant qu'une donnée manque
+  function afficheImmo(blocage) {
+    // Le compte du vendeur ne sert qu'à l'écriture ; une durée manquante, elle, fausserait la fiche.
+    var manque = !dernier ? blocage
+      : !dernier.date ? "Renseignez la date d'acquisition."
+      : dernier.composants.some(function (c) { return !c.cpt; }) ? "Renseignez le compte de chaque composant."
+      : dernier.composants.some(function (c) { return !c.duree; }) ? "Renseignez la durée d'amortissement de chaque composant." : "";
+    immo = manque ? [] : lignesImmo(dernier);
+    $("immoLignes").textContent = "";
+    immo.forEach(function (l) {
+      var tr = document.createElement("tr");
+      [[l[0]], [l[1], "lib"], [l[3], "compte"], [l[2]], [M.affiche(M.centimes(l[4])), "droite"],
+       [l[5] === "L" ? "Linéaire" : "Non amortissable", "mode"], [l[5] === "L" ? l[7] + " ans" : "—", "droite"]].forEach(function (c) {
+        var td = document.createElement("td");
+        td.textContent = c[0];
+        if (c[1]) td.className = c[1];
+        tr.appendChild(td);
+      });
+      $("immoLignes").appendChild(tr);
+    });
+    $("immoVide").hidden = !manque;
+    $("immoVide").textContent = manque;
+    $("csvImmo").disabled = !immo.length;
+    $("etatImmo").textContent = "";
+  }
+  IMMO.forEach(function (info, k) {
+    var tr = document.createElement("tr"), nom = document.createElement("td"), pos = document.createElement("td");
+    nom.textContent = info[0];
+    if (info[1]) { var o = document.createElement("small"); o.textContent = " obligatoire"; nom.appendChild(o); }
+    pos.textContent = k + 1;
+    pos.className = "droite";
+    tr.append(nom, pos);
+    $("immoPositions").appendChild(tr);
+  });
+  // Windows-1252, lu par ACDCompta comme par Excel : « œ » et « ’ » y ont leur propre code.
+  var CP1252 = { 0x20ac: 0x80, 0x2018: 0x91, 0x2019: 0x92, 0x201c: 0x93, 0x201d: 0x94, 0x2013: 0x96, 0x2014: 0x97, 0x0153: 0x9c, 0x0152: 0x8c };
+  function csvImmo() {
+    var t = [IMMO.map(function (i) { return i[0]; })].concat(immo).map(function (l) { return l.join(";"); }).join("\r\n") + "\r\n", o = new Uint8Array(t.length);
+    for (var i = 0; i < t.length; i++) { var c = t.charCodeAt(i); o[i] = c < 256 ? c : (CP1252[c] || 63); }
+    return o;
+  }
+  $("csvImmo").addEventListener("click", function () {
+    if (!immo.length) return;
+    var a = document.createElement("a"), nom = window.MiniPdf.nomFichier(["Immobilisations", dernier.ville, dernier.dossier].filter(Boolean).join(" ")) + ".csv";
+    a.href = URL.createObjectURL(new Blob([csvImmo()], { type: "text/csv;charset=windows-1252" }));
+    a.download = nom;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    $("etatImmo").textContent = immo.length + " fiches téléchargées";
+  });
 
   $("copierNote").addEventListener("click", function () {
     var fait = function () { $("etatNote").textContent = "Note copiée"; };

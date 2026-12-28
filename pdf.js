@@ -540,25 +540,22 @@
   // « Dossier » de l'outil, titre 16 pt noir ; pages suivantes : petit logo et numéro n/N en
   // orange clair ; pied : une ligne grise, date d'établissement et « Calcul à contrôler ».
   function cabinet() { return document.documentElement.classList.contains("categorie-cabinet"); }
-  // Le logo du menu (svg.logo-cabinet), rendu en JPEG sur fond blanc. Préparé dès que la page
-  // passe en mode cabinet : la mise en page d'un justificatif ne peut pas attendre.
+  // Le logo ARIANE EXPERTS (images/ariane-experts-logo.svg), rendu en JPEG sur fond blanc. Préparé dès que
+  // la page passe en mode cabinet : la mise en page d'un justificatif ne peut pas attendre.
   var logoJpeg = null;
   function prepareLogo() {
     if (logoJpeg) return Promise.resolve(logoJpeg);
-    var svg = document.querySelector("svg.logo-cabinet:not(.court)");
-    if (!svg) return Promise.resolve(null);
-    var source = svg.outerHTML.replace(/class="texte"/g, 'fill="#404040"').replace(/class="accent"/g, 'fill="#FE9900"')
-      .replace(/class="logo-cabinet"/, 'width="1696" height="400"');
+    if (typeof Image === "undefined") return Promise.resolve(null);   // contrôles lancés hors du navigateur
     return new Promise(function (ok) {
       var img = new Image();
       img.onload = function () {
-        var c = document.createElement("canvas"); c.width = 1696; c.height = 400;
+        var c = document.createElement("canvas"); c.width = 1576; c.height = 234;
         var g = c.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
         logoJpeg = { largeur: c.width, hauteur: c.height, jpeg: c.toDataURL("image/jpeg", 0.92).split(",")[1] };
         ok(logoJpeg);
       };
       img.onerror = function () { ok(null); };
-      img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(source);
+      img.src = "images/ariane-experts-logo.svg";
     });
   }
   function refDossier() { var c = document.getElementById("dossier"); return c && c.value ? c.value.trim().toUpperCase() : ""; }
@@ -860,5 +857,5 @@
   new MutationObserver(function () { if (cabinet()) prepareLogo(); })
     .observe(document.documentElement, { attributes: true, attributeFilter: ["class"] });
 
-  window.MiniPdf = { prepareLogo: prepareLogo, logoCabinet: function () { return logoJpeg; }, numeroteCabinet: numeroteCabinet, creer: creer, fiche: fiche, nomFichier: nomFichier, entete: entete, pied: pied, couper: couper, largeur: largeur };
+  window.MiniPdf = { prepareLogo: prepareLogo, logoCabinet: function () { return cabinet() ? logoJpeg : null; }, numeroteCabinet: numeroteCabinet, creer: creer, fiche: fiche, nomFichier: nomFichier, entete: entete, pied: pied, couper: couper, largeur: largeur };
 })();

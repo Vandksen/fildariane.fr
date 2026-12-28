@@ -91,6 +91,7 @@
 .btn kbd { background: transparent; border-color: currentColor; color: inherit; opacity: .8; }
 .envois { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; font-size: 13px; }
 .envois > span { color: var(--muted); margin-right: 4px; }
+.envois-fec { margin: 12px 0 0; }
 /* ---------- Grand écran : le navigateur occupe toute la fenêtre ---------- */
 body.grand-ecran #menu, body.grand-ecran #barre-mobile, body.grand-ecran .site-footer,
 body.grand-ecran main .conteneur > .eyebrow, body.grand-ecran main .conteneur > h1, body.grand-ecran main .conteneur > .lead, body.grand-ecran main .conteneur > .panel { display: none !important; }
@@ -144,6 +145,7 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
       <p class="lecteur-etat" id="etatLecture" role="status"></p>
       <ul class="fichiers-lus" id="fichiersLus"></ul>
       <ul class="alertes" id="alertes"></ul>
+      <div class="envois envois-fec" id="envoisFec" hidden><span>Ouvrir ce FEC dans :</span></div>
     </section>
 
     <div class="nav-fec">
@@ -223,6 +225,7 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
 <script src="commun.js"></script>
 <script src="fec-moteur.js"></script>
 <script src="minotaure-demo.js"></script>
+<script src="pdf.js"></script>
 <script src="docx.js"></script>
 <script>
 (function () {
@@ -304,7 +307,7 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
     $("depot").classList.add("occupe");
     $("etatLecture").textContent = "Lecture en cours…";
     return Promise.all(fichiers.map(function (f) {
-      return f.arrayBuffer().then(function (t) { return prepare(f.name, decode(t)); });
+      return f.arrayBuffer().then(function (t) { var x = prepare(f.name, decode(t)); x.fichier = f; return x; });
     })).then(function (lus) {
       lus.sort(function (a, b) { return b.derniere - a.derniere; });
       exos = lus;
@@ -346,8 +349,19 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
       if (x.r.manquantes.length) puce(alertes, x.nom + " : ce n'est pas un FEC lisible, colonnes absentes : " + x.r.manquantes.join(", ") + ".");
       else if (x.r.rejets.length) puce(alertes, x.nom + " : " + x.r.rejets.length + " ligne(s) ignorée(s), par exemple ligne " + x.r.rejets[0].ligne + " (" + x.r.rejets[0].motif + ").");
     });
+    $("envoisFec").hidden = !exos[0] || !!exos[0].r.manquantes.length;
     montreBalance();
   }
+  // Outils du menu qui lisent un FEC entier (M.outilsFec) : ouverts à côté, avec le FEC N et celui de N-1 s'il est lu.
+  M.outilsFec().forEach(function (o) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "btn ghost petit" + (o.pro ? " reserve-compte" : ""); b.textContent = o.nom;
+    b.title = "Ouvrir " + o.nom + " dans une nouvelle fenêtre, avec ce FEC";
+    b.addEventListener("click", function () {
+      M.ouvreAvecFec(o.fichier, exos.slice(0, 2).filter(function (x) { return !x.r.manquantes.length; }).map(function (x) { return x.fichier; }));
+    });
+    $("envoisFec").appendChild(b);
+  });
   function puce(ul, t) { var li = document.createElement("li"); li.textContent = t; ul.appendChild(li); }
 
   // ---------- Affichage ----------
@@ -751,6 +765,7 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
         '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>')
       .ajoute("xl/styles.xml", styles)
       .ajoute("xl/worksheets/sheet1.xml", sheet)
+      .logoClasseur(window.MiniPdf.logoCabinet())   // compte du cabinet : logo ARIANE EXPERTS
       .octets();
     var nom = (titre + (dossier ? " - " + dossier : "")).replace(/[\\/:*?"<>|]+/g, " ").replace(/\s+/g, " ").trim().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7e]/g, "") + ".xlsx";
     var url = URL.createObjectURL(new Blob([octets], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }));
@@ -816,7 +831,11 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
         if (d !== c) { if (grosse.d) grosse.d += c - d; else grosse.k += d - c; }
       });
     };
-    exos = [prepare("900000001FEC20261231.txt", fab(2026)), prepare("900000001FEC20251231.txt", fab(2025, autreAnnee))];
+    exos = [["900000001FEC20261231.txt", fab(2026)], ["900000001FEC20251231.txt", fab(2025, autreAnnee)]].map(function (q) {
+      var x = prepare(q[0], q[1]);
+      x.fichier = new File([q[1]], q[0], { type: "text/plain" });   // l'exemple s'ouvre aussi dans les autres outils
+      return x;
+    });
     $("etatLecture").textContent = "Exemple fictif affiché : déposez vos FEC pour le remplacer.";
     demarre();
   }

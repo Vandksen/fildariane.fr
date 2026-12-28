@@ -40,6 +40,37 @@
         fichiers.push({ nom: enc.encode(nom), octets: typeof contenu === "string" ? enc.encode(contenu) : contenu });
         return this;
       },
+      // Classeur Excel : l'image { largeur, hauteur, jpeg (base64) } en haut de chaque feuille, au-dessus du titre de
+      // la ligne 1 (agrandie : le titre reste en bas de sa ligne). À appeler une fois toutes les feuilles ajoutées.
+      // Sans image (null), le classeur reste tel quel.
+      logoClasseur: function (img) {
+        if (!img) return this;
+        var zip = this, dec = new TextDecoder(), n = 0, NS = "http://schemas.openxmlformats.org/";
+        var XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', REL = NS + "officeDocument/2006/relationships", types = null;
+        var liens = function (type, cible) { return XML + '<Relationships xmlns="' + NS + 'package/2006/relationships"><Relationship Id="rId1" Type="' + REL + "/" + type + '" Target="' + cible + '"/></Relationships>'; };
+        var l = 170 * 9525, h = Math.round(l * img.hauteur / img.largeur);   // 170 pixels de large
+        fichiers.slice().forEach(function (f) {
+          var nom = dec.decode(f.nom), m = /^xl\/worksheets\/(sheet\d+)\.xml$/.exec(nom);
+          if (nom === "[Content_Types].xml") types = f;
+          if (!m) return;
+          n++;
+          f.octets = enc.encode(dec.decode(f.octets).replace('<row r="1">', '<row r="1" ht="50" customHeight="1">')
+            .replace("</worksheet>", '<drawing xmlns:r="' + REL + '" r:id="rId1"/></worksheet>'));
+          zip.ajoute("xl/worksheets/_rels/" + m[1] + ".xml.rels", liens("drawing", "../drawings/drawing" + n + ".xml"))
+            .ajoute("xl/drawings/_rels/drawing" + n + ".xml.rels", liens("image", "../media/logo.jpeg"))
+            .ajoute("xl/drawings/drawing" + n + ".xml", XML + '<xdr:wsDr xmlns:xdr="' + NS + 'drawingml/2006/spreadsheetDrawing" xmlns:a="' + NS + 'drawingml/2006/main">' +
+              '<xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>38100</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>57150</xdr:rowOff></xdr:from><xdr:ext cx="' + l + '" cy="' + h + '"/>' +
+              '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="Logo" descr="ARIANE EXPERTS"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>' +
+              '<xdr:blipFill><a:blip xmlns:r="' + REL + '" r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>' +
+              '<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + l + '" cy="' + h + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>');
+        });
+        var ajouts = '<Default Extension="jpeg" ContentType="image/jpeg"/>';
+        for (var k = 1; k <= n; k++) ajouts += '<Override PartName="/xl/drawings/drawing' + k + '.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>';
+        types.octets = enc.encode(dec.decode(types.octets).replace("</Types>", ajouts + "</Types>"));
+        var b = atob(img.jpeg), o = new Uint8Array(b.length);
+        for (var i = 0; i < b.length; i++) o[i] = b.charCodeAt(i);
+        return zip.ajoute("xl/media/logo.jpeg", o);
+      },
       octets: function () {
         var parties = [], central = [], pos = 0;
         var mot = function (v) { return [v & 0xFF, (v >>> 8) & 0xFF]; }, long = function (v) { return [v & 0xFF, (v >>> 8) & 0xFF, (v >>> 16) & 0xFF, (v >>> 24) & 0xFF]; };
