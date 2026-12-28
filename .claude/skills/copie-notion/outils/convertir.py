@@ -6,6 +6,7 @@ import re, sys, html, urllib.parse
 src = open(sys.argv[1]).read()
 body = src.split('<content>',1)[1].rsplit('</content>',1)[0]
 lines = body.split('\n')
+PLAT = '<toggle heading="h1">' not in body
 out = []; toc = []; stack = []
 in_list = None
 def inline(s):
@@ -113,6 +114,13 @@ while i < n:
     if l == '<td>': out.append('<td>'); continue
     if l == '---': close_list(); out.append('<hr>'); continue
     m = re.match(r'(#{2,4}) (.*)', l)
+    if m and PLAT and len(m.group(1)) == 2 and stack in ([], ['section']):
+        # Page sans dépliants de titre 1 : ses titres « ## » deviennent les sections du sommaire.
+        close_list()
+        if stack: out.append('</section>'); stack.pop()
+        sec += 1; sid = 's%d' % sec; title = inline(m.group(2))
+        toc.append((sid, re.sub('<[^>]+>','',title)))
+        out.append(f'<section class="sec" id="{sid}"><h2>{title}</h2>'); stack.append('section'); continue
     if m:
         close_list(); h = {2:3,3:4,4:5}[len(m.group(1))]; out.append(f'<h{h}>{inline(m.group(2))}</h{h}>'); continue
     if l in ('<ol>','</ol>','<ul>','</ul>','</li>'): close_list(); out.append(l); continue
@@ -132,7 +140,7 @@ while i < n:
         else: out.append(inline(l))
         continue
     close_list()
-    if l.startswith('<td') or l.startswith('<'):
+    if (l.startswith('<td') or l.startswith('<')) and not re.match(r'<(b|i|u|s|em|strong|span|code|a)[ >]', l):
         out.append(inline(l)); continue
     out.append(f'<p>{inline(l)}</p>')
 close_list()
