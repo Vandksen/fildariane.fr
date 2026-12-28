@@ -10,7 +10,7 @@ Réponds en français, dans le style de Simon : phrases courtes, ton neutre, poi
 ## 10. Règles à ne jamais enfreindre
 
 11. Le contenu du wiki est réservé à l'accès PRO. Il n'entre jamais dans le dépôt GitHub (public) : ni texte, ni titre de fiche, ni capture. Tout le travail se fait dans `prive/wiki-source/` (exclu de git) et les pages vont dans la table Supabase `wiki_pages`.
-12. Notion n'est pas modifié, sauf deux propriétés de la fiche copiée : « fildariane.fr » (= « Transféré ») et « Dernier transfert » (date du jour). Les corrections validées s'appliquent à la copie seulement ; Simon les reporte lui-même dans Notion s'il le souhaite.
+12. Notion n'est pas modifié, sauf deux propriétés de la fiche copiée : « fildariane.fr » (= « Transféré », ou « Ne pas synchroniser » pour une fiche que Simon écarte du wiki) et « Dernier transfert » (date du jour, vidée pour une fiche écartée). Les corrections validées s'appliquent à la copie seulement ; Simon les reporte lui-même dans Notion s'il le souhaite.
 13. Le jeton de dépôt reste dans `prive/wiki-source/.jeton` : jamais affiché, jamais écrit ailleurs. Seule son empreinte sha256 passe par SQL.
 14. Rien n'est déposé ni aucune propriété Notion modifiée avant l'accord de Simon sur les corrections (étape 40) puis sur la copie (étape 70).
 15. Ce skill ne touche pas au site : une nouvelle fiche s'ouvre dans wiki.html sans modifier le code (la liste des pages est dans la base). Aucun commit n'est nécessaire.
@@ -30,7 +30,7 @@ Réponds en français, dans le style de Simon : phrases courtes, ton neutre, poi
 ## 30. Lire Notion
 
 31. Retrouver la fiche demandée dans la base (requête SQL sur « Titre ») et relever son URL et ses propriétés.
-32. Relever aussi toutes les fiches déjà copiées (`"fildariane.fr" = 'Transféré'`) : l'accueil du wiki les cite toutes.
+32. Relever aussi toutes les fiches déjà copiées (`"fildariane.fr" = 'Transféré'`) : l'accueil du wiki les cite toutes. Une fiche marquée « Ne pas synchroniser » n'est jamais proposée au transfert, même finalisée.
 33. Lire la page avec `notion-fetch` et enregistrer la réponse brute, telle quelle, dans `$W/<cle>.notion.md` (`<cle>` : nom court en minuscules, lettres, chiffres et tirets, par ex. `ma-fiche` ; jamais `index` ni `corrections-…`).
 34. Si la page a déjà été copiée, lire les corrections gardées la fois précédente :
     `select contenu from public.wiki_pages where page = 'corrections-<cle>';` (JSON de l'étape 52).
@@ -79,7 +79,7 @@ Réponds en français, dans le style de Simon : phrases courtes, ton neutre, poi
 
 81. `notion-update-page`, commande `update_properties`, sur la page de la fiche : `{"fildariane.fr": "Transféré", "date:Dernier transfert:start": "AAAA-MM-JJ", "date:Dernier transfert:is_datetime": 0}`.
 82. Vérifier par une requête sur la base que les deux valeurs sont posées.
-83. Retirer une fiche du wiki : supprimer ses lignes (`delete from public.wiki_pages where page in ('<cle>', 'corrections-<cle>')`), redéposer l'accueil sans elle, et vider « fildariane.fr » (`null`) dans Notion.
+83. Retirer une fiche du wiki : supprimer ses lignes (`delete from public.wiki_pages where page in ('<cle>', 'corrections-<cle>')`), l'enlever de `fiches.json`, redéposer l'accueil sans elle, puis dans Notion mettre « fildariane.fr » à « Ne pas synchroniser » si Simon l'écarte définitivement (sinon `null`) et vider « Dernier transfert ».
 
 ## 90. Compte rendu à Simon
 
