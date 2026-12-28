@@ -7,6 +7,9 @@ src = open(sys.argv[1]).read()
 body = src.split('<content>',1)[1].rsplit('</content>',1)[0]
 lines = body.split('\n')
 PLAT = '<toggle heading="h1">' not in body
+# Page dont les titres de niveau 1 sont des « # » (au moins deux) : chacun devient une section du sommaire.
+TITRE1 = len(re.findall(r'(?m)^# ', body)) >= 2
+if TITRE1: PLAT = False
 out = []; toc = []; stack = []
 in_list = None
 def inline(s):
@@ -42,6 +45,13 @@ while i < n:
             titre.append(lines[i].strip()); i += 1
         i += 1
         out.append('<h%d>%s</h%d>' % (int(m.group(1)) + 2, inline(' '.join(titre).strip()), int(m.group(1)) + 2)); continue
+    m = re.match(r'# (.*)', l)
+    if m and TITRE1 and stack in ([], ['section']):
+        close_list()
+        if stack: out.append('</section>'); stack.pop()
+        sec += 1; sid = 's%d' % sec; title = inline(m.group(1))
+        toc.append((sid, re.sub('<[^>]+>','',title)))
+        out.append(f'<section class="sec" id="{sid}"><h2>{title}</h2>'); stack.append('section'); continue
     m = re.match(r'# (.*)', l)
     if m: close_list(); out.append(f'<h3>{inline(m.group(1))}</h3>'); continue
     if l.startswith('|') and l.endswith('|'):
