@@ -37,6 +37,29 @@
   } catch (e) { /* stockage indisponible : commun.js s'en charge */ }
 })();
 
+/* Animation d'Ariane, commune à l'écran de chargement (ci-dessous) et à l'écran de veille (commun.js, ecranVeille), 1.194.6.
+   Les deux animations sont liées : mêmes textes, même taille d'Ariane et du texte, mêmes couleurs, même flottement.
+   Toute modification se fait ici, une seule fois. Fiche des textes : documentation/fiche-textes-chargement.md (non publiée). */
+window.FilArianeAnimation = {
+  taches: ["Amortissement des immobilisations", "Vidage du 471", "Relance des clients", "Préparation de la TVA", "Lettrage des fournisseurs",
+    "Rapprochement bancaire", "Calcul des charges constatées d'avance", "Pointage de la caisse", "Équilibrage de la balance",
+    "Provision pour congés payés", "Contrôle du FEC", "Inventaire des stocks", "Calcul de l'impôt sur les sociétés", "Cut-off des factures"],
+  humour: ["Lancement d'une partie de baby-foot", "Lancement d'une partie de fléchettes", "Sabrage du champagne", "Déconnexion des câbles du collègue"],
+  pas: 1000,   // une tâche par seconde
+  melange: function (l) { l = l.slice(); for (var i = l.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = l[i]; l[i] = l[j]; l[j] = t; } return l; },
+  // Styles partagés de la scène (#id) : Ariane, texte, apparence sombre, flottement.
+  css: function (id) {
+    var s = "#" + id;
+    return s + "{background:#F4EFE3;color:#1B2450}" +
+      s + " .ariane{width:123px;height:130px;background:#1B2450;-webkit-mask:url(images/fil-ariane-logo.svg) center/contain no-repeat;mask:url(images/fil-ariane-logo.svg) center/contain no-repeat}" +
+      s + " .tache{min-height:20px;font:500 14.3px/20px 'Inter Tight',system-ui,sans-serif;color:#5B6280;letter-spacing:.01em;text-align:center;padding:0 24px}" +
+      "html.theme-sombre " + s + "{background:#0E1328;color:#E9E6DC}html.theme-sombre " + s + " .ariane{background:#E9E6DC}html.theme-sombre " + s + " .tache{color:#A7ADC4}" +
+      "@keyframes ariane-flotte{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}" +
+      s + " .ariane{animation:ariane-flotte 3s ease-in-out infinite}" +
+      "@media (prefers-reduced-motion: reduce){" + s + " .ariane{animation:none !important}}";
+  }
+};
+
 /* Écran de chargement (1.190.0) : à l'ouverture du site, une fois par session (onglet), ordinateur et téléphone.
    Fond crème, Ariane au centre, petite barre qui se remplit, et une tâche comptable qui change sous la barre.
    Il est factice : la page se charge derrière lui. 3,5 s, ou moins : un clic, une touche ou un toucher le passent.
@@ -48,30 +71,22 @@
     sessionStorage.setItem(CLE, "1");
     var reduit = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduit) DUREE = 1750;
-    var TACHES = ["Amortissement des immobilisations", "Vidage du 471", "Relance des clients", "Préparation de la TVA", "Lettrage des fournisseurs",
-      "Rapprochement bancaire", "Calcul des charges constatées d'avance", "Pointage de la caisse", "Équilibrage de la balance",
-      "Provision pour congés payés", "Contrôle du FEC", "Inventaire des stocks", "Calcul de l'impôt sur les sociétés", "Cut-off des factures"];
-    for (var i = TACHES.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = TACHES[i]; TACHES[i] = TACHES[j]; TACHES[j] = t; }
+    var A = window.FilArianeAnimation, TACHES = A.melange(A.taches);
     var style = document.createElement("style");
     style.textContent =
+      A.css("chargement") +   // Ariane, texte, couleurs, sombre, flottement : communs avec l'écran de veille
       "#chargement{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;" +
-      "background:#F4EFE3;color:#1B2450;opacity:1;transition:opacity .35s ease;cursor:default}" +
+      "opacity:1;transition:opacity .35s ease;cursor:default}" +
       "#chargement.fin{opacity:0;pointer-events:none}" +
-      "#chargement .ariane{width:123px;height:130px;background:#1B2450;-webkit-mask:url(images/fil-ariane-logo.svg) center/contain no-repeat;mask:url(images/fil-ariane-logo.svg) center/contain no-repeat;" +
-      "animation:chargement-entree .5s ease both,chargement-flotte 3s ease-in-out .5s infinite}" +   // flottement de l'écran de veille
+      "#chargement .ariane{animation:chargement-entree .5s ease both,ariane-flotte 3s ease-in-out .5s infinite}" +   // entrée, puis flottement commun
       "#chargement .barre{width:180px;height:3px;border-radius:3px;background:rgba(27,36,80,.14);overflow:hidden}" +
       "#chargement .barre i{display:block;height:100%;width:100%;background:#1136DB;border-radius:3px;transform-origin:left;transform:scaleX(0);animation:chargement-barre " + DUREE + "ms linear forwards}" +
-      "#chargement .tache{margin:-8px 0 0;min-height:20px;font:500 14.3px/20px 'Inter Tight',system-ui,sans-serif;color:#5B6280;letter-spacing:.01em;text-align:center;padding:0 24px}" +
+      "#chargement .tache{margin:-8px 0 0}" +
       "@keyframes chargement-barre{0%{transform:scaleX(0);animation-timing-function:cubic-bezier(.3,.2,.6,1)}72%{transform:scaleX(.38);animation-timing-function:cubic-bezier(.7,0,1,.5)}100%{transform:scaleX(1)}}" +   // lente, puis accélération finale
       "@keyframes chargement-entree{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}" +
-      "@keyframes chargement-flotte{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}" +
       // Apparence sombre (classe theme-sombre posée plus haut) : bleu nuit du site, Ariane et texte crème, barre bleu clair.
-      "html.theme-sombre #chargement{background:#0E1328;color:#E9E6DC}" +
-      "html.theme-sombre #chargement .ariane{background:#E9E6DC}" +
       "html.theme-sombre #chargement .barre{background:rgba(233,230,220,.16)}" +
       "html.theme-sombre #chargement .barre i{background:#9DB0FF}" +
-      "html.theme-sombre #chargement .tache{color:#A7ADC4}" +
-      "@media (prefers-reduced-motion: reduce){#chargement .ariane{animation:none}}" +
       "@media print{#chargement{display:none}}";
     document.head.appendChild(style);
     var e = document.createElement("div");
@@ -79,8 +94,8 @@
     e.innerHTML = '<div class="ariane" aria-hidden="true"></div><div class="barre" aria-hidden="true"><i></i></div><p class="tache"></p>';
     document.body.appendChild(e);
     // Dernier message : une note d'humour (1.194.4), affichée un peu avant la fin pour avoir le temps d'être lue.
-    var HUMOUR = ["Lancement d'une partie de baby-foot", "Lancement d'une partie de fléchettes", "Sabrage du champagne", "Déconnexion des câbles du collègue"];
-    var tache = e.querySelector(".tache"), k = 0, pas = 1000;   // une tâche par seconde : le temps de la lire
+    var HUMOUR = A.humour;
+    var tache = e.querySelector(".tache"), k = 0, pas = A.pas;   // une tâche par seconde : le temps de la lire
     var change = function () { tache.textContent = TACHES[k++ % TACHES.length] + "…"; };
     change();
     var minuteur = setInterval(change, pas);

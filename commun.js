@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.194.5";
+  var VERSION = "1.194.6";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -322,30 +322,25 @@ window.MiniOutils = (function () {
   // Écran de veille (1.194.0) : même dessin que l'écran de chargement (avant.js), sans barre, sans fin.
   // Plein écran ; un clic, une touche, un toucher ou la sortie du plein écran le ferment.
   function ecranVeille() {
-    if (document.getElementById("veille")) return;
-    var TACHES = ["Amortissement des immobilisations", "Vidage du 471", "Relance des clients", "Préparation de la TVA", "Lettrage des fournisseurs",
-      "Rapprochement bancaire", "Calcul des charges constatées d'avance", "Pointage de la caisse", "Équilibrage de la balance",
-      "Provision pour congés payés", "Contrôle du FEC", "Inventaire des stocks", "Calcul de l'impôt sur les sociétés", "Cut-off des factures"];
+    // Liée à l'écran de chargement : textes, taille, couleurs, rythme et flottement viennent de FilArianeAnimation (avant.js).
+    var A = window.FilArianeAnimation;
+    if (!A || document.getElementById("veille")) return;
+    var TACHES = A.melange(A.taches), HUMOUR = A.humour;
     var style = document.createElement("style");
-    style.textContent =
-      "#veille{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:26px;background:#F4EFE3;color:#1B2450;cursor:none;opacity:0;transition:opacity .5s ease}" +
+    style.textContent = A.css("veille") +
+      "#veille{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;cursor:none;opacity:0;transition:opacity .5s ease}" +
       "#veille.visible{opacity:1}" +
-      "#veille .ariane{width:150px;height:158px;background:#1B2450;-webkit-mask:url(images/fil-ariane-logo.svg) center/contain no-repeat;mask:url(images/fil-ariane-logo.svg) center/contain no-repeat;animation:veille-flotte 6s ease-in-out infinite}" +
-      "#veille .tache{margin:0;min-height:20px;font:500 15px/20px 'Inter Tight',system-ui,sans-serif;color:#5B6280;letter-spacing:.01em;text-align:center;padding:0 24px;}" +
-      "html.theme-sombre #veille{background:#0E1328;color:#E9E6DC}html.theme-sombre #veille .ariane{background:#E9E6DC}html.theme-sombre #veille .tache{color:#A7ADC4}" +
-      "@keyframes veille-flotte{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}" +
-      "@media (prefers-reduced-motion: reduce){#veille .ariane{animation:none}}";
+      "#veille .tache{margin:0}";
     document.head.appendChild(style);
     var e = document.createElement("div");
     e.id = "veille"; e.setAttribute("role", "dialog"); e.setAttribute("aria-label", "Écran de veille. Un clic ou une touche pour revenir.");
     e.innerHTML = '<div class="ariane" aria-hidden="true"></div><p class="tache"></p>';
     document.body.appendChild(e);
-    var tache = e.querySelector(".tache"), k = Math.floor(Math.random() * TACHES.length), sortie = false;
-    // Une note d'humour toutes les cinq tâches (mêmes textes que le dernier message de l'écran de chargement).
-    var HUMOUR = ["Lancement d'une partie de baby-foot", "Lancement d'une partie de fléchettes", "Sabrage du champagne", "Déconnexion des câbles du collègue"], n = 0;
+    var tache = e.querySelector(".tache"), k = 0, n = 0, sortie = false;
+    // Une note d'humour toutes les cinq tâches.
     var change = function () { n++; tache.textContent = (n % 5 === 0 ? HUMOUR[(n / 5 - 1) % HUMOUR.length] : TACHES[k++ % TACHES.length]) + "…"; };
     tache.textContent = TACHES[k++ % TACHES.length] + "…";
-    var minuteur = setInterval(change, 1000);   // même rythme que l'écran de chargement : une tâche par seconde
+    var minuteur = setInterval(change, A.pas);
     requestAnimationFrame(function () { e.classList.add("visible"); });
     try { if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(function () {}); } catch (err) {}
     var EVTS = ["click", "keydown", "touchstart", "mousedown"];
@@ -4136,7 +4131,7 @@ window.MiniOutils = (function () {
     brancheInstaller($("installer"), $("installer-info"));
     if ($("installer")) $("installer").insertAdjacentHTML("afterbegin", ICONE_INSTALLER);
     brancheInstaller($("entree-installer"), $("entree-installer-info"));
-    if ($("entree-veille")) $("entree-veille").addEventListener("click", ecranVeille);
+    if ($("entree-veille")) { if (window.FilArianeAnimation) $("entree-veille").addEventListener("click", ecranVeille); else $("entree-veille").hidden = true; }
     panneauPcg();
     Array.prototype.forEach.call(document.querySelectorAll("[data-installer]"), function (b) {
       b.insertAdjacentHTML("afterbegin", ICONE_INSTALLER);
