@@ -126,7 +126,7 @@ while i < n:
     if l in ('<ol>','</ol>','<ul>','</ul>','</li>'): close_list(); out.append(l); continue
     m = re.match(r'<li(?: color="([a-z_]+)")?>$', l)
     if m: out.append('<li class="c-%s">' % m.group(1) if m.group(1) else '<li>'); continue
-    if l in ('<p>','</p>'): out.append(l); continue
+    if l in ('<p>','</p>'): continue  # paragraphe Notion à sauts de ligne : ses lignes deviennent des paragraphes
     l = re.sub(r'^- \[ \] ', '- ☐ ', l); l = re.sub(r'^- \[x\] ', '- ☑ ', l)
     m = re.match(r'- (.*)', l); m2 = re.match(r'\d+\. (.*)', l)
     if (m or m2) and not raw.startswith('  '):
@@ -140,6 +140,8 @@ while i < n:
         else: out.append(inline(l))
         continue
     close_list()
+    l = re.sub(r'^(<br\s*/?>\s*)+', '', l)  # saut de ligne en tête : ligne normale
+    if not l: continue
     if (l.startswith('<td') or l.startswith('<')) and not re.match(r'<(b|i|u|s|em|strong|span|code|a)[ >]', l):
         out.append(inline(l)); continue
     out.append(f'<p>{inline(l)}</p>')
