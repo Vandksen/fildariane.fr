@@ -44,7 +44,8 @@ window.FilArianeAnimation = {
   taches: ["Amortissement des immobilisations", "Vidage du 471", "Relance des clients", "Préparation de la TVA", "Lettrage des fournisseurs",
     "Rapprochement bancaire", "Calcul des charges constatées d'avance", "Pointage de la caisse", "Équilibrage de la balance",
     "Provision pour congés payés", "Contrôle du FEC", "Inventaire des stocks", "Calcul de l'impôt sur les sociétés", "Cut-off des factures"],
-  humour: ["Lancement d'une partie de baby-foot", "Lancement d'une partie de fléchettes", "Sabrage du champagne", "Déconnexion des câbles du collègue"],
+  humour: ["Lancement d'une partie de baby-foot", "Sabrage du champagne", "Déconnexion des câbles du collègue",
+    "Je pile des capsules de guarana dans le café de mon collègue"],
   pas: 1000,   // une tâche par seconde
   melange: function (l) { l = l.slice(); for (var i = l.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = l[i]; l[i] = l[j]; l[j] = t; } return l; },
   // Styles partagés de la scène (#id) : Ariane, texte, apparence sombre, flottement.
