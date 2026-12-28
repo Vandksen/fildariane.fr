@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.194.3";
+  var VERSION = "1.194.4";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -341,7 +341,9 @@ window.MiniOutils = (function () {
     e.innerHTML = '<div class="ariane" aria-hidden="true"></div><p class="tache"></p>';
     document.body.appendChild(e);
     var tache = e.querySelector(".tache"), k = Math.floor(Math.random() * TACHES.length), sortie = false;
-    var change = function () { tache.textContent = TACHES[k++ % TACHES.length] + "…"; };
+    // Une note d'humour toutes les cinq tâches (mêmes textes que le dernier message de l'écran de chargement).
+    var HUMOUR = ["Lancement d'une partie de baby-foot", "Lancement d'une partie de fléchettes", "Sabrage du champagne", "Déconnexion des câbles du collègue"], n = 0;
+    var change = function () { n++; tache.textContent = (n % 5 === 0 ? HUMOUR[(n / 5 - 1) % HUMOUR.length] : TACHES[k++ % TACHES.length]) + "…"; };
     tache.textContent = TACHES[k++ % TACHES.length] + "…";
     var minuteur = setInterval(change, 1000);   // même rythme que l'écran de chargement : une tâche par seconde
     requestAnimationFrame(function () { e.classList.add("visible"); });

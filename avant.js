@@ -78,10 +78,13 @@
     e.id = "chargement"; e.setAttribute("role", "status"); e.setAttribute("aria-label", "Chargement du Fil d’Ariane");
     e.innerHTML = '<div class="ariane" aria-hidden="true"></div><div class="barre" aria-hidden="true"><i></i></div><p class="tache"></p>';
     document.body.appendChild(e);
+    // Dernier message : une note d'humour (1.194.4), affichée un peu avant la fin pour avoir le temps d'être lue.
+    var HUMOUR = ["Lancement d'une partie de baby-foot", "Lancement d'une partie de fléchettes", "Sabrage du champagne", "Déconnexion des câbles du collègue"];
     var tache = e.querySelector(".tache"), k = 0, pas = 1000;   // une tâche par seconde : le temps de la lire
     var change = function () { tache.textContent = TACHES[k++ % TACHES.length] + "…"; };
     change();
     var minuteur = setInterval(change, pas);
+    setTimeout(function () { clearInterval(minuteur); tache.textContent = HUMOUR[Math.floor(Math.random() * HUMOUR.length)] + "…"; }, Math.max(0, DUREE - 1000));
     var fini = false;
     var termine = function () {
       if (fini) return; fini = true;
