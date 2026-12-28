@@ -52,7 +52,7 @@ window.FilArianeAnimation = {
     var s = "#" + id;
     return s + "{background:#F4EFE3;color:#1B2450}" +
       s + " .ariane{width:123px;height:130px;background:#1B2450;-webkit-mask:url(images/fil-ariane-logo.svg) center/contain no-repeat;mask:url(images/fil-ariane-logo.svg) center/contain no-repeat}" +
-      s + " .tache{min-height:20px;font:500 14.3px/20px 'Inter Tight',system-ui,sans-serif;color:#5B6280;letter-spacing:.01em;text-align:center;padding:0 24px}" +
+      s + " .tache{min-height:22px;font:500 15.7px/22px 'Inter Tight',system-ui,sans-serif;color:#5B6280;letter-spacing:.01em;text-align:center;padding:0 24px}" +
       "html.theme-sombre " + s + "{background:#0E1328;color:#E9E6DC}html.theme-sombre " + s + " .ariane{background:#E9E6DC}html.theme-sombre " + s + " .tache{color:#A7ADC4}" +
       "@keyframes ariane-flotte{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}" +
       s + " .ariane{animation:ariane-flotte 3s ease-in-out infinite}" +
