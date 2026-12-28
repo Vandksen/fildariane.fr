@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#1136DB">
-<meta name="description" content="Navigateur de FEC : déposez le fichier des écritures comptables, parcourez la balance par cycle de révision, ouvrez le grand livre de chaque compte et l'écriture complète de chaque ligne. Gratuit, sans envoi de vos fichiers.">
+<meta name="description" content="Navigateur de FEC : déposez le fichier des écritures comptables ou une sauvegarde ACDCompta, passez d'un exercice à l'autre, parcourez la balance par cycle de révision, ouvrez le grand livre de chaque compte et l'écriture complète de chaque ligne. Gratuit, sans envoi de vos fichiers.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icones/icone-m-180.png">
 <title>Navigateur de FEC — Le Fil d’Ariane</title>
@@ -35,7 +35,6 @@
 /* ---------- Barre d'outils de la vue ---------- */
 .vue-tete { display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; margin: 0 0 12px; }
 .vue-tete h2 { margin: 0; font-size: 20px; }
-.vue-tete h2 .num { font-family: var(--mono); font-weight: 600; padding: 2px 8px; border-radius: 6px; background: var(--voile-attention); }
 .vue-tete .actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .options { display: flex; flex-wrap: wrap; gap: 12px 18px; align-items: flex-end; padding: 12px 14px; margin: 0 0 14px; background: var(--chip); border-radius: 12px; }
 .options .opt { display: flex; flex-direction: column; gap: 5px; }
@@ -60,7 +59,6 @@
 .grille-fec tbody tr.choisie td, .grille-fec tbody tr.choisie td * { color: var(--on-blue); }
 .grille-fec tr.st td { background: var(--chip); font-weight: 600; }
 .grille-fec tr.tc td { background: color-mix(in srgb, var(--chip) 70%, var(--line)); font-weight: 700; }
-.neg { color: var(--rouge); }
 .muet { color: var(--muted); }
 .fort { font-weight: 700; color: var(--attention-texte); }
 .legende { font-size: 13px; color: var(--muted); margin: 8px 0 0; }
@@ -74,6 +72,17 @@
 .ecriture tr.ici td { font-weight: 700; }
 .ecriture .lien-compte { border: 0; background: none; padding: 0; font: inherit; font-family: var(--mono); font-size: 12px; color: var(--blue-texte); text-decoration: underline; cursor: pointer; }
 .depot-nav { margin-top: 8px; }
+/* ---------- Où trouver la sauvegarde ACDCompta ---------- */
+.procedure { margin: 12px 0 0; }
+.procedure summary { cursor: pointer; font-size: 15px; font-weight: 500; color: var(--blue-texte); }
+.procedure summary:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 3px; border-radius: 4px; }
+.procedure ol { margin: 10px 0 0; padding-left: 22px; font-size: 15px; }
+.procedure li { margin: 0 0 6px; }
+.procedure p { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+/* ---------- Passage d'un exercice à l'autre, en bas de la vue ---------- */
+.exercices { position: sticky; bottom: 14px; z-index: 5; display: flex; justify-content: center; align-items: center; gap: 6px; width: max-content; max-width: 100%; margin: 14px auto 0; padding: 6px; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--ombre-bulle); }
+.exercices[hidden] { display: none; }
+.exercices :is(input, select) { height: 34px; width: 330px; max-width: 100%; min-width: 0; padding: 0 10px; font-family: var(--mono); font-size: 13px; color: var(--ink); background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: 8px; }
 .fichiers-lus { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
 .fichiers-lus li { font-family: var(--mono); font-size: 12px; padding: 4px 10px; border-radius: 999px; background: var(--chip); overflow-wrap: anywhere; }
 /* ---------- Recherche d'un compte (Cmd+K / Ctrl+K) ---------- */
@@ -91,7 +100,8 @@
 .btn kbd { background: transparent; border-color: currentColor; color: inherit; opacity: .8; }
 .envois { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; font-size: 13px; }
 .envois > span { color: var(--muted); margin-right: 4px; }
-.envois-fec { margin: 12px 0 0; }
+.envois-fec { margin: 10px 0 0; }
+.envois-fec[hidden], body.grand-ecran .envois-fec { display: none; }
 /* ---------- Grand écran : le navigateur occupe toute la fenêtre ---------- */
 body.grand-ecran #menu, body.grand-ecran #barre-mobile, body.grand-ecran .site-footer,
 body.grand-ecran main .conteneur > .eyebrow, body.grand-ecran main .conteneur > h1, body.grand-ecran main .conteneur > .lead, body.grand-ecran main .conteneur > .panel { display: none !important; }
@@ -99,7 +109,7 @@ body.grand-ecran { display: block !important; }
 body.grand-ecran #contenu { margin-left: 0 !important; width: auto !important; max-width: none !important; }
 body.grand-ecran main { padding: 0 !important; }
 body.grand-ecran main .conteneur { max-width: none !important; padding: 14px 18px !important; }
-body.grand-ecran .nav-fec { margin-top: 0; grid-template-columns: 220px minmax(0, 1fr); }
+body.grand-ecran .nav-fec { margin-top: 12px; grid-template-columns: 220px minmax(0, 1fr); }
 body.grand-ecran .cycles { top: 14px; }
 body.grand-ecran .grille-fec { max-height: calc(100vh - 120px); }
 body.grand-ecran #vueCompte .grille-fec { max-height: calc(100vh - 170px); }
@@ -112,6 +122,172 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
   .cycles .titre-cycles { display: none; }
   .cycles button { width: auto; flex: none; white-space: nowrap; grid-template-columns: auto auto auto; }
   .grille-fec { max-height: none; }
+  .exercices { bottom: 84px; }   /* au-dessus de la barre flottante */
+}
+/* ---------- Plan de travail, tête du compte, dépôt replié, téléphone ---------- */
+#revenir[hidden] { display: none; }
+.ligne-exercices { display: flex; align-items: center; gap: 4px 12px; min-width: 0; }
+.soldes-exo { display: flex; gap: 4px; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.soldes-exo button { flex: none; display: inline-flex; gap: 7px; align-items: baseline; padding: 3px 9px; border: 0; border-radius: 7px; background: var(--chip); color: var(--ink); font: inherit; font-size: 12px; line-height: 1.4; white-space: nowrap; cursor: pointer; }
+.soldes-exo button:hover { background: var(--voile-bleu); }
+.soldes-exo button:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: -2px; }
+.soldes-exo button[aria-pressed="true"] { background: var(--blue); color: var(--on-blue); font-weight: 700; }
+.soldes-exo .m { font-variant-numeric: tabular-nums; }
+.soldes-exo.serre { gap: 3px; }
+.soldes-exo.serre button { padding: 3px 6px; gap: 5px; }
+/* Filtre : dans l'en-tête du tableau, à côté de « Libellé ». Aucune rangée de plus. */
+.filtre-gl { display: flex; align-items: center; gap: 6px; text-transform: none; letter-spacing: 0; font-family: var(--sans); font-weight: 400; }
+#cadreGl th .filtre-gl { position: absolute; inset: 0 4px 0 4px; }   /* n'élargit jamais la colonne */
+#cadreGl thead th { height: 34px; box-sizing: border-box; padding-top: 0; padding-bottom: 0; }
+.filtre-gl[hidden], #cadreGl th .filtre-gl[hidden] { display: none; }
+#cadreGl thead th.filtrable { min-width: 200px; box-sizing: border-box; }
+#cadreGl th.filtrable .mot-libelle { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.filtre-gl input { box-sizing: border-box; flex: 1 1 60px; width: 60px; max-width: 260px; min-width: 0; text-overflow: ellipsis; height: 26px; padding: 0 8px; font: inherit; font-size: 12px; color: var(--ink); background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: 7px; }
+.filtre-gl button { flex: none; height: 26px; padding: 0 9px; border: 1px solid var(--trait-champ); border-radius: 7px; background: var(--paper); color: var(--ink); font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer; }
+.filtre-gl button[aria-pressed="true"], .filtre-gl .lettre-active { background: var(--blue); border-color: var(--blue); color: var(--on-blue); font-weight: 700; }
+.filtre-gl button:disabled { opacity: .5; cursor: default; }
+.filtre-gl button[hidden] { display: none; }
+.filtre-gl button:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 2px; }
+.filtre-gl .annonce { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.lettre-lien { border: 0; padding: 2px 4px; margin: -2px -4px; border-radius: 4px; background: none; color: inherit; font: inherit; cursor: pointer; }
+.lettre-lien:hover { text-decoration: underline; }
+.lien-exo { border: 0; background: none; padding: 0 4px; font: inherit; color: var(--blue-texte); text-decoration: underline; cursor: pointer; }
+.cumul-entier { display: block; font-size: 10px; font-weight: 400; text-transform: none; letter-spacing: 0; line-height: 1.1; }
+.cumul-entier[hidden] { display: none; }
+@media (max-width: 820px) {
+  .soldes-exo button { min-height: 52px; align-items: center; font-size: 15px; }
+  .filtre-gl { display: flex; flex-wrap: wrap; margin: 0 0 10px; }
+  .filtre-gl .annonce:not(:empty) { position: static; width: 100%; height: auto; clip-path: none; font-size: 14px; color: var(--muted); }
+  .ligne-exercices:has(.serre) { flex-wrap: wrap; }
+  .soldes-exo.serre { flex: 1 1 100%; }
+  .filtre-gl input { flex: 1 1 60px; max-width: none; height: 52px; font-size: calc(16px / var(--zoom)); }
+  .filtre-gl button { height: 52px; font-size: 14px; }
+  #grandLivre tr:not(.ligne):not(.tc) td { white-space: normal; }
+  .lien-exo { min-height: 52px; padding: 0 10px 0 0; }
+  .ecriture .lien-compte, .lettre-lien { min-height: 52px; min-width: 44px; text-align: left; }
+}
+/* Plan de travail à hauteur d'écran (ordinateur) */
+@media screen and (min-width: 821px) {
+  .nav-fec { height: calc(100vh / var(--zoom) - 52px - 24px); min-height: 460px; scroll-margin-top: 62px; align-items: stretch; }
+  body.grand-ecran .nav-fec { margin-top: 24px; }
+  .nav-fec > .cycles { position: static; align-self: start; max-height: 100%; overflow-y: auto; }
+  .nav-fec > div { display: flex; flex-direction: column; min-height: 0; gap: 8px; }
+  #vueBalance:not([hidden]), #vueCompte:not([hidden]), body.grand-ecran #vueCompte:not([hidden]) { flex: 1 1 0; height: auto; min-height: 0; display: flex; flex-direction: column; }
+  .nav-fec .grille-fec, body.grand-ecran .nav-fec .grille-fec, body.grand-ecran #vueCompte .grille-fec { flex: 0 1 auto; min-height: 120px; max-height: none; }
+  .nav-fec .legende { flex: none; margin: 6px 0 0; }
+  #vueCompte:has(.ecriture:not([hidden])) .legende { display: none; }
+  #vueCompte .ecriture:not([hidden]) { flex: none; margin-top: 8px; padding: 6px 12px 8px; max-height: 40%; overflow-y: auto; }
+  #vueCompte .ecriture h3 { margin: 0; padding: 4px 0 2px; }
+  #vueCompte .ecriture > .btn { height: 28px; }
+  #vueCompte .ecriture :is(td, th) { padding: 2px 8px; }
+  .nav-fec .exercices { flex: none; margin: 0 auto; padding: 4px; }   /* collante : visible aussi en haut de page */
+  .grille-fec tbody tr.ligne { scroll-margin: 40px 0; }
+}
+#grandLivre tr.tc td { position: sticky; bottom: 0; }   /* total toujours visible */
+/* Tête sur une rangée, soldes par exercice dessous */
+#vueCompte .vue-tete { flex-wrap: nowrap; gap: 8px; margin: 0 0 6px; }
+.tete-gauche { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 auto; }
+.tete-gauche > .btn { flex: none; white-space: nowrap; }
+.tete-gauche h2 { flex: 0 1 auto; min-width: 0; margin: 0 0 0 6px; font-size: 18px; line-height: 1.3; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#vueCompte .vue-tete .actions { flex: none; flex-wrap: nowrap; }
+#vueCompte .vue-tete .etat:empty { display: none; }
+#vueCompte .rang-compte { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin: 0 0 8px; }
+.nav-fec #ligneExercices { display: flex; flex: 1 1 auto; flex-wrap: nowrap; align-items: center; gap: 4px; min-width: 0; margin: 0; font-size: 13px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.nav-fec #ligneExercices button { flex: none; }
+.nav-fec #ligneExercices:has(button:nth-of-type(4)) .quoi { display: none; }   /* quatre exercices ou plus : « hausse de 3,68 % » */
+.nav-fec #ligneExercices #evolutionCompte { margin-left: 8px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media screen and (min-width: 821px) and (max-width: 1360px) {
+  #vueCompte .vue-tete [data-chercher] kbd { display: none; }
+  #vueCompte:has(#revenir:not([hidden])) [data-grand-ecran] { font-size: 0; gap: 0; padding: 0 10px; }   /* il reste la touche F */
+}
+.menu-fec { position: relative; }
+.menu-fec > div { position: absolute; z-index: 12; right: 0; top: calc(100% + 6px); width: 268px; padding: 6px; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--ombre-bulle); }
+.menu-fec > div[hidden] { display: none; }
+.menu-fec p { margin: 6px 10px 4px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+.menu-fec [role="menuitem"] { display: block; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.menu-fec [role="menuitem"]:is(:hover, :focus-visible) { background: var(--chip); outline: none; }
+.menu-fec [role="menuitem"]:disabled { opacity: .45; cursor: default; }
+#vueCompte .ecriture td { white-space: normal; overflow-wrap: anywhere; } #vueCompte .ecriture td:is(:first-child:not([colspan]), .droite) { white-space: nowrap; }
+@media screen and (min-width: 821px) { #message-bref { bottom: 92px; } }   /* « Annuler » ne couvre pas la barre d'exercice */
+#fermeEcriture { float: right; margin-left: 6px; }
+.exercices :is(input, select) { width: 210px; font-family: var(--sans); font-weight: 600; text-align: center; }
+.exercices .choix-liste { top: auto; bottom: calc(100% + 6px); }
+/* Fichier lu : une ligne */
+#resumeDepot { display: flex; align-items: center; gap: 4px 12px; margin-top: 14px; padding: 8px 14px; font-size: 14px; background: var(--paper); border: 1px solid var(--line); border-radius: 10px; }
+#resumeDepot[hidden] { display: none; }
+#resumeDepot strong { flex: none; }
+#resumeDepot .detail { color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#rappelCds { flex: none; font-size: 13px; color: var(--attention-texte); }
+#resumeDepot .btn { margin-left: auto; flex: none; }
+body.fichier-lu main .conteneur > .lead, body.fichier-lu:not(.fichier-ouvert) main .conteneur > .panel { display: none; }
+body.grand-ecran #resumeDepot, body.grand-ecran .nav-fec ~ *, body.grand-ecran main ~ * { display: none; }
+/* Balance : seules les classes ont un fond */
+#balance tr.st td { background: transparent; font-size: 12px; font-weight: 600; color: var(--muted); }
+#balance tr.st.seul { display: none; }
+#balance tr.tc td { background: var(--chip); }
+#balance tr:is(.st, .tc) td:first-child { color: transparent; }
+#balance tr.ligne:not(.choisie) td.compte, #balance tr.ligne:not(.choisie) td.compte * { color: var(--ink); }
+/* Téléphone */
+@media screen and (max-width: 820px) {
+  [data-grand-ecran], .btn kbd, #vueCompte .legende { display: none; }
+  #vueCompte .vue-tete { flex-wrap: wrap; }
+  .tete-gauche { width: 100%; flex-wrap: wrap; } .tete-gauche h2 { order: 9; flex: 1 0 100%; margin: 4px 0 0; }
+  #vueCompte .vue-tete .actions { width: 100%; } #vueCompte .vue-tete .actions > :is(.btn, .menu-fec) { flex: 1; } .menu-fec > .btn { width: 100%; }
+  .nav-fec #ligneExercices { flex: 1 1 100%; flex-wrap: wrap; overflow: visible; }   /* l'évolution passe dessous quand la place manque */
+  .nav-fec #ligneExercices .soldes-exo { flex: 0 1 auto; max-width: 100%; }
+  .nav-fec #ligneExercices #evolutionCompte { flex: none; max-width: 100%; }
+  .grille-fec:is(#cadreGl, #cadreBalance) { overflow: visible; }
+  .grille-fec:is(#cadreGl, #cadreBalance) :is(table, tbody) { display: block; } .grille-fec:is(#cadreGl, #cadreBalance) thead { display: none; }
+  .grille-fec tbody tr:not([hidden], .seul) { display: grid; column-gap: 10px; padding: 9px 12px; border-top: 1px solid var(--line); }
+  .grille-fec tbody tr:first-child { border-top: 0; }
+  .grille-fec tbody td { padding: 0; border: 0; min-width: 0; }
+  .grille-fec tbody td[colspan="8"], .grille-fec tbody td[colspan="7"] { grid-column: 1 / -1; white-space: normal; }
+  /* grand livre : libellé et montant ; date, journal, pièce, lettrage et solde cumulé */
+  #grandLivre tr.ligne { grid-template-columns: max-content max-content fit-content(130px) minmax(min-content, 1fr) max-content; scroll-margin: 90px 0 calc(48vh / var(--zoom)); }
+  #grandLivre tr.ligne td:nth-child(4) { grid-area: 1 / 1 / 2 / 5; font-size: 15px; }
+  #grandLivre tr.ligne td:is(:nth-child(5), :nth-child(7)) { grid-area: 1 / 5; font-size: 15px; font-weight: 600; }
+  #grandLivre tr.ligne td:is(:nth-child(5), :nth-child(7)):empty { display: none; }
+  #grandLivre tr.ligne td:nth-child(5)::after { content: " D"; font-size: 12px; font-weight: 400; }
+  #grandLivre tr.ligne td:nth-child(7)::after { content: " C"; font-size: 12px; font-weight: 400; }
+  #grandLivre tr.ligne td:is(:nth-child(1), :nth-child(2), :nth-child(3), :nth-child(6), :nth-child(8)) { grid-row: 2; font-size: 13px; color: var(--muted); }
+  #grandLivre tr.ligne td:nth-child(1) { grid-column: 1; } #grandLivre tr.ligne td:nth-child(2) { grid-column: 2; }
+  #grandLivre tr.ligne td:nth-child(3) { grid-column: 3; overflow: hidden; text-overflow: ellipsis; } #grandLivre tr.ligne td:nth-child(6) { grid-column: 4; }
+  #grandLivre tr.ligne td:nth-child(8) { grid-column: 5; }
+  #grandLivre tr.ligne.choisie td { color: var(--on-blue); }
+  #grandLivre tr.tc { grid-template-columns: 1fr auto; background: var(--chip); } #grandLivre tr.tc td { background: none; position: static; }
+  #grandLivre tr.tc td:is(:nth-child(2), :nth-child(3), :nth-child(4)) { display: none; }
+  /* balance : intitulé et solde N ; compte, évolution et solde N-1 */
+  #balance tr.ligne, #balance tr:is(.st, .tc) { grid-template-columns: max-content 1fr max-content max-content; column-gap: 4px; }
+  #balance td:first-child:not([colspan]) { display: none; }
+  #balance td.lib { grid-area: 1 / 1 / 2 / 3; font-size: 15px; } #balance td.compte { grid-area: 2 / 1; font-size: 13px; }
+  #balance tr:is(.st, .tc) td[colspan="2"] { grid-area: 1 / 1 / 3 / 3; align-self: center; white-space: normal; }
+  #balance td:nth-last-child(4):not(.lib) { grid-area: 1 / 3 / 2 / 5; font-size: 15px; } #balance tr.ligne td:nth-last-child(4) { font-weight: 600; }
+  #balance tr:not(.choisie) td:nth-last-child(3) { color: var(--muted) !important; }
+  #balance td:nth-last-child(3) { grid-area: 2 / 3; font-size: 13px; font-weight: 400; } #balance td:nth-last-child(3):not(:empty)::before { content: var(--annee-p, ""); }
+  #balance td:nth-last-child(2):not([colspan]) { display: none; }
+  #balance td:last-child:not([colspan]) { grid-area: 2 / 4; font-size: 13px; font-weight: 400; } #balance tr:not(.choisie) td:last-child { color: var(--muted); }
+  #balance td:last-child:not([colspan], :empty)::before { content: "· "; } #balance td.pourcent:last-child:not(:empty)::after { content: " %"; }
+  #balance tr.tc { background: var(--chip); } #balance tr.tc td { background: none; }
+  /* écriture en panneau bas */
+  #vueCompte .ecriture:not([hidden]) { position: fixed; z-index: 44; left: 0; right: 0; bottom: 0; margin: 0; max-height: calc(60vh / var(--zoom)); overflow-y: auto; padding: 14px 14px 24px; background: var(--paper); border: 0; border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; box-shadow: var(--ombre-bulle); }
+  #vueCompte .ecriture h3 { padding-top: 6px; }
+  #vueCompte .ecriture .hors-tel { display: none; }
+  body:has(#vueCompte:not([hidden]) #ecriture:not([hidden])) .exercices { display: none; }
+  .btn:not([hidden], [data-grand-ecran]) { display: inline-flex; align-items: center; justify-content: center; }
+  #grandLivre .lettre-lien { min-height: 0; min-width: 0; padding: 8px 10px; margin: -8px -10px; }   /* même ligne, zone de toucher élargie */
+  #resumeDepot { flex-wrap: wrap; } #resumeDepot .detail { flex: 1 1 100%; order: 2; white-space: normal; } #rappelCds { order: 3; flex: 1 1 100%; }
+}
+.tete-gauche .btn[hidden] { display: none; }
+#evolutionCompte:empty { display: none; }
+#cadreBalance td[title] { cursor: help; }
+/* Fichier refusé */
+.alertes .aide-erreur { border: 0; background: none; padding: 0; font: inherit; font-weight: 600; color: inherit; text-decoration: underline; cursor: pointer; }
+.procedure li.rappel { background: var(--voile-attention); border-radius: 6px; padding: 2px 8px; margin-left: -8px; }
+/* Réserve sur la comparaison avec l'exercice précédent */
+.repere-n1 { flex: none; margin: 0 0 10px; padding: 8px 12px; border-radius: 8px; background: var(--voile-attention); color: var(--attention-texte); font-size: 13px; line-height: 1.45; }
+@media screen and (max-width: 820px) {
+  .aide-erreur { min-height: 44px; }
+  body:has(#exercices:not([hidden])) #message-bref { bottom: 156px; }   /* « Annuler » ne couvre pas la barre d'exercice */
 }
 </style>
 </head>
@@ -130,23 +306,40 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
   <div class="conteneur">
     <p class="eyebrow">Fichier des écritures comptables — révision</p>
     <h1>Navigateur de <em>FEC.</em></h1>
-    <p class="lead">Parcourez un FEC comme dans votre logiciel de révision : la balance par cycle, puis le grand livre de chaque compte et l'écriture complète de chaque ligne.</p>
+    <p class="lead">Parcourez un FEC ou une sauvegarde ACDCompta comme dans votre logiciel de révision : la balance par cycle, puis le grand livre de chaque compte et l'écriture complète de chaque ligne.</p>
 
-    <section class="panel">
+    <div class="resume-depot" id="resumeDepot" hidden>
+      <strong id="resumeNom"></strong><span class="detail" id="resumeDetail"></span>
+      <span id="rappelCds" hidden>Supprimez le fichier .cds du poste une fois la révision terminée.</span>
+      <button class="btn ghost petit" id="changeFichier" type="button" aria-expanded="false" aria-controls="panneauDepot">Changer de fichier</button>
+    </div>
+    <section class="panel" id="panneauDepot">
       <div class="champ">
         <label for="dossier">Dossier<span class="aide">Facultatif, repris dans l'enregistrement</span></label>
         <input id="dossier" type="text" value="SAS EXEMPLE FICTIF">
       </div>
       <label class="lecteur-depot depot-nav" id="depot">
-        <input id="fichier" class="lecteur-fichier" type="file" multiple accept=".txt,.csv,.tsv,text/plain">
-        <span class="lecteur-titre">Glisser ici le FEC de l'exercice, et ceux des exercices précédents</span>
-        <span class="lecteur-sous">jusqu'à cinq fichiers, lus dans votre navigateur et jamais envoyés ; le plus récent est l'exercice N</span>
+        <input id="fichier" class="lecteur-fichier" type="file" multiple accept=".txt,.csv,.tsv,.cds,text/plain">
+        <span class="lecteur-titre">Glisser ici une sauvegarde ACDCompta (.cds), ou les FEC du dossier</span>
+        <span class="lecteur-sous">la sauvegarde contient tous les exercices ; sinon, jusqu'à cinq FEC. Lus dans votre navigateur, jamais envoyés</span>
       </label>
+      <details class="procedure">
+        <summary>Où trouver la sauvegarde dans ACDCompta ?</summary>
+        <ol>
+          <li>Dans ACDCompta, ouvrez le dossier voulu.</li>
+          <li>Menu <strong>Outils</strong>, option <strong>Sauvegarde</strong>.</li>
+          <li>Dans « Eléments à sauvegarder », choisissez <strong>Dossier</strong>, sans ses documents GED (les pièces numérisées) : le fichier reste léger.</li>
+          <li>Dans « Support », indiquez où enregistrer le fichier, par exemple sur votre Bureau. Ne cochez pas « Mot de passe ».</li>
+          <li>Cliquez sur <strong>OK</strong>. Dans « Choix des applications », décochez la Paie si elle est proposée, puis <strong>OK</strong>.</li>
+          <li>Glissez dans la zone ci-dessus le fichier obtenu, qui se termine par <strong>.cds</strong>.</li>
+        </ol>
+        <p>La sauvegarde ne modifie pas le dossier. Elle contient toute la comptabilité du client : supprimez le fichier une fois la lecture terminée. Elle ne remplace pas le FEC à remettre à l'administration.</p>
+      </details>
       <p class="lecteur-etat" id="etatLecture" role="status"></p>
       <ul class="fichiers-lus" id="fichiersLus"></ul>
-      <ul class="alertes" id="alertes"></ul>
-      <div class="envois envois-fec" id="envoisFec" hidden><span>Ouvrir ce FEC dans :</span></div>
     </section>
+    <ul class="alertes" id="alertes" role="alert"></ul>
+    <div class="envois envois-fec" id="envoisFec" hidden><span>Ouvrir ce FEC dans :</span></div>
 
     <div class="nav-fec">
       <nav class="cycles" id="cycles" aria-label="Cycles de révision"></nav>
@@ -154,6 +347,7 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
       <div>
         <!-- ---------- Vue 1 : balance du cycle ---------- -->
         <section id="vueBalance">
+          <p class="repere-n1" id="repereN1" role="status" hidden></p>
           <div class="vue-tete">
             <h2 id="titreBalance">Balance</h2>
             <div class="actions">
@@ -167,35 +361,55 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
           <div class="grille-fec" id="cadreBalance">
             <table>
               <thead>
-                <tr><th>Cyc</th><th>N° de compte</th><th>Intitulé</th><th class="droite" id="thSoldeN">Solde N</th><th class="droite" id="thSoldeP">Solde N-1</th><th class="droite">Variation N/N-1</th><th class="droite">% var.</th></tr>
+                <tr><th>Cyc</th><th>N° de compte</th><th>Intitulé</th><th class="droite" id="thSoldeN">Solde N</th><th class="droite" id="thSoldeP">Solde N-1</th><th class="droite">Variation N/N-1</th><th class="droite" title="Hausse ou baisse du montant, sans tenir compte du signe">Évolution %</th></tr>
               </thead>
               <tbody id="balance"></tbody>
             </table>
           </div>
-          <p class="legende">Solde positif : débiteur ; négatif : créditeur. Écritures de clôture écartées. Cliquez sur un compte, ou choisissez-le avec les flèches ou <kbd>K</kbd> / <kbd>J</kbd> puis <kbd>Entrée</kbd>, pour ouvrir son grand livre. <kbd>Ctrl K</kbd> (<kbd>⌘K</kbd> sur Mac) cherche un compte, <kbd>F</kbd> passe en grand écran.</p>
+          <p class="legende">Solde positif : débiteur ; négatif : créditeur. Évolution % : hausse ou baisse du montant, sans tenir compte du signe. Écritures de clôture écartées. Cliquez sur un compte, ou choisissez-le avec les flèches ou <kbd>K</kbd> / <kbd>J</kbd> puis <kbd>Entrée</kbd>, pour ouvrir son grand livre. <kbd>Ctrl K</kbd> (<kbd>⌘K</kbd> sur Mac) cherche un compte, <kbd>F</kbd> passe en grand écran.</p>
         </section>
 
         <!-- ---------- Vue 2 : fiche d'un compte ---------- -->
         <section id="vueCompte" hidden>
           <div class="vue-tete">
-            <h2><span class="num" id="titreCompte"></span></h2>
+            <div class="tete-gauche">
+              <button class="btn ghost petit" id="retour" type="button" title="Retour à la balance (Échap)">‹ Balance</button>
+              <button class="btn ghost petit" id="revenir" type="button" hidden></button>
+              <button class="btn ghost petit" id="precedent" type="button" title="Compte précédent (J)" aria-label="Compte précédent (J)">Préc. <kbd>J</kbd></button>
+              <button class="btn ghost petit" id="suivant" type="button" title="Compte suivant (K)" aria-label="Compte suivant (K)">Suiv. <kbd>K</kbd></button>
+              <h2 id="titreCompte"></h2>
+            </div>
             <div class="actions">
               <span class="etat" id="etatCompte" role="status"></span>
               <button class="btn ghost petit" data-chercher type="button" title="Rechercher un compte (Cmd+K ou Ctrl+K)">Rechercher <kbd class="touche-k">Ctrl K</kbd></button>
-              <button class="btn ghost petit" id="precedent" type="button" title="Compte précédent (J)">← Précédent <kbd>J</kbd></button>
-              <button class="btn ghost petit" id="suivant" type="button" title="Compte suivant (K)">Suivant → <kbd>K</kbd></button>
-              <button class="btn ghost petit" id="copierGl" type="button">Copier le grand livre</button>
-              <button class="btn ghost petit" data-excel="grandLivre" type="button">Exporter en Excel</button>
+              <div class="menu-fec" id="menuActions">
+                <button class="btn ghost petit" id="ouvreActions" type="button" aria-haspopup="menu" aria-expanded="false">Actions ▾</button>
+                <div role="menu" id="listeActions" aria-label="Actions sur ce grand livre" hidden>
+                  <button id="copierGl" type="button" role="menuitem" tabindex="-1">Copier le grand livre</button>
+                  <button id="excelGl" type="button" role="menuitem" tabindex="-1">Exporter en Excel</button>
+                  <p id="motEnvois">Ouvrir ce grand livre dans</p>
+                </div>
+              </div>
               <button class="btn ghost petit" data-grand-ecran type="button" title="Grand écran (F)">Grand écran <kbd>F</kbd></button>
-              <button class="btn petit" id="retour" type="button" title="Retour à la balance (Échap)">Retour à la balance <kbd>Échap</kbd></button>
             </div>
           </div>
-          <div class="envois" id="envois"><span>Ouvrir ce grand livre dans :</span></div>
+          <div class="rang-compte">
+            <div class="ligne-exercices" id="ligneExercices">
+              <div class="soldes-exo" id="soldesExo" role="group" aria-label="Solde du compte par exercice"></div>
+              <span id="evolutionCompte"></span>
+            </div>
+          </div>
+          <div class="filtre-gl" id="filtre">
+            <input id="filtreGl" type="search" autocomplete="off" placeholder="Filtrer : libellé, pièce, montant" title="Libellé, pièce, montant, date ou lettrage" aria-label="Filtrer ce grand livre : libellé, pièce, montant ou lettrage">
+            <button id="nonLettrees" type="button" aria-pressed="false">Non lettrées</button>
+            <button id="lettreActive" class="lettre-active" type="button" title="Retirer ce filtre" hidden></button>
+            <span class="annonce" id="etatFiltre" role="status"></span>
+          </div>
 
           <div class="grille-fec" id="cadreGl">
             <table>
               <thead>
-                <tr><th>Date</th><th>Jnl</th><th>Pièce</th><th>Libellé</th><th class="droite">Débit</th><th>Lettrage</th><th class="droite">Crédit</th><th class="droite">Solde cumulé</th></tr>
+                <tr><th>Date</th><th>Jnl</th><th>Pièce</th><th id="thLibelle"><span class="mot-libelle">Libellé</span></th><th class="droite">Débit</th><th>Lettrage</th><th class="droite">Crédit</th><th class="droite">Solde cumulé<small class="cumul-entier" id="cumulEntier" hidden>du compte entier</small></th></tr>
               </thead>
               <tbody id="grandLivre"></tbody>
             </table>
@@ -203,6 +417,12 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
           <p class="legende" id="legendeGl"></p>
           <div class="ecriture" id="ecriture" hidden></div>
         </section>
+
+        <div class="exercices" id="exercices" role="group" aria-label="Exercice affiché" hidden>
+          <button class="btn ghost petit" id="exoPrecedent" type="button" ></button>
+          <select id="choixExercice" aria-label="Exercice affiché"></select>
+          <button class="btn ghost petit" id="exoSuivant" type="button" ></button>
+        </div>
       </div>
     </div>
   </div>
@@ -224,6 +444,7 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
 
 <script src="commun.js"></script>
 <script src="fec-moteur.js"></script>
+<script src="acd-moteur.js"></script>
 <script src="minotaure-demo.js"></script>
 <script src="pdf.js"></script>
 <script src="docx.js"></script>
@@ -231,7 +452,7 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
 (function () {
   "use strict";
   var M = window.MiniOutils, $ = M.$, F = window.MoteurFec;
-  var MAX_LIGNES = 3000;     // lignes de grand livre affichées ; la copie les prend toutes
+  var MAX_LIGNES = 3000;     // lignes de grand livre affichées ; le total, la copie et Excel les prennent toutes
   var DOSSIER_EXEMPLE = "SAS EXEMPLE FICTIF";
 
   // ---------- Cycles de révision ----------
@@ -259,6 +480,8 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
   // ---------- Données ----------
   // exos : exercices lus, du plus récent (N) au plus ancien ; chacun { nom, r, lignes (sans clôture), toutes,
   // bal { compte: { libelle, debit, credit, solde } }, premiere, derniere, index (lignes par écriture) }.
+  // tous : tous les exercices lus ; exos : ceux à partir de l'exercice affiché, qui devient N (exos[0]).
+  var tous = [];
   var exos = [];
   var comptes = [];          // [{ compte, libelle, cycle, n, p }] : union des comptes de N et N-1
   var cycleChoisi = "";      // "" : tous
@@ -266,24 +489,51 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
   var ouvert = "";           // compte dont la fiche est ouverte
   var listeVisible = [];     // comptes de la balance affichée, pour Précédent / Suivant
   var ligneChoisie = null;   // ligne du grand livre dont l'écriture est montrée
-  var texteGl = "";
+  var toutesGl = [];         // lignes du compte ouvert dans l'exercice affiché
+  var trouvees = [];         // celles que garde le filtre ; toutes sans filtre
+  var texteGl = "";          // ce que prennent la copie et l'envoi aux autres outils
+  var filtre = filtreVide(), avantFiltre = null;   // avantFiltre : ligne choisie avant de filtrer
+  var exemple = null;        // l'exemple fictif affiché (tous === exemple) : rien à perdre, pas de confirmation
+  var nomAuto = "";          // nom de dossier posé par l'outil : remplacé au fichier suivant
+  // Repères de navigation : numéro du dépôt (unique, il distingue les entrées de l'historique) et ligne choisie
+  // de chaque compte et exercice déjà vus.
+  var charge = 0, vues = {}, passage = false, attente = 0;
 
 
   function decode(tampon) {
     try { return new TextDecoder("utf-8", { fatal: true }).decode(tampon); }
     catch (e) { return new TextDecoder("windows-1252").decode(tampon); }
   }
-  function prepare(nom, texte) {
-    var r = F.lire(texte, nom), toutes = r.lignes, lignes = F.sansCloture(toutes), bal = {}, premiere = 0, derniere = 0;
+  function prepare(nom, texte) { return exercice(nom, F.lire(texte, nom)); }
+  // Une sauvegarde ACDCompta donne un exercice par période du dossier.
+  function prepareAcd(nom, s) {
+    if (!s.exercices.length) return [enErreur(nom, "aucune écriture dans cette sauvegarde.")];
+    return s.exercices.map(function (e, k) {
+      var x = exercice(nom, { lignes: e.lignes, rejets: k ? [] : s.rejets, manquantes: [], siren: s.siren, cloture: e.fin });
+      x.debut = F.rang(e.debut); x.fin = F.rang(e.fin); x.societe = s.nom;
+      return x;
+    });
+  }
+  function enErreur(nom, motif) {
+    var x = exercice(nom, { lignes: [], rejets: [], manquantes: [], siren: "", cloture: null });
+    x.erreur = motif;
+    return x;
+  }
+  function exercice(nom, r) {
+    var toutes = r.lignes, lignes = F.sansCloture(toutes), bal = {}, premiere = 0, derniere = 0;
     F.balance(lignes).forEach(function (b) { bal[b.compte] = b; });
     var derniereDate = null;
     toutes.forEach(function (l) { var k = F.rang(l.date); if (!premiere || k < premiere) premiere = k; if (k > derniere) { derniere = k; derniereDate = l.date; } });
     return { nom: nom, r: r, toutes: toutes, lignes: lignes, bal: bal, premiere: premiere, derniere: derniere, index: null, cloture: toutes.length - lignes.length, derniereDate: derniereDate };
   }
-  function anneeDe(x) { return x.derniere ? Math.floor(x.derniere / 10000) : ""; }
+  function anneeDe(x) { var k = x.fin || x.derniere; return k ? Math.floor(k / 10000) : ""; }
   function libelleExo(k) { return k === 0 ? "N" : "N-" + k; }
+  function sansEcriture(x) { return !!(x.erreur || x.r.manquantes.length || !x.toutes.length); }
+  function cree(nom, props, parent) { var e = document.createElement(nom); Object.keys(props || {}).forEach(function (k) { e[k] = props[k]; }); if (parent) parent.appendChild(e); return e; }
+  function nombre(n) { return n.toLocaleString("fr-FR").replace(/\u202f/g, "\u00a0"); }
+  function pluriel(n) { return nombre(n) + " ligne" + (n > 1 ? "s" : ""); }
+  function petit() { return window.innerWidth <= 820; }
   function dateDeRang(k) { return k ? F.dateFr({ a: Math.floor(k / 10000), m: Math.floor(k / 100) % 100, j: k % 100 }) : ""; }
-  
   function construitComptes() {
     var par = {};
     comptes = [];
@@ -301,64 +551,204 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
   }
 
   // ---------- Lecture des fichiers ----------
+  // Un fichier illisible est mis à part et expliqué ; s'il n'y a que cela, l'affichage ne change pas.
   function lisFichiers(liste) {
-    var fichiers = Array.prototype.slice.call(liste || []).slice(0, 5);
+    var fichiers = Array.prototype.slice.call(liste || []), enTrop = [], etatAvant = $("etatLecture").textContent;
+    // Plus de cinq fichiers : les cinq clôtures les plus récentes, lues dans le nom ; les autres sont nommés.
+    if (fichiers.length > 5) {
+      var clos = function (f) { var m = /FEC(\d{8})/i.exec(f.name); return m ? +m[1] : 0; };
+      fichiers.sort(function (a, b) { return clos(b) - clos(a); });
+      enTrop = fichiers.slice(5); fichiers = fichiers.slice(0, 5);
+    }
     if (!fichiers.length) return;
     $("depot").classList.add("occupe");
     $("etatLecture").textContent = "Lecture en cours…";
     return Promise.all(fichiers.map(function (f) {
-      return f.arrayBuffer().then(function (t) { var x = prepare(f.name, decode(t)); x.fichier = f; return x; });
+      return f.arrayBuffer().then(function (t) {
+        if (!window.MoteurAcd.estSauvegarde(f.name)) { var x = prepare(f.name, decode(t)); x.fichier = f; return [x]; }
+        return window.MoteurAcd.lire(t).then(function (s) { return prepareAcd(f.name, s); }, function (e) { return [enErreur(f.name, e && e.message || "lecture impossible.")]; });
+      });
     })).then(function (lus) {
-      lus.sort(function (a, b) { return b.derniere - a.derniere; });
-      exos = lus;
-      if ($("dossier").value.trim() === DOSSIER_EXEMPLE) { $("dossier").value = ""; $("dossier").dispatchEvent(new Event("input", { bubbles: true })); }
-      $("etatLecture").textContent = lus.length > 1 ? lus.length + " fichiers lus." : "Fichier lu.";
+      lus = [].concat.apply([], lus).sort(function (a, b) { return (b.fin || b.derniere) - (a.fin || a.derniere); });
+      // Un exercice vide d'une sauvegarde lisible n'est pas un refus : il est seulement laissé de côté.
+      var bons = lus.filter(function (x) { return !sansEcriture(x); });
+      var refus = lus.filter(function (x) { return sansEcriture(x) && !(x.fin && bons.some(function (y) { return y.nom === x.nom; })); });
+      if (!bons.length) { $("etatLecture").textContent = etatAvant; annonceRefus(refus, enTrop, tous.length > 0); return; }
+      var avant = tous.length && tous !== exemple ? { tous: tous, charge: charge, vues: vues, lieu: place(), dossier: $("dossier").value, auto: nomAuto } : null;
+      tous = bons;
+      var nom = $("dossier").value.trim();
+      if (nom === DOSSIER_EXEMPLE || nom && nom === nomAuto) poseDossier("");
+      nomAuto = "";
+      var n = fichiers.length - refus.length;
+      $("etatLecture").textContent = n > 1 ? n + " fichiers lus." : bons[0].fin ? "Sauvegarde lue : " + bons.length + " exercice" + (bons.length > 1 ? "s" : "") + "." : "Fichier lu.";
+      document.querySelector(".procedure").open = false;
       demarre();
-      nomDuDossier(lus[0]);
+      annonceRefus(refus, enTrop, false);
+      nomDuDossier(bons[0]);
+      var l = $("balance").querySelector("tr.ligne"); if (l) l.focus({ preventScroll: true });
+      if (avant) M.annulable(n > 1 ? n + " fichiers remplacent les précédents." : "« " + bons[0].nom + " » remplace le fichier précédent.", function () { retablit(avant); }, "Fichier précédent rétabli.");
     }, function () {
       $("etatLecture").textContent = "Lecture impossible : le fichier n'a pas pu être ouvert.";
-    }).then(function () { $("depot").classList.remove("occupe"); });
+    }).then(function () { $("depot").classList.remove("occupe"); $("fichier").value = ""; });
   }
+  function poseDossier(nom) { $("dossier").value = nom; $("dossier").dispatchEvent(new Event("input", { bubbles: true })); }
+  function retablit(a) {
+    tous = a.tous; poseDossier(a.dossier); nomAuto = a.auto;
+    $("etatLecture").textContent = "Fichier précédent rétabli.";
+    demarre();
+    charge = a.charge; vues = a.vues;
+    vaAu(a.lieu); ecrit("replaceState", a.lieu); montreRevenir();
+  }
+
+  // Fichier refusé : ce qui ne va pas, comment corriger, et un lien vers l'étape utile de la procédure.
+  function annonceRefus(refus, enTrop, inchange) {
+    var ul = $("alertes"), premier = null;
+    Array.prototype.forEach.call(ul.querySelectorAll(".refus"), function (li) { li.remove(); });
+    function ajoute(motif, geste, etape) {
+      var li = cree("li", { className: "refus" }, ul), t = cree("span", {}, li);
+      cree("strong", { textContent: inchange ? motif.replace(/\.$/, " ; rien n'a changé à l'écran.") : motif }, t);
+      t.appendChild(document.createTextNode(" " + geste + " "));
+      if (etape != null) cree("button", { type: "button", className: "aide-erreur", textContent: etape < 0 ? "Où trouver la sauvegarde ACDCompta ?" : "Voir l'étape " + (etape + 1), onclick: function () { ouvreProcedure(etape); } }, t);
+      premier = premier || li;
+    }
+    refus.forEach(function (x) {
+      var m = x.r.manquantes, nom = "« " + x.nom + " » n'a pas été ouvert : ", e = /^(.*?)(?: : |\. )(.+)$/.exec(x.erreur || "");
+      if (x.erreur) ajoute(nom + (e ? e[1] : x.erreur).replace(/\.$/, "") + ".", e ? e[2].charAt(0).toUpperCase() + e[2].slice(1) : "Refaites la sauvegarde dans ACDCompta.", /mot de passe/.test(x.erreur) ? 3 : /« Dossier »/.test(x.erreur) ? 2 : -1);
+      else if (!m.length) ajoute(nom + "il ne contient aucune écriture lisible.", "Refaites l'export FEC sur l'exercice voulu.");
+      else if (m.length <= 4 && m[0] !== "toutes") ajoute(nom + "il manque " + m.join(", ") + ".", "Refaites l'export FEC, sans passer par Excel.");
+      else ajoute(nom + "ce n'est pas un FEC.", "Exportez le FEC (fichier texte) depuis le logiciel comptable.", -1);
+    });
+    if (enTrop.length) ajoute("Cinq FEC au plus : " + enTrop.map(function (f) { return "« " + f.name + " »"; }).join(", ") + (enTrop.length > 1 ? " n'ont pas été ouverts." : " n'a pas été ouvert."), "Les cinq exercices les plus récents sont gardés.");
+    if (!premier) return;
+    var r = premier.getBoundingClientRect();
+    if (r.top < 70 || r.bottom > innerHeight) premier.scrollIntoView({ block: "center" });
+  }
+  function ouvreProcedure(etape) {
+    var d = document.querySelector(".procedure"), l = d.querySelectorAll("li");
+    if (!d.offsetParent) deplieDepot(true);
+    d.open = true;
+    Array.prototype.forEach.call(l, function (e, i) { e.classList.toggle("rappel", i === etape); });
+    (l[etape] || d).scrollIntoView({ block: "center" });
+    d.querySelector("summary").focus({ preventScroll: true });
+  }
+
+  // Fichier lu : le dépôt se replie sur une ligne, qui dit ce qui est ouvert.
+  function deplieDepot(oui) {
+    document.body.classList.toggle("fichier-ouvert", oui);
+    $("changeFichier").textContent = oui ? "Replier" : "Changer de fichier";
+    $("changeFichier").setAttribute("aria-expanded", String(oui));
+  }
+  function dessineBandeau() {
+    var lu = tous.length > 0 && tous !== exemple, noms = [];
+    document.body.classList.toggle("fichier-lu", lu);
+    $("resumeDepot").hidden = !lu;
+    if (!lu) return;
+    tous.forEach(function (x) { if (noms.indexOf(x.nom) === -1) noms.push(x.nom); });
+    var de = anneeDe(tous[tous.length - 1]), a = anneeDe(tous[0]);
+    $("resumeNom").textContent = $("dossier").value.trim() || "Dossier sans nom";
+    $("resumeDetail").textContent = $("resumeDetail").title = tous.length + " exercice" + (tous.length > 1 ? "s, " + de + " à " + a : ", " + a) + " · " + noms.join(", ");
+    $("rappelCds").hidden = !tous.some(function (x) { return x.fin; });
+  }
+  $("changeFichier").addEventListener("click", function () { deplieDepot(!document.body.classList.contains("fichier-ouvert")); });
+  $("dossier").addEventListener("input", dessineBandeau);
 
   // Nom du dossier : SIREN lu dans le nom du FEC (9 premiers chiffres), cherché dans l'annuaire public
   // des entreprises. Seul le SIREN est envoyé. Un dossier déjà saisi n'est pas remplacé.
   function nomDuDossier(x) {
     var s = x && x.r && x.r.siren, champ = $("dossier");
+    // La sauvegarde ACDCompta porte le nom : rien à demander à l'annuaire.
+    if (x && x.societe) { if (!champ.value.trim()) poseDossier(nomAuto = x.societe); return; }
     if (!s || !M.entrepriseParSiren || !M.sirenValide(s) || champ.value.trim()) return;
     var etat = $("etatLecture"), avant = etat.textContent;
     etat.textContent = avant + " Recherche du nom de la société (SIREN " + s + ")…";
     M.entrepriseParSiren(s).then(function (e) {
-      if (champ.value.trim() || exos[0] !== x) { etat.textContent = avant; return; }
+      if (champ.value.trim() || tous[0] !== x) { etat.textContent = avant; return; }
       if (e === false) { etat.textContent = avant + " Annuaire des entreprises injoignable : saisissez le nom du dossier."; return; }
       if (!e) { etat.textContent = avant + " SIREN " + s + " introuvable dans l'annuaire : saisissez le nom du dossier."; return; }
-      champ.value = M.avecForme(e.forme, e.nom).toUpperCase();
-      champ.dispatchEvent(new Event("input", { bubbles: true }));
+      poseDossier(nomAuto = M.avecForme(e.forme, e.nom).toUpperCase());
       etat.textContent = avant + " Dossier : " + champ.value + " (SIREN " + s + ", annuaire des entreprises)" + (e.cessee ? ", entreprise cessée" : "") + ".";
     });
   }
 
+  // Exercice affiché : rang dans tous (0 : le plus récent).
+  function fixeExercice(k) { exos = tous.slice(k); $("envoisFec").hidden = !exos[0] || !exos[0].fichier; construitComptes(); dessineExercices(); }
+  // Le compte ouvert le reste. Sa ligne choisie est gardée pour le retour ; sinon, même période de l'exercice.
+  function afficheExercice(k) {
+    if (!tous[k]) return;
+    var bouton = document.activeElement, dansSoldes = $("soldesExo").contains(bouton);
+    if (!ouvert) {
+      fixeExercice(k); poseBalance();
+      var c = $("balance").querySelector("tr.choisie") || $("balance").querySelector("tr.ligne");
+      if (c && (document.activeElement === document.body || bouton.disabled)) c.focus({ preventScroll: true });
+      note(); return;
+    }
+    var l = lignesGl(), haut = $("cadreGl").getBoundingClientRect().top + 40, avant = exos[0];
+    var tr = ligneDe(ligneChoisie) || l.filter(function (t) { return t.getBoundingClientRect().bottom > haut; })[0];
+    var repere = tr ? F.rang(tr.ligneFec.date) + (anneeDe(tous[k]) - anneeDe(avant)) * 10000 : 0;
+    vues[ouvert + "|" + rangExercice()] = ligneChoisie;
+    ligneChoisie = avantFiltre = null;
+    fixeExercice(k); dessineCycles(); dessineBalance(); dessineFiche();
+    var gardee = ligneDe(vues[ouvert + "|" + k]), but = gardee;
+    l = lignesGl();
+    if (!but) but = l.filter(function (t) { return F.rang(t.ligneFec.date) >= repere; })[0] || l[l.length - 1];
+    if (but) { placeSur(but, !!gardee); garde(but, true); }
+    if (!but || dansSoldes) { var s = $("soldesExo").querySelector("[aria-pressed=true]"); if (s) s.focus({ preventScroll: true }); }
+    noteBientot();
+  }
+  function rangExercice() { return tous.length - exos.length; }
+  function dessineExercices() {
+    var s = $("choixExercice"), k = rangExercice();
+    s.textContent = "";
+    tous.forEach(function (x, i) {
+      var o = document.createElement("option");
+      o.value = String(i);
+      o.textContent = "Exercice " + anneeDe(x);
+      o.setAttribute("data-detail", periode(x));
+      s.appendChild(o);
+    });
+    s.value = String(k);
+    $("exercices").hidden = tous.length < 2;
+    [["exoPrecedent", tous[k + 1], "précédent (←)", "← "], ["exoSuivant", tous[k - 1], "suivant (→)", ""]].forEach(function (b) {
+      var n = $(b[0]), an = b[1] ? anneeDe(b[1]) : "";
+      n.disabled = !b[1];
+      n.textContent = b[3] ? "← " + an : an + " →";
+      n.title = "Exercice " + b[2];
+      n.setAttribute("aria-label", "Exercice " + b[2] + (an ? " : " + an : ""));
+    });
+  }
+  function periode(x) { return "du " + dateDeRang(x.debut || x.premiere) + " au " + dateDeRang(x.fin || x.derniere); }
+  $("choixExercice").addEventListener("change", function () { afficheExercice(Number($("choixExercice").value)); });
+  $("exoPrecedent").addEventListener("click", function () { afficheExercice(rangExercice() + 1); });
+  $("exoSuivant").addEventListener("click", function () { afficheExercice(rangExercice() - 1); });
+
   function demarre() {
-    construitComptes();
-    choisi = ""; ouvert = ""; ligneChoisie = null;
+    charge = Math.max(Date.now(), charge + 1); vues = {};
+    cycleChoisi = choisi = ouvert = ""; ligneChoisie = avantFiltre = null; filtre = filtreVide();
+    fixeExercice(0);
+    deplieDepot(false); dessineBandeau();
     var alertes = $("alertes"), fl = $("fichiersLus");
     alertes.textContent = ""; fl.textContent = "";
-    exos.forEach(function (x, k) {
+    tous.forEach(function (x, k) {
+      if (x.fin && k && tous[k - 1].nom === x.nom) return;   // une seule puce par sauvegarde
       var li = document.createElement("li");
-      li.textContent = libelleExo(k) + " : " + x.nom + (x.premiere ? " (du " + dateDeRang(x.premiere) + " au " + dateDeRang(x.derniere) + ")" : "");
+      if (x.fin) {
+        var ex = tous.filter(function (y) { return y.nom === x.nom; });
+        li.textContent = x.nom + " (" + ex.length + " exercice" + (ex.length > 1 ? "s" : "") + ", du " + dateDeRang(ex[ex.length - 1].debut) + " au " + dateDeRang(x.fin) + ")";
+      } else li.textContent = libelleExo(k) + " : " + x.nom + (x.premiere ? " (du " + dateDeRang(x.premiere) + " au " + dateDeRang(x.derniere) + ")" : "");
       fl.appendChild(li);
-      if (x.r.manquantes.length) puce(alertes, x.nom + " : ce n'est pas un FEC lisible, colonnes absentes : " + x.r.manquantes.join(", ") + ".");
-      else if (x.r.rejets.length) puce(alertes, x.nom + " : " + x.r.rejets.length + " ligne(s) ignorée(s), par exemple ligne " + x.r.rejets[0].ligne + " (" + x.r.rejets[0].motif + ").");
+      if (x.r.rejets.length) puce(alertes, x.nom + " : " + x.r.rejets.length + " ligne(s) ignorée(s), par exemple ligne " + x.r.rejets[0].ligne + " (" + x.r.rejets[0].motif + ").");
     });
-    $("envoisFec").hidden = !exos[0] || !!exos[0].r.manquantes.length;
-    montreBalance();
+    poseBalance(); montreRevenir();
+    ecrit("replaceState", place());
   }
   // Outils du menu qui lisent un FEC entier (M.outilsFec) : ouverts à côté, avec le FEC N et celui de N-1 s'il est lu.
+  // Une sauvegarde « .cds » n'est pas un FEC : ces outils ne la lisent pas, la ligne reste masquée.
   M.outilsFec().forEach(function (o) {
     var b = document.createElement("button");
     b.type = "button"; b.className = "btn ghost petit" + (o.pro ? " reserve-compte" : ""); b.textContent = o.nom;
     b.title = "Ouvrir " + o.nom + " dans une nouvelle fenêtre, avec ce FEC";
     b.addEventListener("click", function () {
-      M.ouvreAvecFec(o.fichier, exos.slice(0, 2).filter(function (x) { return !x.r.manquantes.length; }).map(function (x) { return x.fichier; }));
+      M.ouvreAvecFec(o.fichier, exos.slice(0, 2).filter(function (x) { return x && x.fichier; }).map(function (x) { return x.fichier; }));
     });
     $("envoisFec").appendChild(b);
   });
@@ -367,7 +757,15 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
   // ---------- Affichage ----------
   function td(tr, texte, classe) { var c = document.createElement("td"); c.textContent = texte; if (classe) c.className = classe; tr.appendChild(c); return c; }
   function mt(c, vide) { return c ? M.affiche(c) : (vide ? "" : "0,00"); }
-  function pct(n, p) { return p ? (Math.round((n - p) / Math.abs(p) * 10000) / 100).toFixed(2).replace(".", ",") : ""; }
+  // Évolution du montant, sans tenir compte du signe : des ventes qui montent donnent un pourcentage positif.
+  // Solde passé du débit au crédit, ou l'inverse : « sens inversé », comme dans le Contrôle de cohérence.
+  function pct(n, p) { return !p ? "" : n * p < 0 ? "sens inversé" : (Math.round((Math.abs(n) - Math.abs(p)) / Math.abs(p) * 10000) / 100).toFixed(2).replace(".", ","); }
+  function tdPct(tr, n, p, aP) {
+    var t = aP ? pct(n, p) || (n ? "—" : "") : "", c = td(tr, t, "droite" + (/\d/.test(t) ? " pourcent" : ""));
+    if (aP && n * p < 0) c.title = "Le solde passe de " + mt(p) + " à " + mt(n) + " : il change de sens, un pourcentage n'en aurait pas.";
+    else if (aP && n && !p) c.title = "Solde " + (anneeDe(exos[1]) || "N-1") + " nul : pas de pourcentage.";
+    return c;
+  }
 
   function dessineCycles() {
     var z = $("cycles"), focus = document.activeElement && document.activeElement.parentNode === z ? document.activeElement.getAttribute("data-cycle") : null;
@@ -391,6 +789,23 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
     });
   }
 
+  // Réserves sur la comparaison avec N-1 : une phrase chacune, deux au plus, aucune si tout est normal.
+  function reservesN1() {
+    var x = exos[0], p = exos[1], t = [];
+    if (!x || !p) return t;
+    var mois = function (k) { return Math.floor(k / 10000) * 12 + Math.floor(k / 100) % 100; };
+    var clos = function (e) { return e.fin || (e.r.cloture ? F.rang(e.r.cloture) : 0); }, a = clos(x), b = clos(p), N = anneeDe(x), P = anneeDe(p);
+    if (x.r.siren && p.r.siren && x.r.siren !== p.r.siren) return ["Deux sociétés différentes (SIREN " + x.r.siren + " et " + p.r.siren + ") : déposez les fichiers d'un seul dossier."];
+    if (a && a === b) return ["Deux fois le même exercice, clos le " + dateDeRang(a) + " : déposez un seul fichier par exercice."];
+    if (a && b && mois(a) - mois(b) > 24) t.push("Il manque au moins un exercice entre " + P + " et " + N + " : la variation couvre plusieurs années.");
+    if (a && mois(x.derniere) < mois(a)) t.push("Exercice " + N + " peut-être en cours : dernière écriture le " + dateDeRang(x.derniere) + ", clôture le " + dateDeRang(a) + ".");
+    if (x.debut && p.debut) {
+      var dx = mois(x.fin) - mois(x.debut) + 1, dp = mois(p.fin) - mois(p.debut) + 1;
+      if (dx !== dp) t.push(dx + " mois en " + N + ", " + dp + " mois en " + P + " : les charges et les produits ne se comparent pas directement.");
+    }
+    return t.slice(0, 2);
+  }
+
   function filtres() {
     return comptes.filter(function (x) { return !cycleChoisi || x.cycle === cycleChoisi; });
   }
@@ -403,12 +818,15 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
     $("titreBalance").textContent = cyc ? cyc.code + " - " + cyc.nom : "Tous les cycles";
     $("thSoldeN").textContent = "Solde " + (exos[0] ? anneeDe(exos[0]) || "N" : "N");
     $("thSoldeP").textContent = aP ? "Solde " + (anneeDe(exos[1]) || "N-1") : "Solde N-1";
+    var reserves = reservesN1();
+    $("repereN1").textContent = reserves.join(" "); $("repereN1").hidden = !reserves.length;
+    corps.style.setProperty("--annee-p", aP ? '"' + anneeDe(exos[1]) + ' : "' : '""');   // téléphone : l'année devant le solde N-1
     var acc = { sc: null, cl: null };
     function ligneTotal(niveau, cle, t) {
-      var tr = document.createElement("tr"); tr.className = niveau === "sc" ? "st" : "tc";
+      var tr = document.createElement("tr"); tr.className = niveau === "cl" ? "tc" : t.nb > 1 ? "st" : "st seul";   // « seul » : il répéterait la ligne du dessus
       td(tr, "-", "muet"); var c = td(tr, (niveau === "sc" ? "TOTAL SOUS-CLASSE " : "TOTAL CLASSE ") + cle); c.colSpan = 2;
-      td(tr, mt(t.n), "droite" + (t.n < 0 ? " neg" : "")); td(tr, aP ? mt(t.p) : "", "droite" + (t.p < 0 ? " neg" : ""));
-      td(tr, aP ? mt(t.n - t.p) : "", "droite" + (t.n - t.p < 0 ? " neg" : "")); td(tr, aP ? pct(t.n, t.p) : "", "droite");
+      td(tr, mt(t.n), "droite"); td(tr, aP ? mt(t.p) : "", "droite");
+      td(tr, aP ? mt(t.n - t.p) : "", "droite"); tdPct(tr, t.n, t.p, aP);
       corps.appendChild(tr);
     }
     function ferme(niveau) { if (acc[niveau]) { ligneTotal(niveau, acc[niveau].cle, acc[niveau]); acc[niveau] = null; } }
@@ -417,8 +835,8 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
         var sc = x.compte.slice(0, 2), cl = x.compte.slice(0, 1);
         if (acc.sc && acc.sc.cle !== sc) ferme("sc");
         if (acc.cl && acc.cl.cle !== cl) { ferme("sc"); ferme("cl"); }
-        acc.sc = acc.sc || { cle: sc, n: 0, p: 0 }; acc.cl = acc.cl || { cle: cl, n: 0, p: 0 };
-        acc.sc.n += x.n; acc.sc.p += x.p; acc.cl.n += x.n; acc.cl.p += x.p;
+        acc.sc = acc.sc || { cle: sc, n: 0, p: 0, nb: 0 }; acc.cl = acc.cl || { cle: cl, n: 0, p: 0 };
+        acc.sc.nb++; acc.sc.n += x.n; acc.sc.p += x.p; acc.cl.n += x.n; acc.cl.p += x.p;
       }
       var tr = document.createElement("tr");
       tr.className = "ligne" + (x.compte === choisi ? " choisie" : "");
@@ -428,16 +846,16 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
       td(tr, x.compte, "compte");
       td(tr, x.libelle || "sans intitulé", "lib");
       var v = x.n - x.p;
-      td(tr, mt(x.n, true), "droite" + (x.n < 0 ? " neg" : ""));
-      td(tr, aP ? mt(x.p, true) : "", "droite" + (x.p < 0 ? " neg" : ""));
-      td(tr, aP && (x.n || x.p) ? mt(v) : "", "droite" + (v < 0 ? " neg" : ""));
-      td(tr, aP ? pct(x.n, x.p) : "", "droite");
+      td(tr, mt(x.n, true), "droite");
+      td(tr, aP ? mt(x.p, true) : "", "droite");
+      td(tr, aP && (x.n || x.p) ? mt(v) : "", "droite");
+      tdPct(tr, x.n, x.p, aP);
       tr.addEventListener("click", function () { choisi = x.compte; ouvreCompte(x.compte); });
       corps.appendChild(tr);
     });
     if (totaux) { ferme("sc"); ferme("cl"); }
     if (!l.length) {
-      var tr = document.createElement("tr"), c = td(tr, exos.length ? "Aucun compte ne répond à ces critères." : "Déposez un FEC pour afficher la balance.", "muet"); c.colSpan = 7; corps.appendChild(tr);
+      var tr = document.createElement("tr"), c = td(tr, exos.length ? "Aucun compte ne répond à ces critères." : "Déposez un FEC ou une sauvegarde pour afficher la balance.", "muet"); c.colSpan = 7; corps.appendChild(tr);
     }
     if (!corps.querySelector("tr.ligne[tabindex='0']")) { var p = corps.querySelector("tr.ligne"); if (p) p.tabIndex = 0; }
     $("copierBalance").disabled = !l.length;
@@ -445,7 +863,13 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
   }
 
   function montreBalance(garderFocus) {
-    ouvert = "";
+    var y = !!ouvert;
+    if (y) note();
+    poseBalance(garderFocus);
+    if (y) pousse(); else note();
+  }
+  function poseBalance(garderFocus) {
+    ouvert = ""; ligneChoisie = null;
     $("vueCompte").hidden = true;
     $("vueBalance").hidden = false;
     dessineCycles();
@@ -475,13 +899,24 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
   });
 
   // ---------- Fiche d'un compte ----------
-  function ouvreCompte(compte) {
+  function ouvreCompte(compte, cycle) {
+    note();
+    if (cycle != null && cycle !== cycleChoisi) { cycleChoisi = cycle; dessineCycles(); dessineBalance(); }
+    poseCompte(compte);
+    pousse();
+  }
+  function poseCompte(compte) {
+    var deja = !$("vueCompte").hidden;
+    if (compte !== ouvert) { filtre = filtreVide(); avantFiltre = null; }
     ouvert = compte; choisi = compte; ligneChoisie = null;
     $("vueBalance").hidden = true;
     $("vueCompte").hidden = false;
     dessineFiche();
-    $("retour").focus({ preventScroll: true });
-    window.scrollTo({ top: $("vueCompte").getBoundingClientRect().top + window.scrollY - 90, behavior: "auto" });
+    $("cadreGl").scrollTop = 0;
+    if (petit()) window.scrollTo({ top: $("vueCompte").getBoundingClientRect().top + window.scrollY - 90, behavior: "auto" });
+    else if (!deja) document.querySelector(".nav-fec").scrollIntoView({ behavior: "auto" });
+    var p = lignesGl()[0] || $("retour");
+    p.focus({ preventScroll: true });
   }
 
   function lignesCompte(x, compte) {
@@ -489,51 +924,176 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
   }
 
   function dessineFiche() {
-    var compte = ouvert, x = exos[0];
-    var info = comptes.filter(function (c) { return c.compte === compte; })[0];
-    var lib = info ? info.libelle : (x && x.bal[compte] ? x.bal[compte].libelle : "");
-    $("titreCompte").textContent = compte + " - " + (lib || "sans intitulé");
-    var i = listeVisible.indexOf(compte);
-    $("precedent").disabled = i <= 0;
-    $("suivant").disabled = i === -1 || i >= listeVisible.length - 1;
+    var x = exos[0], lib = "";
+    comptes.concat(tous.map(function (e) { return e.bal[ouvert]; })).some(function (b) { if (b && b.compte === ouvert) lib = b.libelle; return !!lib; });
+    $("titreCompte").textContent = $("titreCompte").title = ouvert + " - " + (lib || "sans intitulé");
+    $("precedent").disabled = !listeVisible[rangVoisin(-1)];
+    $("suivant").disabled = !listeVisible[rangVoisin(1)];
+    toutesGl = x ? lignesCompte(x, ouvert) : [];
+    dessineSoldes();
+    dessineEvolution();
+    $("etatCompte").textContent = "";
+    dessineGl();
+    dessineEcriture();
+  }
 
-    // Grand livre de l'exercice N, toutes les lignes.
-    var l = x ? lignesCompte(x, compte) : [];
-    var corps = $("grandLivre"), cumul = 0, td_ = 0, tc = 0;
+  // Lignes du grand livre que garde le filtre ; le solde cumulé reste celui du compte entier.
+  function dessineGl() {
+    var corps = $("grandLivre"), x = exos[0], actif = filtreActif();
+    trouvees = actif ? filtreLignes(toutesGl) : toutesGl;
+    if (ligneChoisie && trouvees.indexOf(ligneChoisie) === -1) ligneChoisie = null;
     corps.textContent = "";
-    l.forEach(function (li, n) {
-      cumul += li.debit - li.credit; td_ += li.debit; tc += li.credit;
-      if (n >= MAX_LIGNES) return;
-      var tr = document.createElement("tr");
-      tr.className = "ligne" + (li === ligneChoisie ? " choisie" : "");
-      tr.tabIndex = n === 0 ? 0 : -1;
-      tr.ligneFec = li;
-      td(tr, F.dateFr(li.date), "mono"); td(tr, li.journal, "mono"); td(tr, li.piece, "mono");
-      td(tr, li.libelle + (li.auxLib && li.libelle.indexOf(li.auxLib) === -1 ? " - " + li.auxLib : ""), "lib");
-      td(tr, mt(li.debit, true), "droite"); td(tr, li.lettrage, "mono"); td(tr, mt(li.credit, true), "droite");
-      td(tr, mt(cumul), "droite" + (cumul < 0 ? " neg" : ""));
-      tr.addEventListener("click", function () { choisitLigne(li); });
-      tr.addEventListener("keydown", function (e) {
-        var s = e.key === "ArrowDown" ? tr.nextElementSibling : e.key === "ArrowUp" ? tr.previousElementSibling : null;
-        if (e.key === "Enter") { e.preventDefault(); choisitLigne(li); return; }
-        if (s && s.classList.contains("ligne")) { e.preventDefault(); tr.tabIndex = -1; s.tabIndex = 0; s.focus(); }
+    if (trouvees.length) {
+      var cumuls = cumulsGl(), d = 0, c = 0;
+      trouvees.forEach(function (li, n) {
+        d += li.debit; c += li.credit;
+        if (n >= MAX_LIGNES) return;
+        var tr = document.createElement("tr");
+        tr.className = "ligne" + (li === ligneChoisie ? " choisie" : "");
+        tr.tabIndex = n === 0 ? 0 : -1;
+        tr.ligneFec = li;
+        td(tr, F.dateFr(li.date), "mono"); td(tr, li.journal, "mono"); td(tr, li.piece, "mono");
+        td(tr, libelleLigne(li), "lib");
+        td(tr, mt(li.debit, true), "droite");
+        var let_ = td(tr, "", "mono");
+        if (li.lettrage) cree("button", { type: "button", className: "lettre-lien", textContent: li.lettrage, title: "Voir les lignes lettrées " + li.lettrage, tabIndex: -1 }, let_);
+        td(tr, mt(li.credit, true), "droite");
+        td(tr, mt(cumuls.get(li)), "droite");
+        corps.appendChild(tr);
       });
-      corps.appendChild(tr);
-    });
-    if (l.length) {
       var tot = document.createElement("tr"); tot.className = "tc";
-      var c0 = td(tot, "Total (" + l.length + " lignes)"); c0.colSpan = 4;
-      td(tot, mt(td_), "droite"); td(tot, ""); td(tot, mt(tc), "droite"); td(tot, mt(td_ - tc), "droite" + (td_ - tc < 0 ? " neg" : ""));
+      td(tot, motTotal()).colSpan = 4;
+      td(tot, mt(d), "droite"); td(tot, ""); td(tot, mt(c), "droite");
+      M.pisteCalcul(td(tot, mt(d - c), "droite"), actif ? { contexte: "Compte " + ouvert, titre: motTotal(), lignes: [["", "Débits des lignes trouvées", d], ["−", "Crédits des lignes trouvées", c], ["=", "Total filtré", d - c]] } : pisteSolde());
       corps.appendChild(tot);
     } else {
-      var tr0 = document.createElement("tr"), c = td(tr0, x ? "Aucune ligne pour ce compte dans l'exercice N." : "Déposez un FEC.", "muet"); c.colSpan = 8; corps.appendChild(tr0);
+      var v = td(cree("tr", {}, corps), !x ? "Déposez un FEC." : actif && toutesGl.length ? "Aucune ligne ne correspond. " : "Aucune ligne pour ce compte dans l'exercice" + (anneeDe(x) ? " " + anneeDe(x) : "") + ".", "muet");
+      v.colSpan = 8;
+      if (actif && toutesGl.length) cree("button", { type: "button", className: "lien-exo", textContent: "Effacer le filtre", onclick: effaceFiltre }, v);
+      else {
+        var ou = tous.map(function (e, k) { return e.bal[ouvert] ? k : -1; }).filter(function (k) { return k !== -1; });
+        if (ou.length) v.appendChild(document.createTextNode(" Il en a dans :"));
+        ou.forEach(function (k) { v.appendChild(document.createTextNode(" ")); cree("button", { type: "button", className: "lien-exo", textContent: "exercice " + anneeDe(tous[k]), onclick: function () { afficheExercice(k); } }, v); });
+      }
     }
-    $("legendeGl").textContent = (l.length > MAX_LIGNES ? "Les " + MAX_LIGNES + " premières lignes sont affichées ; le total et la copie les reprennent toutes. " : "") +
-      (x && x.cloture ? "Écritures de clôture écartées. " : "") + "K : compte suivant, J : compte précédent, Échap : retour à la balance, F : grand écran. Cliquez sur une ligne pour voir l'écriture complète.";
-    texteGl = l.length ? F.texteGrandLivre(l) : "";
-    $("copierGl").disabled = !texteGl;
-    $("etatCompte").textContent = "";
-    dessineEcriture();
+    texteGl = trouvees.length ? F.texteGrandLivre(trouvees) : "";
+    dessineFiltre(actif);
+    $("legendeGl").textContent = (actif ? "Lignes filtrées ; le solde cumulé reste celui du compte entier. " : "") +
+      (trouvees.length > MAX_LIGNES ? "Les " + nombre(MAX_LIGNES) + " premières lignes" + (actif ? " trouvées" : "") + " sont affichées ; le total, la copie et l'export les reprennent toutes. " : "") +
+      (x && x.cloture ? "Écritures de clôture écartées. " : "") + "↑ ↓ : ligne et écriture. Entrée : contrepartie. ← → : exercice. J K : compte. Échap : ferme l'écriture, puis revient à la balance. F : grand écran.";
+  }
+  function libelleLigne(l) { return l.libelle + (l.auxLib && l.libelle.indexOf(l.auxLib) === -1 ? " - " + l.auxLib : ""); }
+  function cumulsGl() { var m = new Map(), s = 0; toutesGl.forEach(function (x) { s += x.debit - x.credit; m.set(x, s); }); return m; }
+  function motTotal() { return filtreActif() ? "Total filtré (" + pluriel(trouvees.length) + " sur " + nombre(toutesGl.length) + ")" : "Total (" + pluriel(trouvees.length) + ")"; }
+
+  // Solde du compte dans chaque exercice lu : un clic l'ouvre.
+  function dessineSoldes() {
+    var z = $("soldesExo"), courant = null;
+    z.textContent = "";
+    tous.forEach(function (x, k) {
+      var v = x.bal[ouvert], ici = k === rangExercice(), b = cree("button", { type: "button", title: "Exercice " + anneeDe(x) + ", " + periode(x) }, z);
+      b.setAttribute("aria-pressed", String(ici));
+      cree("span", { textContent: anneeDe(x) }, b); cree("span", { className: "m", textContent: v ? mt(v.solde) : "—" }, b);
+      b.addEventListener("click", function () { if (k !== rangExercice()) afficheExercice(k); });
+      if (ici) courant = b;
+    });
+    z.classList.toggle("serre", tous.length > 3);
+    if (courant) z.scrollLeft = courant.offsetLeft - z.offsetLeft - 60;
+  }
+  function pisteSolde() {
+    var x = exos[0], an = 0, d = 0, c = 0, N = anneeDe(x);
+    toutesGl.forEach(function (e) { if (F.estAN(e)) an += e.debit - e.credit; else { d += e.debit; c += e.credit; } });
+    var s = an + d - c, p = { contexte: "Compte " + ouvert, titre: "Solde " + N, lignes: [["", "À-nouveaux", an], ["+", "Débits de l'exercice", d], ["−", "Crédits de l'exercice", c], ["=", "Solde " + N, s]],
+      note: (s < 0 ? "Négatif : solde créditeur." : s > 0 ? "Positif : solde débiteur." : "") + (x.cloture ? " Écritures de clôture écartées : elles remettraient à zéro charges et produits." : "") };
+    if (!an && /^[67]/.test(ouvert)) { p.lignes.shift(); p.lignes[0][0] = ""; }   // charges et produits : pas d'à-nouveaux
+    return p;
+  }
+  // Évolution du compte ouvert sur l'exercice précédent, avec sa piste de calcul.
+  function dessineEvolution() {
+    var x = exos[0], p = exos[1], ancien = $("evolutionCompte"), e = cree("span", { id: "evolutionCompte" });
+    ancien.parentNode.replaceChild(e, ancien);   // élément neuf : l'ancien porte la piste d'un autre compte
+    var s = x && x.bal[ouvert] ? x.bal[ouvert].solde : 0, o = p && p.bal[ouvert] ? p.bal[ouvert].solde : 0;
+    if (!p || !s && !o) return;
+    var N = anneeDe(x), P = anneeDe(p), a = Math.abs(s), b = Math.abs(o), taux = pct(s, o), doute = reservesN1().join(" "), piste;
+    var quoi = /^7/.test(ouvert) && s <= 0 && o <= 0 ? "produit" : /^6/.test(ouvert) && s >= 0 && o >= 0 ? "charge" : "montant";
+    var sens = function (v) { return M.affiche(v) + (v > 0 ? " (débiteur)" : " (créditeur)"); };
+    if (s * o < 0) { e.textContent = "sens inversé"; piste = { titre: "Sens inversé", texte: "Le solde passe de " + sens(o) + " en " + P + " à " + sens(s) + " en " + N + ". Un pourcentage n'aurait pas de sens." }; }
+    else if (!o) { e.textContent = "solde nul en " + P; piste = { titre: "Pas de pourcentage", texte: "Le solde " + P + " est nul : on ne divise pas par zéro. Le montant " + N + " est à justifier en entier." }; }
+    else {
+      if (a !== b) cree("span", { className: "quoi", textContent: quoi + " en " }, e);
+      e.appendChild(document.createTextNode(a === b ? "inchangé" : (a > b ? "hausse" : "baisse") + " de " + taux.replace("-", "") + " %"));
+      piste = { titre: "Évolution, sans tenir compte du signe", lignes: [["", "Solde " + N, a], ["−", "Solde " + P, b], ["=", "Écart", a - b], ["÷", "Solde " + P, b], ["=", "Évolution", taux + " %"]],
+        note: s < 0 || o < 0 ? "Négatif dans le tableau : solde créditeur" + (quoi === "produit" ? ", le sens normal d'un produit." : ".") : "" };
+    }
+    if (doute) { e.appendChild(document.createTextNode(", avec réserve")); piste.note = [piste.note, doute].filter(Boolean).join(" "); }
+    piste.contexte = "Compte " + ouvert;
+    M.pisteCalcul(e, piste);
+  }
+
+  // ---------- Filtre du grand livre : sur les lignes du compte, pas sur celles affichées ----------
+  function filtreVide() { return { texte: "", nonLettrees: false, lettre: "", aux: "" }; }
+  function filtreActif() { return !!(filtre.texte.trim() || filtre.nonLettrees || filtre.lettre); }
+  function mentionFiltre() { return filtreActif() ? " (filtre : " + [filtre.texte.trim(), filtre.nonLettrees ? "non lettrées" : "", filtre.lettre ? "lettrage " + filtre.lettre : ""].filter(Boolean).join(", ") + ")" : ""; }
+  function filtreLignes(l) {
+    var q = simple(filtre.texte).trim(), mots = q.split(/\s+/), nb = q.replace(/[\s\u00a0\u202f]/g, "").replace(".", ","), montant = /^\d+(,\d{0,2})?$/.test(nb);
+    var brut = function (v) { return v ? (Math.abs(v) / 100).toFixed(2).replace(".", ",") : ""; };
+    return l.filter(function (x) {
+      if (filtre.nonLettrees && x.lettrage) return false;
+      if (filtre.lettre && (x.lettrage !== filtre.lettre || (x.aux || "") !== filtre.aux)) return false;   // même lettre chez un autre tiers : autre lettrage
+      if (!q) return true;
+      if (montant && (brut(x.debit).indexOf(nb) === 0 || brut(x.credit).indexOf(nb) === 0)) return true;
+      var t = simple([F.dateFr(x.date), x.journal, x.piece, x.libelle, x.auxLib, x.lettrage].join(" "));
+      return mots.every(function (w) { return t.indexOf(w) !== -1; });
+    });
+  }
+  // État du filtre ; copie, Excel et envoi disent ce qu'ils prennent.
+  function dessineFiltre(actif) {
+    var n = trouvees.length, champ = $("filtreGl"), nl = $("nonLettrees");
+    $("filtre").hidden = !toutesGl.length;
+    $("thLibelle").classList.toggle("filtrable", toutesGl.length > 0);
+    if (document.activeElement !== champ) champ.value = filtre.texte;
+    nl.setAttribute("aria-pressed", String(filtre.nonLettrees));
+    nl.disabled = !filtre.nonLettrees && !toutesGl.some(function (x) { return x.lettrage; });
+    nl.title = nl.disabled ? "Aucune ligne lettrée dans ce compte" : "";
+    nl.hidden = !!filtre.lettre;
+    $("lettreActive").hidden = !filtre.lettre; $("lettreActive").textContent = "Lettrage " + filtre.lettre + " ×";
+    $("etatFiltre").textContent = actif && toutesGl.length ? pluriel(n) + " sur " + nombre(toutesGl.length) + ". Le solde cumulé reste celui du compte entier." : "";
+    $("cumulEntier").hidden = !actif;
+    var mot = n > 1 ? "les " + pluriel(n) + " filtrées" : "la ligne filtrée", part = actif && n;
+    $("copierGl").textContent = part ? "Copier " + mot : "Copier le grand livre";
+    $("excelGl").textContent = part ? "Exporter en Excel (" + pluriel(n) + ")" : "Exporter en Excel";
+    $("motEnvois").textContent = (part ? "Ouvrir " + mot : "Ouvrir ce grand livre") + " dans";
+    Array.prototype.forEach.call($("listeActions").querySelectorAll("button"), function (b) { b.disabled = !n; });
+  }
+  function refiltre() {
+    if (ligneChoisie) avantFiltre = ligneChoisie;
+    if (!filtreActif() && !ligneChoisie) ligneChoisie = avantFiltre;
+    dessineGl(); dessineEcriture();
+    var tr = ligneDe(ligneChoisie);
+    if (tr) { lignesGl().forEach(function (t) { t.tabIndex = t === tr ? 0 : -1; }); garde(tr, true); } else $("cadreGl").scrollTop = 0;
+    noteBientot();
+  }
+  function effaceFiltre() { filtre = filtreVide(); $("filtreGl").value = ""; refiltre(); $("filtreGl").focus(); }
+  function revientAuxLignes() { placeSur(ligneDe(ligneChoisie) || lignesGl()[0], false); }
+  var tarde = 0, etroit = matchMedia("(max-width: 820px)");
+  // Dans l'en-tête du tableau sur ordinateur, au-dessus du tableau sur téléphone.
+  function rangeFiltre() { if (etroit.matches) $("cadreGl").parentNode.insertBefore($("filtre"), $("cadreGl")); else $("thLibelle").appendChild($("filtre")); }
+  rangeFiltre(); etroit.addEventListener("change", rangeFiltre);
+  $("filtreGl").addEventListener("input", function () { filtre.texte = $("filtreGl").value; clearTimeout(tarde); tarde = setTimeout(refiltre, 120); });
+  $("filtreGl").addEventListener("keydown", function (e) {
+    if (e.key !== "Escape" && e.key !== "ArrowDown" && e.key !== "Enter") return;
+    e.preventDefault(); e.stopPropagation(); clearTimeout(tarde);
+    if (e.key !== "Escape") { refiltre(); placeSur(lignesGl()[0], true); }
+    else if ($("filtreGl").value) { $("filtreGl").value = filtre.texte = ""; refiltre(); }
+    else revientAuxLignes();
+  });
+  $("nonLettrees").addEventListener("click", function () { filtre.nonLettrees = !filtre.nonLettrees; refiltre(); });
+  $("lettreActive").addEventListener("click", function () { filtre.lettre = ""; refiltre(); revientAuxLignes(); });
+  function suisLettrage(l) {
+    if (filtre.lettre) filtre.lettre = "";
+    else { filtre = filtreVide(); filtre.lettre = l.lettrage; filtre.aux = l.aux || ""; $("filtreGl").value = ""; }
+    refiltre();
+    placeSur(ligneDe(l), true);
   }
 
   // Écriture complète d'une ligne : toutes les lignes de la même écriture, avec la contrepartie.
@@ -543,12 +1103,69 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
     x.toutes.forEach(function (l) { var k = F.cleEcriture(l); (ix[k] = ix[k] || []).push(l); });
     return (x.index = ix);
   }
-  function choisitLigne(li) {
-    ligneChoisie = li;
-    Array.prototype.forEach.call($("grandLivre").querySelectorAll("tr.ligne"), function (t) { t.classList.toggle("choisie", t.ligneFec === li); });
-    dessineEcriture();
-    $("ecriture").scrollIntoView({ block: "nearest", behavior: "smooth" });
+  function lignesGl() { return Array.prototype.slice.call($("grandLivre").querySelectorAll("tr.ligne")); }
+  function ligneDe(l) { return l ? lignesGl().filter(function (t) { return t.ligneFec === l; })[0] : undefined; }
+  // Ligne gardée visible dans son cadre, entre l'en-tête et le total collés ; la page ne bouge pas.
+  function garde(tr, tiers) {
+    if (petit()) { tr.scrollIntoView({ block: tiers ? "center" : "nearest" }); return; }
+    var c = $("cadreGl"), z = parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--zoom")) || 1;
+    var r = tr.getBoundingClientRect(), k = c.getBoundingClientRect(), t = $("grandLivre").querySelector("tr.tc td");
+    var haut = k.top + c.querySelector("thead").getBoundingClientRect().height, bas = k.bottom - 4 - (t ? t.getBoundingClientRect().height : 0);
+    if (tiers) c.scrollTop += (r.top - haut - (bas - haut) / 3) / z;
+    else if (r.top < haut) c.scrollTop -= (haut - r.top) / z;
+    else if (r.bottom > bas) c.scrollTop += (r.bottom - bas) / z;
   }
+  function placeSur(tr, choisir) {
+    if (!tr) return;
+    lignesGl().forEach(function (t) { t.tabIndex = -1; });
+    tr.tabIndex = 0;
+    if (choisir) choisitLigne(tr.ligneFec); else garde(tr);
+    tr.focus({ preventScroll: true });
+  }
+  function choisitLigne(li) {
+    // Au-delà des lignes affichées : le filtre se pose sur sa pièce, pour qu'elle soit visible.
+    if (!ligneDe(li)) { filtre = filtreVide(); filtre.texte = li.piece || F.dateFr(li.date); dessineGl(); }
+    ligneChoisie = li;
+    lignesGl().forEach(function (t) {
+      var ici = t.ligneFec === li;
+      t.classList.toggle("choisie", ici); t.tabIndex = ici ? 0 : -1;
+      if (ici) t.setAttribute("aria-current", "true"); else t.removeAttribute("aria-current");
+    });
+    dessineEcriture();
+    var tr = ligneDe(li), a = document.activeElement;
+    if (tr) { garde(tr); if (a === document.body || $("grandLivre").contains(a)) tr.focus({ preventScroll: true }); }
+    noteBientot();
+  }
+  function fermeEcriture() {
+    var tr = ligneDe(ligneChoisie);
+    ligneChoisie = avantFiltre = null;
+    dessineEcriture();
+    if (tr) { tr.classList.remove("choisie"); tr.removeAttribute("aria-current"); tr.focus({ preventScroll: true }); }
+    noteBientot();
+  }
+  $("grandLivre").addEventListener("click", function (e) {
+    var tr = e.target.closest("tr.ligne"); if (!tr) return;
+    if (e.target.closest(".lettre-lien")) suisLettrage(tr.ligneFec); else choisitLigne(tr.ligneFec);
+  });
+  // Flèches : l'écriture suit la ligne. Entrée : va aux contreparties de l'écriture.
+  $("grandLivre").addEventListener("keydown", function (e) {
+    var tr = e.target.closest("tr.ligne"); if (!tr || e.target !== tr || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (ligneChoisie !== tr.ligneFec) choisitLigne(tr.ligneFec);
+      var c = $("ecriture").querySelector(".lien-compte"); if (c) c.focus({ preventScroll: true });
+      return;
+    }
+    var l = lignesGl(), i = l.indexOf(tr), n = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: l.length - 1, PageDown: Math.min(i + 10, l.length - 1), PageUp: Math.max(i - 10, 0) }[e.key];
+    if (n === undefined) return;
+    e.preventDefault();
+    if (ligneChoisie !== tr.ligneFec && e.key === "ArrowDown") choisitLigne(tr.ligneFec);   // première flèche : la ligne où l'on est
+    else if (l[n]) placeSur(l[n], true);
+  });
+  $("ecriture").addEventListener("keydown", function (e) {
+    var b = Array.prototype.slice.call($("ecriture").querySelectorAll(".lien-compte")), i = b.indexOf(document.activeElement), s = b[i + (e.key === "ArrowDown" ? 1 : -1)];
+    if (i !== -1 && (e.key === "ArrowDown" || e.key === "ArrowUp")) { e.preventDefault(); if (s) s.focus(); }
+  });
   function dessineEcriture() {
     var z = $("ecriture"), li = ligneChoisie, x = exos[0];
     z.textContent = "";
@@ -556,13 +1173,12 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
     if (z.hidden) return;
     var l = (indexEcritures(x)[F.cleEcriture(li)] || [li]).slice().sort(function (a, b) { return a.ligne - b.ligne; });
     var h = document.createElement("h3");
-    var bx = document.createElement("button"); bx.type = "button"; bx.className = "btn ghost petit"; bx.textContent = "Exporter en Excel"; bx.style.float = "right";
-    bx.addEventListener("click", function () { exporte(z.querySelector("table"), h.textContent, "Ecriture"); });
-    z.appendChild(bx);
+    cree("button", { type: "button", id: "fermeEcriture", className: "btn ghost petit", textContent: "Fermer", title: "Fermer l'écriture (Échap)", onclick: fermeEcriture }, z);
+    cree("button", { type: "button", id: "excelEcriture", className: "btn ghost petit", textContent: "Exporter en Excel", onclick: function () { exporte(z.querySelector("table"), h.textContent, "Ecriture"); } }, z);
     h.textContent = "Écriture " + li.journal + (li.num ? " n° " + li.num : "") + " du " + F.dateFr(li.date) + (li.piece ? ", pièce " + li.piece : "");
     z.appendChild(h);
     var t = document.createElement("table"), th = document.createElement("thead"), tb = document.createElement("tbody");
-    th.innerHTML = "<tr><th>Compte</th><th>Intitulé</th><th>Libellé</th><th style='text-align:right'>Débit</th><th style='text-align:right'>Crédit</th><th>Let.</th></tr>";
+    th.innerHTML = "<tr><th>Compte</th><th>Intitulé</th><th class='hors-tel'>Libellé</th><th style='text-align:right'>Débit</th><th style='text-align:right'>Crédit</th><th class='hors-tel'>Let.</th></tr>";
     var d = 0, c = 0;
     l.forEach(function (e) {
       d += e.debit; c += e.credit;
@@ -570,26 +1186,98 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
       var cc = td(tr, "");
       if (e.compte !== ouvert) {
         var b = document.createElement("button"); b.type = "button"; b.className = "lien-compte"; b.textContent = e.compte; b.title = "Ouvrir le grand livre du compte " + e.compte;
-        b.addEventListener("click", function () { ouvreCompte(e.compte); });
+        b.addEventListener("click", function () { suisContrepartie(e); });
         cc.appendChild(b);
       } else cc.textContent = e.compte;
       td(tr, e.compteLib + (e.aux ? " (" + e.aux + ")" : ""));
-      td(tr, e.libelle);
-      td(tr, mt(e.debit, true), "droite"); td(tr, mt(e.credit, true), "droite"); td(tr, e.lettrage);
+      td(tr, e.libelle, "hors-tel");
+      td(tr, mt(e.debit, true), "droite"); td(tr, mt(e.credit, true), "droite"); td(tr, e.lettrage, "hors-tel");
       tb.appendChild(tr);
     });
     var tr = document.createElement("tr"); tr.className = "ici";
-    var c0 = td(tr, "Total" + (d === c ? "" : " — écart de " + M.affiche(Math.abs(d - c)))); c0.colSpan = 3;
-    td(tr, mt(d), "droite"); td(tr, mt(c), "droite"); td(tr, "");
+    var c0 = td(tr, "Total" + (d === c ? "" : " — écart de " + M.affiche(Math.abs(d - c)))); c0.colSpan = 2;
+    td(tr, "", "hors-tel"); td(tr, mt(d), "droite"); td(tr, mt(c), "droite"); td(tr, "", "hors-tel");
     tb.appendChild(tr);
     t.appendChild(th); t.appendChild(tb); z.appendChild(t);
     Array.prototype.forEach.call(z.querySelectorAll("td.droite"), function (x) { x.style.textAlign = "right"; });
   }
 
-  function voisin(pas) {
-    var i = listeVisible.indexOf(ouvert), c = listeVisible[i + pas];
-    if (c) ouvreCompte(c);
+  // Compte absent de l'exercice affiché : ses voisins sont ceux de sa place dans le plan de comptes.
+  function rangVoisin(pas) {
+    var i = listeVisible.indexOf(ouvert);
+    if (i !== -1) return i + pas;
+    for (i = 0; i < listeVisible.length && listeVisible[i] < ouvert; i++);
+    return pas > 0 ? i : i - 1;
   }
+  // J et K : une seule étape dans l'historique, quel que soit le nombre de comptes parcourus.
+  function voisin(pas) {
+    var c = listeVisible[rangVoisin(pas)];
+    if (c) { poseCompte(c); noteBientot(); }
+  }
+
+  // ---------- Suivre une écriture et revenir : l'historique du navigateur garde chaque lieu ----------
+  function place(de) { return { fec: charge, compte: ouvert, exo: rangExercice(), cycle: cycleChoisi, choisi: choisi, ligne: ligneChoisie ? ligneChoisie.ligne : null, filtre: filtre, haut: $("cadreGl").scrollTop, balance: $("cadreBalance").scrollTop, de: de || "" }; }
+  // Le navigateur limite le nombre d'écritures dans l'historique : regroupées, et sans erreur s'il refuse.
+  function ecrit(mode, etat) { clearTimeout(attente); try { history[mode](etat, ""); } catch (e) {} }
+  function venuDe() { var s = history.state; return s && s.fec === charge ? s.de : ""; }
+  function note() { if (!passage) ecrit("replaceState", place(venuDe())); }
+  function noteBientot() { clearTimeout(attente); if (!passage) attente = setTimeout(note, 400); }
+  function pousse(de) { if (!passage) ecrit("pushState", place(de)); montreRevenir(); }
+  // « Revenir au 401000 » prend la place de « Balance » ; Échap mène toujours à la balance.
+  function montreRevenir() {
+    var de = ouvert ? venuDe() : "";
+    $("revenir").hidden = !de; $("retour").hidden = !!de;
+    $("revenir").textContent = "‹ Revenir au " + de;
+  }
+  $("revenir").addEventListener("click", function () { history.back(); });
+  function vaAu(s) {
+    clearTimeout(attente); passage = true;
+    cycleChoisi = s.cycle; choisi = s.choisi;
+    fixeExercice(s.exo); dessineCycles();
+    if (!s.compte) { poseBalance(true); $("cadreBalance").scrollTop = s.balance; }
+    else {
+      dessineBalance();
+      ouvert = s.compte; filtre = s.filtre || filtreVide(); avantFiltre = null;   // avant poseCompte, qui efface le filtre d'un autre compte
+      poseCompte(s.compte);
+      var tr = s.ligne == null ? null : lignesGl().filter(function (t) { return t.ligneFec.ligne === s.ligne; })[0];
+      placeSur(tr || lignesGl()[0], !!tr);
+      $("cadreGl").scrollTop = s.haut;
+      if (tr && petit()) garde(tr, true);
+    }
+    passage = false;
+  }
+  window.addEventListener("popstate", function (e) {
+    var s = e.state;
+    if (!s || s.fec !== charge || !tous[s.exo]) return;
+    vaAu(s); montreRevenir();
+  });
+  // Contrepartie : même écriture, même exercice ; le cycle suit, pour que J et K restent utiles.
+  function suisContrepartie(l) {
+    var de = ouvert;
+    note();
+    if (cycleChoisi) { cycleChoisi = cycleDe(l.compte); dessineCycles(); }
+    choisi = l.compte; dessineBalance();
+    poseCompte(l.compte);
+    choisitLigne(l);
+    var tr = ligneDe(l); if (tr) { placeSur(tr, false); garde(tr, true); }
+    pousse(de);
+  }
+  // Échap : menu ou piste de calcul d'abord, puis l'écriture, puis la balance.
+  function echap(e) {
+    var bulle = $("bulle-info");
+    if (e.defaultPrevented || document.querySelector("dialog[open]") || bulle && !bulle.hidden) return;
+    e.preventDefault();
+    if (ligneChoisie) fermeEcriture(); else montreBalance(true);
+  }
+  // ← et → : exercice précédent ou suivant. Rien n'est pris à un champ, à un menu, ni à un tableau qui défile de côté.
+  document.addEventListener("keydown", function (e) {
+    if ((e.key !== "ArrowLeft" && e.key !== "ArrowRight") || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || e.defaultPrevented || document.querySelector("dialog[open]") || tous.length < 2) return;
+    var t = e.target;
+    if (t !== document.body && !(t.closest && t.closest(".nav-fec"))) return;
+    if (t.closest && t.closest("input, textarea, select, [contenteditable], [role=menu], [role=listbox], [aria-haspopup]")) return;
+    var g = t.closest && t.closest(".grille-fec"); if (g && g.scrollWidth > g.clientWidth + 1) return;
+    e.preventDefault(); afficheExercice(rangExercice() + (e.key === "ArrowLeft" ? 1 : -1));
+  });
 
   // ---------- Évènements ----------
   $("cycles").addEventListener("keydown", function (e) {
@@ -605,7 +1293,7 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
   document.addEventListener("keydown", function (e) {
     if ($("vueCompte").hidden || $("palette").open) return;
     var saisie = e.target.closest && e.target.closest("input, textarea, select");
-    if (e.key === "Escape" && !saisie) { e.preventDefault(); montreBalance(true); }
+    if (e.key === "Escape" && !saisie) echap(e);
     else if (e.altKey && e.key === "ArrowDown") { e.preventDefault(); voisin(1); }
     else if (e.altKey && e.key === "ArrowUp") { e.preventDefault(); voisin(-1); }
     else if (!saisie && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "j" || e.key === "k")) { e.preventDefault(); voisin(e.key === "k" ? 1 : -1); }
@@ -661,10 +1349,7 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
     if (!x) return;
     $("palette").close();
     // Le cycle du compte devient le cycle choisi : Précédent et Suivant restent dans ce cycle.
-    cycleChoisi = x.cycle;
-    dessineCycles();
-    listeVisible = filtres().map(function (c) { return c.compte; });
-    ouvreCompte(x.compte);
+    ouvreCompte(x.compte, x.cycle);
   }
   $("champPalette").addEventListener("input", function () { rangPalette = 0; dessinePalette(); });
   $("champPalette").addEventListener("keydown", function (e) {
@@ -692,22 +1377,44 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
   ];
   DESTINATIONS.forEach(function (dest) {
     var b = document.createElement("button");
-    b.type = "button"; b.className = "btn ghost petit"; b.textContent = dest.nom;
+    b.type = "button"; b.setAttribute("role", "menuitem"); b.tabIndex = -1; b.setAttribute("data-envoi", ""); b.textContent = dest.nom;
     b.addEventListener("click", function () {
       if (!texteGl || !ouvert) return;
       // Dossier envoyé même vide : celui de l'exemple ne doit pas suivre les écritures.
       var champs = [{ id: "source", valeur: texteGl }].concat(dest.champs ? dest.champs(ouvert) : []).concat([{ id: "dossier", valeur: $("dossier").value.trim() }]);
-      if (!M.envoieScanner(dest.page, exos[0].nom + ", compte " + ouvert, champs, "Navigateur de FEC")) {
+      if (!M.envoieScanner(dest.page, exos[0].nom + ", compte " + ouvert + mentionFiltre(), champs, "Navigateur de FEC")) {
         $("etatCompte").textContent = "Trop de lignes pour l'ouvrir directement : copiez le grand livre puis collez-le dans l'outil.";
         return;
       }
-      location.href = dest.page;
+      // Nouvel onglet : il reçoit une copie de sessionStorage ; celle d'ici est retirée aussitôt.
+      var onglet = window.open(dest.page, "_blank");
+      try { sessionStorage.removeItem("mini-outils-scanner"); } catch (e) {}
+      if (!onglet) M.notifie("Le navigateur a bloqué le nouvel onglet. Autorisez les fenêtres pour ce site, puis recommencez. Votre dossier reste ouvert ici.", { erreur: true, duree: 9000 });
     });
-    $("envois").appendChild(b);
+    $("listeActions").appendChild(b);
+  });
+  // Menu « Actions » : flèches pour choisir, Échap pour fermer ; les touches de la page restent sans effet.
+  function ouvreActions(oui, focus) {
+    var v = $("listeActions");
+    v.hidden = !oui; $("ouvreActions").setAttribute("aria-expanded", String(oui));
+    if (oui) { var b = v.querySelector("button:not(:disabled)"); if (b) b.focus(); } else if (focus) $("ouvreActions").focus();
+  }
+  $("ouvreActions").addEventListener("click", function () { ouvreActions($("listeActions").hidden); });
+  $("listeActions").addEventListener("click", function (e) { if (e.target.closest("button")) ouvreActions(false, true); });
+  document.addEventListener("pointerdown", function (e) { if (!$("listeActions").hidden && !$("menuActions").contains(e.target)) ouvreActions(false); });
+  $("menuActions").addEventListener("keydown", function (e) {
+    if ($("listeActions").hidden) return;
+    var l = Array.prototype.slice.call($("listeActions").querySelectorAll("button:not(:disabled)")), i = l.indexOf(document.activeElement);
+    var c = { ArrowDown: l[(i + 1) % l.length], ArrowUp: l[(i - 1 + l.length) % l.length], Home: l[0], End: l[l.length - 1] }[e.key];
+    if (e.key === "Tab") { ouvreActions(false); return; }
+    if (e.key === "Enter" || e.key === " ") return;
+    e.stopPropagation();
+    if (e.key === "Escape") { e.preventDefault(); ouvreActions(false, true); } else if (c) { e.preventDefault(); c.focus(); }
   });
 
   // ---------- Export Excel de l'affichage en cours ----------
-  // Le tableau affiché est repris tel quel : montants en nombres, lignes de total en gras.
+  // Balance et écriture : le tableau affiché, montants en nombres, totaux en gras. Grand livre : les lignes
+  // elles-mêmes, donc toutes, même au-delà de celles affichées.
   function xmlTexte(t) { return String(t == null ? "" : t).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
   function lettre(n) { var t = ""; n++; while (n > 0) { var q = (n - 1) % 26; t = String.fromCharCode(65 + q) + t; n = Math.floor((n - 1) / 26); } return t; }
   function nombreDe(t) { var v = String(t).replace(/[\s\u00a0\u202f€]/g, "").replace(",", "."); return /^-?\d+(\.\d+)?$/.test(v) ? v : null; }
@@ -724,6 +1431,20 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
       });
       if (l.length > 1 || (l[0] && l[0].t)) lignes.push(l);
     });
+    ecritClasseur(entetes, lignes, titre, feuille);
+  }
+  function exporteGl() {
+    if (!trouvees.length || !window.MiniZip) return;
+    var cumuls = cumulsGl(), d = 0, c = 0, texte = function (t, gras) { return { t: String(t == null ? "" : t), gras: gras }; };
+    var montant = function (v, vide, gras) { return v || !vide ? { t: mt(v), n: (v / 100).toFixed(2), gras: gras } : texte("", gras); };
+    var lignes = trouvees.map(function (l) {
+      d += l.debit; c += l.credit;
+      return [texte(F.dateFr(l.date)), texte(l.journal), texte(l.piece), texte(libelleLigne(l)), montant(l.debit, true), texte(l.lettrage), montant(l.credit, true), montant(cumuls.get(l))];
+    });
+    lignes.push([texte(motTotal(), true), texte("", true), texte("", true), texte("", true), montant(d, false, true), texte("", true), montant(c, false, true), montant(d - c, false, true)]);
+    ecritClasseur(["Date", "Jnl", "Pièce", "Libellé", "Débit", "Lettrage", "Crédit", filtreActif() ? "Solde cumulé du compte entier" : "Solde cumulé"], lignes, "Grand livre " + $("titreCompte").textContent + mentionFiltre(), "Grand livre");
+  }
+  function ecritClasseur(entetes, lignes, titre, feuille) {
     var largeurs = entetes.map(function (e, k) { var m = e.length; lignes.forEach(function (l) { if (l[k]) m = Math.max(m, l[k].t.length); }); return Math.min(Math.max(m + 2, 6), 60); });
     var cel = function (ref, v) {
       if (v.n != null && v.t !== "") return '<c r="' + ref + '" s="' + (v.gras ? 4 : 2) + '"><v>' + v.n + '</v></c>';
@@ -774,7 +1495,7 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
     setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
   }
   document.querySelector('[data-excel="balance"]').addEventListener("click", function () { exporte($("balance").parentNode, $("titreBalance").textContent, "Balance"); });
-  document.querySelector('[data-excel="grandLivre"]').addEventListener("click", function () { exporte($("grandLivre").parentNode, "Grand livre " + $("titreCompte").textContent, "Grand livre"); });
+  $("excelGl").addEventListener("click", exporteGl);
 
   // ---------- Grand écran ----------
   // Le menu du site, l'en-tête et la zone de dépôt s'effacent ; le navigateur prend toute la fenêtre,
@@ -802,10 +1523,10 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
   function copie(texte, etat, message) {
     M.pressePapiers(texte, function () { $(etat).textContent = message; }, function () { $(etat).textContent = "Copie impossible dans ce navigateur"; });
   }
-  $("copierGl").addEventListener("click", function () { copie(texteGl, "etatCompte", "Grand livre copié"); });
+  $("copierGl").addEventListener("click", function () { var n = trouvees.length; copie(texteGl, "etatCompte", filtreActif() ? pluriel(n) + " copiée" + (n > 1 ? "s" : "") : "Grand livre copié"); });
   $("copierBalance").addEventListener("click", function () {
     var aP = !!exos[1];
-    var t = ["Cycle\tCompte\tIntitulé\tSolde N" + (aP ? "\tSolde N-1\tVariation\t% var." : "")].concat(filtres().map(function (x) {
+    var t = ["Cycle\tCompte\tIntitulé\tSolde N" + (aP ? "\tSolde N-1\tVariation\tÉvolution %" : "")].concat(filtres().map(function (x) {
       return [x.cycle, x.compte, String(x.libelle || "").replace(/[\t\r\n]+/g, " "), F.brut(x.n)]
         .concat(aP ? [F.brut(x.p), F.brut(x.n - x.p), pct(x.n, x.p)] : []).join("\t");
     })).join("\n");
@@ -831,16 +1552,18 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
         if (d !== c) { if (grosse.d) grosse.d += c - d; else grosse.k += d - c; }
       });
     };
-    exos = [["900000001FEC20261231.txt", fab(2026)], ["900000001FEC20251231.txt", fab(2025, autreAnnee)]].map(function (q) {
+    tous = exemple = [["900000001FEC20261231.txt", fab(2026)], ["900000001FEC20251231.txt", fab(2025, autreAnnee)]].map(function (q) {
       var x = prepare(q[0], q[1]);
       x.fichier = new File([q[1]], q[0], { type: "text/plain" });   // l'exemple s'ouvre aussi dans les autres outils
       return x;
     });
-    $("etatLecture").textContent = "Exemple fictif affiché : déposez vos FEC pour le remplacer.";
+    $("etatLecture").textContent = "Exemple fictif affiché : déposez une sauvegarde ou des FEC pour le remplacer.";
     demarre();
   }
-  document.addEventListener("mini-outils-reinitialise", function () { cycleChoisi = ""; setTimeout(chargeExemple, 0); });
-  window.navigateurFec = function () { return { exos: exos, comptes: comptes }; };   // pour les contrôles
+  document.addEventListener("mini-outils-reinitialise", function () { setTimeout(chargeExemple, 0); });
+  // Un vrai dossier est ouvert : rien n'est gardé sur le poste, le navigateur demande avant de quitter la page.
+  window.addEventListener("beforeunload", function (e) { if (!tous.length || tous === exemple) return; e.preventDefault(); e.returnValue = ""; });
+  window.navigateurFec = function () { return { exos: exos, tous: tous, comptes: comptes }; };   // pour les contrôles
   // Ouvert depuis un autre outil par « Naviguer dans ce FEC » : les fichiers attendent dans le navigateur.
   var transmis = /#fec=([a-z0-9]+)/.exec(location.hash), cible = null;
   try { var ce = /[#&]ecriture=([^&]+)/.exec(location.hash); if (ce) cible = JSON.parse(decodeURIComponent(ce[1])); } catch (e) { cible = null; }
@@ -849,16 +1572,17 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
   function ouvreLigneCitee(c) {
     if (!c || !exos.length) return;
     var date = function (l) { return F.dateFr(l.date); }, trouve = null, k = -1;
-    exos.forEach(function (x, i) {
+    tous.forEach(function (x, i) {
       if (trouve) return;
       var l = x.lignes.filter(function (l) { return l.compte === c.compte && (l.ligne === c.ligne || (l.piece === c.piece && date(l) === c.date)); });
       var exacte = l.filter(function (l) { return l.ligne === c.ligne && l.piece === c.piece; })[0] || l.filter(function (l) { return l.piece === c.piece && date(l) === c.date; })[0];
       if (exacte) { trouve = exacte; k = i; }
     });
     if (!trouve) { M.notifie("La ligne citée (compte " + c.compte + ", pièce " + c.piece + ") n'a pas été retrouvée dans ce FEC.", { erreur: true, duree: 9000 }); return; }
+    afficheExercice(k);
     ouvreCompte(trouve.compte);
-    if (k === 0) choisitLigne(trouve);
-    else $("etatCompte").textContent = "La ligne citée est dans l'exercice " + libelleExo(k) + " (" + c.date + ") : le grand livre affiche l'exercice N.";
+    choisitLigne(trouve);
+    var tr = ligneDe(trouve); if (tr) garde(tr, true);
   }
   if (transmis && M.fichiersTransmis) {
     history.replaceState(null, "", location.pathname + location.search);

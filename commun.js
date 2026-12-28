@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.195.5";
+  var VERSION = "1.196.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -150,7 +150,7 @@ window.MiniOutils = (function () {
   // Pour y ajouter une page : une ligne ici, de la même forme que dans OUTILS.
   var ANALYSE = [
     { fichier: "dates-week-end.html", nom: "Dates de week-end", sous: "Contrôles", type: "detail", mots: "dimanche ferie dates" },
-    { fichier: "navigateur-fec.html", nom: "Navigateur de FEC", sous: "Lecture des données", type: "detail", nouveau: "2026-12-26", mots: "fec fichier ecritures lecteur navigateur balance grand livre ecriture cycles revision revue comptes" },
+    { fichier: "navigateur-fec.html", nom: "Navigateur de FEC", sous: "Lecture des données", type: "detail", nouveau: "2026-12-26", mots: "fec cds acd sauvegarde exercice fichier ecritures lecteur navigateur balance grand livre ecriture cycles revision revue comptes" },
     { fichier: "analyse-achats.html", nom: "Analyse des achats et ventes", sous: "Lecture des données", type: "detail", mots: "achats ventes fournisseurs clients" }
   ];
   // Catégorie « Contrôles du FEC » du menu : Minotaure et la liste expliquée de ses contrôles (une vue de la même page).
@@ -3681,6 +3681,7 @@ window.MiniOutils = (function () {
   }
   function natureFichier(f) {
     if (/\.pdf$/i.test(f.name) || f.type === "application/pdf") return porteSaisies(f).then(function (oui) { return oui ? "saisies" : "pdf"; });
+    if (/\.cds$/i.test(f.name)) return Promise.resolve("acd");
     if (!/\.(txt|csv|tsv)$/i.test(f.name)) return Promise.resolve("");
     if (/^\d{9}FEC\d{8}/i.test(f.name)) return Promise.resolve("fec");
     return f.slice(0, 2000).text().then(function (t) { return /JournalCode/i.test(t) && /CompteNum/i.test(t) ? "fec" : ""; }, function () { return ""; });
@@ -3894,6 +3895,7 @@ window.MiniOutils = (function () {
       if (nature === "saisies") notifie("Ce PDF contient un dossier du Fil d’Ariane. Déposez-le sur son outil, ou dans « Mes dossiers ».", { duree: 9000 });
       else if (ici) notifie("Cette page lit ce fichier : " + (document.querySelector("#fichier[hidden]") ? "passez par son bouton d'import." : "déposez-le dans la zone prévue."), { duree: 6000 });
       else if (nature === "fec") confirmer("Ouvrir ce FEC ?", texteDepot(l), "Ouvrir le Navigateur de FEC", function () { envoieFichiers(l, "navigateur-fec.html"); }, true);
+      else if (nature === "acd") confirmer("Ouvrir cette sauvegarde ACDCompta ?", texteDepot(l), "Ouvrir le Navigateur de FEC", function () { envoieFichiers(l, "navigateur-fec.html"); }, true);
       else if (nature === "pdf") choisitOutil(l);
       else notifie(/\.(ariane|fa|mo)$/i.test(l[0].name) ? "Pour ouvrir un fichier .ariane, passez par « Mes dossiers »." : "Aucun outil ne lit « " + (l[0].name.length > 40 ? l[0].name.slice(0, 39) + "…" : l[0].name) + " » déposé ici. Rien n'a changé.", { duree: 7000 });
     });
