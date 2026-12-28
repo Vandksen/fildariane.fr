@@ -215,9 +215,12 @@
     }
     return out;
   }
-  function detecteRegime(ecr) {
-    var od = ecr.filter(function (e) { return e.odTva; });
-    var acomptes = ecr.some(function (e) { return !e.an && e.lignes.some(function (l) { return commence(l.compte, ["44581"]) && l.debit > 0; }); });
+  // Acompte de TVA : débit du 44581, ou paiement en banque imputé au 44551.
+  function estAcompte(e) { return !e.an && e.lignes.some(function (l) { return commence(l.compte, ["44581"]) && l.debit > 0; }); }
+  function estPaiementTva(e) { return !e.an && somme(e, ["44551"], "debit") > 0 && somme(e, ["51"], "credit") > 0; }
+  function detecteRegime(ecr, ex) {
+    var od = ecr.filter(function (e) { return e.odTva && !estPaiementTva(e); });
+    var acomptes = ecr.some(estAcompte);
     if (!od.length) return acomptes ? "ca12" : "aucun";
     var mois = {};
     od.forEach(function (e) { mois[e.date.a * 12 + e.date.m - 1] = 1; });
@@ -229,6 +232,12 @@
       var suivis = Object.keys(mois).some(function (k) { return mois[+k + 1] || mois[+k + 2]; });
       if (!suivis) return "trimestriel";
     }
+    // Un régime mensuel laisse une trace presque chaque mois : OD de TVA ou paiement. Sur six mois au moins, une trace
+    // pour moins d'un mois sur trois indique une déclaration annuelle, même si les acomptes sont passés au 44551.
+    var traces = {};
+    ecr.forEach(function (e) { if (e.odTva || estPaiementTva(e)) traces[e.date.a * 12 + e.date.m] = 1; });
+    var duree = ex && ex.debut && ex.arrete ? moisListe(ex.debut, ex.arrete).length : 0;
+    if (duree >= 6 && Object.keys(traces).length * 3 <= duree) return "ca12";
     return "mensuel";
   }
   function periodesTva(regime, ex) {
@@ -827,7 +836,7 @@
     var od = ecr.filter(function (e) { return e.odTva; });
     var hors = ecr.filter(function (e) { return !e.odTva && !e.an; });
     if (regime === "ca12") {
-      var acomptes = ecr.filter(function (e) { return !e.an && e.lignes.some(function (l) { return commence(l.compte, ["44581"]) && l.debit > 0; }); });
+      var acomptes = ecr.filter(function (e) { return estAcompte(e) || estPaiementTva(e); });
       // Échéances de juillet et de décembre de chaque année civile touchée par l'exercice. Dix jours sont
       // laissés pour la saisie, sauf si le FEC va jusqu'à la clôture : il doit alors être complet.
       var dues = [];
@@ -1156,7 +1165,8 @@
     var ecr = ecritures(lignes);
     res.exercice = { debut: dateFr(ex.debut), fin: dateFr(ex.fin), arrete: dateFr(ex.arrete) };
     res.nbEcritures = ecr.length;
-    res.regimeDetecte = detecteRegime(ecr);
+    res.regimeDetecte = detecteRegime(ecr, ex);
+    res.regimeAConfirmer = res.regimeDetecte === "ca12" && !ecr.some(estAcompte);   // déduit du peu d'écritures de TVA, sans 44581
     res.regimeTva = R.regimeTva === "auto" ? res.regimeDetecte : R.regimeTva;
     res.salariesDetectes = lignes.some(function (l) { return commence(l.compte, ["641", "421", "431"]) && !estAN(l); });
     res.salaries = R.salaries === "auto" ? res.salariesDetectes : R.salaries === "oui";

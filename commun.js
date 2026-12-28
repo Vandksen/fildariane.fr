@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.196.4";
+  var VERSION = "1.197.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -150,7 +150,7 @@ window.MiniOutils = (function () {
   // Pour y ajouter une page : une ligne ici, de la même forme que dans OUTILS.
   var ANALYSE = [
     { fichier: "dates-week-end.html", nom: "Dates de week-end", sous: "Contrôles", type: "detail", mots: "dimanche ferie dates" },
-    { fichier: "navigateur-fec.html", nom: "Navigateur de FEC", sous: "Lecture des données", type: "detail", nouveau: "2026-12-26", mots: "fec cds acd sauvegarde exercice fichier ecritures lecteur navigateur balance grand livre ecriture cycles revision revue comptes" },
+    { fichier: "navigateur-fec.html", nom: "Navigateur de comptabilité", sous: "Lecture des données", type: "detail", nouveau: "2026-12-26", mots: "fec cds acd sauvegarde exercice fichier ecritures lecteur navigateur balance grand livre ecriture cycles revision revue comptes" },
     { fichier: "analyse-achats.html", nom: "Analyse des achats et ventes", sous: "Lecture des données", type: "detail", mots: "achats ventes fournisseurs clients" }
   ];
   // Catégorie « Contrôles du FEC » du menu : Minotaure et la liste expliquée de ses contrôles (une vue de la même page).
@@ -3727,7 +3727,7 @@ window.MiniOutils = (function () {
   // ---------- « Naviguer dans ce FEC » ----------
   // Sur un outil qui lit un FEC, les fichiers déposés dans ses zones sont relevés au passage (sélection ou
   // glisser-déposer), sans toucher au code de l'outil. Le bouton, posé sous les zones de dépôt, ouvre le
-  // Navigateur de FEC dans une nouvelle fenêtre avec ces fichiers : ils passent par une base du navigateur,
+  // Navigateur de comptabilité dans une nouvelle fenêtre avec ces fichiers : ils passent par une base du navigateur,
   // lue puis effacée par le Navigateur. Rien ne quitte le poste.
   var BASE_NAV = "fil-ariane-navigation", fecDeposes = {};
   function baseNav(faire) {
@@ -3769,7 +3769,7 @@ window.MiniOutils = (function () {
     if (!l.length) { notifie("Déposez à nouveau le FEC pour ouvrir cette écriture dans le Navigateur.", { erreur: true, duree: 7000 }); return; }
     naviguerFec(l, cible);
   }
-  // ---------- « Ouvrir ce FEC dans » (Navigateur de FEC, 1.195.0) ----------
+  // ---------- « Ouvrir ce FEC dans » (Navigateur de comptabilité, 1.195.0) ----------
   // Outils du menu qui lisent un FEC entier. Pour en ajouter un : sa page ici ; sa zone de dépôt principale porte la
   // classe « lecteur-fichier », celle du FEC N-1 (facultative) l'identifiant « fichierN1 ».
   // OUVRE_AVANT : bouton à presser d'abord, quand la zone de dépôt est dans une fenêtre d'import.
@@ -3822,7 +3822,7 @@ window.MiniOutils = (function () {
     var b = document.createElement("button");
     b.type = "button"; b.className = "btn ghost petit naviguer-fec"; b.hidden = true;
     b.innerHTML = icone("lien", 14) + "Naviguer dans ce FEC";
-    b.title = "Ouvrir le Navigateur de FEC dans une nouvelle fenêtre, avec le FEC déposé";
+    b.title = "Ouvrir le Navigateur de comptabilité dans une nouvelle fenêtre, avec le FEC déposé";
     b.addEventListener("click", function () {
       var l = Object.keys(fecDeposes).map(function (k) { return fecDeposes[k]; });
       if (l.length) naviguerFec(l);
@@ -3894,8 +3894,8 @@ window.MiniOutils = (function () {
         Array.prototype.some.call(document.querySelectorAll("#fichier, input.lecteur-fichier, #fichiersAnnexes"), function (c) { return !c.closest("[inert]") && accepte(c, l[0]); });
       if (nature === "saisies") notifie("Ce PDF contient un dossier du Fil d’Ariane. Déposez-le sur son outil, ou dans « Mes dossiers ».", { duree: 9000 });
       else if (ici) notifie("Cette page lit ce fichier : " + (document.querySelector("#fichier[hidden]") ? "passez par son bouton d'import." : "déposez-le dans la zone prévue."), { duree: 6000 });
-      else if (nature === "fec") confirmer("Ouvrir ce FEC ?", texteDepot(l), "Ouvrir le Navigateur de FEC", function () { envoieFichiers(l, "navigateur-fec.html"); }, true);
-      else if (nature === "acd") confirmer("Ouvrir cette sauvegarde ACDCompta ?", texteDepot(l), "Ouvrir le Navigateur de FEC", function () { envoieFichiers(l, "navigateur-fec.html"); }, true);
+      else if (nature === "fec") confirmer("Ouvrir ce FEC ?", texteDepot(l), "Ouvrir le Navigateur de comptabilité", function () { envoieFichiers(l, "navigateur-fec.html"); }, true);
+      else if (nature === "acd") confirmer("Ouvrir cette sauvegarde ACDCompta ?", texteDepot(l), "Ouvrir le Navigateur de comptabilité", function () { envoieFichiers(l, "navigateur-fec.html"); }, true);
       else if (nature === "pdf") choisitOutil(l);
       else notifie(/\.(ariane|fa|mo)$/i.test(l[0].name) ? "Pour ouvrir un fichier .ariane, passez par « Mes dossiers »." : "Aucun outil ne lit « " + (l[0].name.length > 40 ? l[0].name.slice(0, 39) + "…" : l[0].name) + " » déposé ici. Rien n'a changé.", { duree: 7000 });
     });

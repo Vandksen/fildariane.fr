@@ -1,33 +1,34 @@
 {
   "page": "navigateur-fec.html",
   "sortie": "images",
-  "serveur": "http://127.0.0.1:8765/",
+  "serveur": "http://127.0.0.1:8766/",
   "intro": {
-    "apport": "Le FEC de l'exercice, et ceux des exercices précédents",
-    "outil": "Il range les comptes par cycle de révision",
-    "obtient": "La balance, le grand livre de chaque compte et l'écriture complète"
+    "apport": "Une sauvegarde ACDCompta (.cds), ou les FEC du dossier",
+    "outil": "Il range les comptes par cycle et contrôle le dossier",
+    "obtient": "La balance, le grand livre, l'écriture, et les points à corriger"
   },
   "retenir": [
-    "Les fichiers sont lus sur votre poste, jamais envoyés.",
-    "Un clic par niveau : balance, grand livre, écriture.",
-    "K, J, Échap et ⌘K pour tout faire au clavier."
+    "Un seul fichier .cds contient tous les exercices du dossier.",
+    "Les contrôles comparent les écritures aux modules d'ACDCompta.",
+    "Le fichier est lu sur votre poste, jamais envoyé."
   ],
   "etapes": [
-    { "num": "Navigateur de FEC", "texte": "Parcourez un FEC comme dans votre logiciel de révision : balance, grand livre, écriture", "cible": "h1", "duree": 3 },
-    { "num": "1", "texte": "Déposez le FEC de l'exercice et ceux des exercices précédents : ils sont lus dans votre navigateur", "cible": "#depot", "marge": 200, "duree": 3.2 },
-    { "num": "2", "texte": "La balance par cycle de révision : soldes N et N-1, variation, totaux par sous-classe et classe", "cible": ".nav-fec", "marge": 80, "duree": 3.6,
+    { "num": "Navigateur de comptabilité", "texte": "Parcourez une sauvegarde ACDCompta ou un FEC : balance, grand livre, écriture, contrôles", "cible": "h1", "duree": 3 },
+    { "num": "1", "legendeGeste": "Glissez la sauvegarde ACDCompta, un fichier « .cds »", "texte": "Le dossier est reconnu, avec tous ses exercices", "cible": "#resumeDepot", "marge": 200, "duree": 3,
+      "actions": [ { "type": "fichier", "fichier": "mirabelle.cds", "nom": "MIRABELLE.cds", "mime": "application/octet-stream", "attendre": "Sauvegarde lue" } ] },
+    { "num": "2", "texte": "La balance par cycle de révision : soldes de l'exercice et du précédent, variation, évolution", "cible": ".nav-fec", "marge": 80, "vue": "haut", "duree": 3.4,
       "actions": [ { "type": "defile", "cible": ".nav-fec", "marge": 80 } ] },
-    { "num": "2", "texte": "Choisissez un cycle à gauche : ici D, charges externes", "cible": ".nav-fec", "marge": 80, "duree": 3,
-      "actions": [ { "type": "clic", "cible": "#cycles button[data-cycle=\"D\"]" }, { "type": "defile", "cible": ".nav-fec", "marge": 80 } ] },
-    { "num": "3", "texte": "Un clic sur un compte ouvre son grand livre, avec le solde cumulé ligne par ligne", "cible": "#vueCompte", "marge": 80, "duree": 3.6,
-      "actions": [ { "type": "clic", "cible": "#balance tr[data-compte=\"613200\"] td.compte" }, { "type": "defile", "cible": "#vueCompte", "marge": 80 } ] },
-    { "num": "3", "texte": "Ouvrez ce grand livre dans un autre outil du site, sans rien ressaisir", "cible": "#envois", "marge": 160, "duree": 3 },
-    { "num": "4", "texte": "Un clic sur une ligne montre l'écriture complète, avec ses contreparties", "cible": "#ecriture", "marge": 120, "duree": 3.6,
-      "actions": [ { "type": "clic", "cible": "#grandLivre tr.ligne >> nth=2" }, { "type": "attendre", "ms": 400 }, { "type": "defile", "cible": "#ecriture", "marge": 120 } ] },
-    { "num": "5", "texte": "K passe au compte suivant, J au précédent ; Échap revient à la balance", "cible": "#vueCompte .vue-tete", "marge": 100, "duree": 3,
-      "actions": [ { "type": "touche", "touche": "k" }, { "type": "defile", "cible": "#vueCompte", "marge": 80 } ] },
-    { "num": "5", "texte": "Exportez en Excel la balance, le grand livre ou l'écriture affichés", "cible": "#vueCompte [data-excel=\"grandLivre\"]", "marge": 100, "duree": 3 },
-    { "num": "6", "texte": "⌘K (Ctrl K) cherche un compte par numéro ou libellé, sans tenir compte des accents", "cible": "#palette", "marge": 120, "duree": 3.6,
+    { "num": "2", "texte": "Les flèches, ou le menu, passent d'un exercice à l'autre", "cible": ".nav-fec", "marge": 80, "vue": "haut", "duree": 3,
+      "actions": [ { "type": "clic", "cible": "#exoPrecedent" }, { "type": "defile", "cible": ".nav-fec", "marge": 80 } ] },
+    { "num": "3", "legendeGeste": "Ouvrez les contrôles, réservés aux sauvegardes .cds", "texte": "Écritures comparées aux déclarations de TVA, relevés, emprunts et immobilisations", "cible": ".nav-fec", "marge": 80, "vue": "haut", "duree": 3.8,
+      "actions": [ { "type": "clic", "cible": "#exoSuivant", "montrer": false }, { "type": "clic", "cible": "#ouvreControles" }, { "type": "defile", "cible": ".nav-fec", "marge": 80 } ] },
+    { "num": "3", "texte": "Survolez un montant pour voir son calcul posé", "cible": ".controle", "marge": 120, "duree": 3.4,
+      "actions": [ { "type": "survol", "cible": ".controle .montant" } ] },
+    { "num": "4", "legendeGeste": "« Voir l'écriture » ouvre l'écriture en cause", "texte": "L'acompte de TVA payé 1 500 € au lieu de 2 000 €, dans son grand livre", "cible": "#ecriture", "marge": 300, "vue": "haut", "duree": 3.8,
+      "actions": [ { "type": "souris-ailleurs" }, { "type": "clic", "cible": ".controle li .btn" }, { "type": "souris-ailleurs" }, { "type": "attendre", "ms": 400 }, { "type": "defile", "cible": ".nav-fec", "marge": 80 } ] },
+    { "num": "4", "texte": "Le bouton « Contrôles », en haut à gauche, ramène à la liste des points", "cible": "#vueControles", "marge": 80, "vue": "haut", "duree": 3,
+      "actions": [ { "type": "clic", "cible": "#revenir" }, { "type": "attendre", "ms": 400 }, { "type": "defile", "cible": ".nav-fec", "marge": 80 } ] },
+    { "num": "5", "texte": "⌘K (Ctrl K) cherche un compte par numéro ou libellé, sans tenir compte des accents", "cible": "#palette", "marge": 120, "duree": 3.2,
       "actions": [ { "type": "touche", "touche": "Control+k" }, { "type": "remplir", "cible": "#champPalette", "valeur": "assur" }, { "type": "attendre", "ms": 300 } ] }
   ]
 }

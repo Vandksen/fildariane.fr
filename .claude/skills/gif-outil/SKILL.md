@@ -54,6 +54,7 @@ Pièges connus (tournage des 36 démos, décembre 2026) :
 - Barres fixées en haut de certaines pages (filtres de la Revue des tiers, recherche de Points en suspens) : `marge` de 270 à 330.
 - Zone de collage : finir le texte collé par un saut de ligne, sinon elle reste défilée à droite.
 - Les champs de date du site se remplissent en JJ/MM/AAAA.
+- Navigateur de comptabilité : fabriquer d'abord la sauvegarde fictive, `node scripts/exemple-cds.js "$T/mirabelle.cds"`.
 - Le tournage fixe la langue (fr-FR), coupe le réseau et marque la fenêtre d'avis comme déjà vue.
 
 Trame à suivre, 6 à 9 étapes après la carte d'ouverture :

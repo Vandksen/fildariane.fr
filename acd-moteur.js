@@ -5,7 +5,12 @@
 // l'exercice en cours (ecriture, ligne_ecriture) et celles des exercices clos (histo_ecriture,
 // histo_ligne_ecriture). Les écritures sont rendues au format de fec-moteur.js, un bloc par exercice.
 //
-//   MoteurAcd.lire(octets) -> promesse de { nom, siren, code, exercices: [{ debut, fin, lignes }], rejets }
+//   MoteurAcd.lire(octets) -> promesse de { nom, siren, code, exercices: [{ debut, fin, clos, lignes }], rejets,
+//                                           regimeTva, courant: { debut, fin }, tables }
+//
+// tables : lignes brutes des modules du dossier (TVA, relevés, emprunts, immobilisations…), pour
+// acd-controles.js. Une table absente de l'export vaut null ; une table vide, []. clos : écritures historisées.
+// Chaque ligne d'écriture dit si une pièce est jointe (jointe), et son compte dans ACD (compteAcd).
 //
 // exercices : du plus récent au plus ancien ; debut et fin { a, m, j } viennent du paramétrage du
 // dossier, pas de l'année civile. Montants en centimes. Une sauvegarde n'est pas un FEC : les écritures
@@ -119,6 +124,28 @@
     return code === "40" || code === "41" ? code + "1" : code;
   }
 
+  // Modules lus pour les contrôles : seules les colonnes utiles sont gardées.
+  var MODULES = {
+    cerfa_tva: ["CT_CODE", "CT_ANNEE", "CT_MOIS", "CT_TRANSMIS", "CT_ACOMPTE", "CT_DOS_REG"],
+    ligne_cerfa_tva: ["CT_CODE", "LCT_REF", "LCT_HT", "LCT_TVA"],
+    acd_banque_ligne: ["ACD_LI_DAT", "ACD_LI_DEB", "ACD_LI_CRE", "ACD_LI_NAT", "ACD_LI_LIB", "ACD_LI_PIE"],
+    archivage: ["ARC_MOIS", "ARC_ANNEE", "ARC_DEB_CUM", "ARC_CRE_CUM", "CPT_CODE"],
+    emprunt: ["EMP_NUMERO", "EMP_NOM_PRET", "CPT_CODE", "EMP_MT_NOMINAL", "EMP_DATE_DEBLOC"],
+    amortissement: ["EMP_NUMERO", "AM_DATE", "AM_MT_ECHEANCE", "AM_MT_INT", "AM_MT_ASSUR", "AM_MT_COM"],
+    immobilisations: ["IM_NUM", "IM_NPCI", "IM_NPCA", "IM_LIB"],
+    archivage_immo: ["IM_NUM", "AI_DATE", "AI_BASE_ECO", "AI_AMPRA_ECO", "AI_DOT_ECO"],
+    charge_constate_avance: ["CPT_CODE", "CCA_LIB", "CCA_MT_SAISIE", "CCA_MT_SAISIE_NM1"],
+    ecriture_supprimee: ["ECR_CODE", "ECR_ANNEE", "ECR_MOIS", "LE_JOUR", "JNL_CODE", "CPT_CODE", "LE_DEB_PIV", "LE_CRE_PIV", "LE_LIB", "ES_DATE_SUPPR"]
+  };
+  function modules(sql) {
+    var t = {};
+    Object.keys(MODULES).forEach(function (nom) {
+      var l = [], cols = MODULES[nom];
+      t[nom] = parcours(sql, nom, function (o) { var x = {}; cols.forEach(function (c) { x[c] = typeof o[c] === "string" ? repare(o[c]) : o[c] == null ? null : o[c]; }); l.push(x); }) ? l : null;
+    });
+    return t;
+  }
+
   function extrait(sql) {
     var comptes = {}, journaux = {}, bornes = [], rejets = [], lignes = [];
     var absentes = [];
@@ -149,13 +176,14 @@
           // Le code interne sépare les écritures, même sans numéro.
           repere: t[1] + e[cle], date: date, compte: general, compteLib: texte(g.CPT_LIB) || (tiers ? (c.CPT_CATEG === "F" ? "Fournisseurs" : "Clients") : ""),
           aux: tiers ? texte(l.CPT_CODE) : "", auxLib: tiers ? lib : "", piece: texte(l[a + "PIECE"]), pieceDate: null, libelle: texte(l[a + "LIB"]),
-          debit: debit, credit: credit, lettrage: texte(l[a + "LET"]), dateLet: dateSql(l[a + "DATE_LET"]), validDate: dateSql(e[t[1] + "DATE_VAL"]), validTexte: ""
+          debit: debit, credit: credit, lettrage: texte(l[a + "LET"]), dateLet: dateSql(l[a + "DATE_LET"]), validDate: dateSql(e[t[1] + "DATE_VAL"]), validTexte: "",
+          compteAcd: texte(l.CPT_CODE), jointe: !!(texte(l[a + "GED"]) || texte(e[t[1] + "GED"])), historique: t[1] === "HE_"
         });
       });
     });
     var manque = absentes.filter(function (t) { return !/^histo_/.test(t); });
     if (manque.length) throw new Error("base comptable non reconnue (absent : " + manque.join(", ") + ").");
-    return { bornes: bornes, lignes: lignes, rejets: rejets };
+    return { bornes: bornes, lignes: lignes, rejets: rejets, tables: modules(sql) };
   }
 
   // Répartit les lignes par exercice. Une ligne hors de toutes les bornes va dans un exercice à part,
@@ -172,6 +200,7 @@
       (hors[a] = hors[a] || { debut: { a: a, m: 1, j: 1 }, fin: { a: a, m: 12, j: 31 }, lignes: [], horsBornes: true }).lignes.push(l);
     });
     Object.keys(hors).forEach(function (a) { liste.push(hors[a]); });
+    liste.forEach(function (e) { e.clos = e.lignes.length > 0 && e.lignes.every(function (l) { return l.historique; }); });
     return liste.filter(function (e) { return e.lignes.length; }).sort(function (a, b) { return F.rang(b.fin) - F.rang(a.fin); });
   }
 
@@ -185,9 +214,11 @@
         latin(r[1]).split(/\r?\n/).forEach(function (l) { var m = /^(\w+)=(.*)$/.exec(l); if (m && !(m[1] in d)) d[m[1]] = m[2].trim(); });
         // Le commentaire de l'archive porte la raison sociale avec sa forme juridique.
         var rs = /Raison sociale\s*:\s*([^\r\n|]+)/i.exec(z.commentaire);
+        var courant = { debut: F.lireDate(d.DOS_DEB_EX0), fin: F.lireDate(d.DOS_FIN_EX0) };
         return {
+          regimeTva: d.DOS_REG || "", courant: courant, tables: x.tables,
           nom: texte(rs ? rs[1] : d.DOS_RS).toUpperCase(), siren: (d.DOS_SIREN || "").replace(/\D/g, ""), code: d.DOS_CODE || "",
-          exercices: parExercice(x, { debut: F.lireDate(d.DOS_DEB_EX0), fin: F.lireDate(d.DOS_FIN_EX0) }), rejets: x.rejets
+          exercices: parExercice(x, courant), rejets: x.rejets
         };
       });
     });

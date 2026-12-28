@@ -406,6 +406,17 @@ function h2(ods) {
 var h2m = h2([["20251220", 200, "Declaration TVA novembre"], ["20260120", 200, "Declaration TVA decembre"]]);
 verifie("H2 : OD de décembre et de janvier : mensuel, janvier réclamé", h2m.regimeDetecte + " " + points(h2m, "82").map(function (c) { return c.compte; }).join(), "mensuel 445 TVA – janvier 2026");
 verifie("H2 : OD d'octobre et de janvier : trimestriel", h2([["20251020", 200, "CA3 T3 2025"], ["20260120", 200, "CA3 T4 2025"]]).regimeDetecte, "trimestriel");
+// Régime simplifié tenu sans 44581 : acomptes payés au 44551, une OD de TVA à la clôture
+function ca12Sans(acomptes) {
+  var l = [];
+  for (var m = 1; m <= 12; m++) l = l.concat(vte("V" + m, "2026" + (m < 10 ? "0" : "") + m + "10", 200));
+  acomptes.forEach(function (d, i) { l = l.concat([["BQ", "T" + i, d, "44551000", 500, 0], ["BQ", "T" + i, d, "51200000", 0, 500]]); });
+  return S.analyser(lisSous(l.concat(odTva("OD", "20261231", 200, "TVA annuelle 2026")), "123456789FEC20261231.txt"), { salaries: "non" });
+}
+var sans81 = ca12Sans(["20260505", "20260720", "20261218"]);
+verifie("CA12 sans 44581 : détecté, à confirmer, aucun acompte réclamé", sans81.regimeDetecte + " " + sans81.regimeAConfirmer + " " + points(sans81, "82").length, "ca12 true 0");
+verifie("CA12 sans 44581 : acompte de décembre manquant réclamé", points(ca12Sans(["20260505", "20260720"]), "82").length, 1);
+verifie("Paiements de TVA chaque mois : le régime reste mensuel", ca12Sans(["20260120", "20260220", "20260320", "20260420", "20260520", "20260620", "20260720", "20260820"]).regimeDetecte, "mensuel");
 // H3 : FEC sans numéro d'écriture
 function h3(num, memeJour) {
   var l = [];
