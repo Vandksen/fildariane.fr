@@ -257,7 +257,6 @@ th.mode, td.mode { padding-left: 16px; }
               <li>Cliquez sur « Ajouter », nommez l'import (par exemple « Fil d'Ariane »), puis choisissez le fichier.</li>
               <li>Entête : 1 ligne. Séparateur : point-virgule. Durées exprimées en années. Format des dates : JJMMAAAA.</li>
               <li>Correspondances pour les modes : L pour linéaire, D pour dégressif, N pour non amortissable.</li>
-              <li>Cochez « Numérotation des immobilisations (AAMMnn) » si le dossier contient déjà des fiches.</li>
               <li>Laissez « Suppression des immobilisations existantes » décochée : cette option efface toutes les fiches du dossier.</li>
               <li>Dans la grille, reportez les positions ci-dessous. Les autres informations restent à 0.</li>
             </ol>
@@ -564,11 +563,12 @@ th.mode, td.mode { padding-left: 16px; }
     ["Taux d'amortissement économique"], ["Base d'amortissement économique"],
     ["Mode d'amortissement fiscal"], ["Date de début d'amortissement fiscal"], ["Durée d'amortissement fiscal", true],
     ["Taux d'amortissement fiscal"], ["Base d'amortissement fiscal"]];
-  // Code au format d'ACDCompta, AAMMnn : 98 pour 1998, A5 pour 2005, C6 pour 2026 ; nn part de 00.
-  function numeroImmo(jma, rang) {
-    var p = jma.split("/"), an = parseInt(p[2], 10);
-    var aa = an < 2000 ? p[2].slice(2) : String.fromCharCode(65 + Math.floor((an - 2000) / 10)) + an % 10;
-    return aa + p[1] + (rang < 10 ? "0" : "") + rang;
+  // Code arbitraire de six caractères (ACDCompta en demande un par fiche, et renumérote lui-même
+  // un code déjà pris) : « I », trois caractères propres au bien, puis le rang. Le même bien
+  // redonne les mêmes codes. La lettre en tête évite qu'Excel lise « 12E400 » comme un nombre.
+  function codeImmo(d, rang) {
+    var bien = M.code6(["immobilisations", d.dossier, d.adresse, M.dateFr(d.date), d.total].join("|")).slice(-3);
+    return "I" + bien + M.deux(rang);
   }
   function montantCsv(c) { return (c / 100).toFixed(2).replace(".", ","); }
   function lignesImmo(d) {
@@ -578,7 +578,7 @@ th.mode, td.mode { padding-left: 16px; }
       .map(function (c, k) {
         // Mêmes plans économique et fiscal : pas d'amortissement dérogatoire.
         var plan = [c.duree ? "L" : "N", date, String(c.duree), c.duree ? (100 / c.duree).toFixed(2).replace(".", ",") : "0", montantCsv(c.valeur)];
-        return [numeroImmo(date, k), (c.nom + lieu).replace(/[;"\s]+/g, " ").trim(), date, c.cpt, montantCsv(c.valeur)].concat(plan, plan);
+        return [codeImmo(d, k + 1), (c.nom + lieu).replace(/[;"\s]+/g, " ").trim(), date, c.cpt, montantCsv(c.valeur)].concat(plan, plan);
       });
   }
   var immo = [];   // lignes du fichier, vides tant qu'une donnée manque
