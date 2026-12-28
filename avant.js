@@ -48,7 +48,8 @@ window.FilArianeAnimation = {
     "Pilage des capsules de guarana dans le café du collègue", "Commande d'une tournée de B52",
     "Déchirage des impressions du collègue",
     "Lancement du direct de Roland-Garros",
-    "Digestion des pastis tomates"],
+    "Digestion des pastis tomates",
+    "Sieste dans la salle serveur"],
   pas: 1000,   // une tâche par seconde
   // Suite des messages, commune aux deux animations : une phrase comptable, une phrase d'humour (50-50, 1.194.14).
   // Chaque liste est mélangée et parcourue sans répétition avant d'être reprise. humour() donne la prochaine phrase d'humour.
