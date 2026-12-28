@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.194.13";
+  var VERSION = "1.194.14";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -325,7 +325,7 @@ window.MiniOutils = (function () {
     // Liée à l'écran de chargement : textes, taille, couleurs, rythme et flottement viennent de FilArianeAnimation (avant.js).
     var A = window.FilArianeAnimation;
     if (!A || document.getElementById("veille")) return;
-    var TACHES = A.melange(A.taches), HUMOUR = A.humour;
+    var serie = A.serie();
     var style = document.createElement("style");
     style.textContent = A.css("veille") +
       "#veille{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;cursor:none;opacity:0;transition:opacity .5s ease}" +
@@ -336,10 +336,10 @@ window.MiniOutils = (function () {
     e.id = "veille"; e.setAttribute("role", "dialog"); e.setAttribute("aria-label", "Écran de veille. Un clic ou une touche pour revenir.");
     e.innerHTML = '<div class="ariane" aria-hidden="true"></div><p class="tache"></p>';
     document.body.appendChild(e);
-    var tache = e.querySelector(".tache"), k = 0, n = 0, sortie = false;
-    // Une note d'humour toutes les cinq tâches.
-    var change = function () { n++; tache.textContent = (n % 5 === 0 ? HUMOUR[(n / 5 - 1) % HUMOUR.length] : TACHES[k++ % TACHES.length]) + "…"; };
-    tache.textContent = TACHES[k++ % TACHES.length] + "…";
+    var tache = e.querySelector(".tache"), sortie = false;
+    // Une phrase comptable, une phrase d'humour, en alternance (suite commune, avant.js).
+    var change = function () { tache.textContent = serie.suivant(); };
+    change();
     var minuteur = setInterval(change, A.pas);
     requestAnimationFrame(function () { e.classList.add("visible"); });
     try { if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(function () {}); } catch (err) {}

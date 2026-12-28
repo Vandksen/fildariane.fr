@@ -45,8 +45,18 @@ window.FilArianeAnimation = {
     "Rapprochement bancaire", "Calcul des charges constatées d'avance", "Pointage de la caisse", "Équilibrage de la balance",
     "Provision pour congés payés", "Contrôle du FEC", "Inventaire des stocks", "Calcul de l'impôt sur les sociétés", "Cut-off des factures"],
   humour: ["Lancement d'une partie de baby-foot", "Sabrage du champagne", "Déconnexion des câbles du collègue",
-    "Je pile des capsules de guarana dans le café de mon collègue"],
+    "Je pile des capsules de guarana dans le café de mon collègue", "Je recommande une tournée de B52",
+    "Je déchire les impressions de mes collègues"],
   pas: 1000,   // une tâche par seconde
+  // Suite des messages, commune aux deux animations : une phrase comptable, une phrase d'humour (50-50, 1.194.14).
+  // Chaque liste est mélangée et parcourue sans répétition avant d'être reprise. humour() donne la prochaine phrase d'humour.
+  serie: function () {
+    var A = this, t = A.melange(A.taches), h = A.melange(A.humour), i = 0, j = 0, n = 0;
+    return {
+      suivant: function () { return (n++ % 2 ? h[j++ % h.length] : t[i++ % t.length]) + "…"; },
+      humour: function () { n = 0; return h[j++ % h.length] + "…"; }
+    };
+  },
   melange: function (l) { l = l.slice(); for (var i = l.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = l[i]; l[i] = l[j]; l[j] = t; } return l; },
   // Styles partagés de la scène (#id) : Ariane, texte, apparence sombre, flottement.
   css: function (id) {
@@ -72,7 +82,7 @@ window.FilArianeAnimation = {
     sessionStorage.setItem(CLE, "1");
     var reduit = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
     if (reduit) DUREE = 1750;
-    var A = window.FilArianeAnimation, TACHES = A.melange(A.taches);
+    var A = window.FilArianeAnimation, serie = A.serie();
     var style = document.createElement("style");
     style.textContent =
       A.css("chargement") +   // Ariane, texte, couleurs, sombre, flottement : communs avec l'écran de veille
@@ -95,12 +105,11 @@ window.FilArianeAnimation = {
     e.innerHTML = '<div class="ariane" aria-hidden="true"></div><div class="barre" aria-hidden="true"><i></i></div><p class="tache"></p>';
     document.body.appendChild(e);
     // Dernier message : une note d'humour (1.194.4), affichée un peu avant la fin pour avoir le temps d'être lue.
-    var HUMOUR = A.humour;
-    var tache = e.querySelector(".tache"), k = 0, pas = A.pas;   // une tâche par seconde : le temps de la lire
-    var change = function () { tache.textContent = TACHES[k++ % TACHES.length] + "…"; };
+    var tache = e.querySelector(".tache"), pas = A.pas;   // une tâche par seconde : le temps de la lire
+    var change = function () { tache.textContent = serie.suivant(); };   // comptable, humour, comptable…
     change();
     var minuteur = setInterval(change, pas);
-    setTimeout(function () { clearInterval(minuteur); tache.textContent = HUMOUR[Math.floor(Math.random() * HUMOUR.length)] + "…"; }, Math.max(0, DUREE - 1000));
+    setTimeout(function () { clearInterval(minuteur); tache.textContent = serie.humour(); }, Math.max(0, DUREE - 1000));
     var fini = false;
     var termine = function () {
       if (fini) return; fini = true;
