@@ -145,7 +145,11 @@ main { padding: 0 !important; margin: 0 !important; max-width: none !important; 
       if (!a) return;
       var href = a.getAttribute("href");
       var m = /^([a-z0-9-]+)\.html(?:\?[^#]*)?(?:#(.*))?$/.exec(href);
-      if (m && estPage(m[1])) {
+      if (m && a.classList.contains("lien-outil")) {
+        // Lien vers un outil du site : il s'ouvre dans la fenêtre du site, hors du cadre du wiki.
+        e.preventDefault();
+        window.location.href = href;
+      } else if (m && estPage(m[1])) {
         e.preventDefault();
         var h = m[1] + (m[2] ? "~" + m[2] : "");
         if (location.hash.slice(1) === h) ouvre(m[1], m[2] || ""); else location.hash = h;

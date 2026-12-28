@@ -37,12 +37,13 @@ Réponds en français, dans le style de Simon : phrases courtes, ton neutre, poi
 
 ## 40. Contrôler le contenu et proposer des corrections
 
-41. Relire toute la page et dresser la liste des propositions, groupée par nature (41 à 45), chaque proposition numérotée dans son groupe (411, 412…) :
+41. Relire toute la page et dresser la liste des propositions, groupée par nature (41 à 46), chaque proposition numérotée dans son groupe (411, 412…) :
     - 41 orthographe, grammaire, accords, typographie (espaces insécables, guillemets « »)
     - 42 exactitude : taux, seuils, montants, années, millésimes de formulaires, références légales (à vérifier avec la documentation klaudette ou une source officielle ; dire la source)
     - 43 cohérence : contradictions internes, titres et numérotation, termes employés de deux façons
     - 44 renvois : liens vers des pages Notion non copiées (deviendront du texte simple), liens externes morts
     - 45 ce qui ne sera pas copié : pièces jointes, captures, vidéos, sous-pages, bases intégrées, blocs synchronisés — à signaler, pas à corriger
+    - 46 liens vers les outils du site : chaque passage qui décrit un calcul ou un travail qu'un outil de fildariane.fr fait renvoie à cet outil (par ex. la ventilation terrain / construction d'un immeuble acquis la première année d'une SCI renvoie à « Décomposition immeuble », le calcul de l'avantage en nature véhicule à « Avantage en nature véhicule », les taux d'intérêts de comptes courants à « Taux d'intérêts déductibles »). La liste des outils est le tableau `{ fichier, nom, sous, mots }` de `commun.js` : chercher dans `nom` et `mots`. Proposer pour chaque lien : passage visé, outil, texte du lien.
 42. Pour chaque proposition : emplacement (section), texte actuel exact, texte proposé, motif en quelques mots. Reprendre les corrections de l'étape 34 encore utiles.
 43. Présenter la liste à Simon et attendre sa réponse par numéros (« 411 ok, 423 non »). Ne rien inventer : en cas de doute sur un chiffre, le signaler comme « à vérifier » au lieu de le corriger.
 
@@ -54,6 +55,7 @@ Réponds en français, dans le style de Simon : phrases courtes, ton neutre, poi
     `[{"num": "411", "avant": "texte exact tel qu'il figure dans <cle>.corps.html", "apres": "texte corrigé", "motif": "accord"}]`
     (`"toutes": true` si le même texte revient plusieurs fois et doit partout être corrigé). Puis :
     `python3 .claude/skills/copie-notion/outils/corriger.py $W <cle>` — chaque correction doit être « appliquée » ; sinon ajuster « avant » sur le texte du corps et relancer.
+    Un lien vers un outil validé (46) s'écrit comme une correction, le texte du passage devenant : `<a class="lien-outil" href="<fichier>"><nom de l'outil></a>` (nom de fichier seul, sans `/` ni `https://` : wiki.html ouvre alors l'outil dans la fenêtre du site, hors du cadre du wiki).
 53. Écrire `$W/fiches.json` : une entrée par fiche copiée (celles de l'étape 32 et la nouvelle) :
     `{"cle": "ma-fiche", "titre": "…", "court": "titre court", "categorie": "<Catégorie Notion>", "groupe": "<Sous-catégorie ou vide>", "date_notion": "JJ/MM/AAAA (Dernière modification)", "statut": "<Status>", "referents": ["Prénom Nom"], "transfert": "AAAA-MM-JJ", "resume": "une phrase", "notion": "<url>"}`
     Pour les fiches déjà copiées, reprendre leur clé en ligne (`select page from public.wiki_pages`) et leur « Dernier transfert ».
@@ -85,3 +87,4 @@ Réponds en français, dans le style de Simon : phrases courtes, ton neutre, poi
 92. Corrections appliquées (numéros) et corrections refusées ; liste à reporter dans Notion s'il le souhaite.
 93. Ce qui n'a pas été copié (propositions 451…).
 94. Propriétés Notion mises à jour, vérifiées.
+95. Liens vers les outils ajoutés (46), et outils qui pourraient manquer au site pour cette fiche.
