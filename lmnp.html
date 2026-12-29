@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Résultat fiscal d'un loueur en meublé non professionnel (LMNP) au réel : limite de déduction des amortissements de l'article 39 C, amortissements non déduits, imputation des amortissements antérieurs et suivi par exercice.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>LMNP — Le Fil d’Ariane</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Le Fil d’Ariane">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="LMNP — Le Fil d’Ariane">
+<meta property="og:description" content="Limite de l'article 39 C, amortissements non déduits et imputation des antérieurs : le résultat fiscal d'un LMNP, exercice par exercice.">
+<meta property="og:url" content="https://fildariane.fr/lmnp.html">
+<link rel="canonical" href="https://fildariane.fr/lmnp.html">
+<link rel="stylesheet" href="commun.css">
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  .lm-suite { margin-top: 32px; }
+  #etatNote:empty { position: absolute; }   /* message vide : ne décale pas les boutons */
+  table.lm-calcul { min-width: 0; width: 100%; }
+  .lm-calcul td:first-child { white-space: normal; }
+  .cadre-table + .note { margin-top: 16px; }
+  .lm-provisoire { background: var(--voile-attention); }
+  .lm-calcul td.droite { white-space: nowrap; }
+  .lm-calcul tr.titre td { font-weight: 700; padding-top: 14px; }
+  .lm-calcul tr.fort td { font-weight: 700; }
+  .lm-refs { margin: 0; padding-left: 18px; }
+  .lm-refs li { margin: 4px 0; }
+  .lm-suivi { min-width: 860px; }
+  .lm-suivi td.droite { white-space: nowrap; }
+  .lm-suivi tr.encours td { font-weight: 700; }
+  .lm-reforme { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 32px; align-items: start; margin-top: 16px; }
+  @media screen and (max-width: 1100px) { .lm-reforme { grid-template-columns: minmax(0, 1fr); } }
+</style>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur">
+    <p class="eyebrow">Location meublée non professionnelle — régime réel</p>
+    <h1>LMNP, <em>résultat fiscal.</em></h1>
+    <p class="lead">Cet outil passe du résultat comptable au résultat fiscal d'un loueur en meublé non professionnel. Il calcule la limite de déduction des amortissements (article 39 C du CGI), le montant à réintégrer, puis impute les amortissements des années précédentes quand la limite le permet.</p>
+    <p class="lead">Règles en vigueur avant la loi de finances pour 2027. Les nouvelles règles sont préparées dans le cadre 07, sans effet sur le résultat.</p>
+
+    <div class="grille">
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">01 — Dossier</p>
+          <div class="champ">
+            <label for="dossier">Dossier<span class="aide">Facultatif, pour le justificatif PDF</span></label>
+            <input id="dossier" type="text" value="MIRABELLE LOCATION">
+          </div>
+          <div class="champ">
+            <label for="cloture">Date de clôture de l'exercice</label>
+            <input id="cloture" type="date" value="2026-12-31">
+          </div>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">02 — Loyers et charges du bien</p>
+          <div class="champ">
+            <label for="loyers">Loyers<span class="aide">Comptes 70 et 75 : loyers acquis et charges refacturées au locataire</span></label>
+            <input id="loyers" class="droite" type="text" inputmode="decimal" placeholder="0,00" value="14400,00">
+          </div>
+          <div class="champ">
+            <label for="externes">Charges externes liées au bien<span class="aide">Comptes 60, 61 et 62, hors honoraires comptables et juridiques. Les frais de gérance locative comptent</span></label>
+            <input id="externes" class="droite" type="text" inputmode="decimal" placeholder="0,00" value="2600,00">
+          </div>
+          <div class="champ">
+            <label for="taxes">Impôts et taxes<span class="aide">Taxe foncière, hors CFE et CVAE</span></label>
+            <input id="taxes" class="droite" type="text" inputmode="decimal" placeholder="0,00" value="1100,00">
+          </div>
+          <div class="champ">
+            <label for="interets">Intérêts d'emprunt<span class="aide">Comptes 661</span></label>
+            <input id="interets" class="droite" type="text" inputmode="decimal" placeholder="0,00" value="3200,00">
+          </div>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">03 — Amortissements et résultat</p>
+          <div class="champ">
+            <label for="dotation">Dotations aux amortissements de l'exercice<span class="aide">Comptes 68, immeuble et meubles</span></label>
+            <input id="dotation" class="droite" type="text" inputmode="decimal" placeholder="0,00" value="9000,00">
+          </div>
+          <div class="champ">
+            <label for="comptable">Résultat comptable de l'exercice<span class="aide">Une perte se saisit avec un signe moins</span></label>
+            <input id="comptable" class="droite" type="text" inputmode="decimal" placeholder="0,00" value="-2280,00">
+          </div>
+          <div class="champ">
+            <label for="stock">Amortissements antérieurs non déduits<span class="aide">Montant à reporter de la dernière liasse, au début de l’exercice</span></label>
+            <input id="stock" class="droite" type="text" inputmode="decimal" placeholder="0,00" value="4000,00">
+          </div>
+          <div class="champ">
+            <label for="imputation">Imputation choisie sur l’exercice<span class="aide">Facultatif. Vide : le maximum possible</span></label>
+            <input id="imputation" class="droite" type="text" inputmode="decimal" placeholder="0,00" value="">
+          </div>
+        </section>
+      </div>
+
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">04 — Résultat fiscal</p>
+          <p class="eyebrow" id="sens">Résultat fiscal</p>
+          <p class="montant-principal" id="montant">—</p>
+          <p class="note" id="sousTitre"></p>
+          <ul class="alertes" id="alertes"></ul>
+          <div class="cadre-table">
+            <table class="lm-calcul">
+              <tbody id="calcul"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel">
+          <div class="barre">
+            <p class="eyebrow">05 — Note de calcul</p>
+            <div class="actions">
+              <span class="etat" id="etatNote" role="status"></span>
+              <button class="btn ghost" id="copierNote" type="button">Copier la note</button>
+              <button class="btn ghost" id="pdf" type="button">Télécharger le justificatif PDF</button>
+            </div>
+          </div>
+          <p class="note" id="note"></p>
+        </section>
+      </div>
+    </div>
+
+    <section class="panel lm-suite">
+      <div class="barre">
+        <p class="eyebrow">06 — Suivi des amortissements non déduits</p>
+        <div class="actions">
+          <button class="btn ghost" id="rouvrir" type="button">Rouvrir l'exercice précédent</button>
+          <button class="btn" id="suivant" type="button">Passer à l'exercice suivant</button>
+        </div>
+      </div>
+      <div class="cadre-table">
+        <table class="lm-suivi">
+          <thead>
+            <tr><th>Clôture</th><th class="droite">À reporter, début</th><th class="droite">Dotation</th><th class="droite">Limite</th><th class="droite">Non déductible</th>
+                <th class="droite">Antérieurs imputés</th><th class="droite">À reporter, fin</th><th class="droite">Résultat fiscal</th></tr>
+          </thead>
+          <tbody id="suivi"></tbody>
+        </table>
+      </div>
+      <p class="note">« Passer à l'exercice suivant » garde l'exercice affiché dans ce tableau et reprend son montant à reporter au début de l'exercice suivant. Le suivi s'enregistre avec le dossier.</p>
+    </section>
+
+    <section class="panel lm-suite">
+      <p class="eyebrow">07 — Loi de finances pour 2027 : règles préparées</p>
+      <p class="message lm-provisoire">Provisoire, sans effet sur le résultat fiscal ni sur le justificatif. Au 29 décembre 2026, la loi est adoptée (18 décembre) mais pas promulguée : le Conseil constitutionnel est saisi. Valeurs tirées de sources secondaires, à vérifier au Journal officiel.</p>
+      <div class="lm-reforme">
+        <div>
+          <div class="champ">
+            <label for="rNature">Type de location<span class="aide">Hors tourisme : 2,5 %, 10 000 €. Tourisme : 1,5 %, 5 000 €</span></label>
+            <select id="rNature">
+              <option value="longue">Hors tourisme</option>
+              <option value="tourisme">Tourisme</option>
+            </select>
+          </div>
+          <div class="champ">
+            <label for="rValeur">Valeur des locaux<span class="aide">Hors terrain et hors meubles</span></label>
+            <input id="rValeur" class="droite" type="text" inputmode="decimal" placeholder="0,00" value="200000,00">
+          </div>
+          <div class="champ">
+            <label for="rDotation">Dotation sur les locaux<span class="aide">Part de la dotation du cadre 03, hors meubles</span></label>
+            <input id="rDotation" class="droite" type="text" inputmode="decimal" placeholder="0,00" value="8200,00">
+          </div>
+        </div>
+        <div>
+          <div class="cadre-table">
+            <table class="lm-calcul">
+              <tbody id="reforme"></tbody>
+            </table>
+          </div>
+          <p class="note">Simulation sur les chiffres de l'exercice affiché. Hypothèses à confirmer : taux et plafond appliqués aux seuls locaux, une seule activité dans le foyer fiscal, limite « loyers moins charges » maintenue. La part non déduite à partir de 2027 serait perdue ; les amortissements reportés avant 2027 resteraient utilisables jusqu'au 31 décembre 2036, dans des conditions à confirmer.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="panel lm-suite">
+      <p class="eyebrow">08 — Références</p>
+      <ul class="lm-refs" id="refs"></ul>
+    </section>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Outil indicatif : il ne remplace pas l'analyse du dossier.</span>
+    <span>Calcul effectué dans votre navigateur : vos saisies ne sont jamais envoyées.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script src="pdf.js"></script>
+<script src="lmnp-moteur.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, L = window.MoteurLmnp, $ = M.$;
+  var MONTANTS = ["loyers", "externes", "taxes", "interets", "dotation", "comptable", "stock", "imputation"];
+  var EXERCICE = ["cloture"].concat(MONTANTS), REFORME = ["rNature", "rValeur", "rDotation"];
+  var OBLIGATOIRES = { loyers: "les loyers", dotation: "la dotation (0 si le bien est entièrement amorti)", comptable: "le résultat comptable" };
+  var REFS = [
+    "CGI, art. 39 C, II-2 ; BOI-BIC-AMT-20-40-10-20, n° 40 à 100 : amortissement déduit dans la limite des loyers acquis, diminués des autres charges afférentes aux biens. La limite s'apprécie pour l'ensemble des biens loués.",
+    "BOI-BIC-AMT-20-40-10-20, n° 60 et 70 : gestion, entretien, assurance, frais de gérance, taxe foncière et intérêts d'emprunt réduisent la limite ; les frais de comptabilité et les charges générales de l'activité n'y entrent pas.",
+    "CGI, art. 39 C, II-3 ; BOI-BIC-AMT-20-40-10-30, n° 10 : les amortissements écartés se déduisent les exercices suivants, en plus de l'annuité, dans la même limite et sans durée maximale."
+  ];
+  // Exercices déjà passés : [{ cloture: "2025-12-31", loyers: "…", … }], du plus ancien au plus récent.
+  var passes = [], note = "", dernier = null;
+
+  function lisible(s) { return s.replace(/\u202f/g, "\u00a0"); }
+  function euros(c) { return lisible(M.affiche(c)) + "\u00a0€"; }
+  function texteEuros(c) { return M.affiche(c) + " Euros"; }
+
+  // Saisies → montants en centimes. Rend { e, manque, erreurs }.
+  function lit(v) {
+    var e = {}, manque = [], erreurs = [];
+    MONTANTS.forEach(function (k) {
+      var t = String(v[k] || "").trim(), c = t ? M.centimes(t) : 0;
+      if (isNaN(c) || (c < 0 && k !== "comptable")) { erreurs.push(k); c = 0; }
+      if (!t && OBLIGATOIRES[k]) manque.push(OBLIGATOIRES[k]);
+      e[k] = k === "imputation" && !t ? null : c;
+    });
+    return { e: e, manque: manque, erreurs: erreurs };
+  }
+  function saisies() { var v = {}; EXERCICE.forEach(function (k) { v[k] = $(k).value.trim(); }); return v; }
+  function pose(v) { EXERCICE.forEach(function (k) { $(k).value = v[k] || ""; }); }
+  function clotureFr(t) { var d = M.lireDate(t); return d ? M.dateFr(d) : ""; }
+
+  function ligne(corps, libelle, montant, piste, fort) {
+    var tr = document.createElement("tr"), a = document.createElement("td"), b = document.createElement("td");
+    a.textContent = libelle; b.className = "droite"; b.textContent = euros(montant);
+    if (fort) tr.className = "fort debut";
+    tr.appendChild(a); tr.appendChild(b); corps.appendChild(tr);
+    if (piste) { piste.contexte = piste.contexte || "Résultat fiscal LMNP"; piste.titre = libelle; M.pisteCalcul(b, piste); }
+  }
+  function titre(corps, texte) {
+    var tr = document.createElement("tr"), td = document.createElement("td");
+    tr.className = "titre"; td.colSpan = 2; td.textContent = texte; tr.appendChild(td); corps.appendChild(tr);
+  }
+  function liste(ul, textes) {
+    ul.textContent = "";
+    textes.forEach(function (t) { var li = document.createElement("li"); li.textContent = t; ul.appendChild(li); });
+  }
+  function minimum(l1, m1, l2, m2) { return { texte: "Le plus petit des deux montants : " + l1 + ", " + euros(m1) + " ; " + l2 + ", " + euros(m2) + "." }; }
+
+  // Pistes des montants d'un exercice, communes au tableau 04 et au suivi.
+  function pistes(e, r) {
+    var limite = [["", "Loyers", e.loyers], ["−", "Charges externes liées au bien", e.externes], ["−", "Impôts et taxes", e.taxes], ["−", "Intérêts d'emprunt", e.interets]];
+    if (r.solde < 0) limite.push(["=", "Loyers moins charges", r.solde], ["+", "Part négative ramenée à zéro", -r.solde]);
+    limite.push(["=", "Limite de déduction des amortissements", r.limite]);
+    return {
+      limite: { lignes: limite, cle: "limite" },
+      nonDeduit: { lignes: [["", "Dotations aux amortissements de l'exercice", e.dotation], ["−", "Amortissements de l'exercice déduits", r.deduit], ["=", "Amortissements non déductibles", r.nonDeduit]], cle: "nonDeduit", sources: ["deduit"] },
+      impute: r.impute < r.maximum || r.impute === 0
+        ? { texte: r.maximum === 0 ? (e.stock ? "Aucune imputation : la limite est entièrement utilisée par la dotation de l'exercice." : "Aucun amortissement antérieur à imputer.") : "Imputation choisie : " + euros(r.impute) + ", pour un maximum de " + euros(r.maximum) + ".", cle: "impute" }
+        : Object.assign(minimum("limite encore disponible", r.place, "amortissements antérieurs non déduits", e.stock), { cle: "impute" }),
+      fiscal: { lignes: [["", "Résultat comptable de l'exercice", e.comptable], ["+", "Amortissements non déductibles", r.nonDeduit], ["−", "Amortissements antérieurs imputés", r.impute], ["=", r.fiscal < 0 ? "Déficit fiscal" : "Résultat fiscal", r.fiscal]], cle: "fiscal", sources: ["nonDeduit", "impute"] },
+      stockFin: { lignes: [["", "Amortissements antérieurs non déduits", e.stock], ["+", "Amortissements non déductibles", r.nonDeduit], ["−", "Amortissements antérieurs imputés", r.impute], ["=", "Amortissements à reporter", r.stockFin]], cle: "stockFin", sources: ["nonDeduit", "impute"] }
+    };
+  }
+
+  function calcule() {
+    var v = saisies(), s = lit(v), e = s.e, cl = M.lireDate(v.cloture), alertes = [];
+    MONTANTS.forEach(function (k) { $(k).classList.toggle("erreur", s.erreurs.indexOf(k) >= 0); });
+    var complet = !s.manque.length && !s.erreurs.length, r = complet ? L.calcule(e) : null, P = r ? pistes(e, r) : null;
+    var corps = $("calcul"); corps.textContent = "";
+    note = ""; dernier = null;
+
+    if (!complet) {
+      $("sens").textContent = "Résultat fiscal";
+      $("montant").textContent = "—";
+      $("sousTitre").textContent = s.erreurs.length ? "Un montant n'est pas lisible : corrigez le champ en rouge." : "À renseigner : " + s.manque.join(", ") + ".";
+    } else {
+      $("sens").textContent = r.fiscal < 0 ? "Déficit fiscal" : "Bénéfice fiscal";
+      $("montant").textContent = euros(Math.abs(r.fiscal));
+      $("sousTitre").textContent = r.nonDeduit ? "Dont " + euros(r.nonDeduit) + " d'amortissements réintégrés, à reporter sur les exercices suivants."
+        : r.impute ? "Après imputation de " + euros(r.impute) + " d'amortissements antérieurs." : "Amortissements de l'exercice déduits en totalité.";
+
+      titre(corps, "Limite de déduction des amortissements");
+      ligne(corps, "Limite (loyers moins charges)", r.limite, P.limite);
+      ligne(corps, "Amortissements de l'exercice déduits", r.deduit, Object.assign(minimum("dotation de l'exercice", e.dotation, "limite de déduction", r.limite), { cle: "deduit", sources: ["limite"] }));
+      titre(corps, "Du résultat comptable au résultat fiscal");
+      ligne(corps, "Résultat comptable de l'exercice", e.comptable);
+      ligne(corps, "+ Amortissements non déductibles, article 39 C (case 330)", r.nonDeduit, P.nonDeduit);
+      ligne(corps, "− Amortissements antérieurs imputés", r.impute, P.impute);
+      ligne(corps, r.fiscal < 0 ? "Déficit fiscal" : "Résultat fiscal", r.fiscal, P.fiscal, true);
+      titre(corps, "Suivi et contrôle");
+      ligne(corps, "Amortissements à reporter sur l'exercice suivant", r.stockFin, P.stockFin);
+      ligne(corps, "Autres charges du résultat comptable (honoraires, CFE…)", r.autresCharges, {
+        lignes: [["", "Loyers moins charges", r.solde], ["−", "Dotations aux amortissements de l'exercice", e.dotation], ["−", "Résultat comptable de l'exercice", e.comptable], ["=", "Autres charges", r.autresCharges]],
+        note: "Contrôle : ce montant doit correspondre aux charges non saisies dans l'outil, nettes des autres produits."
+      });
+
+      if (r.autresCharges < 0) alertes.push("Le résultat comptable dépasse de " + euros(-r.autresCharges) + " ce que donnent les montants saisis : un produit manque dans les loyers, ou une charge est saisie en trop.");
+      if (r.solde < 0) alertes.push("Les charges dépassent les loyers : la limite est nulle et toute la dotation est réintégrée, sans aller au-delà.");
+      if (e.imputation !== null && e.imputation > r.maximum) alertes.push("Imputation ramenée au maximum possible : " + euros(r.maximum) + ".");
+      else if (r.impute < r.maximum) alertes.push("Imputation inférieure au maximum : " + euros(r.maximum - r.impute) + " de plus pourraient être déduits cette année.");
+      if (r.impute && r.fiscal < 0) alertes.push("L'imputation des amortissements antérieurs crée ou augmente un déficit, à cause des charges hors limite (honoraires, CFE). À arbitrer : les amortissements se reportent sans durée, le déficit LMNP pendant dix ans.");
+    }
+    if (!cl) alertes.push("Date de clôture à renseigner.");
+    if (L.concerne(cl) && !L.REFORME.enVigueur) alertes.push("Exercice clos à partir du 1er janvier 2027 : résultat calculé avec les règles d'avant la loi de finances pour 2027. Il devra être refait si la loi est promulguée.");
+    liste($("alertes"), alertes);
+    M.navigationFleches(corps, ".a-piste");
+
+    if (r) {
+      var phrases = ["Résultat fiscal LMNP de l'exercice" + (cl ? " clos le " + M.dateFr(cl) : "") + ", règles antérieures à la loi de finances pour 2027.",
+        "Limite de déduction des amortissements (CGI, art. 39 C) : loyers de " + texteEuros(e.loyers) + ", moins charges externes liées au bien de " + texteEuros(e.externes) + ", impôts et taxes de " + texteEuros(e.taxes) + " et intérêts d'emprunt de " + texteEuros(e.interets) + ", soit " + texteEuros(r.limite) + (r.solde < 0 ? " (charges supérieures aux loyers)" : "") + ".",
+        "Dotation de l'exercice : " + texteEuros(e.dotation) + ", déduite pour " + texteEuros(r.deduit) + " ; amortissements non déductibles à réintégrer : " + texteEuros(r.nonDeduit) + ".",
+        "Amortissements antérieurs imputés : " + texteEuros(r.impute) + " sur " + texteEuros(e.stock) + ".",
+        "Résultat comptable de " + texteEuros(e.comptable) + ", " + (r.fiscal < 0 ? "déficit" : "résultat") + " fiscal de " + texteEuros(Math.abs(r.fiscal)) + ".",
+        "Amortissements à reporter sur l'exercice suivant : " + texteEuros(r.stockFin) + "."];
+      note = M.aLaLigne(phrases.join(" "));
+      dernier = { dossier: $("dossier").value.trim(), cloture: cl, e: e, r: r, alertes: alertes };
+    }
+    M.afficheNote($("note"), note || "La note s'affichera une fois les montants renseignés.");
+    $("copierNote").disabled = !note;
+    $("pdf").disabled = !dernier;
+    $("etatNote").textContent = "";
+    $("suivant").disabled = !(r && cl);
+    $("rouvrir").disabled = !passes.length;
+    dessineSuivi(v, r);
+    dessineReforme(e, r);
+  }
+
+  // ---------- Suivi par exercice ----------
+  function dessineSuivi(v, r) {
+    var corps = $("suivi"); corps.textContent = "";
+    var rang = function (x, encours) {
+      var e = lit(x).e, q = L.calcule(e), p = pistes(e, q), tr = document.createElement("tr"), quand = clotureFr(x.cloture) || "Exercice affiché";
+      if (encours) tr.className = "encours";
+      var td = function (t, piste, nom) {
+        var c = document.createElement("td"); c.textContent = t; tr.appendChild(c);
+        if (nom) c.className = "droite";
+        if (piste) { delete piste.cle; delete piste.sources; piste.contexte = "Exercice clos le " + quand; piste.titre = nom; M.pisteCalcul(c, piste); }
+      };
+      td(quand);
+      td(euros(e.stock), null, "À reporter, début"); td(euros(e.dotation), null, "Dotation");
+      td(euros(q.limite), p.limite, "Limite"); td(euros(q.nonDeduit), p.nonDeduit, "Non déductible"); td(euros(q.impute), p.impute, "Antérieurs imputés");
+      td(euros(q.stockFin), p.stockFin, "À reporter, fin"); td(euros(q.fiscal), p.fiscal, "Résultat fiscal");
+      corps.appendChild(tr);
+    };
+    passes.forEach(function (x) { rang(x); });
+    if (r) rang(v, true);
+    if (corps.children.length) M.navigationFleches(corps, ".a-piste");
+  }
+  function copie(l) { return l.map(function (x) { return Object.assign({}, x); }); }
+  function change(texte, faire) {
+    var avant = { v: saisies(), passes: copie(passes) };
+    faire(); calcule(); prevenir();
+    M.annulable(texte, function () { passes = avant.passes; pose(avant.v); calcule(); prevenir(); });
+  }
+  // Les champs sont remplis par la page : le bandeau « Exemple » et l'état du dossier suivent.
+  function prevenir() { $("cloture").dispatchEvent(new Event("input", { bubbles: true })); }
+  $("suivant").addEventListener("click", function () {
+    var v = saisies(), s = lit(v), d = M.lireDate(v.cloture);
+    if (!d || s.manque.length || s.erreurs.length) return;
+    change("Exercice clos le " + M.dateFr(d) + " gardé dans le suivi.", function () {
+      passes.push(v);
+      var bissextile = function (a) { return a % 4 === 0 && (a % 100 !== 0 || a % 400 === 0); };
+      var jour = d.m === 2 && d.j >= 28 ? (bissextile(d.a + 1) ? 29 : 28) : d.j;
+      pose({ cloture: $("cloture").type === "date" ? (d.a + 1) + "-" + M.deux(d.m) + "-" + M.deux(jour) : M.dateFr({ a: d.a + 1, m: d.m, j: jour }), stock: (L.calcule(s.e).stockFin / 100).toFixed(2).replace(".", ",") });
+    });
+    $("loyers").focus();
+  });
+  $("rouvrir").addEventListener("click", function () {
+    if (!passes.length) return;
+    change("Exercice clos le " + clotureFr(passes[passes.length - 1].cloture) + " rouvert.", function () { pose(passes.pop()); });
+  });
+  M.etatDossier({
+    lit: function () { return copie(passes); },
+    ecrit: function (l) { passes = Array.isArray(l) ? copie(l) : []; calcule(); }
+  });
+  document.addEventListener("mini-outils-reinitialise", function () { passes = []; setTimeout(calcule, 0); });
+  document.addEventListener("mini-outils-vide", function () { passes = []; calcule(); });
+
+  // ---------- Loi de finances pour 2027 : simulation, sans effet sur le résultat ----------
+  function dessineReforme(e, r) {
+    var corps = $("reforme"), valeur = M.centimes($("rValeur").value), dot = M.centimes($("rDotation").value); corps.textContent = "";
+    var vMal = isNaN(valeur) || valeur < 0, dMal = isNaN(dot) || dot < 0 || (!!r && dot > e.dotation);
+    $("rValeur").classList.toggle("erreur", vMal); $("rDotation").classList.toggle("erreur", dMal);
+    if (!r || vMal || dMal) { titre(corps, !r ? "Renseignez d'abord l'exercice (cadres 02 et 03)." : dMal && dot > e.dotation ? "La dotation sur les locaux dépasse la dotation totale du cadre 03." : "Un montant n'est pas lisible."); return; }
+    var q = L.projette(e, { nature: $("rNature").value, valeur: valeur, dotationLocaux: dot }), ctx = "Simulation 2027, provisoire";
+    var taux = M.affiche(q.regle.taux).replace(/0$/, "") + " %";
+    var l = function (nom, m, piste, fort) { piste.contexte = ctx; ligne(corps, nom, m, piste, fort); };
+    l("Plafond sur les locaux", q.plafond, q.auTaux > q.regle.plafond ? { texte: "Valeur des locaux × " + taux + " = " + euros(q.auTaux) + ", ramenés au plafond de " + euros(q.regle.plafond) + " par an et par foyer fiscal." }
+      : { lignes: [["", "Valeur des locaux", valeur], ["×", taux], ["=", "Plafond sur les locaux", q.plafond]] });
+    l("Amortissement admis, meubles compris", q.admis, { lignes: [["", "Dotation sur les locaux, dans le plafond", q.locaux], ["+", "Dotation sur les meubles", q.meubles], ["=", "Amortissement admis, meubles compris", q.admis]] });
+    l("Amortissement déductible en 2027", q.deduit, minimum("amortissement admis", q.admis, "limite de déduction", q.limite), true);
+    l("Amortissement perdu, sans report", q.perdu, { lignes: [["", "Dotations aux amortissements de l'exercice", e.dotation], ["−", "Amortissement déductible en 2027", q.deduit], ["=", "Amortissement perdu, sans report", q.perdu]] });
+    l("Déduction en moins par rapport aux règles actuelles", q.ecart, { lignes: [["", "Amortissements de l'exercice déduits", q.deduitActuel], ["−", "Amortissement déductible en 2027", q.deduit], ["=", "Déduction en moins", q.ecart]] });
+    M.navigationFleches(corps, ".a-piste");
+  }
+
+  // ---------- Note et justificatif ----------
+  $("copierNote").addEventListener("click", function () {
+    M.pressePapiers(note, function () { $("etatNote").textContent = "Note copiée"; }, function () { $("etatNote").textContent = "Copie impossible dans ce navigateur"; });
+  });
+  function justificatif(d) {
+    var f = window.MiniPdf.fiche("Résultat fiscal LMNP"), e = d.e, r = d.r, mt = function (c) { return M.affiche(c) + " €"; };
+    f.section("Identification");
+    f.ligne("Dossier", d.dossier).ligne("Clôture de l'exercice", d.cloture ? M.dateFr(d.cloture) : "").ligne("Règles appliquées", "Avant la loi de finances pour 2027");
+    f.section("Limite de déduction des amortissements (CGI, art. 39 C)");
+    f.ligne("Loyers", mt(e.loyers)).ligne("− Charges externes liées au bien, hors honoraires", mt(e.externes)).ligne("− Impôts et taxes, hors CET", mt(e.taxes)).ligne("− Intérêts d'emprunt", mt(e.interets));
+    f.ligne("= Limite" + (r.solde < 0 ? " (charges supérieures aux loyers)" : ""), mt(r.limite), { gras: true });
+    f.ligne("Dotations aux amortissements de l'exercice", mt(e.dotation)).ligne("Amortissements de l'exercice déduits", mt(r.deduit));
+    f.section("Du résultat comptable au résultat fiscal");
+    f.ligne("Résultat comptable de l'exercice", mt(e.comptable)).ligne("+ Amortissements non déductibles, article 39 C (case 330)", mt(r.nonDeduit)).ligne("− Amortissements antérieurs imputés", mt(r.impute));
+    f.total(r.fiscal < 0 ? "Déficit fiscal" : "Résultat fiscal", mt(r.fiscal));
+    f.section("Suivi des amortissements non déduits");
+    var rangs = passes.map(function (x) { return [clotureFr(x.cloture), lit(x).e]; }).concat([[d.cloture ? M.dateFr(d.cloture) : "—", e]]).map(function (x) {
+      var q = L.calcule(x[1]); return [x[0], M.affiche(x[1].stock), M.affiche(x[1].dotation), M.affiche(q.nonDeduit), M.affiche(q.impute), M.affiche(q.stockFin)];
+    });
+    f.tableau([{ nom: "Clôture", largeur: 74 }, { nom: "Début", largeur: 85, droite: true }, { nom: "Dotation", largeur: 85, droite: true }, { nom: "Non déductible", largeur: 85, droite: true },
+               { nom: "Imputé", largeur: 85, droite: true }, { nom: "À reporter", largeur: 85, droite: true }], rangs);
+    if (d.alertes.length) { f.section("Points d'attention"); d.alertes.forEach(function (t) { f.texte(t); }); }
+    f.section("Références");
+    REFS.forEach(function (t) { f.texte(t); });
+    return f;
+  }
+  $("pdf").insertAdjacentHTML("afterbegin", M.icone("telecharger", 16));
+  $("pdf").addEventListener("click", function () {
+    if (!dernier) return;
+    justificatif(dernier).telecharger(window.MiniPdf.nomFichier(["Résultat fiscal LMNP", dernier.cloture ? dernier.cloture.a : "", dernier.dossier].filter(Boolean).join(" ")) + ".pdf");
+    $("etatNote").textContent = "Justificatif téléchargé";
+  });
+  window.justificatifPdf = function () { return dernier ? justificatif(dernier) : null; };
+
+  liste($("refs"), REFS);
+  ["dossier"].concat(EXERCICE, REFORME).forEach(function (id) { $(id).addEventListener("input", calcule); $(id).addEventListener("change", calcule); });
+  calcule();
+})();
+</script>
+</body>
+</html>
