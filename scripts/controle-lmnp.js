@@ -33,7 +33,7 @@ d = L.deficits([{ a: 2015, montant: 50000 }], [{ a: 2026, fiscal: 90000 }]);
 assert.deepStrictEqual([d[0].impute, d[0].perdu, d[0].imposable], [0, 50000, 90000]);
 
 // Balance : classement des comptes du plan du cabinet, puis montants repris.
-[["706000", "", "loyers", false], ["708300", "", "loyers", false], ["752000", "", "loyers", false], ["758000", "", "loyers", true], ["757000", "", "hors", true], ["775000", "", "hors", true],
+[["706000", "", "loyers", false], ["708300", "", "loyers", false], ["752000", "", "loyers", false], ["758000", "", "loyers", true], ["757000", "", "hors", true], ["758700", "Indemnités d'assurance", "hors", true], ["628100", "Cotisations professionnelles", "hors", true], ["628000", "Divers", "externes", false], ["775000", "", "hors", true],
  ["606100", "", "externes", false], ["614000", "", "externes", false], ["616610", "", "externes", false], ["622610", "Honoraires comptable", "hors", false], ["622600", "Honoraires", "hors", false], ["622600", "Honoraires de gérance", "externes", false],
  ["622800", "Honoraires de gestion", "externes", false], ["627800", "Frais bancaires", "externes", true], ["635110", "Cotisation foncière des entreprises", "hors", false], ["635100", "Taxe foncière", "taxes", false], ["635120", "Taxes foncières", "taxes", false],
  ["635130", "", "taxes", false], ["661100", "", "interets", false], ["681120", "", "dotation", false], ["681000", "", "dotation", true], ["681700", "", "hors", true], ["641000", "", "hors", true], ["695000", "", "hors", true]

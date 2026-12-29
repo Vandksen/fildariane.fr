@@ -111,7 +111,7 @@
         <section class="panel">
           <p class="eyebrow">03 — Loyers et charges du bien</p>
           <div class="champ">
-            <label for="loyers">Loyers<span class="aide">Comptes 70 et 75 : loyers acquis et charges refacturées au locataire</span></label>
+            <label for="loyers">Loyers<span class="aide">Comptes 70 et 75 : loyers acquis et charges refacturées au locataire, hors indemnités d'assurance</span></label>
             <input id="loyers" class="droite" type="text" inputmode="decimal" placeholder="0,00" value="14400,00">
           </div>
           <div class="champ">
@@ -428,7 +428,7 @@
         note: "Contrôle : ce montant doit correspondre aux charges non saisies dans l'outil, nettes des autres produits."
       });
 
-      if (r.autresCharges < 0) alertes.push("Le résultat comptable dépasse de " + euros(-r.autresCharges) + " ce que donnent les montants saisis : un produit manque dans les loyers, ou une charge est saisie en trop.");
+      if (r.autresCharges < 0) alertes.push("Le résultat comptable dépasse de " + euros(-r.autresCharges) + " ce que donnent les montants saisis : soit un produit n'est pas un loyer (indemnité d'assurance, cession), soit un loyer manque, soit une charge est saisie en trop.");
       if (r.solde < 0) alertes.push("Les charges dépassent les loyers : la limite est nulle et toute la dotation est réintégrée, sans aller au-delà.");
       if (e.imputation !== null && e.imputation > r.maximum) alertes.push("Imputation ramenée au maximum possible : " + euros(r.maximum) + ".");
       else if (r.impute < r.maximum) alertes.push("Imputation inférieure au maximum : " + euros(r.maximum - r.impute) + " de plus pourraient être déduits cette année.");
@@ -643,8 +643,10 @@
   }
   function ditBalance() {
     var b = lue.b, n = lue.soldes.length, a = [], s = function (x) { return x > 1 ? "s" : ""; }, doutes = Object.keys(lue.doutes).length;
+    // Totaux de classe (« 6 ») et ligne « C » d'une balance ACDCompta : écartés à raison, pas à signaler.
+    var rejets = Math.max(0, b.rejets - $("balance").value.split(/\r?\n/).filter(function (x) { return /^\s*[1-9C]\t[^A-Za-z]*$/.test(x); }).length);
     var ecart = Math.round((lue.cle === "p" ? b.ecartP : b.ecartN) * 100), t = L.reprend(lue.soldes, lue.retenu);
-    $("etatBalance").textContent = n + " compte" + s(n) + " de charges et de produits lu" + s(n) + (b.sixColonnes ? ", soldes de clôture d'une balance à six colonnes" : "") + (b.retourne ? ", signes inversés" : "") + (b.rejets ? " ; " + b.rejets + " ligne" + s(b.rejets) + " ignorée" + s(b.rejets) : "") + ".";
+    $("etatBalance").textContent = n + " compte" + s(n) + " de charges et de produits lu" + s(n) + (b.sixColonnes ? ", soldes de clôture d'une balance à six colonnes" : "") + (b.retourne ? ", signes inversés" : "") + (rejets ? " ; " + rejets + " ligne" + s(rejets) + " ignorée" + s(rejets) : "") + ".";
     if (doutes) a.push(doutes + " classement" + s(doutes) + " à vérifier dans le cadre 06.");
     if (!lue.date) a.push("Date de clôture non lue dans la balance : vérifiez celle du cadre 01.");
     if (b.sens === "inconnu") a.push("Sens des soldes non reconnu : vérifiez les montants.");

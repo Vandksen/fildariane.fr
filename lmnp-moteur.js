@@ -79,6 +79,9 @@
     if (/^63/.test(c) && /taxes? foncieres?|ordures menageres/.test(t)) return { poste: "taxes", doute: false };
     if (/^62/.test(c) && /comptab|juridique|avocat/.test(t)) return { poste: "hors", doute: false };
     if (/^62/.test(c) && /gerance|gestion locative|conciergerie/.test(t)) return { poste: "externes", doute: false };
+    // Une indemnité d'assurance n'est pas un loyer acquis, une cotisation professionnelle pas une charge du bien : à confirmer.
+    if (/^75/.test(c) && /indemnit|sinistre/.test(t)) return { poste: "hors", doute: true };
+    if (/^628/.test(c) && /cotisation|adhesion/.test(t)) return { poste: "hors", doute: true };
     for (var i = 0; i < CLASSEMENT.length; i++) if (CLASSEMENT[i][0].test(c)) return { poste: CLASSEMENT[i][1], doute: CLASSEMENT[i][2] };
     return null;
   }
