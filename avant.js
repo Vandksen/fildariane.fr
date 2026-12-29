@@ -38,9 +38,10 @@
   } catch (e) { /* stockage indisponible : commun.js s'en charge */ }
 })();
 
-/* Animation d'Ariane, commune à l'écran de chargement (ci-dessous) et à l'écran de veille (commun.js, ecranVeille), 1.194.6.
-   Les deux animations sont liées : mêmes textes, même taille d'Ariane et du texte, mêmes couleurs, même flottement.
-   Toute modification se fait ici, une seule fois. Fiche des textes : documentation/fiche-textes-chargement.md (non publiée). */
+/* Animation d'Ariane, commune à l'écran de chargement (ci-dessous) et à l'écran de veille (commun.js, ecranVeille), 1.222.0.
+   Les deux animations sont liées : mêmes textes, même scène (Ariane, barre, phrase), mêmes couleurs, même mouvement,
+   mêmes touches. Tout se règle ici, une seule fois ; chaque écran ne garde que ses différences (barre et fin pour le
+   chargement, plein écran pour la veille). Fiche des textes : documentation/fiche-textes-chargement.md (non publiée). */
 window.FilArianeAnimation = {
   taches: ["Amortissement des immobilisations", "Vidage du 471", "Relance des clients", "Préparation de la TVA", "Lettrage des fournisseurs",
     "Rapprochement bancaire", "Calcul des charges constatées d'avance", "Pointage de la caisse", "Équilibrage de la balance",
@@ -52,13 +53,25 @@ window.FilArianeAnimation = {
     "Digestion des pastis tomates",
     "Sieste dans la salle serveur"],
   pas: 1100,   // une phrase toutes les 1,1 s (10 % plus lent qu'à une par seconde, 1.194.21)
-  // Suite des messages, commune aux deux animations (1.194.22) : des groupes de trois phrases tirés au hasard,
-  // soit une comptable et deux d'humour, soit deux comptables et une d'humour, la phrase comptable en tête.
-  // Chaque liste est mélangée et parcourue sans répétition avant d'être reprise.
+  logo: "images/fil-ariane-logo.svg",
+  // Suite des messages (1.194.22) : des groupes de trois phrases tirés au hasard, soit une comptable et deux d'humour,
+  // soit deux comptables et une d'humour, la phrase comptable en tête. Chaque liste est remélangée à chaque tour
+  // (1.222.0), sans que le nouveau tour commence par la dernière phrase du précédent.
   // humour() donne une phrase d'humour qui clôt le groupe en cours (dernier message de l'écran de chargement).
   serie: function () {
-    var A = this, t = A.melange(A.taches), h = A.melange(A.humour), i = 0, j = 0, groupe = [];
-    var compta = function () { return t[i++ % t.length] + "…"; }, drole = function () { return h[j++ % h.length] + "…"; };
+    var A = this, groupe = [];
+    var pioche = function (liste) {
+      var tour = [], derniere = null;
+      return function () {
+        if (!tour.length) {
+          tour = A.melange(liste);
+          if (tour.length > 1 && tour[0] === derniere) tour.push(tour.shift());
+        }
+        derniere = tour.shift();
+        return derniere + "…";
+      };
+    };
+    var compta = pioche(A.taches), drole = pioche(A.humour);
     return {
       suivant: function () {
         if (!groupe.length) groupe = Math.random() < 0.5 ? ["c", "h", "h"] : ["c", "c", "h"];
@@ -68,70 +81,135 @@ window.FilArianeAnimation = {
     };
   },
   melange: function (l) { l = l.slice(); for (var i = l.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = l[i]; l[i] = l[j]; l[j] = t; } return l; },
-  // Styles partagés de la scène (#id) : Ariane, texte, apparence sombre, flottement.
+  // Styles de la scène (#id), communs aux deux écrans. Couleurs du thème du site (commun.css), avec leur valeur en secours.
   css: function (id) {
-    var s = "#" + id;
-    return s + "{background:#F4EFE3;color:#1B2450}" +
-      s + " .ariane{width:123px;height:130px;background:#1B2450;-webkit-mask:url(images/fil-ariane-logo.svg) center/contain no-repeat;mask:url(images/fil-ariane-logo.svg) center/contain no-repeat}" +
-      s + " .tache{min-height:22px;font:500 15.7px/22px 'Inter Tight',system-ui,sans-serif;color:#5B6280;letter-spacing:.01em;text-align:center;padding:0 24px}" +
-      "html.theme-sombre " + s + "{background:#0E1328;color:#E9E6DC}html.theme-sombre " + s + " .ariane{background:#E9E6DC}html.theme-sombre " + s + " .tache{color:#A7ADC4}" +
+    var s = "#" + id, ENTREE = "cubic-bezier(.2,.7,.2,1)", SORTIE = "cubic-bezier(.4,0,.2,1)";
+    return s + "{position:fixed;inset:0;z-index:2147483000;display:flex;align-items:center;justify-content:center;" +
+        "background:var(--cream,#F4EFE3);color:var(--ink,#1B2450);opacity:1;transition:opacity 320ms " + SORTIE + "}" +
+      s + " .corps{display:flex;flex-direction:column;align-items:center;gap:22px;transition:transform 320ms " + SORTIE + "}" +
+      // Sortie : l'écran s'efface et son contenu monte de 4 px. Il garde les clics jusqu'à sa suppression :
+      // le clic qui suit un toucher ne traverse pas vers la page.
+      s + ".fin{opacity:0}" + s + ".fin .corps{transform:translateY(-4px)}" +
+      s + ".avant{opacity:0}" +
+      s + " .ariane{width:123px;height:130px;background:var(--ink,#1B2450);" +
+        "-webkit-mask:url(" + this.logo + ") center/contain no-repeat;mask:url(" + this.logo + ") center/contain no-repeat;" +
+        "animation:ariane-entree 500ms " + ENTREE + " both,ariane-flotte 3s ease-in-out 500ms infinite}" +
+      s + " .barre{width:180px;height:3px;border-radius:3px;background:color-mix(in srgb,var(--ink,#1B2450) 14%,transparent);overflow:hidden}" +
+      s + " .barre i{display:block;height:100%;width:100%;background:var(--blue-texte,#1136DB);border-radius:3px;transform-origin:left;transform:scaleX(0)}" +
+      s + " .tache{margin:-8px 0 0;min-height:22px;font:500 15.7px/22px 'Inter Tight',system-ui,sans-serif;color:var(--muted,#565D78);" +
+        "letter-spacing:.01em;text-align:center;padding:0 24px;opacity:1;transform:none;" +
+        "transition:opacity 240ms " + ENTREE + ",transform 240ms " + ENTREE + "}" +
+      s + " .tache.sort{opacity:0;transition:opacity 160ms ease}" +
+      s + " .tache.vient{opacity:0;transform:translateY(3px);transition:none}" +
+      s + " .aide{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}" +
+      "@keyframes ariane-entree{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}" +
       "@keyframes ariane-flotte{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}" +
-      s + " .ariane{animation:ariane-flotte 3s ease-in-out infinite}" +
-      "@media (prefers-reduced-motion: reduce){" + s + " .ariane{animation:none !important}}";
+      // Très petits téléphones : place pour deux lignes, sans que la scène saute d'une phrase à l'autre.
+      "@media (max-width:359px){" + s + " .tache{min-height:44px;padding:0 16px;text-wrap:balance}}" +
+      "@media (prefers-reduced-motion: reduce){" + s + " .ariane{animation:ariane-apparait 500ms ease both}" +
+        s + " .tache.vient{transform:none}" + s + ".fin .corps{transform:none}}" +
+      "@keyframes ariane-apparait{from{opacity:0}to{opacity:1}}" +
+      // Contraste élevé (couleurs forcées) : Ariane et la barre restent visibles.
+      "@media (forced-colors: active){" + s + " .ariane{forced-color-adjust:none;background:CanvasText}" +
+        s + " .barre{outline:1px solid CanvasText}" + s + " .barre i{forced-color-adjust:none;background:Highlight}}" +
+      "@media print{" + s + "{display:none}}";
+  },
+  // Scène commune. o : { id, duree (ms, barre de chargement ; sans durée, barre invisible à la même place), nb (nombre
+  // de phrases, la dernière d'humour ; sans nb, sans fin), delaiEcoutes (ms avant qu'un clic ou une touche ferme),
+  // attributs (de l'écran), aide (texte lu par un lecteur d'écran), apparition (fondu d'entrée de l'écran),
+  // surFermeture (au début de la sortie), apresFermeture (écran retiré) }.
+  // Renvoie { element, ferme }.
+  scene: function (o) {
+    var A = this, serie = A.serie(), style = document.createElement("style");
+    style.textContent = A.css(o.id) + (o.duree ?
+      "#" + o.id + " .barre i{animation:ariane-barre " + o.duree + "ms forwards;animation-timing-function:cubic-bezier(.5,0,.85,.6);" +
+        "animation-timing-function:linear(0,.09 15%,.2 35%,.3 55%,.4 70%,.58 82%,.8 92%,1)}" +   // régulière, puis accélération finale
+      "@keyframes ariane-barre{from{transform:scaleX(0)}to{transform:scaleX(1)}}" :
+      "#" + o.id + " .barre{visibility:hidden}");
+    document.head.appendChild(style);
+    var e = document.createElement("div");
+    e.id = o.id;
+    Object.keys(o.attributs || {}).forEach(function (k) { e.setAttribute(k, o.attributs[k]); });
+    e.innerHTML = '<div class="corps" aria-hidden="true"><div class="ariane"></div><div class="barre"><i></i></div><p class="tache"></p></div>' +
+      (o.aide ? '<span class="aide" id="' + o.id + '-aide">' + o.aide + '</span>' : "");
+    if (o.apparition) e.classList.add("avant");
+    document.body.appendChild(e);
+    if (o.apparition) requestAnimationFrame(function () { requestAnimationFrame(function () { e.classList.remove("avant"); }); });
+    // Phrases : sortie en fondu (160 ms), puis entrée (240 ms, 3 px). La première vient 150 ms après Ariane.
+    var tache = e.querySelector(".tache"), vues = 0, minuteur = null, attente = null;
+    var montre = function (texte) {
+      tache.classList.add("vient"); tache.textContent = texte;
+      void tache.offsetWidth;   // fixe l'état de départ avant le fondu d'entrée
+      tache.classList.remove("vient");
+    };
+    var change = function () {
+      vues++;
+      var texte = o.nb && vues >= o.nb ? serie.humour() : serie.suivant();
+      if (o.nb && vues >= o.nb) clearInterval(minuteur);
+      if (vues === 1) return montre(texte);
+      tache.classList.add("sort");
+      attente = setTimeout(function () { tache.classList.remove("sort"); montre(texte); }, 160);
+    };
+    var depart = setTimeout(function () { change(); minuteur = setInterval(change, A.pas); }, 150);
+    // Touches : une touche de modification seule (Maj, Ctrl, Alt, Cmd) ne ferme pas ; les autres ferment. Leur effet
+    // sur la page est bloqué sauf avec une touche de modification (Cmd+P imprime) et pour Tab (le focus avance).
+    var MODIF = /^(Shift|Control|Alt|AltGraph|Meta|OS|CapsLock|Fn)$/, fini = false;
+    var ferme = function (ev) {
+      if (fini) return;
+      if (ev && ev.type === "keydown") {
+        if (MODIF.test(ev.key)) return;
+        if (!(ev.ctrlKey || ev.metaKey || ev.altKey) && ev.key !== "Tab") ev.preventDefault();
+      }
+      fini = true;
+      if (o.surFermeture) o.surFermeture();
+      clearTimeout(depart); clearTimeout(attente); clearInterval(minuteur);
+      ["pointerdown", "keydown"].forEach(function (t) { document.removeEventListener(t, ferme, true); });
+      e.classList.add("fin");
+      setTimeout(function () { e.remove(); style.remove(); if (o.apresFermeture) o.apresFermeture(); }, 360);
+    };
+    // Les clics qui atteignent l'écran (fin d'un toucher, double clic pendant le fondu) s'y arrêtent.
+    e.addEventListener("click", function (ev) { ev.preventDefault(); ev.stopPropagation(); });
+    setTimeout(function () {
+      if (!fini) ["pointerdown", "keydown"].forEach(function (t) { document.addEventListener(t, ferme, true); });
+    }, o.delaiEcoutes || 0);
+    return { element: e, ferme: ferme };
   }
 };
+// Ariane est le premier dessin de l'écran de chargement : on le demande dès maintenant (mode CORS, comme un masque).
+(function () {
+  try {
+    var l = document.createElement("link");
+    l.rel = "preload"; l.as = "image"; l.href = window.FilArianeAnimation.logo; l.crossOrigin = "anonymous";
+    document.head.appendChild(l);
+  } catch (err) { /* sans préchargement */ }
+})();
 
 /* Écran de chargement (1.190.0) : à l'ouverture du site, une fois par session (onglet), ordinateur et téléphone.
-   Fond crème, Ariane au centre, petite barre qui se remplit, et une tâche comptable qui change sous la barre.
+   Fond crème, Ariane au centre, petite barre qui se remplit, et des phrases qui changent sous la barre.
    Il est factice : la page se charge derrière lui. 3,5 s, ou moins : un clic, une touche ou un toucher le passent.
-   Pas dans un cadre (panneau du Plan de comptes), ni dans une fenêtre à part, ni à l'impression. */
+   Pas dans un cadre (panneau du Plan de comptes), ni dans une fenêtre à part, ni à l'impression.
+   Onglet ouvert en arrière-plan : il attend que l'onglet soit affiché, et n'est plus joué au-delà de 10 s (1.222.0). */
 (function () {
   try {
     var CLE = "fil-ariane-chargement-vu", DUREE = 3500;
     if (window.filArianeRedirige || window.top !== window || /[?&]fenetre(=|&|$)/.test(location.search) || sessionStorage.getItem(CLE) || !document.body) return;
-    sessionStorage.setItem(CLE, "1");
-    var reduit = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduit) DUREE = 1750;
+    if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) DUREE = 1750;
     var A = window.FilArianeAnimation;
-    // Nombre de phrases qui tiennent dans la durée (la dernière reste lisible au moins 0,6 s). La dernière est toujours
-    // une phrase d'humour : avec 3 phrases, comptable, humour, humour ou comptable, comptable, humour.
-    var NB = Math.max(1, Math.floor((DUREE - 600) / A.pas) + 1), serie = A.serie();
-    var style = document.createElement("style");
-    style.textContent =
-      A.css("chargement") +   // Ariane, texte, couleurs, sombre, flottement : communs avec l'écran de veille
-      "#chargement{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;" +
-      "opacity:1;transition:opacity .35s ease;cursor:default}" +
-      "#chargement.fin{opacity:0;pointer-events:none}" +
-      "#chargement .ariane{animation:chargement-entree .5s ease both,ariane-flotte 3s ease-in-out .5s infinite}" +   // entrée, puis flottement commun
-      "#chargement .barre{width:180px;height:3px;border-radius:3px;background:rgba(27,36,80,.14);overflow:hidden}" +
-      "#chargement .barre i{display:block;height:100%;width:100%;background:#1136DB;border-radius:3px;transform-origin:left;transform:scaleX(0);animation:chargement-barre " + DUREE + "ms linear forwards}" +
-      "#chargement .tache{margin:-8px 0 0}" +
-      "@keyframes chargement-barre{0%{transform:scaleX(0);animation-timing-function:cubic-bezier(.3,.2,.6,1)}72%{transform:scaleX(.38);animation-timing-function:cubic-bezier(.7,0,1,.5)}100%{transform:scaleX(1)}}" +   // lente, puis accélération finale
-      "@keyframes chargement-entree{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}" +
-      // Apparence sombre (classe theme-sombre posée plus haut) : bleu nuit du site, Ariane et texte crème, barre bleu clair.
-      "html.theme-sombre #chargement .barre{background:rgba(233,230,220,.16)}" +
-      "html.theme-sombre #chargement .barre i{background:#9DB0FF}" +
-      "@media print{#chargement{display:none}}";
-    document.head.appendChild(style);
-    var e = document.createElement("div");
-    e.id = "chargement"; e.setAttribute("role", "status"); e.setAttribute("aria-label", "Chargement du Fil d’Ariane");
-    e.innerHTML = '<div class="ariane" aria-hidden="true"></div><div class="barre" aria-hidden="true"><i></i></div><p class="tache"></p>';
-    document.body.appendChild(e);
-    // Dernier message : une note d'humour (1.194.4), affichée un peu avant la fin pour avoir le temps d'être lue.
-    var tache = e.querySelector(".tache"), pas = A.pas;   // une tâche par seconde : le temps de la lire
-    var vues = 0;
-    var change = function () { tache.textContent = ++vues >= NB ? serie.humour() : serie.suivant(); if (vues >= NB) clearInterval(minuteur); };   // humour en dernier
-    var minuteur = setInterval(change, pas);
-    change();
-    var fini = false;
-    var termine = function () {
-      if (fini) return; fini = true;
-      clearInterval(minuteur);
-      e.classList.add("fin");
-      ["click", "keydown", "touchstart"].forEach(function (t) { document.removeEventListener(t, termine, true); });
-      setTimeout(function () { e.remove(); style.remove(); }, 400);
+    var lance = function () {
+      sessionStorage.setItem(CLE, "1");
+      // Nombre de phrases qui tiennent dans la durée (la dernière reste lisible au moins 0,6 s), la dernière d'humour.
+      var NB = Math.max(1, Math.floor((DUREE - 600) / A.pas) + 1);
+      // Tout l'écran est masqué aux lecteurs d'écran : la page est déjà prête derrière lui, et ses phrases ne
+      // décrivent pas de vraies actions.
+      var sc = A.scene({ id: "chargement", duree: DUREE, nb: NB, attributs: { "aria-hidden": "true" } });
+      setTimeout(sc.ferme, DUREE + 150);
     };
-    setTimeout(termine, DUREE + 150);
-    ["click", "keydown", "touchstart"].forEach(function (t) { document.addEventListener(t, termine, true); });
+    if (document.visibilityState !== "hidden") return lance();
+    var visible = function () {
+      if (document.visibilityState === "hidden") return;
+      document.removeEventListener("visibilitychange", visible);
+      if (!(window.performance && performance.now() > 10000) && !sessionStorage.getItem(CLE)) lance();
+    };
+    document.addEventListener("visibilitychange", visible);
   } catch (err) { /* stockage indisponible : pas d'écran de chargement */ }
 })();

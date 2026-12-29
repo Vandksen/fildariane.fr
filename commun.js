@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.221.0";
+  var VERSION = "1.222.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -373,44 +373,28 @@ window.MiniOutils = (function () {
   // Écran de veille (1.194.0) : même dessin que l'écran de chargement (avant.js), sans barre, sans fin.
   // Plein écran ; un clic, une touche, un toucher ou la sortie du plein écran le ferment.
   function ecranVeille() {
-    // Liée à l'écran de chargement : textes, taille, couleurs, rythme et flottement viennent de FilArianeAnimation (avant.js).
+    // Même scène que l'écran de chargement (FilArianeAnimation.scene, avant.js) : textes, composition, couleurs,
+    // mouvement et touches sont communs. Propre à la veille : sans fin, plein écran, pointeur masqué, fenêtre modale.
     var A = window.FilArianeAnimation;
     if (!A || document.getElementById("veille")) return;
-    var serie = A.serie();
-    var style = document.createElement("style");
-    style.textContent = A.css("veille") +
-      "#veille{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:22px;cursor:none;opacity:0;transition:opacity .5s ease}" +
-      "#veille.visible{opacity:1}" +
-      "#veille .tache{margin:0}";
-    document.head.appendChild(style);
-    var e = document.createElement("div");
-    e.id = "veille"; e.setAttribute("role", "dialog"); e.setAttribute("aria-label", "Écran de veille. Un clic ou une touche pour revenir.");
-    e.innerHTML = '<div class="ariane" aria-hidden="true"></div><p class="tache"></p>';
-    document.body.appendChild(e);
-    var tache = e.querySelector(".tache"), sortie = false;
-    // Groupes de trois au hasard : 1 comptable et 2 d'humour, ou 2 comptables et 1 d'humour (suite commune, avant.js).
-    var change = function () { tache.textContent = serie.suivant(); };
-    change();
-    var minuteur = setInterval(change, A.pas);
-    requestAnimationFrame(function () { e.classList.add("visible"); });
+    var bouton = document.getElementById("entree-veille");
+    var sortiePleinEcran = function () { if (!document.fullscreenElement) sc.ferme(); };
+    var sc = A.scene({
+      id: "veille", apparition: true, delaiEcoutes: 400,   // le clic qui l'a lancé ne la referme pas
+      attributs: { role: "dialog", "aria-modal": "true", "aria-label": "Écran de veille", "aria-describedby": "veille-aide", tabindex: "-1" },
+      aide: "Un clic ou une touche pour revenir.",
+      surFermeture: function () {
+        document.removeEventListener("fullscreenchange", sortiePleinEcran);
+        try { if (document.fullscreenElement) document.exitFullscreen().catch(function () {}); } catch (err) {}
+      },
+      apresFermeture: function () { if (bouton && bouton.offsetParent) bouton.focus({ preventScroll: true }); }
+    });
+    var e = sc.element;
+    e.style.cursor = "none";
+    e.focus({ preventScroll: true });
+    // Les touches et clics passent par la scène ; la sortie du plein écran (Échap) ferme aussi, dès l'ouverture.
+    document.addEventListener("fullscreenchange", sortiePleinEcran);
     try { if (document.documentElement.requestFullscreen && !document.fullscreenElement) document.documentElement.requestFullscreen().catch(function () {}); } catch (err) {}
-    var EVTS = ["click", "keydown", "touchstart", "mousedown"];
-    var ferme = function (ev) {
-      if (sortie) return; sortie = true;
-      if (ev && ev.type === "keydown") ev.preventDefault();
-      clearInterval(minuteur);
-      EVTS.forEach(function (t) { document.removeEventListener(t, ferme, true); });
-      document.removeEventListener("fullscreenchange", horsPleinEcran);
-      try { if (document.fullscreenElement) document.exitFullscreen().catch(function () {}); } catch (err) {}
-      e.classList.remove("visible");
-      setTimeout(function () { e.remove(); style.remove(); var b = document.getElementById("entree-veille"); if (b && b.offsetParent) b.focus({ preventScroll: true }); }, 500);
-    };
-    var horsPleinEcran = function () { if (!document.fullscreenElement) ferme(); };
-    // Le clic qui l'a lancé ne doit pas le refermer : les écoutes partent un instant après.
-    setTimeout(function () {
-      EVTS.forEach(function (t) { document.addEventListener(t, ferme, true); });
-      document.addEventListener("fullscreenchange", horsPleinEcran);
-    }, 400);
   }
   function icone(nom, taille, classe) {
     taille = taille || 16;
