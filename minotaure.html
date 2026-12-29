@@ -1631,12 +1631,11 @@ dialog.presentation::backdrop { background: var(--voile-fenetre); }
   // ---------- Accès PRO ----------
   affiche();
   // ---------- Présentation du projet (30 secondes) ----------
-  // Ouverte seule à la première visite, puis par le bouton. Le temps s'arrête 3 secondes à chaque geste dans la fenêtre.
-  var DUREE = 30, CLE_VUE = "minotaure-presentation-vue", horloge = null;
+  // Ouverte seule à chaque ouverture de l'outil (sauf lien direct vers une vue), et par le bouton. Le temps s'arrête 3 secondes à chaque geste dans la fenêtre.
+  var DUREE = 30, horloge = null;
   function ouvrePresentation() {
     var d = $("presentation"), f = $("minoDefile"), reste = DUREE, geste = 0;
     if (d.open || document.querySelector("dialog[open]")) return;
-    try { localStorage.setItem(CLE_VUE, "1"); } catch (e) { }
     function dit() { $("minoJauge").style.transform = "scaleX(" + Math.max(0, reste / DUREE) + ")"; }
     d.onpointermove = d.onpointerdown = d.onkeydown = function () { geste = Date.now(); };
     f.onscroll = function () { geste = Date.now(); f.style.setProperty("--y", (f.scrollTop * 440 / f.clientWidth).toFixed(1)); };
@@ -1648,9 +1647,9 @@ dialog.presentation::backdrop { background: var(--voile-fenetre); }
   $("presentation").addEventListener("click", function (e) { if (e.target === this) this.close(); });
   $("minoCroix").addEventListener("click", function () { $("presentation").close(); });
   $("ouvrePresentation").addEventListener("click", ouvrePresentation);
-  function premiereVisite() { var vu = "1"; try { vu = localStorage.getItem(CLE_VUE); } catch (e) { } if (vu || location.hash) return; (function attend(n) { if (document.getElementById("chargement") && n) setTimeout(attend, 300, n - 1); else if (!location.hash) ouvrePresentation(); })(40); }
+  function presenteOuverture() { if (location.hash) return; (function attend(n) { if (document.getElementById("chargement") && n) setTimeout(attend, 300, n - 1); else if (!location.hash) ouvrePresentation(); })(40); }
 
-  window.MiniCompte.verrouPro("minotaure", $("zonePro"), function () { premiereVisite(); return charge.apply(this, arguments); });
+  window.MiniCompte.verrouPro("minotaure", $("zonePro"), function () { presenteOuverture(); return charge.apply(this, arguments); });
 })();
 </script>
 </body>
