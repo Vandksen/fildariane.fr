@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.212.1";
+  var VERSION = "1.212.2";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -1016,7 +1016,7 @@ window.MiniOutils = (function () {
     if (!suite.length) return;
     var bloc = document.createElement("details");
     bloc.className = "mode-emploi";
-    bloc.innerHTML = "<summary>Comment ça marche</summary>";
+    bloc.innerHTML = '<summary class="btn ghost">Comment ça marche</summary>';
     premier.parentNode.insertBefore(bloc, premier.nextSibling);
     suite.forEach(function (p) { bloc.appendChild(p); });
   }
