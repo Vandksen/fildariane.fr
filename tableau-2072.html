@@ -41,7 +41,9 @@
 .tp-table col.c-compte { width: 78px; } .tp-table col.c-mt { width: 108px; } .tp-table col.c-obs { width: 210px; }
 .tp-table { table-layout: fixed; }
 .tp-classement tr.doute td { background: var(--voile-attention); }
-.tp-classement td:nth-child(4) { min-width: 230px; }
+.tp-classement td:nth-child(4) { min-width: 270px; }
+.tp-classement .menu-liste[data-icone] input { padding: 0 26px 0 34px; }
+.tp-classement :is(.menu-liste[data-icone="interdit"] .icone-champ, li[data-icone="interdit"], li[data-icone="interdit"] svg) { color: var(--rouge-etiquette); }
 .tp-classement td:nth-child(5) { min-width: 240px; }
 .tp-saisie { width: 100%; height: 34px; box-sizing: border-box; padding: 0 8px; font: 14px var(--sans); color: var(--ink); background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: var(--rayon-m); }
 textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size: 12px; line-height: 1.35; resize: vertical; }
@@ -223,6 +225,8 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
 (function () {
   "use strict";
   var M = window.MiniOutils, $ = M.$, F = window.MoteurFec, T = window.Moteur2072, X = window.Exports2072;
+  // Icône de chaque section (dictionnaire de commun.js), le même jeu que dans LMNP.
+  var ICONES = { loyers: "loyers", admin: "dossier", copro: "appartement", entretien: "entretien", assurance: "securite", taxes: "tampon", interets: "pourcentage", hors: "interdit" };
   var NOM_HORS = "Non repris", SIGNES = { a: 1, b: -1, c: -1, d: 1 };
   var BOFIP = { "BOI-RFPI-BASE-10-10": 5809, "BOI-RFPI-BASE-20-10": 5804, "BOI-BIC-BASE-10-20-10": 7747 };
   var REFS = ["CGI, art. 28, 29 et 31 : revenu foncier net, recettes et charges déductibles.",
@@ -427,7 +431,7 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
     l.forEach(function (x) {
       var tr = el("tr", x.doute ? "doute" : ""), td = el("td"), sel = el("select", "tp-saisie"), motif = el("td", "", x.motif);
       tr.appendChild(el("td", "compte", x.compte)); tr.appendChild(el("td", "", x.libelle)); tr.appendChild(el("td", "droite", M.affiche(x.solde)));
-      T.SECTIONS.concat({ cle: T.HORS, nom: NOM_HORS }).forEach(function (s) { if (T.permis(x.compte, s.cle)) sel.appendChild(new Option(s.nom, s.cle)); });
+      T.SECTIONS.concat({ cle: T.HORS, nom: NOM_HORS }).forEach(function (s) { if (!T.permis(x.compte, s.cle)) return; var o = new Option(s.nom, s.cle); o.setAttribute("data-icone", ICONES[s.cle]); sel.appendChild(o); });
       sel.value = x.section; sel.setAttribute("aria-label", "Section du compte " + x.compte);
       sel.addEventListener("change", function () { if (!sel.isConnected || !t) return; choix[x.compte] = sel.value; tr.className = ""; motif.textContent = "Classé par vous"; calcule(); });
       td.appendChild(sel); tr.appendChild(td); tr.appendChild(motif); corps.appendChild(tr);

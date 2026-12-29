@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.214.1";
+  var VERSION = "1.214.2";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -4065,25 +4065,42 @@ window.MiniOutils = (function () {
   document.addEventListener("DOMContentLoaded", recoitFec);
   function boutonNaviguer() {
     var page = pageCourante();
-    // Outils dont le FEC se dépose ailleurs que dans la page (fenêtre d'import) : le bouton se pose
-    // à côté de l'élément nommé, et la zone de dépôt est cherchée dans toute la page.
-    var AILLEURS = { "juridique-annuel.html": "#ouvrirImport" };
+    // Outils où le bloc ne se pose pas sous la zone de dépôt : fenêtre d'import (Juridique annuel), réglages repliés
+    // une fois le fichier lu (Minotaure). Il se pose alors après l'élément nommé.
+    var AILLEURS = { "juridique-annuel.html": "#cadreChiffres > .barre", "minotaure.html": "#resumeDepot" };
     if ((LIT_FEC.indexOf(page) === -1 && !AILLEURS[page]) || page === "navigateur-fec.html") return;
-    var zones = document.querySelectorAll(AILLEURS[page] ? ".lecteur-depot" : "#contenu .lecteur-depot");
+    var zones = document.querySelectorAll("#contenu .lecteur-depot");
+    if (!zones.length) zones = document.querySelectorAll(".lecteur-depot");
     if (!zones.length) return;
-    var b = document.createElement("button");
-    b.type = "button"; b.className = "btn ghost petit naviguer-fec"; b.hidden = true;
-    b.innerHTML = icone("lien", 14) + "Naviguer dans ce FEC";
+    // Bloc « FEC lu » (modèle choisi par Simon, 29/12/2026) : coche bleue, fichier lu, puis le bouton sur toute la largeur.
+    // Il reprend le message de lecture de l'outil (.lecteur-etat sous la première zone), qui reste lu par les lecteurs d'écran.
+    var bloc = document.createElement("div"), b = document.createElement("button");
+    bloc.className = "fec-lu" + (AILLEURS[page] ? " large" : ""); bloc.hidden = true;
+    bloc.innerHTML = '<div class="fec-lu-fichier" aria-hidden="true">' + icone("valide", 18) + "<p><strong></strong><span></span></p></div>";
+    b.type = "button"; b.className = "naviguer-fec";
+    b.innerHTML = icone("livre", 18) + '<span>Naviguer dans ce FEC</span><span class="fec-lu-fleche" aria-hidden="true">→</span>';
     b.title = "Ouvrir le Navigateur de comptabilité dans une nouvelle fenêtre, avec le FEC déposé";
     b.addEventListener("click", function () {
       var l = Object.keys(fecDeposes).map(function (k) { return fecDeposes[k]; });
       if (l.length) naviguerFec(l);
     });
-    // Sous la dernière zone de dépôt, après sa ligne d'état ; ou à côté de l'élément nommé dans AILLEURS.
-    var der = zones[zones.length - 1], apres = AILLEURS[page] && document.querySelector(AILLEURS[page]) || der;
-    if (!AILLEURS[page]) while (apres.nextElementSibling && apres.nextElementSibling.matches(".lecteur-etat, .lecteur-suivi")) apres = apres.nextElementSibling;
-    apres.parentNode.insertBefore(b, apres.nextSibling);
-    var montre = function () { b.hidden = !Object.keys(fecDeposes).length; };
+    bloc.appendChild(b);
+    var suivant = zones[0], etat = null;
+    while (!etat && (suivant = suivant.nextElementSibling) && !suivant.matches(".lecteur-depot")) etat = suivant.matches(".lecteur-etat") ? suivant : suivant.querySelector(".lecteur-etat");
+    var apres = AILLEURS[page] ? document.querySelector(AILLEURS[page]) : !etat ? zones[0] : etat.closest(".lecteur-suivi") || etat;
+    apres.parentNode.insertBefore(bloc, apres.nextSibling);
+    // « Fichier lu : X.txt, 532 lignes. » devient « FEC lu, 532 lignes » et « X.txt » ; une lecture en cours ou refusée garde son message.
+    var montre = function () {
+      var noms = Object.keys(fecDeposes).map(function (k) { return fecDeposes[k].name; });
+      var m = etat ? /^(Fichier lu|FEC lu|Deux FEC lus)\s:\s([\s\S]+)$/.exec(etat.textContent) : noms.length ? ["", "Fichier importé", noms.join(", ")] : null;
+      bloc.hidden = !m || !noms.length;
+      if (etat) etat.classList.toggle("sr-only", !bloc.hidden);
+      if (bloc.hidden) return;
+      var n = /, ([\d\s]+ lignes?)\.$/.exec(m[2]);
+      bloc.querySelector("strong").textContent = m[1].replace("Fichier lu", "FEC lu") + (n ? ", " + n[1] : "");
+      bloc.querySelector("p span").textContent = n ? m[2].slice(0, n.index) : m[2].replace(/^(\S.*\.(?:txt|csv|tsv))\.$/i, "$1");
+    };
+    if (etat) new MutationObserver(montre).observe(etat, { childList: true, characterData: true, subtree: true });
     var releve = function (zone, liste) {
       var f = Array.prototype.filter.call(liste || [], function (x) { return /\.(txt|csv|tsv)$/i.test(x.name); });
       if (!f.length) return;
