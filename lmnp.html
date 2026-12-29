@@ -31,6 +31,12 @@
   .lm-calcul tr.fort td { font-weight: 700; }
   .lm-refs { margin: 0; padding-left: 18px; }
   .lm-refs li { margin: 4px 0; }
+  .lm-barres { display: grid; gap: 8px; margin: 16px 0 4px; font-size: 13px; }
+  .lm-barres[hidden] { display: none; }
+  .lm-barres div { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; }
+  .lm-barres i { display: flex; height: 14px; border-radius: var(--rayon-s); background: var(--chip); overflow: hidden; }
+  .lm-barres b { background: var(--blue); }
+  .lm-barres b.exces { background: var(--attention-texte); }
   .lm-classement { min-width: 0; width: 100%; }
   .lm-classement td.droite, .lm-classement th.droite { white-space: nowrap; padding-right: 20px; }
   .lm-classement tr.doute td { background: var(--voile-attention); }
@@ -75,7 +81,7 @@
     <p class="eyebrow">Location meublée non professionnelle — régime réel</p>
     <h1>LMNP, <em>résultat fiscal.</em></h1>
     <p class="lead">Cet outil passe du résultat comptable au résultat fiscal d'un loueur en meublé non professionnel. Collez la balance de l'exercice, vérifiez le classement des comptes : le résultat est calculé aussitôt. L'outil donne la limite de déduction des amortissements (article 39 C du CGI), le montant à réintégrer, puis impute les amortissements des années précédentes quand la limite le permet. Il suit aussi les déficits reportables, année par année.</p>
-    <p class="lead">Règles en vigueur avant la loi de finances pour 2027. Les nouvelles règles sont préparées dans le cadre 10, sans effet sur le résultat.</p>
+    <p class="lead">Règles en vigueur avant la loi de finances pour 2027. Les nouvelles règles sont préparées dans le cadre 11, sans effet sur le résultat.</p>
 
     <div class="grille">
 
@@ -164,7 +170,21 @@
         </section>
 
         <section class="panel">
-          <p class="eyebrow">06 — Classement des comptes</p>
+          <p class="eyebrow">06 — Amortissement déductible et amortissement comptable</p>
+          <p class="note" id="phraseAmort"></p>
+          <div class="lm-barres" id="barresAmort" aria-hidden="true">
+            <div><span>Déductible</span><i><b id="barreDeductible"></b></i></div>
+            <div><span>Comptable</span><i><b id="barreComptable"></b><b class="exces" id="barreExces"></b></i></div>
+          </div>
+          <div class="cadre-table">
+            <table class="lm-calcul">
+              <tbody id="amort"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">07 — Classement des comptes</p>
           <p class="aide-bloc">Les comptes 6 et 7 lus dans la balance. Changez un classement s'il ne convient pas : le résultat suit. Fond coloré : à vérifier. «&nbsp;Hors limite 39 C&nbsp;» : compris dans le résultat comptable, mais pas dans la limite.</p>
           <div class="cadre-table" id="cadreComptes">
             <table class="lm-classement">
@@ -177,7 +197,7 @@
 
         <section class="panel">
           <div class="barre">
-            <p class="eyebrow">07 — Note de calcul</p>
+            <p class="eyebrow">08 — Note de calcul</p>
             <div class="actions">
               <span class="etat" id="etatNote" role="status"></span>
               <button class="btn ghost" id="copierNote" type="button">Copier la note</button>
@@ -191,7 +211,7 @@
 
     <section class="panel lm-suite">
       <div class="barre">
-        <p class="eyebrow">08 — Suivi des amortissements non déduits</p>
+        <p class="eyebrow">09 — Suivi des amortissements non déduits</p>
         <div class="actions">
           <button class="btn ghost" id="rouvrir" type="button">Rouvrir l'exercice précédent</button>
           <button class="btn" id="suivant" type="button">Passer à l'exercice suivant</button>
@@ -210,7 +230,7 @@
     </section>
 
     <section class="panel lm-suite">
-      <p class="eyebrow">09 — Déficits reportables</p>
+      <p class="eyebrow">10 — Déficits reportables</p>
       <div class="lm-reforme">
         <div>
           <p class="lm-titre" id="titreDeficits">Déficits antérieurs non imputés</p>
@@ -275,7 +295,7 @@
     </section>
 
     <section class="panel lm-suite">
-      <p class="eyebrow">10 — Loi de finances pour 2027 : règles préparées</p>
+      <p class="eyebrow">11 — Loi de finances pour 2027 : règles préparées</p>
       <p class="message lm-provisoire">Provisoire, sans effet sur le résultat fiscal ni sur le justificatif. Au 29 décembre 2026, la loi est adoptée (18 décembre) mais pas promulguée : le Conseil constitutionnel est saisi. Valeurs tirées de sources secondaires, à vérifier au Journal officiel.</p>
       <div class="lm-reforme">
         <div>
@@ -307,7 +327,7 @@
     </section>
 
     <section class="panel lm-suite">
-      <p class="eyebrow">11 — Références</p>
+      <p class="eyebrow">12 — Références</p>
       <ul class="lm-refs" id="refs"></ul>
     </section>
   </div>
@@ -387,7 +407,7 @@
     limite.push(["=", "Limite de déduction des amortissements", r.limite]);
     return {
       limite: { lignes: limite, cle: "limite" },
-      nonDeduit: { lignes: [["", "Dotations aux amortissements de l'exercice", e.dotation], ["−", "Amortissements de l'exercice déduits", r.deduit], ["=", "Amortissements non déductibles", r.nonDeduit]], cle: "nonDeduit", sources: ["deduit"] },
+      nonDeduit: { lignes: [["", "Dotations aux amortissements de l'exercice", e.dotation], ["−", "Amortissements de l'exercice déduits", r.deduit], ["=", "Amortissements non déductibles", r.nonDeduit]], cle: "nonDeduit" },
       impute: r.impute < r.maximum || r.impute === 0
         ? { texte: r.maximum === 0 ? (e.stock ? "Aucune imputation : la limite est entièrement utilisée par la dotation de l'exercice." : "Aucun amortissement antérieur à imputer.") : "Imputation choisie : " + euros(r.impute) + ", pour un maximum de " + euros(r.maximum) + ".", cle: "impute" }
         : Object.assign(minimum("limite encore disponible", r.place, "amortissements antérieurs non déduits", e.stock), { cle: "impute" }),
@@ -413,9 +433,6 @@
       $("sousTitre").textContent = r.nonDeduit ? "Dont " + euros(r.nonDeduit) + " d'amortissements réintégrés, à reporter sur les exercices suivants."
         : r.impute ? "Après imputation de " + euros(r.impute) + " d'amortissements antérieurs." : "Amortissements de l'exercice déduits en totalité.";
 
-      titre(corps, "Limite de déduction des amortissements");
-      ligne(corps, "Limite (loyers moins charges)", r.limite, P.limite);
-      ligne(corps, "Amortissements de l'exercice déduits", r.deduit, Object.assign(minimum("dotation de l'exercice", e.dotation, "limite de déduction", r.limite), { cle: "deduit", sources: ["limite"] }));
       titre(corps, "Du résultat comptable au résultat fiscal");
       ligne(corps, "Résultat comptable de l'exercice", e.comptable);
       ligne(corps, "+ Amortissements non déductibles, article 39 C (case 330)", r.nonDeduit, P.nonDeduit);
@@ -465,9 +482,39 @@
     $("etatNote").textContent = "";
     $("suivant").disabled = !(r && cl);
     $("rouvrir").disabled = !passes.length;
+    dessineAmort(v, s);
     dessineSuivi(v, r);
     dessineDeficits(D, r);
     dessineReforme(e, r);
+  }
+
+  // ---------- Amortissement déductible et amortissement comptable ----------
+  // Ne demande que les loyers et la dotation : le résultat comptable n'entre pas dans la comparaison.
+  function dessineAmort(v, s) {
+    var corps = $("amort"), phrase = $("phraseAmort"), e = s.e, pret = !!v.loyers && !!v.dotation && !s.erreurs.length; corps.textContent = "";
+    $("barresAmort").hidden = !pret || !(e.dotation || e.loyers);
+    if (!pret) { phrase.textContent = "Renseignez les loyers et la dotation (cadres 03 et 04), ou collez une balance."; return; }
+    var r = L.calcule(e), exces = r.nonDeduit, marge = r.limite - r.deduit, ctx = "Amortissement déductible";
+    var l = function (nom, m, piste, fort) { if (piste) piste.contexte = ctx; ligne(corps, nom, m, piste, fort); };
+    phrase.textContent = exces ? "L'amortissement comptable dépasse de " + euros(exces) + " l'amortissement déductible : l'excédent est réintégré et reporté."
+      : marge ? "L'amortissement comptable est entièrement déductible. Il reste " + euros(marge) + " de marge pour les amortissements antérieurs."
+      : "L'amortissement comptable est égal à l'amortissement déductible : rien à réintégrer.";
+    var max = Math.max(r.limite, e.dotation) || 1, large = function (id, m) { $(id).style.width = (m * 100 / max) + "%"; };
+    large("barreDeductible", r.limite); large("barreComptable", r.deduit); large("barreExces", exces);
+    titre(corps, "Selon les loyers et les charges");
+    l("Loyers", e.loyers);
+    l("− Charges externes liées au bien", e.externes);
+    l("− Impôts et taxes", e.taxes);
+    l("− Intérêts d'emprunt", e.interets);
+    l("Amortissement déductible (limite de l'article 39 C)", r.limite, pistes(e, r).limite, true);
+    titre(corps, "Comparaison avec la comptabilité");
+    // Ordre des lignes : celui de la soustraction affichée ensuite.
+    if (exces) l("Amortissement comptable de l'exercice", e.dotation);
+    l((exces ? "− " : "") + "Amortissement déductible", r.limite, pistes(e, r).limite);
+    if (!exces) l("− Amortissement comptable de l'exercice", e.dotation);
+    if (exces) l("Excédent à réintégrer (case 330)", exces, { lignes: [["", "Amortissement comptable de l'exercice", e.dotation], ["−", "Amortissement déductible", r.limite], ["=", "Excédent à réintégrer", exces]] }, true);
+    else l("Marge pour les amortissements antérieurs", marge, { lignes: [["", "Amortissement déductible", r.limite], ["−", "Amortissement comptable de l'exercice", e.dotation], ["=", "Marge", marge]] }, true);
+    M.navigationFleches(corps, ".a-piste");
   }
 
   // ---------- Suivi par exercice ----------
@@ -647,7 +694,7 @@
     var rejets = Math.max(0, b.rejets - $("balance").value.split(/\r?\n/).filter(function (x) { return /^\s*[1-9C]\t[^A-Za-z]*$/.test(x); }).length);
     var ecart = Math.round((lue.cle === "p" ? b.ecartP : b.ecartN) * 100), t = L.reprend(lue.soldes, lue.retenu);
     $("etatBalance").textContent = n + " compte" + s(n) + " de charges et de produits lu" + s(n) + (b.sixColonnes ? ", soldes de clôture d'une balance à six colonnes" : "") + (b.retourne ? ", signes inversés" : "") + (rejets ? " ; " + rejets + " ligne" + s(rejets) + " ignorée" + s(rejets) : "") + ".";
-    if (doutes) a.push(doutes + " classement" + s(doutes) + " à vérifier dans le cadre 06.");
+    if (doutes) a.push(doutes + " classement" + s(doutes) + " à vérifier dans le cadre 07.");
     if (!lue.date) a.push("Date de clôture non lue dans la balance : vérifiez celle du cadre 01.");
     if (b.sens === "inconnu") a.push("Sens des soldes non reconnu : vérifiez les montants.");
     if (b.colonnesEnTrop) a.push(b.colonnesEnTrop + " colonnes de montants trouvées : vérifiez celle qui est reprise.");
