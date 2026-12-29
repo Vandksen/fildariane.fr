@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.211.0";
+  var VERSION = "1.212.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -1004,7 +1004,7 @@ window.MiniOutils = (function () {
   // En-tête court : sur un outil, le titre et une phrase. Les paragraphes d'introduction suivants
   // (mode d'emploi) passent dans un bloc « Comment ça marche », replié, juste dessous. Il s'ouvre à droite (panneauAide).
   function enteteCourt() {
-    if (!outilPage()) return;
+    if (!outilPage() || document.querySelector("details.mode-emploi")) return;   // mode d'emploi déjà écrit dans la page
     var h1 = document.querySelector("main > .conteneur > h1");
     if (!h1) return;
     var premier = h1.nextElementSibling;
@@ -1033,7 +1033,7 @@ window.MiniOutils = (function () {
       if (!large && ouvert()) ferme(false);
       if (large) { bloc.open = false; lien.setAttribute("role", "button"); lien.setAttribute("aria-expanded", String(ouvert())); }
       else { lien.removeAttribute("role"); lien.removeAttribute("aria-expanded"); }
-      corps.classList.toggle("aide-pousse", ouvert() && window.innerWidth - LARGEUR - (corps.classList.contains("menu-ferme") ? 0 : 260) - (corps.classList.contains("avec-filtres") && f ? f.offsetWidth : 0) >= MINI);
+      corps.classList.toggle("aide-pousse", ouvert() && window.innerWidth - LARGEUR - (corps.classList.contains("menu-ferme") || !$("menu") ? 0 : 260) - (corps.classList.contains("avec-filtres") && f ? f.offsetWidth : 0) >= MINI);
     };
     // La page change de largeur : ce qui s'y mesure se recale, le panneau compris.
     var recale = function () { place(); window.dispatchEvent(new Event("resize")); };

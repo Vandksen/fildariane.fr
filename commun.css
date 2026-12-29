@@ -420,6 +420,11 @@ html.theme-sombre #menu :is(.groupe.outil, .pliable.deplie) .entree[aria-current
 .mode-emploi[open] summary::before { transform: none; }
 .mode-emploi summary:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 3px; border-radius: 4px; }
 .mode-emploi > p { margin: 10px 0 0; }
+/* Mode d'emploi en rubriques, écrit dans la page : déplié sur place sur téléphone, sinon dans le panneau de droite. */
+.mode-emploi > section { margin-top: 16px; }
+.mode-emploi > section ~ section { padding-top: 14px; border-top: 1px solid var(--blue-texte); }
+.mode-emploi > section h2 { margin: 0 0 6px; font: 700 15px/1.35 var(--sans); letter-spacing: 0; color: var(--ink); }
+.mode-emploi > section p { margin: 0 0 8px; font-size: 15px; line-height: 1.55; }
 /* Ligne de confiance en bas d'un outil (commun.js, ligneConfiance). */
 .ligne-confiance { margin: 32px 0 0; padding-top: 14px; border-top: 1px solid var(--line); font-size: 13px; color: var(--muted); }
 .ligne-confiance a { color: var(--blue-texte); text-underline-offset: 3px; }
@@ -2149,6 +2154,8 @@ dialog.raccourcis kbd { display: inline-block; min-width: 24px; padding: 2px 7px
    Il pousse la page (aide-pousse) ou, si l'écran est trop étroit, passe dessus avec une ombre. */
 #panneau-aide { position: fixed; z-index: 27; top: var(--bandeau, 0px); right: 0; bottom: 0; width: 380px; display: flex; flex-direction: column; background: var(--cream); border-left: 1px solid var(--line); }
 #panneau-aide[hidden] { display: none; }
+body.aide-pousse .entete-client { margin-right: 380px; }   /* espace client : son bandeau se resserre aussi */
+body.espace-client.aide-pousse #contenu { margin-right: calc(380px / var(--zoom)) !important; }   /* ses pages annulent les marges de #contenu */
 body.aide-ouverte:not(.aide-pousse) #panneau-aide { z-index: 42; box-shadow: var(--ombre-bulle); }
 #panneau-aide .aide-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 14px 12px 20px; border-bottom: 1px solid var(--line); }
 #panneau-aide .aide-tete strong { font-size: 16px; font-weight: 500; color: var(--blue-texte); }
@@ -2162,7 +2169,7 @@ body.aide-ouverte:not(.aide-pousse) #panneau-aide { z-index: 42; box-shadow: var
 /* Plan de comptes : son aide passe sur une colonne dans le panneau. */
 #panneau-aide .aide-corps > div { display: block; margin: 0; padding: 0; background: none; font-size: 15px; line-height: 1.55; }
 #panneau-aide .aide-corps section h2 { margin: 0 0 8px; font: 700 15px/1.35 var(--sans); letter-spacing: 0; color: var(--ink); }
-#panneau-aide .aide-corps :is(section, div) > p { margin: 0 0 10px; }
+#panneau-aide .aide-corps :is(section, div) > p { margin: 0 0 10px; font-size: 15px; line-height: 1.55; color: var(--ink); max-width: none; }
 /* Les panneaux de droite (aide, règles du LMNP, explication de Minotaure) ont la même tête et les mêmes rubriques :
    le trait de la tête prolonge celui de la barre du haut (52 px, à l'échelle de la page), un trait bleu sépare les rubriques. */
 :is(.aide-tete, .regles-tete, .explication-tete) { box-sizing: border-box; flex: none; height: calc(52px * var(--zoom, 1)); padding-top: 0 !important; padding-bottom: 0 !important; }
