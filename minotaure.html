@@ -228,14 +228,13 @@ dialog.presentation::backdrop { background: var(--voile-fenetre); }
 .mino-texte li { padding: 9px 0; border-top: 1px solid color-mix(in srgb, var(--on-blue) 28%, transparent); }
 .mino-texte .mino-defi { padding: 12px 14px; border-radius: var(--rayon-m); background: var(--on-blue); color: var(--blue); } .mino-defi strong { display: block; } .mino-defi strong:first-child { font-size: 17px; } .mino-defi strong:last-child { margin-top: 6px; }
 .mino-texte .mino-credit { margin: 0; font-size: 12px; color: var(--on-blue-muted); }
-.mino-jauge { flex: none; margin-top: 6px; height: 4px; width: 100%; background: var(--on-blue); transform-origin: 0 50%; transition: transform .25s linear; }
 .presentation .mino-croix { position: absolute; z-index: 2; top: 8px; right: 8px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--rayon-bouton); background: color-mix(in srgb, var(--bleu-nuit) 45%, transparent); color: var(--on-blue); cursor: pointer; }
 .mino-temps { position: absolute; z-index: 2; top: 8px; left: 8px; padding: 6px 12px; border-radius: var(--rayon-bouton); background: color-mix(in srgb, var(--bleu-nuit) 45%, transparent); font-size: 14px; font-variant-numeric: tabular-nums; line-height: 1.4; pointer-events: none; }
 .presentation .mino-croix:hover { background: var(--bleu-nuit); }
 .presentation button:focus-visible { outline: 2px solid var(--on-blue); outline-offset: 2px; }
 .ouvre-presentation { margin-left: auto; padding: 0; min-height: 52px; border: 0; background: none; font: inherit; font-size: 14px; color: var(--blue-texte); cursor: pointer; }
 .ouvre-presentation:hover { text-decoration: underline; } .ouvre-presentation + .lien-liste { margin-left: 12px; }
-@media (prefers-reduced-motion: reduce) { .mino-scene img { transform: translateY(-22.8%); } .mino-jauge { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .mino-scene img { transform: translateY(-22.8%); } }
 </style>
 </head>
 <body>
@@ -495,7 +494,6 @@ dialog.presentation::backdrop { background: var(--voile-fenetre); }
       <p class="mino-credit">Tableau de George Frederic Watts, « The Minotaur », 1885, teinté en bleu.</p>
     </div>
   </div>
-  <span class="mino-jauge" id="minoJauge" aria-hidden="true"></span>
 </dialog>
 <footer class="site-footer">
   <div class="conteneur">
@@ -1633,18 +1631,17 @@ dialog.presentation::backdrop { background: var(--voile-fenetre); }
   // ---------- Accès PRO ----------
   affiche();
   // ---------- Présentation du projet (30 secondes) ----------
-  // Ouverte seule à chaque ouverture de l'outil (sauf lien direct vers une vue), et par le bouton. Le temps restant s'affiche en secondes et sur la barre.
-  // Il s'arrête 3 secondes quand on fait défiler le texte, qu'on clique ou qu'on tape dans la fenêtre ; bouger la souris ne l'arrête pas.
+  // Ouverte seule à chaque ouverture de l'outil (sauf lien direct vers une vue), et par le bouton. Le temps restant s'affiche en haut, en secondes ;
+  // aucun geste ne l'arrête (il attend seulement que l'onglet soit à l'écran).
   var DUREE = 30, horloge = null;
   function ouvrePresentation() {
-    var d = $("presentation"), f = $("minoDefile"), reste = DUREE, geste = 0;
+    var d = $("presentation"), f = $("minoDefile"), reste = DUREE;
     if (d.open || document.querySelector("dialog[open]")) return;
-    function dit(pause) { $("minoJauge").style.transform = "scaleX(" + Math.max(0, reste / DUREE) + ")"; $("minoTemps").textContent = pause ? "Pause, " + Math.ceil(reste) + " s" : Math.ceil(reste) + " s"; }
-    d.onpointerdown = d.onkeydown = function () { geste = Date.now(); };
-    f.onscroll = function () { geste = Date.now(); f.style.setProperty("--y", (f.scrollTop * 440 / f.clientWidth).toFixed(1)); };
+    function dit() { $("minoTemps").textContent = Math.ceil(reste) + " s"; }
+    f.onscroll = function () { f.style.setProperty("--y", (f.scrollTop * 440 / f.clientWidth).toFixed(1)); };
     dit(); d.showModal(); f.scrollTop = 0; f.style.setProperty("--y", 0); f.focus({ preventScroll: true, focusVisible: false });
     clearInterval(horloge);
-    horloge = setInterval(function () { if (document.hidden) return; if (Date.now() - geste < 3000) { dit(true); return; } reste -= .25; dit(); if (reste <= 0) d.close(); }, 250);
+    horloge = setInterval(function () { if (document.hidden) return; reste -= .25; dit(); if (reste <= 0) d.close(); }, 250);
   }
   $("presentation").addEventListener("close", function () { clearInterval(horloge); });
   $("presentation").addEventListener("click", function (e) { if (e.target === this) this.close(); });
