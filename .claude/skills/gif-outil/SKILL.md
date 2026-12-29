@@ -74,7 +74,7 @@ Légendes : une phrase, 110 caractères au plus, vocabulaire de la page (mêmes 
 node .claude/skills/gif-outil/tournage.js "$T/scenario.json"
 bash .claude/skills/gif-outil/montage.sh "$T/images" "<scratchpad>/<outil>-demo.gif"      # 3e argument : vitesse, 1 par défaut
 ```
-Le tournage accepte un dossier d'images et une adresse de serveur en 2e et 3e arguments. Il signale les erreurs JavaScript de la page, les cibles invisibles et les pistes non ouvertes : il ne doit y en avoir aucune. Le montage donne la taille et la durée, et une planche de toutes les images (`images/planche.png`).
+Le tournage accepte un dossier d'images et une adresse de serveur en 2e et 3e arguments. Il signale les erreurs JavaScript de la page, les cibles invisibles et les pistes non ouvertes : il ne doit y en avoir aucune. Il signale aussi une « unité seule à la ligne » (« € » ou « % » séparé de son nombre) : corriger la page (espace insécable `\u00a0`), puis retourner. `CONTROLE=1` joue le scénario sans produire d'images, `LARGEUR=390` le joue en largeur téléphone. Le montage donne la taille et la durée, et une planche de toutes les images (`images/planche.png`).
 
 ## 50. Contrôler, puis envoyer
 

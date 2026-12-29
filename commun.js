@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.197.6";
+  var VERSION = "1.197.7";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -2078,6 +2078,7 @@ window.MiniOutils = (function () {
     // collée, pour la corriger sur place.
     var zoneCollee = document.querySelector("#contenu textarea.saisie"), ignorees = 0;
     alertes.forEach(function (a) {
+      a = String(a).replace(/ ([€%])/g, "\u00a0$1");   // l'unité ne passe pas seule à la ligne
       var li = document.createElement("li");
       li.innerHTML = icone("alerte", 16);
       var t = document.createElement("span"), m = zoneCollee && /^Ligne (\d+) (ignorée.*)$/.exec(a);
@@ -3227,7 +3228,7 @@ window.MiniOutils = (function () {
   // 20,00 Euros », ou mot seul comme « solde ») reliés par x, /, +, - ou =, avec au moins un =,
   // un x ou un / : « compte 445660 - Restaurant » ou « 13/06/2026 » ne sont pas des calculs.
   var CALCUL = (function () {
-    var nb = "\\(*\\d+(?:[. \\u202f\\u00a0]\\d{3})*(?:,\\d+)?(?: ?(?:Euros|€\\/m2|€|m2|%|km|jours?|lavages?|ans))?\\)*";
+    var nb = "\\(*\\d+(?:[. \\u202f\\u00a0]\\d{3})*(?:,\\d+)?(?:[ \\u00a0]?(?:Euros|€\\/m2|€|m2|%|km|jours?|lavages?|ans))?\\)*";
     var mots = "[a-zà-ÿœ']+(?: [a-zà-ÿœ']+){0,3}";
     // Le premier opérande n'est jamais précédé de mots (« coefficients 6,8 / 9,7 » -> « 6,8 / 9,7 ») ;
     // les suivants peuvent l'être (« - somme des crédits 20,00 Euros », « - abattement de 26 % … »).

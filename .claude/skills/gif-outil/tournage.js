@@ -15,7 +15,7 @@ const scenario = JSON.parse(fs.readFileSync(process.argv[2], "utf8"));
 const base = path.dirname(path.resolve(process.argv[2]));
 const sortie = path.resolve(process.argv[3] || path.resolve(base, scenario.sortie || "images"));
 const url = (process.argv[4] || scenario.serveur || "http://127.0.0.1:8765/") + scenario.page;
-const VUE = { width: 1280, height: 1100 };            // fenêtre de l'outil
+const VUE = { width: +process.env.LARGEUR || 1280, height: 1100 };            // fenêtre de l'outil
 const L = 1000, HE = 510, HB = 110;                  // image du GIF : écran de l'outil, puis bandeau de légende
 const RATIO = L / HE;
 fs.mkdirSync(sortie, { recursive: true });
@@ -60,10 +60,31 @@ const VERBE = /^(Ajoutez|Activez|Changez|Choisissez|Cherchez|Cliquez|Cochez|Coll
   });
   const bulles = () => p.evaluate(() => [...document.querySelectorAll(".piste-calcul")].filter(e => !e.hidden && getComputedStyle(e).visibility !== "hidden" && +getComputedStyle(e).opacity > .5)
     .map(e => e.getBoundingClientRect()).filter(r => r.width > 40).map(r => ({ x: r.x, y: r.y, w: r.width, h: r.height })));
+  // Un « € » ou un « % » passé seul à la ligne, séparé de son nombre : défaut de la page, à corriger avant de monter.
+  const seuls = new Set();
+  const unitesSeules = () => p.evaluate(() => {
+    const m = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT), vus = []; let avant = null, n;
+    const haut = (x, i) => { const r = document.createRange(); r.setStart(x, i); r.setEnd(x, i + 1); return r.getBoundingClientRect(); };
+    const bloc = x => { let e = x.parentElement; while (e && /^inline/.test(getComputedStyle(e).display) && e.parentElement) e = e.parentElement; return e; };
+    while ((n = m.nextNode())) {
+      if (/^(SCRIPT|STYLE|OPTION|TEXTAREA)$/.test(n.parentElement.tagName)) continue;
+      const t = n.data;
+      for (let i = 0; i < t.length; i++) {
+        if (/\s/.test(t[i])) continue;
+        if (/[€%]/.test(t[i]) && avant && /[\d)]/.test(avant[0].data[avant[1]]) && bloc(avant[0]) === bloc(n)) {
+          const a = haut(avant[0], avant[1]), b = haut(n, i);
+          if (a.width && b.width && b.top > a.top + a.height * .6) { const e = bloc(n); vus.push((e.id ? "#" + e.id : e.tagName.toLowerCase() + (e.className ? "." + e.className : "")) + " « " + e.textContent.trim().replace(/\s+/g, " ").slice(-60) + " »"); }
+        }
+        avant = [n, i];
+      }
+    }
+    return vus;
+  }).then(l => l.forEach(v => seuls.add(v)));
   const brut = async () => {
     await p.waitForTimeout(350);
+    await unitesSeules();
     const f = path.join(sortie, "brut" + String(++nb).padStart(2, "0") + ".png");
-    await p.screenshot({ path: f });
+    if (!process.env.CONTROLE) await p.screenshot({ path: f });
     return f;
   };
   // Textes et valeurs de la cible, pour surligner ce que le geste a changé.
@@ -114,6 +135,7 @@ const VERBE = /^(Ajoutez|Activez|Changez|Choisissez|Cherchez|Cliquez|Cochez|Coll
 
   for (let k = 0; k < etapes.length; k++) {
     const e = etapes[k], plan = { rang: k + 1, num: e.num, texte: e.texte, cadrage: e.cadrage };
+    if (e.cadre && process.env.CONTROLE) continue;
     if (e.cadre) {   // image fixe : extrait du document lu, préparé par cadre-document.py
       const q = await ctx.newPage();
       await q.setViewportSize({ width: 1280, height: 653 });
@@ -161,6 +183,10 @@ const VERBE = /^(Ajoutez|Activez|Changez|Choisissez|Cherchez|Cliquez|Cochez|Coll
     plans.push({ ...plan, brut: await brut(), trous: b.length ? [b[0], survole] : trous, haut: e.vue === "haut", largeur: e.largeur, survol: curseur, change,
       role: e.role || (montres.length ? "L'outil répond" : survol || premier ? "Vous faites" : "Vous obtenez") });
   }
+
+  seuls.forEach(v => alertes.push("unité seule à la ligne : " + v));
+  // CONTROLE=1 : joue le scénario et signale les défauts, sans produire d'images.
+  if (process.env.CONTROLE) { console.log(scenario.page + " : " + (erreurs.concat(alertes).join("\n   ") || "rien à signaler")); await navigateur.close(); return; }
 
   /* ---------- 2. Mise en scène ---------- */
   const police = path.resolve(__dirname, "..", "..", "..", "polices", "inter-tight-latin.woff2");
