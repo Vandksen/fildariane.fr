@@ -31,35 +31,23 @@
   .lm-calcul tr.fort td { font-weight: 700; }
   .lm-refs { margin: 0; padding-left: 18px; }
   .lm-refs li { margin: 4px 0; }
-  .lm-balance { margin-top: 16px; }
-  .lm-balance .note { margin: 10px 0 0; }
-  dialog.fenetre.import { width: min(980px, calc(100vw - 32px)); max-height: calc(100vh - 32px); }
-  .import .fenetre-corps { overflow-y: auto; }
-  .import .fenetre-corps > * { flex: none; }
-  .import textarea { min-height: 120px; margin: 10px 0 6px; }
-  .import .menu-liste input { padding-right: 30px; }
-  .import .reglages { display: flex; flex-wrap: wrap; gap: 10px 16px; margin: 8px 0 4px; }
-  .import .reglages label { display: block; font-size: 13px; margin-bottom: 4px; }
-  .import select, .import .menu-liste input { height: 34px; max-width: 100%; padding: 0 8px; font: inherit; font-size: 13px; background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: var(--rayon-s); color: var(--ink); }
-  .import .message { min-height: 1.4em; margin: 4px 0 8px; padding: 0; font-size: 13px; color: var(--muted); }
-  .import .message.erreur { color: var(--rouge); }
-  .import .cadre-table { max-height: 38vh; }
-  .import .apercu td, .import .apercu th { padding: 4px 10px 4px 0; font-size: 13px; }
-  .import .apercu thead th { z-index: 3; }
-  .import .apercu td.droite { white-space: nowrap; }
-  .import tr.doute td { background: var(--voile-attention); }
+  .lm-classement { min-width: 0; width: 100%; }
+  .lm-classement td.droite, .lm-classement th.droite { white-space: nowrap; padding-right: 20px; }
+  .lm-classement tr.doute td { background: var(--voile-attention); }
+  .lm-classement select, .lm-classement .menu-liste input { height: 34px; width: 100%; padding: 0 30px 0 8px; font: inherit; font-size: 13px; background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: var(--rayon-s); color: var(--ink); }
+  .lm-classement td:last-child { width: 270px; }
+  #etatBalance { margin-top: 10px; }
+  #etatBalance:empty, #alertesBalance:empty { display: none; }
+  .champ[hidden] { display: none; }
   /* Téléphone : le classement passe sous le compte, pour rester visible sans défiler. */
   @media screen and (max-width: 700px) {
-    .import .apercu table { min-width: 0; width: 100%; display: block; }
-    .import .apercu thead { display: none; }
-    .import .apercu tbody { display: block; }
-    .import .apercu tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; padding: 6px 0; border-bottom: 1px solid var(--line); }
-    .import .apercu td { border: 0; white-space: normal; }
-    .import .apercu td:last-child { grid-column: 1 / -1; padding-right: 0; }
-    .import .cadre-table { max-height: none; overflow: visible; }
+    .lm-classement, .lm-classement tbody { display: block; }
+    .lm-classement thead { display: none; }
+    .lm-classement tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; padding: 6px 0; border-bottom: 1px solid var(--line); }
+    .lm-classement td { border: 0; white-space: normal; }
+    .lm-classement td.droite { padding-right: 0; }
+    .lm-classement td:last-child { grid-column: 1 / -1; width: auto; padding-right: 0; }
   }
-  .import .totaux { margin: 12px 0 0; font-size: 13px; }
-  .import .actions-fenetre { display: flex; justify-content: flex-end; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
   .lm-titre { margin: 0 0 4px; font-size: 14px; font-weight: 700; }
   .lm-millesimes { margin-top: 16px; }
   .lm-detail { min-width: 520px; }
@@ -75,29 +63,6 @@
 <script src="avant.js"></script>
 
 <nav id="menu" aria-label="Outils"></nav>
-<!-- Fenêtre de reprise de la balance : hors de #contenu, ses champs ne sont pas enregistrés avec le dossier. -->
-<dialog class="fenetre import" id="fenetreBalance" aria-labelledby="balanceTitre">
-  <div class="fenetre-corps">
-    <div class="barre"><p class="eyebrow" id="balanceTitre">Coller une balance</p><button class="fermer" type="button" id="balanceFermer" aria-label="Fermer" title="Fermer"></button></div>
-    <p class="aide-bloc">Copiez la balance de l'exercice depuis le logiciel comptable, puis collez-la ici : une ligne par compte, avant l'écriture de clôture. L'outil range chaque compte de charges et de produits, et vous corrigez si besoin. Rien n'est envoyé.</p>
-    <textarea class="saisie" id="balanceTexte" spellcheck="false" wrap="off" aria-label="Balance à coller" placeholder="Compte	Intitulé	Solde N	Solde N-1"></textarea>
-    <div class="reglages">
-      <div><label for="balanceFormat">Colonnes de montants</label>
-        <select id="balanceFormat"><option value="">Reconnues par l'outil</option><option value="comparative">Solde N puis solde N-1</option><option value="solde">Un seul solde</option><option value="debitcredit">Débit puis crédit</option></select></div>
-      <div id="balanceChoixAnnee" hidden><label for="balanceAnnee">Exercice repris</label>
-        <select id="balanceAnnee"><option value="n">N</option><option value="p">N-1</option></select></div>
-    </div>
-    <p class="message" id="balanceMessage" role="status"></p>
-    <div class="cadre-table apercu" id="balanceCadre" hidden><table>
-      <thead><tr><th>Compte</th><th>Intitulé</th><th class="droite">Montant</th><th>Classement</th></tr></thead>
-      <tbody id="balanceComptes"></tbody></table></div>
-    <p class="totaux" id="balanceTotaux" role="status"></p>
-    <div class="actions-fenetre">
-      <button class="btn ghost" type="button" id="balanceAnnuler">Annuler</button>
-      <button class="btn" type="button" id="balanceValider" disabled>Reprendre ces montants</button>
-    </div>
-  </div>
-</dialog>
 <div id="fond"></div>
 <div id="contenu">
 <div id="barre-mobile">
@@ -109,8 +74,8 @@
   <div class="conteneur">
     <p class="eyebrow">Location meublée non professionnelle — régime réel</p>
     <h1>LMNP, <em>résultat fiscal.</em></h1>
-    <p class="lead">Cet outil passe du résultat comptable au résultat fiscal d'un loueur en meublé non professionnel. Il calcule la limite de déduction des amortissements (article 39 C du CGI), le montant à réintégrer, puis impute les amortissements des années précédentes quand la limite le permet. Il suit aussi les déficits reportables, année par année.</p>
-    <p class="lead">Règles en vigueur avant la loi de finances pour 2027. Les nouvelles règles sont préparées dans le cadre 08, sans effet sur le résultat.</p>
+    <p class="lead">Cet outil passe du résultat comptable au résultat fiscal d'un loueur en meublé non professionnel. Collez la balance de l'exercice, vérifiez le classement des comptes : le résultat est calculé aussitôt. L'outil donne la limite de déduction des amortissements (article 39 C du CGI), le montant à réintégrer, puis impute les amortissements des années précédentes quand la limite le permet. Il suit aussi les déficits reportables, année par année.</p>
+    <p class="lead">Règles en vigueur avant la loi de finances pour 2027. Les nouvelles règles sont préparées dans le cadre 10, sans effet sur le résultat.</p>
 
     <div class="grille">
 
@@ -125,14 +90,26 @@
             <label for="cloture">Date de clôture de l'exercice</label>
             <input id="cloture" type="date" value="2026-12-31">
           </div>
-          <div class="lm-balance">
-            <button class="btn" type="button" id="ouvrirBalance">Coller une balance</button>
-            <p class="note">Remplit les cadres 02 et 03 à partir des comptes 6 et 7. Vous pouvez aussi saisir les montants à la main.</p>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">02 — Balance</p>
+          <p class="aide-bloc">Dans le logiciel comptable, copiez la balance de l'exercice avec Ctrl+C puis collez-la dans cette zone avec Ctrl+V, ligne de titres comprise, avant l'écriture de clôture. Les cadres 03 et 04 se remplissent aussitôt. Sans balance, saisissez-y les montants à la main.</p>
+          <textarea id="balance" class="saisie" spellcheck="false" wrap="off" aria-label="Balance à coller"></textarea>
+          <p class="aide-bloc" id="etatBalance" role="status"></p>
+          <ul class="alertes" id="alertesBalance"></ul>
+          <div class="champ">
+            <label for="balanceFormat">Colonnes de montants</label>
+            <select id="balanceFormat"><option value="auto">Automatique</option><option value="comparative">Solde N puis solde N-1</option><option value="solde">Un seul solde</option><option value="debitcredit">Débit puis crédit</option></select>
+          </div>
+          <div class="champ" id="ligneAnnee" hidden>
+            <label for="balanceAnnee">Exercice repris</label>
+            <select id="balanceAnnee"><option value="n">N</option><option value="p">N-1</option></select>
           </div>
         </section>
 
         <section class="panel">
-          <p class="eyebrow">02 — Loyers et charges du bien</p>
+          <p class="eyebrow">03 — Loyers et charges du bien</p>
           <div class="champ">
             <label for="loyers">Loyers<span class="aide">Comptes 70 et 75 : loyers acquis et charges refacturées au locataire</span></label>
             <input id="loyers" class="droite" type="text" inputmode="decimal" placeholder="0,00" value="14400,00">
@@ -152,7 +129,7 @@
         </section>
 
         <section class="panel">
-          <p class="eyebrow">03 — Amortissements et résultat</p>
+          <p class="eyebrow">04 — Amortissements et résultat</p>
           <div class="champ">
             <label for="dotation">Dotations aux amortissements de l'exercice<span class="aide">Comptes 68, immeuble et meubles</span></label>
             <input id="dotation" class="droite" type="text" inputmode="decimal" placeholder="0,00" value="9000,00">
@@ -174,7 +151,7 @@
 
       <div class="colonne">
         <section class="panel">
-          <p class="eyebrow">04 — Résultat fiscal</p>
+          <p class="eyebrow">05 — Résultat fiscal</p>
           <p class="eyebrow" id="sens">Résultat fiscal</p>
           <p class="montant-principal" id="montant">—</p>
           <p class="note" id="sousTitre"></p>
@@ -187,8 +164,20 @@
         </section>
 
         <section class="panel">
+          <p class="eyebrow">06 — Classement des comptes</p>
+          <p class="aide-bloc">Les comptes 6 et 7 lus dans la balance. Changez un classement s'il ne convient pas : le résultat suit. Fond coloré : à vérifier. «&nbsp;Hors limite 39 C&nbsp;» : compris dans le résultat comptable, mais pas dans la limite.</p>
+          <div class="cadre-table" id="cadreComptes">
+            <table class="lm-classement">
+              <thead><tr><th>Compte</th><th>Intitulé</th><th class="droite">Montant</th><th>Classement</th></tr></thead>
+              <tbody id="comptes"></tbody>
+            </table>
+          </div>
+          <div class="vide" id="videComptes" hidden>Le classement s'affichera une fois la balance collée.</div>
+        </section>
+
+        <section class="panel">
           <div class="barre">
-            <p class="eyebrow">05 — Note de calcul</p>
+            <p class="eyebrow">07 — Note de calcul</p>
             <div class="actions">
               <span class="etat" id="etatNote" role="status"></span>
               <button class="btn ghost" id="copierNote" type="button">Copier la note</button>
@@ -202,7 +191,7 @@
 
     <section class="panel lm-suite">
       <div class="barre">
-        <p class="eyebrow">06 — Suivi des amortissements non déduits</p>
+        <p class="eyebrow">08 — Suivi des amortissements non déduits</p>
         <div class="actions">
           <button class="btn ghost" id="rouvrir" type="button">Rouvrir l'exercice précédent</button>
           <button class="btn" id="suivant" type="button">Passer à l'exercice suivant</button>
@@ -221,7 +210,7 @@
     </section>
 
     <section class="panel lm-suite">
-      <p class="eyebrow">07 — Déficits reportables</p>
+      <p class="eyebrow">09 — Déficits reportables</p>
       <div class="lm-reforme">
         <div>
           <p class="lm-titre" id="titreDeficits">Déficits antérieurs non imputés</p>
@@ -286,7 +275,7 @@
     </section>
 
     <section class="panel lm-suite">
-      <p class="eyebrow">08 — Loi de finances pour 2027 : règles préparées</p>
+      <p class="eyebrow">10 — Loi de finances pour 2027 : règles préparées</p>
       <p class="message lm-provisoire">Provisoire, sans effet sur le résultat fiscal ni sur le justificatif. Au 29 décembre 2026, la loi est adoptée (18 décembre) mais pas promulguée : le Conseil constitutionnel est saisi. Valeurs tirées de sources secondaires, à vérifier au Journal officiel.</p>
       <div class="lm-reforme">
         <div>
@@ -302,7 +291,7 @@
             <input id="rValeur" class="droite" type="text" inputmode="decimal" placeholder="0,00" value="200000,00">
           </div>
           <div class="champ">
-            <label for="rDotation">Dotation sur les locaux<span class="aide">Part de la dotation du cadre 03, hors meubles</span></label>
+            <label for="rDotation">Dotation sur les locaux<span class="aide">Part de la dotation du cadre 04, hors meubles</span></label>
             <input id="rDotation" class="droite" type="text" inputmode="decimal" placeholder="0,00" value="8200,00">
           </div>
         </div>
@@ -318,7 +307,7 @@
     </section>
 
     <section class="panel lm-suite">
-      <p class="eyebrow">09 — Références</p>
+      <p class="eyebrow">11 — Références</p>
       <ul class="lm-refs" id="refs"></ul>
     </section>
   </div>
@@ -341,7 +330,8 @@
   "use strict";
   var M = window.MiniOutils, L = window.MoteurLmnp, $ = M.$;
   var MONTANTS = ["loyers", "externes", "taxes", "interets", "dotation", "comptable", "stock", "imputation"];
-  var EXERCICE = ["cloture"].concat(MONTANTS), REFORME = ["rNature", "rValeur", "rDotation"];
+  var BALANCE = ["balance", "balanceFormat", "balanceAnnee"], CHOIX_VIDE = { balanceFormat: "auto", balanceAnnee: "n" };
+  var EXERCICE = ["cloture"].concat(MONTANTS, BALANCE), REFORME = ["rNature", "rValeur", "rDotation"];
   var ANTERIEURS = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1];   // champs def10 à def1 : années avant le premier exercice du suivi
   var AUTRES = ["dossier"].concat(ANTERIEURS.map(function (k) { return "def" + k; }));
   var OBLIGATOIRES = { loyers: "les loyers", dotation: "la dotation (0 si le bien est entièrement amorti)", comptable: "le résultat comptable" };
@@ -370,7 +360,7 @@
     return { e: e, manque: manque, erreurs: erreurs };
   }
   function saisies() { var v = {}; EXERCICE.forEach(function (k) { v[k] = $(k).value.trim(); }); return v; }
-  function pose(v) { EXERCICE.forEach(function (k) { $(k).value = v[k] || ""; }); }
+  function pose(v) { EXERCICE.forEach(function (k) { $(k).value = v[k] || CHOIX_VIDE[k] || ""; }); texteLu = $("balance").value; }
   function clotureFr(t) { var d = M.lireDate(t); return d ? M.dateFr(d) : ""; }
 
   function ligne(corps, libelle, montant, piste, fort) {
@@ -524,7 +514,7 @@
     ANTERIEURS.forEach(function (k) { $("lDef" + k).textContent = a0 ? "Déficit de " + (a0 - k) : "Déficit N-" + k; });
     corps.textContent = ""; det.textContent = "";
     det.closest(".cadre-table").hidden = !(D && D.detail.length);
-    if (!D) { titre(corps, r ? "Renseignez la date de clôture (cadre 01)." : "Renseignez d'abord l'exercice (cadres 02 et 03)."); return; }
+    if (!D) { titre(corps, r ? "Renseignez la date de clôture (cadre 01)." : "Renseignez d'abord l'exercice (cadres 03 et 04)."); return; }
     var ctx = "Déficits, exercice " + D.a, l = function (nom, m, piste, fort) { if (piste) piste.contexte = ctx; ligne(corps, nom, m, piste, fort); };
     var benefice = Math.max(0, D.fiscal);
     l(D.fiscal < 0 ? "Déficit fiscal de l'exercice" : "Bénéfice fiscal de l'exercice", D.fiscal);
@@ -548,10 +538,11 @@
     M.navigationFleches(det, ".a-piste");
   }
   function copie(l) { return l.map(function (x) { return Object.assign({}, x); }); }
-  function change(texte, faire) {
-    var avant = { v: saisies(), passes: copie(passes), autres: AUTRES.map(function (k) { return $(k).value; }) };
-    faire(); calcule(); prevenir();
-    M.annulable(texte, function () { passes = avant.passes; pose(avant.v); AUTRES.forEach(function (k, i) { $(k).value = avant.autres[i]; }); calcule(); prevenir(); });
+  function change(texte, faire, texteAvant) {
+    var avant = { v: saisies(), passes: copie(passes), autres: AUTRES.map(function (k) { return $(k).value; }), choix: Object.assign({}, choix) };
+    if (texteAvant !== undefined) avant.v.balance = texteAvant;
+    faire(); dessineBalance(); calcule(); prevenir();
+    M.annulable(texte, function () { passes = avant.passes; pose(avant.v); AUTRES.forEach(function (k, i) { $(k).value = avant.autres[i]; }); choix = avant.choix; dessineBalance(); calcule(); prevenir(); });
   }
   // Les champs sont remplis par la page : le bandeau « Exemple » et l'état du dossier suivent.
   function prevenir() { $("cloture").dispatchEvent(new Event("input", { bubbles: true })); }
@@ -570,19 +561,26 @@
     if (!passes.length) return;
     change("Exercice clos le " + clotureFr(passes[passes.length - 1].cloture) + " rouvert.", function () { pose(passes.pop()); });
   });
+  // Avant la reprise de balance, l'état enregistré était la seule liste des exercices passés.
   M.etatDossier({
-    lit: function () { return copie(passes); },
-    ecrit: function (l) { passes = Array.isArray(l) ? copie(l) : []; calcule(); }
+    lit: function () { return { passes: copie(passes), choix: Object.assign({}, choix) }; },
+    ecrit: function (e) {
+      var l = Array.isArray(e) ? e : e && e.passes, c = !Array.isArray(e) && e && e.choix || {};
+      passes = Array.isArray(l) ? copie(l) : [];
+      choix = {};
+      Object.keys(c).forEach(function (k) { if (POSTES.some(function (p) { return p[0] === c[k]; })) choix[k] = c[k]; });
+      dessineBalance(); calcule();
+    }
   });
-  document.addEventListener("mini-outils-reinitialise", function () { passes = []; setTimeout(calcule, 0); });
-  document.addEventListener("mini-outils-vide", function () { passes = []; calcule(); });
+  document.addEventListener("mini-outils-reinitialise", function () { passes = []; choix = {}; setTimeout(function () { dessineBalance(); calcule(); }, 0); });
+  document.addEventListener("mini-outils-vide", function () { passes = []; choix = {}; dessineBalance(); calcule(); });
 
   // ---------- Reprise d'une balance collée ----------
-  var TR = window.MoteurTransmission, lue = null, choix = {};   // choix : classements corrigés par l'utilisateur
+  var TR = window.MoteurTransmission, lue = null, choix = {}, texteLu = "";   // choix : classements corrigés par l'utilisateur
   var POSTES = [["loyers", "Loyers"], ["externes", "Charges externes liées au bien"], ["taxes", "Impôts et taxes"], ["interets", "Intérêts d'emprunt"], ["dotation", "Dotations aux amortissements"], ["hors", "Hors limite 39 C"]];
   // Sans format imposé : celui dont les soldes s'équilibrent, sinon débit et crédit si les produits ne sont que dans la seconde colonne.
   function litBalance(texte, format) {
-    if (format) return TR.lireBalance(texte, format);
+    if (format !== "auto") return TR.lireBalance(texte, format);
     var b = TR.lireBalance(texte, "comparative");
     if (b.sixColonnes || !b.comparative || !b.ecartN) return b;
     var dc = TR.lireBalance(texte, "debitcredit");
@@ -590,24 +588,20 @@
     var separes = gestion.length && gestion.every(function (l) { return !l.n || !l.p; }) && gestion.some(function (l) { return l.compte[0] === "7" && l.p && !l.n; });
     return dc.comptes.length && (!dc.ecartN || separes) ? dc : b;
   }
-  function phraseBalance(b) {
-    var t = [], s = function (n) { return n > 1 ? "s" : ""; }, ecart = Math.round(($("balanceAnnee").value === "p" ? b.ecartP : b.ecartN) * 100);
-    t.push(lue.soldes.length + " compte" + s(lue.soldes.length) + " de charges et de produits.");
-    if (b.sixColonnes) t.push("Balance à six colonnes : soldes de clôture repris.");
-    if (b.retourne) t.push("Signes inversés : les produits étaient positifs dans la balance collée.");
-    if (b.sens === "inconnu") t.push("Sens des soldes non reconnu : vérifiez les montants.");
-    if (b.colonnesEnTrop) t.push(b.colonnesEnTrop + " colonnes de montants trouvées : vérifiez celle qui est reprise.");
-    if (b.rejets) t.push(b.rejets + " ligne" + s(b.rejets) + " ignorée" + s(b.rejets) + ".");
-    if (ecart && b.comptes.some(function (l) { return /^[1-5]/.test(l.compte); })) t.push("Les soldes ne s'équilibrent pas (écart de " + euros(ecart) + ") : un compte manque, ou les colonnes sont mal reconnues.");
-    if (b.repris.length) t.push("À vérifier, sous-total possible compté comme un compte : " + b.repris.join(", ") + ".");
-    if (lue.doutes) t.push(lue.doutes + " classement" + s(lue.doutes) + " à vérifier, sur fond coloré.");
-    return t.join(" ");
-  }
-  function apercuBalance() {
-    var texte = $("balanceTexte").value, corps = $("balanceComptes"), msg = $("balanceMessage"), b = texte.trim() ? litBalance(texte, $("balanceFormat").value) : null;
-    corps.textContent = ""; msg.textContent = ""; msg.classList.remove("erreur"); $("balanceTotaux").textContent = ""; lue = null;
-    $("balanceChoixAnnee").hidden = !(b && b.comparative);
-    if (!(b && b.comparative)) $("balanceAnnee").value = "n";
+  var REPRIS = ["loyers", "externes", "taxes", "interets", "dotation", "comptable"];
+  function enSaisie(c) { return (c / 100).toFixed(2).replace(".", ","); }
+  // Exemple fictif de départ : mêmes montants que les champs.
+  var EXEMPLE = [["Compte", "Intitulé", "Solde 31/12/2026"], ["706000", "Loyers meublés", "-14400,00"], ["614000", "Charges de copropriété", "1500,00"], ["616600", "Assurance locaux", "300,00"],
+    ["622610", "Honoraires comptable", "600,00"], ["622800", "Honoraires de gestion", "800,00"], ["635110", "Cotisation foncière des entreprises", "180,00"], ["635120", "Taxes foncières", "1100,00"],
+    ["661100", "Intérêts d'emprunt", "3200,00"], ["681120", "Dotations aux amortissements", "9000,00"]].map(function (l) { return l.join("\t"); }).join("\n");
+
+  // Affiche les comptes lus, sans toucher aux montants des cadres 03 et 04.
+  function dessineBalance() {
+    var texte = $("balance").value, corps = $("comptes"), etat = $("etatBalance"), b = texte.trim() ? litBalance(texte, $("balanceFormat").value) : null;
+    var s = function (n) { return n > 1 ? "s" : ""; }, comparative = !!(b && b.comparative);
+    corps.textContent = ""; lue = null;
+    $("ligneAnnee").hidden = !comparative;
+    if (b && !comparative) $("balanceAnnee").value = "n";
     var cle = $("balanceAnnee").value, cumul = {}, soldes = [];
     if (b) b.comptes.forEach(function (l) {
       var n = Math.round((l[cle] || 0) * 100);
@@ -615,68 +609,78 @@
       if (cumul[l.compte]) { cumul[l.compte].n += n; return; }
       cumul[l.compte] = { compte: l.compte, libelle: l.intitule, n: n }; soldes.push(cumul[l.compte]);
     });
-    $("balanceCadre").hidden = !soldes.length; $("balanceValider").disabled = !soldes.length;
-    if (!b) return;
+    $("cadreComptes").hidden = !soldes.length; $("videComptes").hidden = !!soldes.length;
+    $("balance").classList.toggle("erreur", !!b && !soldes.length);
     if (!soldes.length) {
-      msg.textContent = b.comptes.length ? "Aucun solde en classes 6 et 7 : collez la balance d'avant l'écriture de clôture." : "Aucun compte reconnu : chaque ligne doit porter un numéro de compte et un montant.";
-      msg.classList.add("erreur"); return;
+      etat.textContent = "";
+      liste($("alertesBalance"), !b ? [] : [(b.comptes.length ? "Aucun solde en classes 6 et 7 : collez la balance d'avant l'écriture de clôture." : "Aucun compte reconnu : chaque ligne doit porter un numéro de compte et un montant.") + " Les montants des cadres 03 et 04 ne changent pas."]);
+      return;
     }
-    lue = { soldes: soldes, retenu: {}, doutes: 0, date: (b.dates || [])[cle === "p" ? 1 : 0] || "" };
+    lue = { b: b, cle: cle, soldes: soldes, retenu: {}, doutes: {}, date: (b.dates || [])[cle === "p" ? 1 : 0] || "" };
     soldes.forEach(function (l) {
-      var c = L.classe(l.compte, l.libelle), tr = document.createElement("tr"), sel = document.createElement("select"), doute = c.doute && !choix[l.compte];
+      var c = L.classe(l.compte, l.libelle), tr = document.createElement("tr"), sel = document.createElement("select");
       lue.retenu[l.compte] = choix[l.compte] || c.poste;
-      if (doute) { lue.doutes++; tr.className = "doute"; }
+      if (c.doute && !choix[l.compte]) { lue.doutes[l.compte] = true; tr.className = "doute"; }
       [l.compte, l.libelle, euros(l.compte[0] === "7" ? -l.n : l.n)].forEach(function (t, i) { var td = document.createElement("td"); td.textContent = t; if (i === 2) td.className = "droite"; tr.appendChild(td); });
       POSTES.forEach(function (p) { sel.appendChild(new Option(p[1], p[0])); });
       sel.value = lue.retenu[l.compte];
-      sel.setAttribute("aria-label", "Classement du compte " + l.compte + (doute ? ", à vérifier" : ""));
+      sel.setAttribute("aria-label", "Classement du compte " + l.compte + (tr.className ? ", à vérifier" : ""));
       sel.addEventListener("change", function () {
+        // Liste d'un tableau déjà redessiné, ou remise à la même valeur par la page.
+        if (!sel.isConnected || !lue || sel.value === lue.retenu[l.compte]) return;
+        var avant = L.reprend(lue.soldes, lue.retenu);
         choix[l.compte] = lue.retenu[l.compte] = sel.value;
-        if (tr.className) { tr.className = ""; lue.doutes--; sel.setAttribute("aria-label", "Classement du compte " + l.compte); }
-        msg.textContent = phraseBalance(b); totauxBalance();
+        delete lue.doutes[l.compte]; tr.className = "";
+        sel.setAttribute("aria-label", "Classement du compte " + l.compte);
+        // Seuls les montants touchés par ce compte sont réécrits : une correction saisie à la main ailleurs reste.
+        var apres = L.reprend(lue.soldes, lue.retenu);
+        REPRIS.forEach(function (k) { if (avant[k] !== apres[k]) $(k).value = enSaisie(apres[k]); });
+        ditBalance(); calcule();
       });
       var td = document.createElement("td"); td.appendChild(sel); tr.appendChild(td); corps.appendChild(tr);
     });
-    msg.textContent = phraseBalance(b); totauxBalance();
+    ditBalance();
   }
-  function totauxBalance() {
-    var t = L.reprend(lue.soldes, lue.retenu), negatifs = POSTES.filter(function (p) { return p[0] !== "hors" && t[p[0]] < 0; }).map(function (p) { return p[1]; });
-    $("balanceTotaux").textContent = POSTES.map(function (p) { return p[1] + " : " + euros(t[p[0]]); }).join(" ; ") + ". Résultat comptable : " + euros(t.comptable) + "." +
-      (negatifs.length ? " Total négatif à corriger : " + negatifs.join(", ") + "." : "");
+  function ditBalance() {
+    var b = lue.b, n = lue.soldes.length, a = [], s = function (x) { return x > 1 ? "s" : ""; }, doutes = Object.keys(lue.doutes).length;
+    var ecart = Math.round((lue.cle === "p" ? b.ecartP : b.ecartN) * 100), t = L.reprend(lue.soldes, lue.retenu);
+    $("etatBalance").textContent = n + " compte" + s(n) + " de charges et de produits lu" + s(n) + (b.sixColonnes ? ", soldes de clôture d'une balance à six colonnes" : "") + (b.retourne ? ", signes inversés" : "") + (b.rejets ? " ; " + b.rejets + " ligne" + s(b.rejets) + " ignorée" + s(b.rejets) : "") + ".";
+    if (doutes) a.push(doutes + " classement" + s(doutes) + " à vérifier dans le cadre 06.");
+    if (!lue.date) a.push("Date de clôture non lue dans la balance : vérifiez celle du cadre 01.");
+    if (b.sens === "inconnu") a.push("Sens des soldes non reconnu : vérifiez les montants.");
+    if (b.colonnesEnTrop) a.push(b.colonnesEnTrop + " colonnes de montants trouvées : vérifiez celle qui est reprise.");
+    if (ecart && b.comptes.some(function (l) { return /^[1-5]/.test(l.compte); })) a.push("Les soldes ne s'équilibrent pas (écart de " + euros(ecart) + ") : un compte manque, ou les colonnes sont mal reconnues.");
+    if (b.repris.length) a.push("Sous-total possible compté comme un compte : " + b.repris.join(", ") + ".");
+    POSTES.forEach(function (p) { if (p[0] !== "hors" && t[p[0]] < 0) a.push(p[1] + " : total négatif, à corriger."); });
+    liste($("alertesBalance"), a);
   }
-  function fermeBalance() { $("fenetreBalance").close(); }
-  $("balanceFermer").innerHTML = M.icone("fermer", 18);
-  $("ouvrirBalance").insertAdjacentHTML("afterbegin", M.icone("importer", 16));
-  $("ouvrirBalance").addEventListener("click", function () { $("balanceTexte").value = ""; $("balanceAnnee").value = "n"; apercuBalance(); $("fenetreBalance").showModal(); $("balanceTexte").focus(); });
-  $("balanceTexte").addEventListener("input", apercuBalance);
-  ["balanceFormat", "balanceAnnee"].forEach(function (id) { $(id).addEventListener("change", apercuBalance); });
-  ["balanceFermer", "balanceAnnuler"].forEach(function (id) { $(id).addEventListener("click", fermeBalance); });
-  $("fenetreBalance").addEventListener("click", function (e) { if (e.target === this) fermeBalance(); });
-  // Échap, liste de classement ouverte : ferme la liste, pas la fenêtre.
-  $("fenetreBalance").addEventListener("keydown", function (e) { if (e.key === "Escape" && e.target.getAttribute("aria-expanded") === "true") e.preventDefault(); }, true);
-  $("balanceValider").addEventListener("click", function () {
+  // Porte la balance lue dans les champs des cadres 01, 03 et 04.
+  function remplitChamps() {
     if (!lue) return;
-    var t = L.reprend(lue.soldes, lue.retenu), d = lue.date ? M.lireDate(lue.date) : null, v = saisies(), champs = ["loyers", "externes", "taxes", "interets", "dotation", "comptable"];
+    var t = L.reprend(lue.soldes, lue.retenu), d = lue.date ? M.lireDate(lue.date) : null;
     // Exemple encore en place : ses montants fictifs ne doivent pas se mêler au dossier repris.
-    var exemple = !passes.length && champs.every(function (k) { return $(k).value === $(k).defaultValue; });
-    fermeBalance();
-    change("Balance reprise" + (d ? ", exercice clos le " + M.dateFr(d) : " ; vérifiez la date de clôture") + ". Amortissements antérieurs et déficits restent à saisir.", function () {
-      champs.forEach(function (k) { v[k] = (t[k] / 100).toFixed(2).replace(".", ","); });
-      if (d) v.cloture = $("cloture").type === "date" ? d.a + "-" + M.deux(d.m) + "-" + M.deux(d.j) : M.dateFr(d);
-      if (exemple) ["stock", "imputation"].forEach(function (k) { if ($(k).value === $(k).defaultValue) v[k] = ""; });
-      pose(v);
-      if (exemple) AUTRES.forEach(function (k) { if ($(k).value === $(k).defaultValue) $(k).value = ""; });
-    });
-    $("stock").focus();
+    if ($("balance").value !== EXEMPLE && !passes.length && REPRIS.every(function (k) { return $(k).value === $(k).defaultValue; }))
+      ["stock", "imputation"].concat(AUTRES).forEach(function (k) { if ($(k).value === $(k).defaultValue) $(k).value = ""; });
+    REPRIS.forEach(function (k) { $(k).value = enSaisie(t[k]); });
+    if (d) $("cloture").value = $("cloture").type === "date" ? d.a + "-" + M.deux(d.m) + "-" + M.deux(d.j) : M.dateFr(d);
+  }
+  $("balance").addEventListener("input", function (e) {
+    var avant = texteLu; texteLu = $("balance").value;
+    if (e.inputType === "insertFromPaste") {
+      dessineBalance();
+      if (lue) change("Balance reprise. Amortissements antérieurs et déficits restent à saisir.", remplitChamps, avant);
+      return;
+    }
+    dessineBalance(); remplitChamps(); calcule();
   });
-  ["mini-outils-reinitialise", "mini-outils-vide"].forEach(function (n) { document.addEventListener(n, function () { choix = {}; }); });
+  ["balanceFormat", "balanceAnnee"].forEach(function (id) { $(id).addEventListener("change", function () { dessineBalance(); remplitChamps(); calcule(); }); });
 
   // ---------- Loi de finances pour 2027 : simulation, sans effet sur le résultat ----------
   function dessineReforme(e, r) {
     var corps = $("reforme"), valeur = M.centimes($("rValeur").value), dot = M.centimes($("rDotation").value); corps.textContent = "";
     var vMal = isNaN(valeur) || valeur < 0, dMal = isNaN(dot) || dot < 0 || (!!r && dot > e.dotation);
     $("rValeur").classList.toggle("erreur", vMal); $("rDotation").classList.toggle("erreur", dMal);
-    if (!r || vMal || dMal) { titre(corps, !r ? "Renseignez d'abord l'exercice (cadres 02 et 03)." : dMal && dot > e.dotation ? "La dotation sur les locaux dépasse la dotation totale du cadre 03." : "Un montant n'est pas lisible."); return; }
+    if (!r || vMal || dMal) { titre(corps, !r ? "Renseignez d'abord l'exercice (cadres 03 et 04)." : dMal && dot > e.dotation ? "La dotation sur les locaux dépasse la dotation totale du cadre 04." : "Un montant n'est pas lisible."); return; }
     var q = L.projette(e, { nature: $("rNature").value, valeur: valeur, dotationLocaux: dot }), ctx = "Simulation 2027, provisoire";
     var taux = M.affiche(q.regle.taux).replace(/0$/, "") + " %";
     var l = function (nom, m, piste, fort) { piste.contexte = ctx; ligne(corps, nom, m, piste, fort); };
@@ -731,7 +735,9 @@
   window.justificatifPdf = function () { return dernier ? justificatif(dernier) : null; };
 
   liste($("refs"), REFS);
-  ["dossier"].concat(EXERCICE, REFORME, ANTERIEURS.map(function (k) { return "def" + k; })).forEach(function (id) { $(id).addEventListener("input", calcule); $(id).addEventListener("change", calcule); });
+  ["dossier", "cloture"].concat(MONTANTS, REFORME, ANTERIEURS.map(function (k) { return "def" + k; })).forEach(function (id) { $(id).addEventListener("input", calcule); $(id).addEventListener("change", calcule); });
+  $("balance").value = texteLu = EXEMPLE;
+  dessineBalance();
   calcule();
 })();
 </script>
