@@ -58,6 +58,8 @@ main > .conteneur.prose > .lead, main > .conteneur.prose > p:not(.eyebrow) { max
 #tableComptes th.acces { width: 112px; min-width: 112px; max-width: 112px; white-space: normal; vertical-align: middle; line-height: 1.35;
                          padding-left: 6px; padding-right: 6px; overflow-wrap: break-word; hyphens: auto; }
 #comptes td.centre { padding-left: 6px; padding-right: 6px; }
+#comptes .tout-ajouter { white-space: nowrap; }
+#comptes .tous-ouverts { font-size: 13px; color: var(--muted); }
 #comptes .date { font-family: var(--mono); font-size: 12px; color: var(--muted); white-space: nowrap; }
 /* Pastille verte « Aujourd'hui » à la place de la date de dernière activité. */
 #comptes .aujourdhui { display: inline-block; padding: 2px 8px; border-radius: 999px; background: var(--voile-succes); color: var(--succes); font-family: var(--mono); font-size: 11px; font-weight: 600; white-space: nowrap; }
@@ -471,10 +473,28 @@ main > .conteneur.prose > .lead, main > .conteneur.prose > p:not(.eyebrow) { max
     $("message").appendChild(b);
   }
 
+  // Ouvre au compte tous les outils PRO qu'il n'a pas, après confirmation. Un accès refusé par la base
+  // n'annule pas les autres : le message dit lesquels manquent.
+  function toutAjouter(c, bouton) {
+    var aOuvrir = M.outilsPro.filter(function (o) { return c.outils.indexOf(o.cle) === -1; }), n = aOuvrir.length;
+    M.confirmer("Ouvrir tous les outils PRO ?", c.email + (n > 1 ? " : " + n + " accès seront ajoutés (" : " : un accès sera ajouté (") + aOuvrir.map(function (o) { return o.nom; }).join(", ") + ").", "Tout ajouter", function () {
+      var rates = [];
+      bouton.disabled = true;
+      Promise.all(aOuvrir.map(function (o) {
+        return C.donneAcces(c.id, o.cle).then(function () { if (c.outils.indexOf(o.cle) === -1) c.outils.push(o.cle); }, function () { rates.push(o.nom); });
+      })).then(function () {
+        affiche();
+        if (annonce.outil) afficheDestinataires();
+        message(rates.length ? "Accès non enregistrés pour " + c.email + " : " + rates.join(", ") + ". Réessayez." : "Tous les outils PRO sont ouverts : " + c.email + ".", rates.length > 0);
+        chargeJournal();
+      });
+    });
+  }
+
   function entetes() {
     var tr = $("entetes");
     tr.textContent = "";
-    [["Adresse mail", ""], ["Inscrit le", ""], ["Dernière activité", ""]].concat(M.outilsPro.map(function (o) { return [o.nom, "centre acces"]; }))
+    [["Adresse mail", ""], ["Inscrit le", ""], ["Dernière activité", ""], ["Tous les outils", "centre acces"]].concat(M.outilsPro.map(function (o) { return [o.nom, "centre acces"]; }))
       .concat([["Admin", "centre acces separe"], ["Bloqué", "centre acces separe"], ["", "centre"]]).forEach(function (c) {
       var th = document.createElement("th");
       th.textContent = c[0];
@@ -529,7 +549,7 @@ main > .conteneur.prose > .lead, main > .conteneur.prose > p:not(.eyebrow) { max
     visibles.sort(function (a, b) {
       return domaine(a).localeCompare(domaine(b), "fr") || a.email.toLowerCase().localeCompare(b.email.toLowerCase(), "fr");
     });
-    var colonnes = 6 + M.outilsPro.length, groupe = null;
+    var colonnes = 7 + M.outilsPro.length, groupe = null;
     visibles.forEach(function (c) {
       n++;
       if (domaine(c) !== groupe) {
@@ -562,6 +582,21 @@ main > .conteneur.prose > .lead, main > .conteneur.prose > p:not(.eyebrow) { max
       } else td.textContent = c.vuLe ? dateFr(c.vuLe) : "—";
       td.title = c.vuLe ? "Dernière connexion ou page ouverte une fois connecté" : "Aucune activité enregistrée";
       tr.appendChild(td);
+      // Tout ajouter : ouvre d'un coup les outils PRO qui manquent au compte. Rien pour un administrateur (il a déjà tout).
+      var ct = document.createElement("td");
+      var dessineTout = function () {
+        var reste = !c.admin && M.outilsPro.some(function (o) { return c.outils.indexOf(o.cle) === -1; });
+        ct.className = "centre" + (reste ? "" : " tous-ouverts");
+        ct.textContent = reste ? "" : "Tous";
+        if (!reste) return;
+        var bt = document.createElement("button");
+        bt.type = "button"; bt.className = "btn ghost petit tout-ajouter"; bt.textContent = "Tout ajouter";
+        bt.setAttribute("aria-label", "Ouvrir tous les outils PRO à " + c.email);
+        bt.addEventListener("click", function () { toutAjouter(c, bt); });
+        ct.appendChild(bt);
+      };
+      dessineTout();
+      tr.appendChild(ct);
       M.outilsPro.forEach(function (o) {
         var cell = document.createElement("td"), b = document.createElement("input");
         cell.className = "centre";
@@ -575,6 +610,7 @@ main > .conteneur.prose > .lead, main > .conteneur.prose > p:not(.eyebrow) { max
           (donne ? C.donneAcces(c.id, o.cle) : C.retireAcces(c.id, o.cle)).then(function () {
             c.outils = c.outils.filter(function (x) { return x !== o.cle; });
             if (donne) c.outils.push(o.cle);
+            dessineTout();
             message((donne ? "Accès ouvert" : "Accès fermé") + " : " + c.email + ", " + o.nom + ".");
             if (donne && !c.bloque) proposePrevenir(c, o);
             if (annonce.outil === o.cle) afficheDestinataires();
