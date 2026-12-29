@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.208.0";
+  var VERSION = "1.208.1";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -1295,9 +1295,9 @@ window.MiniOutils = (function () {
     // Pastille PRO au bout de l'entrée de chaque outil PRO, et libellé de l'entrée du compte.
     OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD, REFERENTIEL, WIKI_OUTIL).forEach(function (o) {
       var a = (o.pro || o.beta) && nav.querySelector('a.entree[href="' + o.fichier + '"]');
-      if (a) a.insertAdjacentHTML("beforeend", o.pro ? PASTILLE_PRO : PASTILLE_BETA);
       var n = estNouveau(o) && nav.querySelector('a.entree[href="' + o.fichier + '"]');
       if (n) n.insertAdjacentHTML("beforeend", PASTILLE_NOUVEAU);
+      if (a) a.insertAdjacentHTML("beforeend", o.pro ? PASTILLE_PRO : PASTILLE_BETA);   // PRO toujours en dernier
     });
     marqueHorsCabinet(nav);
     marqueReserves(nav);
@@ -3335,7 +3335,13 @@ window.MiniOutils = (function () {
       var e = o && etiquette(o), suite = carte.querySelector(".suite");
       if (e) carte.insertBefore(e, suite);
     });
-    // Pastille PRO : sur la page de l'outil, à la suite du surtitre ; sur l'accueil, à côté du nom.
+    tous.filter(estNouveau).forEach(function (o) {
+      if (o.fichier === page && surtitre) surtitre.insertAdjacentHTML("beforeend", PASTILLE_NOUVEAU);
+      Array.prototype.forEach.call(document.querySelectorAll('a.carte[href="' + o.fichier + '"] strong'), function (nom) {
+        nom.insertAdjacentHTML("beforeend", " " + PASTILLE_NOUVEAU);
+      });
+    });
+    // Pastille PRO : sur la page de l'outil, en dernier à la suite du surtitre, après « Nouveau » ; sur l'accueil, à côté du nom.
     pro.forEach(function (o) {
       if (o.fichier === page && surtitre) surtitre.insertAdjacentHTML("beforeend", PASTILLE_PRO);
       Array.prototype.forEach.call(document.querySelectorAll('a.carte[href="' + o.fichier + '"] strong'), function (nom) {
@@ -3346,12 +3352,6 @@ window.MiniOutils = (function () {
       if (o.fichier === page && surtitre) surtitre.insertAdjacentHTML("beforeend", PASTILLE_BETA);
       Array.prototype.forEach.call(document.querySelectorAll('a.carte[href="' + o.fichier + '"] strong'), function (nom) {
         nom.insertAdjacentHTML("beforeend", " " + PASTILLE_BETA);
-      });
-    });
-    tous.filter(estNouveau).forEach(function (o) {
-      if (o.fichier === page && surtitre) surtitre.insertAdjacentHTML("beforeend", PASTILLE_NOUVEAU);
-      Array.prototype.forEach.call(document.querySelectorAll('a.carte[href="' + o.fichier + '"] strong'), function (nom) {
-        nom.insertAdjacentHTML("beforeend", " " + PASTILLE_NOUVEAU);
       });
     });
   }
