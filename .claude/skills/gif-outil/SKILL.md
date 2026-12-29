@@ -46,6 +46,8 @@ Champs de tête : `intro` (`apport`, `outil`, `obtient` : 85 caractères au plus
 
 Champs du scénario : `page` (fichier de l'outil), `serveur` (adresse du serveur local, `http://127.0.0.1:8765/` par défaut ; un port par tournage s'il y en a plusieurs en parallèle), `pro: true` pour un outil PRO (une session de démonstration lève le flou du verrou), `sortie` (dossier des images).
 
+Pages réservées ou données nominatives (wiki, Bibliothèque de mails, Guide fiscal BNC, Ventes immobilières) : `python3 .claude/skills/gif-outil/donnees-fictives.py <dossier du scratchpad>` fabrique une copie du site aux données inventées, à servir sur le port 8770 (champ `serveur` de ces scénarios). Minotaure se tourne avec son moteur dans `prive/minotaure/` ; ne montrer qu’un ou deux points, jamais la liste des contrôles. Champs utiles : `iframe` (page affichée dans un cadre : les sélecteurs qui commencent par « @ » y sont cherchés, voir `exemples/wiki/`) et, sur une étape, `garde: true` (garde le champ actif et la page en place, pour une liste de propositions).
+
 Actions possibles : `fichier` (dépose un PDF et attend la fin de lecture), `remplir`, `choisir` (liste déroulante remplacée par les segments du site), `cocher` (case ou interrupteur, `valeur: false` pour décocher), `clic`, `survol` (avec `rang` pour viser la n-ième piste), `souris-ailleurs` (ferme l'aperçu d'une piste), `sortir` (quitte le champ en cours : date remise en JJ/MM/AAAA, texte revenu au début), `touche` (Échap par défaut), `masquer` (cache un élément gênant), `defile`, `remplace-texte`, `attendre`, `afficher` (montre un contenu masqué, `cacher` pour masquer l'autre : page réservée à l'espace client, ex. `exemples/releve-factor/`).
 
 Pièges connus (tournage des 36 démos, décembre 2026) :

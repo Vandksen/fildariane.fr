@@ -48,7 +48,8 @@ const VERBE = /^(Ajoutez|Activez|Changez|Choisissez|Cherchez|Cliquez|Cochez|Coll
 
   /* ---------- 1. Captures ---------- */
   const plans = []; let nb = 0;
-  const loc = c => p.locator(c);
+  // « @sélecteur » : élément d'un cadre (iframe) de la page, nommé par « iframe » dans le scénario (wiki).
+  const loc = c => c[0] === "@" ? p.frameLocator(scenario.iframe).locator(c.slice(1)) : p.locator(c);
   const defile = async (cible, marge) => {
     await loc(cible).first().evaluate((e, m) => window.scrollBy({ top: e.getBoundingClientRect().top - m, behavior: "instant" }), marge == null ? 170 : marge);
     await p.waitForTimeout(120);
@@ -60,7 +61,8 @@ const VERBE = /^(Ajoutez|Activez|Changez|Choisissez|Cherchez|Cliquez|Cochez|Coll
       const v = e.nextElementSibling && e.nextElementSibling.getBoundingClientRect().width > 8 ? e.nextElementSibling : (e.closest("label, .champ") || e.parentElement);
       r = v.getBoundingClientRect();
     }
-    return { x: r.x, y: r.y, w: r.width, h: r.height };
+    const f = window.frameElement ? window.frameElement.getBoundingClientRect() : { x: 0, y: 0 };
+    return { x: r.x + f.x, y: r.y + f.y, w: r.width, h: r.height };
   });
   const bulles = () => p.evaluate(() => [...document.querySelectorAll(".piste-calcul")].filter(e => !e.hidden && getComputedStyle(e).visibility !== "hidden" && +getComputedStyle(e).opacity > .5)
     .map(e => e.getBoundingClientRect()).filter(r => r.width > 40).map(r => ({ x: r.x, y: r.y, w: r.width, h: r.height })));
@@ -94,7 +96,7 @@ const VERBE = /^(Ajoutez|Activez|Changez|Choisissez|Cherchez|Cliquez|Cochez|Coll
   // Textes et valeurs de la cible, pour surligner ce que le geste a changé.
   const releve = cible => loc(cible).first().evaluate(e => [e, ...e.querySelectorAll("*")]
     .filter(x => !x.children.length && !/^(OPTION|SCRIPT|STYLE|path|svg|use)$/.test(x.tagName))
-    .map(x => { const r = x.getBoundingClientRect(); return { t: (x.value !== undefined && x.tagName !== "BUTTON" ? String(x.value) : x.textContent).trim(), x: r.x, y: r.y, w: r.width, h: r.height, n: x.tagName }; }));
+    .map(x => { const r = x.getBoundingClientRect(), c = window.frameElement ? window.frameElement.getBoundingClientRect() : { x: 0, y: 0 }; return { t: (x.value !== undefined && x.tagName !== "BUTTON" ? String(x.value) : x.textContent).trim(), x: r.x + c.x, y: r.y + c.y, w: r.width, h: r.height, n: x.tagName }; }));
 
   // Actions avant la capture : liste d'objets { type, ... }.
   async function agit(a) {
@@ -103,7 +105,7 @@ const VERBE = /^(Ajoutez|Activez|Changez|Choisissez|Cherchez|Cliquez|Cochez|Coll
         await p.setInputFiles(a.cible || "#fichier", { name: a.nom || path.basename(a.fichier), mimeType: a.mime || "application/pdf", buffer: fs.readFileSync(path.resolve(base, a.fichier)) });
         await p.waitForFunction(re => new RegExp(re).test(document.getElementById("etatLecture").textContent), a.attendre || " lu|non reconnu|impossible", { timeout: 60000 });
         break;
-      case "remplir": await p.fill(a.cible, a.valeur); await p.waitForTimeout(300); break;
+      case "remplir": await loc(a.cible).first().fill(a.valeur); await p.waitForTimeout(300); break;
       case "choisir": // liste déroulante remplacée par un menu du site : valeur posée par script
         await p.evaluate(([c, v]) => { const s = document.querySelector(c); s.value = v; s.dispatchEvent(new Event("change", { bubbles: true })); }, [a.cible, a.valeur]);
         await p.waitForTimeout(300); break;
@@ -169,7 +171,8 @@ const VERBE = /^(Ajoutez|Activez|Changez|Choisissez|Cherchez|Cliquez|Cochez|Coll
       if (a.type === "survol") survol = a;
     }
     let curseur = null, survole = null;
-    if (!survol) { await p.evaluate(() => { const x = document.activeElement; if (x && x.blur && x.tagName !== "BODY") x.blur(); }); await defile(e.cible, marge); }
+    if (e.garde) { /* « garde » : le champ reste actif et la page en place (liste de propositions ouverte) */ }
+    else if (!survol) { await p.evaluate(() => { const x = document.activeElement; if (x && x.blur && x.tagName !== "BODY") x.blur(); }); await defile(e.cible, marge); }
     else { const r = await rect(survol.cible, survol.rang); curseur = { x: r.x + Math.min(r.w * .5, 120), y: r.y + r.h * .6 }; survole = r; }
     let trous = [await rect(e.cible)];
     if (trous[0].w < 2 || trous[0].h < 2) alertes.push("étape " + (k + 1) + " : cible invisible " + e.cible);

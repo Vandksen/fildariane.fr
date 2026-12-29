@@ -209,7 +209,7 @@
     </div>
 
     <div id="liste">
-      <p class="rpcg-chargement" id="chargement" role="status">Le guide s'affiche une fois connecté avec un compte qui y a accès.</p>
+      <p class="rpcg-chargement" id="chargementPdf" role="status">Le guide s'affiche une fois connecté avec un compte qui y a accès.</p>
       <div class="rpcg-pages" id="pages"></div>
     </div>
     </div>
@@ -287,7 +287,7 @@
   function charge() {
     if (lance) return;
     lance = true;
-    $("chargement").textContent = "Chargement du guide…";
+    $("chargementPdf").textContent = "Chargement du guide…";
     Promise.all([fichier(FICHIER_DONNEES), fichier(FICHIER_PDF), import(RACINE + "vendor/pdfjs/pdf.min.js")]).then(function (r) {
       D = JSON.parse(new TextDecoder("utf-8").decode(r[0]));
       dernierNumero = Math.max.apply(null, D.numeros.filter(function (n) { return n != null; }));
@@ -299,12 +299,12 @@
       return lib.getDocument({ data: new Uint8Array(r[1]), isEvalSupported: false }).promise;
     }).then(function (doc) {
       pdf = doc;
-      $("chargement").hidden = true;
+      $("chargementPdf").hidden = true;
       observe();
       litAdresse(true);
     }, function (err) {
       lance = false;
-      $("chargement").textContent = "Le guide n'a pas pu être chargé (" + (err && err.message || err) + "). Vérifiez la connexion, puis rechargez la page.";
+      $("chargementPdf").textContent = "Le guide n'a pas pu être chargé (" + (err && err.message || err) + "). Vérifiez la connexion, puis rechargez la page.";
     });
   }
   // Outil PRO : le guide n'est téléchargé qu'une fois l'accès vérifié. En aperçu local, sans verrou.

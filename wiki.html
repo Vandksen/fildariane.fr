@@ -24,6 +24,8 @@
 :root { --zoom: 1 !important; }
 main { padding: 0 !important; margin: 0 !important; max-width: none !important; }
 #actions-page, .site-footer { display: none !important; }
+/* « Démo » : la barre du haut est masquée ici, le bouton est posé en bas à droite de la page. */
+#voir-demo.demo-wiki { position: fixed; right: 20px; bottom: 20px; z-index: 30; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-elevee); color: var(--blue-texte); font: inherit; font-size: 14px; cursor: pointer; box-shadow: 0 4px 14px rgba(17, 26, 58, .14); }
 .visuellement-masque { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .wiki-cadre { display: block; width: 1px; min-width: 100%; max-width: 100%; height: calc(100dvh - 60px); min-height: 480px; border: 0; background: var(--paper); }
 .wiki-large { max-width: none; margin: 0; padding: 0; }
@@ -99,7 +101,8 @@ main { padding: 0 !important; margin: 0 !important; max-width: none !important; 
   function litAdresse() {
     var h = decodeURIComponent(location.hash.slice(1)).split("~");
     // La Bibliothèque fait partie de l'accueil depuis 1.151.2 : les anciens liens y mènent.
-    if (h[0] === "bibliotheque") return { page: "index" };
+    // « demo » : lien partagé de la démo (commun.js), posée devant l'accueil.
+    if (h[0] === "bibliotheque" || h[0] === "demo") return { page: "index" };
     return { page: estPage(h[0]) ? h[0] : "index", ancre: h[1] || "" };
   }
 
@@ -191,6 +194,10 @@ main { padding: 0 !important; margin: 0 !important; max-width: none !important; 
   }
   window.addEventListener("resize", ajuste);
   new MutationObserver(ajuste).observe(cadre, { attributes: true, attributeFilter: ["hidden"] });
+
+  // Bouton « Démo » (commun.js), sorti de la barre masquée ; il reste visible devant le verrou.
+  var demo = $("voir-demo");
+  if (demo) { demo.classList.add("demo-wiki"); $("contenu").appendChild(demo); }
 
   if (LOCAL) charge();
   else window.MiniCompte.verrouPro(OUTIL, $("zonePro"), charge);
