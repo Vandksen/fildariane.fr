@@ -341,6 +341,39 @@ $$;
 revoke execute on function public.note_activite() from public, anon;
 grant execute on function public.note_activite() to authenticated;
 
+-- ---------------------------------------------------------------------------------------------
+-- Prénom et nom (version 1.216.0) : saisis par un administrateur dans admin.html, facultatifs.
+-- Aucune règle de modification sur « comptes » : seule la fonction definit_nom les change. Chaque
+-- compte lit les siens, un administrateur les lit tous. Effacés avec le compte.
+-- ---------------------------------------------------------------------------------------------
+alter table public.comptes add column if not exists prenom text;
+alter table public.comptes add column if not exists nom text;
+
+create or replace function public.definit_nom(cible uuid, prenom text, nom text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.est_admin() then
+    raise exception 'Réservé à l''administrateur' using errcode = '42501';
+  end if;
+  if length(definit_nom.prenom) > 80 or length(definit_nom.nom) > 80 then
+    raise exception 'Prénom ou nom trop long (80 caractères au plus)';
+  end if;
+  update public.comptes c
+    set prenom = nullif(btrim(definit_nom.prenom), ''), nom = nullif(btrim(definit_nom.nom), '')
+    where c.id = definit_nom.cible;
+  if not found then
+    raise exception 'Compte introuvable';
+  end if;
+end;
+$$;
+
+revoke execute on function public.definit_nom(uuid, text, text) from public, anon;
+grant execute on function public.definit_nom(uuid, text, text) to authenticated;
+
 -- Annonces d'outils PRO (version 1.70.0) : admin.html prépare un mail qui présente un outil à
 -- ceux qui y ont accès ; le mail part de la messagerie de l'administrateur, sans passer par la
 -- base. La page note ici les comptes prévenus (action « annonce »), pour ne pas les prévenir deux

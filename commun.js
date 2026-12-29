@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.215.0";
+  var VERSION = "1.216.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -1258,6 +1258,8 @@ window.MiniOutils = (function () {
       '<span class="invite-courte">Chercher <kbd>' + (barreObliquePrise() ? RACCOURCI : "/") + '</kbd></span></span>' +
       '<button type="button" id="effacer-recherche" class="effacer-recherche" aria-label="Annuler la recherche" title="Annuler la recherche" hidden>' +
       ICONE_EFFACER + '</button></div>' +
+      // Prénom et nom du compte connecté, ou son adresse (voir majCompte) ; mène à « Mon compte ».
+      '<a class="encart-compte" id="encart-compte" href="connexion.html" hidden>' + ICONE_COMPTE + '<span></span></a>' +
       '<a class="lien-pcg" id="lien-pcg" href="pcg.html?fenetre" target="_blank" title="Plan de comptes : ouvrir dans une fenêtre à part, pour lire les libellés des comptes">' +
       icone("listeNumeros", 14) + '<span>Plan de comptes</span>' +
       // Phosphor Arrow Square Out : s'ouvre à part.
@@ -1452,6 +1454,10 @@ window.MiniOutils = (function () {
       var c = compteConnecte(), a = $("entree-compte");
       a.querySelector(".lib").textContent = c ? "Mon compte" : "Connexion";
       a.title = c ? "Mon compte : " + c.email : "Connexion";
+      var encart = $("encart-compte"), complet = c ? [c.prenom, String(c.nom || "").toLocaleUpperCase("fr")].filter(Boolean).join(" ") : "";
+      encart.hidden = !c;
+      encart.lastElementChild.textContent = c ? complet || c.email : "";
+      encart.title = c ? "Mon compte : " + c.email : "";
       // Entrée « Administration » : présente dans le menu pour un administrateur seulement, et
       // absente (pas seulement masquée) sinon, pour que la recherche du menu ne la fasse jamais
       // apparaître. Barrière d'affichage : la base refuse de toute façon à un autre compte de lire
@@ -5242,14 +5248,14 @@ window.MiniOutils = (function () {
   }
   // Dernière activité d'un compte connecté (colonne de admin.html) : signalée à la base au plus
   // une fois par jour et par poste, une fois la page chargée. compte.js est demandé s'il n'est
-  // pas déjà dans la page.
+  // pas déjà dans la page. Le compte est relu dans la foulée : le nom de l'encart du menu reste à jour.
   var CLE_ACTIVITE = "mini-outils-activite";
   function noteActivite() {
     var s = compteConnecte();
     if (!s) return;
     var jour = new Date().toISOString().slice(0, 10), marque = s.id + "|" + jour;
-    try { if (localStorage.getItem(CLE_ACTIVITE) === marque) return; localStorage.setItem(CLE_ACTIVITE, marque); } catch (e) { return; }
-    var signale = function () { if (window.MiniCompte && window.MiniCompte.noteActivite) window.MiniCompte.noteActivite().catch(function () {}); };
+    try { if (localStorage.getItem(CLE_ACTIVITE) === marque && s.nom !== undefined) return; localStorage.setItem(CLE_ACTIVITE, marque); } catch (e) { return; }
+    var signale = function () { if (window.MiniCompte && window.MiniCompte.noteActivite) window.MiniCompte.noteActivite().catch(function () {}).then(function () { return window.MiniCompte.profil(); }).catch(function () {}); };
     if (window.MiniCompte) { signale(); return; }
     var script = document.createElement("script");
     script.src = "compte.js";

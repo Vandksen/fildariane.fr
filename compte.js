@@ -18,7 +18,7 @@ window.MiniCompte = (function () {
   // Elle peut figurer ici. Ne jamais y mettre une clé secrète (« sb_secret_… » ou « service_role »).
   var CLE_PUBLIQUE = "sb_publishable_XDVRR_M8nZnrHbreYLjBGg_uLhT3yFD";
 
-  // Session gardée sur le poste : { acces, rafraichir, expire, id, email, admin, bloque, outils }.
+  // Session gardée sur le poste : { acces, rafraichir, expire, id, email, admin, bloque, prenom, nom, outils }.
   // Le menu (commun.js, entreeCompte) lit la même clé.
   var CLE_SESSION = "mini-outils-compte";
   var CLE_RETOUR = "mini-outils-compte-retour";   // page à rouvrir après la connexion
@@ -91,7 +91,11 @@ window.MiniCompte = (function () {
     return jeton().then(function (j) {
       var s = lit();
       return Promise.all([
-        appel("GET", "/rest/v1/comptes?select=admin,bloque&id=eq." + s.id, null, j),
+        // Prénom et nom : encart du menu (1.216.0), absents tant que scripts/supabase.sql n'est pas relancé.
+        appel("GET", "/rest/v1/comptes?select=admin,bloque,prenom,nom&id=eq." + s.id, null, j).catch(function (err) {
+          if (err.statut === 400) return appel("GET", "/rest/v1/comptes?select=admin,bloque&id=eq." + s.id, null, j);
+          throw err;
+        }),
         appel("GET", "/rest/v1/acces?select=outil&compte=eq." + s.id, null, j),
         // Catégorie du domaine de l'adresse (couleurs du site) ; table absente tant que
         // scripts/supabase.sql n'est pas relancé : le site garde alors le bleu d'origine.
@@ -103,6 +107,8 @@ window.MiniCompte = (function () {
         t.categorie = (r[2] && r[2][0] && r[2][0].categorie) || "";
         t.admin = !!(r[0] && r[0][0] && r[0][0].admin);
         t.bloque = !!(r[0] && r[0][0] && r[0][0].bloque);
+        t.prenom = (r[0] && r[0][0] && r[0][0].prenom) || "";
+        t.nom = (r[0] && r[0][0] && r[0][0].nom) || "";
         t.outils = (r[1] || []).map(function (l) { return l.outil; });
         t.affectations = r[3] || [];
         ecrit(t);
@@ -210,7 +216,11 @@ window.MiniCompte = (function () {
     return jeton().then(function (j) {
       var lecture = function (champs) { return appel("GET", "/rest/v1/comptes?select=" + champs + "&order=email", null, j); };
       return Promise.all([
-        lecture("id,email,admin,bloque,cree_le,vu_le").catch(function (err) {
+        // « prenom » et « nom » (1.216.0) : même précaution que « vu_le ».
+        lecture("id,email,admin,bloque,cree_le,vu_le,prenom,nom").catch(function (err) {
+          if (err.statut === 400) return lecture("id,email,admin,bloque,cree_le,vu_le");
+          throw err;
+        }).catch(function (err) {
           if (err.statut === 400) return lecture("id,email,admin,bloque,cree_le");
           throw err;
         }),
@@ -219,7 +229,8 @@ window.MiniCompte = (function () {
     }).then(function (r) {
       var parCompte = {};
       (r[1] || []).forEach(function (a) { (parCompte[a.compte] = parCompte[a.compte] || []).push(a.outil); });
-      return (r[0] || []).map(function (c) { return { id: c.id, email: c.email, admin: c.admin, bloque: c.bloque, creeLe: c.cree_le, vuLe: c.vu_le || "", outils: parCompte[c.id] || [] }; });
+      return (r[0] || []).map(function (c) { return { id: c.id, email: c.email, admin: c.admin, bloque: c.bloque, creeLe: c.cree_le, vuLe: c.vu_le || "", outils: parCompte[c.id] || [],
+                                                     prenom: c.prenom || "", nom: c.nom || "", nommable: "nom" in c }; });
     });
   }
   // Catégories des domaines : { "ariane-experts.com": "cabinet", … }. Vide si la table n'existe pas encore.
@@ -255,6 +266,18 @@ window.MiniCompte = (function () {
     if (!configure()) return Promise.reject(new Error("Les comptes ne sont pas encore ouverts."));
     var cible = arrivee ? location.origin + location.pathname.replace(/[^\/]*$/, "") + arrivee : adresseConnexion();
     return appel("POST", "/auth/v1/otp?redirect_to=" + encodeURIComponent(cible), { email: email, create_user: true });
+  }
+  // Prénom et nom d'un compte, saisis par un administrateur (vides : effacés).
+  function definitNom(compte, prenom, nom) {
+    return jeton().then(function (j) { return appel("POST", "/rest/v1/rpc/definit_nom", { cible: compte, prenom: prenom || "", nom: nom || "" }, j); });
+  }
+  // « Henri MARCHAL » ; vide si le compte n'a pas de nom.
+  function nomComplet(c) { return [c.prenom, String(c.nom || "").toLocaleUpperCase("fr")].filter(Boolean).join(" "); }
+  // Recherche d'un compte par son nom ou son adresse, sans tenir compte des accents ni des majuscules.
+  function correspond(c, recherche) {
+    var simple = function (t) { return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); };
+    var texte = simple(nomComplet(c) + " " + c.nom + " " + c.prenom + " " + c.email);
+    return simple(recherche).split(/\s+/).every(function (mot) { return texte.indexOf(mot) !== -1; });
   }
   // Bloque ou débloque un compte : bloqué, il peut se connecter mais n'ouvre plus aucun outil PRO.
   function bloqueCompte(compte, bloquer) {
@@ -449,7 +472,7 @@ window.MiniCompte = (function () {
   return { configure: configure, session: session, aAcces: aAcces, demandeLien: demandeLien, retourLien: retourLien, retourPrevu: retourPrevu,
            verifieCode: verifieCode, jetonDuLien: jetonDuLien, valideLien: valideLien,
            profil: profil, deconnecte: deconnecte, comptes: comptes, donneAcces: donneAcces, retireAcces: retireAcces,
-           invite: invite, bloqueCompte: bloqueCompte, definitAdmin: definitAdmin, supprimeCompte: supprimeCompte, journal: journal, rapportsRoutine: rapportsRoutine, rapportRoutine: rapportRoutine, supprimeRapportRoutine: supprimeRapportRoutine, noteInvitation: noteInvitation, noteAnnonce: noteAnnonce, annonces: annonces, noteActivite: noteActivite,
+           invite: invite, bloqueCompte: bloqueCompte, definitNom: definitNom, nomComplet: nomComplet, correspond: correspond, definitAdmin: definitAdmin, supprimeCompte: supprimeCompte, journal: journal, rapportsRoutine: rapportsRoutine, rapportRoutine: rapportRoutine, supprimeRapportRoutine: supprimeRapportRoutine, noteInvitation: noteInvitation, noteAnnonce: noteAnnonce, annonces: annonces, noteActivite: noteActivite,
            fichierPrive: fichierPrive, pageWiki: pageWiki, outilPrive: outilPrive, verrouPro: verrouPro, domaineDe: domaineDe, categoriesDomaines: categoriesDomaines, definitCategorie: definitCategorie,
            outilsPortail: outilsPortail, definitOutilPortail: definitOutilPortail,
            affectations: affectations, affecte: affecte, retireAffectation: retireAffectation };

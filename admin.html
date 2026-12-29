@@ -152,6 +152,20 @@ html.theme-sombre #comptes .tout-ajouter, html.theme-sombre #comptes .ouvrir-dom
 .invitation .suite-invitation .menu-liste { width: 330px; }
 .invitation .suite-invitation .menu-liste input { min-width: 0; width: 100%; box-sizing: border-box; }
 @media (max-width: 820px) { .invitation .suite-invitation, .invitation .suite-invitation .menu-liste { width: 100%; } .invitation .suite-invitation .btn { min-height: 52px; } }
+/* Prénom et nom, au-dessus de l'adresse : un clic les modifie. */
+#comptes .nom-compte { display: inline-block; width: 100%; padding: 0; border: 0; background: none; text-align: left; font: inherit; font-weight: 600; line-height: 1.3; color: var(--ink); white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
+#comptes .nom-compte:hover { color: var(--blue-texte); text-decoration: underline; text-underline-offset: 3px; }
+#comptes .nom-compte.vide { font-size: 12px; font-weight: 400; color: var(--blue-texte); }
+#comptes tr.bloque .nom-compte:not(.vide) { color: var(--muted); }
+#comptes .nomme { font-size: 13px; }
+.invitation input.nom-invite { flex: 0 1 180px; min-width: 130px; }
+@media (max-width: 820px) { .invitation input.nom-invite { flex: 1 1 40%; } #comptes .nom-compte { font-size: 15px; } }
+.fenetre-nom form { display: grid; gap: 6px; text-align: left; }
+.fenetre-nom .confirmation-titre { margin: 0; text-align: center; }
+.fenetre-nom .confirmation-texte { margin: 0 0 8px; text-align: center; overflow-wrap: anywhere; }
+.fenetre-nom label { font-size: 13px; font-weight: 500; }
+.fenetre-nom .saisie-champ { margin-bottom: 8px; box-sizing: border-box; font-family: var(--sans); }
+.fenetre-nom .erreur-nom { margin: 0 0 8px; font-size: 13px; color: var(--rouge); }
 /* Journal des actions. */
 .journal-tete { display: flex; align-items: baseline; gap: 12px; margin: 40px 0 0; }
 .journal-tete h2 { margin: 0; flex: 1; }
@@ -224,6 +238,8 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
     <div id="zoneAdmin" hidden>
       <form class="invitation" id="formInvitation">
         <p class="sous-titre">Inviter une personne</p>
+        <input id="invitePrenom" class="saisie-champ nom-invite" type="text" autocomplete="off" spellcheck="false" maxlength="80" placeholder="Prénom" aria-label="Prénom, facultatif" hidden>
+        <input id="inviteNom" class="saisie-champ nom-invite" type="text" autocomplete="off" spellcheck="false" maxlength="80" placeholder="Nom" aria-label="Nom, facultatif" hidden>
         <label for="invite" class="sr-only">Adresse mail à inviter</label>
         <input id="invite" class="saisie-champ" type="email" autocomplete="off" spellcheck="false" inputmode="email" placeholder="prenom.nom@cabinet.fr" required>
         <button class="btn" id="inviter" type="submit">Envoyer l'invitation</button>
@@ -258,7 +274,7 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
       </details>
       <div class="outils-admin">
         <label for="filtre" class="sr-only">Chercher une adresse</label>
-        <input id="filtre" class="saisie-champ" type="search" placeholder="Chercher une adresse mail" autocomplete="off" spellcheck="false">
+        <input id="filtre" class="saisie-champ" type="search" placeholder="Chercher un nom ou une adresse mail" autocomplete="off" spellcheck="false">
         <span class="compteur" id="compteur" role="status"></span>
         <button class="btn ghost" id="actualiser" type="button">Actualiser</button>
       </div>
@@ -295,10 +311,23 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
   </div>
 </main>
 
+<dialog class="confirmation fenetre-nom" id="fenetreNom" aria-labelledby="titreNom">
+  <form id="formNom">
+    <p class="confirmation-titre" id="titreNom">Prénom et nom</p>
+    <p class="confirmation-texte" id="adresseNom"></p>
+    <label for="champPrenom">Prénom</label>
+    <input id="champPrenom" class="saisie-champ" type="text" autocomplete="off" spellcheck="false" maxlength="80">
+    <label for="champNom">Nom</label>
+    <input id="champNom" class="saisie-champ" type="text" autocomplete="off" spellcheck="false" maxlength="80">
+    <p class="erreur-nom" id="erreurNom" role="alert" hidden></p>
+    <div class="confirmation-actions"><button class="btn ghost" type="button" id="annuleNom">Annuler</button><button class="btn" type="submit" id="valideNom">Enregistrer</button></div>
+  </form>
+</dialog>
+
 <footer class="site-footer">
   <div class="conteneur">
     <span>Administration réservée</span>
-    <span>Votre adresse mail, vos dates de connexion et de dernière activité sont enregistrées.</span>
+    <span>Votre nom, votre adresse mail, vos dates de connexion et de dernière activité sont enregistrées.</span>
   </div>
 </footer>
 </div>
@@ -680,6 +709,51 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
                     : "Il perdra aussi les " + t + " outils PRO : aucun n'est enregistré à son nom. Cochez ensuite ceux qu'il doit garder.";
   }
 
+  // ---------- Prénom et nom ----------
+  // Saisis dans une petite fenêtre ; proposés d'après une adresse « prenom.nom@ », à relire avant d'enregistrer.
+  var compteNomme = "";
+  function proposeNom(email) {
+    var m = /^([a-z-]{2,})\.([a-z-]{2,})@/.exec(email.toLowerCase());
+    var majuscule = function (t) { return t.replace(/(^|-)[a-z]/g, function (x) { return x.toUpperCase(); }); };
+    return m ? [majuscule(m[1]), majuscule(m[2])] : ["", ""];
+  }
+  function etiquetteNom(c) { var n = C.nomComplet(c); return (n ? n + ", modifier le nom de " : "Ajouter le nom de ") + c.email; }
+  function regleNom(id, prenom, nom) {
+    return C.definitNom(id, prenom, nom).then(function () {
+      var c = compteId(id), ici = c && dernier === etiquetteNom(c);
+      if (c) { c.prenom = prenom; c.nom = nom; }
+      if (id === (C.session() || {}).id) C.profil().catch(function () {});   // son propre nom : l'encart du menu suit
+      if (ici) dernier = etiquetteNom(c);   // le bouton change de nom : le focus doit le retrouver
+      affiche();
+    });
+  }
+  function ouvreNom(c) {
+    var p = c.prenom || c.nom ? [c.prenom, c.nom] : proposeNom(c.email);
+    compteNomme = c.id;
+    $("adresseNom").textContent = c.email;
+    $("champPrenom").value = p[0]; $("champNom").value = p[1];
+    $("erreurNom").hidden = true;
+    $("fenetreNom").showModal();
+    $("champPrenom").select();
+  }
+  $("annuleNom").addEventListener("click", function () { $("fenetreNom").close(); });
+  $("fenetreNom").addEventListener("click", function (e) { if (e.target === $("fenetreNom")) $("fenetreNom").close(); });
+  $("formNom").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var c = compteId(compteNomme), prenom = $("champPrenom").value.trim(), nom = $("champNom").value.trim();
+    if (!c || (prenom === c.prenom && nom === c.nom)) { $("fenetreNom").close(); return; }
+    var avant = [c.prenom, c.nom], id = c.id;
+    $("valideNom").disabled = true;
+    regleNom(id, prenom, nom).then(function () {
+      $("fenetreNom").close();
+      reponse((prenom || nom ? "Nom enregistré : " + C.nomComplet({ prenom: prenom, nom: nom }) + ", " : "Nom effacé : ") + c.email + ".",
+        function () { return regleNom(id, avant[0], avant[1]); }, "Nom précédent rétabli.");
+    }, function (err) {
+      $("erreurNom").textContent = "Le nom n'a pas été enregistré (" + err.message + ").";
+      $("erreurNom").hidden = false;
+    }).then(function () { $("valideNom").disabled = false; });
+  });
+
   // ---------- Ouvrir un outil à tout un domaine ----------
   // Adresses grand public : des inconnus entre eux, ni collègues ni ouverture en lot.
   function domainePublic(d) { return /^(gmail|googlemail|outlook|hotmail|live|msn|yahoo|icloud|me|orange|wanadoo|free|sfr|neuf|laposte|bbox|proton|protonmail|gmx|aol)\.[a-z.]+$/.test(d); }
@@ -746,7 +820,7 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
   // ---------- Clavier ----------
   // Un seul arrêt de tabulation pour les cases du tableau, puis les flèches. Après un enregistrement ou
   // un nouveau dessin, le focus revient sur la même case, repérée par son nom accessible.
-  var CASES = "input.coche:not(:disabled), .tout-ajouter, .supprimer", dernier = "";
+  var CASES = "input.coche:not(:disabled), .nom-compte, .tout-ajouter, .supprimer", dernier = "";
   function parNom(selecteur, nom) { return Array.prototype.filter.call($("comptes").querySelectorAll(selecteur), function (x) { return x.getAttribute("aria-label") === nom; })[0]; }
   function prepareClavier() {
     M.navigationFleches($("comptes"), CASES);
@@ -754,7 +828,8 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
     if (ici) Array.prototype.forEach.call($("comptes").querySelectorAll(CASES), function (x) { x.tabIndex = x === ici ? 0 : -1; });
   }
   function rendFocus() {
-    if (!dernier || document.activeElement !== document.body || document.querySelector("dialog[open]")) return;
+    var a = document.activeElement;   // une fenêtre qui se ferme garde un instant le focus
+    if (!dernier || (a !== document.body && !a.closest("dialog")) || document.querySelector("dialog[open]")) return;
     var x = parNom(CASES, dernier), champ = !x && parNom(".menu-liste input", dernier);
     if (x) x.focus({ preventScroll: true });
     else if (champ) { champ.focus({ preventScroll: true }); champ.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); }   // le champ s'ouvre au focus : on le referme
@@ -765,7 +840,7 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
   function entetes() {
     var tr = $("entetes");
     tr.textContent = "";
-    [["Adresse mail", ""], ["Inscrit le", "col-inscrit"], ["Dernière activité", "col-activite"], ["Tous les outils", "centre acces col-tous"]].concat(M.outilsPro.map(function (o) { return [o.nom, "centre acces col-outil"]; }))
+    [["Utilisateur", ""], ["Inscrit le", "col-inscrit"], ["Dernière activité", "col-activite"], ["Tous les outils", "centre acces col-tous"]].concat(M.outilsPro.map(function (o) { return [o.nom, "centre acces col-outil"]; }))
       .concat([["Admin", "centre acces separe"], ["Bloqué", "centre acces separe"], ["", "centre"]]).forEach(function (c) {
       var th = document.createElement("th"), s = document.createElement("span");   // le <span> porte le titre vertical
       s.textContent = c[0];
@@ -839,13 +914,13 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
   ["focusin", "click", "keyup"].forEach(function (t) { $("comptes").addEventListener(t, placeListe); });
 
   function affiche() {
-    var q = $("filtre").value.trim().toLowerCase(), corps = $("comptes"), n = 0;
+    var q = $("filtre").value.trim(), corps = $("comptes"), n = 0;
     corps.textContent = "";
     bandes = {};
     // Comptes regroupés par domaine de l'adresse mail (cabinet, client…), domaines et adresses par ordre
     // alphabétique ; chaque groupe s'ouvre sur une ligne qui porte le domaine et son nombre de comptes.
     var domaine = function (c) { var e = c.email.toLowerCase(); return e.slice(e.indexOf("@") + 1); };
-    var visibles = liste.filter(function (c) { return !q || c.email.toLowerCase().indexOf(q) !== -1; });
+    var visibles = liste.filter(function (c) { return !q || C.correspond(c, q); });
     var parDomaine = {};
     visibles.forEach(function (c) { parDomaine[domaine(c)] = (parDomaine[domaine(c)] || 0) + 1; });
     visibles.sort(function (a, b) {
@@ -872,7 +947,18 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
       var tr = document.createElement("tr"), td = document.createElement("td");
       // L'adresse se coupe au besoin avant le « @ ».
       var coupe = c.email.indexOf("@"), suite = document.createElement("span");
-      td.textContent = c.email.slice(0, coupe);
+      if (c.nommable) {
+        var bn = document.createElement("button"), complet = C.nomComplet(c);
+        bn.type = "button"; bn.className = "nom-compte" + (complet ? "" : " vide"); bn.textContent = complet || "Ajouter le nom";
+        bn.title = complet ? "Modifier le prénom et le nom" : "";
+        bn.setAttribute("aria-label", etiquetteNom(c));
+        bn.addEventListener("click", function () { ouvreNom(c); });
+        td.appendChild(bn);
+        // Au doigt, toute la case ouvre la fenêtre : la ligne du nom est trop basse pour être visée.
+        td.addEventListener("click", function (e) { if (window.innerWidth <= 820 && !bn.contains(e.target)) ouvreNom(c); });
+        td.className = "nomme";
+      }
+      td.append(c.email.slice(0, coupe));
       suite.className = "domaine-mail"; suite.textContent = c.email.slice(coupe);
       td.appendChild(suite);
       tr.className = (c.bloque ? "bloque" : "") + (c.email.toLowerCase() === nouveau ? " nouveau" : "");
@@ -1018,6 +1104,7 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
         categories = r[1] || {}; tableCategories = !!r[1];
         liste = l;
         entetes();
+        ["invitePrenom", "inviteNom"].forEach(function (id) { $(id).hidden = !l.some(function (c) { return c.nommable; }); });
         prepareAnnonce();
         if (annonce.outil) choisitOutil();
         affiche();
@@ -1069,7 +1156,7 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
     s.className = "saisie-champ";
     s.setAttribute("aria-label", "Mêmes outils que…"); s.setAttribute("data-placeholder", "Mêmes outils que…");
     v.disabled = true; s.add(v);
-    l.forEach(function (x) { var o = new Option(x.email, x.id); o.setAttribute("data-detail", nbOutils(outilsOuverts(x).length)); s.add(o); });
+    l.forEach(function (x) { var o = new Option(x.email, x.id); o.setAttribute("data-recherche", C.nomComplet(x)); o.setAttribute("data-detail", (C.nomComplet(x) ? C.nomComplet(x) + ", " : "") + nbOutils(outilsOuverts(x).length)); s.add(o); });
     s.value = "";
     $("etatInvitation").lastElementChild.appendChild(s);
     s.addEventListener("change", function () {
@@ -1121,7 +1208,7 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
     e.preventDefault();
     var email = $("invite").value.trim().toLowerCase();
     if (!email) return;
-    var connu = !!compteMail(email);
+    var connu = !!compteMail(email), prenom = $("invitePrenom").value.trim(), nom = $("inviteNom").value.trim(), nomRefuse = "";
     invite = email;
     $("inviter").disabled = true;
     message("");
@@ -1132,7 +1219,15 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
         liste = l; nouveau = email;
         $("filtre").value = "";
         affiche();
-      }, function () {}).then(function () { $("invite").value = ""; inviteReussie(connu); });
+        // Nom saisi avec l'invitation. Laissé vide, il ne touche pas à celui d'un compte existant.
+        var c = compteMail(email);
+        if (!c || !(prenom || nom)) return;
+        return regleNom(c.id, prenom || c.prenom, nom || c.nom).catch(function () { nomRefuse = " Son nom n'a pas été enregistré : ajoutez-le dans le tableau."; });
+      }, function () {}).then(function () {
+        ["invite", "invitePrenom", "inviteNom"].forEach(function (id) { $(id).value = ""; });
+        inviteReussie(connu);
+        if (nomRefuse) $("etatInvitation").firstElementChild.textContent += nomRefuse;
+      });
     }, function (err) {
       encart(err.statut === 429 ? "Trop d'envois : patientez une minute avant de renvoyer une invitation (30 mails par heure au plus). L'adresse est gardée."
                                 : "L'invitation n'est pas partie (" + err.message + "). L'adresse est gardée : réessayez.", "erreur");

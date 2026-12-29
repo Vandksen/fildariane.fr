@@ -74,6 +74,7 @@ tr.domaine th { background: var(--accent-clair); color: var(--encre); font-size:
 tr.domaine .nombre { margin-left: 10px; font-weight: 400; color: var(--discret); }
 tr.domaine .type { margin-left: 10px; }
 tr.bloque td { color: var(--discret); background: #fbf7f6; }
+#comptes .nom-compte { display: block; font-weight: 600; }
 tr.nouveau td { background: #eef6ee; }
 .badge { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; background: var(--accent-clair); color: var(--accent); font-size: 11px; font-weight: 500; vertical-align: 1px; }
 .badge.portail { background: #e8f3ea; color: #24552d; }
@@ -161,7 +162,7 @@ footer a { color: var(--discret); }
           <option value="portail">Comptes du portail</option>
           <option value="tous">Tous les comptes</option>
         </select>
-        <input id="filtre" type="search" placeholder="Chercher une adresse mail" autocomplete="off" spellcheck="false" aria-label="Chercher une adresse">
+        <input id="filtre" type="search" placeholder="Chercher un nom ou une adresse mail" autocomplete="off" spellcheck="false" aria-label="Chercher une adresse">
         <button class="bouton second" id="actualiser" type="button">Actualiser</button>
       </div>
       <div class="cadre-table" id="cadreComptes">
@@ -207,7 +208,7 @@ footer a { color: var(--discret); }
 
 <footer class="portail">
   <div class="barre">
-    <span>Administration réservée. Les adresses mail et les dates de connexion et de dernière activité sont enregistrées.</span>
+    <span>Administration réservée. Les noms, les adresses mail et les dates de connexion et de dernière activité sont enregistrées.</span>
     <span><a href="mentions-legales.html">Mentions légales</a> · <a href="securite.html">Sécurité</a><a class="version-portail" id="versionPortail" href="versions.html" hidden></a></span>
   </div>
 </footer>
@@ -264,7 +265,7 @@ fetch("version.json", { cache: "no-store" }).then(function (r) { return r.json()
   function aujourdhui(iso) { return dateFr(iso) === dateFr(new Date().toISOString()); }
   function el(tag, classe, texte) { var e = document.createElement(tag); if (classe) e.className = classe; if (texte !== undefined) e.textContent = texte; return e; }
 
-  // Confirmation avant une action sans retour.
+  // Confirmation avant un blocage ou une suppression.
   function confirmer(titre, texte, bouton, suite) {
     var d = $("confirmation");
     $("confTitre").textContent = titre; $("confTexte").textContent = texte; $("confValider").textContent = bouton;
@@ -319,7 +320,7 @@ fetch("version.json", { cache: "no-store" }).then(function (r) { return r.json()
   function entetes() {
     var tr = $("entetes");
     tr.textContent = "";
-    ["Adresse mail", "Inscrit le", "Dernière activité"].forEach(function (t) { tr.appendChild(el("th", "", t)); });
+    ["Utilisateur", "Inscrit le", "Dernière activité"].forEach(function (t) { tr.appendChild(el("th", "", t)); });
     P.OUTILS.forEach(function (o) { tr.appendChild(el("th", "centre", o.nom)); });
     ["Bloqué", ""].forEach(function (t) { tr.appendChild(el("th", "centre", t)); });
   }
@@ -350,9 +351,9 @@ fetch("version.json", { cache: "no-store" }).then(function (r) { return r.json()
     return td;
   }
   function afficheComptes() {
-    var q = $("filtre").value.trim().toLowerCase(), tous = $("perimetre").value === "tous", corps = $("comptes");
+    var q = $("filtre").value.trim(), tous = $("perimetre").value === "tous", corps = $("comptes");
     corps.textContent = "";
-    var visibles = liste.filter(function (c) { return (tous || duPortail(c.email)) && (!q || c.email.toLowerCase().indexOf(q) !== -1); })
+    var visibles = liste.filter(function (c) { return (tous || duPortail(c.email)) && (!q || C.correspond(c, q)); })
       .sort(function (a, b) { return domaine(a.email).localeCompare(domaine(b.email), "fr") || a.email.localeCompare(b.email, "fr"); });
     var colonnes = 5 + P.OUTILS.length, groupe = null, parDomaine = {};
     visibles.forEach(function (c) { var d = domaine(c.email); parDomaine[d] = (parDomaine[d] || 0) + 1; });
@@ -367,7 +368,9 @@ fetch("version.json", { cache: "no-store" }).then(function (r) { return r.json()
         trg.appendChild(th); corps.appendChild(trg);
       }
       var tr = el("tr", (c.bloque ? "bloque" : "") + (c.email.toLowerCase() === nouveau ? " nouveau" : ""));
-      var td = el("td", "", c.email);
+      var td = el("td");
+      if (C.nomComplet(c)) td.appendChild(el("span", "nom-compte", C.nomComplet(c)));   // saisi dans admin.html
+      td.append(c.email);
       if (c.admin) td.appendChild(el("span", "badge", "Admin"));
       if (c.bloque) td.appendChild(el("span", "badge bloque", "Bloqué"));
       tr.appendChild(td);
@@ -389,14 +392,22 @@ fetch("version.json", { cache: "no-store" }).then(function (r) { return r.json()
       bb.type = "checkbox"; bb.checked = !!c.bloque; bb.disabled = !!c.admin;
       bb.title = c.admin ? "Un administrateur ne peut pas être bloqué" : c.bloque ? "Débloquer le compte" : "Bloquer le compte";
       bb.setAttribute("aria-label", "Bloquer le compte " + c.email);
+      // Bloquer se confirme (l'effet frappe la personne aussitôt) ; débloquer est immédiat. Même texte que admin.html.
       bb.addEventListener("change", function () {
         var bloquer = bb.checked;
-        bb.disabled = true;
-        C.bloqueCompte(c.id, bloquer).then(function () {
-          c.bloque = bloquer; afficheTout();
-          message((bloquer ? "Compte bloqué" : "Compte débloqué") + " : " + c.email + ".");
-          chargeJournal();
-        }, function (err) { bb.checked = !bloquer; bb.disabled = false; message("La modification n'a pas été enregistrée (" + err.message + ").", true); });
+        var enregistre = function () {
+          bb.disabled = true;
+          C.bloqueCompte(c.id, bloquer).then(function () {
+            c.bloque = bloquer; afficheTout();
+            message((bloquer ? "Compte bloqué" : "Compte débloqué") + " : " + c.email + ".");
+            chargeJournal();
+          }, function (err) { bb.checked = !bloquer; bb.disabled = false; message("La modification n'a pas été enregistrée (" + err.message + ").", true); });
+        };
+        if (!bloquer) { enregistre(); return; }
+        bb.checked = false;   // rien ne change avant la confirmation
+        var n = c.outils.length + Object.keys(affectations[c.id] || {}).length;   // outils PRO et outils du portail
+        confirmer("Bloquer ce compte ?", c.email + " : la personne pourra encore se connecter, mais n'ouvrira plus aucun outil PRO ni outil du portail client." +
+          (n ? (n > 1 ? " Ses " + n + " accès restent enregistrés : ils reviendront" : " Son accès reste enregistré : il reviendra") + " si vous la débloquez." : ""), "Bloquer", enregistre);
       });
       cb.appendChild(bb); tr.appendChild(cb);
       // Suppression
