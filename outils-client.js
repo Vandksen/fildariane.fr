@@ -16,7 +16,7 @@ window.MiniPortail = {
   },
   // Types d'accès d'un domaine, dans l'ordre de la liste déroulante. Client et Tarifold ouvrent leur
   // espace du portail. Depuis 1.139.1, aucun type n'ouvre d'outil : seules les affectations comptent.
-  TYPES: [["", "Aucun type"], ["cabinet", "Cabinet"], ["externe", "Externe"], ["client", "Client"], ["tarifold", "Tarifold"], ["era", "ERA@C3"]],
+  TYPES: [["", "Aucun type"], ["cabinet", "ARIANE EXPERTS"], ["externe", "Externe"], ["client", "Client"], ["tarifold", "Tarifold"], ["era", "ERA@C3"]],
   PORTAIL: ["client", "tarifold", "cabinet"],
   // Client qui voit un outil : tous les comptes du portail, ou un type d'accès.
   CLIENTS: [["tous", "Tous les clients"], ["client", "Client"], ["tarifold", "Tarifold"], ["era", "ERA@C3"]],
