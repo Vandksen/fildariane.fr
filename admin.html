@@ -179,8 +179,8 @@ html.theme-sombre #comptes .tout-ajouter, html.theme-sombre #comptes .ouvrir-dom
 .nuancier input:checked + .pastille-compte { box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--ink); }
 .nuancier label:has(input:focus-visible) { outline: 2px solid var(--blue-texte); outline-offset: -2px; }
 /* Avatars : le visage, le personnage dessous. */
-.choix-avatars { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; }
-@media (max-width: 820px) { .choix-avatars { grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); max-height: 262px; overflow-y: auto; } }
+.choix-avatars { position: relative; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; max-height: 262px; overflow-y: auto; }
+@media (max-width: 820px) { .choix-avatars { grid-template-columns: repeat(auto-fill, minmax(62px, 1fr)); } }
 @media (min-width: 821px) { .fenetre-nom { width: 470px; max-width: 470px; } }
 .choix-avatars label { position: relative; display: grid; justify-items: center; align-content: start; gap: 3px; padding: 6px 0 4px; border-radius: 10px; font-size: 12px; font-weight: 400; line-height: 1.25; cursor: pointer; }
 .choix-avatars input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
@@ -818,7 +818,7 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
       affiche();
     });
   }
-  // Les couleurs de la palette et « Automatique » ; sous le choix, le nom de la couleur et qui la porte déjà.
+  // Les couleurs de la palette et le bleu du site, par défaut ; sous le choix, le nom de la couleur et qui la porte déjà.
   var palette = M.PALETTE;
   function couleurChoisie() { var i = $("nuancier").querySelector("input:checked"); return i && i.value !== "" ? +i.value : null; }
   function dessineNuancier(id, choisie) {
@@ -827,10 +827,10 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
     [null].concat(palette).forEach(function (k) {
       var l = document.createElement("label"), i = document.createElement("input");
       i.type = "radio"; i.name = "couleurCompte"; i.value = k ? k.id : ""; i.checked = choisie === (k ? k.id : null);
-      i.setAttribute("aria-label", k ? k.nom : "Automatique");
-      l.title = k ? k.nom + ", " + k.code : "Le site choisit la couleur";
+      i.setAttribute("aria-label", k ? k.nom : "Bleu du site");
+      l.title = k ? k.nom + ", " + k.code : "Bleu du site, #1136DB";
       l.appendChild(i);
-      l.insertAdjacentHTML("beforeend", k ? M.pastille(k.code) : M.pastilleCompte(id, null, palette) + "<span>Automatique</span>");
+      l.insertAdjacentHTML("beforeend", k ? M.pastille(k.code) : M.pastilleCompte(id, null, palette) + "<span>Bleu du site</span>");
       if (!k) l.className = "auto";
       cadre.appendChild(l);
     });
@@ -869,7 +869,7 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
   function portent(n, sauf) { return liste.filter(function (x) { return x.id !== sauf && M.couleurCompte(x.id, x.couleur, palette).id === n; }); }
   function majCouleurPrise() {
     var k = M.couleurCompte(compteNomme, couleurChoisie(), palette);
-    $("couleurPrise").textContent = k.nom + " (" + k.code + ")" + dejaPris(portent(k.id, compteNomme), "portée");
+    $("couleurPrise").textContent = k.nom + " (" + k.code + ")" + (k.id === null ? ", par défaut." : dejaPris(portent(k.id, compteNomme), "portée"));
     var sans = $("choixAvatars").querySelector(".sans");   // « Aucun » montre la couleur choisie
     if (sans) sans.innerHTML = M.pastille(k.code);
   }
@@ -921,7 +921,7 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
     });
     b.addEventListener("click", function () {
       var choisie = liste.filter(function (x) { return x.couleur === k.id; }).length;
-      M.confirmer("Supprimer « " + k.nom + " » ?", (choisie ? (choisie > 1 ? choisie + " comptes l'ont choisie et repasseront" : "Un compte l'a choisie et repassera") + " en automatique. " : "") + "La couleur " + k.code + " quittera la palette.", "Supprimer", function () {
+      M.confirmer("Supprimer « " + k.nom + " » ?", (choisie ? (choisie > 1 ? choisie + " comptes l'ont choisie et repasseront" : "Un compte l'a choisie et repassera") + " au bleu du site. " : "") + "La couleur " + k.code + " quittera la palette.", "Supprimer", function () {
         C.supprimeCouleur(k.id).then(function () {
           palette = palette.filter(function (x) { return x !== k; });
           liste.forEach(function (x) { if (x.couleur === k.id) x.couleur = null; });
@@ -965,6 +965,8 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
     dessineAvatars(c);
     dessineNuancier(c.id, c.couleur);
     $("fenetreNom").showModal();
+    var pris = $("choixAvatars").querySelector("input:checked");   // l'avatar porté, visible dès l'ouverture
+    if (pris) $("choixAvatars").scrollTop = pris.parentNode.offsetTop - 90;
     $("champPrenom").select();
   }
   $("annuleNom").addEventListener("click", function () { $("fenetreNom").close(); });

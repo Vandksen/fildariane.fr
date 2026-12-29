@@ -376,7 +376,7 @@ grant execute on function public.definit_nom(uuid, text, text) to authenticated;
 
 -- ---------------------------------------------------------------------------------------------
 -- Couleur de la pastille d'un compte (version 1.218.0) : choisie par un administrateur dans
--- admin.html, parmi la palette (table couleurs, plus bas) ; vide, elle est tirée de l'identifiant.
+-- admin.html, parmi la palette (table couleurs, plus bas) ; vide, le compte prend le bleu du site.
 -- ---------------------------------------------------------------------------------------------
 alter table public.comptes add column if not exists couleur smallint;
 

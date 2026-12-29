@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.222.0";
+  var VERSION = "1.223.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -455,21 +455,31 @@ window.MiniOutils = (function () {
   var ICONE_DOSSIERS = '<svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216,72H131.31L104,44.69A15.86,15.86,0,0,0,92.69,40H40A16,16,0,0,0,24,56V200.62A15.4,15.4,0,0,0,39.38,216H216.89A15.13,15.13,0,0,0,232,200.89V88A16,16,0,0,0,216,72Z"/></svg>';
   // Compte connecté sur ce poste, d'après la session gardée par compte.js (même clé), ou null.
   // Pastille de couleur d'un compte (menu et admin.html), choisie par un administrateur dans la palette
-  // (table couleurs) ou, sinon, tirée de la fin de l'identifiant : la même sur tous les postes.
+  // (table couleurs) ou, sinon, le bleu des avatars.
   // Palette d'origine, tant que celle de la base n'est pas lue.
   var PALETTE = [["Bleu Ariane", "#284ECC"], ["Indigo", "#584CAD"], ["Prune", "#7B4487"], ["Framboise", "#933861"], ["Terre cuite", "#944123"], ["Ocre", "#81520A"], ["Olive", "#61621C"], ["Sauge", "#3A6A45"], ["Lagon", "#086B6C"], ["Azur", "#006692"], ["Ardoise", "#515E75"], ["Taupe", "#6B5A4D"]].map(function (c, i) { return { id: i, nom: c[0], code: c[1] }; });
+  var BLEU_COMPTE = { id: null, nom: "Bleu du site", code: "#1136DB" };
   function couleurCompte(id, choisie, palette) {
     var p = palette && palette.length ? palette : PALETTE, numero = function (n) { return p.filter(function (c) { return c.id === n; })[0]; };
-    var h = parseInt(String(id || "").replace(/-/g, "").slice(-6), 16) || 0;
-    return (choisie != null && numero(choisie)) || numero(h % 12) || p[h % p.length];   // couleur d'origine supprimée : une autre, toujours la même
+    return (choisie != null && numero(choisie)) || BLEU_COMPTE;
   }
   function pastilleCompte(id, choisie, palette) { return pastille(couleurCompte(id, choisie, palette).code); }
   function pastille(code) { return '<i class="pastille-compte" style="--pastille:' + (/^#[0-9A-F]{6}$/.test(code) ? code : PALETTE[0].code) + '" aria-hidden="true"></i>'; }
   // Avatars des comptes : visages de tableaux du domaine public (images/avatars) : [fichier, personnage, peintre et date].
-  var AVATARS = [["ariane-1", "Ariane", "Evelyn De Morgan, 1877"], ["ariane-2", "Ariane", "Guido Reni, vers 1620"], ["ariane-3", "Ariane", "Paulus Bor, 1630-1635"], ["bacchus", "Bacchus", "Guido Reni, vers 1620"],
-    ["thesee-1", "Thésée", "Charles-Édouard Chaise, vers 1791"], ["thesee-2", "Thésée", "anonyme, vers 1750"], ["minotaure", "Minotaure", "George Frederic Watts, 1885"], ["dedale", "Dédale", "Antoine van Dyck, 1615-1625"],
-    ["icare-1", "Icare", "Antoine van Dyck, 1615-1625"], ["icare-2", "Icare", "Frederic Leighton, vers 1869"], ["icare-3", "Icare", "Andrea Sacchi, vers 1645"], ["europe", "Europe", "Johann Heinrich Tischbein, vers 1760"],
-    ["circe", "Circé", "John William Waterhouse, 1911"], ["psyche", "Psyché", "John William Waterhouse, 1904"], ["apollon", "Apollon", "John William Waterhouse, 1908"], ["boree", "Borée", "John William Waterhouse, 1903"]
+  var AVATARS = [
+    ["aphrodite", "Aphrodite", "Cornelis van Haarlem, 1604"], ["apollon", "Apollon", "John William Waterhouse, 1908"], ["apollon-2", "Apollon", "Charles Meynier, 1798"],
+    ["ares", "Arès", "Rembrandt"], ["ariane-1", "Ariane", "Evelyn De Morgan, 1877"], ["ariane-2", "Ariane", "Guido Reni, vers 1620"],
+    ["ariane-3", "Ariane", "Paulus Bor, 1630-1635"], ["artemis", "Artémis", "Pierre Paul Rubens, vers 1615"], ["atalante", "Atalante", "Pierre Paul Rubens, vers 1616"],
+    ["bacchus", "Bacchus", "Guido Reni, vers 1620"], ["bacchus-2", "Bacchus", "Giovanni Antonio Pellegrini, années 1720"], ["boree", "Borée", "John William Waterhouse, 1903"],
+    ["calliope", "Calliope", "Charles Meynier, 1798"], ["calypso", "Calypso", "Angelica Kauffmann, 1783"], ["circe", "Circé", "John William Waterhouse, 1911"],
+    ["clio-1", "Clio", "Charles Meynier, 1800"], ["clio-2", "Clio", "Camille Corot, vers 1865"], ["dedale", "Dédale", "Antoine van Dyck, 1615-1625"],
+    ["demeter", "Déméter", "Cornelis van Haarlem, 1604"], ["erato", "Érato", "Charles Meynier, 1800"], ["eros-1", "Éros", "Johann Liss, vers 1630"],
+    ["eros-2", "Éros", "Jacques-Louis David, 1817"], ["europe", "Europe", "Johann Heinrich Tischbein, vers 1760"], ["flore", "Flore", "Rembrandt, vers 1654"],
+    ["helene", "Hélène", "Johann Heinrich Wilhelm Tischbein, vers 1787"], ["icare-1", "Icare", "Antoine van Dyck, 1615-1625"], ["icare-2", "Icare", "Frederic Leighton, vers 1869"],
+    ["icare-3", "Icare", "Andrea Sacchi, vers 1645"], ["medee", "Médée", "Paulus Bor, vers 1640"], ["meleagre", "Méléagre", "Pierre Paul Rubens, vers 1616"],
+    ["minotaure", "Minotaure", "George Frederic Watts, 1885"], ["oedipe", "Œdipe", "Fulchran Jean Harriet, 1798"], ["paris", "Pâris", "Johann Heinrich Wilhelm Tischbein, vers 1787"],
+    ["polymnie", "Polymnie", "Charles Meynier, 1800"], ["psyche", "Psyché", "John William Waterhouse, 1904"], ["socrate", "Socrate", "Jacques-Louis David, 1787"],
+    ["thesee-1", "Thésée", "Charles-Édouard Chaise, vers 1791"], ["thesee-2", "Thésée", "anonyme, vers 1750"]
   ].map(function (a) { return { id: a[0], nom: a[1], oeuvre: a[2] }; });
   function avatar(id) { return AVATARS.filter(function (a) { return a.id === id; })[0] || null; }
   // L'avatar choisi par un administrateur ; sans avatar (ou s'il n'existe plus), la pastille de couleur.

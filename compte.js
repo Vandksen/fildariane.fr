@@ -282,7 +282,7 @@ window.MiniCompte = (function () {
   function definitNom(compte, prenom, nom) {
     return jeton().then(function (j) { return appel("POST", "/rest/v1/rpc/definit_nom", { cible: compte, prenom: prenom || "", nom: nom || "" }, j); });
   }
-  // Couleur de la pastille (numéro dans la palette) ; null : couleur automatique.
+  // Couleur de la pastille (numéro dans la palette) ; null : bleu du site.
   function definitCouleur(compte, couleur) {
     return jeton().then(function (j) { return appel("POST", "/rest/v1/rpc/definit_couleur", { cible: compte, couleur: couleur }, j); });
   }
