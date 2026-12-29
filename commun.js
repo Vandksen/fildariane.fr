@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.220.0";
+  var VERSION = "1.221.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -481,6 +481,15 @@ window.MiniOutils = (function () {
   }
   function pastilleCompte(id, choisie, palette) { return pastille(couleurCompte(id, choisie, palette).code); }
   function pastille(code) { return '<i class="pastille-compte" style="--pastille:' + (/^#[0-9A-F]{6}$/.test(code) ? code : PALETTE[0].code) + '" aria-hidden="true"></i>'; }
+  // Avatars des comptes : visages de tableaux du domaine public (images/avatars) : [fichier, personnage, peintre et date].
+  var AVATARS = [["ariane-1", "Ariane", "Evelyn De Morgan, 1877"], ["ariane-2", "Ariane", "Guido Reni, vers 1620"], ["ariane-3", "Ariane", "Paulus Bor, 1630-1635"], ["bacchus", "Bacchus", "Guido Reni, vers 1620"],
+    ["thesee-1", "Thésée", "Charles-Édouard Chaise, vers 1791"], ["thesee-2", "Thésée", "anonyme, vers 1750"], ["minotaure", "Minotaure", "George Frederic Watts, 1885"], ["dedale", "Dédale", "Antoine van Dyck, 1615-1625"],
+    ["icare-1", "Icare", "Antoine van Dyck, 1615-1625"], ["icare-2", "Icare", "Frederic Leighton, vers 1869"], ["icare-3", "Icare", "Andrea Sacchi, vers 1645"], ["europe", "Europe", "Johann Heinrich Tischbein, vers 1760"],
+    ["circe", "Circé", "John William Waterhouse, 1911"], ["psyche", "Psyché", "John William Waterhouse, 1904"], ["apollon", "Apollon", "John William Waterhouse, 1908"], ["boree", "Borée", "John William Waterhouse, 1903"]
+  ].map(function (a) { return { id: a[0], nom: a[1], oeuvre: a[2] }; });
+  function avatar(id) { return AVATARS.filter(function (a) { return a.id === id; })[0] || null; }
+  // L'avatar choisi par un administrateur ; sans avatar (ou s'il n'existe plus), la pastille de couleur.
+  function figureCompte(c, palette) { return avatar(c.avatar) ? '<img class="avatar-compte" src="images/avatars/' + c.avatar + '.webp" width="30" height="30" alt="">' : pastilleCompte(c.id, c.couleur, palette); }
   function compteConnecte() {
     try { var s = JSON.parse(localStorage.getItem("mini-outils-compte")); return s && s.email ? s : null; } catch (e) { return null; }
   }
@@ -1467,7 +1476,7 @@ window.MiniOutils = (function () {
       a.title = c ? "Mon compte : " + c.email : "Connexion";
       var encart = $("encart-compte"), complet = c ? [c.prenom, String(c.nom || "").toLocaleUpperCase("fr")].filter(Boolean).join(" ") : "";
       encart.hidden = !c;
-      encart.innerHTML = (c ? pastilleCompte(c.id, c.couleur, c.palette) : "") + "<span></span>";
+      encart.innerHTML = (c ? figureCompte(c, c.palette) : "") + "<span></span>";
       encart.lastElementChild.textContent = c ? complet || c.email : "";
       encart.title = c ? "Mon compte : " + c.email : "";
       // Entrée « Administration » : présente dans le menu pour un administrateur seulement, et
@@ -5267,7 +5276,7 @@ window.MiniOutils = (function () {
     var s = compteConnecte();
     if (!s) return;
     var jour = new Date().toISOString().slice(0, 10), marque = s.id + "|" + jour;
-    try { if (localStorage.getItem(CLE_ACTIVITE) === marque && s.palette !== undefined) return; localStorage.setItem(CLE_ACTIVITE, marque); } catch (e) { return; }
+    try { if (localStorage.getItem(CLE_ACTIVITE) === marque && s.avatar !== undefined) return; localStorage.setItem(CLE_ACTIVITE, marque); } catch (e) { return; }
     var signale = function () { if (window.MiniCompte && window.MiniCompte.noteActivite) window.MiniCompte.noteActivite().catch(function () {}).then(function () { return window.MiniCompte.profil(); }).catch(function () {}); };
     if (window.MiniCompte) { signale(); return; }
     var script = document.createElement("script");
@@ -5577,7 +5586,7 @@ window.MiniOutils = (function () {
            decale: decale, dateFr: dateFr, copierTexte: copierTexte, pressePapiers: pressePapiers, fete: fete, tempsGagne: tempsGagne, verifieVersion: verifieVersion, rendre: rendre, texteACopier: texteACopier, texteLignes: texteLignes, brancher: brancher,
            annuaire: annuaire, entrepriseParSiren: entrepriseParSiren, sirenValide: sirenLuhn, sigleForme: sigleForme, avecForme: avecForme,
            envoieScanner: envoieScanner, outilsFec: outilsFec, ouvreAvecFec: ouvreAvecFec, fichierExercice: fichierExercice, fenetreLocal: fenetreLocal, brancheLocal: brancheLocal, aLaLigne: aLaLigne, afficheNote: afficheNote, calculs: calculs,
-           TRACE_COMPTE: TRACE_COMPTE, pastilleCompte: pastilleCompte, pastille: pastille, couleurCompte: couleurCompte, PALETTE: PALETTE, touches: touches, notifie: notifie, annulable: annulable, porteSaisies: porteSaisies, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, menuIci: menuIci, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, naviguerFec: naviguerFec, naviguerEcriture: naviguerEcriture, fichiersTransmis: fichiersTransmis, ficheImpression: ficheImpression, feuilleImpression: feuilleImpression, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
+           TRACE_COMPTE: TRACE_COMPTE, pastilleCompte: pastilleCompte, figureCompte: figureCompte, avatar: avatar, AVATARS: AVATARS, pastille: pastille, couleurCompte: couleurCompte, PALETTE: PALETTE, touches: touches, notifie: notifie, annulable: annulable, porteSaisies: porteSaisies, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, menuIci: menuIci, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, naviguerFec: naviguerFec, naviguerEcriture: naviguerEcriture, fichiersTransmis: fichiersTransmis, ficheImpression: ficheImpression, feuilleImpression: feuilleImpression, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
            // Outils PRO : { cle (nom de la page sans « .html », utilisé dans la table « acces »), nom, fichier }.
            // Le wiki et ses fiches comptent pour un seul accès ; ses autres pages PRO (Bibliothèque de mails) ont le leur.
            outilsPro: OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD, REFERENTIEL, WIKI_OUTIL, WIKI.filter(function (o) { return o.fichier !== "wiki.html"; })).filter(function (o) { return o.pro; }).map(function (o) {

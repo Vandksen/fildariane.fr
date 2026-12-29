@@ -495,6 +495,34 @@ $$;
 revoke execute on function public.enregistre_couleur(int, text, text), public.supprime_couleur(int) from public, anon;
 grant execute on function public.enregistre_couleur(int, text, text), public.supprime_couleur(int) to authenticated;
 
+-- Avatar d'un compte (version 1.221.0) : nom d'une image de images/avatars, choisi par un
+-- administrateur dans admin.html ; vide, le compte garde sa pastille de couleur.
+-- ---------------------------------------------------------------------------------------------
+alter table public.comptes add column if not exists avatar text;
+alter table public.comptes drop constraint if exists comptes_avatar_check;
+alter table public.comptes add constraint comptes_avatar_check check (avatar ~ '^[a-z0-9-]{1,30}$');
+
+create or replace function public.definit_avatar(cible uuid, avatar text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.est_admin() then
+    raise exception 'Réservé à l''administrateur' using errcode = '42501';
+  end if;
+  update public.comptes c set avatar = nullif(btrim(definit_avatar.avatar), '') where c.id = definit_avatar.cible;
+  if not found then
+    raise exception 'Compte introuvable';
+  end if;
+end;
+$$;
+
+revoke execute on function public.definit_avatar(uuid, text) from public, anon;
+grant execute on function public.definit_avatar(uuid, text) to authenticated;
+
+-- ---------------------------------------------------------------------------------------------
 -- Annonces d'outils PRO (version 1.70.0) : admin.html prépare un mail qui présente un outil à
 -- ceux qui y ont accès ; le mail part de la messagerie de l'administrateur, sans passer par la
 -- base. La page note ici les comptes prévenus (action « annonce »), pour ne pas les prévenir deux
