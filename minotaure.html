@@ -211,6 +211,30 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
   #panneauRapport details.ctl > summary { padding: 14px 0; } #panneauRapport details.ctl > summary .bloc-titre { grid-column: 2 / 4; grid-row: 1; } #panneauRapport details.ctl > summary > :is(.statut, .ctl-fin) { grid-column: 2 / 4; grid-row: 2; justify-self: start; justify-content: flex-start; }
   .retour-rapport, #zoneRapport :is(.btn.vers, .bandeau-provisoire .btn) { height: 52px; } #zoneRapport .bandeau-provisoire .actions { flex: 1 1 100%; } #zoneRapport .bandeau-provisoire .btn { flex: 1; } #retourRapport { flex: 1 1 100%; }
 }
+/* Présentation du projet : fenêtre bleue de 30 secondes. Le tableau (G. F. Watts, 1885, domaine public) reste
+   en arrière quand le texte défile (--y : hauteur défilée, pour une fenêtre de 440 de large). */
+dialog.presentation { width: min(440px, calc(100vw - 32px)); max-height: min(540px, calc(100dvh - 32px)); padding: 0; overflow: hidden; border: 1px solid color-mix(in srgb, var(--on-blue) 30%, var(--blue)); border-radius: 12px; background: var(--blue); color: var(--on-blue); box-shadow: var(--ombre-bulle); }
+dialog.presentation[open] { display: flex; flex-direction: column; }
+dialog.presentation::backdrop { background: var(--voile-fenetre); }
+.mino-defile { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: color-mix(in srgb, var(--on-blue) 45%, transparent) transparent; }
+.mino-defile:focus-visible { outline: 2px solid var(--on-blue); outline-offset: -4px; border-radius: 12px; }
+.mino-scene { position: relative; overflow: hidden; aspect-ratio: 440 / 340; background: var(--bleu-nuit); }
+.mino-scene img { position: absolute; left: 0; top: 0; width: 100%; height: auto; transform: translateY(calc(min(var(--y, 0) * .42 - 118, 0) / 517.5 * 100%)); }
+.mino-scene::after { content: ""; position: absolute; inset: 62% 0 0; background: linear-gradient(transparent, var(--blue)); }
+.mino-texte { position: relative; padding: 10px 26px 22px; background: var(--blue); font-size: 15px; line-height: 1.5; }
+.mino-texte h2 { margin: 0 0 10px; font-size: 26px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.15; color: inherit; }
+.mino-texte h2 em { font-family: var(--serif); font-weight: 400; font-size: 1.12em; }
+.mino-texte p { margin: 0 0 12px; } .mino-texte ul { margin: 0 0 12px; padding: 0; list-style: none; }
+.mino-texte li { padding: 9px 0; border-top: 1px solid color-mix(in srgb, var(--on-blue) 28%, transparent); }
+.mino-texte .mino-defi { padding: 12px 14px; border-radius: var(--rayon-m); background: var(--on-blue); color: var(--blue); } .mino-defi strong { display: block; } .mino-defi strong:first-child { font-size: 17px; } .mino-defi strong:last-child { margin-top: 6px; }
+.mino-texte .mino-credit { margin: 0; font-size: 12px; color: var(--on-blue-muted); }
+.mino-jauge { flex: none; margin-top: 6px; height: 4px; width: 100%; background: var(--on-blue); transform-origin: 0 50%; transition: transform .25s linear; }
+.presentation .mino-croix { position: absolute; z-index: 2; top: 8px; right: 8px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--rayon-bouton); background: color-mix(in srgb, var(--bleu-nuit) 45%, transparent); color: var(--on-blue); cursor: pointer; }
+.presentation .mino-croix:hover { background: var(--bleu-nuit); }
+.presentation button:focus-visible { outline: 2px solid var(--on-blue); outline-offset: 2px; }
+.ouvre-presentation { margin-left: auto; padding: 0; min-height: 52px; border: 0; background: none; font: inherit; font-size: 14px; color: var(--blue-texte); cursor: pointer; }
+.ouvre-presentation:hover { text-decoration: underline; } .ouvre-presentation + .lien-liste { margin-left: 12px; }
+@media (prefers-reduced-motion: reduce) { .mino-scene img { transform: translateY(-22.8%); } .mino-jauge { transition: none; } }
 </style>
 </head>
 <body>
@@ -242,6 +266,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
       <button type="button" data-vue="rapport" aria-pressed="false">Rapport de passage</button>
     </div>
     <button type="button" class="btn ghost retour-rapport" id="retourRapport" hidden>Retour au rapport</button>
+    <button type="button" class="ouvre-presentation" id="ouvrePresentation" aria-haspopup="dialog">Minotaure en 30 secondes</button>
     <a class="lien-liste" href="#controles">Liste des contrôles</a>
     </div>
 
@@ -450,6 +475,26 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     </div>
   </div>
 </main>
+
+<dialog class="presentation" id="presentation" aria-labelledby="minoTitre">
+  <button type="button" class="mino-croix" id="minoCroix" aria-label="Fermer la présentation"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+  <div class="mino-defile" id="minoDefile" tabindex="0" role="group" aria-label="Présentation de Minotaure">
+        <div class="mino-scene"><img src="images/minotaure-watts.webp" width="960" height="1129" loading="lazy" alt="Tableau en bleu : le Minotaure, vu de dos, accoudé à un parapet, regarde la mer."></div>
+    <div class="mino-texte">
+      <h2 id="minoTitre">Le projet <em>Minotaure</em></h2>
+      <p>Un FEC est un labyrinthe : des milliers d'écritures, et des erreurs qui s'y cachent. Minotaure le parcourt pour vous.</p>
+      <p class="mino-defi"><strong>Le défi : zéro IA.</strong> Que des règles fixes et du calcul. Vérifiez : passez deux fois le même fichier avec les mêmes réglages, vous aurez deux fois le même résultat. <strong>Déconnectez-vous d'internet : ça marche toujours !</strong></p>
+      <ul>
+        <li><strong>Il contrôle.</strong> Comptabilité, fiscalité, juridique, assurances : chaque règle est passée sur le fichier.</li>
+        <li><strong>Il montre.</strong> Chaque point à revoir arrive avec ses écritures et son calcul.</li>
+        <li><strong>Vous décidez.</strong> Vous vérifiez sur pièce, vous donnez votre avis, et le rapport garde la trace.</li>
+      </ul>
+      <p>Tout se passe dans votre navigateur : le fichier n'est jamais envoyé.</p>
+      <p class="mino-credit">Tableau de George Frederic Watts, « The Minotaur », 1885, teinté en bleu.</p>
+    </div>
+  </div>
+  <span class="mino-jauge" id="minoJauge" aria-hidden="true"></span>
+</dialog>
 <footer class="site-footer">
   <div class="conteneur">
     <span>Références : LPF art. A47 A-1, PCG (règlement ANC n° 2014-03, version au 1er janvier 2026), CGI, code de commerce</span>
@@ -1585,7 +1630,27 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
 
   // ---------- Accès PRO ----------
   affiche();
-  window.MiniCompte.verrouPro("minotaure", $("zonePro"), charge);
+  // ---------- Présentation du projet (30 secondes) ----------
+  // Ouverte seule à la première visite, puis par le bouton. Le temps s'arrête 3 secondes à chaque geste dans la fenêtre.
+  var DUREE = 30, CLE_VUE = "minotaure-presentation-vue", horloge = null;
+  function ouvrePresentation() {
+    var d = $("presentation"), f = $("minoDefile"), reste = DUREE, geste = 0;
+    if (d.open || document.querySelector("dialog[open]")) return;
+    try { localStorage.setItem(CLE_VUE, "1"); } catch (e) { }
+    function dit() { $("minoJauge").style.transform = "scaleX(" + Math.max(0, reste / DUREE) + ")"; }
+    d.onpointermove = d.onpointerdown = d.onkeydown = function () { geste = Date.now(); };
+    f.onscroll = function () { geste = Date.now(); f.style.setProperty("--y", (f.scrollTop * 440 / f.clientWidth).toFixed(1)); };
+    dit(); d.showModal(); f.scrollTop = 0; f.style.setProperty("--y", 0); f.focus({ preventScroll: true, focusVisible: false });
+    clearInterval(horloge);
+    horloge = setInterval(function () { if (document.hidden || Date.now() - geste < 3000) return; reste -= .25; dit(); if (reste <= 0) d.close(); }, 250);
+  }
+  $("presentation").addEventListener("close", function () { clearInterval(horloge); });
+  $("presentation").addEventListener("click", function (e) { if (e.target === this) this.close(); });
+  $("minoCroix").addEventListener("click", function () { $("presentation").close(); });
+  $("ouvrePresentation").addEventListener("click", ouvrePresentation);
+  function premiereVisite() { var vu = "1"; try { vu = localStorage.getItem(CLE_VUE); } catch (e) { } if (vu || location.hash) return; (function attend(n) { if (document.getElementById("chargement") && n) setTimeout(attend, 300, n - 1); else if (!location.hash) ouvrePresentation(); })(40); }
+
+  window.MiniCompte.verrouPro("minotaure", $("zonePro"), function () { premiereVisite(); return charge.apply(this, arguments); });
 })();
 </script>
 </body>
