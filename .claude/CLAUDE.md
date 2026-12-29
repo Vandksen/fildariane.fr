@@ -35,3 +35,9 @@ Le dépôt est publié tel quel sur fildariane.fr à chaque push sur `main`.
 
 51. « Menu-up » désigne la barre d'actions en haut à droite d'un outil : Démo, Copier le lien, Dossier, PDF, Sauvegarder. Sur téléphone, Dossier, PDF et Sauvegarder passent dans la barre flottante du bas.
 52. Code : `barrePage()` et `barreOutil()` dans commun.js, styles `.barre-page` et `.barre-actions` dans commun.css. Il est posé d'office sur tout outil qui s'enregistre dans un dossier ; son bouton `#pdf`, s'il existe, alimente l'onglet PDF. Une ligne dans `BARRE_OUTILS` ne sert qu'à nommer autrement ses PDF, ou `null` si la page pose sa barre elle-même. « Démo » n'apparaît que si le GIF de l'outil existe (`DEMOS`).
+
+## 60. Outils PRO et page d'administration
+
+61. À chaque outil qui passe en PRO (`pro: true` dans commun.js), mettre à jour la page d'administration en même temps : l'outil a sa colonne (liste `outilsPro` de commun.js) et sa page a son verrou (`MiniCompte.verrouPro`) avec la même clé, le nom de la page sans « .html ».
+62. Si ses données sont protégées en base, la règle de lecture (scripts/supabase.sql) suit la même clé.
+63. Contrôle : `node scripts/controle-commun.js` refuse un outil PRO absent de l'administration et signale une page sans verrou.

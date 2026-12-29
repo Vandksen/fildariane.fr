@@ -390,4 +390,22 @@ var word = Buffer.from(fenDocx.MiniDocx.creer({}).paragraphe("Solde.\u000BCordia
 var corpsWord = word.slice(word.indexOf("<w:body>"), word.indexOf("</w:body>"));
 assert.deepStrictEqual(corpsWord.match(/<w:t [^>]*>[^<]*|<w:br\/>/g).map(function (t) { return t.replace(/^<w:t [^>]*>/, ""); }), ["Solde.", "<w:br/>", "Cordialement, a\tb", "<w:br/>", "c é"]);
 
+// 120. Outils PRO : chacun a sa colonne dans l'administration (liste outilsPro) et un verrou à la même clé sur sa page.
+var brut = {}, listes = commun.slice(commun.indexOf("\n  var ONBOARDING = "), commun.indexOf("\n  var OUTILS = "));
+["ANALYSE", "CONTROLES_FEC", "DASHBOARD", "WIKI", "WIKI_OUTIL", "REFERENTIEL"].forEach(function (n) {
+  var d = commun.indexOf("\n  var " + n + " = ["); listes += commun.slice(d, commun.indexOf("];", d) + 2);
+});
+var construit = /outilsPro: ([\s\S]*?\n\s*\}\))/.exec(commun)[1];
+vm.runInNewContext(listes + "\nvar OUTILS = ONBOARDING.concat(PRODUCTION, CLOTURE, FISCALITE, CONSEIL), FEC_OUTIL = [CONTROLES_FEC[0]];" +
+  "B.tous = OUTILS.concat(ANALYSE, CONTROLES_FEC, DASHBOARD, REFERENTIEL, WIKI); B.pro = " + construit + ";", { B: brut });
+var clesPro = Array.from(brut.pro, function (o) { return o.cle; });
+assert.strictEqual(new Set(clesPro).size, clesPro.length, "outils PRO : une seule colonne par outil");
+Array.from(brut.tous).filter(function (o) { return o.pro; }).forEach(function (o) {
+  var cle = o.fichier.replace(/\.html$/, ""), page = source(o.fichier);
+  assert.ok(clesPro.indexOf(cle) >= 0, "outil PRO absent de l'administration : " + o.nom);
+  var v = /verrouPro\((?:"([^"]+)"|OUTIL)/.exec(page);
+  if (!v) { console.log("À voir : « " + o.nom + " » est marqué PRO, mais sa page n'a pas de verrou."); return; }
+  assert.strictEqual(v[1] || /var OUTIL = "([^"]+)"/.exec(page)[1], cle, "outil PRO, clé du verrou : " + o.nom);
+});
+
 Promise.all([ocrLu, pieces]).then(function () { console.log("Contrôle des fonctions communes : tout est juste."); });

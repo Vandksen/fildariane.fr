@@ -716,7 +716,9 @@ drop policy if exists "wiki_pages : lire avec l'accès au wiki" on public.wiki_p
 create policy "wiki_pages : lire avec l'accès au wiki" on public.wiki_pages
   for select to authenticated
   using ((select public.est_admin()) or (not (select public.est_bloque()) and exists (
-    select 1 from public.acces a where a.compte = (select auth.uid()) and a.outil = 'wiki')));
+    select 1 from public.acces a where a.compte = (select auth.uid())
+      -- Bibliothèque de mails : accès à part depuis le 29/12/2026.
+      and a.outil = case when wiki_pages.page = 'donnees-mail-to-action' then 'mail-to-action' else 'wiki' end)));
 
 create table if not exists public.wiki_jeton (
   empreinte text primary key,

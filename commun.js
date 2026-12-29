@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.197.3";
+  var VERSION = "1.197.4";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -179,7 +179,7 @@ window.MiniOutils = (function () {
     { fichier: "wiki.html", nom: "Accueil du wiki", pro: true, nouveau: "2026-12-20", mots: "wiki procedures fiches rubriques cabinet bibliotheque base documentaire documents formations" },
     { fichier: "wiki.html#sci", nom: "Sociétés civiles immobilières", mots: "wiki sci fiche" },
     { fichier: "wiki.html#lmnp", nom: "Loueur meublé non professionnel", mots: "wiki lmnp location meublee fiche" },
-    // Bibliothèque de mails (ex-Mail-to-Action du wiki Notion) : modèles de mails du wiki, même accès « wiki » (données dans wiki_pages).
+    // Bibliothèque de mails (ex-Mail-to-Action du wiki Notion) : modèles de mails du cabinet, accès à part « mail-to-action » (données dans wiki_pages).
     { fichier: "mail-to-action.html", nom: "Bibliothèque de mails", pro: true, nouveau: "2026-12-23", mots: "mail-to-action bibliotheque mail modele courrier client relance copier messagerie etiquette" }
   ];
   var WIKI_OUTIL = [{ fichier: "wiki.html", nom: "Wiki du cabinet", pro: true, nouveau: "2026-12-20", mots: "wiki procedures fiches base documentaire sci lmnp formations" }];
@@ -5278,7 +5278,8 @@ window.MiniOutils = (function () {
            envoieScanner: envoieScanner, outilsFec: outilsFec, ouvreAvecFec: ouvreAvecFec, fenetreLocal: fenetreLocal, brancheLocal: brancheLocal, aLaLigne: aLaLigne, afficheNote: afficheNote, calculs: calculs,
            TRACE_COMPTE: TRACE_COMPTE, touches: touches, notifie: notifie, annulable: annulable, porteSaisies: porteSaisies, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, menuIci: menuIci, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, naviguerFec: naviguerFec, naviguerEcriture: naviguerEcriture, fichiersTransmis: fichiersTransmis, ficheImpression: ficheImpression, feuilleImpression: feuilleImpression, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
            // Outils PRO : { cle (nom de la page sans « .html », utilisé dans la table « acces »), nom, fichier }.
-           outilsPro: OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD, REFERENTIEL, WIKI_OUTIL).filter(function (o) { return o.pro; }).map(function (o) {
+           // Le wiki et ses fiches comptent pour un seul accès ; ses autres pages PRO (Bibliothèque de mails) ont le leur.
+           outilsPro: OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD, REFERENTIEL, WIKI_OUTIL, WIKI.filter(function (o) { return o.fichier !== "wiki.html"; })).filter(function (o) { return o.pro; }).map(function (o) {
              return { cle: o.fichier.replace(/\.html$/, ""), nom: o.nom, fichier: o.fichier };
            }) };
 })();
