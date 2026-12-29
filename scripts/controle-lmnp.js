@@ -54,4 +54,17 @@ assert.strictEqual(L.projette(ex({}), { nature: "longue", valeur: 60000000, dota
 assert.strictEqual(L.projette(ex({}), { nature: "tourisme", valeur: 60000000, dotationLocaux: 820000 }).plafond, 500000);
 assert.strictEqual(L.REFORME.enVigueur, false, "loi non promulguée : règles préparées seulement");
 assert.deepStrictEqual([L.concerne({ a: 2026, m: 12, j: 31 }), L.concerne({ a: 2027, m: 1, j: 1 }), L.concerne(null)], [false, true, false]);
+// Export Excel : montants des feuilles égaux à ceux du moteur ; un montant qui ne suit pas le classement est écrit tel quel.
+var X = require("../lmnp-excel.js"), base = { loyers: 1440000, externes: 260000, taxes: 110000, interets: 320000, dotation: 900000, comptable: -228000, stock: 400000, imputation: null };
+var POSTES = [["loyers", "Loyers"], ["externes", "Charges externes"], ["taxes", "Impôts et taxes"], ["interets", "Intérêts"], ["dotation", "Dotations"], ["hors", "Sans effet"]];
+function classeurDe(e) {
+  var S6 = soldes.filter(function (l) { return choix[l.compte]; }).map(function (l) { return { compte: l.compte, libelle: "", n: l.n, poste: choix[l.compte] }; });
+  return X.feuilles({ dossier: "A", cloture: "31/12/2026", etabli: "01/01/2027", soldes: S6, postes: POSTES, e: e, r: L.calcule(e), repris: L.reprend(soldes, choix), refs: ["r"] });
+}
+var F = classeurDe(base), R0 = L.calcule(base);
+assert.deepStrictEqual(F.map(function (f) { return f.nom; }), ["Données", "Calcul", "Réintégration"]);
+assert.deepStrictEqual([F[1].lignes[8][1].n, F[1].lignes[13][1].n, F[2].lignes[6][1].n, F[2].lignes[19][1].n], [R0.limite, R0.nonDeduit, R0.fiscal, R0.stockFin].map(function (c) { return c / 100; }));
+assert.ok(F[1].lignes[3][1].f && F[2].lignes[3][1].f, "montants issus du classement : formules");
+var F2 = classeurDe(Object.assign({}, base, { loyers: 1500000 }));
+assert.deepStrictEqual([F2[1].lignes[3][1].f, F2[1].lignes[3][1].n], [undefined, 15000]);
 console.log("Contrôle LMNP : tout est juste.");

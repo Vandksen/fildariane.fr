@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.204.2";
+  var VERSION = "1.205.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -300,6 +300,13 @@ window.MiniOutils = (function () {
   // effacer « fermer » (x-circle), retirer un élément « supprimer » (trash), etc. On ne recopie
   // jamais un tracé dans une page : M.icone("valide", 16) rend le SVG, en couleur du texte.
   var TRACES = {
+    // Classement des comptes de l'outil LMNP (Phosphor, graisse Fill) : Hand Coins, Wrench, Stamp, Percent, Trend Down, Prohibit.
+    loyers: "M128.09,57.38a36,36,0,0,1,55.17-27.82,4,4,0,0,1-.56,7A52.06,52.06,0,0,0,152,84c0,1.17,0,2.34.12,3.49a4,4,0,0,1-6,3.76A36,36,0,0,1,128.09,57.38ZM240,160.61a24.47,24.47,0,0,1-13.6,22l-.44.2-38.83,16.54a6.94,6.94,0,0,1-1.19.4l-64,16A7.93,7.93,0,0,1,120,216H16A16,16,0,0,1,0,200V160a16,16,0,0,1,16-16H44.69l22.62-22.63A31.82,31.82,0,0,1,89.94,112H140a28,28,0,0,1,27.25,34.45l41.84-9.62A24.61,24.61,0,0,1,240,160.61Zm-16,0a8.61,8.61,0,0,0-10.87-8.3l-.31.08-67,15.41a8.32,8.32,0,0,1-1.79.2H112a8,8,0,0,1,0-16h28a12,12,0,0,0,0-24H89.94a15.86,15.86,0,0,0-11.31,4.69L56,155.31V200h63l62.43-15.61,38-16.18A8.56,8.56,0,0,0,224,160.61ZM168,84a36,36,0,1,0,36-36A36,36,0,0,0,168,84Z",
+    entretien: "M232,96a72,72,0,0,1-100.94,66L79,222.22c-.12.14-.26.29-.39.42a32,32,0,0,1-45.26-45.26c.14-.13.28-.27.43-.39L94,124.94a72.07,72.07,0,0,1,83.54-98.78,8,8,0,0,1,3.93,13.19L144,80l5.66,26.35L176,112l40.65-37.52a8,8,0,0,1,13.19,3.93A72.6,72.6,0,0,1,232,96Z",
+    tampon: "M224,224a8,8,0,0,1-8,8H40a8,8,0,0,1,0-16H216A8,8,0,0,1,224,224Zm-16-96H151.57l15.71-73.29A32,32,0,0,0,136,16H120A32,32,0,0,0,88.72,54.71L104.43,128H48a16,16,0,0,0-16,16v40a16,16,0,0,0,16,16H208a16,16,0,0,0,16-16V144A16,16,0,0,0,208,128Z",
+    pourcentage: "M176,172a12,12,0,1,1-12-12A12,12,0,0,1,176,172ZM92,96A12,12,0,1,0,80,84,12,12,0,0,0,92,96ZM224,48V208a16,16,0,0,1-16,16H48a16,16,0,0,1-16-16V48A16,16,0,0,1,48,32H208A16,16,0,0,1,224,48ZM64,84A28,28,0,1,0,92,56,28,28,0,0,0,64,84Zm128,88a28,28,0,1,0-28,28A28,28,0,0,0,192,172ZM189.66,66.34a8,8,0,0,0-11.32,0l-112,112a8,8,0,0,0,11.32,11.32l112-112A8,8,0,0,0,189.66,66.34Z",
+    baisse: "M240,128v64a8,8,0,0,1-8,8H168a8,8,0,0,1-5.66-13.66L188.69,160,136,107.31l-34.34,34.35a8,8,0,0,1-11.32,0l-72-72A8,8,0,0,1,29.66,58.34L96,124.69l34.34-34.35a8,8,0,0,1,11.32,0L200,148.69l26.34-26.35A8,8,0,0,1,240,128Z",
+    interdit: "M200,128a71.69,71.69,0,0,1-15.78,44.91L83.09,71.78A71.95,71.95,0,0,1,200,128ZM56,128a71.95,71.95,0,0,0,116.91,56.22L71.78,83.09A71.69,71.69,0,0,0,56,128Zm180,0A108,108,0,1,1,128,20,108.12,108.12,0,0,1,236,128Zm-20,0a88,88,0,1,0-88,88A88.1,88.1,0,0,0,216,128Z",
     // Flag Banner Fold (Phosphor, graisse Fill) : pastille « Nouveau ».
     nouveau: "M131.79,69.65l-43.63,96A4,4,0,0,1,84.52,168H28.23a8.2,8.2,0,0,1-6.58-3.13,8,8,0,0,1,.43-10.25L57.19,116,22.08,77.38a8,8,0,0,1-.43-10.26A8.22,8.22,0,0,1,28.23,64h99.92A4,4,0,0,1,131.79,69.65ZM237.56,42.24A8.3,8.3,0,0,0,231.77,40H168a8,8,0,0,0-7.28,4.69l-42.57,93.65a4,4,0,0,0,3.64,5.66h57.79l-34.86,76.69a8,8,0,1,0,14.56,6.62l80-176A8,8,0,0,0,237.56,42.24Z",
     // Text Superscript (Phosphor, graisse Fill) : étiquette « Calcul ».
@@ -4472,7 +4479,8 @@ window.MiniOutils = (function () {
   // data-natif. Les listes ajoutées plus tard par un outil sont transformées à leur arrivée.
   // Facultatif : data-placeholder sur le <select> (texte gris du champ vide) ; sur une <option>,
   // data-recherche (mots trouvés par la recherche sans être affichés) et data-detail (seconde
-  // ligne, plus petite, sous le nom du choix).
+  // ligne, plus petite, sous le nom du choix) et data-icone (icône du dictionnaire, devant le nom
+  // dans la liste et dans le champ).
   var DESC_VALEUR = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "value");
   var DESC_INDEX = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, "selectedIndex");
   var nMenus = 0;
@@ -4516,7 +4524,7 @@ window.MiniOutils = (function () {
     var tous = function () {
       return Array.prototype.filter.call(sel.options, function (o) { return !o.disabled && !o.hidden; })
         .map(function (o) { return { valeur: o.value, nom: o.textContent.trim(), groupe: o.parentNode.tagName === "OPTGROUP" ? o.parentNode.label : "",
-                                     recherche: o.getAttribute("data-recherche") || "", detail: o.getAttribute("data-detail") || "" }; });
+                                     recherche: o.getAttribute("data-recherche") || "", detail: o.getAttribute("data-detail") || "", icone: o.getAttribute("data-icone") || "" }; });
     };
     var maj = function () {
       if (document.activeElement !== champ) champ.value = texte();
@@ -4524,6 +4532,12 @@ window.MiniOutils = (function () {
       champ.className = Array.prototype.filter.call(sel.classList, function (c) { return c !== "menu-remplace"; }).join(" ");
       champ.disabled = sel.disabled;
       cadre.hidden = sel.hidden;
+      var o = sel.options[DESC_INDEX.get.call(sel)], ic = (o && o.getAttribute("data-icone")) || "";
+      if (ic === (cadre.getAttribute("data-icone") || "")) return;
+      var deja = cadre.querySelector(".icone-champ");
+      if (deja) cadre.removeChild(deja);
+      if (TRACES[ic]) { cadre.setAttribute("data-icone", ic); cadre.insertAdjacentHTML("afterbegin", '<span class="icone-champ">' + icone(ic, 16) + '</span>'); }
+      else cadre.removeAttribute("data-icone");
     };
     var montre = function () {
       ul.textContent = "";
@@ -4541,6 +4555,7 @@ window.MiniOutils = (function () {
         li.id = ul.id + "-" + k;
         li.setAttribute("aria-selected", String(k === active));
         li.textContent = c.nom;
+        if (TRACES[c.icone]) { li.setAttribute("data-icone", c.icone); li.insertAdjacentHTML("afterbegin", icone(c.icone, 16)); }
         if (c.detail) { var d = document.createElement("small"); d.className = "detail"; d.textContent = c.detail; li.appendChild(d); }
         li.addEventListener("mousedown", function (e) { e.preventDefault(); choisit(c); });
         ul.appendChild(li);

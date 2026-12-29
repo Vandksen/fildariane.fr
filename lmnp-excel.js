@@ -1,0 +1,152 @@
+// Export Excel de l'outil LMNP (page lmnp.html) : données, calcul de l'amortissement déductible et réintégration.
+//
+// Le classeur se recalcule : les montants sont des formules, et le classement d'un compte se change dans la feuille
+// « Données ». Un montant de l'outil qui ne suit pas le classement est écrit tel quel, en bleu, avec son origine.
+//
+//   LmnpExcel.feuilles(d) -> [{ nom, largeurs, lignes, … }] ; LmnpExcel.classeur(d, logo) -> octets (MiniZip, docx.js)
+//   d : { dossier, cloture, etabli, soldes: [{ compte, libelle, n, poste, doute }], postes: [[clé, libellé]], e, r, repris, refs }
+//   e, r, repris (L.reprend) et n en centimes. Lisible par node, pour scripts/controle-lmnp.js.
+(function (racine) {
+  "use strict";
+  var S = { normal: 0, titre: 1, entete: 2, texte: 3, montant: 4, saisi: 5, section: 6, totalTexte: 7, total: 8, groupe: 9, groupeMontant: 10, note: 11, saisiTexte: 12 };
+  var PREMIERE = 9;   // première ligne du tableau des comptes, feuille « Données »
+  function t(texte, style) { return { t: texte, s: style === undefined ? S.texte : style }; }
+  function n(centimes, style) { return { n: centimes / 100, s: style === undefined ? S.saisi : style }; }
+  function f(formule, centimes, style) { return { f: formule, n: centimes / 100, s: style === undefined ? S.montant : style }; }
+  function euros(c) { return (c / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + " €"; }
+
+  function feuilles(d) {
+    var e = d.e, r = d.r, nom = {}, D = {};
+    d.postes.forEach(function (p) { nom[p[0]] = p[1]; });
+
+    // ---------- Données ----------
+    var donnees = [[t("LMNP, données de l'exercice", S.titre)], [],
+      [t("Dossier"), t(d.dossier || "Non renseigné")], [t("Clôture de l'exercice"), t(d.cloture || "Non renseignée")],
+      [t("Règles appliquées"), t("Avant la loi de finances pour 2027")], [t("Classeur établi le"), t(d.etabli)], [],
+      [t("Compte", S.entete), t("Intitulé", S.entete), t("Montant", S.entete), t("Classement", S.entete), t("À vérifier", S.entete)]];
+    var listes = [];
+    [["7", "Produits", -1, "produits"], ["6", "Charges", 1, "charges"]].forEach(function (g) {
+      var du = d.soldes.filter(function (l) { return l.compte[0] === g[0]; }), tete = donnees.length + 1, total = 0;
+      du.forEach(function (l) { total += g[2] * l.n; });
+      if (!d.soldes.length) return;
+      D[g[3]] = "'Données'!C" + tete;
+      donnees.push([t(g[1], S.groupe), t("", S.groupe), du.length ? f("SUM(C" + (tete + 1) + ":C" + (tete + du.length) + ")", total, S.groupeMontant) : n(0, S.groupeMontant), t("", S.groupe), t("", S.groupe)]);
+      du.forEach(function (l) { donnees.push([t(l.compte), t(l.libelle), n(g[2] * l.n), t(nom[l.poste], S.saisiTexte), t(l.doute ? "À vérifier" : "")]); });
+      if (du.length) listes.push({ plage: "D" + (tete + 1) + ":D" + (tete + du.length), classe: g[0] });
+    });
+    var fin = donnees.length;
+    if (!d.soldes.length) donnees.push([t("Aucune balance collée : montants saisis à la main dans l'outil.", S.note)]);
+    else donnees.push([], [t("En bleu : montants et classements repris de l'outil. Changez un classement dans la liste : les feuilles « Calcul » et « Réintégration » se recalculent.", S.note)]);
+
+    // Montant d'un poste : formule sur les comptes si l'outil suit le classement, sinon montant saisi.
+    function poste(k, libelle) {
+      if (d.soldes.length && d.repris[k] === e[k])
+        return [t(libelle), f("SUMIF('Données'!$D$" + PREMIERE + ":$D$" + fin + ",\"" + nom[k] + "\",'Données'!$C$" + PREMIERE + ":$C$" + fin + ")", e[k]), t("Comptes classés « " + nom[k] + " »")];
+      return [t(libelle), n(e[k]), t(d.soldes.length ? "Saisi dans l'outil. Selon le classement des comptes : " + euros(d.repris[k]) : "Saisi dans l'outil")];
+    }
+
+    // ---------- Calcul ----------
+    var calcul = [[t("LMNP, amortissement déductible (CGI, art. 39 C)", S.titre)], [],
+      [t("Limite de déduction", S.entete), t("Montant", S.entete), t("Origine du montant", S.entete)],
+      poste("loyers", "Loyers"), poste("externes", "− Charges externes liées au bien"), poste("taxes", "− Impôts et taxes"), poste("interets", "− Intérêts d'emprunt"),
+      [t("= Loyers moins charges"), f("B4-B5-B6-B7", r.solde), t("Peut être négatif")],
+      [t("Amortissement déductible (limite)", S.totalTexte), f("MAX(0,B8)", r.limite, S.total), t("Jamais inférieur à zéro", S.totalTexte)], [],
+      [t("Comparaison avec la comptabilité", S.entete), t("Montant", S.entete), t("Origine du montant", S.entete)],
+      poste("dotation", "Amortissement comptable de l'exercice"),
+      [t("− Amortissement de l'exercice déduit"), f("MIN(B12,B9)", r.deduit), t("Le plus petit : amortissement comptable ou limite")],
+      [t("Amortissement non déductible, à réintégrer", S.totalTexte), f("B12-B13", r.nonDeduit, S.total), t("Reporté sur les exercices suivants, sans durée", S.totalTexte)],
+      [t("Limite encore disponible"), f("B9-B13", r.place), t("Pour les amortissements antérieurs")], [],
+      [t("Références", S.section)]].concat(d.refs.map(function (x) { return [t(x, S.note)]; }));
+
+    // ---------- Réintégration ----------
+    var suit = d.soldes.length && d.repris.comptable === e.comptable;
+    var choisie = e.imputation === null || e.imputation === undefined;
+    var fiscal = r.fiscal < 0 ? "Déficit fiscal" : "Résultat fiscal";
+    var reint = [[t("LMNP, du résultat comptable au résultat fiscal", S.titre)], [],
+      [t("Résultat fiscal", S.entete), t("Montant", S.entete), t("Origine du montant", S.entete)],
+      suit ? [t("Résultat comptable de l'exercice"), f(D.produits + "-" + D.charges, e.comptable), t("Produits moins charges, feuille « Données »")]
+        : [t("Résultat comptable de l'exercice"), n(e.comptable), t(d.soldes.length ? "Saisi dans l'outil. Selon la balance : " + euros(d.repris.comptable) : "Saisi dans l'outil")],
+      [t("+ Amortissements non déductibles, article 39 C (case 330)"), f("'Calcul'!B14", r.nonDeduit), t("Feuille « Calcul »")],
+      [t("− Amortissements antérieurs imputés"), f("B14", r.impute), t("Calculés ci-dessous")],
+      [{ f: "IF(B7<0,\"Déficit fiscal\",\"Résultat fiscal\")", t: fiscal, s: S.totalTexte }, f("B4+B5-B6", r.fiscal, S.total), t("", S.totalTexte)], [],
+      [t("Amortissements antérieurs", S.entete), t("Montant", S.entete), t("Origine du montant", S.entete)],
+      [t("Amortissements antérieurs non déduits, début d'exercice"), n(e.stock), t("Saisi dans l'outil, d'après la dernière liasse")],
+      [t("Limite encore disponible"), f("'Calcul'!B15", r.place), t("Feuille « Calcul »")],
+      [t("Imputation maximale"), f("MIN(B10,B11)", r.maximum), t("Le plus petit des deux montants")],
+      [t("Imputation choisie"), choisie ? { t: "", s: S.saisi } : n(e.imputation), t("Facultatif. Vide : le maximum")],
+      [t("Amortissements antérieurs imputés", S.totalTexte), f("IF(B13=\"\",B12,MIN(B13,B12))", r.impute, S.total), t("", S.totalTexte)], [],
+      [t("Report sur l'exercice suivant", S.entete), t("Montant", S.entete), t("Origine du montant", S.entete)],
+      [t("Amortissements antérieurs non déduits, début d'exercice"), f("B10", e.stock), t("")],
+      [t("+ Amortissements non déductibles de l'exercice"), f("B5", r.nonDeduit), t("")],
+      [t("− Amortissements antérieurs imputés"), f("B14", r.impute), t("")],
+      [t("Amortissements à reporter", S.totalTexte), f("B17+B18-B19", r.stockFin, S.total), t("", S.totalTexte)]];
+
+    return [{ nom: "Données", largeurs: [24, 44, 16, 42, 13], lignes: donnees, fige: 8, listes: listes, comptes: d.soldes.length ? [PREMIERE, fin] : null, postes: nom, fusion: 5 },
+      { nom: "Calcul", largeurs: [50, 16, 62], lignes: calcul, fusion: 3 }, { nom: "Réintégration", largeurs: [58, 16, 56], lignes: reint, fusion: 3 }];
+  }
+
+  // ---------- Fichier .xlsx ----------
+  var XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', NS = "http://schemas.openxmlformats.org/";
+  function xml(v) { return String(v == null ? "" : v).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;"); }
+  function styles() {
+    var fond = function (c) { return '<fill><patternFill patternType="solid"><fgColor rgb="FF' + c + '"/></patternFill></fill>'; };
+    var xf = function (police, fondNo, bord, format, align) {
+      return '<xf numFmtId="' + (format ? 164 : 0) + '" fontId="' + police + '" fillId="' + fondNo + '" borderId="' + bord + '" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1" applyAlignment="1"><alignment vertical="center"' + (align || "") + '/></xf>';
+    };
+    var plie = ' horizontal="left" indent="1" wrapText="1"';
+    return XML + '<styleSheet xmlns="' + NS + 'spreadsheetml/2006/main">' +
+      '<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00\\ &quot;€&quot;;\\-#,##0.00\\ &quot;€&quot;"/></numFmts>' +
+      '<fonts count="6"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="14"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font>' +
+      '<font><b/><sz val="10"/><name val="Arial"/></font><font><sz val="10"/><color rgb="FF1136DB"/><name val="Arial"/></font><font><sz val="9"/><color rgb="FF565D78"/><name val="Arial"/></font></fonts>' +
+      '<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' + fond("1B2350") + fond("E7E6E6") + fond("E8ECFC") + '</fills>' +
+      '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFD0D0D0"/></bottom><diagonal/></border></borders>' +
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="13">' +
+      [xf(0, 0, 0), xf(1, 0, 0).replace("center", "bottom"), xf(2, 2, 0, 0, plie), xf(0, 0, 1, 0, plie), xf(0, 0, 1, 1), xf(4, 0, 1, 1), xf(3, 0, 0, 0, ' horizontal="left" indent="1"'), xf(3, 4, 1, 0, plie), xf(3, 4, 1, 1), xf(3, 3, 1, 0, plie), xf(3, 3, 1, 1), xf(5, 0, 0, 0, plie), xf(4, 0, 1, 0, plie)].join("") +
+      '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
+      '<dxfs count="1"><dxf><font><color rgb="FFA31B1B"/></font><fill><patternFill patternType="solid"><fgColor rgb="FFF9E7E2"/><bgColor rgb="FFF9E7E2"/></patternFill></fill></dxf></dxfs></styleSheet>';
+  }
+  function feuille(fe, permis) {
+    var fusions = [], rangs = fe.lignes.map(function (l, i) {
+      var no = i + 1, seule = l.length === 1 && l[0].s === S.note;
+      if (seule) fusions.push("A" + no + ":" + "ABCDE"[fe.fusion - 1] + no);
+      var large = fe.largeurs.reduce(function (a, b) { return a + b; }, 0);
+      return '<row r="' + no + '"' + (seule ? ' ht="' + 13 * Math.ceil(l[0].t.length / (large * 0.9)) + '" customHeight="1"' : '') + '>' + l.map(function (c, k) {
+        var tete = '<c r="' + "ABCDE"[k] + no + '" s="' + c.s + '"', formule = c.f ? '<f>' + xml(c.f) + '</f>' : "";
+        if (c.n !== undefined) return tete + '>' + formule + '<v>' + c.n + '</v></c>';
+        if (c.f) return tete + ' t="str">' + formule + '<v>' + xml(c.t) + '</v></c>';
+        return c.t === "" ? tete + '/>' : tete + ' t="inlineStr"><is><t xml:space="preserve">' + xml(c.t) + '</t></is></c>';
+      }).join("") + '</row>';
+    });
+    var C = fe.comptes, listes = (fe.listes || []).map(function (x) {
+      var choix = Object.keys(fe.postes).filter(function (k) { return permis(x.classe, k); }).map(function (k) { return fe.postes[k]; });
+      return '<dataValidation type="list" allowBlank="1" showErrorMessage="1" errorTitle="Classement" error="Choisissez un classement de la liste." sqref="' + x.plage + '"><formula1>"' + xml(choix.join(",")) + '"</formula1></dataValidation>';
+    });
+    return XML + '<worksheet xmlns="' + NS + 'spreadsheetml/2006/main" xmlns:r="' + NS + 'officeDocument/2006/relationships"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' +
+      '<sheetViews><sheetView showGridLines="0" workbookViewId="0">' + (fe.fige ? '<pane ySplit="' + fe.fige + '" topLeftCell="A' + (fe.fige + 1) + '" activePane="bottomLeft" state="frozen"/>' : '') + '</sheetView></sheetViews>' +
+      '<sheetFormatPr defaultRowHeight="15"/><cols>' + fe.largeurs.map(function (w, k) { return '<col min="' + (k + 1) + '" max="' + (k + 1) + '" width="' + w + '" customWidth="1"/>'; }).join("") + '</cols>' +
+      '<sheetData>' + rangs.join("") + '</sheetData>' +
+      (fusions.length ? '<mergeCells count="' + fusions.length + '">' + fusions.map(function (x) { return '<mergeCell ref="' + x + '"/>'; }).join("") + '</mergeCells>' : '') +
+      (C ? '<conditionalFormatting sqref="A' + C[0] + ':E' + C[1] + '"><cfRule type="expression" dxfId="0" priority="1"><formula>$D' + C[0] + '="' + xml(fe.postes.hors) + '"</formula></cfRule></conditionalFormatting>' : '') +
+      (listes.length ? '<dataValidations count="' + listes.length + '">' + listes.join("") + '</dataValidations>' : '') +
+      '<pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="landscape" fitToWidth="1" fitToHeight="0"/>' +
+      (C ? '<ignoredErrors><ignoredError sqref="A' + C[0] + ':A' + C[1] + '" numberStoredAsText="1"/></ignoredErrors>' : '') + '</worksheet>';
+  }
+  function classeur(d, permis, logo) {
+    var F = feuilles(d), REL = NS + "officeDocument/2006/relationships", MIME = "application/vnd.openxmlformats-officedocument.spreadsheetml.";
+    var liens = function (l) { return XML + '<Relationships xmlns="' + NS + 'package/2006/relationships">' + l.map(function (x, k) { return '<Relationship Id="rId' + (k + 1) + '" Type="' + REL + "/" + x[0] + '" Target="' + x[1] + '"/>'; }).join("") + '</Relationships>'; };
+    var zip = racine.MiniZip.creer()
+      .ajoute("[Content_Types].xml", XML + '<Types xmlns="' + NS + 'package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>' +
+        '<Override PartName="/xl/workbook.xml" ContentType="' + MIME + 'sheet.main+xml"/>' + F.map(function (x, k) { return '<Override PartName="/xl/worksheets/sheet' + (k + 1) + '.xml" ContentType="' + MIME + 'worksheet+xml"/>'; }).join("") +
+        '<Override PartName="/xl/styles.xml" ContentType="' + MIME + 'styles+xml"/></Types>')
+      .ajoute("_rels/.rels", liens([["officeDocument", "xl/workbook.xml"]]))
+      .ajoute("xl/workbook.xml", XML + '<workbook xmlns="' + NS + 'spreadsheetml/2006/main" xmlns:r="' + REL + '"><sheets>' + F.map(function (x, k) { return '<sheet name="' + xml(x.nom) + '" sheetId="' + (k + 1) + '" r:id="rId' + (k + 1) + '"/>'; }).join("") + '</sheets><calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>')
+      .ajoute("xl/_rels/workbook.xml.rels", liens(F.map(function (x, k) { return ["worksheet", "worksheets/sheet" + (k + 1) + ".xml"]; }).concat([["styles", "styles.xml"]])))
+      .ajoute("xl/styles.xml", styles());
+    F.forEach(function (x, k) { zip.ajoute("xl/worksheets/sheet" + (k + 1) + ".xml", feuille(x, permis)); });
+    return zip.logoClasseur(logo).octets();
+  }
+
+  var api = { feuilles: feuilles, classeur: classeur };
+  if (typeof module !== "undefined" && module.exports) module.exports = api;
+  else racine.LmnpExcel = api;
+})(typeof window !== "undefined" ? window : this);
