@@ -85,6 +85,9 @@
     for (var i = 0; i < CLASSEMENT.length; i++) if (CLASSEMENT[i][0].test(c)) return { poste: CLASSEMENT[i][1], doute: CLASSEMENT[i][2] };
     return null;
   }
+  // Classements ouverts à un compte. Un produit rangé en charges les diminuerait, jusqu'à un total négatif : il est soit
+  // un loyer, soit sans effet. À l'inverse, une charge n'est jamais un loyer.
+  function permis(compte, poste) { return /^7/.test(compte) ? poste === "loyers" || poste === "hors" : poste !== "loyers"; }
   // soldes : [{ compte, n }] en centimes, débit positif ; choix : { compte: poste }. Rend les montants de l'exercice.
   function reprend(soldes, choix) {
     var t = { loyers: 0, externes: 0, taxes: 0, interets: 0, dotation: 0, hors: 0, comptable: 0 };
@@ -120,7 +123,7 @@
   }
   function concerne(d) { return !!d && d.a >= REFORME.depuis.a; }
 
-  var api = { calcule: calcule, projette: projette, concerne: concerne, classe: classe, reprend: reprend, deficits: deficits, DUREE_DEFICIT: DUREE_DEFICIT, REFORME: REFORME };
+  var api = { calcule: calcule, projette: projette, concerne: concerne, classe: classe, permis: permis, reprend: reprend, deficits: deficits, DUREE_DEFICIT: DUREE_DEFICIT, REFORME: REFORME };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else racine.MoteurLmnp = api;
 })(typeof window !== "undefined" ? window : this);

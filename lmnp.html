@@ -54,6 +54,8 @@
   .lm-doc small { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
   #etatBalance { margin-top: 10px; }
   #etatBalance:empty, #alertesBalance:empty { display: none; }
+  #ecartBalance { margin: 8px 0 12px; }
+  #reprendreClassement { margin-top: 8px; }
   .champ[hidden] { display: none; }
   /* Téléphone : le classement passe sous le compte, pour rester visible sans défiler. */
   @media screen and (max-width: 700px) {
@@ -121,6 +123,10 @@
           <textarea id="balance" class="saisie" spellcheck="false" wrap="off" aria-label="Balance à coller"></textarea>
           <p class="aide-bloc" id="etatBalance" role="status"></p>
           <ul class="alertes" id="alertesBalance"></ul>
+          <div id="ecartBalance" hidden>
+            <ul class="alertes" id="listeEcarts"></ul>
+            <button class="btn ghost" id="reprendreClassement" type="button">Reprendre les montants du classement</button>
+          </div>
           <div class="champ">
             <label for="balanceFormat">Colonnes de montants</label>
             <select id="balanceFormat"><option value="auto">Automatique</option><option value="comparative">Solde N puis solde N-1</option><option value="solde">Un seul solde</option><option value="debitcredit">Débit puis crédit</option></select>
@@ -188,7 +194,7 @@
 
         <section class="panel">
           <p class="eyebrow">06 — Classement des comptes</p>
-          <p class="aide-bloc">Les comptes 6 et 7 lus dans la balance. Changez un classement s'il ne convient pas : le résultat suit. Les comptes à vérifier portent la mention «&nbsp;À vérifier&nbsp;». Ligne rouge, «&nbsp;Sans effet sur l'amortissement déductible&nbsp;» : le compte reste dans le résultat, mais ne change pas l'amortissement que l'on peut déduire.</p>
+          <p class="aide-bloc">Les comptes 6 et 7 lus dans la balance. Changez un classement s'il ne convient pas : le résultat suit. Un produit est soit un loyer, soit sans effet ; il ne se range pas en charges. Les comptes à vérifier portent la mention «&nbsp;À vérifier&nbsp;». Ligne rouge, «&nbsp;Sans effet sur l'amortissement déductible&nbsp;» : le compte reste dans le résultat, mais ne change pas l'amortissement que l'on peut déduire.</p>
           <div class="cadre-table" id="cadreComptes">
             <table class="lm-classement">
               <thead><tr><th>Compte</th><th>Intitulé</th><th class="droite">Montant</th><th>Classement</th></tr></thead>
@@ -450,6 +456,7 @@
   }
 
   function calcule() {
+    ditEcarts();
     var v = saisies(), s = lit(v), e = s.e, cl = M.lireDate(v.cloture), alertes = [];
     MONTANTS.forEach(function (k) { $(k).classList.toggle("erreur", s.erreurs.indexOf(k) >= 0); });
     var complet = !s.manque.length && !s.erreurs.length, r = complet ? L.calcule(e) : null, P = r ? pistes(e, r) : null;
@@ -714,11 +721,12 @@
 
     function ajouteCompte(l) {
       var c = L.classe(l.compte, l.libelle), tr = document.createElement("tr"), sel = document.createElement("select");
+      if (choix[l.compte] && !L.permis(l.compte, choix[l.compte])) delete choix[l.compte];   // dossier d'avant 1.204.0
       lue.retenu[l.compte] = choix[l.compte] || c.poste;
       if (c.doute && !choix[l.compte]) { lue.doutes[l.compte] = true; tr.className = "doute"; }
       tr.classList.toggle("hors", lue.retenu[l.compte] === "hors");
       [l.compte, l.libelle, euros(l.compte[0] === "7" ? -l.n : l.n)].forEach(function (t, i) { var td = document.createElement("td"); td.textContent = t; if (i === 2) td.className = "droite"; tr.appendChild(td); });
-      POSTES.forEach(function (p) { sel.appendChild(new Option(p[1], p[0])); });
+      POSTES.forEach(function (p) { if (L.permis(l.compte, p[0])) sel.appendChild(new Option(p[1], p[0])); });
       sel.value = lue.retenu[l.compte];
       sel.setAttribute("aria-label", "Classement du compte " + l.compte + (lue.doutes[l.compte] ? ", à vérifier" : ""));
       sel.addEventListener("change", function () {
@@ -751,6 +759,19 @@
     POSTES.forEach(function (p) { if (p[0] !== "hors" && t[p[0]] < 0) a.push(p[1] + " : total négatif, à corriger."); });
     liste($("alertesBalance"), a);
   }
+  // Champs des cadres 03 et 04 qui ne suivent pas le classement : saisie à la main, ou dossier enregistré avec d'anciennes règles.
+  function ditEcarts() {
+    var t = lue ? L.reprend(lue.soldes, lue.retenu) : null, a = [];
+    if (t) REPRIS.forEach(function (k) {
+      var c = $(k).value.trim() ? M.centimes($(k).value) : 0, nom = k === "comptable" ? "Résultat comptable" : POSTES.filter(function (p) { return p[0] === k; })[0][1];
+      if (c !== t[k]) a.push(nom + " : " + (isNaN(c) ? "montant illisible" : euros(c)) + " dans le champ, " + euros(t[k]) + " selon le classement du cadre 06.");
+    });
+    liste($("listeEcarts"), a); $("ecartBalance").hidden = !a.length;
+  }
+  $("reprendreClassement").addEventListener("click", function () {
+    if (!lue) return;
+    change("Montants du classement repris.", function () { var t = L.reprend(lue.soldes, lue.retenu); REPRIS.forEach(function (k) { $(k).value = enSaisie(t[k]); }); });
+  });
   // Porte la balance lue dans les champs des cadres 01, 03 et 04.
   function remplitChamps() {
     if (!lue) return;

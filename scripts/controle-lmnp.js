@@ -39,6 +39,9 @@ assert.deepStrictEqual([d[0].impute, d[0].perdu, d[0].imposable], [0, 50000, 900
  ["635130", "", "taxes", false], ["661100", "", "interets", false], ["681120", "", "dotation", false], ["681000", "", "dotation", true], ["681700", "", "hors", true], ["641000", "", "hors", true], ["695000", "", "hors", true]
 ].forEach(function (x) { assert.deepStrictEqual(L.classe(x[0], x[1]), { poste: x[2], doute: x[3] }, x[0] + " " + x[1]); });
 assert.strictEqual(L.classe("512000", "Banque"), null);
+// Un produit ne se range pas en charges, ni une charge en loyers.
+assert.deepStrictEqual(["loyers", "externes", "taxes", "interets", "dotation", "hors"].map(function (p) { return [L.permis("758700", p), L.permis("615110", p)]; }),
+  [[true, false], [false, true], [false, true], [false, true], [false, true], [true, true]]);
 var soldes = [["706000", -1440000], ["614000", 260000], ["622600", 78000], ["635120", 110000], ["661100", 320000], ["681100", 900000], ["512000", 5000]].map(function (x) { return { compte: x[0], n: x[1] }; }), choix = {};
 soldes.forEach(function (l) { var c = L.classe(l.compte); if (c) choix[l.compte] = c.poste; });
 assert.deepStrictEqual(L.reprend(soldes, choix), { loyers: 1440000, externes: 260000, taxes: 110000, interets: 320000, dotation: 900000, hors: 78000, comptable: -228000 });
