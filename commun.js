@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.205.1";
+  var VERSION = "1.206.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -889,6 +889,16 @@ window.MiniOutils = (function () {
     a.addEventListener("click", function (e) { e.preventDefault(); main.focus(); main.scrollIntoView(); });
     document.body.insertBefore(a, document.body.firstChild);
   }
+  // Résultat de recherche qui ouvre le wiki (l'accueil ou une fiche) : pastille « WIKI », pour ne pas le prendre
+  // pour un outil. La Bibliothèque de mails, page à part, reste un outil.
+  function marqueWiki(lien, fichier) {
+    if (!/^wiki\.html(#|$)/.test(fichier || "")) return;
+    var p = document.createElement("span");
+    p.className = "pastille-pro pastille-wiki";
+    p.textContent = "WIKI";
+    var pro = lien.querySelector(".pastille-pro");
+    if (pro) pro.parentNode.insertBefore(p, pro); else lien.appendChild(p);
+  }
   // Classement d'un résultat de recherche, du plus probable (0) au moins probable : nom qui commence par
   // ce qui est tapé, mot entier du nom, début d'un mot du nom, mot-clé entier, mot-clé partiel, puis le
   // reste (catégorie). « nom » et « cles » sont déjà en minuscules, sans accents.
@@ -927,6 +937,7 @@ window.MiniOutils = (function () {
         a.tabIndex = -1;
         a.textContent = o.nom;
         if (o.dossier) { var s = document.createElement("small"); s.textContent = o.dossier; a.appendChild(s); }
+        marqueWiki(a, o.fichier);
         if (o.pro) { var p = document.createElement("span"); p.className = "pastille-pro"; p.textContent = "PRO"; a.appendChild(p); }
         li.appendChild(a);
         liste.appendChild(li);
@@ -1523,6 +1534,16 @@ window.MiniOutils = (function () {
     try { fermeMenu(localStorage.getItem(CLE_FERME) === "1", false); } catch (e) {}
     boutonReplier.addEventListener("click", function () { fermeMenu(true, true); deplier.focus(); });
     deplier.addEventListener("click", function () { fermeMenu(false, true); boutonReplier.focus(); });
+    // Menu replié : la recherche passe dans la barre du haut (commun.css) ; sa liste se referme dès que le curseur la
+    // quitte, ou d'un clic ailleurs, et revient avec lui.
+    var ferme = function () { return document.body.classList.contains("menu-ferme") && !petit.matches; };
+    nav.addEventListener("focusout", function (e) {
+      if (ferme() && e.relatedTarget && !nav.contains(e.relatedTarget)) $("resultats-bandeau").hidden = true;
+    });
+    document.addEventListener("pointerdown", function (e) { if (ferme() && !nav.contains(e.target)) $("resultats-bandeau").hidden = true; });
+    // Clic dans un cadre de la page (wiki, plan de comptes) : seul le départ du curseur s'y remarque.
+    window.addEventListener("blur", function () { if (ferme() && document.activeElement && document.activeElement.tagName === "IFRAME") $("resultats-bandeau").hidden = true; });
+    $("recherche-menu").addEventListener("focus", function () { if (ferme() && this.value.trim()) this.dispatchEvent(new Event("input")); });
     // Ctrl + Maj + S (Cmd + Maj + S sur Mac), comme dans Claude : ouvre ou replie le menu.
     document.addEventListener("keydown", function (e) {
       if (!(e.ctrlKey || e.metaKey) || !e.shiftKey || e.altKey || (e.key || "").toLowerCase() !== "s" || petit.matches) return;
@@ -1663,6 +1684,7 @@ window.MiniOutils = (function () {
       trouves.forEach(function (t) {
         var copie = t.entree.cloneNode(true);
         copie.removeAttribute("id");
+        marqueWiki(copie, copie.getAttribute("href"));
         zone.appendChild(copie);
       });
       groupeResultats(zone, "Mes dossiers", chercheFiches(mots, 8).map(function (f) {
@@ -1708,7 +1730,8 @@ window.MiniOutils = (function () {
     var croix = function () { effacer.hidden = !champ.value; };
     var vide = function () { champ.value = ""; filtre(); croix(); };
     champ.addEventListener("input", function () { filtre(); croix(); });
-    champ.addEventListener("focus", function () { chargeFiches(function () { if (champ.value) filtre(); }); });
+    // Liste refermée entre-temps (menu replié, clic ailleurs) : l'arrivée des dossiers ne la rouvre pas.
+    champ.addEventListener("focus", function () { chargeFiches(function () { if (champ.value && !$("resultats-bandeau").hidden) filtre(); }); });
     champ.addEventListener("focus", function () { if (enBandeau()) filtre(); });   // bandeau : retrouve les résultats refermés
     effacer.addEventListener("click", function () { vide(); champ.focus(); });
     champ.addEventListener("keydown", function (e) {

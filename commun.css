@@ -388,6 +388,8 @@ html.theme-sombre #menu :is(.groupe.outil, .pliable.deplie) .entree[aria-current
 .pastille-pro.pastille-beta { background: var(--voile-attention); color: var(--attention-texte); box-shadow: inset 0 0 0 1px var(--trait-attention); }
 .entree .pastille-pro.pastille-beta { background: transparent; color: var(--on-blue); box-shadow: inset 0 0 0 1px var(--on-blue-muted); }
 .entree[aria-current="page"] .pastille-pro.pastille-beta { background: var(--voile-attention); color: var(--attention-texte); box-shadow: inset 0 0 0 1px var(--trait-attention); }
+/* Pastille WIKI des résultats de recherche : contour seul, à la couleur du texte, à côté de PRO qui est pleine. */
+.pastille-pro.pastille-wiki, .entree .pastille-pro.pastille-wiki, .entree[aria-current="page"] .pastille-pro.pastille-wiki { background: transparent; color: inherit; box-shadow: inset 0 0 0 1px currentColor; }
 /* Premier cadre d'un outil : « Exemple » tant que les champs portent les données de départ (commun.js, reinitialisation). */
 .pastille-exemple {
   display: inline-block; margin-left: 10px; padding: 2px 8px; border-radius: var(--rayon-pilule); vertical-align: 1px;
@@ -2151,5 +2153,18 @@ dialog.raccourcis kbd { display: inline-block; min-width: 24px; padding: 2px 7px
     border: 0; border-radius: var(--rayon-bouton); background: transparent; color: var(--ink); cursor: pointer; opacity: .75; transition: background .15s, opacity .15s; }
   body.menu-ferme #deplier-menu:hover { background: var(--chip); opacity: 1; }
   body.menu-ferme #deplier-menu:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 2px; }
-  body.menu-ferme .barre-page { padding-left: 52px; }
+  /* La recherche du menu reste à portée : le même champ, dans la barre du haut, et ses résultats en liste dessous. */
+  body.menu-ferme .barre-page { display: flex; padding-left: 304px; }
+  body.menu-ferme .barre-page.sans-actions:not(:has(.barre-actions)) { display: flex; }   /* wiki : la barre porte alors la recherche */
+  body.menu-ferme .wiki-cadre { height: calc(100dvh - 52px); }
+  body.menu-ferme #filtres { padding-top: 52px; }   /* colonne de filtres : le champ se pose au-dessus */
+  body.menu-ferme #filtres header { padding-top: 10px; }
+  body.menu-ferme.avec-filtres .barre-page { padding-left: 24px; }
+  body.menu-ferme #menu { z-index: 41; }
+  body.menu-ferme #menu .recherche-menu { visibility: visible; position: fixed; top: calc(var(--bandeau, 0px) + 10px); left: 48px; width: 240px; padding: 0; }
+  body.menu-ferme #menu .recherche-menu .loupe { left: 10px; }
+  body.menu-ferme #menu .effacer-recherche { right: 0; }
+  body.menu-ferme #menu .resultats-bandeau:not([hidden]) { visibility: visible; position: fixed; top: calc(var(--bandeau, 0px) + 48px); left: 48px; width: 340px; max-height: calc(100vh - var(--bandeau, 0px) - 64px);
+    padding: 8px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--rayon-l); box-shadow: var(--ombre-bulle); }
 }
+@media (min-width: 821px) and (max-width: 1180px) { body.menu-ferme.avec-filtres #menu .recherche-menu { width: 180px; } }
