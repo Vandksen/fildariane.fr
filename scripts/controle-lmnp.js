@@ -62,9 +62,11 @@ function classeurDe(e) {
   return X.feuilles({ dossier: "A", cloture: "31/12/2026", etabli: "01/01/2027", soldes: S6, postes: POSTES, e: e, r: L.calcule(e), repris: L.reprend(soldes, choix), refs: ["r"] });
 }
 var F = classeurDe(base), R0 = L.calcule(base);
-assert.deepStrictEqual(F.map(function (f) { return f.nom; }), ["Données", "Calcul", "Réintégration"]);
-assert.deepStrictEqual([F[1].lignes[8][1].n, F[1].lignes[13][1].n, F[2].lignes[6][1].n, F[2].lignes[19][1].n], [R0.limite, R0.nonDeduit, R0.fiscal, R0.stockFin].map(function (c) { return c / 100; }));
-assert.ok(F[1].lignes[3][1].f && F[2].lignes[3][1].f, "montants issus du classement : formules");
+assert.deepStrictEqual(F.map(function (f) { return f.nom; }), ["LMNP"], "un seul onglet");
+function montant(F, libelle) { return F[0].lignes.filter(function (l) { return l[0] && l[0].t === libelle; })[0][2]; }
+assert.deepStrictEqual(["Amortissement déductible (limite)", "Amortissement non déductible, à réintégrer", "Déficit fiscal", "Amortissements à reporter"].map(function (x) { return montant(F, x).n; }), [R0.limite, R0.nonDeduit, R0.fiscal, R0.stockFin].map(function (c) { return c / 100; }));
+assert.ok(montant(F, "Loyers").f && montant(F, "Résultat comptable de l'exercice").f, "montants issus du classement : formules");
+F[0].lignes.forEach(function (l) { l.forEach(function (c) { if (c.f) assert.ok(!/\b[ki]\d/.test(c.f), c.f); }); });
 var F2 = classeurDe(Object.assign({}, base, { loyers: 1500000 }));
-assert.deepStrictEqual([F2[1].lignes[3][1].f, F2[1].lignes[3][1].n], [undefined, 15000]);
+assert.deepStrictEqual([montant(F2, "Loyers").f, montant(F2, "Loyers").n], [undefined, 15000]);
 console.log("Contrôle LMNP : tout est juste.");
