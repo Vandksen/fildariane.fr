@@ -2126,25 +2126,47 @@ dialog.raccourcis kbd { display: inline-block; min-width: 24px; padding: 2px 7px
 #panneau-pcg { display: none; }
 @media screen and (min-width: 821px) {
   .lien-pcg.dans-la-page svg:last-child { visibility: hidden; }   /* la flèche annonce une fenêtre à part */
-  body.pcg-ouvert { --panneau: 380px; }
+  body:is(.pcg-ouvert, .aide-pousse) { --panneau: 380px; }
   body.pcg-ouvert #panneau-pcg { display: block; position: fixed; z-index: 27; top: var(--bandeau, 0px); right: 0; bottom: 0; width: var(--panneau);
     background: var(--cream); border-left: 1px solid var(--line); }
   body.pcg-ouvert.menu-replie #panneau-pcg { top: calc(var(--bandeau, 0px) + var(--barre)); }
   #panneau-pcg iframe { display: block; width: 100%; height: 100%; border: 0; }
-  body.pcg-ouvert #contenu { margin-right: calc(var(--panneau) / var(--zoom)); }
+  body:is(.pcg-ouvert, .aide-pousse) #contenu { margin-right: calc(var(--panneau) / var(--zoom)); }
   body.pcg-ouvert #menu :is(.ouvrir-pcg, .lien-pcg) { background: color-mix(in srgb, var(--on-blue) 16%, transparent); }
   /* Rien de la page ne passe sur le panneau. */
-  body.pcg-ouvert :is(#nouveautes, #avis-outil) { right: calc(20px + var(--panneau)); }
-  body.pcg-ouvert #message-copie { right: calc(24px + var(--panneau)); max-width: min(420px, calc(100vw - var(--panneau) - 48px)); }
-  body.pcg-ouvert .barre-actions { right: calc(28px + var(--panneau)); max-width: calc(100vw - var(--panneau) - 24px); }
-  body.pcg-ouvert #message-bref { left: calc(50% - var(--panneau) / 2); }
+  body:is(.pcg-ouvert, .aide-pousse) :is(#nouveautes, #avis-outil) { right: calc(20px + var(--panneau)); }
+  body:is(.pcg-ouvert, .aide-pousse) #message-copie { right: calc(24px + var(--panneau)); max-width: min(420px, calc(100vw - var(--panneau) - 48px)); }
+  body:is(.pcg-ouvert, .aide-pousse) .barre-actions { right: calc(28px + var(--panneau)); max-width: calc(100vw - var(--panneau) - 24px); }
+  body:is(.pcg-ouvert, .aide-pousse) #message-bref { left: calc(50% - var(--panneau) / 2); }
 }
 /* Saisie et résultat restent côte à côte : saisie à 330 px jusqu'à 1 400 px de large, 356 px au-delà. */
 @media screen and (min-width: 1101px) and (max-width: 1859px) {
-  body.pcg-ouvert .grille { grid-template-columns: 356px minmax(0, 1fr); gap: 24px; }
-  body.pcg-ouvert #contenu .conteneur, body.pcg-ouvert .barre-page { padding-left: 24px; padding-right: 24px; }
+  body:is(.pcg-ouvert, .aide-pousse) .grille { grid-template-columns: 356px minmax(0, 1fr); gap: 24px; }
+  body:is(.pcg-ouvert, .aide-pousse) #contenu .conteneur, body:is(.pcg-ouvert, .aide-pousse) .barre-page { padding-left: 24px; padding-right: 24px; }
 }
-@media screen and (min-width: 1101px) and (max-width: 1400px) { body.pcg-ouvert .grille { grid-template-columns: 330px minmax(0, 1fr); } }
+@media screen and (min-width: 1101px) and (max-width: 1400px) { body:is(.pcg-ouvert, .aide-pousse) .grille { grid-template-columns: 330px minmax(0, 1fr); } }
+/* « Comment ça marche » dans le panneau de droite (panneauAide, commun.js) : même place que le Plan de comptes.
+   Il pousse la page (aide-pousse) ou, si l'écran est trop étroit, passe dessus avec une ombre. */
+#panneau-aide { position: fixed; z-index: 27; top: var(--bandeau, 0px); right: 0; bottom: 0; width: 380px; display: flex; flex-direction: column; background: var(--cream); border-left: 1px solid var(--line); }
+#panneau-aide[hidden] { display: none; }
+body.aide-ouverte:not(.aide-pousse) #panneau-aide { z-index: 42; box-shadow: var(--ombre-bulle); }
+#panneau-aide .aide-tete { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 14px 12px 20px; border-bottom: 1px solid var(--line); }
+#panneau-aide .aide-tete strong { font-size: 16px; font-weight: 500; color: var(--blue-texte); }
+#panneau-aide .aide-tete button { display: grid; place-items: center; flex: none; width: 32px; height: 32px; padding: 0; border: 0; border-radius: var(--rayon-bouton); background: transparent; color: var(--ink); cursor: pointer; opacity: .75; }
+#panneau-aide .aide-tete button:hover { background: var(--chip); opacity: 1; }
+#panneau-aide :is(button, .aide-corps):focus-visible { outline: 2px solid var(--blue-texte); outline-offset: -2px; }
+#panneau-aide .aide-corps { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; padding: 18px 20px 28px; overflow-wrap: break-word; }
+#panneau-aide .aide-corps > p { margin: 0 0 14px; font-size: 15px; line-height: 1.55; color: var(--ink); max-width: none; }
+#panneau-aide .aide-corps a { color: var(--blue-texte); text-underline-offset: 3px; }
+@media print { #panneau-aide { display: none !important; } }
+/* Plan de comptes : son aide passe sur une colonne dans le panneau. */
+#panneau-aide .aide-corps > div { display: block; margin: 0; padding: 0; background: none; font-size: 15px; line-height: 1.55; }
+#panneau-aide .aide-corps section h2 { margin: 0 0 8px; font: 700 15px/1.35 var(--sans); letter-spacing: 0; color: var(--ink); }
+#panneau-aide .aide-corps :is(section, div) > p { margin: 0 0 10px; }
+/* Les panneaux de droite (aide, règles du LMNP, explication de Minotaure) ont la même tête et les mêmes rubriques :
+   le trait de la tête prolonge celui de la barre du haut (52 px, à l'échelle de la page), un trait bleu sépare les rubriques. */
+:is(.aide-tete, .regles-tete, .explication-tete) { box-sizing: border-box; flex: none; height: calc(52px * var(--zoom, 1)); padding-top: 0 !important; padding-bottom: 0 !important; }
+:is(.regles-corps h2 ~ h2, .explication-corps h4 ~ h4, .aide-corps section ~ section) { margin-top: 20px !important; padding-top: 18px; border-top: 1px solid var(--blue-texte); }
 /* ---------- Menu replié, façon Claude (1.187.0) ----------
    #replier-menu, en haut du menu, le replie ; #deplier-menu, en haut à gauche de la page, le rouvre. */
 #deplier-menu { display: none; }

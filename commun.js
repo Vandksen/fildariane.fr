@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.210.1";
+  var VERSION = "1.211.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -1002,7 +1002,7 @@ window.MiniOutils = (function () {
     return null;
   }
   // En-tête court : sur un outil, le titre et une phrase. Les paragraphes d'introduction suivants
-  // (mode d'emploi) passent dans un bloc « Comment ça marche », replié, juste dessous.
+  // (mode d'emploi) passent dans un bloc « Comment ça marche », replié, juste dessous. Il s'ouvre à droite (panneauAide).
   function enteteCourt() {
     if (!outilPage()) return;
     var h1 = document.querySelector("main > .conteneur > h1");
@@ -1019,6 +1019,66 @@ window.MiniOutils = (function () {
     bloc.innerHTML = "<summary>Comment ça marche</summary>";
     premier.parentNode.insertBefore(bloc, premier.nextSibling);
     suite.forEach(function (p) { bloc.appendChild(p); });
+  }
+  // « Comment ça marche » s'ouvre dans le panneau de droite, à la place du Plan de comptes : même largeur, même fermeture.
+  // Le panneau pousse la page s'il reste 720 px à l'outil, sinon il passe dessus. Le texte y est déplacé, puis rendu
+  // au bloc à la fermeture. Sur téléphone, pas de panneau : le bloc se déplie dans la page.
+  function panneauAide() {
+    var bloc = document.querySelector("details.mode-emploi"), corps = document.body, panneau = null, contenu = null;
+    if (!bloc || DANS_PANNEAU) return;
+    var lien = bloc.querySelector("summary"), LARGEUR = 380, MINI = 720;
+    var ouvert = function () { return corps.classList.contains("aide-ouverte"); };
+    var place = function () {
+      var large = window.innerWidth > 820, f = $("filtres");
+      if (!large && ouvert()) ferme(false);
+      if (large) { bloc.open = false; lien.setAttribute("role", "button"); lien.setAttribute("aria-expanded", String(ouvert())); }
+      else { lien.removeAttribute("role"); lien.removeAttribute("aria-expanded"); }
+      corps.classList.toggle("aide-pousse", ouvert() && window.innerWidth - LARGEUR - (corps.classList.contains("menu-ferme") ? 0 : 260) - (corps.classList.contains("avec-filtres") && f ? f.offsetWidth : 0) >= MINI);
+    };
+    // La page change de largeur : ce qui s'y mesure se recale, le panneau compris.
+    var recale = function () { place(); window.dispatchEvent(new Event("resize")); };
+    var ferme = function (rendFocus) {
+      if (!ouvert()) return;
+      corps.classList.remove("aide-ouverte");
+      while (contenu.firstChild) bloc.appendChild(contenu.firstChild);
+      panneau.hidden = true;
+      recale();
+      if (rendFocus) lien.focus({ preventScroll: true });
+    };
+    var ouvre = function () {
+      // Un seul panneau à droite : Plan de comptes, règles du LMNP, explication d'un contrôle de Minotaure.
+      if (corps.classList.contains("pcg-ouvert") && window.MiniPanneauPcg) window.MiniPanneauPcg.ferme();
+      ["#panneau-regles:not([hidden]) #fermerRegles", "#panneau-explication:not([hidden]) .explication-fermer"].forEach(function (q) { var b = document.querySelector(q); if (b) b.click(); });
+      if (!panneau) {
+        panneau = document.createElement("aside");
+        panneau.id = "panneau-aide";
+        panneau.setAttribute("aria-labelledby", "titre-aide");
+        panneau.innerHTML = '<div class="aide-tete"><strong id="titre-aide">Comment ça marche</strong><button type="button" aria-label="Fermer l’aide" title="Fermer l’aide"><svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2.75h8a2 2 0 0 1 2 2v6.5a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-6.5a2 2 0 0 1 2-2zM10 2.75v10.5"/></svg></button></div><div class="aide-corps" tabindex="0" role="region" aria-labelledby="titre-aide"></div>';
+        contenu = panneau.lastChild;
+        panneau.querySelector("button").addEventListener("click", function () { ferme(true); });
+        panneau.addEventListener("keydown", function (e) { if (e.key === "Escape" && !e.defaultPrevented) { e.stopPropagation(); ferme(true); } });
+        corps.appendChild(panneau);
+        lien.setAttribute("aria-controls", "panneau-aide");
+      }
+      Array.prototype.slice.call(bloc.childNodes).forEach(function (n) { if (n !== lien) contenu.appendChild(n); });
+      panneau.hidden = false;
+      corps.classList.add("aide-ouverte");
+      contenu.scrollTop = 0;
+      recale();
+      panneau.querySelector("button").focus({ preventScroll: true });
+    };
+    lien.addEventListener("click", function (e) {
+      if (window.innerWidth <= 820) return;
+      e.preventDefault();
+      if (ouvert()) ferme(true); else ouvre();
+    });
+    lien.addEventListener("keydown", function (e) { if (e.key === "Escape" && ouvert()) { e.stopPropagation(); ferme(true); } });
+    // Un autre panneau s'ouvre à droite : il prend la place.
+    new MutationObserver(function () {
+      if (ouvert() && /\b(pcg-ouvert|regles-ouvertes|explication-ouverte)\b/.test(corps.className)) ferme(false);
+    }).observe(corps, { attributes: true, attributeFilter: ["class"] });
+    window.addEventListener("resize", place);
+    place();
   }
 
   // Ligne de confiance en bas de chaque outil : le texte de référence quand l'outil en applique un
@@ -5204,6 +5264,7 @@ window.MiniOutils = (function () {
   rechercheAccueil();
   filtresAccueil();
   enteteCourt();
+  panneauAide();
   ligneConfiance();
   etapeSuivante();
   reinitialisation();
