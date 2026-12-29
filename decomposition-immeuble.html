@@ -52,14 +52,18 @@
 .reperes-bofip td.retenu { color: var(--blue-texte); font-weight: 700; white-space: nowrap; }
 .reperes-bofip .source { margin: 8px 0 0; font-size: 12px; color: var(--muted); }
 .reperes-bofip .source.adapte { color: var(--rouge); }
-/* Fiches d'immobilisation : réglages de l'import dans ACDCompta, repliés. */
+/* Fiches d'immobilisation : méthode d'import dans ACDCompta, puis réglages à la main, repliés. */
 th.mode, td.mode { padding-left: 16px; }
+/* Le message « n fiches téléchargées » passe sous les boutons : il ne les décale pas. */
+#etatImmo { order: 1; flex: 1 0 100%; }
+#etatImmo:empty { position: absolute; }
 .reglages-immo .apres { margin: 12px 0 0; }
 .reglages-immo td small { color: var(--muted); }
 .reglages-immo { margin-top: 14px; font-size: 14px; }
 .reglages-immo summary { cursor: pointer; font-weight: 500; }
 .reglages-immo ol { margin: 10px 0 12px; padding-left: 22px; }
 .reglages-immo li { margin: 4px 0; }
+.reglages-immo h3 { margin: 14px 0 0; font-size: 14px; }
 </style>
 </head>
 <body>
@@ -240,10 +244,11 @@ th.mode, td.mode { padding-left: 16px; }
             <p class="eyebrow">07 — Fiches d'immobilisation</p>
             <div class="actions">
               <span class="etat" id="etatImmo" role="status"></span>
+              <a class="btn ghost" id="modeleImmo" href="modeles/le-fil-d-ariane.int" download="le-fil-d-ariane.int">Modèle d'import (.int)</a>
               <button class="btn" id="csvImmo" type="button">Télécharger le CSV pour ACDCompta</button>
             </div>
           </div>
-          <p class="aide-bloc">Une fiche par ligne, pour le terrain et chaque composant. Dans ACDCompta : <strong>Outils - Importation - Immobilisations paramétrables</strong>. Le fichier s'ouvre aussi dans Excel.</p>
+          <p class="aide-bloc">Une fiche par ligne, pour le terrain et chaque composant. Le CSV s'importe dans ACDCompta avec le modèle d'import, à installer une seule fois. Il s'ouvre aussi dans Excel.</p>
           <div class="cadre-table">
             <table>
               <thead><tr><th>Code</th><th>Désignation</th><th>Compte</th><th>Date</th><th class="droite">Valeur</th><th class="mode">Amortissement</th></tr></thead>
@@ -251,13 +256,31 @@ th.mode, td.mode { padding-left: 16px; }
             </table>
           </div>
           <div class="vide" id="immoVide" hidden></div>
-          <details class="reglages-immo">
-            <summary>Réglages à saisir dans ACDCompta, une seule fois</summary>
+          <details class="reglages-immo" id="methodeImmo" open>
+            <summary>Méthode d'import dans ACDCompta</summary>
+            <h3>La première fois : installer le modèle</h3>
+            <ol>
+              <li>Téléchargez le modèle d'import « le-fil-d-ariane.int ». Il contient tous les réglages et la position de chaque colonne.</li>
+              <li>Dans ACDCompta, ouvrez <strong>Outils - Importation - Immobilisations paramétrables</strong>.</li>
+              <li>Cliquez sur <strong>Paramétrage</strong>, puis <strong>Import</strong>, et choisissez le modèle. Il sert ensuite pour tous les dossiers.</li>
+            </ol>
+            <h3>Pour chaque bien : importer les fiches</h3>
+            <ol>
+              <li>Sauvegardez le dossier : <strong>Outils - Sauvegarde</strong>.</li>
+              <li>Téléchargez le CSV ci-dessus.</li>
+              <li>Ouvrez <strong>Outils - Importation - Immobilisations paramétrables</strong> et affichez l'import « le-fil-d-ariane ».</li>
+              <li>Dans « Chemin du fichier d'import », choisissez le CSV avec le bouton « … ».</li>
+              <li>Laissez « Suppression des immobilisations existantes » décochée : cette option efface toutes les fiches du dossier.</li>
+              <li>Cliquez sur <strong>Importer</strong>, puis vérifiez le nombre de fiches et leur valeur totale.</li>
+            </ol>
+            <p class="aide-bloc apres">L'amortissement part de la date d'acquisition : corrigez-la dans la fiche si le bien est mis en service plus tard. L'import crée les fiches, pas l'écriture d'acquisition, à coller à part (06). Sources : ACD, aide « Importation Immobilisations paramétrables » et fiche de synthèse « Import des Immobilisations paramétrables ».</p>
+          </details>
+          <details class="reglages-immo" id="reglagesImmo">
+            <summary>Sans le modèle : réglages à saisir à la main</summary>
             <ol>
               <li>Cliquez sur « Ajouter », nommez l'import (par exemple « Fil d'Ariane »), puis choisissez le fichier.</li>
               <li>Entête : 1 ligne. Séparateur : point-virgule. Durées exprimées en années. Format des dates : JJMMAAAA.</li>
               <li>Correspondances pour les modes : L pour linéaire, D pour dégressif, N pour non amortissable.</li>
-              <li>Laissez « Suppression des immobilisations existantes » décochée : cette option efface toutes les fiches du dossier.</li>
               <li>Dans la grille, reportez les positions ci-dessous. Les autres informations restent à 0.</li>
             </ol>
             <div class="cadre-table">
@@ -266,7 +289,6 @@ th.mode, td.mode { padding-left: 16px; }
                 <tbody id="immoPositions"></tbody>
               </table>
             </div>
-            <p class="aide-bloc apres">Le réglage sert ensuite pour tous les dossiers. Sauvegardez le dossier avant le premier import. L'amortissement part de la date d'acquisition : corrigez-la dans la fiche si le bien est mis en service plus tard. L'import crée les fiches, pas l'écriture d'acquisition, à coller à part (06). Source : ACD, fiche de synthèse « Import des Immobilisations paramétrables ».</p>
           </details>
         </section>
       </div>
@@ -556,7 +578,8 @@ th.mode, td.mode { padding-left: 16px; }
   // Outils - Importation - Immobilisations paramétrables : fichier .csv, .txt ou .xls (pas .xlsx),
   // dont l'utilisateur indique la position de chaque colonne. Intitulés et ordre de la grille
   // d'ACD (fiche de synthèse du 2 février 2023) ; true : information obligatoire. Quantité (1) et
-  // monnaie (€) sont remplies par défaut par ACDCompta.
+  // monnaie (€) sont remplies par défaut par ACDCompta. Le modèle modeles/le-fil-d-ariane.int, exporté
+  // d'ACDCompta par Simon, porte ces mêmes positions : changer l'ordre ici oblige à le refaire (contrôle 130).
   var IMMO = [["Code immobilisation", true], ["Désignation immobilisation"], ["Date d'immobilisation", true],
     ["Numéro de plan comptable d'immobilisation", true], ["Valeur immobilisée", true],
     ["Mode d'amortissement économique"], ["Date de début d'amortissement économique"], ["Durée d'amortissement économique", true],

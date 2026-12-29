@@ -120,7 +120,7 @@ const VERBE = /^(Ajoutez|Activez|Changez|Choisissez|Cherchez|Cliquez|Cochez|Coll
       await q.goto("file://" + (process.argv[3] ? path.join(sortie, "cadre.html") : path.resolve(base, e.cadre))); await q.waitForTimeout(400);
       const f = path.join(sortie, "brut" + String(++nb).padStart(2, "0") + ".png");
       await q.screenshot({ path: f }); await q.close();
-      plans.push({ ...plan, brut: f, trous: [], camera: { x: 0, y: 0, w: 1280 }, role: "Le document" });
+      plans.push({ ...plan, brut: f, trous: [], camera: { x: 0, y: 0, w: 1280 }, role: e.role || "Le document" });
       continue;
     }
     const actions = e.actions || [], marge = Math.max(e.marge || 0, 170);

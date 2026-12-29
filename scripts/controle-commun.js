@@ -408,4 +408,20 @@ Array.from(brut.tous).filter(function (o) { return o.pro; }).forEach(function (o
   assert.strictEqual(v[1] || /var OUTIL = "([^"]+)"/.exec(page)[1], cle, "outil PRO, clé du verrou : " + o.nom);
 });
 
+// 130. Modèle d'import des immobilisations (ACDCompta) : mêmes positions et mêmes réglages que le CSV de Décomposition d'un immeuble.
+var modele = source("modeles/le-fil-d-ariane.int"), positions = {}, colonnes = {};
+assert.ok(/^#INTERFACE_GENERAL\r\n/.test(modele) && !/[^\r]\n/.test(modele), "modèle ACDCompta : fins de ligne d'origine (CRLF)");
+modele.split("\r\n").forEach(function (l) { var c = l.split(";"); if (/^IM_/.test(c[0]) && +c[1]) positions[c[1]] = c[0]; });
+vm.runInNewContext("B.immo = " + /var IMMO = (\[\[[\s\S]*?\]\]);/.exec(source("decomposition-immeuble.html"))[1] + ";", { B: colonnes });
+var CODES_IMMO = { "Code immobilisation": "IM_NUM", "Désignation immobilisation": "IM_LIB", "Date d'immobilisation": "IM_DATE", "Numéro de plan comptable d'immobilisation": "IM_NPCI", "Valeur immobilisée": "IM_VAL" };
+[["économique", "IM_ECO_"], ["fiscal", "IM_FIS_"]].forEach(function (p) {
+  [["Mode d'amortissement ", "MODE"], ["Date de début d'amortissement ", "DATE"], ["Durée d'amortissement ", "DUR"], ["Taux d'amortissement ", "TAUX"], ["Base d'amortissement ", "BASE"]]
+    .forEach(function (i) { CODES_IMMO[i[0] + p[0]] = p[1] + i[1]; });
+});
+assert.deepStrictEqual(Object.keys(positions).sort(function (a, b) { return a - b; }).map(function (k) { return positions[k]; }),
+  Array.from(colonnes.immo, function (i) { return CODES_IMMO[i[0]]; }), "modèle ACDCompta : positions différentes du CSV");
+["INT_SEP;P;", "INT_NB_LIG_IGNORE;1;", "INT_SUPPR_EXIST;Faux;", "INT_LIN;L;", "INT_NA;N;", "INT_DUREE;A;", "INT_FORMAT_DATES;JJMMAAAA;"].forEach(function (r) {
+  assert.ok(modele.indexOf("\r\n" + r) > 0, "modèle ACDCompta, réglage attendu : " + r);
+});
+
 Promise.all([ocrLu, pieces]).then(function () { console.log("Contrôle des fonctions communes : tout est juste."); });
