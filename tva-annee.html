@@ -351,7 +351,7 @@
 
   // Justificatif PDF d'une page : identification, total par journal, résultat.
   function justificatif(d) {
-    var f = window.MiniPdf.fiche(d.nomTva + " de l'année");
+    var f = window.MiniPdf.fiche(d.nomTva + " de l'année", { sans: true });
     var m = function (x) { return solde(d.collectee ? x.credit - x.debit : x.debit - x.credit); };
     f.section("Identification");
     f.ligne("Dossier", d.dossier).ligne("Compte", d.comptes.length === 1 && d.comptes[0].nom !== SANS_COMPTE ? d.comptes[0].nom : "")
@@ -393,6 +393,7 @@
     $("etat").textContent = "Justificatif téléchargé";
   });
   window.justificatifPdf = function () { return dernier ? justificatif(dernier) : null; };   // pour les contrôles
+  window.donneesExcel = function () { return dernier; };   // classeur Excel (excel-methodes.js)
   // Changer de nature remet les cases à leur état d'office (AC ou VE).
   $("nature").addEventListener("change", function () { choix = {}; });
   // « Réinitialiser » : les journaux retenus redeviennent ceux retenus d'office.

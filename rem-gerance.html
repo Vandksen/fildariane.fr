@@ -179,6 +179,8 @@
     return Math.round(cotis * 10000 / remunerationAnnuelle);
   }
 
+  var dernier = null;
+  window.donneesExcel = function () { return dernier; };   // classeur Excel (excel-methodes.js)
   function calcule() {
     var v = {};
     ids.forEach(function (id) { v[id] = $(id).value.trim(); });
@@ -264,6 +266,7 @@
       if (!ecritures.length) blocage = "Aucune ligne à générer : renseignez les comptes.";
     }
 
+    dernier = !blocage ? { montant: montant, taux: taux, charges: charges, nb: nb, provision: provision, tauxCalcule: tauxCalcule, annee: R.BAREMES.annee, gerant: v.gerant, date: d } : null;
     M.rendre(ecritures, blocage, alertes);
   }
 

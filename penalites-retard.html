@@ -362,7 +362,7 @@
 
   // Justificatif PDF : la créance, le détail par semestre et le total dû.
   function justificatif(d) {
-    var f = window.MiniPdf.fiche("Pénalités de retard");
+    var f = window.MiniPdf.fiche("Pénalités de retard", { sans: true });
     f.section("Créance");
     f.ligne("Dossier", d.dossier).ligne("Client débiteur", d.debiteur).ligne("Qualité du client", d.client === "pro" ? "Professionnel" : "Particulier")
      .ligne("Montant en litige", euro(d.montant)).ligne("Date d'échéance", M.dateFr(d.echeance)).ligne("Calcul arrêté au", M.dateFr(d.fin))
@@ -400,6 +400,7 @@
     $("etatNote").textContent = "Justificatif téléchargé";
   });
   window.justificatifPdf = function () { return dernier ? justificatif(dernier) : null; };   // pour les contrôles
+  window.donneesExcel = function () { return dernier; };   // classeur Excel (excel-methodes.js)
   window.calculPenalites = calculPenalites;                                                   // pour les contrôles
   ["client", "creancier"].forEach(function (id) { $(id).addEventListener("change", proposeMultiple); });
   ids.forEach(function (id) {

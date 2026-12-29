@@ -277,123 +277,30 @@
   });
   // Justificatif PDF d'une page : identification, calcul, barème appliqué, écriture.
   function justificatif(d) {
-    var doc = window.MiniPdf.creer(), G = 48, D = doc.largeur - 48, y;
-    doc.joindre = true;   // contenu de l'outil joint au PDF, relu par « Importer » (pdf.js)
-    var titre = function (texte) {
-      y += 30;
-      doc.texte(G, y, texte.toUpperCase(), { taille: 8, gras: true, couleur: "bleu" });
-      y += 7;
-      doc.trait(G, y, D, y, document.documentElement.classList.contains("categorie-cabinet") ? "orange" : "bleu", 0.8);
-      y += 6;
-    };
-    // Texte coupé en lignes qui tiennent dans la largeur, au besoin au milieu d'un mot : rien n'est perdu.
-    var coupe = function (texte, max, taille) {
-      var lignes = [];
-      window.MiniPdf.couper(texte, max, taille).forEach(function (l) {
-        while (l.length > 1 && doc.mesure(l, taille) > max) {
-          var n = l.length - 1;
-          while (n > 1 && doc.mesure(l.slice(0, n), taille) > max) n--;
-          lignes.push(l.slice(0, n));
-          l = l.slice(n);
-        }
-        lignes.push(l);
-      });
-      return lignes;
-    };
-    // Une valeur trop longue pour sa place (nom de dossier) passe à la ligne.
-    var ligne = function (nom, valeur) {
-      y += 17;
-      doc.texte(G, y, nom, { couleur: "gris" });
-      coupe(String(valeur), D - G - 16 - doc.mesure(nom, 10), 10).forEach(function (t, k) {
-        if (k) y += 13;
-        doc.texte(D, y, t, { align: "droite" });
-      });
-      doc.trait(G, y + 6, D, y + 6);
-    };
-
-    // En-tête commun des justificatifs (pdf.js) : icône « M » cliquable vers le site.
-    window.MiniPdf.entete(doc, "Justificatif de calcul", "Indemnités kilométriques " + d.annee);
-    y = doc.debutCorps || 86;
-
-    titre("Identification");
-    if (d.dossier) ligne("Dossier", d.dossier);
-    if (d.conducteur) ligne("Conducteur", d.conducteur);
-    if (d.vehicule) ligne("Véhicule", d.vehicule);
-    ligne("Puissance administrative", d.puissance);
-    ligne("Motorisation", d.electrique ? "Électrique" : "Thermique ou hybride");
-
-    titre("Calcul");
-    ligne("Kilomètres parcourus à titre professionnel en " + d.annee, entier(d.km) + " km");
-    ligne("Barème appliqué", "Barème kilométrique des voitures, année " + d.anneeBareme);
-    ligne("Tranche", d.tranche.charAt(0).toUpperCase() + d.tranche.slice(1));
-    ligne("Formule", d.formule);
-    ligne("Indemnité selon le barème", M.affiche(d.base) + " €");
-    if (d.electrique) ligne("Majoration de 20 % pour un véhicule électrique", M.affiche(d.montant - d.base) + " €");
-    y += 12;
-    doc.rectangle(G, y, D - G, 34, "fond");
-    doc.texte(G + 12, y + 21, "Indemnité kilométrique annuelle", { taille: 11, gras: true });
-    doc.texte(D - 12, y + 22, M.affiche(d.montant) + " €", { taille: 15, gras: true, couleur: "bleu", align: "droite" });
-    y += 34;
-
-    // Le barème complet, avec la case appliquée en gras et en bleu.
-    titre("Barème kilométrique des voitures (d = distance parcourue en km)");
-    var colonnes = [G + 210, G + 355, D], seuils = BAREME.seuils;
-    y += 15;
-    doc.texte(G, y, "Puissance", { taille: 8, gras: true, couleur: "gris" });
-    ["Jusqu'à " + entier(seuils[0]) + " km", "De " + entier(seuils[0] + 1) + " à " + entier(seuils[1]) + " km", "Au-delà de " + entier(seuils[1]) + " km"]
-      .forEach(function (t, k) { doc.texte(colonnes[k], y, t, { taille: 8, gras: true, couleur: "gris", align: "droite" }); });
-    doc.trait(G, y + 5, D, y + 5);
-    BAREME.puissances.forEach(function (p, i) {
-      y += 15;
-      var laLigne = i === d.rangPuissance;
-      doc.texte(G, y, p[0], { taille: 9, gras: laLigne });
-      p[1].forEach(function (c, k) {
-        var applique = laLigne && k === d.rang;
-        doc.texte(colonnes[k], y, c[1] ? "(d x " + coef(c[0]) + ") + " + entier(c[1]) : "d x " + coef(c[0]),
-                  { taille: 9, gras: applique, couleur: applique ? "bleu" : "encre", align: "droite" });
-      });
-      doc.trait(G, y + 5, D, y + 5);
-    });
-    y += 8;
-    y = doc.paragraphe(G, y + 10, D - G, "Source : barème kilométrique publié par l'administration (service-public.gouv.fr). " +
-                       "Le montant est majoré de 20 % pour les véhicules électriques.", { taille: 8, couleur: "gris" }) - 10;
-
-    if (d.ecritures.length) {
-      titre("Écriture comptable");
-      y += 15;
-      var x = { date: G, piece: G + 62, compte: G + 112, libelle: G + 168, debit: D - 70, credit: D };
-      doc.texte(x.date, y, "Date", { taille: 8, gras: true, couleur: "gris" });
-      doc.texte(x.piece, y, "Pièce", { taille: 8, gras: true, couleur: "gris" });
-      doc.texte(x.compte, y, "Compte", { taille: 8, gras: true, couleur: "gris" });
-      doc.texte(x.libelle, y, "Libellé", { taille: 8, gras: true, couleur: "gris" });
-      doc.texte(x.debit, y, "Débit", { taille: 8, gras: true, couleur: "gris", align: "droite" });
-      doc.texte(x.credit, y, "Crédit", { taille: 8, gras: true, couleur: "gris", align: "droite" });
-      doc.trait(G, y + 5, D, y + 5);
-      d.ecritures.forEach(function (e) {
-        y += 15;
-        var libelle = e.libelle;
-        while (libelle.length > 4 && doc.mesure(libelle, 9) > x.debit - 62 - x.libelle) libelle = libelle.slice(0, -2) + "…";
-        doc.texte(x.date, y, e.date, { taille: 9 });
-        // Pièce et compte écrits en entier, sans déborder sur la colonne suivante : corps réduit, puis à la ligne.
-        var suite = 0;
-        [[x.piece, e.piece, x.compte], [x.compte, e.compte, x.libelle]].forEach(function (c) {
-          var max = c[2] - c[0] - 6, l = doc.mesure(c[1], 9), corps = l > max ? Math.max(6, Math.floor(9 * max / l * 20) / 20) : 9;
-          coupe(c[1], max, corps).forEach(function (t, k) { doc.texte(c[0], y + k * 10, t, { taille: corps }); suite = Math.max(suite, k * 10); });
-        });
-        doc.texte(x.libelle, y, libelle, { taille: 9 });
-        if (e.debit !== null) doc.texte(x.debit, y, M.affiche(e.debit), { taille: 9, align: "droite" });
-        if (e.credit !== null) doc.texte(x.credit, y, M.affiche(e.credit), { taille: 9, align: "droite" });
-        y += suite;
-        doc.trait(G, y + 5, D, y + 5);
-      });
-    }
-
-    // Pied commun des justificatifs (pdf.js) : date et heure de production en bas à gauche.
-    window.MiniPdf.pied(doc, new Date());
-    return doc;
+    var f = window.MiniPdf.fiche("Indemnités kilométriques " + d.annee, { sans: ["Calcul"] }), seuils = BAREME.seuils;
+    f.section("Identification");
+    f.ligne("Dossier", d.dossier).ligne("Conducteur", d.conducteur).ligne("Véhicule", d.vehicule).ligne("Puissance administrative", d.puissance)
+      .ligne("Motorisation", d.electrique ? "Électrique" : "Thermique ou hybride");
+    f.section("Calcul");
+    f.ligne("Kilomètres parcourus à titre professionnel en " + d.annee, entier(d.km) + " km")
+      .ligne("Barème appliqué", "Barème kilométrique des voitures, année " + d.anneeBareme)
+      .ligne("Tranche", d.tranche.charAt(0).toUpperCase() + d.tranche.slice(1)).ligne("Formule", d.formule).ligne("Indemnité selon le barème", M.affiche(d.base) + " €");
+    if (d.electrique) f.ligne("Majoration de 20 % pour un véhicule électrique", M.affiche(d.montant - d.base) + " €");
+    f.total("Indemnité kilométrique annuelle", M.affiche(d.montant) + " €");
+    // Le barème complet, avec la puissance appliquée en gras.
+    f.section("Barème kilométrique des voitures (d = distance parcourue en km)");
+    f.tableau([{ nom: "Puissance", largeur: 109 }, { nom: "Jusqu'à " + entier(seuils[0]) + " km", largeur: 120, droite: true },
+               { nom: "De " + entier(seuils[0] + 1) + " à " + entier(seuils[1]) + " km", largeur: 145, droite: true }, { nom: "Au-delà de " + entier(seuils[1]) + " km", largeur: 125, droite: true }],
+      BAREME.puissances.map(function (p, i) {
+        return Object.assign([p[0]].concat(p[1].map(function (c) { return c[1] ? "(d x " + coef(c[0]) + ") + " + entier(c[1]) : "d x " + coef(c[0]); })), { gras: i === d.rangPuissance });
+      }));
+    f.texte("Source : barème kilométrique publié par l'administration (service-public.gouv.fr). Le montant est majoré de 20 % pour les véhicules électriques.");
+    f.ecritures(d.ecritures, M.affiche);
+    return f;
   }
 
   window.justificatifPdf = function () { return dernier ? justificatif(dernier) : null; };   // pour les contrôles
+  window.donneesExcel = function () { return dernier && Object.assign({ bareme: BAREME }, dernier); };   // classeur Excel (excel-methodes.js)
   $("pdf").insertAdjacentHTML("afterbegin", M.icone("telecharger", 16));
   $("pdf").addEventListener("click", function () {
     if (!dernier) return;

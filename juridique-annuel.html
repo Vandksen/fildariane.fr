@@ -757,6 +757,7 @@
 
   // ---------- Mise à jour ----------
   var dernier = { r: null, docs: [], doc: null };
+  window.donneesExcel = function () { return dernier.r && nomSociete() ? { r: dernier.r, cp: CP, forme: forme(), societe: nomSociete(), cloture: $("cloture").value.trim() } : null; };   // classeur Excel (excel-methodes.js)
   function maj() {
     var defaut = dateAGParDefaut();
     $("dateAG").placeholder = defaut ? M.dateFr({ j: defaut.getDate(), m: defaut.getMonth() + 1, a: defaut.getFullYear() }) : "jj/mm/aaaa";
@@ -929,7 +930,7 @@
   }
   // PDF justificatif : document interne, il porte le contenu de l'outil (MiniPdf.fiche).
   function pdf() {
-    var r = dernier.r, f = window.MiniPdf.fiche("Juridique annuel" + (nomSociete() ? " — " + nomSociete() : ""));
+    var r = dernier.r, f = window.MiniPdf.fiche("Juridique annuel" + (nomSociete() ? " — " + nomSociete() : ""), { sans: ["Capitaux propres avant affectation", "Affectation du résultat", "Associés et comptes courants"] });
     f.section("Société");
     f.ligne("Dénomination", nomSociete()); f.ligne("Forme", forme().nom); f.ligne("Clôture", dateLongue(jour("cloture"))); f.ligne("Assemblée", dateLongue(dateAG()));
     f.section("Capitaux propres avant affectation");

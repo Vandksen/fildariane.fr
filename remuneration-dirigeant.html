@@ -1254,6 +1254,12 @@ body.sans-defilement { overflow: hidden; }
   $("repPlus").addEventListener("click", function () { if (dernier) { curseur += Math.round(enveloppeCourante() / 100); calcule(); } });
   $("repRetenu").addEventListener("click", function () { curseur = null; calcule(); });
 
+  window.donneesExcel = function () { if (!dernier) return null;
+    var s = dernier.retenu, p = dernier.p, pistes = {};
+    ["is", "dividende", "cotisations", "nette", "ps", "ir", "net", "reserve"].forEach(function (k) { pistes[k] = CALCULS[k](s, p); });
+    if (s.soumis) pistes.seuil = { lignes: lignesSeuil(p).concat([["", "Dividende brut", s.dividende], ["−", "Seuil de 10 %", seuil10(p)], ["=", "Part au-delà du seuil", s.soumis]]) };
+    return Object.assign({ pistes: pistes, bareme: BA.ir, impot: R.impotDetail(s.imposable, p.parts, p.couple) }, dernier);
+  };   // classeur Excel (excel-methodes.js)
   function calcule() {
     var v = {};
     ids.forEach(function (id) { v[id] = $(id).value.trim(); });
@@ -1366,7 +1372,7 @@ body.sans-defilement { overflow: hidden; }
                " ; revenu disponible " + M.affiche(s.net) + " Euros" + (p.cible ? " ; laissé dans la société " + M.affiche(s.reserve) + " Euros, soit " + M.affiche(s.reserveNette) + " Euros nets une fois distribués" : "") +
                " ; " + pluriel(s.droits.trimestres, "trimestre") + ", pension estimée " + M.affiche(s.droits.pension) + " Euros par an.";
       };
-      var nbParts = pct(p.parts).replace(" %", "");
+      var nbParts = pct(p.parts).replace(/\s%/, "");
       var autres = colonnes.filter(function (c) { return c.s !== retenu && (c.s.strategie !== "libre" || c.s.differe); }).map(function (c) { return detail(c.s); });
       note = (v.dossier ? v.dossier + " - " : "") + "Rémunération du dirigeant. " + phrases.join(" ") + " " +
              (libre.differe ? "Votre répartition : " + $("repPhrase").textContent.replace(/ €/g, " Euros") + " " : "") +
@@ -1454,7 +1460,7 @@ body.sans-defilement { overflow: hidden; }
   // Justificatif PDF : recommandation, hypothèses, tableau des scénarios, détail des cotisations
   // des modes « tout en rémunération ». Le PDF n'a pas le signe « − » : tiret simple.
   function justificatif(d) {
-    var f = window.MiniPdf.fiche("Rémunération du dirigeant");
+    var f = window.MiniPdf.fiche("Rémunération du dirigeant", { sans: ["Recommandation"] });
     var p = d.p, e = d.e, r = d.retenu, moins = function (t) { return t.replace(/−/g, "-"); };
     f.section("Recommandation");
     f.texte(moins(d.phrases.join(" ")));

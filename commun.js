@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.213.0";
+  var VERSION = "1.214.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -321,6 +321,8 @@ window.MiniOutils = (function () {
     erreur: "M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm-8,56a8,8,0,0,1,16,0v56a8,8,0,0,1-16,0Zm8,104a12,12,0,1,1,12-12A12,12,0,0,1,128,184Z",
     copier: "M216,32H88a8,8,0,0,0-8,8V80H40a8,8,0,0,0-8,8V216a8,8,0,0,0,8,8H168a8,8,0,0,0,8-8V176h40a8,8,0,0,0,8-8V40A8,8,0,0,0,216,32Zm-8,128H176V88a8,8,0,0,0-8-8H96V48H208Z",
     pdf: "M224,152a8,8,0,0,1-8,8H192v16h16a8,8,0,0,1,0,16H192v16a8,8,0,0,1-16,0V152a8,8,0,0,1,8-8h32A8,8,0,0,1,224,152ZM92,172a28,28,0,0,1-28,28H56v8a8,8,0,0,1-16,0V152a8,8,0,0,1,8-8H64A28,28,0,0,1,92,172Zm-16,0a12,12,0,0,0-12-12H56v24h8A12,12,0,0,0,76,172Zm88,8a36,36,0,0,1-36,36H112a8,8,0,0,1-8-8V152a8,8,0,0,1,8-8h16A36,36,0,0,1,164,180Zm-16,0a20,20,0,0,0-20-20h-8v40h8A20,20,0,0,0,148,180ZM40,112V40A16,16,0,0,1,56,24h96a8,8,0,0,1,5.66,2.34l56,56A8,8,0,0,1,216,88v24a8,8,0,0,1-16,0V96H152a8,8,0,0,1-8-8V40H56v72a8,8,0,0,1-16,0ZM160,80h28.69L160,51.31Z",
+    // Table (Phosphor, graisse Fill) : export Excel.
+    tableau: "M224,48H32a8,8,0,0,0-8,8V192a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V56A8,8,0,0,0,224,48ZM40,112H80v32H40Zm56,0H216v32H96ZM40,160H80v32H40Zm176,32H96V160H216v32Z",
     telecharger: "M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34Zm-56,83.32-24,24a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L120,164.69V120a8,8,0,0,1,16,0v44.69l10.34-10.35a8,8,0,0,1,11.32,11.32ZM152,88V44l44,44Z",
     importer: "M213.66,82.34l-56-56A8,8,0,0,0,152,24H56A16,16,0,0,0,40,40V216a16,16,0,0,0,16,16H200a16,16,0,0,0,16-16V88A8,8,0,0,0,213.66,82.34Zm-56,67.32a8,8,0,0,1-11.32,0L136,139.31V184a8,8,0,0,1-16,0V139.31l-10.34,10.35a8,8,0,0,1-11.32-11.32l24-24a8,8,0,0,1,11.32,0l24,24A8,8,0,0,1,157.66,149.66ZM152,88V44l44,44Z",
     ajouter: "M128,24A104,104,0,1,0,232,128,104.13,104.13,0,0,0,128,24Zm40,112H136v32a8,8,0,0,1-16,0V136H88a8,8,0,0,1,0-16h32V88a8,8,0,0,1,16,0v32h32a8,8,0,0,1,0,16Z",
@@ -2868,12 +2870,13 @@ window.MiniOutils = (function () {
         b.lignes = faits;
         return b;
       },
-      // Bulle « Connectez-vous … » au-dessus de la barre, avec un bouton pour la fermer.
+      // Bulle « Connectez-vous … » au-dessus de la barre, avec un bouton pour la fermer ; sans adresse, un simple message.
+      message: function (texte) { api.invite("", texte); },
       invite: function (adresse, suite) {
         ferme(false);
         bulle.textContent = "";
         var lien = document.createElement("a"); lien.href = adresse; lien.textContent = "Connectez-vous";
-        bulle.append(lien, " " + suite);
+        if (adresse) bulle.append(lien, " " + suite); else bulle.append(suite);
         var x = document.createElement("button");
         x.type = "button"; x.className = "fermer-bulle"; x.setAttribute("aria-label", "Fermer"); x.innerHTML = icone("fermer", 18);
         x.addEventListener("click", function () { bulle.hidden = true; });
@@ -2961,6 +2964,7 @@ window.MiniOutils = (function () {
         var obs = new MutationObserver(suit);
         presents.forEach(function (b) { obs.observe(b, { attributes: true, attributeFilter: ["disabled"] }); });
       }
+      ongletExcel(barre);
       var principal = barre.bouton("sauvegarderBarre", "Sauvegarder", "Sauvegarder (Ctrl+S)", D.TRACE_ENREGISTRER, sauvegarder, true);
       var titre = function () {
         principal.title = touches(D.connecte() ? "Sauvegarder dans vos dossiers (Ctrl+S)" : "Sauvegarder (Ctrl+S) : connectez-vous pour enregistrer dans vos dossiers");
@@ -2983,6 +2987,73 @@ window.MiniOutils = (function () {
         if ((e.ctrlKey || e.metaKey) && !e.altKey && !e.shiftKey && (e.key === "s" || e.key === "S") && !e.defaultPrevented && !document.querySelector("dialog[open]")) { e.preventDefault(); sauvegarder(); }
       });
     })(0);
+  }
+
+  // ---------- Export Excel : le calcul et sa méthode, sur un seul onglet (depuis 1.214.0) ----------
+  // L'outil donne son résultat (window.donneesExcel, null tant qu'il n'y en a pas) ; sa méthode est dans
+  // excel-methodes.js et le classeur est fait par excel.js, chargés à la première demande. Le logo du cabinet
+  // y figure pour ses comptes connectés, comme sur les PDF (MiniPdf.logoCabinet).
+  function ongletExcel(barre) {
+    var propre = document.getElementById("excel");   // LMNP : son bouton, son classeur
+    if (!window.donneesExcel && !propre) return;
+    var onglet = barre.onglet("ongletExcel", "Excel", "tableau", [{ titre: "Classeur Excel", texte: "Le calcul et sa méthode, étape par étape", etiquette: "1 onglet", icone: "tableau", plein: true,
+      action: function () { if (propre) propre.click(); else exporteExcel(barre); } }]);
+    var suit = function () {
+      var non = propre ? propre.disabled : !donneesExcel();
+      if (onglet.disabled !== non) { onglet.disabled = non; onglet.lignes[0].disabled = non; if (non) barre.ferme(false); }
+    }, minuteur = null, bientot = function () { clearTimeout(minuteur); minuteur = setTimeout(suit, 250); };
+    suit();
+    // Le résultat change avec la saisie, un dépôt de fichier ou un dossier ouvert : l'onglet suit les écritures et les montants affichés.
+    ["input", "change", "click", "mini-outils-enregistre", "mini-outils-reinitialise"].forEach(function (e) { document.addEventListener(e, bientot); });
+    var page = document.getElementById("contenu");
+    if (page) new MutationObserver(bientot).observe(page, { childList: true, subtree: true, attributes: true, attributeFilter: ["disabled"] });
+  }
+  function donneesExcel() { try { return window.donneesExcel ? window.donneesExcel() : null; } catch (e) { return null; } }
+  function chargeExcel() {
+    return (window.MiniPdf ? Promise.resolve() : chargeScript("pdf.js"))
+      .then(function () { return window.MiniZip ? null : chargeScript("docx.js"); })
+      .then(function () { return window.MiniExcel ? null : chargeScript("excel.js"); })
+      .then(function () { return Object.keys(window.MiniExcel.methodes).length ? null : chargeScript("excel-methodes.js"); });
+  }
+  // Raisonnement de l'outil ouvert (excel-methodes.js), ou null sans résultat.
+  function methodeExcel(d) {
+    var page = (location.pathname.split("/").pop() || "").replace(/\.html$/, ""), methode = window.MiniExcel.methodes[page], j = new Date();
+    if (!d || !methode) return null;
+    var alertes = Array.prototype.map.call(document.querySelectorAll("#alertes li"), function (l) { return l.textContent.trim(); }).filter(Boolean);
+    return methode(d, { ecritures: ecritures, alertes: alertes, etabli: deux(j.getDate()) + "/" + deux(j.getMonth() + 1) + "/" + j.getFullYear() });
+  }
+  // Le même raisonnement pour le justificatif PDF (pdf.js, MiniPdf.fiche). window.donneesRaisonnement : outil dont le
+  // classeur est à part (LMNP). null si les méthodes ne sont pas chargées : le justificatif garde alors sa forme simple.
+  function raisonnement() {
+    if (!window.MiniExcel) return null;
+    try {
+      var x = methodeExcel(window.donneesRaisonnement ? window.donneesRaisonnement() : donneesExcel());
+      return x && x.pdf();
+    } catch (e) { if (window.console) console.error("Raisonnement du PDF non établi : " + (e && e.message)); return null; }
+  }
+  // Les méthodes sont chargées au premier clic sur « Justificatif PDF », puis le clic reprend.
+  var pdfPret = false;
+  document.addEventListener("click", function (e) {
+    var b = e.target && e.target.closest ? e.target.closest("#pdf") : null;
+    if (!b || pdfPret || !(window.donneesExcel || window.donneesRaisonnement)) return;
+    e.stopImmediatePropagation(); e.preventDefault();
+    var reprend = function () { pdfPret = true; b.click(); };
+    chargeExcel().then(reprend, reprend);
+  }, true);
+  // Classeur de l'outil ouvert : { nom, octets }, ou null sans résultat.
+  function classeurExcel() {
+    return chargeExcel().then(function () { return estCabinet() ? window.MiniPdf.prepareLogo() : null; }).then(function () {
+      var x = methodeExcel(donneesExcel());
+      return x && { nom: window.MiniPdf.nomFichier(x.fichier) + ".xlsx", octets: x.classeur(window.MiniPdf.logoCabinet()) };
+    });
+  }
+  function exporteExcel(barre) {
+    return classeurExcel().then(function (c) {
+      if (!c) return;
+      var url = URL.createObjectURL(new Blob([c.octets], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })), a = document.createElement("a");
+      a.href = url; a.download = c.nom;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+    }).catch(function (e) { if (barre) barre.message("Classeur Excel non créé : " + (e && e.message || "erreur inattendue")); });
   }
 
   // sansIcone : question qui n'efface rien (ouvrir, importer), sans le balai.
@@ -5466,7 +5537,7 @@ window.MiniOutils = (function () {
   document.addEventListener("DOMContentLoaded", recoitFichiers);
   chargeDossiers();
 
-  return { VERSION: VERSION, $: $, montantAuPas: montantAuPas, centimes: centimes, taux: centiemes, ecritureMontant: ecritureMontant, estTitres: estTitres, titresCollage: titresCollage, refusMontants: refusMontants, refusDate: refusDate, refusColonnes: refusColonnes, deux: deux, code6: code6, affiche: affiche, lireDate: lireDate,
+  return { VERSION: VERSION, $: $, classeurExcel: classeurExcel, raisonnement: raisonnement, chargeExcel: chargeExcel, montantAuPas: montantAuPas, centimes: centimes, taux: centiemes, ecritureMontant: ecritureMontant, estTitres: estTitres, titresCollage: titresCollage, refusMontants: refusMontants, refusDate: refusDate, refusColonnes: refusColonnes, deux: deux, code6: code6, affiche: affiche, lireDate: lireDate,
            decale: decale, dateFr: dateFr, copierTexte: copierTexte, pressePapiers: pressePapiers, fete: fete, tempsGagne: tempsGagne, verifieVersion: verifieVersion, rendre: rendre, texteACopier: texteACopier, texteLignes: texteLignes, brancher: brancher,
            annuaire: annuaire, entrepriseParSiren: entrepriseParSiren, sirenValide: sirenLuhn, sigleForme: sigleForme, avecForme: avecForme,
            envoieScanner: envoieScanner, outilsFec: outilsFec, ouvreAvecFec: ouvreAvecFec, fichierExercice: fichierExercice, fenetreLocal: fenetreLocal, brancheLocal: brancheLocal, aLaLigne: aLaLigne, afficheNote: afficheNote, calculs: calculs,

@@ -935,7 +935,7 @@
     M.pressePapiers(note, function () { $("etatNote").textContent = "Note copiée"; }, function () { $("etatNote").textContent = "Copie impossible dans ce navigateur"; });
   });
   function justificatif(d) {
-    var f = window.MiniPdf.fiche("Résultat fiscal LMNP"), e = d.e, r = d.r, mt = function (c) { return M.affiche(c) + " €"; };
+    var f = window.MiniPdf.fiche("Résultat fiscal LMNP", { sans: [/^Limite de déduction/, /^Du résultat comptable/, "Points d'attention", "Références"] }), e = d.e, r = d.r, mt = function (c) { return M.affiche(c) + " €"; };
     f.section("Identification");
     f.ligne("Dossier", d.dossier).ligne("Clôture de l'exercice", d.cloture ? M.dateFr(d.cloture) : "").ligne("Règles appliquées", "Avant la loi de finances pour 2027");
     f.section("Limite de déduction des amortissements (CGI, art. 39 C)");
@@ -997,6 +997,7 @@
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
     $("etatNote").textContent = "Classeur Excel téléchargé";
   });
+  window.donneesRaisonnement = function () { return dernier ? { dossier: dernier.dossier, e: dernier.e, r: dernier.r, alertes: dernier.alertes, refs: REFS } : null; };   // raisonnement du PDF (excel-methodes.js)
   window.justificatifPdf = function () { return dernier ? justificatif(dernier) : null; };
 
   liste($("refs"), REFS);

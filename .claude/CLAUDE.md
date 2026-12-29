@@ -25,6 +25,12 @@ Le dépôt est publié tel quel sur fildariane.fr à chaque push sur `main`.
 32. Code : `doc.joindre = true` sur le document (pdf.js) ; `MiniPdf.fiche()` le pose déjà. Le contenu vient de `MiniDossiers.contenuOutil()`, la lecture de `MiniDossiers.lisFichier()`.
 33. Règle : jamais de pièce jointe dans un document destiné au client (PDF client de la Revue des tiers, Points en suspens, tout courrier ou liste à envoyer). Seuls les justificatifs et documents internes (supervision) en portent.
 
+## 35. Export Excel et justificatif PDF didactiques (depuis 1.214.0)
+
+36. Principe : le classeur Excel (un seul onglet, logo du cabinet pour ses comptes) et le justificatif PDF racontent le même raisonnement : question posée, étapes, données, calcul pas à pas, écriture, points d'attention, références.
+37. Code : une seule méthode par outil, `R["page"]` dans excel-methodes.js ; excel.js en fait le classeur, `MiniPdf.fiche(titre, { sans: […] })` le PDF. La page donne `window.donneesExcel` ; `sans` liste les cadres que le raisonnement remplace.
+38. Contrôles : `node scripts/controle-excel.js` (recalcul dans LibreOffice, égal à l'outil) et `node scripts/controle-pdf.js`. À lancer à chaque changement de calcul ou de barème.
+
 ## 40. Documentation de référence
 
 41. Source : dossier Google Drive `documentation.klaudette` (ID `1W3ryj_8Av04pPX8GFrdT3jk3pF_7WFts`). L'index `CLAUDE.md` de ce dossier se retrouve par recherche, jamais par un ID mémorisé ; les chapitres sont dans le sous-dossier `chapitres` (ID `1Y5X0JHBVHHXkkAwGb_xDObtZNsae0ZNX`).

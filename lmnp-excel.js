@@ -1,8 +1,8 @@
 // Export Excel de l'outil LMNP (page lmnp.html) : données, calcul de l'amortissement déductible et réintégration.
 //
-// Un seul onglet : données, calcul puis réintégration, l'un sous l'autre ; tous les montants sont en colonne C.
+// Un seul onglet : question et raisonnement, données, calcul puis réintégration, l'un sous l'autre ; tous les montants sont en colonne C.
 // Le classeur se recalcule : les montants sont des formules, et le classement d'un compte se change dans la partie
-// « 10. Données ». Un montant de l'outil qui ne suit pas le classement est écrit tel quel, en bleu, avec son origine.
+// « 20. Données ». Un montant de l'outil qui ne suit pas le classement est écrit tel quel, en bleu, avec son origine.
 //
 //   LmnpExcel.feuilles(d) -> [{ nom, largeurs, lignes, … }] ; LmnpExcel.classeur(d, logo) -> octets (MiniZip, docx.js)
 //   d : { dossier, cloture, etabli, soldes: [{ compte, libelle, n, poste, doute }], postes: [[clé, libellé]], e, r, repris, refs }
@@ -10,7 +10,6 @@
 (function (racine) {
   "use strict";
   var S = { normal: 0, titre: 1, entete: 2, texte: 3, montant: 4, saisi: 5, section: 6, totalTexte: 7, total: 8, groupe: 9, groupeMontant: 10, note: 11, saisiTexte: 12 };
-  var PREMIERE = 11;   // première ligne du tableau des comptes
   function t(texte, style) { return { t: texte, s: style === undefined ? S.texte : style }; }
   function n(centimes, style) { return { n: centimes / 100, s: style === undefined ? S.saisi : style }; }
   function f(formule, centimes, style) { return { f: formule, n: centimes / 100, s: style === undefined ? S.montant : style }; }
@@ -26,8 +25,17 @@
     // ---------- Données ----------
     var donnees = [[t("LMNP, du résultat comptable au résultat fiscal", S.titre)], []].concat([["Dossier", d.dossier || "Non renseigné"], ["Clôture de l'exercice", d.cloture || "Non renseignée"],
       ["Règles appliquées", "Avant la loi de finances pour 2027"], ["Classeur établi le", d.etabli]].map(function (x) { return [t(x[0]), t(""), t(x[1]), t(""), t("")]; }), [[],
-      [t("10. Données de l'exercice", S.titre)], [],
+      [t("10. La question posée", S.titre)], [], [t("Quel résultat déclarer, une fois l'amortissement ramené à ce que la loi permet de déduire ?", S.section)],
+      large([{ f: "IF(i7<0,\"Réponse : déficit fiscal\",\"Réponse : résultat fiscal\")", t: "Réponse : " + (r.fiscal < 0 ? "déficit" : "résultat") + " fiscal", s: S.totalTexte }, f("i7", r.fiscal, S.total), t("Le calcul est détaillé dans les parties 30 et 40", S.totalTexte)]), [],
+      large([t("La question à se poser", S.entete), t("Réponse", S.entete), t("Pourquoi cette étape", S.entete)])],
+      [["1. Combien d'amortissement peut-on déduire ?", "k9", r.limite, "L'amortissement ne peut pas créer de déficit : il se limite aux loyers, moins les autres charges du bien."],
+       ["2. L'amortissement de l'exercice dépasse-t-il cette limite ?", "k14", r.nonDeduit, "Ce qui dépasse n'est pas perdu : on le réintègre cette année, et on le reporte sans limite de durée."],
+       ["3. Peut-on utiliser les amortissements des années passées ?", "i14", r.impute, "S'il reste de la place sous la limite, les amortissements reportés se déduisent à leur tour."],
+       ["4. Quel est le résultat fiscal ?", "i7", r.fiscal, "On ajoute au résultat comptable ce qui n'est pas déductible, on retire ce que l'on récupère."],
+       ["5. Que reste-t-il pour les années suivantes ?", "i20", r.stockFin, "Ce report est à suivre d'année en année."]].map(function (x) { return large([t(x[0]), f(x[1], x[2]), t(x[3])]); }), [[],
+      [t("20. Données de l'exercice", S.titre)], [],
       [t("Compte", S.entete), t("Intitulé", S.entete), t("Montant", S.entete), t("Classement", S.entete), t("À vérifier", S.entete)]]);
+    var PREMIERE = donnees.length + 1;   // première ligne du tableau des comptes
     var listes = [];
     [["7", "Produits", -1, "produits"], ["6", "Charges", 1, "charges"]].forEach(function (g) {
       var du = d.soldes.filter(function (l) { return l.compte[0] === g[0]; }), tete = donnees.length + 1, total = 0;
@@ -40,7 +48,7 @@
     });
     var fin = donnees.length;
     if (!d.soldes.length) donnees.push([t("Aucune balance collée : montants saisis à la main dans l'outil.", S.note)]);
-    else donnees.push([], [t("En bleu : montants et classements repris de l'outil. Changez un classement dans la liste : les parties 20 et 30 se recalculent.", S.note)]);
+    else donnees.push([], [t("En bleu : montants et classements repris de l'outil. Changez un classement dans la liste : les parties 30 et 40 se recalculent.", S.note)]);
 
     // Montant d'un poste : formule sur les comptes si l'outil suit le classement, sinon montant saisi.
     function poste(k, libelle) {
@@ -50,7 +58,7 @@
     }
 
     // ---------- Calcul ----------
-    var calcul = [[t("20. Amortissement déductible (CGI, art. 39 C)", S.titre)], [],
+    var calcul = [[t("30. Amortissement déductible (CGI, art. 39 C)", S.titre)], [],
       [t("Limite de déduction", S.entete), t("Montant", S.entete), t("Origine du montant", S.entete)],
       poste("loyers", "Loyers"), poste("externes", "− Charges externes liées au bien"), poste("taxes", "− Impôts et taxes"), poste("interets", "− Intérêts d'emprunt"),
       [t("= Loyers moins charges"), f("k4-k5-k6-k7", r.solde), t("Peut être négatif")],
@@ -65,16 +73,16 @@
     var suit = d.soldes.length && d.repris.comptable === e.comptable;
     var choisie = e.imputation === null || e.imputation === undefined;
     var fiscal = r.fiscal < 0 ? "Déficit fiscal" : "Résultat fiscal";
-    var reint = [[t("30. Réintégration et résultat fiscal", S.titre)], [],
+    var reint = [[t("40. Réintégration et résultat fiscal", S.titre)], [],
       [t("Résultat fiscal", S.entete), t("Montant", S.entete), t("Origine du montant", S.entete)],
-      suit ? [t("Résultat comptable de l'exercice"), f(D.produits + "-" + D.charges, e.comptable), t("Produits moins charges, partie 10")]
+      suit ? [t("Résultat comptable de l'exercice"), f(D.produits + "-" + D.charges, e.comptable), t("Produits moins charges, partie 20")]
         : [t("Résultat comptable de l'exercice"), n(e.comptable), t(d.soldes.length ? "Saisi dans l'outil. Selon la balance : " + euros(d.repris.comptable) : "Saisi dans l'outil")],
-      [t("+ Amortissements non déductibles, article 39 C (ligne 318)"), f("k14", r.nonDeduit), t("Partie 20")],
+      [t("+ Amortissements non déductibles, article 39 C (ligne 318)"), f("k14", r.nonDeduit), t("Partie 30")],
       [t("− Amortissements antérieurs imputés"), f("i14", r.impute), t("Calculés ci-dessous")],
       [{ f: "IF(i7<0,\"Déficit fiscal\",\"Résultat fiscal\")", t: fiscal, s: S.totalTexte }, f("i4+i5-i6", r.fiscal, S.total), t("", S.totalTexte)], [],
       [t("Amortissements antérieurs", S.entete), t("Montant", S.entete), t("Origine du montant", S.entete)],
       [t("Amortissements antérieurs non déduits, début d'exercice"), n(e.stock), t("Saisi dans l'outil, d'après la dernière liasse")],
-      [t("Limite encore disponible"), f("k15", r.place), t("Partie 20")],
+      [t("Limite encore disponible"), f("k15", r.place), t("Partie 30")],
       [t("Imputation maximale"), f("MIN(i10,i11)", r.maximum), t("Le plus petit des deux montants")],
       [t("Imputation choisie"), choisie ? { t: "", s: S.saisi } : n(e.imputation), t("Facultatif. Vide : le maximum")],
       [t("Amortissements antérieurs imputés", S.totalTexte), f("IF(i13=\"\",i12,MIN(i13,i12))", r.impute, S.total), t("", S.totalTexte)], [],
@@ -86,10 +94,12 @@
 
     // Les formules des deux parties désignent leurs lignes par k (calcul) et i (réintégration), comptées depuis leur titre.
     var K = donnees.length + 2, I = K + calcul.length + 2;
+    var resout = function (l) { l.forEach(function (c) { if (c.f) c.f = c.f.replace(/\b([ki])(\d+)\b/g, function (x, p, no) { return "C" + ((p === "k" ? K : I) + +no); }); }); };
+    donnees.forEach(resout);
     [calcul, reint].forEach(function (bloc) {
       donnees.push([], []);
       bloc.forEach(function (l) {
-        l.forEach(function (c) { if (c.f) c.f = c.f.replace(/\b([ki])(\d+)\b/g, function (x, p, no) { return "C" + ((p === "k" ? K : I) + +no); }); });
+        resout(l);
         donnees.push(l.length === 3 ? large(l) : l);
       });
     });

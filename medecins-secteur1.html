@@ -396,7 +396,8 @@
         note += " Frais réels couverts par l'abattement de 2 % (" + M.affiche(totalFrais) + " Euros) reclassés au compte " + v.cptExploitant + ".";
       }
       dernier = { dossier: v.dossier, annee: annee, categorie: cat.nom, deductions: deductions, total: total, declare: declare, g3: g3, salaires: salaires,
-                  quotePart: qpNum < qpDiv ? qpTexte : "", seuils: cat.seuils, rang: rangTranche, ecritures: ecritures };
+                  quotePart: qpNum < qpDiv ? qpTexte : "", seuils: cat.seuils, rang: rangTranche, ecritures: ecritures,
+                  recettes: recettes, conv: conv, permanence: permanence, part: qpNum / qpDiv, rec: rec, base: base, forfaits: FORFAITS };
     } else {
       $("resultat").textContent = "—";
       $("baseG3").textContent = "—";
@@ -428,7 +429,7 @@
 
   // Justificatif PDF d'une page : identification, déductions, barème appliqué, écriture.
   function justificatif(d) {
-    var f = window.MiniPdf.fiche("Médecin du secteur 1 " + d.annee);
+    var f = window.MiniPdf.fiche("Médecin du secteur 1 " + d.annee, { sans: true });
     f.section("Identification");
     f.ligne("Dossier", d.dossier).ligne("Année", String(d.annee)).ligne("Catégorie", d.categorie);
     if (d.quotePart) f.ligne("Quote-part dans la société", d.quotePart + " %");
@@ -472,6 +473,7 @@
     $("etatNote").textContent = "Justificatif téléchargé";
   });
   window.justificatifPdf = function () { return dernier ? justificatif(dernier) : null; };   // pour les contrôles
+  window.donneesExcel = function () { return dernier; };   // classeur Excel (excel-methodes.js)
   M.brancher(ids, calcule);
 })();
 </script>

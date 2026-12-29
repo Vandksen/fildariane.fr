@@ -670,6 +670,7 @@ details.explication .lecture { padding: 10px 12px; background: var(--paper); bor
     return { series: liste, anomalies: anomalies, sansSuite: sansSuite, sansNumero: sansNumero, colonne: avecFacture ? "Facture" : "Pièce" };
   }
 
+  window.donneesExcel = function () { return dernier ? Object.assign({ ventes: $("nature").value === "ventes" }, dernier) : null; };   // classeur Excel (excel-methodes.js)
   function calcule() {
     var T = termes(), ventes = $("nature").value === "ventes";
     Array.prototype.forEach.call(document.querySelectorAll("[data-t]"), function (e) { e.textContent = T[e.getAttribute("data-t")]; });
@@ -982,7 +983,7 @@ details.explication .lecture { padding: 10px 12px; background: var(--paper); bor
   // Justificatif PDF : identification, synthèse, achats ponctuels, fournisseurs, Benford, doublons.
   function justificatif(d) {
     var T = d.T;
-    var f = window.MiniPdf.fiche(T.titre);
+    var f = window.MiniPdf.fiche(T.titre, { sans: true });
     f.section("Identification");
     f.ligne("Dossier", d.dossier).ligne("Compte", d.compte).ligne("Période du compte", d.periode)
      .ligne("Écritures lues", String(d.lues)).ligne("Total du compte", M.affiche(d.total) + " €");

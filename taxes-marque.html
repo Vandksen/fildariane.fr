@@ -499,6 +499,7 @@ td.montant, th.montant { text-align: right; font-family: var(--mono); white-spac
              " indications). Les propositions rapprochent la description de ces textes : elles se vérifient avant le dépôt.");
   })();
 
+  window.donneesExcel = function () { return dernier && dernier.debours && !dernier.attente ? Object.assign({ marque: $("marque").value.trim(), client: $("client").value.trim() }, dernier) : null; };   // classeur Excel (excel-methodes.js)
   function calcule() {
     afficheClasses();
     var alertes = [], lu = T.lireClasses($("classes").value), n = lu.classes.length;
@@ -605,7 +606,7 @@ td.montant, th.montant { text-align: right; font-family: var(--mono); white-spac
   // de quoi justifier les débours refacturés au client.
   function justificatif(d) {
     var marque = $("marque").value.trim(), client = $("client").value.trim(), numero = $("numero").value.trim();
-    var f = window.MiniPdf.fiche("Taxes de dépôt de marque" + (marque ? " — " + marque : ""));
+    var f = window.MiniPdf.fiche("Taxes de dépôt de marque" + (marque ? " — " + marque : ""), { sans: ["Taxes", "Facture", "Échéances"] });
     f.section("Dépôt");
     f.ligne("Client", client).ligne("Marque", marque).ligne("Date de dépôt", d.date ? M.dateFr(d.date) : "")
      .ligne("Numéro de dépôt", numero)

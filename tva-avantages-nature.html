@@ -249,7 +249,7 @@
   // Justificatif PDF d'une page : identification, calcul par taux, méthode, écriture.
   function nomPdf(d) { return ["TVA avantages en nature", d.date ? d.date.a : "", d.dossier].filter(Boolean).join(" "); }
   function justificatif(d) {
-    var f = window.MiniPdf.fiche("TVA sur avantages en nature" + (d.date ? " " + d.date.a : ""));
+    var f = window.MiniPdf.fiche("TVA sur avantages en nature" + (d.date ? " " + d.date.a : ""), { sans: true });
     f.section("Identification");
     f.ligne("Dossier", d.dossier).ligne("Date de l'écriture", d.date ? M.dateFr(d.date) : "");
     f.ligne("Avantages en nature nourriture de la période (TTC)", M.affiche(d.montant) + " €");
@@ -273,6 +273,7 @@
     $("etatNote").textContent = "Justificatif téléchargé";
   });
   window.justificatifPdf = function () { return dernier ? justificatif(dernier) : null; };   // pour les contrôles
+  window.donneesExcel = function () { return dernier; };   // classeur Excel (excel-methodes.js)
   M.brancher(ids, calcule);
 })();
 </script>

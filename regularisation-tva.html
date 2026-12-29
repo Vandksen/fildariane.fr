@@ -480,7 +480,7 @@
   // Justificatif PDF interne (avec le contenu de l'outil en pièce jointe, MiniPdf.fiche).
   function nomPdf(d) { return ["Régularisation TVA", d.dE ? d.dE.a : "", d.dossier].filter(Boolean).join(" "); }
   function justificatif(d) {
-    var f = window.MiniPdf.fiche("Régularisation de TVA — " + d.titre.toLowerCase());
+    var f = window.MiniPdf.fiche("Régularisation de TVA — " + d.titre.toLowerCase(), { sans: true });
     f.section("Identification");
     f.ligne("Dossier", d.dossier).ligne("Cas", d.titre).ligne("Nature du bien", d.nature === "immeuble" ? "Immeuble (20 ans)" : "Bien meuble (5 ans)");
     f.ligne("Date d'acquisition", M.dateFr(d.dA)).ligne(d.cas === "annuelle" ? "Année régularisée" : "Date de l'événement", d.cas === "annuelle" ? String(d.dE.a) : M.dateFr(d.dE));
@@ -508,6 +508,7 @@
     $("etatNote").textContent = "Justificatif téléchargé";
   });
   window.justificatifPdf = function () { return dernier ? justificatif(dernier) : null; };
+  window.donneesExcel = function () { return dernier; };   // classeur Excel (excel-methodes.js)
 
   document.addEventListener("mini-outils-reinitialise", function () { setTimeout(calcule, 0); });
   M.brancher(ids, calcule);

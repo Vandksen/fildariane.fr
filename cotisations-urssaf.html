@@ -340,6 +340,8 @@
     d.totauxVerifies = caseTotaux.checked ? U.totauxContredits(d.totaux, { def: d.def, appele: d.appele, prov: d.prov }).map(function (x) { return x.cle + ":" + x.total + ":" + x.somme; }).join("|") : "";
     calcule();
   });
+  var dernier = null;
+  window.donneesExcel = function () { return dernier; };   // classeur Excel (excel-methodes.js)
   function calcule() {
     ecritEtat();
     var alertes = (d.alertesLecture || []).slice();
@@ -429,6 +431,7 @@
     else if (contredits.length && !totauxVus) { blocage = "Le total des " + contredits.map(function (x) { return x.nom; }).join(" et celui des ") + (contredits.length > 1 ? " ne correspondent pas à" : " ne correspond pas à") + " la somme des lignes : corrigez le tableau 03 d'après le courrier, ou cochez la case ci-dessus après l'avoir vérifié."; ecr = []; }
     else if (tauxFaux) { blocage = "Taux de CSG déductible à corriger au cadre 02 : un seul nombre, par exemple 6,8."; ecr = []; }
     else if (!dt) { blocage = "Renseignez la date de l'écriture."; ecr = []; }
+    dernier = ecr.length ? { d: d, v: v, natures: U.NATURES, tauxDed: tauxDed, tauxDef: U.tauxCsgDe(donnees, "def"), tauxProv: U.tauxCsgDe(donnees, "prov") } : null;
     M.rendre(ecr, blocage, alertes);
   }
 

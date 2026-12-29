@@ -469,6 +469,7 @@ D&#9;626000&#9;Frais postaux et télécommunications&#9;&#9;&#9;1 320,00&#9;1 29
     return tr;
   }
 
+  window.donneesExcel = function () { return dernier; };   // classeur Excel (excel-methodes.js)
   function calcule() {
     var v = {};
     ids.forEach(function (id) { v[id] = $(id).value.trim(); });
@@ -591,7 +592,7 @@ D&#9;626000&#9;Frais postaux et télécommunications&#9;&#9;&#9;1 320,00&#9;1 29
       dernier = { dossier: v.dossier, exo: exo, seuils: seuils, tous: v.vue === "tous", nbComptes: r.comptes.length,
                   totalN: totalN, totalP: totalP, prioritaires: prioritaires, autres: signales.length - prioritaires,
                   calmes: visibles.length - signales.length, masquer: masquer, masques: masques, postes: lignesPostes, anormaux: anormaux,
-                  comptes: v.vue === "tous" ? visibles : tries };
+                  comptes: v.vue === "tous" ? visibles : tries, lus: r.comptes, sTotal: sTotal };
 
       // Note prête à copier : elle liste les comptes du périmètre de contrôle, ceux qui
       // dépassent l'un ou l'autre seuil, de la plus forte variation à la plus faible.
@@ -647,7 +648,7 @@ D&#9;626000&#9;Frais postaux et télécommunications&#9;&#9;&#9;1 320,00&#9;1 29
     return l.constats.map(function (c) { return COURT[c] || c.replace(/^Variation/, "Var."); }).join(", ");
   }
   function justificatif(d) {
-    var f = window.MiniPdf.fiche("Contrôle de cohérence " + d.exo);
+    var f = window.MiniPdf.fiche("Contrôle de cohérence " + d.exo, { sans: ["Synthèse", "Soldes anormaux"] });
     var s = d.seuils, pct = function (l) { return l.pct === null ? "—" : pourcent(l.pct); };
     f.section("Identification");
     f.ligne("Dossier", d.dossier).ligne("Exercice", d.exo + " comparé à N-1").ligne("Comptes lus", String(d.nbComptes))

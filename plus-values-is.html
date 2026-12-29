@@ -493,7 +493,8 @@
       phr.push((total < 0 ? "Économie d'impôt" : "Impôt correspondant aux cessions") + " : " + M.affiche(Math.abs(total)) + " Euros, hors contribution sociale.");
       note = phr.join(" ");
       dernier = { dossier: v.dossier, cloture: cl, taux: taux, S: S, ct: ct, exo: exo, tauxExo: tauxExo, ctImposable: ctImposable, impotCt: impotCt, net0: net0, brut0: brut0, qp: qp,
-                  impotQp: impotQp, base19: base19, base15: base15, impot19: impot19, impot15: impot15, mvReportable: mvReportable, total: total, sansPrix: sansPrix, refs: refs };
+                  impotQp: impotQp, base19: base19, base15: base15, impot19: impot19, impot15: impot15, mvReportable: mvReportable, total: total, sansPrix: sansPrix, refs: refs,
+                  valeur238: valeur238, pvBranche: pvBranche, fraction: fraction, mvlt: mvltValide, net19: net19, net15: net15, imp19: imp19, imp15: imp15 };
     }
     // Écritures de cession, une par ligne complète, à la date de cession (PCG modifié par le règlement
     // ANC 2022-06, exercices ouverts depuis le 1er janvier 2025). Immobilisations corporelles et
@@ -535,7 +536,7 @@
     M.pressePapiers(note, function () { $("etatNote").textContent = "Note copiée"; }, function () { $("etatNote").textContent = "Copie impossible dans ce navigateur"; });
   });
   function justificatif(d) {
-    var f = window.MiniPdf.fiche("Plus-values de cession — société à l'IS");
+    var f = window.MiniPdf.fiche("Plus-values de cession — société à l'IS", { sans: true });
     f.section("Identification");
     f.ligne("Dossier", d.dossier).ligne("Clôture de l'exercice", d.cloture ? M.dateFr(d.cloture) : "").ligne("Taux d'IS retenu", pourcent(d.taux));
     f.section("Cessions");
@@ -563,6 +564,7 @@
     $("etatNote").textContent = "Justificatif téléchargé";
   });
   window.justificatifPdf = function () { return dernier ? justificatif(dernier) : null; };
+  window.donneesExcel = function () { return dernier; };   // classeur Excel (excel-methodes.js)
 
   dessineLignes();
   M.brancher(ids, calcule);

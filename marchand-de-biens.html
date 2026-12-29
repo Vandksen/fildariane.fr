@@ -664,6 +664,8 @@
     calcule();
   });
 
+  var dernier = null;
+  window.donneesExcel = function () { return dernier; };   // classeur Excel (excel-methodes.js)
   function calcule() {
     proposeQp();
     var v = {};
@@ -750,7 +752,7 @@
 
     var corpsCmp = $("comparaison"), corpsLots = $("detailLots");
     corpsCmp.textContent = ""; corpsLots.textContent = "";
-    note = ""; message = "";
+    note = ""; message = ""; dernier = null;
     var coutHT = blocage ? NaN : prixAchat + dmto + fraisSansTva + honorairesHT + travauxHT + autresHT;
     $("totalCout").textContent = isNaN(coutHT) ? "—" : euros(coutHT);
     var prixTotal = lots.reduce(function (a, l) { return a + (l.prix || 0); }, 0);
@@ -1024,6 +1026,10 @@
         "À titre indicatif, pour un prix de vente de " + euros(prixTotal) + " :\n" + chiffres.join("\n").replace(/ ;$/, ".") + "\n\n" +
         "Afin de confirmer ce traitement, merci de nous transmettre l'acte complet d'acquisition, les devis détaillés par corps d'état, les factures et situations de travaux, la date d'achèvement et les procès-verbaux de réception, puis le projet de compromis et le projet d'acte de vente.\n\n" +
         "Nous vous recommandons de nous consulter avant le démarrage des travaux, puis à chaque modification importante du projet.";
+
+      dernier = { dossier: v.dossier, bien: v.bien, verdict: q.verdict, detail: q.detail, meilleur: meilleur, regimes: REGIMES, scen: scen, lots: lots, prixTotal: prixTotal, charges: charges, taux: taux,
+                  prixAchat: prixAchat, dmto: dmto, nomDmto: nomDmto.charAt(0).toUpperCase() + nomDmto.slice(1), fraisSansTva: fraisSansTva, honorairesHT: honorairesHT, travauxHT: travauxHT, tauxTravaux: tauxTravaux,
+                  autresHT: autresHT, tvaAchat: tvaAchat, pctRegul: pctRegul, isReduit: v.isReduit, baseAchat: baseAchat, coutHT: coutHT, tvaHon: tvaHon, tvaTrav: tvaTrav };
 
       // Écriture de vente, selon le régime retenu dans l'acte.
       // Par défaut, le régime imposé par le verdict, sinon le meilleur résultat net de la comparaison (06), tant que

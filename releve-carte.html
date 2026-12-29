@@ -304,6 +304,8 @@
   }
 
   // ---------- Calcul ----------
+  var dernier = null;
+  window.donneesExcel = function () { return dernier; };   // classeur Excel (excel-methodes.js)
   function calcule() {
     ecritEtat();
     var alertes = alertesLecture.slice();
@@ -330,6 +332,7 @@
     else if (debit === null) blocage = "Renseignez le montant débité par la banque, pour contrôler le relevé.";
     else if (debit !== total) blocage = "La somme des paiements (" + M.affiche(total) + " €) ne correspond pas au montant débité (" + M.affiche(debit) + " €) : écart de " + M.affiche(debit - total) + " €. Vérifiez le tableau 03.";
     if (blocage) ecr = [];
+    dernier = blocage ? null : { paiements: paiements, debit: debit, total: total, date: dt };
     M.rendre(ecr, blocage, alertes);
   }
 

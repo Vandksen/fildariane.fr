@@ -852,7 +852,102 @@
       octets: function () { return f.fin().octets(); },
       telecharger: function (nom) { f.fin().telecharger(nom); }
     };
+    // Lignes du raisonnement (excel.js, x.pdf()), à la largeur de la page : les mêmes que dans le classeur Excel.
+    var raisonnement = function (lignes, largeurs) {
+      var pas = (D - G) / largeurs.reduce(function (a, b) { return a + b; }, 0), bords = [G], ouvert = null, dansTableau = false;
+      largeurs.forEach(function (w) { bords.push(bords[bords.length - 1] + w * pas); });
+      var prepare = function (l) {
+        var haut = 0, cases = l.cellules.map(function (c) {
+          var s = c.style, x1 = bords[c.c], x2 = bords[c.c + c.l], texte = c.texte;
+          var gras = !!(s.entete || s.etape || s.question || s.sousTitre || s.fort || s.fort2), T = s.question ? 11 : s.etape ? 10 : s.sousTitre ? 9 : s.entete ? 7.5 : s.note || s.pourquoi ? 8 : s.gris || s.repere ? 7.5 : 8.5;
+          var max = x2 - x1 - 6;
+          if (s.droite && !s.entete && /^[\s\d.,\-€%/]+$/.test(texte)) T = corpsPour(texte, max, T, 5.5, gras);
+          if (s.entete) texte.split(" ").forEach(function (m) { T = Math.min(T, corpsPour(m, max, 7.5, 5.5, true)); });   // aucun mot coupé en tête de colonne
+          var coupees = texte ? couperNet(texte, max, T, gras) : [];
+          haut = Math.max(haut, coupees.length * T * 1.3);
+          return { x: s.droite ? x2 - 3 : s.repere ? (x1 + x2) / 2 : x1 + 3, T: T, gras: gras, lignes: coupees, align: s.droite ? "droite" : s.repere ? "centre" : "",
+                   couleur: s.entete || s.note || s.pourquoi || s.repere || s.gris && !s.fort ? "gris" : s.etape || s.saisi ? "bleu" : undefined };
+        });
+        return { cases: cases, haut: haut + 7 };
+      };
+      var ecrit = function (l) {
+        var p = prepare(l), s = l.cellules[0].style, bande = s.etape || s.question || s.fort;
+        if (bande) doc.rectangle(G, y, D - G, p.haut, "fond");
+        p.cases.forEach(function (c) {
+          c.lignes.forEach(function (t, k) {
+            var x = c.align === "centre" ? c.x - largeur(t, c.T, c.gras) / 2 : c.x;
+            doc.texte(x, y + 3 + c.T + k * c.T * 1.3, t, { taille: c.T, gras: c.gras, couleur: c.couleur, align: c.align === "droite" ? "droite" : "" });
+          });
+        });
+        y += p.haut;
+        if (s.entete || s.bord) doc.trait(G, y, D, y);
+      };
+      lignes.forEach(function (l, i) {
+        var c = l.cellules[0], s = c && c.style;
+        if (!c) { y += dansTableau ? 8 : 0; dansTableau = false; return; }
+        if (s.titre) { dansTableau = false; ouvert = null; place(110); f.section0(c.texte); return; }
+        if (l.coupe) { if (l.coupe === true) return; l = { cellules: [{ c: 0, l: largeurs.length, texte: l.coupe, style: { note: 1 } }] }; s = l.cellules[0].style; }
+        if (l.pdf) l = { cellules: [Object.assign({}, c, { texte: l.pdf })] };
+        if (s.reponse) { f.total(c.texte, l.cellules[1].texte); y += 4; return; }
+        dansTableau = true;
+        // Un titre d'étape, un en-tête ou un sous-titre ne reste pas seul en bas de page.
+        var h = prepare(l).haut, suite = 0;
+        for (var k = i + 1, q = s; k < lignes.length && (q.etape || q.pourquoi || q.entete || q.sousTitre) && lignes[k].cellules.length; k++) { suite += prepare(lignes[k]).haut; q = lignes[k].cellules[0].style; }
+        if (y + h + suite > BAS) { saut(); if (ouvert && s.bord) ecrit(ouvert); }
+        ouvert = s.entete ? l : s.bord ? ouvert : null;
+        ecrit(l);
+      });
+    };
+    if (o.sans) {
+      var modele = window.MiniOutils && window.MiniOutils.raisonnement ? window.MiniOutils.raisonnement() : null;
+      if (modele) didactique(f, modele, o.sans, raisonnement);
+    }
     return f;
+  }
+
+  // Justificatif en forme de raisonnement (depuis 1.214.0) : après l'identification viennent la question posée, les
+  // étapes, les données et le calcul pas à pas, les mêmes que dans le classeur Excel (excel-methodes.js). Les cadres de
+  // la page que le raisonnement remplace (o.sans : titres, ou true pour tous sauf le premier) ne sont plus écrits ; leurs
+  // phrases d'explication sont gardées dans « Précisions ». Les autres cadres suivent le calcul.
+  function didactique(f, modele, sans, ecrit) {
+    var L = modele.lignes, coupes = [], premiere = true, muet = false, ecritLe = false, acheveLe = false, no = 40, phrases = [], deja = {};
+    var section = f.section, serre = function (t) { return String(t || "").replace(/\s+/g, " ").trim(); };
+    L.forEach(function (l, i) { if (l.cellules[0] && l.cellules[0].style.titre) coupes.push(i); });
+    var debut = L.slice(coupes[0], coupes[4]), suite = coupes[4] === undefined ? [] : L.slice(modele.ecritures.length ? coupes[5] === undefined ? L.length : coupes[5] : coupes[4]);
+    L.forEach(function (l) { l.cellules.forEach(function (c) { if (c.texte) deja[serre(c.texte)] = 1; }); });
+    var garde = f.garde, numerotee = function (t) { no += 10; garde(100); return section(no + ". " + t.replace(/^\d+(\.| —) /, "")); };
+    // Parties 10 à 40 : elles gardent le numéro du classeur, les textes y renvoient. Les suivantes prennent la suite.
+    var corps = function () {
+      if (ecritLe) return;
+      ecritLe = true; muet = false; f.section0 = section; ecrit(debut, modele.largeurs); f.section0 = numerotee;
+    };
+    f.section = function (t) {
+      var remplacee = sans === true ? !premiere : sans.some(function (x) { return x === t || x instanceof RegExp && x.test(t); });
+      if (remplacee) { muet = true; return f; }
+      muet = false;
+      if (premiere) { premiere = false; return section(t.replace(/^\d+ — /, "")); }   // l'identification, en tête
+      corps();
+      return numerotee(t);
+    };
+    ["ligne", "total", "tableau", "filet", "garde"].forEach(function (k) { var g = f[k]; f[k] = function () { return muet ? f : g.apply(f, arguments); }; });
+    ["texte", "paragraphe"].forEach(function (k) { var g = f[k]; f[k] = function (t) { if (!muet) return g.apply(f, arguments); if (!deja[serre(t)]) { deja[serre(t)] = 1; phrases.push(t); } return f; }; });
+    var acheve = function () {
+      if (acheveLe) return;
+      acheveLe = true; corps(); muet = false;
+      if (phrases.length) { numerotee("Précisions"); phrases.forEach(function (t) { f.texte(t); }); }
+      // L'écriture garde sa présentation habituelle : une ligne par compte.
+      if (modele.ecritures.length) {
+        var fr = function (c) { return c === null || c === undefined ? "" : (c / 100).toLocaleString("fr-FR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).replace(/\u202f/g, "\u00a0"); };
+        var cumul = function (k) { return fr(modele.ecritures.reduce(function (t, e) { return t + (e[k] || 0); }, 0)); };
+        numerotee("L'écriture comptable");
+        f.tableau([{ nom: "Date", largeur: 58 }, { nom: "Pièce", largeur: 46, code: true }, { nom: "Compte", largeur: 50, code: true }, { nom: "Libellé", largeur: 221 }, { nom: "Débit", largeur: 62, droite: true }, { nom: "Crédit", largeur: 62, droite: true }],
+          modele.ecritures.map(function (e) { return [e.date, e.piece, e.compte, e.libelle, fr(e.debit), fr(e.credit)]; }).concat([Object.assign(["", "", "", "Total", cumul("debit"), cumul("credit")], { gras: true })]));
+      }
+      ecrit(suite, modele.largeurs);
+    };
+    var annexe = f.annexe, fin = f.fin;
+    f.annexe = function () { acheve(); return annexe.apply(f, arguments); };
+    f.fin = function () { acheve(); return fin(); };
   }
 
   if (cabinet()) prepareLogo();

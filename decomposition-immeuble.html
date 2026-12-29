@@ -664,7 +664,7 @@ th.mode, td.mode { padding-left: 16px; }
   // Justificatif PDF d'une page : identification du bien, décomposition, méthode, écriture.
   function nomPdf(d) { return ["Decomposition immeuble", d.ville, d.dossier].filter(Boolean).join(" "); }
   function justificatif(d) {
-    var f = window.MiniPdf.fiche("Décomposition d'un immeuble");
+    var f = window.MiniPdf.fiche("Décomposition d'un immeuble", { sans: true });
     f.section("Bien immobilier");
     f.ligne("Dossier", d.dossier).ligne("Adresse du bien", d.adresse).ligne("Date d'acquisition", d.date ? M.dateFr(d.date) : "");
     f.ligne("Valeur d'origine", M.affiche(d.valeur) + " €");
@@ -711,6 +711,7 @@ th.mode, td.mode { padding-left: 16px; }
     $("etatNote").textContent = "Justificatif téléchargé";
   });
   window.justificatifPdf = function () { return dernier ? justificatif(dernier) : null; };   // pour les contrôles
+  window.donneesExcel = function () { return dernier; };   // classeur Excel (excel-methodes.js)
   $("typeBien").addEventListener("change", appliqueType);   // avant le calcul, branché ensuite
   // Nouvelle part du terrain : si les composants reprenaient la décomposition moyenne avec
   // l'ancienne part, ils sont recalculés avec la nouvelle (avant le calcul, branché ensuite).

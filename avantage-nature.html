@@ -388,7 +388,7 @@
   // Justificatif PDF d'une page : identification, calcul, règle appliquée, écriture.
   function nomPdf(d) { return ["Avantage en nature véhicule", d.annee, d.immat || d.beneficiaire].filter(Boolean).join(" "); }
   function justificatif(d) {
-    var f = window.MiniPdf.fiche("Avantage en nature véhicule " + d.annee);
+    var f = window.MiniPdf.fiche("Avantage en nature véhicule " + d.annee, { sans: true });
     f.section("Identification");
     f.ligne("Dossier", d.dossier).ligne("Bénéficiaire", d.beneficiaire).ligne("Véhicule", d.vehicule).ligne("Immatriculation", d.immat);
     f.ligne("Mise à disposition", d.ancien ? "Avant le 1er février 2025" : "Depuis le 1er février 2025");
@@ -430,6 +430,7 @@
     $("etatNote").textContent = "Justificatif téléchargé";
   });
   window.justificatifPdf = function () { return dernier ? justificatif(dernier) : null; };   // pour les contrôles
+  window.donneesExcel = function () { return dernier; };   // classeur Excel (excel-methodes.js)
   M.brancher(ids, calcule);
 })();
 </script>

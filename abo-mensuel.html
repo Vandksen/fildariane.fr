@@ -171,6 +171,8 @@
     return n ? (sens === "produit" ? "C" : "F") + n : "";
   }
 
+  var dernier = null;
+  window.donneesExcel = function () { return dernier; };   // classeur Excel (excel-methodes.js)
   function calcule() {
     var v = {};
     ids.forEach(function (id) { v[id] = $(id).value.trim(); });
@@ -236,6 +238,7 @@
       if (!ecritures.length) blocage = "Aucune ligne à générer : renseignez au moins un compte et un montant.";
     }
 
+    dernier = !blocage ? { principal: mnt.principal, secondaire: mnt.secondaire, tva: mnt.tva, nb: nb, sens: v.sens, tiers: v.tiers, date: d } : null;
     M.rendre(ecritures, blocage, alertes);
   }
 

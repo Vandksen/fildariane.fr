@@ -1244,6 +1244,15 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
 
   var INTERPRETATION_790 = "Imputer l'abattement d'abord sur cette fraction éligible est une interprétation : le BOFiP (BOI-ENR-DMTG-20-30-20-50, § 45) ne règle pas ce point. À faire valider par le notaire.";
   var dernier = null;   // dernier calcul complet, repris par le dossier PDF
+  window.donneesExcel = function () { 
+    if (!dernier) return null;
+    var x = Object.assign({ dossier: $("dossier").value.trim(), holding: $("holdingNom").value.trim(), date: dateEvaluation(), droits: T.BAREME_LIGNE_DIRECTE }, dernier);
+    x.participations = dernier.participations.map(function (p) {
+      var s = p.societe;
+      return Object.assign({ ex: exercicesMoteur(s), mult: { ebe: valeur(s.mEbe, 0), rex: valeur(s.mRex, 0), ca: valeur(s.mCa, 0) }, taux: fraction(s.taux, null), decote: fraction(s.decote, 0), det: p.resultat.valeur ? p.montant / p.resultat.valeur : fraction(s.detention, 1) }, p);
+    });
+    return x;
+  };   // classeur Excel (excel-methodes.js)
   function calcule() {
     if (!etat) return;
     $("champAnterieur").hidden = !$("anterieurs").checked;
@@ -1400,7 +1409,8 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
     $("note").textContent = note.join("\n");
     var rond = function (x) { return x === null || !isFinite(x) ? "" : String(Math.round(x)); };
     dernier = { participations: participations, actifs: actifs, h: h, lignesHolding: lignes, decH: decH, np: np, pp: pp, rows: rows,
-                alertes: alertes, note: note, dutreil: dutreil, age: age, enfants: enfants, remise: remise, bareme: bareme };
+                alertes: alertes, note: note, dutreil: dutreil, age: age, enfants: enfants, remise: remise, bareme: bareme,
+                part: part, tauxDecote: fraction($("decoteHolding").value, 0), tauxDutreil: base.tauxDutreil, anterieur: base.anterieur };
     synthese = ["Rubrique" + TAB + "Nue-propriété" + TAB + "Pleine propriété"].concat(rows.filter(function (r) { return r[1] !== null; }).map(function (r) { return r[0] + TAB + rond(r[1]) + TAB + rond(r[2]); })).join("\n") + "\n\n" + note.join("\n");
   }
 
@@ -1447,7 +1457,7 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
   function sansMoins(t) { return String(t === null || t === undefined ? "" : t).replace(/\u2212/g, "-").replace(/\u2022/g, "–").replace(/\u2192/g, "->"); }
   function texteCellule(bloc, cle) { var e = bloc.querySelector('[data-sortie="' + cle + '"]'); return e ? sansMoins(e.textContent.trim()) : ""; }
   function dossierPdf(d) {
-    var f = window.MiniPdf.fiche("Valorisation et transmission");
+    var f = window.MiniPdf.fiche("Valorisation et transmission", { sans: [/^05/, /^06/] });
     var oui = function (b) { return b ? "Oui" : "Non"; };
     var date = dateEvaluation();
 
