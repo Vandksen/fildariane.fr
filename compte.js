@@ -18,7 +18,7 @@ window.MiniCompte = (function () {
   // Elle peut figurer ici. Ne jamais y mettre une clé secrète (« sb_secret_… » ou « service_role »).
   var CLE_PUBLIQUE = "sb_publishable_XDVRR_M8nZnrHbreYLjBGg_uLhT3yFD";
 
-  // Session gardée sur le poste : { acces, rafraichir, expire, id, email, admin, bloque, prenom, nom, couleur, outils }.
+  // Session gardée sur le poste : { acces, rafraichir, expire, id, email, admin, bloque, prenom, nom, couleur, palette, outils }.
   // Le menu (commun.js, entreeCompte) lit la même clé.
   var CLE_SESSION = "mini-outils-compte";
   var CLE_RETOUR = "mini-outils-compte-retour";   // page à rouvrir après la connexion
@@ -101,7 +101,9 @@ window.MiniCompte = (function () {
         // scripts/supabase.sql n'est pas relancé : le site garde alors le bleu d'origine.
         appel("GET", "/rest/v1/domaines?select=categorie&domaine=eq." + encodeURIComponent(domaineDe(s.email)), null, j).catch(function () { return []; }),
         // Outils du portail affectés à ce compte (type d'accès et cabinet), depuis 1.138.0.
-        appel("GET", "/rest/v1/affectations?select=outil,type,cabinet&compte=eq." + s.id, null, j).catch(function () { return []; })
+        appel("GET", "/rest/v1/affectations?select=outil,type,cabinet&compte=eq." + s.id, null, j).catch(function () { return []; }),
+        // Palette des pastilles (1.219.0) ; sans elle, commun.js garde les douze couleurs d'origine.
+        appel("GET", "/rest/v1/couleurs?select=id,nom,code&order=id", null, j).catch(function () { return null; })
       ]).then(function (r) {
         var t = lit() || s;
         t.categorie = (r[2] && r[2][0] && r[2][0].categorie) || "";
@@ -112,6 +114,7 @@ window.MiniCompte = (function () {
         t.couleur = r[0] && r[0][0] && r[0][0].couleur != null ? r[0][0].couleur : null;
         t.outils = (r[1] || []).map(function (l) { return l.outil; });
         t.affectations = r[3] || [];
+        t.palette = r[4] && r[4].length ? r[4] : null;
         ecrit(t);
         previent();   // entrée « Administration » du menu, selon le rôle relu
         return t;
@@ -272,9 +275,19 @@ window.MiniCompte = (function () {
   function definitNom(compte, prenom, nom) {
     return jeton().then(function (j) { return appel("POST", "/rest/v1/rpc/definit_nom", { cible: compte, prenom: prenom || "", nom: nom || "" }, j); });
   }
-  // Couleur de la pastille, de 0 à 11 ; null : couleur automatique.
+  // Couleur de la pastille (numéro dans la palette) ; null : couleur automatique.
   function definitCouleur(compte, couleur) {
     return jeton().then(function (j) { return appel("POST", "/rest/v1/rpc/definit_couleur", { cible: compte, couleur: couleur }, j); });
+  }
+  // Palette des pastilles : [{ id, nom, code }]. Ajout (id vide), changement et suppression, administrateur seul.
+  function couleurs() {
+    return jeton().then(function (j) { return appel("GET", "/rest/v1/couleurs?select=id,nom,code&order=id", null, j); });
+  }
+  function enregistreCouleur(id, nom, code) {
+    return jeton().then(function (j) { return appel("POST", "/rest/v1/rpc/enregistre_couleur", { p_id: id, p_nom: nom, p_code: code }, j); });
+  }
+  function supprimeCouleur(id) {
+    return jeton().then(function (j) { return appel("POST", "/rest/v1/rpc/supprime_couleur", { p_id: id }, j); });
   }
   // « Henri MARCHAL » ; vide si le compte n'a pas de nom.
   function nomComplet(c) { return [c.prenom, String(c.nom || "").toLocaleUpperCase("fr")].filter(Boolean).join(" "); }
@@ -477,7 +490,7 @@ window.MiniCompte = (function () {
   return { configure: configure, session: session, aAcces: aAcces, demandeLien: demandeLien, retourLien: retourLien, retourPrevu: retourPrevu,
            verifieCode: verifieCode, jetonDuLien: jetonDuLien, valideLien: valideLien,
            profil: profil, deconnecte: deconnecte, comptes: comptes, donneAcces: donneAcces, retireAcces: retireAcces,
-           invite: invite, bloqueCompte: bloqueCompte, definitNom: definitNom, definitCouleur: definitCouleur, nomComplet: nomComplet, correspond: correspond, definitAdmin: definitAdmin, supprimeCompte: supprimeCompte, journal: journal, rapportsRoutine: rapportsRoutine, rapportRoutine: rapportRoutine, supprimeRapportRoutine: supprimeRapportRoutine, noteInvitation: noteInvitation, noteAnnonce: noteAnnonce, annonces: annonces, noteActivite: noteActivite,
+           invite: invite, bloqueCompte: bloqueCompte, definitNom: definitNom, definitCouleur: definitCouleur, couleurs: couleurs, enregistreCouleur: enregistreCouleur, supprimeCouleur: supprimeCouleur, nomComplet: nomComplet, correspond: correspond, definitAdmin: definitAdmin, supprimeCompte: supprimeCompte, journal: journal, rapportsRoutine: rapportsRoutine, rapportRoutine: rapportRoutine, supprimeRapportRoutine: supprimeRapportRoutine, noteInvitation: noteInvitation, noteAnnonce: noteAnnonce, annonces: annonces, noteActivite: noteActivite,
            fichierPrive: fichierPrive, pageWiki: pageWiki, outilPrive: outilPrive, verrouPro: verrouPro, domaineDe: domaineDe, categoriesDomaines: categoriesDomaines, definitCategorie: definitCategorie,
            outilsPortail: outilsPortail, definitOutilPortail: definitOutilPortail,
            affectations: affectations, affecte: affecte, retireAffectation: retireAffectation };

@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.218.0";
+  var VERSION = "1.219.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -470,15 +470,17 @@ window.MiniOutils = (function () {
   // Dossiers (Phosphor Folder, graisse Fill) : entrée « Mes dossiers » du menu.
   var ICONE_DOSSIERS = '<svg width="14" height="14" viewBox="0 0 256 256" fill="currentColor" aria-hidden="true"><path d="M216,72H131.31L104,44.69A15.86,15.86,0,0,0,92.69,40H40A16,16,0,0,0,24,56V200.62A15.4,15.4,0,0,0,39.38,216H216.89A15.13,15.13,0,0,0,232,200.89V88A16,16,0,0,0,216,72Z"/></svg>';
   // Compte connecté sur ce poste, d'après la session gardée par compte.js (même clé), ou null.
-  // Pastille de couleur d'un compte (menu et admin.html) : une des douze teintes de commun.css, choisie
-  // par un administrateur ou, sinon, tirée de la fin de l'identifiant (la même sur tous les postes).
-  var COULEURS_COMPTE = ["Bleu Ariane", "Indigo", "Prune", "Framboise", "Terre cuite", "Ocre", "Olive", "Sauge", "Lagon", "Azur", "Ardoise", "Taupe"];
-  function couleurCompte(id, choisie) {
-    return choisie != null ? choisie : (parseInt(String(id || "").replace(/-/g, "").slice(-6), 16) || 0) % 12;
+  // Pastille de couleur d'un compte (menu et admin.html), choisie par un administrateur dans la palette
+  // (table couleurs) ou, sinon, tirée de la fin de l'identifiant : la même sur tous les postes.
+  // Palette d'origine, tant que celle de la base n'est pas lue.
+  var PALETTE = [["Bleu Ariane", "#284ECC"], ["Indigo", "#584CAD"], ["Prune", "#7B4487"], ["Framboise", "#933861"], ["Terre cuite", "#944123"], ["Ocre", "#81520A"], ["Olive", "#61621C"], ["Sauge", "#3A6A45"], ["Lagon", "#086B6C"], ["Azur", "#006692"], ["Ardoise", "#515E75"], ["Taupe", "#6B5A4D"]].map(function (c, i) { return { id: i, nom: c[0], code: c[1] }; });
+  function couleurCompte(id, choisie, palette) {
+    var p = palette && palette.length ? palette : PALETTE, numero = function (n) { return p.filter(function (c) { return c.id === n; })[0]; };
+    var h = parseInt(String(id || "").replace(/-/g, "").slice(-6), 16) || 0;
+    return (choisie != null && numero(choisie)) || numero(h % 12) || p[h % p.length];   // couleur d'origine supprimée : une autre, toujours la même
   }
-  function pastilleCompte(id, choisie) {
-    return '<i class="pastille-compte teinte-' + couleurCompte(id, choisie) + '" aria-hidden="true"></i>';
-  }
+  function pastilleCompte(id, choisie, palette) { return pastille(couleurCompte(id, choisie, palette).code); }
+  function pastille(code) { return '<i class="pastille-compte" style="--pastille:' + (/^#[0-9A-F]{6}$/.test(code) ? code : PALETTE[0].code) + '" aria-hidden="true"></i>'; }
   function compteConnecte() {
     try { var s = JSON.parse(localStorage.getItem("mini-outils-compte")); return s && s.email ? s : null; } catch (e) { return null; }
   }
@@ -1465,7 +1467,7 @@ window.MiniOutils = (function () {
       a.title = c ? "Mon compte : " + c.email : "Connexion";
       var encart = $("encart-compte"), complet = c ? [c.prenom, String(c.nom || "").toLocaleUpperCase("fr")].filter(Boolean).join(" ") : "";
       encart.hidden = !c;
-      encart.innerHTML = (c ? pastilleCompte(c.id, c.couleur) : "") + "<span></span>";
+      encart.innerHTML = (c ? pastilleCompte(c.id, c.couleur, c.palette) : "") + "<span></span>";
       encart.lastElementChild.textContent = c ? complet || c.email : "";
       encart.title = c ? "Mon compte : " + c.email : "";
       // Entrée « Administration » : présente dans le menu pour un administrateur seulement, et
@@ -5264,7 +5266,7 @@ window.MiniOutils = (function () {
     var s = compteConnecte();
     if (!s) return;
     var jour = new Date().toISOString().slice(0, 10), marque = s.id + "|" + jour;
-    try { if (localStorage.getItem(CLE_ACTIVITE) === marque && s.nom !== undefined) return; localStorage.setItem(CLE_ACTIVITE, marque); } catch (e) { return; }
+    try { if (localStorage.getItem(CLE_ACTIVITE) === marque && s.palette !== undefined) return; localStorage.setItem(CLE_ACTIVITE, marque); } catch (e) { return; }
     var signale = function () { if (window.MiniCompte && window.MiniCompte.noteActivite) window.MiniCompte.noteActivite().catch(function () {}).then(function () { return window.MiniCompte.profil(); }).catch(function () {}); };
     if (window.MiniCompte) { signale(); return; }
     var script = document.createElement("script");
@@ -5574,7 +5576,7 @@ window.MiniOutils = (function () {
            decale: decale, dateFr: dateFr, copierTexte: copierTexte, pressePapiers: pressePapiers, fete: fete, tempsGagne: tempsGagne, verifieVersion: verifieVersion, rendre: rendre, texteACopier: texteACopier, texteLignes: texteLignes, brancher: brancher,
            annuaire: annuaire, entrepriseParSiren: entrepriseParSiren, sirenValide: sirenLuhn, sigleForme: sigleForme, avecForme: avecForme,
            envoieScanner: envoieScanner, outilsFec: outilsFec, ouvreAvecFec: ouvreAvecFec, fichierExercice: fichierExercice, fenetreLocal: fenetreLocal, brancheLocal: brancheLocal, aLaLigne: aLaLigne, afficheNote: afficheNote, calculs: calculs,
-           TRACE_COMPTE: TRACE_COMPTE, pastilleCompte: pastilleCompte, couleurCompte: couleurCompte, COULEURS_COMPTE: COULEURS_COMPTE, touches: touches, notifie: notifie, annulable: annulable, porteSaisies: porteSaisies, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, menuIci: menuIci, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, naviguerFec: naviguerFec, naviguerEcriture: naviguerEcriture, fichiersTransmis: fichiersTransmis, ficheImpression: ficheImpression, feuilleImpression: feuilleImpression, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
+           TRACE_COMPTE: TRACE_COMPTE, pastilleCompte: pastilleCompte, pastille: pastille, couleurCompte: couleurCompte, PALETTE: PALETTE, touches: touches, notifie: notifie, annulable: annulable, porteSaisies: porteSaisies, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, menuIci: menuIci, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, naviguerFec: naviguerFec, naviguerEcriture: naviguerEcriture, fichiersTransmis: fichiersTransmis, ficheImpression: ficheImpression, feuilleImpression: feuilleImpression, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
            // Outils PRO : { cle (nom de la page sans « .html », utilisé dans la table « acces »), nom, fichier }.
            // Le wiki et ses fiches comptent pour un seul accès ; ses autres pages PRO (Bibliothèque de mails) ont le leur.
            outilsPro: OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD, REFERENTIEL, WIKI_OUTIL, WIKI.filter(function (o) { return o.fichier !== "wiki.html"; })).filter(function (o) { return o.pro; }).map(function (o) {

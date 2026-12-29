@@ -169,7 +169,7 @@ html.theme-sombre #comptes .tout-ajouter, html.theme-sombre #comptes .ouvrir-dom
 .fenetre-nom .saisie-champ { margin-bottom: 8px; box-sizing: border-box; font-family: var(--sans); }
 .couleurs-compte { margin: 0 0 8px; padding: 0; border: 0; min-width: 0; }
 .couleurs-compte legend { padding: 0; margin-bottom: 4px; font-size: 13px; font-weight: 500; }
-.nuancier { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; }
+.nuancier { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; max-height: 236px; overflow-y: auto; }
 .nuancier label { position: relative; display: grid; place-items: center; min-height: 44px; border-radius: 10px; cursor: pointer; }
 .nuancier input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .nuancier .pastille-compte { width: 24px; height: 24px; }
@@ -178,6 +178,35 @@ html.theme-sombre #comptes .tout-ajouter, html.theme-sombre #comptes .ouvrir-dom
 .nuancier label:has(input:focus-visible) { outline: 2px solid var(--blue-texte); outline-offset: -2px; }
 .nuancier .auto { grid-column: 1 / -1; display: flex; align-items: center; justify-content: flex-start; gap: 12px; padding: 0 10px; }
 .couleur-prise { min-height: 2.6em; margin: 4px 0 0; font-size: 13px; line-height: 1.3; color: var(--muted); }
+.gerer-couleurs { min-height: 32px; padding: 0; border: 0; background: none; font-family: var(--sans); font-size: 13px; color: var(--blue-texte); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+@media (max-width: 820px) { .gerer-couleurs { min-height: 44px; } }
+.fenetre-palette { width: min(600px, calc(100vw - 24px)); box-sizing: border-box; }
+.fenetre-palette .confirmation-titre { margin-top: 0; }
+.fenetre-palette .confirmation-texte { margin-bottom: 12px; }
+.liste-palette { max-height: min(46vh, 430px); margin: 0; padding: 4px; overflow-y: auto; list-style: none; }
+.liste-palette li, .ajout-couleur { display: grid; grid-template-columns: 36px 104px minmax(0, 1fr) 76px 44px; align-items: center; gap: 8px; padding: 3px 0; text-align: left; }
+.ajout-couleur { grid-template-columns: 36px 104px minmax(0, 1fr) auto; margin: 8px 4px 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.fenetre-palette .saisie-champ { width: 100%; height: 40px; box-sizing: border-box; font-family: var(--sans); font-size: 14px; }
+.fenetre-palette .saisie-champ.code { font-family: var(--mono); font-size: 13px; }
+.choix-code { width: 36px; height: 36px; padding: 0; border: 1px solid var(--line); border-radius: 50%; background: none; cursor: pointer; appearance: none; -webkit-appearance: none; overflow: hidden; }
+.choix-code::-webkit-color-swatch-wrapper { padding: 0; }
+.choix-code::-webkit-color-swatch { border: 0; border-radius: 50%; }
+.choix-code::-moz-color-swatch { border: 0; border-radius: 50%; }
+.choix-code:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 2px; }
+.liste-palette .porteurs { font-size: 12px; color: var(--muted); }
+.liste-palette .supprimer { width: 40px; min-height: 40px; padding: 0; justify-content: center; }
+.fenetre-palette .erreur-nom { margin: 0 0 12px; font-size: 13px; color: var(--rouge); }
+@media (max-width: 560px) {
+  .fenetre-palette { padding: 20px 14px 16px; }
+  .liste-palette { max-height: 44vh; }
+  .liste-palette li { grid-template-columns: 44px 96px minmax(0, 1fr) 44px; }
+  .liste-palette .porteurs { display: none; }
+  .ajout-couleur { grid-template-columns: 44px 96px minmax(0, 1fr); }
+  .ajout-couleur .btn { grid-column: 1 / -1; justify-content: center; }
+  .choix-code, .fenetre-palette .saisie-champ, .liste-palette .supprimer { height: 44px; min-height: 44px; }
+  .choix-code, .liste-palette .supprimer { width: 44px; }
+  .fenetre-palette .saisie-champ { font-size: 16px; padding: 0 8px; }
+}
 .fenetre-nom .erreur-nom { margin: 0 0 8px; font-size: 13px; color: var(--rouge); }
 /* Journal des actions. */
 .journal-tete { display: flex; align-items: baseline; gap: 12px; margin: 40px 0 0; }
@@ -289,6 +318,7 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
         <label for="filtre" class="sr-only">Chercher une adresse</label>
         <input id="filtre" class="saisie-champ" type="search" placeholder="Chercher un nom ou une adresse mail" autocomplete="off" spellcheck="false">
         <span class="compteur" id="compteur" role="status"></span>
+        <button class="btn ghost" id="gererCouleurs" type="button" hidden>Couleurs</button>
         <button class="btn ghost" id="actualiser" type="button">Actualiser</button>
       </div>
       <div class="cadre-table" id="cadreComptes">
@@ -336,10 +366,25 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
       <legend>Couleur</legend>
       <div class="nuancier" id="nuancier"></div>
       <p class="couleur-prise" id="couleurPrise" aria-live="polite"></p>
+      <button type="button" class="gerer-couleurs" id="gererCouleurs2" hidden>Gérer les couleurs</button>
     </fieldset>
     <p class="erreur-nom" id="erreurNom" role="alert" hidden></p>
     <div class="confirmation-actions"><button class="btn ghost" type="button" id="annuleNom">Annuler</button><button class="btn" type="submit" id="valideNom">Enregistrer</button></div>
   </form>
+</dialog>
+
+<dialog class="confirmation fenetre-palette" id="fenetrePalette" aria-labelledby="titrePalette">
+  <p class="confirmation-titre" id="titrePalette">Couleurs des comptes</p>
+  <p class="confirmation-texte">Changez un code ou un nom : c'est enregistré en quittant le champ.</p>
+  <ul class="liste-palette" id="listePalette"></ul>
+  <form class="ajout-couleur" id="formCouleur" novalidate>
+    <input type="color" class="choix-code" id="roueNouvelle" value="#1136db" aria-label="Choisir la nouvelle couleur">
+    <input type="text" class="saisie-champ code" id="codeNouvelle" maxlength="7" placeholder="#1136DB" autocomplete="off" spellcheck="false" aria-label="Code de la nouvelle couleur">
+    <input type="text" class="saisie-champ nom" id="nomNouvelle" maxlength="40" placeholder="Nom de la couleur" autocomplete="off" aria-label="Nom de la nouvelle couleur">
+    <button class="btn petit" type="submit" id="ajouteCouleur">Ajouter</button>
+  </form>
+  <p class="erreur-nom" id="erreurPalette" role="alert" hidden></p>
+  <div class="confirmation-actions"><button class="btn ghost" type="button" id="fermePalette">Terminé</button></div>
 </dialog>
 
 <footer class="site-footer">
@@ -750,29 +795,119 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
       affiche();
     });
   }
-  // Douze couleurs et « Automatique » ; sous le choix, le nom de la couleur et qui la porte déjà.
+  // Les couleurs de la palette et « Automatique » ; sous le choix, le nom de la couleur et qui la porte déjà.
+  var palette = M.PALETTE;
   function couleurChoisie() { var i = $("nuancier").querySelector("input:checked"); return i && i.value !== "" ? +i.value : null; }
-  function dessineNuancier(c) {
-    var choix = function (v, classe, texte) {
-      return '<label' + classe + ' title="' + texte + '"><input type="radio" name="couleurCompte" value="' + (v === null ? "" : v) + '" aria-label="' + texte + '"' + (c.couleur === v ? " checked" : "") + '>' + M.pastilleCompte(c.id, v);
-    };
-    $("nuancier").innerHTML = choix(null, ' class="auto"', "Automatique") + "<span>Automatique</span></label>" +
-      M.COULEURS_COMPTE.map(function (nom, i) { return choix(i, "", nom) + "</label>"; }).join("");
+  function dessineNuancier(id, choisie) {
+    var cadre = $("nuancier");
+    cadre.textContent = "";
+    [null].concat(palette).forEach(function (k) {
+      var l = document.createElement("label"), i = document.createElement("input");
+      i.type = "radio"; i.name = "couleurCompte"; i.value = k ? k.id : ""; i.checked = choisie === (k ? k.id : null);
+      i.setAttribute("aria-label", k ? k.nom : "Automatique");
+      l.title = k ? k.nom + ", " + k.code : "Le site choisit la couleur";
+      l.appendChild(i);
+      l.insertAdjacentHTML("beforeend", k ? M.pastille(k.code) : M.pastilleCompte(id, null, palette) + "<span>Automatique</span>");
+      if (!k) l.className = "auto";
+      cadre.appendChild(l);
+    });
     majCouleurPrise();
   }
+  function portent(n, sauf) { return liste.filter(function (x) { return x.id !== sauf && M.couleurCompte(x.id, x.couleur, palette).id === n; }); }
   function majCouleurPrise() {
-    var n = M.couleurCompte(compteNomme, couleurChoisie());
-    var qui = liste.filter(function (x) { return x.id !== compteNomme && M.couleurCompte(x.id, x.couleur) === n; }).map(function (x) { return C.nomComplet(x) || x.email; });
-    $("couleurPrise").textContent = M.COULEURS_COMPTE[n] + (qui.length ? ", déjà portée par " + qui.slice(0, 2).join(", ") + (qui.length > 2 ? " et " + (qui.length - 2) + (qui.length > 3 ? " autres" : " autre") : "") : ", portée par personne d'autre") + ".";
+    var k = M.couleurCompte(compteNomme, couleurChoisie(), palette), qui = portent(k.id, compteNomme).map(function (x) { return C.nomComplet(x) || x.email; });
+    $("couleurPrise").textContent = k.nom + " (" + k.code + ")" + (qui.length ? ", déjà portée par " + qui.slice(0, 2).join(", ") + (qui.length > 2 ? " et " + (qui.length - 2) + (qui.length > 3 ? " autres" : " autre") : "") : ", portée par personne d'autre") + ".";
   }
   $("nuancier").addEventListener("change", majCouleurPrise);
+
+  // ---------- Palette : ajouter, changer, supprimer une couleur ----------
+  // Chaque changement est enregistré en quittant le champ, comme les coches du tableau.
+  // « #abc », « AABBCC » : rend « #AABBCC » ; vide si ce n'est pas un code.
+  function codeCouleur(t) {
+    var m = /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(t.trim());
+    return m ? "#" + (m[1].length === 3 ? m[1].replace(/./g, "$&$&") : m[1]).toUpperCase() : "";
+  }
+  function erreurPalette(t) { $("erreurPalette").textContent = t || ""; $("erreurPalette").hidden = !t; }
+  // Rend ce qui empêche d'enregistrer, ou rien.
+  function refusCouleur(id, nom, code) {
+    if (!code) return "Le code s'écrit avec six chiffres ou lettres de A à F, par exemple #1136DB.";
+    if (!nom) return "Donnez un nom à la couleur.";
+    var meme = palette.filter(function (k) { return k.id !== id && k.code === code; })[0];
+    return meme ? "Le code " + code + " est déjà celui de « " + meme.nom + " »." : "";
+  }
+  // Après tout changement : tableau, fenêtre du compte si elle est ouverte derrière, encart du menu.
+  function paletteChangee() {
+    if ($("fenetreNom").open) dessineNuancier(compteNomme, palette.some(function (k) { return k.id === couleurChoisie(); }) ? couleurChoisie() : null);
+    affiche();
+    C.profil().catch(function () {});
+  }
+  function ligneCouleur(k) {
+    var li = document.createElement("li"), n = portent(k.id).length;
+    li.innerHTML = '<input type="color" class="choix-code"><input type="text" class="saisie-champ code" maxlength="7" autocomplete="off" spellcheck="false">' +
+      '<input type="text" class="saisie-champ nom" maxlength="40" autocomplete="off" spellcheck="false"><span class="porteurs"></span>' +
+      '<button type="button" class="btn ghost petit danger supprimer">' + M.icone("supprimer", 16) + "</button>";
+    var roue = li.children[0], code = li.children[1], nom = li.children[2], b = li.children[4];
+    var remet = function () { roue.value = k.code.toLowerCase(); code.value = k.code; nom.value = k.nom; };
+    remet();
+    roue.setAttribute("aria-label", "Choisir la couleur " + k.nom); code.setAttribute("aria-label", "Code de " + k.nom); nom.setAttribute("aria-label", "Nom de la couleur " + k.nom);
+    li.children[3].textContent = n ? n + (n > 1 ? " comptes" : " compte") : "libre";
+    b.setAttribute("aria-label", "Supprimer la couleur " + k.nom); b.title = "Supprimer"; b.disabled = palette.length < 2;
+    var garde = function (c, t) {
+      if (c === k.code && t === k.nom) { erreurPalette(""); remet(); return; }
+      var refus = refusCouleur(k.id, t, c);
+      if (refus) { erreurPalette(refus); if (t) nom.value = t; return; }
+      C.enregistreCouleur(k.id, t, c).then(function () { erreurPalette(""); k.code = c; k.nom = t; remet(); paletteChangee(); },
+        function (err) { remet(); erreurPalette("La couleur n'a pas été enregistrée (" + err.message + ")."); });
+    };
+    roue.addEventListener("change", function () { garde(roue.value.toUpperCase(), nom.value.trim()); });
+    [code, nom].forEach(function (x) {
+      x.addEventListener("change", function () { garde(codeCouleur(code.value), nom.value.trim()); });
+      x.addEventListener("keydown", function (e) { if (e.key === "Enter") { e.preventDefault(); x.blur(); } });
+    });
+    b.addEventListener("click", function () {
+      var choisie = liste.filter(function (x) { return x.couleur === k.id; }).length;
+      M.confirmer("Supprimer « " + k.nom + " » ?", (choisie ? (choisie > 1 ? choisie + " comptes l'ont choisie et repasseront" : "Un compte l'a choisie et repassera") + " en automatique. " : "") + "La couleur " + k.code + " quittera la palette.", "Supprimer", function () {
+        C.supprimeCouleur(k.id).then(function () {
+          palette = palette.filter(function (x) { return x !== k; });
+          liste.forEach(function (x) { if (x.couleur === k.id) x.couleur = null; });
+          erreurPalette(""); paletteChangee(); dessinePalette();
+          $("nomNouvelle").focus();
+        }, function (err) { erreurPalette("La couleur n'a pas été supprimée (" + err.message + ")."); });
+      }, true);
+    });
+    return li;
+  }
+  function dessinePalette() {
+    var ul = $("listePalette");
+    ul.textContent = "";
+    palette.forEach(function (k) { ul.appendChild(ligneCouleur(k)); });
+  }
+  function ouvrePalette() { erreurPalette(""); dessinePalette(); $("fenetrePalette").showModal(); $("fermePalette").focus(); }
+  ["gererCouleurs", "gererCouleurs2"].forEach(function (id) { $(id).addEventListener("click", ouvrePalette); });
+  $("fermePalette").addEventListener("click", function () { $("fenetrePalette").close(); });
+  $("fenetrePalette").addEventListener("click", function (e) { if (e.target === $("fenetrePalette")) $("fenetrePalette").close(); });
+  $("roueNouvelle").addEventListener("input", function () { $("codeNouvelle").value = $("roueNouvelle").value.toUpperCase(); });
+  $("codeNouvelle").addEventListener("input", function () { var c = codeCouleur($("codeNouvelle").value); if (c) $("roueNouvelle").value = c.toLowerCase(); });
+  $("formCouleur").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var c = codeCouleur($("codeNouvelle").value), t = $("nomNouvelle").value.trim(), refus = refusCouleur(null, t, c);
+    if (refus) { erreurPalette(refus); $(c && !t ? "nomNouvelle" : "codeNouvelle").focus(); return; }
+    $("ajouteCouleur").disabled = true;
+    C.enregistreCouleur(null, t, c).then(function (n) {
+      palette = palette.concat([{ id: n, nom: t, code: c }]);
+      erreurPalette(""); $("nomNouvelle").value = ""; $("codeNouvelle").value = "";
+      paletteChangee(); dessinePalette();
+      $("listePalette").lastElementChild.scrollIntoView({ block: "nearest" });
+      $("codeNouvelle").focus();
+    }, function (err) { erreurPalette("La couleur n'a pas été ajoutée (" + err.message + ")."); }).then(function () { $("ajouteCouleur").disabled = false; });
+  });
   function ouvreNom(c) {
     var p = c.prenom || c.nom ? [c.prenom, c.nom] : proposeNom(c.email);
     compteNomme = c.id;
     $("adresseNom").textContent = c.email;
     $("champPrenom").value = p[0]; $("champNom").value = p[1];
     $("erreurNom").hidden = true;
-    dessineNuancier(c);
+    dessineNuancier(c.id, c.couleur);
     $("fenetreNom").showModal();
     $("champPrenom").select();
   }
@@ -786,7 +921,7 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
     $("valideNom").disabled = true;
     regleNom(id, prenom, nom, couleur).then(function () {
       $("fenetreNom").close();
-      reponse((memeNom ? "Couleur enregistrée : " + M.COULEURS_COMPTE[M.couleurCompte(id, couleur)] + ", " : prenom || nom ? "Nom enregistré : " + C.nomComplet({ prenom: prenom, nom: nom }) + ", " : "Nom effacé : ") + c.email + ".",
+      reponse((memeNom ? "Couleur enregistrée : " + M.couleurCompte(id, couleur, palette).nom + ", " : prenom || nom ? "Nom enregistré : " + C.nomComplet({ prenom: prenom, nom: nom }) + ", " : "Nom effacé : ") + c.email + ".",
         function () { return regleNom(id, avant[0], avant[1], avant[2]); }, memeNom ? "Couleur précédente rétablie." : "Nom précédent rétabli.");
     }, function (err) {
       $("erreurNom").textContent = "L'enregistrement n'a pas abouti (" + err.message + ").";
@@ -990,7 +1125,7 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
       if (c.nommable) {
         var bn = document.createElement("button"), complet = C.nomComplet(c);
         bn.type = "button"; bn.className = "nom-compte" + (complet ? "" : " vide"); bn.textContent = complet || "Ajouter le nom";
-        bn.insertAdjacentHTML("afterbegin", M.pastilleCompte(c.id, c.couleur));
+        bn.insertAdjacentHTML("afterbegin", M.pastilleCompte(c.id, c.couleur, palette));
         bn.title = complet ? "Modifier le nom et la couleur" : "";
         bn.setAttribute("aria-label", etiquetteNom(c));
         bn.addEventListener("click", function () { ouvreNom(c); });
@@ -1140,10 +1275,12 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
     message("Chargement…");
     C.profil().then(function (p) {
       if (!p.admin) { message("Cette page est réservée aux administrateurs."); return; }
-      return Promise.all([C.comptes(), C.categoriesDomaines().catch(function () { return null; })]).then(function (r) {
+      return Promise.all([C.comptes(), C.categoriesDomaines().catch(function () { return null; }), C.couleurs().catch(function () { return null; })]).then(function (r) {
         var l = r[0];
         categories = r[1] || {}; tableCategories = !!r[1];
         liste = l;
+        palette = r[2] && r[2].length ? r[2] : M.PALETTE;
+        ["gererCouleurs", "gererCouleurs2"].forEach(function (id) { $(id).hidden = !(r[2] && r[2].length); });
         entetes();
         ["invitePrenom", "inviteNom"].forEach(function (id) { $(id).hidden = !l.some(function (c) { return c.nommable; }); });
         prepareAnnonce();

@@ -376,9 +376,9 @@ grant execute on function public.definit_nom(uuid, text, text) to authenticated;
 
 -- ---------------------------------------------------------------------------------------------
 -- Couleur de la pastille d'un compte (version 1.218.0) : choisie par un administrateur dans
--- admin.html, de 0 à 11 (COULEURS_COMPTE, commun.js) ; vide, elle est tirée de l'identifiant.
+-- admin.html, parmi la palette (table couleurs, plus bas) ; vide, elle est tirée de l'identifiant.
 -- ---------------------------------------------------------------------------------------------
-alter table public.comptes add column if not exists couleur smallint check (couleur between 0 and 11);
+alter table public.comptes add column if not exists couleur smallint;
 
 create or replace function public.definit_couleur(cible uuid, couleur int)
 returns void
@@ -399,6 +399,101 @@ $$;
 
 revoke execute on function public.definit_couleur(uuid, int) from public, anon;
 grant execute on function public.definit_couleur(uuid, int) to authenticated;
+
+-- ---------------------------------------------------------------------------------------------
+-- Palette des pastilles (version 1.219.0) : nom et code de chaque couleur, gérés par un
+-- administrateur dans admin.html. Tout compte connecté la lit (menu) ; seules les deux fonctions
+-- la changent. Couleur supprimée : les comptes qui la portaient repassent en automatique.
+-- Les douze premières ne sont posées qu'une fois : relancer ce script n'en fait revenir aucune.
+-- ---------------------------------------------------------------------------------------------
+create table if not exists public.couleurs (
+  id smallint primary key,
+  nom text not null check (length(btrim(nom)) between 1 and 40),
+  code text not null unique check (code ~ '^#[0-9A-F]{6}$')
+);
+alter table public.couleurs enable row level security;
+revoke all on public.couleurs from anon, authenticated;
+grant select on public.couleurs to authenticated;
+
+drop policy if exists "couleurs : lire, tout compte connecté" on public.couleurs;
+create policy "couleurs : lire, tout compte connecté" on public.couleurs
+  for select to authenticated using (true);
+
+insert into public.couleurs (id, nom, code)
+select * from (values
+  (0::smallint, 'Bleu Ariane', '#284ECC'),
+  (1::smallint, 'Indigo', '#584CAD'),
+  (2::smallint, 'Prune', '#7B4487'),
+  (3::smallint, 'Framboise', '#933861'),
+  (4::smallint, 'Terre cuite', '#944123'),
+  (5::smallint, 'Ocre', '#81520A'),
+  (6::smallint, 'Olive', '#61621C'),
+  (7::smallint, 'Sauge', '#3A6A45'),
+  (8::smallint, 'Lagon', '#086B6C'),
+  (9::smallint, 'Azur', '#006692'),
+  (10::smallint, 'Ardoise', '#515E75'),
+  (11::smallint, 'Taupe', '#6B5A4D')
+) as v
+where not exists (select 1 from public.couleurs);
+
+alter table public.comptes drop constraint if exists comptes_couleur_check;
+alter table public.comptes drop constraint if exists comptes_couleur_fkey;
+alter table public.comptes add constraint comptes_couleur_fkey
+  foreign key (couleur) references public.couleurs(id) on delete set null;
+
+-- Ajoute une couleur (p_id vide) ou en change une. Rend son numéro.
+create or replace function public.enregistre_couleur(p_id int, p_nom text, p_code text)
+returns int
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  numero int := p_id;
+begin
+  if not public.est_admin() then
+    raise exception 'Réservé à l''administrateur' using errcode = '42501';
+  end if;
+  if numero is null then
+    lock table public.couleurs in exclusive mode;
+    if (select count(*) from public.couleurs) >= 60 then
+      raise exception 'Soixante couleurs au plus';
+    end if;
+    select greatest(coalesce(max(id), 11), 11) + 1 into numero from public.couleurs;
+    insert into public.couleurs (id, nom, code) values (numero, btrim(p_nom), upper(btrim(p_code)));
+  else
+    update public.couleurs set nom = btrim(p_nom), code = upper(btrim(p_code)) where id = numero;
+    if not found then
+      raise exception 'Couleur introuvable';
+    end if;
+  end if;
+  return numero;
+end;
+$$;
+
+create or replace function public.supprime_couleur(p_id int)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.est_admin() then
+    raise exception 'Réservé à l''administrateur' using errcode = '42501';
+  end if;
+  lock table public.couleurs in exclusive mode;
+  if (select count(*) from public.couleurs) <= 1 then
+    raise exception 'La palette garde au moins une couleur';
+  end if;
+  delete from public.couleurs where id = p_id;
+  if not found then
+    raise exception 'Couleur introuvable';
+  end if;
+end;
+$$;
+
+revoke execute on function public.enregistre_couleur(int, text, text), public.supprime_couleur(int) from public, anon;
+grant execute on function public.enregistre_couleur(int, text, text), public.supprime_couleur(int) to authenticated;
 
 -- Annonces d'outils PRO (version 1.70.0) : admin.html prépare un mail qui présente un outil à
 -- ceux qui y ont accès ; le mail part de la messagerie de l'administrateur, sans passer par la
