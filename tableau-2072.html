@@ -58,6 +58,7 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
 .tp-repartitions h2 { margin: 0 0 8px; font: 700 16px/1.35 var(--sans); letter-spacing: 0; }
 .tp-repartitions tr.totaux td { font-weight: 700; border-top: 1px solid var(--ink); }
 .tp-repartitions td:first-child { white-space: normal; }
+.alertes .tp-confirme { flex: none; margin-left: auto; }
 .actions .etat:empty { display: none; }
 @media (max-width: 1100px) { .tp-repartitions { grid-template-columns: minmax(0, 1fr); } }
 </style>
@@ -234,6 +235,7 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
   // fec, precedent : { nom, lignes, alertes, siren, cloture } ; l'exemple suit le même chemin qu'un fichier.
   var fec = null, precedent = null, a = null, t = null, dernier = null;
   var choix = {}, notes = {}, corrections = [], associes = [];
+  var LOTS_PROPOSES = "Nombre de lots proposé", PARTS_PROPOSEES = "Parts proposées en pourcentage";
   var propose = { parts: false, lots: false };   // valeurs lues dans le FEC, à confirmer
 
   function el(balise, classe, texte) { var e = document.createElement(balise); if (classe) e.className = classe; if (texte !== undefined) e.textContent = texte; return e; }
@@ -283,7 +285,23 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
       t.sections.forEach(function (s) { s.lignes.forEach(function (l) { dernier.observations[l.compte] = notes[l.compte] || observation(l, s); dernier.notes[l.compte] = notes[l.compte] || ""; }); });
       dernier.detail = detailExport();
     }
-    var ul = $("alertes"); ul.textContent = ""; al.forEach(function (x) { ul.appendChild(el("li", "", x)); });
+    var ul = $("alertes"); ul.textContent = ""; al.forEach(function (x) {
+      var li = el("li"), quoi = x.indexOf(LOTS_PROPOSES) === 0 ? "lots" : x.indexOf(PARTS_PROPOSEES) === 0 ? "parts" : "";
+      li.appendChild(el("span", "", x));
+      if (quoi) {
+        var b = el("button", "btn ghost petit tp-confirme", "Confirmer"); b.type = "button";
+        b.setAttribute("aria-label", quoi === "lots" ? "Confirmer le nombre de lots" : "Confirmer les parts des associés");
+        b.addEventListener("click", function () {
+          propose[quoi] = false; calcule();
+          // Prévient la sauvegarde du dossier : une confirmation est une saisie.
+          $("lots").dispatchEvent(new Event("change", { bubbles: true }));
+          $("etat").textContent = quoi === "lots" ? "Nombre de lots confirmé" : "Parts confirmées";
+          var suite = document.querySelector(".tp-confirme"); (suite || $("excel")).focus();
+        });
+        li.appendChild(b);
+      }
+      ul.appendChild(li);
+    });
     ["excel", "pdfPassage", "pdfI100"].forEach(function (id) { $(id).disabled = !dernier; });
     $("etat").textContent = "";
     affichePassage(); afficheTableau(); afficheRepartition(as, total, bic, ret || 0);
@@ -327,8 +345,8 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
     if (a.mandataire) r.push("Le compte 467 a un solde de " + euros(a.mandataire) + ". Les loyers détenus par un mandataire sont déjà encaissés : l'outil ne les retire pas.");
     var loyers = t.sections[0].totaux.total, e = loyers - a.encaisse.ht;
     if (Math.abs(e) > Math.max(10000, Math.abs(loyers) * 0.01)) r.push("Les loyers déclarés s'écartent de " + euros(e) + " des règlements lus en banque, ramenés hors taxes : vérifiez les comptes locataires et leur lettrage.");
-    if (propose.lots && lots) r.push("Nombre de lots proposé : " + lots + ", un par compte de loyers. À confirmer.");
-    if (propose.parts && total) r.push("Parts proposées en pourcentage, d'après l'affectation du résultat aux comptes courants d'associés. À confirmer avec les statuts.");
+    if (propose.lots && lots) r.push(LOTS_PROPOSES + " : " + lots + ", un par compte de loyers. À confirmer.");
+    if (propose.parts && total) r.push(PARTS_PROPOSEES + ", d'après l'affectation du résultat aux comptes courants d'associés. À confirmer avec les statuts.");
     if (!lots) r.push("Nombre de lots à renseigner pour le forfait de 20 € par local.");
     if (!total) r.push("Parts des associés à renseigner dans le cadre 06.");
     if (as.some(function (x) { return x.type === "morale"; }) && !centimes($("retraitements").value)) r.push("Le résultat BIC reprend le résultat comptable : ajoutez les retraitements fiscaux s'il y en a.");
