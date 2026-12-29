@@ -374,6 +374,32 @@ $$;
 revoke execute on function public.definit_nom(uuid, text, text) from public, anon;
 grant execute on function public.definit_nom(uuid, text, text) to authenticated;
 
+-- ---------------------------------------------------------------------------------------------
+-- Couleur de la pastille d'un compte (version 1.218.0) : choisie par un administrateur dans
+-- admin.html, de 0 à 11 (COULEURS_COMPTE, commun.js) ; vide, elle est tirée de l'identifiant.
+-- ---------------------------------------------------------------------------------------------
+alter table public.comptes add column if not exists couleur smallint check (couleur between 0 and 11);
+
+create or replace function public.definit_couleur(cible uuid, couleur int)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.est_admin() then
+    raise exception 'Réservé à l''administrateur' using errcode = '42501';
+  end if;
+  update public.comptes c set couleur = definit_couleur.couleur where c.id = definit_couleur.cible;
+  if not found then
+    raise exception 'Compte introuvable';
+  end if;
+end;
+$$;
+
+revoke execute on function public.definit_couleur(uuid, int) from public, anon;
+grant execute on function public.definit_couleur(uuid, int) to authenticated;
+
 -- Annonces d'outils PRO (version 1.70.0) : admin.html prépare un mail qui présente un outil à
 -- ceux qui y ont accès ; le mail part de la messagerie de l'administrateur, sans passer par la
 -- base. La page note ici les comptes prévenus (action « annonce »), pour ne pas les prévenir deux

@@ -167,6 +167,17 @@ html.theme-sombre #comptes .tout-ajouter, html.theme-sombre #comptes .ouvrir-dom
 .fenetre-nom .confirmation-texte { margin: 0 0 8px; text-align: center; overflow-wrap: anywhere; }
 .fenetre-nom label { font-size: 13px; font-weight: 500; }
 .fenetre-nom .saisie-champ { margin-bottom: 8px; box-sizing: border-box; font-family: var(--sans); }
+.couleurs-compte { margin: 0 0 8px; padding: 0; border: 0; min-width: 0; }
+.couleurs-compte legend { padding: 0; margin-bottom: 4px; font-size: 13px; font-weight: 500; }
+.nuancier { display: grid; grid-template-columns: repeat(6, 1fr); gap: 2px; }
+.nuancier label { position: relative; display: grid; place-items: center; min-height: 44px; border-radius: 10px; cursor: pointer; }
+.nuancier input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
+.nuancier .pastille-compte { width: 24px; height: 24px; }
+.nuancier label:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.nuancier input:checked + .pastille-compte { box-shadow: 0 0 0 3px var(--paper), 0 0 0 5px var(--ink); }
+.nuancier label:has(input:focus-visible) { outline: 2px solid var(--blue-texte); outline-offset: -2px; }
+.nuancier .auto { grid-column: 1 / -1; display: flex; align-items: center; justify-content: flex-start; gap: 12px; padding: 0 10px; }
+.couleur-prise { min-height: 2.6em; margin: 4px 0 0; font-size: 13px; line-height: 1.3; color: var(--muted); }
 .fenetre-nom .erreur-nom { margin: 0 0 8px; font-size: 13px; color: var(--rouge); }
 /* Journal des actions. */
 .journal-tete { display: flex; align-items: baseline; gap: 12px; margin: 40px 0 0; }
@@ -315,12 +326,17 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
 
 <dialog class="confirmation fenetre-nom" id="fenetreNom" aria-labelledby="titreNom">
   <form id="formNom">
-    <p class="confirmation-titre" id="titreNom">Prénom et nom</p>
+    <p class="confirmation-titre" id="titreNom">Nom et couleur</p>
     <p class="confirmation-texte" id="adresseNom"></p>
     <label for="champPrenom">Prénom</label>
     <input id="champPrenom" class="saisie-champ" type="text" autocomplete="off" spellcheck="false" maxlength="80">
     <label for="champNom">Nom</label>
     <input id="champNom" class="saisie-champ" type="text" autocomplete="off" spellcheck="false" maxlength="80">
+    <fieldset class="couleurs-compte" id="couleursCompte" aria-describedby="couleurPrise">
+      <legend>Couleur</legend>
+      <div class="nuancier" id="nuancier"></div>
+      <p class="couleur-prise" id="couleurPrise" aria-live="polite"></p>
+    </fieldset>
     <p class="erreur-nom" id="erreurNom" role="alert" hidden></p>
     <div class="confirmation-actions"><button class="btn ghost" type="button" id="annuleNom">Annuler</button><button class="btn" type="submit" id="valideNom">Enregistrer</button></div>
   </form>
@@ -719,22 +735,44 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
     var majuscule = function (t) { return t.replace(/(^|-)[a-z]/g, function (x) { return x.toUpperCase(); }); };
     return m ? [majuscule(m[1]), majuscule(m[2])] : ["", ""];
   }
-  function etiquetteNom(c) { var n = C.nomComplet(c); return (n ? n + ", modifier le nom de " : "Ajouter le nom de ") + c.email; }
-  function regleNom(id, prenom, nom) {
-    return C.definitNom(id, prenom, nom).then(function () {
-      var c = compteId(id), ici = c && dernier === etiquetteNom(c);
-      if (c) { c.prenom = prenom; c.nom = nom; }
+  function etiquetteNom(c) { var n = C.nomComplet(c); return (n ? n + ", modifier le nom et la couleur de " : "Ajouter le nom de ") + c.email; }
+  // N'écrit que ce qui change : le nom, la couleur ou les deux.
+  function regleNom(id, prenom, nom, couleur) {
+    var a = compteId(id) || {}, noter = prenom !== a.prenom || nom !== a.nom, teinter = couleur !== a.couleur, ici = false;
+    return (noter ? C.definitNom(id, prenom, nom) : Promise.resolve()).then(function () {
+      ici = dernier === etiquetteNom(a);
+      if (noter) { a.prenom = prenom; a.nom = nom; }
+      if (ici) dernier = etiquetteNom(a);   // le bouton change de nom : le focus doit le retrouver
+      return teinter ? C.definitCouleur(id, couleur) : null;
+    }).then(function () {
+      a.couleur = couleur;
       if (id === (C.session() || {}).id) C.profil().catch(function () {});   // son propre nom : l'encart du menu suit
-      if (ici) dernier = etiquetteNom(c);   // le bouton change de nom : le focus doit le retrouver
       affiche();
     });
   }
+  // Douze couleurs et « Automatique » ; sous le choix, le nom de la couleur et qui la porte déjà.
+  function couleurChoisie() { var i = $("nuancier").querySelector("input:checked"); return i && i.value !== "" ? +i.value : null; }
+  function dessineNuancier(c) {
+    var choix = function (v, classe, texte) {
+      return '<label' + classe + ' title="' + texte + '"><input type="radio" name="couleurCompte" value="' + (v === null ? "" : v) + '" aria-label="' + texte + '"' + (c.couleur === v ? " checked" : "") + '>' + M.pastilleCompte(c.id, v);
+    };
+    $("nuancier").innerHTML = choix(null, ' class="auto"', "Automatique") + "<span>Automatique</span></label>" +
+      M.COULEURS_COMPTE.map(function (nom, i) { return choix(i, "", nom) + "</label>"; }).join("");
+    majCouleurPrise();
+  }
+  function majCouleurPrise() {
+    var n = M.couleurCompte(compteNomme, couleurChoisie());
+    var qui = liste.filter(function (x) { return x.id !== compteNomme && M.couleurCompte(x.id, x.couleur) === n; }).map(function (x) { return C.nomComplet(x) || x.email; });
+    $("couleurPrise").textContent = M.COULEURS_COMPTE[n] + (qui.length ? ", déjà portée par " + qui.slice(0, 2).join(", ") + (qui.length > 2 ? " et " + (qui.length - 2) + (qui.length > 3 ? " autres" : " autre") : "") : ", portée par personne d'autre") + ".";
+  }
+  $("nuancier").addEventListener("change", majCouleurPrise);
   function ouvreNom(c) {
     var p = c.prenom || c.nom ? [c.prenom, c.nom] : proposeNom(c.email);
     compteNomme = c.id;
     $("adresseNom").textContent = c.email;
     $("champPrenom").value = p[0]; $("champNom").value = p[1];
     $("erreurNom").hidden = true;
+    dessineNuancier(c);
     $("fenetreNom").showModal();
     $("champPrenom").select();
   }
@@ -742,16 +780,16 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
   $("fenetreNom").addEventListener("click", function (e) { if (e.target === $("fenetreNom")) $("fenetreNom").close(); });
   $("formNom").addEventListener("submit", function (e) {
     e.preventDefault();
-    var c = compteId(compteNomme), prenom = $("champPrenom").value.trim(), nom = $("champNom").value.trim();
-    if (!c || (prenom === c.prenom && nom === c.nom)) { $("fenetreNom").close(); return; }
-    var avant = [c.prenom, c.nom], id = c.id;
+    var c = compteId(compteNomme), prenom = $("champPrenom").value.trim(), nom = $("champNom").value.trim(), couleur = couleurChoisie();
+    if (!c || (prenom === c.prenom && nom === c.nom && couleur === c.couleur)) { $("fenetreNom").close(); return; }
+    var avant = [c.prenom, c.nom, c.couleur], memeNom = prenom === c.prenom && nom === c.nom, id = c.id;
     $("valideNom").disabled = true;
-    regleNom(id, prenom, nom).then(function () {
+    regleNom(id, prenom, nom, couleur).then(function () {
       $("fenetreNom").close();
-      reponse((prenom || nom ? "Nom enregistré : " + C.nomComplet({ prenom: prenom, nom: nom }) + ", " : "Nom effacé : ") + c.email + ".",
-        function () { return regleNom(id, avant[0], avant[1]); }, "Nom précédent rétabli.");
+      reponse((memeNom ? "Couleur enregistrée : " + M.COULEURS_COMPTE[M.couleurCompte(id, couleur)] + ", " : prenom || nom ? "Nom enregistré : " + C.nomComplet({ prenom: prenom, nom: nom }) + ", " : "Nom effacé : ") + c.email + ".",
+        function () { return regleNom(id, avant[0], avant[1], avant[2]); }, memeNom ? "Couleur précédente rétablie." : "Nom précédent rétabli.");
     }, function (err) {
-      $("erreurNom").textContent = "Le nom n'a pas été enregistré (" + err.message + ").";
+      $("erreurNom").textContent = "L'enregistrement n'a pas abouti (" + err.message + ").";
       $("erreurNom").hidden = false;
     }).then(function () { $("valideNom").disabled = false; });
   });
@@ -952,8 +990,8 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
       if (c.nommable) {
         var bn = document.createElement("button"), complet = C.nomComplet(c);
         bn.type = "button"; bn.className = "nom-compte" + (complet ? "" : " vide"); bn.textContent = complet || "Ajouter le nom";
-        bn.insertAdjacentHTML("afterbegin", M.pastilleCompte(c.id));
-        bn.title = complet ? "Modifier le prénom et le nom" : "";
+        bn.insertAdjacentHTML("afterbegin", M.pastilleCompte(c.id, c.couleur));
+        bn.title = complet ? "Modifier le nom et la couleur" : "";
         bn.setAttribute("aria-label", etiquetteNom(c));
         bn.addEventListener("click", function () { ouvreNom(c); });
         td.appendChild(bn);
