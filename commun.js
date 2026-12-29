@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.206.3";
+  var VERSION = "1.207.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -3835,14 +3835,98 @@ window.MiniOutils = (function () {
       if (l.length && avant) document.querySelector(avant).click();
       var c = entreeFichier(), n1 = $("fichierN1");
       if (!l.length || !c) { echec(); return; }
-      donneFichiers(c, l.slice(0, 1));
-      if (!n1 || !l[1]) return;
-      var zone = c.closest(".lecteur-depot"), essais = 0;
-      (function attend() {
-        if (zone && zone.classList.contains("occupe") && essais++ < 600) setTimeout(attend, 100);
-        else donneFichiers(n1, [l[1]]);
-      })();
+      donneExercices(c, n1, l);
     }).catch(echec);
+  }
+  // Le FEC de l'exercice, puis celui de N-1 (s'il y en a un et que l'outil a une zone pour lui) une fois le premier lu.
+  function donneExercices(c, n1, l) {
+    donneFichiers(c, l.slice(0, 1));
+    if (!n1 || !l[1]) return;
+    var zone = c.closest(".lecteur-depot"), essais = 0;
+    (function attend() {
+      if (zone && zone.classList.contains("occupe") && essais++ < 600) setTimeout(attend, 100);
+      else donneFichiers(n1, [l[1]]);
+    })();
+  }
+  // ---------- Sauvegarde ACDCompta dans un outil qui lit un FEC (1.207.0) ----------
+  // Un « .cds » déposé ou choisi dans un de ces outils est pris au passage, avant l'outil : la sauvegarde est lue,
+  // l'exercice demandé s'il y en a plusieurs, puis remis à la zone de dépôt sous la forme d'un FEC (MoteurAcd.versFec),
+  // avec celui de N-1 si l'outil le prend. L'outil n'a rien à prévoir, sauf « .cds » dans l'attribut accept de sa zone.
+  // Tout nouvel outil qui lit un FEC : sa page dans LIT_CDS. Le Navigateur lit les sauvegardes lui-même.
+  var LIT_CDS = ["controle-coherence.html", "supervision-tenue.html", "minotaure.html", "cutoff.html", "juridique-annuel.html"];
+  function chargeScript(src) {
+    return new Promise(function (ok, ko) {
+      var s = document.createElement("script");
+      s.src = src; s.onload = ok; s.onerror = function () { s.remove(); ko(new Error("lecture impossible, vérifiez la connexion puis recommencez.")); };
+      document.head.appendChild(s);
+    });
+  }
+  function moteurAcd() {
+    return (window.MoteurFec ? Promise.resolve() : chargeScript("fec-moteur.js")).then(function () { return window.MoteurAcd ? null : chargeScript("acd-moteur.js"); }).then(function () { return window.MoteurAcd; });
+  }
+  // Exercice à ouvrir : rend son rang, ou -1 si l'utilisateur annule. Un seul exercice : aucune question.
+  function choisitExercice(s, defaut, n1) {
+    if (s.exercices.length === 1) return Promise.resolve(0);
+    return new Promise(function (ok) {
+      var F = window.MoteurFec, d = document.createElement("dialog"), choix = -1;
+      d.className = "confirmation choix-outil";
+      d.setAttribute("aria-labelledby", "choix-exercice-titre");
+      d.setAttribute("aria-describedby", "choix-exercice-texte");
+      d.innerHTML = '<p class="confirmation-titre" id="choix-exercice-titre">Quel exercice ouvrir' + (n1 ? " pour N-1" : "") + '&nbsp;?</p><p class="confirmation-texte" id="choix-exercice-texte"></p><div class="choix-outil-liste"></div>' +
+        '<div class="confirmation-actions"><button class="btn ghost" type="button" data-choix="non">Annuler</button></div>';
+      d.querySelector(".confirmation-texte").textContent = (s.nom ? s.nom + " : l" : "L") + "a sauvegarde contient " + s.exercices.length + " exercices. Lue sur votre poste, jamais envoyée.";
+      s.exercices.forEach(function (e, k) {
+        var b = document.createElement("button"), t = document.createElement("strong"), a = document.createElement("small");
+        b.type = "button";
+        t.textContent = "Du " + F.dateFr(e.debut) + " au " + F.dateFr(e.fin);
+        a.textContent = (e.horsBornes ? "Hors des exercices du dossier" : e.clos ? "Exercice clos" : "Exercice en cours") + ", " + e.lignes.length.toLocaleString("fr-FR") + (e.lignes.length > 1 ? " lignes" : " ligne");
+        b.appendChild(t); b.appendChild(a);
+        b.addEventListener("click", function () { choix = k; d.close(); });
+        d.querySelector(".choix-outil-liste").appendChild(b);
+      });
+      d.addEventListener("click", function (e) { if (e.target === d || e.target.closest('[data-choix="non"]')) d.close(); });
+      d.addEventListener("close", function () { d.remove(); ok(choix); });
+      document.body.appendChild(d);
+      d.showModal();
+      d.querySelectorAll(".choix-outil-liste button")[Math.min(defaut, s.exercices.length - 1)].focus();
+    });
+  }
+  function fichierExercice(s, k) { var f = window.MoteurAcd.versFec(s, k); return new File([f.texte], f.nom, { type: "text/plain" }); }
+  function ouvreSauvegarde(entree, f) {
+    var zone = entree.closest(".lecteur-depot"), n1 = $("fichierN1"), pourN1 = entree === n1;
+    var fini = function () { if (zone) zone.classList.remove("occupe", "survol"); };
+    if (zone) { zone.classList.remove("survol"); zone.classList.add("occupe"); }
+    moteurAcd().then(function (A) { return f.arrayBuffer().then(A.lire); }).then(function (s) {
+      if (!s.exercices.length) throw new Error("aucune écriture dans cette sauvegarde.");
+      var dedans = s.exercices.findIndex(function (e) { return !e.horsBornes; });
+      return choisitExercice(s, Math.max(0, dedans) + (pourN1 ? 1 : 0), pourN1).then(function (k) {
+        fini();
+        if (k < 0) return;
+        var suivant = pourN1 || !n1 && !entree.multiple || !s.exercices[k + 1] || s.exercices[k + 1].horsBornes ? null : fichierExercice(s, k + 1);
+        var l = [fichierExercice(s, k)].concat(suivant || []);
+        if (entree.multiple) donneFichiers(entree, l); else donneExercices(entree, pourN1 ? null : n1, l);
+        notifie("Sauvegarde ACDCompta lue" + (suivant ? ", avec l'exercice précédent" : "") + ". Supprimez le fichier .cds du poste une fois le travail terminé.", { duree: 8000 });
+      });
+    }).catch(function (e) {
+      fini();
+      notifie("« " + f.name + " » : " + (e && e.message || "lecture impossible."), { erreur: true, duree: 9000 });
+    });
+  }
+  function prendSauvegarde(e, entree, liste) {
+    var f = Array.prototype.filter.call(liste || [], function (x) { return /\.cds$/i.test(x.name); })[0];
+    if (!f || !entree) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    ouvreSauvegarde(entree, f);
+    if (e.type === "change") entree.value = "";
+  }
+  if (LIT_CDS.indexOf(pageCourante()) !== -1) {
+    window.addEventListener("change", function (e) {
+      if (e.target.matches && e.target.matches("input[type=file]") && e.target.closest(".lecteur-depot")) prendSauvegarde(e, e.target, e.target.files);
+    }, true);
+    window.addEventListener("drop", function (e) {
+      var z = e.target.closest && e.target.closest(".lecteur-depot, #fenetreImport, #resumeDepot");
+      if (z && avecFichiers(e)) prendSauvegarde(e, z.querySelector("input[type=file]") || entreeFichier() || $("fichier"), e.dataTransfer.files);
+    }, true);
   }
   document.addEventListener("DOMContentLoaded", recoitFec);
   function boutonNaviguer() {
@@ -5321,7 +5405,7 @@ window.MiniOutils = (function () {
   return { VERSION: VERSION, $: $, montantAuPas: montantAuPas, centimes: centimes, taux: centiemes, ecritureMontant: ecritureMontant, estTitres: estTitres, titresCollage: titresCollage, refusMontants: refusMontants, refusDate: refusDate, refusColonnes: refusColonnes, deux: deux, code6: code6, affiche: affiche, lireDate: lireDate,
            decale: decale, dateFr: dateFr, copierTexte: copierTexte, pressePapiers: pressePapiers, fete: fete, tempsGagne: tempsGagne, verifieVersion: verifieVersion, rendre: rendre, texteACopier: texteACopier, texteLignes: texteLignes, brancher: brancher,
            annuaire: annuaire, entrepriseParSiren: entrepriseParSiren, sirenValide: sirenLuhn, sigleForme: sigleForme, avecForme: avecForme,
-           envoieScanner: envoieScanner, outilsFec: outilsFec, ouvreAvecFec: ouvreAvecFec, fenetreLocal: fenetreLocal, brancheLocal: brancheLocal, aLaLigne: aLaLigne, afficheNote: afficheNote, calculs: calculs,
+           envoieScanner: envoieScanner, outilsFec: outilsFec, ouvreAvecFec: ouvreAvecFec, fichierExercice: fichierExercice, fenetreLocal: fenetreLocal, brancheLocal: brancheLocal, aLaLigne: aLaLigne, afficheNote: afficheNote, calculs: calculs,
            TRACE_COMPTE: TRACE_COMPTE, touches: touches, notifie: notifie, annulable: annulable, porteSaisies: porteSaisies, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, menuIci: menuIci, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, naviguerFec: naviguerFec, naviguerEcriture: naviguerEcriture, fichiersTransmis: fichiersTransmis, ficheImpression: ficheImpression, feuilleImpression: feuilleImpression, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
            // Outils PRO : { cle (nom de la page sans « .html », utilisé dans la table « acces »), nom, fichier }.
            // Le wiki et ses fiches comptent pour un seul accès ; ses autres pages PRO (Bibliothèque de mails) ont le leur.

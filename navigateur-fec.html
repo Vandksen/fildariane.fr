@@ -733,7 +733,7 @@ body.grand-ecran #resumeDepot, body.grand-ecran .nav-fec ~ *, body.grand-ecran m
   }
 
   // Exercice affiché : rang dans tous (0 : le plus récent).
-  function fixeExercice(k) { exos = tous.slice(k); $("envoisFec").hidden = !exos[0] || !exos[0].fichier; construitComptes(); dessineExercices(); dessineBoutonControles(); }
+  function fixeExercice(k) { exos = tous.slice(k); $("envoisFec").hidden = !exos[0] || !(exos[0].fichier || exos[0].sauvegarde); construitComptes(); dessineExercices(); dessineBoutonControles(); }
   // Le compte ouvert le reste. Sa ligne choisie est gardée pour le retour ; sinon, même période de l'exercice.
   function afficheExercice(k) {
     if (!tous[k]) return;
@@ -805,13 +805,13 @@ body.grand-ecran #resumeDepot, body.grand-ecran .nav-fec ~ *, body.grand-ecran m
     ecrit("replaceState", place());
   }
   // Outils du menu qui lisent un FEC entier (M.outilsFec) : ouverts à côté, avec le FEC N et celui de N-1 s'il est lu.
-  // Une sauvegarde « .cds » n'est pas un FEC : ces outils ne la lisent pas, la ligne reste masquée.
+  // Une sauvegarde « .cds » : ses exercices leur sont transmis écrits comme un FEC (MoteurAcd.versFec).
   M.outilsFec().forEach(function (o) {
     var b = document.createElement("button");
     b.type = "button"; b.className = "btn ghost petit" + (o.pro ? " reserve-compte" : ""); b.textContent = o.nom;
     b.title = "Ouvrir " + o.nom + " dans une nouvelle fenêtre, avec ce FEC";
     b.addEventListener("click", function () {
-      M.ouvreAvecFec(o.fichier, exos.slice(0, 2).filter(function (x) { return x && x.fichier; }).map(function (x) { return x.fichier; }));
+      M.ouvreAvecFec(o.fichier, exos.slice(0, 2).map(function (x) { return x && (x.fichier || x.sauvegarde && M.fichierExercice(x.sauvegarde, x.rang)); }).filter(Boolean));
     });
     $("envoisFec").appendChild(b);
   });

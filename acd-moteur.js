@@ -11,6 +11,8 @@
 // tables : lignes brutes des modules du dossier (TVA, relevés, emprunts, immobilisations…), pour
 // acd-controles.js. Une table absente de l'export vaut null ; une table vide, []. clos : écritures historisées.
 // Chaque ligne d'écriture dit si une pièce est jointe (jointe), et son compte dans ACD (compteAcd).
+//   MoteurAcd.versFec(sauvegarde, k) -> { nom, texte, provisoires } : l'exercice k écrit comme un FEC, pour les outils
+//                                           qui lisent un FEC (commun.js, « Sauvegarde ACDCompta dans un outil qui lit un FEC »)
 //
 // exercices : du plus récent au plus ancien ; debut et fin { a, m, j } viennent du paramétrage du
 // dossier, pas de l'année civile. Montants en centimes. Une sauvegarde n'est pas un FEC : les écritures
@@ -224,7 +226,41 @@
     });
   }
 
-  var api = { lire: lire, estSauvegarde: function (nom) { return /\.cds$/i.test(String(nom || "")); } };
+  // Un exercice écrit au format du FEC, 18 colonnes. Rien n'est inventé, sauf ce qu'un FEC exige et que l'exercice en
+  // cours n'a pas encore : un numéro provisoire pour chaque écriture sans numéro, à la suite des numéros existants. Elle
+  // reste sans date de validation, ce qui la signale comme provisoire. Date de pièce : absente de la sauvegarde, celle
+  // de l'écriture. Collectif des tiers (« 401 ») : complété à la longueur habituelle des comptes du dossier. provisoires : nombre d'écritures numérotées ici.
+  var ENTETE = "JournalCode JournalLib EcritureNum EcritureDate CompteNum CompteLib CompAuxNum CompAuxLib PieceRef PieceDate EcritureLib Debit Credit EcritureLet DateLet ValidDate Montantdevise Idevise".split(" ");
+  function versFec(s, k) {
+    var e = s.exercices[k], par = {}, ecritures = [], max = 0, provisoires = 0;
+    var propre = function (t) { return String(t == null ? "" : t).replace(/[\t\r\n|]+/g, " ").trim(); };
+    var amj = function (d) { return d ? String(F.rang(d)) : ""; };
+    var longueurs = {}, longueur = 0;
+    s.exercices.forEach(function (x) { x.lignes.forEach(function (l) { if (!l.aux) longueurs[l.compte.length] = (longueurs[l.compte.length] || 0) + 1; }); });
+    Object.keys(longueurs).forEach(function (n) { if (!longueur || longueurs[n] > longueurs[longueur]) longueur = +n; });
+    var compte = function (l) { return l.aux && /^\d+$/.test(l.compte) ? l.compte.padEnd(longueur, "0") : l.compte; };
+    var montant = function (c) { return Math.floor(c / 100) + "," + ("0" + c % 100).slice(-2); };
+    e.lignes.forEach(function (l) {
+      var x = par[l.repere];
+      if (!x) ecritures.push(x = par[l.repere] = { rang: Infinity, code: +l.repere.replace(/\D/g, "") || 0, num: l.num, lignes: [] });
+      x.lignes.push(l); x.rang = Math.min(x.rang, F.rang(l.date));
+      if (/^\d+$/.test(l.num)) max = Math.max(max, +l.num);
+    });
+    ecritures.sort(function (a, b) { return a.rang - b.rang || a.code - b.code; });
+    var t = [ENTETE.join("\t")];
+    ecritures.forEach(function (x) {
+      var pose = !x.num;
+      if (pose) { x.num = String(++max); provisoires++; }
+      x.lignes.sort(function (a, b) { return (a.ordre || 0) - (b.ordre || 0) || a.ligne - b.ligne; }).forEach(function (l) {
+        t.push([l.journal, l.journalLib || l.journal, x.num, amj(l.date), compte(l), l.compteLib || compte(l), l.aux, l.auxLib, l.piece, amj(l.pieceDate || l.date), l.libelle,
+          montant(l.debit), montant(l.credit), l.lettrage, amj(l.dateLet), pose ? "" : amj(l.validDate), "", ""].map(propre).join("\t"));
+      });
+    });
+    var siren = s.siren.slice(0, 9);
+    return { nom: (siren.length === 9 ? siren : propre(s.code || "DOSSIER").replace(/[^\w-]/g, "")) + "FEC" + amj(e.fin) + ".txt", texte: t.join("\r\n") + "\r\n", provisoires: provisoires };
+  }
+
+  var api = { lire: lire, versFec: versFec, estSauvegarde: function (nom) { return /\.cds$/i.test(String(nom || "")); } };
   if (NODE) module.exports = api;
   else racine.MoteurAcd = api;
 })(typeof window !== "undefined" ? window : this);
