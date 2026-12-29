@@ -12,7 +12,7 @@
      Le document est une page du dossier « aides-portail » (aides-portail/<outil>.html), générale et
      anonymisée : aucune donnée propre à un client (depuis 1.130.1). Il s'affiche dans un cadre sans script. */
   html, body { margin: 0; height: 100%; }
-  body { display: flex; flex-direction: column; font: 14px/1.5 -apple-system, "Segoe UI", Inter, Roboto, Arial, sans-serif; color: #1b2430; background: #F2F7F3; color-scheme: light; }
+  body { cursor: default; display: flex; flex-direction: column; font: 14px/1.5 -apple-system, "Segoe UI", Inter, Roboto, Arial, sans-serif; color: #1b2430; background: #F2F7F3; color-scheme: light; }
   header { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 18px; background: #fff; border-bottom: 3px solid #009837; }
   header strong { font-size: 15px; }
   header .actions { display: flex; gap: 8px; }
@@ -54,7 +54,12 @@
   $("titre").textContent = "Documentation — " + o.nom;
   document.title = "Documentation — " + o.nom;
   // Documentation générale de l'outil, sans données de client (dossier aides-portail du site).
-  $("cadre").addEventListener("load", function () { $("imprimer").disabled = false; });
+  $("cadre").addEventListener("load", function () {
+    $("imprimer").disabled = false;
+    // Curseur d'application, comme sur le reste du site : la flèche sur les textes, qui restent sélectionnables.
+    var d = $("cadre").contentDocument;
+    if (d && d.body) d.body.style.cursor = "default";
+  });
   $("cadre").src = "aides-portail/" + encodeURIComponent(cle) + ".html";
   $("cadre").hidden = false; $("message").hidden = true;
 })();
