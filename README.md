@@ -69,6 +69,7 @@ Chaque script porte sa documentation dans son en-tête. Tous se lancent depuis l
 | `controle-revue-tiers.js` | Revue assistée des tiers et lettrage partagé (`lettrage.js`). |
 | `controle-supervision-tenue.js` | Supervision de la tenue, sur le FEC de démonstration. |
 | `controle-subventions.js` | Reprise des subventions d'investissement (PCG, art. 312-1). |
+| `controle-tableau-2072.js` | Tableau de passage 2072 : régularisations, résultat foncier, répartitions (`tableau-2072-moteur.js`). |
 | `controle-transmission.js` | Valorisation et transmission. |
 | `controle-tvs.js` | Taxes sur l'affectation des véhicules de tourisme. |
 

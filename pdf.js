@@ -29,7 +29,9 @@
     noir: [0, 0, 0], orange: [0.953, 0.6, 0.063], orangeClair: [0.969, 0.706, 0.275], grisCharte: [0.42, 0.424, 0.431],
     fondCharte: [0.953, 0.953, 0.953], traitCharte: [0.82, 0.82, 0.82],
     // Couleur des liens vers Dext (dépôt des justificatifs).
-    dext: [0.949, 0.396, 0.133]
+    dext: [0.949, 0.396, 0.133],
+    // Titres et totaux du Tableau de passage 2072, repris du modèle du cabinet (#FFC000 et #FFF2CC).
+    or: [1, 0.753, 0], orClair: [1, 0.949, 0.8]
   };
   var SITE = "https://fildariane.fr/";
 
