@@ -125,7 +125,7 @@
           <ul class="alertes" id="alertesBalance"></ul>
           <div id="ecartBalance" hidden>
             <ul class="alertes" id="listeEcarts"></ul>
-            <button class="btn ghost" id="reprendreClassement" type="button">Reprendre les montants du classement</button>
+            <button class="btn" id="reprendreClassement" type="button">Reprendre les montants du classement</button>
           </div>
           <div class="champ">
             <label for="balanceFormat">Colonnes de montants</label>
@@ -657,6 +657,7 @@
       choix = {};
       Object.keys(c).forEach(function (k) { if (POSTES.some(function (p) { return p[0] === c[k]; })) choix[k] = c[k]; });
       dessineBalance(); calcule();
+      setTimeout(repare, 0);   // une fois tous les champs du dossier remis
     }
   });
   document.addEventListener("mini-outils-reinitialise", function () { passes = []; choix = {}; setTimeout(function () { dessineBalance(); calcule(); }, 0); });
@@ -772,6 +773,14 @@
     if (!lue) return;
     change("Montants du classement repris.", function () { var t = L.reprend(lue.soldes, lue.retenu); REPRIS.forEach(function (k) { $(k).value = enSaisie(t[k]); }); });
   });
+  // Dossier enregistré quand un produit pouvait être rangé en charges : un montant négatif y est resté et bloque le calcul.
+  // Aucune saisie voulue n'est négative dans ces champs : les montants du classement sont repris d'office.
+  function repare() {
+    if (!lue) return;
+    var t = L.reprend(lue.soldes, lue.retenu);
+    var bloque = REPRIS.some(function (k) { return k !== "comptable" && M.centimes($(k).value) < 0 && t[k] >= 0; });
+    if (bloque) change("Un montant négatif bloquait le calcul : les montants du classement sont repris.", function () { REPRIS.forEach(function (k) { $(k).value = enSaisie(t[k]); }); });
+  }
   // Porte la balance lue dans les champs des cadres 01, 03 et 04.
   function remplitChamps() {
     if (!lue) return;
