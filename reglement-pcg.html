@@ -425,13 +425,15 @@
   // De même sous le message de mesure d'audience, tant qu'il est affiché (--bandeau, consentement.js).
   // Zoom de #contenu (--zoom, commun.css) : 0,95 sur ordinateur, 0,855 sur téléphone.
   function zoomContenu() { return parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--zoom")) || 1; }
-  function placeBarre() { $("barre").style.top = "calc(var(--bandeau, 0px) / var(--zoom) + var(--barre-page, 0px) + " + (hautMobile() / zoomContenu() + ECART_BARRE) + "px)"; }
+  function placeBarre() { $("barre").style.top = "calc(var(--bandeau, 0px) / var(--zoom) + var(--barre-page, 0px) + var(--barre-outil, 0px) + " + (hautMobile() / zoomContenu() + ECART_BARRE) + "px)"; }
   placeBarre();
   function hautBandeau() {
     var s = getComputedStyle(document.documentElement);
     return (parseFloat(s.scrollPaddingTop) || 0) + (parseFloat(s.getPropertyValue("--bandeau")) || 0);
   }
-  function hauteurBarre() { return hautMobile() + hautBandeau() + $("barre").getBoundingClientRect().height + (16 + ECART_BARRE) * z(); }
+  // Barre du haut de la page (Démo, Copier le lien) : --barre-outil dans commun.css.
+  function hautOutil() { var b = document.getElementById("barre-page"); return b ? b.getBoundingClientRect().height : 0; }
+  function hauteurBarre() { return hautMobile() + hautOutil() + hautBandeau() + $("barre").getBoundingClientRect().height + (16 + ECART_BARRE) * z(); }
   function pageCourante() {
     var y = hauteurBarre() + 40 * z(), n = 1;
     for (var i = 0; i < cadres.length; i++) {

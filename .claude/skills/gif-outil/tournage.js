@@ -38,6 +38,10 @@ const VERBE = /^(Ajoutez|Activez|Changez|Choisissez|Cherchez|Cliquez|Cochez|Coll
   await ctx.route(/supabase\.co|google-analytics|googletagmanager/, r => r.abort());
   // Fenêtre « Cet outil vous a fait gagner du temps ? » : déjà vue, elle ne s'ouvre pas pendant le tournage.
   await ctx.addInitScript(page => { try { const a = {}; a[page] = { reponse: "", le: "2026-01-01" }; localStorage.setItem("mini-outils-avis", JSON.stringify(a)); } catch (e) {} }, scenario.page);
+  // La souris, immobile, peut se trouver sous la barre du haut après un défilement : son menu ne doit pas s'ouvrir.
+  await ctx.addInitScript(() => document.addEventListener("mouseenter", e => {
+    if (e.target.closest && e.target.closest("#barreActions")) e.stopImmediatePropagation();
+  }, true));
   const p = await ctx.newPage();
   const erreurs = [], alertes = [];
   p.on("pageerror", e => erreurs.push(e.message));

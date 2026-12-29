@@ -51,6 +51,7 @@ Actions possibles : `fichier` (dépose un PDF et attend la fin de lecture), `rem
 Pièges connus (tournage des 36 démos, décembre 2026) :
 - `remplir` et `clic` font défiler la page vers le champ : terminer les actions par un `defile` si l'étape doit montrer autre chose. Après un clic qui déclenche un défilement doux, `attendre` avant `defile`.
 - L'encadré jaune ne se voit pas sur un `tbody`, un `tr` ou un tableau dans `.cadre-table` : viser le conteneur (`div.cadre-table:has(#id)`, `section.panel:has(#id)`) ou une cellule.
+- La barre du haut de la page prend 52 px (`--barre-outil`) : tout élément collé en haut d’une page doit l’ajouter à `--barre-page`.
 - Barres fixées en haut de certaines pages (filtres de la Revue des tiers, recherche de Points en suspens) : `marge` de 270 à 330.
 - Zone de collage : finir le texte collé par un saut de ligne, sinon elle reste défilée à droite.
 - Les champs de date du site se remplissent en JJ/MM/AAAA.

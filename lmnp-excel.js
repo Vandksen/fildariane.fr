@@ -69,7 +69,7 @@
       [t("Résultat fiscal", S.entete), t("Montant", S.entete), t("Origine du montant", S.entete)],
       suit ? [t("Résultat comptable de l'exercice"), f(D.produits + "-" + D.charges, e.comptable), t("Produits moins charges, partie 10")]
         : [t("Résultat comptable de l'exercice"), n(e.comptable), t(d.soldes.length ? "Saisi dans l'outil. Selon la balance : " + euros(d.repris.comptable) : "Saisi dans l'outil")],
-      [t("+ Amortissements non déductibles, article 39 C (case 330)"), f("k14", r.nonDeduit), t("Partie 20")],
+      [t("+ Amortissements non déductibles, article 39 C (ligne 318)"), f("k14", r.nonDeduit), t("Partie 20")],
       [t("− Amortissements antérieurs imputés"), f("i14", r.impute), t("Calculés ci-dessous")],
       [{ f: "IF(i7<0,\"Déficit fiscal\",\"Résultat fiscal\")", t: fiscal, s: S.totalTexte }, f("i4+i5-i6", r.fiscal, S.total), t("", S.totalTexte)], [],
       [t("Amortissements antérieurs", S.entete), t("Montant", S.entete), t("Origine du montant", S.entete)],

@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.208.2";
+  var VERSION = "1.209.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -3039,7 +3039,7 @@ window.MiniOutils = (function () {
 
   // Démos : outils qui ont un GIF de démonstration, rangé dans demos/<page>.gif (réalisé avec le
   // skill gif-outil). Pour en ajouter un : déposer le GIF et ajouter la page ici.
-  var DEMOS = ["abo-mensuel.html", "analyse-achats.html", "avantage-nature.html", "cfe-plafonnement.html", "combinaisons.html", "controle-coherence.html", "cotisations-urssaf.html", "dates-week-end.html", "decomposition-immeuble.html", "extournes.html", "fnp.html", "import-banque.html", "indemnites-km.html", "interets-courus.html", "lmnp.html", "loyer-bureau.html", "marchand-de-biens.html", "medecins-secteur1.html", "navigateur-fec.html", "penalites-retard.html", "plafond-vehicule.html", "points-suspens.html", "recap-ca3.html", "recommandations.html", "releve-carte.html", "releve-factor.html", "rem-gerance.html", "remuneration-dirigeant.html", "reprise-dossier.html", "resiliation-mission.html", "revalorisation-loyer.html", "revue-tiers.html", "subventions.html", "supervision-tenue.html", "taxes-marque.html", "transmission.html", "tva-annee.html", "tva-avantages-nature.html", "tvs.html"];
+  var DEMOS = ["abo-mensuel.html", "analyse-achats.html", "avantage-nature.html", "cfe-plafonnement.html", "combinaisons.html", "controle-coherence.html", "cotisations-urssaf.html", "cutoff.html", "dates-week-end.html", "decomposition-immeuble.html", "extournes.html", "fnp.html", "import-banque.html", "indemnites-km.html", "interets-courus.html", "juridique-annuel.html", "lettrage-encaissements.html", "lmnp.html", "loyer-bureau.html", "marchand-de-biens.html", "medecins-secteur1.html", "mini-scanner.html", "navigateur-fec.html", "note-synthese.html", "penalites-retard.html", "plafond-vehicule.html", "plus-values-is.html", "points-suspens.html", "questions-clients.html", "recap-ca3.html", "recommandations.html", "regularisation-tva.html", "releve-carte.html", "releve-factor.html", "rem-gerance.html", "remuneration-dirigeant.html", "reprise-dossier.html", "resiliation-mission.html", "reunion-synthese.html", "revalorisation-loyer.html", "revue-tiers.html", "subventions.html", "supervision-tenue.html", "taxes-marque.html", "transmission.html", "tva-annee.html", "tva-avantages-nature.html", "tvs.html"];
   // « Menu-up » (nom donné par Simon) : barre d'outils de la page (lot 3 des réglages façon application Mac, depuis 1.157.0) : collée en haut
   // au défilement, avec le titre court de la page à gauche, qui apparaît quand le grand titre sort de
   // l'écran, et les actions à droite (« Démo », « Copier le lien », puis Dossier, PDF et Sauvegarder,
@@ -3294,7 +3294,7 @@ window.MiniOutils = (function () {
   // <strong class="calcul">. Rien n'est interprété comme du HTML.
   function afficheNote(cadre, texte) {
     cadre.textContent = "";
-    calculs(String(texte || "")).forEach(function (m) {
+    calculs(String(texte || "").replace(/ ([%€])/g, "\u00a0$1")).forEach(function (m) {
       if (!m.texte) return;
       if (m.calcul) { var s = document.createElement("strong"); s.className = "calcul"; s.textContent = m.texte; cadre.appendChild(s); }
       else cadre.appendChild(document.createTextNode(m.texte));
