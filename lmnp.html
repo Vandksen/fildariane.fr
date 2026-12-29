@@ -40,6 +40,8 @@
   .lm-classement { min-width: 0; width: 100%; }
   .lm-classement td.droite, .lm-classement th.droite { white-space: nowrap; padding-right: 20px; }
   .lm-classement tr.doute td { background: var(--voile-attention); }
+  .lm-classement tr.hors td { background: var(--voile-rouge); color: var(--rouge-etiquette); }
+  .lm-classement tr.doute td:nth-child(2)::after { content: "À vérifier"; display: block; font-size: 12px; font-weight: 700; }
   .lm-classement select, .lm-classement .menu-liste input { height: 34px; width: 100%; padding: 0 30px 0 8px; font: inherit; font-size: 13px; background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: var(--rayon-s); color: var(--ink); }
   .lm-classement td:last-child { width: 310px; }
   .lm-classement tr.groupe td { background: var(--chip); font-weight: 700; }
@@ -186,7 +188,7 @@
 
         <section class="panel">
           <p class="eyebrow">06 — Classement des comptes</p>
-          <p class="aide-bloc">Les comptes 6 et 7 lus dans la balance. Changez un classement s'il ne convient pas : le résultat suit. Fond coloré : à vérifier. «&nbsp;Sans effet sur l'amortissement déductible&nbsp;» : le compte reste dans le résultat, mais ne change pas l'amortissement que l'on peut déduire.</p>
+          <p class="aide-bloc">Les comptes 6 et 7 lus dans la balance. Changez un classement s'il ne convient pas : le résultat suit. Les comptes à vérifier portent la mention «&nbsp;À vérifier&nbsp;». Ligne rouge, «&nbsp;Sans effet sur l'amortissement déductible&nbsp;» : le compte reste dans le résultat, mais ne change pas l'amortissement que l'on peut déduire.</p>
           <div class="cadre-table" id="cadreComptes">
             <table class="lm-classement">
               <thead><tr><th>Compte</th><th>Intitulé</th><th class="droite">Montant</th><th>Classement</th></tr></thead>
@@ -195,7 +197,7 @@
           </div>
           <div class="vide" id="videComptes" hidden>Le classement s'affichera une fois la balance collée.</div>
           <p class="lm-titre lm-doc-titre">Cinq postes à examiner</p>
-          <p class="aide-bloc">Amortissement déductible = loyers acquis − charges liées au bien, dans la limite de la dotation. Le BOFiP cite la taxe foncière ; pour les quatre autres postes, la réponse est une interprétation.</p>
+          <p class="aide-bloc">Amortissement déductible = loyers acquis − charges liées au bien, dans la limite de la dotation. Le BOFiP cite la taxe foncière ; il ne dit rien des quatre autres postes : la réponse est notre lecture, à confirmer selon le dossier.</p>
           <div class="cadre-table">
             <table class="lm-doc">
               <thead><tr><th>Poste</th><th>Pris en compte ?</th><th>Pourquoi</th></tr></thead>
@@ -386,11 +388,11 @@
   ];
   // Analyse des postes discutés : [poste, réponse, pourquoi, fondement]. Seule la taxe foncière est citée par le BOFiP.
   var POSTES_ANALYSES = [
-    ["Taxes foncières", "Oui", "Charge du bien loué, supportée par le propriétaire : elle réduit l'amortissement déductible.", "Cité : BOI-BIC-AMT-20-40-10-20, n° 60"],
-    ["CFE", "Non", "Due en raison de l'activité de location, pas d'un bien donné : même logique que les frais de comptabilité.", "Interprétation, par analogie avec le n° 70"],
-    ["Cotisations professionnelles", "Non", "Adhésion liée à l'activité du loueur, et non au bien.", "Interprétation, par analogie avec le n° 70"],
-    ["Frais de déplacement", "Selon l'objet", "Oui pour un déplacement lié au bien : état des lieux, travaux, gestion. Non pour l'activité en général : rendez-vous comptable, assemblée. Proposé en « Charges externes liées au bien », à vérifier.", "Interprétation des n° 60 et 70"],
-    ["Indemnités d'assurance", "Non, à vérifier", "C'est un produit, pas une charge, et l'indemnité d'un sinistre n'est pas un loyer acquis. La réparation, elle, compte dans les charges du bien. Garantie des loyers impayés : l'indemnité remplace un loyer, le classement en « Loyers » peut se défendre. Il augmente l'amortissement déductible ; gardez-en la justification au dossier.", "Interprétation du n° 50, qui ne vise que les loyers acquis"]
+    ["Taxes foncières", "Oui", "Charge du bien loué, supportée par le propriétaire : elle réduit l'amortissement déductible.", "Écrit dans le BOFiP (BOI-BIC-AMT-20-40-10-20, n° 60)."],
+    ["CFE", "Non", "Due en raison de l'activité de location, et non d'un bien en particulier.", "Non cité par le BOFiP. Notre lecture : même traitement que les frais de comptabilité, que le BOFiP exclut (n° 70)."],
+    ["Cotisations professionnelles", "Non", "Adhésion liée à l'activité du loueur, et non au bien.", "Non cité par le BOFiP. Notre lecture : même traitement que les frais de comptabilité, que le BOFiP exclut (n° 70)."],
+    ["Frais de déplacement", "Selon l'objet", "Oui pour un déplacement lié au bien : état des lieux, travaux, gestion. Non pour l'activité en général : rendez-vous comptable, assemblée. Proposé en « Charges externes liées au bien », à vérifier.", "Non cité par le BOFiP. Notre lecture : il retient les charges du bien (n° 60) et exclut celles de l'activité (n° 70)."],
+    ["Indemnités d'assurance", "Non, à vérifier", "C'est un produit, pas une charge, et l'indemnité d'un sinistre n'est pas un loyer acquis. La réparation, elle, compte dans les charges du bien. Garantie des loyers impayés : l'indemnité remplace un loyer, le classement en « Loyers » peut se défendre. Il augmente l'amortissement déductible ; gardez-en la justification au dossier.", "Non cité par le BOFiP. Notre lecture : il ne parle que des loyers acquis (n° 50)."]
   ];
   // Exercices déjà passés : [{ cloture: "2025-12-31", loyers: "…", … }], du plus ancien au plus récent.
   var passes = [], note = "", dernier = null;
@@ -714,16 +716,17 @@
       var c = L.classe(l.compte, l.libelle), tr = document.createElement("tr"), sel = document.createElement("select");
       lue.retenu[l.compte] = choix[l.compte] || c.poste;
       if (c.doute && !choix[l.compte]) { lue.doutes[l.compte] = true; tr.className = "doute"; }
+      tr.classList.toggle("hors", lue.retenu[l.compte] === "hors");
       [l.compte, l.libelle, euros(l.compte[0] === "7" ? -l.n : l.n)].forEach(function (t, i) { var td = document.createElement("td"); td.textContent = t; if (i === 2) td.className = "droite"; tr.appendChild(td); });
       POSTES.forEach(function (p) { sel.appendChild(new Option(p[1], p[0])); });
       sel.value = lue.retenu[l.compte];
-      sel.setAttribute("aria-label", "Classement du compte " + l.compte + (tr.className ? ", à vérifier" : ""));
+      sel.setAttribute("aria-label", "Classement du compte " + l.compte + (lue.doutes[l.compte] ? ", à vérifier" : ""));
       sel.addEventListener("change", function () {
         // Liste d'un tableau déjà redessiné, ou remise à la même valeur par la page.
         if (!sel.isConnected || !lue || sel.value === lue.retenu[l.compte]) return;
         var avant = L.reprend(lue.soldes, lue.retenu);
         choix[l.compte] = lue.retenu[l.compte] = sel.value;
-        delete lue.doutes[l.compte]; tr.className = "";
+        delete lue.doutes[l.compte]; tr.className = sel.value === "hors" ? "hors" : "";
         sel.setAttribute("aria-label", "Classement du compte " + l.compte);
         // Seuls les montants touchés par ce compte sont réécrits : une correction saisie à la main ailleurs reste.
         var apres = L.reprend(lue.soldes, lue.retenu);

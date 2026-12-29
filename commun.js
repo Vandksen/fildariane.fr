@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.202.0";
+  var VERSION = "1.203.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -3976,7 +3976,11 @@ window.MiniOutils = (function () {
       return Promise.race([plafond, Promise.all(fichiers.map(function (f) {
         return fetch(f, { cache: "reload" }).catch(function () {});
       }))]);
-    }).then(function () { location.reload(); });
+    }).then(function () {
+      // Le dossier ouvert est noté juste avant de recharger : la page le rouvre (installe, dossiers.js).
+      if (window.MiniDossiers && window.MiniDossiers.noteRechargement) window.MiniDossiers.noteRechargement();
+      location.reload();
+    });
   }
   var DELAI_MAJ = 60000, majPrevue = null;   // une minute entre la détection et le rechargement
   function verifieVersion() {

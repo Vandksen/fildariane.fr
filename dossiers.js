@@ -748,6 +748,20 @@ window.MiniDossiers = (function () {
     return "ouvrir";
   }
 
+  // Mise à jour du site (rechargeFrais, commun.js) : le dossier ouvert est rouvert après le rechargement.
+  var CLE_RECHARGEMENT = "mini-outils-rechargement";
+  function noteRechargement() {
+    if (outil && courante) try { sessionStorage.setItem(CLE_RECHARGEMENT, JSON.stringify({ outil: outil.fichier, fiche: courante.id })); } catch (e) {}
+  }
+  function ficheRechargee() {
+    try {
+      var n = JSON.parse(sessionStorage.getItem(CLE_RECHARGEMENT) || "null");
+      if (!n || n.outil !== outil.fichier) return "";
+      sessionStorage.removeItem(CLE_RECHARGEMENT);
+      return n.fiche || "";
+    } catch (e) { return ""; }
+  }
+
   // Pose les boutons sur la page d'un outil, à côté de « Réinitialiser », puis ouvre la fiche
   // demandée par l'adresse (« ?fiche=… », depuis la page Mes dossiers).
   function installe(o) {
@@ -809,12 +823,12 @@ window.MiniDossiers = (function () {
 
     depotFichier(importeOutil);
     setTimeout(aOuvrir, 0);   // après la reprise de la dernière saisie, qui relève l'état de départ
-    var id = new URLSearchParams(location.search).get("fiche");
+    var rechargee = ficheRechargee(), demandee = new URLSearchParams(location.search).get("fiche"), id = demandee || rechargee;
     if (!id || !connecte()) return Promise.resolve();
-    history.replaceState(null, "", location.pathname);
+    if (demandee) history.replaceState(null, "", location.pathname);
     return lit(id).then(function (f) {
       var bon = f && f.outil === outil.fichier, repris = M.repris && M.repris();
-      if (bon) { ouvreFiche(f); if (repris) M.notifie("Repris là où vous étiez."); }
+      if (bon) { ouvreFiche(f); if (repris) M.notifie("Repris là où vous étiez."); else if (!demandee) M.notifie("Mise à jour faite. Dossier « " + titreFiche(f) + " » rouvert."); }
       else if (repris) location.replace("index.html");   // lancement de l'application, enregistrement supprimé depuis : l'accueil
     }, function () {});
   }
@@ -971,5 +985,5 @@ window.MiniDossiers = (function () {
            releve: releve, restaure: restaure, fenetre: fenetre, ouvreFiche: ouvreFiche,
            instantane: instantane, differeDe: differeDe, rappelle: rappelle, sauvegarderSous: sauvegarderSous,
            contenuDe: contenuDe, fichesDe: fichesDe, versOutil: versOutil, depotFichier: depotFichier,
-           connecte: connecte, adresseConnexion: adresseConnexion, surCompte: surCompte, sauvegarder: sauvegarder, ouvrirDossier: ouvrirDossier, dossierOuvert: dossierOuvert, outilPresent: outilPresent, exporteOutil: exporteOutil, fermerDossier: fermerDossier, TRACE_ENREGISTRER: TRACE_ENREGISTRER, TRACE_OUVRIR: TRACE_OUVRIR };
+           connecte: connecte, adresseConnexion: adresseConnexion, surCompte: surCompte, sauvegarder: sauvegarder, ouvrirDossier: ouvrirDossier, dossierOuvert: dossierOuvert, outilPresent: outilPresent, exporteOutil: exporteOutil, fermerDossier: fermerDossier, noteRechargement: noteRechargement, TRACE_ENREGISTRER: TRACE_ENREGISTRER, TRACE_OUVRIR: TRACE_OUVRIR };
 })();
