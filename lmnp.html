@@ -41,7 +41,15 @@
   .lm-classement td.droite, .lm-classement th.droite { white-space: nowrap; padding-right: 20px; }
   .lm-classement tr.doute td { background: var(--voile-attention); }
   .lm-classement select, .lm-classement .menu-liste input { height: 34px; width: 100%; padding: 0 30px 0 8px; font: inherit; font-size: 13px; background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: var(--rayon-s); color: var(--ink); }
-  .lm-classement td:last-child { width: 270px; }
+  .lm-classement td:last-child { width: 310px; }
+  .lm-classement tr.groupe td { background: var(--chip); font-weight: 700; }
+  .lm-classement tr.groupe td:first-child { padding-left: 10px; }
+  .lm-titre.lm-doc-titre { margin-top: 28px; }
+  .lm-doc { min-width: 0; width: 100%; }
+  .lm-doc td { vertical-align: top; white-space: normal; }
+  .lm-doc td:first-child { font-weight: 700; width: 25%; }
+  .lm-doc td:nth-child(2) { width: 22%; }
+  .lm-doc small { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); }
   #etatBalance { margin-top: 10px; }
   #etatBalance:empty, #alertesBalance:empty { display: none; }
   .champ[hidden] { display: none; }
@@ -53,6 +61,13 @@
     .lm-classement td { border: 0; white-space: normal; }
     .lm-classement td.droite { padding-right: 0; }
     .lm-classement td:last-child { grid-column: 1 / -1; width: auto; padding-right: 0; }
+    .lm-classement tr.groupe td:first-child { grid-column: 1 / 3; }
+    .lm-classement tr.groupe td:last-child { display: none; }
+    .lm-classement tr.groupe td.droite { padding-right: 10px; }
+    .lm-doc, .lm-doc tbody, .lm-doc tr, .lm-doc td { display: block; }
+    .lm-doc thead { display: none; }
+    .lm-doc tr { padding: 8px 0; border-bottom: 1px solid var(--line); }
+    .lm-doc td, .lm-doc td:first-child, .lm-doc td:nth-child(2) { width: auto; border: 0; padding: 2px 0; }
   }
   .lm-titre { margin: 0 0 4px; font-size: 14px; font-weight: 700; }
   .lm-millesimes { margin-top: 16px; }
@@ -170,7 +185,27 @@
         </section>
 
         <section class="panel">
-          <p class="eyebrow">06 — Amortissement déductible et amortissement comptable</p>
+          <p class="eyebrow">06 — Classement des comptes</p>
+          <p class="aide-bloc">Les comptes 6 et 7 lus dans la balance. Changez un classement s'il ne convient pas : le résultat suit. Fond coloré : à vérifier. «&nbsp;Sans effet sur l'amortissement déductible&nbsp;» : le compte reste dans le résultat, mais ne change pas l'amortissement que l'on peut déduire.</p>
+          <div class="cadre-table" id="cadreComptes">
+            <table class="lm-classement">
+              <thead><tr><th>Compte</th><th>Intitulé</th><th class="droite">Montant</th><th>Classement</th></tr></thead>
+              <tbody id="comptes"></tbody>
+            </table>
+          </div>
+          <div class="vide" id="videComptes" hidden>Le classement s'affichera une fois la balance collée.</div>
+          <p class="lm-titre lm-doc-titre">Cinq postes à examiner</p>
+          <p class="aide-bloc">Amortissement déductible = loyers acquis − charges liées au bien, dans la limite de la dotation. Le BOFiP cite la taxe foncière ; pour les quatre autres postes, la réponse est une interprétation.</p>
+          <div class="cadre-table">
+            <table class="lm-doc">
+              <thead><tr><th>Poste</th><th>Pris en compte ?</th><th>Pourquoi</th></tr></thead>
+              <tbody id="postes"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel">
+          <p class="eyebrow">07 — Amortissement déductible et amortissement comptable</p>
           <p class="note" id="phraseAmort"></p>
           <div class="lm-barres" id="barresAmort" aria-hidden="true">
             <div><span>Déductible</span><i><b id="barreDeductible"></b></i></div>
@@ -181,18 +216,6 @@
               <tbody id="amort"></tbody>
             </table>
           </div>
-        </section>
-
-        <section class="panel">
-          <p class="eyebrow">07 — Classement des comptes</p>
-          <p class="aide-bloc">Les comptes 6 et 7 lus dans la balance. Changez un classement s'il ne convient pas : le résultat suit. Fond coloré : à vérifier. «&nbsp;Hors limite 39 C&nbsp;» : compris dans le résultat comptable, mais pas dans la limite.</p>
-          <div class="cadre-table" id="cadreComptes">
-            <table class="lm-classement">
-              <thead><tr><th>Compte</th><th>Intitulé</th><th class="droite">Montant</th><th>Classement</th></tr></thead>
-              <tbody id="comptes"></tbody>
-            </table>
-          </div>
-          <div class="vide" id="videComptes" hidden>Le classement s'affichera une fois la balance collée.</div>
         </section>
 
         <section class="panel">
@@ -361,6 +384,14 @@
     "CGI, art. 39 C, II-3 ; BOI-BIC-AMT-20-40-10-30, n° 10 : les amortissements écartés se déduisent les exercices suivants, en plus de l'annuité, dans la même limite et sans durée maximale.",
     "CGI, art. 156, I-1° ter ; BOI-BIC-CHAMP-40-20, n° 240 et 250 : le déficit d'une location meublée non professionnelle ne s'impute pas sur le revenu global, mais sur les bénéfices de même nature des dix années suivantes. Il n'est pas déductible des bénéfices d'une activité devenue professionnelle."
   ];
+  // Analyse des postes discutés : [poste, réponse, pourquoi, fondement]. Seule la taxe foncière est citée par le BOFiP.
+  var POSTES_ANALYSES = [
+    ["Taxes foncières", "Oui", "Charge du bien loué, supportée par le propriétaire : elle réduit l'amortissement déductible.", "Cité : BOI-BIC-AMT-20-40-10-20, n° 60"],
+    ["CFE", "Non", "Due en raison de l'activité de location, pas d'un bien donné : même logique que les frais de comptabilité.", "Interprétation, par analogie avec le n° 70"],
+    ["Cotisations professionnelles", "Non", "Adhésion liée à l'activité du loueur, et non au bien.", "Interprétation, par analogie avec le n° 70"],
+    ["Frais de déplacement", "Selon l'objet", "Oui pour un déplacement lié au bien : état des lieux, travaux, gestion. Non pour l'activité en général : rendez-vous comptable, assemblée. Proposé en « Charges externes liées au bien », à vérifier.", "Interprétation des n° 60 et 70"],
+    ["Indemnités d'assurance", "Non, à vérifier", "C'est un produit, pas une charge, et l'indemnité d'un sinistre n'est pas un loyer acquis. La réparation, elle, compte dans les charges du bien. Garantie des loyers impayés : l'indemnité remplace un loyer, le classement en « Loyers » peut se défendre. Il augmente l'amortissement déductible ; gardez-en la justification au dossier.", "Interprétation du n° 50, qui ne vise que les loyers acquis"]
+  ];
   // Exercices déjà passés : [{ cloture: "2025-12-31", loyers: "…", … }], du plus ancien au plus récent.
   var passes = [], note = "", dernier = null;
 
@@ -449,7 +480,7 @@
       if (r.solde < 0) alertes.push("Les charges dépassent les loyers : la limite est nulle et toute la dotation est réintégrée, sans aller au-delà.");
       if (e.imputation !== null && e.imputation > r.maximum) alertes.push("Imputation ramenée au maximum possible : " + euros(r.maximum) + ".");
       else if (r.impute < r.maximum) alertes.push("Imputation inférieure au maximum : " + euros(r.maximum - r.impute) + " de plus pourraient être déduits cette année.");
-      if (r.impute && r.fiscal < 0) alertes.push("L'imputation des amortissements antérieurs crée ou augmente un déficit, à cause des charges hors limite (honoraires, CFE). À arbitrer : les amortissements se reportent sans durée, le déficit LMNP pendant dix ans.");
+      if (r.impute && r.fiscal < 0) alertes.push("L'imputation des amortissements antérieurs crée ou augmente un déficit, à cause des charges sans effet sur l'amortissement déductible (honoraires, CFE). À arbitrer : les amortissements se reportent sans durée, le déficit LMNP pendant dix ans.");
     }
     var D = r ? calculeDeficits(v) : null;
     if (D) {
@@ -624,7 +655,7 @@
 
   // ---------- Reprise d'une balance collée ----------
   var TR = window.MoteurTransmission, lue = null, choix = {}, texteLu = "";   // choix : classements corrigés par l'utilisateur
-  var POSTES = [["loyers", "Loyers"], ["externes", "Charges externes liées au bien"], ["taxes", "Impôts et taxes"], ["interets", "Intérêts d'emprunt"], ["dotation", "Dotations aux amortissements"], ["hors", "Hors limite 39 C"]];
+  var POSTES = [["loyers", "Loyers"], ["externes", "Charges externes liées au bien"], ["taxes", "Impôts et taxes"], ["interets", "Intérêts d'emprunt"], ["dotation", "Dotations aux amortissements"], ["hors", "Sans effet sur l'amortissement déductible"]];
   // Sans format imposé : celui dont les soldes s'équilibrent, sinon débit et crédit si les produits ne sont que dans la seconde colonne.
   function litBalance(texte, format) {
     if (format !== "auto") return TR.lireBalance(texte, format);
@@ -664,7 +695,22 @@
       return;
     }
     lue = { b: b, cle: cle, soldes: soldes, retenu: {}, doutes: {}, date: (b.dates || [])[cle === "p" ? 1 : 0] || "" };
-    soldes.forEach(function (l) {
+    // Produits d'abord, puis charges ; chaque groupe s'ouvre sur son total.
+    [["7", "Produits", -1], ["6", "Charges", 1]].forEach(function (g) {
+      var du = soldes.filter(function (l) { return l.compte[0] === g[0]; }), total = 0;
+      if (!du.length) return;
+      var lignes = du.map(function (l, i) { total += g[2] * l.n; return [i ? "+" : "", l.compte + " " + l.libelle, g[2] * l.n]; });
+      lignes.push(["=", "Total des " + g[1].toLowerCase(), total]);
+      var tr = document.createElement("tr"), a = document.createElement("td"), m = document.createElement("td");
+      tr.className = "groupe"; a.colSpan = 2; a.textContent = g[1]; m.className = "droite"; m.textContent = euros(total);
+      tr.appendChild(a); tr.appendChild(m); tr.appendChild(document.createElement("td")); corps.appendChild(tr);
+      M.pisteCalcul(m, { contexte: "Classement des comptes", titre: "Total des " + g[1].toLowerCase(), lignes: lignes });
+      du.forEach(ajouteCompte);
+    });
+    M.navigationFleches(corps, ".a-piste");
+    ditBalance();
+
+    function ajouteCompte(l) {
       var c = L.classe(l.compte, l.libelle), tr = document.createElement("tr"), sel = document.createElement("select");
       lue.retenu[l.compte] = choix[l.compte] || c.poste;
       if (c.doute && !choix[l.compte]) { lue.doutes[l.compte] = true; tr.className = "doute"; }
@@ -685,8 +731,7 @@
         ditBalance(); calcule();
       });
       var td = document.createElement("td"); td.appendChild(sel); tr.appendChild(td); corps.appendChild(tr);
-    });
-    ditBalance();
+    }
   }
   function ditBalance() {
     var b = lue.b, n = lue.soldes.length, a = [], s = function (x) { return x > 1 ? "s" : ""; }, doutes = Object.keys(lue.doutes).length;
@@ -694,7 +739,7 @@
     var rejets = Math.max(0, b.rejets - $("balance").value.split(/\r?\n/).filter(function (x) { return /^\s*[1-9C]\t[^A-Za-z]*$/.test(x); }).length);
     var ecart = Math.round((lue.cle === "p" ? b.ecartP : b.ecartN) * 100), t = L.reprend(lue.soldes, lue.retenu);
     $("etatBalance").textContent = n + " compte" + s(n) + " de charges et de produits lu" + s(n) + (b.sixColonnes ? ", soldes de clôture d'une balance à six colonnes" : "") + (b.retourne ? ", signes inversés" : "") + (rejets ? " ; " + rejets + " ligne" + s(rejets) + " ignorée" + s(rejets) : "") + ".";
-    if (doutes) a.push(doutes + " classement" + s(doutes) + " à vérifier dans le cadre 07.");
+    if (doutes) a.push(doutes + " classement" + s(doutes) + " à vérifier dans le cadre 06.");
     if (!lue.date) a.push("Date de clôture non lue dans la balance : vérifiez celle du cadre 01.");
     if (b.sens === "inconnu") a.push("Sens des soldes non reconnu : vérifiez les montants.");
     if (b.colonnesEnTrop) a.push(b.colonnesEnTrop + " colonnes de montants trouvées : vérifiez celle qui est reprise.");
@@ -784,6 +829,11 @@
   window.justificatifPdf = function () { return dernier ? justificatif(dernier) : null; };
 
   liste($("refs"), REFS);
+  POSTES_ANALYSES.forEach(function (x) {
+    var tr = document.createElement("tr"), f = document.createElement("small");
+    x.slice(0, 3).forEach(function (t) { var td = document.createElement("td"); td.textContent = t; tr.appendChild(td); });
+    f.textContent = x[3]; tr.lastChild.appendChild(f); $("postes").appendChild(tr);
+  });
   ["dossier", "cloture"].concat(MONTANTS, REFORME, ANTERIEURS.map(function (k) { return "def" + k; })).forEach(function (id) { $(id).addEventListener("input", calcule); $(id).addEventListener("change", calcule); });
   $("balance").value = texteLu = EXEMPLE;
   dessineBalance();
