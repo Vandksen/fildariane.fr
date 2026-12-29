@@ -28,11 +28,19 @@
   text-align: left; text-transform: none; padding-top: 26px; padding-bottom: 8px; border-bottom: 1px solid var(--blue); }
 #comptes tr.domaine:first-child th { padding-top: 12px; }
 #comptes tr.domaine .nombre { color: var(--muted); margin-left: 12px; }
-#comptes tr.domaine select.categorie { vertical-align: middle; margin-left: 16px; min-height: 28px; padding: 3px 30px 3px 10px; border: 1px solid var(--line); border-radius: var(--rayon-bouton);
-  background: var(--card) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23666' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 10px center;
-  -webkit-appearance: none; appearance: none; font: inherit; font-family: var(--sans); font-size: 12px; letter-spacing: 0; color: var(--ink); cursor: pointer; }
-#comptes tr.domaine .menu-liste { display: inline-block; width: 200px; margin-left: 16px; vertical-align: middle; }   /* la liste, une fois remplacée par celle du site */
-#comptes tr.domaine select.categorie:focus { outline: 2px solid var(--blue-texte); outline-offset: 1px; }
+/* Type d'accès du domaine : le champ à recherche du site (menuRecherche), une phrase sous chaque choix. */
+#comptes tr.domaine .menu-liste { display: inline-block; width: 160px; margin-left: 16px; vertical-align: middle; }
+#comptes tr.domaine .menu-liste input { width: 100%; box-sizing: border-box; height: 34px; min-height: 0; padding: 0 30px 0 12px; border: 1px solid var(--trait-champ); border-radius: var(--rayon-bouton);
+  background: var(--fond-champ); color: var(--ink); font-family: var(--sans); font-weight: 400; letter-spacing: 0; }
+#comptes tr.domaine .menu-liste input:focus { outline: 2px solid var(--blue-texte); outline-offset: 1px; }
+#comptes tr.domaine .menu-liste .choix-liste { right: auto; width: 380px; max-height: none; white-space: normal; }
+#comptes tr.domaine .choix-liste li .detail { font-weight: 400; }
+/* Domaine, type d'accès et « Ouvrir un outil à tous » figés à gauche ; la liste ouverte passe devant les bandes suivantes. */
+#comptes .domaine-barre { display: inline-flex; align-items: center; position: sticky; left: 0; z-index: 2; }
+#comptes .domaine-barre:focus-within { z-index: 3; }
+#comptes .ouvrir-domaine { display: inline-block; margin-left: 12px; font-family: var(--sans); letter-spacing: 0; }
+#comptes tr.domaine .ouvrir-domaine .menu-liste { margin-left: 0; width: 260px; }
+#comptes tr.domaine .ouvrir-domaine .choix-liste { width: 260px; max-height: 320px; overflow: auto; }
 /* Adresse mail sur une seule ligne, avec ses étiquettes (Admin, Bloqué) : la colonne s'élargit. */
 #comptes td:first-child { white-space: nowrap; }
 /* Colonne de contenu élargie : le tableau des comptes a une colonne par outil PRO. Les textes
@@ -43,8 +51,9 @@ main > .conteneur.prose > .lead, main > .conteneur.prose > p:not(.eyebrow) { max
 /* Tableau des comptes : il défile dans son cadre, à la hauteur de l'écran, et la ligne des titres
    (adresse, dates, outils, Admin, Bloqué) reste en haut même avec une longue liste. */
 #cadreComptes { max-height: calc(100vh - 120px); overflow: auto; overscroll-behavior: contain; }
-/* Barres verticales : entre les outils et Admin, puis entre Admin et Bloqué. */
-#tableComptes .separe { border-left: 1px solid var(--ink); }
+/* Barres verticales : entre les outils et Admin, puis entre Admin et Bloqué. Dans les titres, figés
+   en haut, elles sont une ombre intérieure : une bordure s'y coupe dès que le tableau défile. */
+#comptes .separe { border-left: 1px solid var(--ink); }
 #tableComptes thead th { vertical-align: middle; position: sticky; top: 0; z-index: 3; background: var(--fond-titres-comptes, var(--cream)); box-shadow: inset 0 -1px 0 var(--line); }
 /* L'adresse reste visible quand le tableau défile vers les derniers outils ; pas sur téléphone, où elle prendrait la place. */
 @media (min-width: 821px) {
@@ -52,6 +61,9 @@ main > .conteneur.prose > .lead, main > .conteneur.prose > p:not(.eyebrow) { max
   #comptes td:first-child { z-index: 2; box-shadow: inset -1px 0 0 var(--line); }
   #tableComptes thead th:first-child { z-index: 4; box-shadow: inset -1px -1px 0 var(--line); }
 }
+#tableComptes thead th.separe { box-shadow: inset 1px 0 0 var(--ink), inset 0 -1px 0 var(--line); }
+/* La case qui prend le focus ne se cache ni sous l'adresse figée ni sous les titres. */
+#cadreComptes { scroll-padding: 150px 20px 20px 290px; }
 /* Colonnes d'accès (un outil PRO, Admin, Bloqué) : toutes de la même largeur ; un nom d'outil
    long passe à la ligne au lieu d'élargir sa colonne. Marges égales à gauche et à droite pour
    que la coche tombe au milieu de son titre. */
@@ -79,6 +91,67 @@ main > .conteneur.prose > .lead, main > .conteneur.prose > p:not(.eyebrow) { max
 #comptes input.coche:disabled { opacity: .45; cursor: default; }
 #comptes tr.bloque td:first-child { color: var(--muted); text-decoration: line-through; }
 #comptes tr.bloque .role { display: inline-block; text-decoration: none; color: var(--rouge); }
+/* Tableau compact, sur ordinateur seulement : titres des outils à la verticale, date d'inscription
+   sous l'adresse, corbeille seule. Il tient dans l'écran dès 1 366 px, avec 13 outils. */
+#comptes .inscrit-sous { display: none; }
+@media (min-width: 821px) {
+  #tableComptes thead th { vertical-align: bottom; padding-bottom: 10px; }
+  #tableComptes .col-inscrit { display: none; }
+  /* Adresse : prend la place libre, et passe à la ligne avant le « @ » quand il en manque. */
+  #comptes tr:not(.domaine) td:first-child { min-width: 180px; white-space: normal; overflow-wrap: anywhere; line-height: 1.3; }
+  #comptes .domaine-mail { display: inline-block; overflow-wrap: anywhere; }
+  #comptes tr.bloque .domaine-mail { text-decoration: line-through; }
+  #comptes .role { white-space: nowrap; margin-left: 2px; }
+  #comptes .inscrit-sous { display: inline-block; width: 100%; white-space: nowrap; font-family: var(--mono); font-size: 11px; line-height: 1.3; color: var(--muted); }
+  #comptes tr:not(.domaine) td { padding-top: 5px; padding-bottom: 5px; }
+  #tableComptes .col-activite { padding-left: 10px; padding-right: 6px; }
+  #comptes td.centre { padding-left: 0; padding-right: 0; }
+  /* Colonnes d'accès. */
+  #tableComptes th.acces { width: 42px; min-width: 42px; max-width: 42px; padding: 8px 0 10px; vertical-align: bottom; }
+  #tableComptes th.acces.col-tous { width: 70px; min-width: 70px; max-width: 70px; }
+  #tableComptes th.acces.separe { width: 56px; min-width: 56px; max-width: 56px; }
+  #tableComptes th.col-outil > span { display: inline-block; max-height: 116px; writing-mode: vertical-rl; transform: rotate(180deg); line-height: 1.2; text-align: left; hyphens: none; vertical-align: bottom; }
+  #comptes .tout-ajouter { width: 62px; height: auto; min-height: 34px; padding: 3px 4px; white-space: normal; line-height: 1.15; text-align: center; justify-content: center; }
+  /* Supprimer : la corbeille seule, rouge au repos. */
+  #comptes .supprimer { display: inline-grid; place-items: center; width: 32px; min-width: 0; height: 32px; min-height: 0; padding: 0; border-color: transparent; background: transparent; color: var(--rouge); }
+  #comptes .supprimer .mot { display: none; }
+}
+/* Téléphone : l'adresse reste visible quand on défile vers les accès. */
+@media (max-width: 820px) {
+  #comptes tr:not(.domaine) td:first-child, #tableComptes thead th:first-child { position: sticky; left: 0; box-sizing: border-box; width: 156px; min-width: 156px; max-width: 156px; padding-right: 8px;
+    white-space: normal; overflow-wrap: break-word; line-height: 1.3; background: var(--fond-titres-comptes, var(--cream)); box-shadow: inset -1px 0 0 var(--line); }
+  #comptes tr:not(.domaine) td:first-child { z-index: 2; font-size: 14px; }
+  #tableComptes thead th:first-child { z-index: 4; box-shadow: inset -1px -1px 0 var(--line); }
+  #comptes tr:not(.domaine) td:nth-child(2), #tableComptes thead th:nth-child(2) { padding-left: 10px; }
+  #comptes .domaine-mail { display: inline-block; overflow-wrap: anywhere; }
+  #comptes tr.bloque .domaine-mail { text-decoration: line-through; }
+  #comptes .role, #comptes tr.bloque .role { margin-left: 0; display: table; }   /* étiquette sous l'adresse, sans son trait barré */
+  /* Jamais plus large que le cadre : sinon le nom du domaine glisse sous le bord. */
+  #comptes .domaine-barre .nombre { margin-left: 0; }
+  #comptes .domaine-barre { display: inline-flex; flex-wrap: wrap; gap: 6px 10px; box-sizing: border-box; max-width: calc(100vw - 48px); align-items: center; position: sticky; left: 0; z-index: 2; }
+  #comptes tr.domaine .domaine-barre .menu-liste { width: 150px; margin-left: 0; }
+  #comptes .domaine-barre:focus-within { z-index: 3; }
+  #comptes tr.domaine .menu-liste input { height: 52px; }
+  #comptes tr.domaine .menu-liste .choix-liste { width: 300px; }
+  #comptes .ouvrir-domaine { display: block; width: max-content; margin: 0; }
+  #comptes .ouvrir-domaine .btn { min-height: 52px; }
+  #comptes tr.domaine .domaine-barre .ouvrir-domaine .menu-liste, #comptes tr.domaine .ouvrir-domaine .choix-liste { width: 260px; }
+  #cadreComptes { scroll-padding: 60px 10px 10px 170px; }
+}
+/* Thème sombre : bleu clair, pour qu'un accès ouvert ressorte plus qu'un rond vide. */
+html.theme-sombre #comptes input.coche:checked:not(.blocage), html.theme-sombre #comptes input.coche:hover:not(:disabled):not(:checked) { background-color: var(--blue-texte); }
+html.theme-sombre #comptes input.coche:focus-visible { outline-color: var(--blue-texte); }
+html.theme-sombre #comptes .tout-ajouter, html.theme-sombre #comptes .ouvrir-domaine .btn { border-color: color-mix(in srgb, var(--blue-texte) 45%, transparent); }
+/* Réponse à l'invitation, sous le formulaire : ce qui s'est passé, puis les outils à ouvrir. */
+.invitation .etat-invitation { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin: 0; padding: 10px 14px; border-radius: var(--rayon-m); background: var(--voile-succes); color: var(--ink); font-size: 14px; box-sizing: border-box; }
+.invitation .etat-invitation[hidden], .invitation .suite-invitation:empty { display: none; }
+.invitation .etat-invitation.erreur { background: var(--voile-rouge); color: var(--rouge); }
+.invitation .etat-invitation.alerte { background: var(--voile-attention); }
+.invitation .etat-invitation p { margin: 0; max-width: none; overflow-wrap: anywhere; }
+.invitation .suite-invitation { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.invitation .suite-invitation .menu-liste { width: 330px; }
+.invitation .suite-invitation .menu-liste input { min-width: 0; width: 100%; box-sizing: border-box; }
+@media (max-width: 820px) { .invitation .suite-invitation, .invitation .suite-invitation .menu-liste { width: 100%; } .invitation .suite-invitation .btn { min-height: 52px; } }
 /* Journal des actions. */
 .journal-tete { display: flex; align-items: baseline; gap: 12px; margin: 40px 0 0; }
 .journal-tete h2 { margin: 0; flex: 1; }
@@ -113,6 +186,15 @@ main > .conteneur.prose > .lead, main > .conteneur.prose > p:not(.eyebrow) { max
 .annonce .etat-annonce { margin: 10px 0 0; font-size: 13px; color: var(--muted); }
 .annonce .etat-annonce:empty { display: none; }
 .message-admin .lien-mini { margin-left: 8px; background: none; border: 0; padding: 0; font: inherit; color: var(--blue-texte); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+/* Tête de page courte : le tableau commence plus haut. */
+.invitation { padding: 12px 16px; margin-top: 8px; }
+.annonce { margin-top: 10px; padding: 12px 16px; }
+.annonce:not([open]) .titre-invitation { margin: 0; }
+.outils-admin { margin-top: 16px; }
+main .mode-emploi { margin-bottom: 12px; }
+main .mode-emploi[open] { display: block; max-width: 844px; }
+main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
+@media (min-width: 821px) { main .liens-admin { display: inline-block; margin: 4px 0 12px 10px; line-height: 36px; } }
 </style>
 </head>
 <body>
@@ -130,10 +212,14 @@ main > .conteneur.prose > .lead, main > .conteneur.prose > p:not(.eyebrow) { max
   <div class="conteneur prose">
     <p class="eyebrow">Administration</p>
     <h1>Accès <em>aux outils PRO.</em></h1>
-    <p class="lead">Gérez ici les comptes et leurs accès : invitations, annonces par mail, outils ouverts, administrateurs, blocages et suppressions. Un compte apparaît dès sa première connexion. Une coche ouvre l'outil à la prochaine ouverture de la page ; un compte bloqué garde ses réglages, mais n'ouvre plus aucun outil PRO. Le journal en bas de page garde la trace de ces actions.</p>
-    <p>La coche « Admin » fait d'un compte un administrateur : il a tous les outils PRO et cette page, avec les mêmes droits que vous. Personne ne peut se retirer le rôle à soi-même (un autre administrateur doit le faire), la base garde toujours au moins un administrateur, et un compte bloqué doit être débloqué avant d'être nommé. Un administrateur ne peut être ni bloqué ni supprimé : retirez-lui d'abord le rôle.</p>
-    <p>Les rapports de la routine de contrôle (outils, documentation, idées de nouveaux outils) sont dans le <a href="journal-routine.html">journal de la routine</a>.</p>
-    <p>Les comptes du portail client (types d'accès Client et Tarifold) se gèrent aussi dans l'<a href="client-admin.html">administration du portail</a>.</p>
+    <p class="lead">Invitez une personne, puis cochez ses outils dans le tableau. Chaque coche est enregistrée aussitôt.</p>
+    <details class="mode-emploi"><summary class="btn ghost">Comment ça marche</summary>
+      <section><h2>Ouvrir un outil</h2><p>Un compte apparaît dès l'invitation, ou dès que la personne demande elle-même son premier lien de connexion. L'outil coché s'ouvre à la prochaine ouverture de la page.</p></section>
+      <section><h2>Nommer un administrateur</h2><p>Il a tous les outils PRO et cette page, avec les mêmes droits que vous. Un compte bloqué doit d'abord être débloqué. Personne ne se retire le rôle à soi-même, et il reste toujours au moins un administrateur.</p></section>
+      <section><h2>Bloquer ou supprimer</h2><p>Bloquer ferme tous les outils et garde les réglages. Supprimer efface le compte ; la même adresse peut se réinscrire, sans aucun accès. Pour écarter quelqu'un durablement, bloquez-le. Un administrateur doit d'abord perdre son rôle.</p></section>
+      <section><h2>Retrouver une action</h2><p>Le journal, en bas de page, garde la trace des accès, des invitations, des annonces, des blocages et des suppressions, avec leur auteur.</p></section>
+    </details>
+    <p class="liens-admin">Voir aussi : <a href="client-admin.html">administration du portail client</a>, <a href="journal-routine.html">journal de la routine</a></p>
 
     <div id="zoneAdmin" hidden>
       <form class="invitation" id="formInvitation">
@@ -141,7 +227,8 @@ main > .conteneur.prose > .lead, main > .conteneur.prose > p:not(.eyebrow) { max
         <label for="invite" class="sr-only">Adresse mail à inviter</label>
         <input id="invite" class="saisie-champ" type="email" autocomplete="off" spellcheck="false" inputmode="email" placeholder="prenom.nom@cabinet.fr" required>
         <button class="btn" id="inviter" type="submit">Envoyer l'invitation</button>
-        <p class="aide">La personne reçoit le mail de connexion (lien valable une heure) et son compte apparaît aussitôt dans la liste : ouvrez-lui ses outils sans attendre son premier clic.</p>
+        <p class="aide">La personne reçoit le mail de connexion (lien valable une heure). Son compte apparaît aussitôt : vous ouvrez ses outils à l'étape suivante.</p>
+        <div class="etat-invitation" id="etatInvitation" hidden><p role="status"></p><div class="suite-invitation"></div></div>
       </form>
       <details class="annonce" id="annonce">
         <summary class="titre-invitation">Annoncer un outil PRO par mail</summary>
@@ -461,8 +548,9 @@ main > .conteneur.prose > .lead, main > .conteneur.prose > p:not(.eyebrow) { max
 
   // Raccourci depuis le tableau : après l'ouverture d'un accès, proposer de prévenir la personne.
   function proposePrevenir(c, o) {
+    message("");
     var b = document.createElement("button");
-    b.type = "button"; b.className = "lien-mini"; b.textContent = "Prévenir par mail";
+    b.type = "button"; b.className = "lien-mini"; b.style.marginLeft = "0"; b.textContent = "Prévenir " + c.email + " par mail";
     b.addEventListener("click", function () {
       $("annonceOutil").value = o.cle;
       annonce.texteModifie = false; annonce.objetModifie = false;
@@ -473,73 +561,287 @@ main > .conteneur.prose > .lead, main > .conteneur.prose > p:not(.eyebrow) { max
     $("message").appendChild(b);
   }
 
+  // ---------- Actions du tableau ----------
+  // Réponse en bas de l'écran, toujours visible. defaire (facultatif) rend une promesse : le message
+  // porte alors « Annuler » (Ctrl+Z aussi), et l'annulation repasse par la base. fait : texte affiché ensuite.
+  function reponse(texte, defaire, fait) {
+    message("");
+    if (!defaire) { M.notifie(texte); return; }
+    M.annulable(texte, function () {
+      message("");
+      defaire().then(function () { M.notifie(fait); }, function (err) { M.notifie("L'annulation n'a pas été enregistrée (" + err.message + ").", { erreur: true }); });
+    }, "Annulation…");
+  }
+  function echec(texte) { message(""); M.notifie(texte, { erreur: true }); }
+
+  // Le compte dans la liste du moment : elle est relue après une invitation ou « Actualiser ».
+  function compteId(id) { return liste.filter(function (c) { return c.id === id; })[0]; }
+  function compteMail(mail) { return liste.filter(function (c) { return c.email.toLowerCase() === mail; })[0]; }
+  function domaineCompte(c) { return C.domaineDe(c.email); }
+  // Outils ouverts à un compte, ou qui lui manquent, dans l'ordre des colonnes.
+  function outilsOuverts(c) { return M.outilsPro.filter(function (o) { return c.outils.indexOf(o.cle) !== -1; }); }
+  function outilsManquants(c) { return M.outilsPro.filter(function (o) { return c.outils.indexOf(o.cle) === -1; }); }
+  function noms(outils) { return outils.map(function (o) { return o.nom; }).join(", "); }
+
+  // Ouvre ou ferme un accès dans la base, puis dans la liste. Promesse.
+  function regleAcces(id, cle, ouvrir) {
+    return (ouvrir ? C.donneAcces(id, cle) : C.retireAcces(id, cle)).then(function () {
+      var c = compteId(id);
+      if (!c) return;
+      c.outils = c.outils.filter(function (x) { return x !== cle; });
+      if (ouvrir) c.outils.push(cle);
+    });
+  }
+  // Lot d'accès : gestes = [{ id, email, outil }]. Un refus n'annule pas les autres. Rend { faits, rates }.
+  function lotAcces(gestes, ouvrir) {
+    var r = { faits: [], rates: [] };
+    return Promise.all(gestes.map(function (g) {
+      return regleAcces(g.id, g.outil.cle, ouvrir).then(function () { r.faits.push(g); }, function () { r.rates.push(g); });
+    })).then(function () { apresAcces(); return r; });
+  }
+  function apresAcces() {
+    affiche();
+    if (annonce.outil) afficheDestinataires();
+    chargeJournal();
+  }
+  // Referme ce qu'un lot vient d'ouvrir : l'échec est dit s'il en reste.
+  function refermeLot(faits) {
+    return lotAcces(faits, false).then(function (r) {
+      if (r.rates.length) throw new Error("restent ouverts : " + r.rates.map(function (g) { return g.email + ", " + g.outil.nom; }).join(" ; "));
+    });
+  }
+
   // Ouvre au compte tous les outils PRO qu'il n'a pas, après confirmation. Un accès refusé par la base
   // n'annule pas les autres : le message dit lesquels manquent.
   function toutAjouter(c, bouton) {
-    var aOuvrir = M.outilsPro.filter(function (o) { return c.outils.indexOf(o.cle) === -1; }), n = aOuvrir.length;
-    M.confirmer("Ouvrir tous les outils PRO ?", c.email + (n > 1 ? " : " + n + " accès seront ajoutés (" : " : un accès sera ajouté (") + aOuvrir.map(function (o) { return o.nom; }).join(", ") + ").", "Tout ajouter", function () {
-      var rates = [];
+    var aOuvrir = outilsManquants(c), n = aOuvrir.length;
+    M.confirmer("Ouvrir tous les outils PRO ?", c.email + (n > 1 ? " : " + n + " accès seront ajoutés (" : " : un accès sera ajouté (") + noms(aOuvrir) + ")." +
+      (c.bloque ? " Ce compte est bloqué : rien ne s'ouvrira avant son déblocage." : ""), "Tout ajouter", function () {
       bouton.disabled = true;
-      Promise.all(aOuvrir.map(function (o) {
-        return C.donneAcces(c.id, o.cle).then(function () { if (c.outils.indexOf(o.cle) === -1) c.outils.push(o.cle); }, function () { rates.push(o.nom); });
-      })).then(function () {
-        affiche();
-        if (annonce.outil) afficheDestinataires();
-        message(rates.length ? "Accès non enregistrés pour " + c.email + " : " + rates.join(", ") + ". Réessayez." : "Tous les outils PRO sont ouverts : " + c.email + ".", rates.length > 0);
-        chargeJournal();
+      lotAcces(aOuvrir.map(function (o) { return { id: c.id, email: c.email, outil: o }; }), true).then(function (r) {
+        if (r.rates.length) { echec("Accès non enregistrés pour " + c.email + " : " + noms(r.rates.map(function (g) { return g.outil; })) + ". Réessayez."); return; }
+        var s = n > 1 ? "s" : "";
+        reponse(n + " accès " + (c.bloque ? "enregistré" + s + ", compte toujours bloqué : " : "ouvert" + s + " : ") + c.email + ".",
+          function () { return refermeLot(r.faits); }, n > 1 ? n + " accès refermés." : "Accès refermé.");
       });
     });
   }
 
+  // Coche d'un outil : enregistrée aussitôt, et rattrapable.
+  function changeAcces(c, o, b, apres) {
+    var donne = b.checked;
+    b.disabled = true;
+    regleAcces(c.id, o.cle, donne).then(function () {
+      apres();
+      majOuvrirDomaine();
+      if (annonce.outil === o.cle) afficheDestinataires();
+      chargeJournal();
+      reponse((donne ? (c.bloque ? "Accès enregistré, compte toujours bloqué : " : "Accès ouvert : ") : "Accès fermé : ") + c.email + ", " + o.nom + ".",
+        function () { return regleAcces(c.id, o.cle, !donne).then(apresAcces); }, donne ? "Accès refermé." : "Accès rétabli.");
+      if (donne && !c.bloque) proposePrevenir(c, o);
+    }, function (err) {
+      b.checked = !donne;
+      echec("La modification n'a pas été enregistrée (" + err.message + ").");
+    }).then(function () { b.disabled = false; rendFocus(); });
+  }
+
+  // Bloquer se confirme (l'effet frappe la personne aussitôt) ; débloquer est immédiat, et se rattrape.
+  function regleBlocage(id, bloquer) {
+    return C.bloqueCompte(id, bloquer).then(function () {
+      var c = compteId(id);
+      if (c) c.bloque = bloquer;
+      affiche();
+      chargeJournal();
+    });
+  }
+  function changeBlocage(c, b) {
+    var bloquer = b.checked, n = outilsOuverts(c).length;
+    var enregistre = function () {
+      b.disabled = true;
+      regleBlocage(c.id, bloquer).then(function () {
+        if (bloquer) reponse("Compte bloqué : " + c.email + ".");
+        else reponse("Compte débloqué : " + c.email + ".", function () { return regleBlocage(c.id, true); }, "Compte de nouveau bloqué.");
+      }, function (err) {
+        b.checked = !bloquer; b.disabled = false; rendFocus();
+        echec("La modification n'a pas été enregistrée (" + err.message + ").");
+      });
+    };
+    if (!bloquer) { enregistre(); return; }
+    b.checked = false;   // rien ne change avant la confirmation
+    M.confirmer("Bloquer ce compte ?", c.email + " : la personne pourra encore se connecter, mais n'ouvrira plus aucun outil PRO ni outil du portail client." +
+      (n ? (n > 1 ? " Ses " + n + " accès restent enregistrés : ils reviendront" : " Son accès reste enregistré : il reviendra") + " si vous la débloquez." : ""), "Bloquer", enregistre, true);
+  }
+
+  // Ce que garde un administrateur à qui l'on retire le rôle : ses accès enregistrés, pas les coches
+  // affichées (elles sont toutes pleines tant qu'il est administrateur).
+  function apresRetrait(c) {
+    var g = outilsOuverts(c), t = M.outilsPro.length;
+    return g.length ? "Sur les " + t + " outils PRO, il en gardera " + g.length + " : " + noms(g) + "."
+                    : "Il perdra aussi les " + t + " outils PRO : aucun n'est enregistré à son nom. Cochez ensuite ceux qu'il doit garder.";
+  }
+
+  // ---------- Ouvrir un outil à tout un domaine ----------
+  // Adresses grand public : des inconnus entre eux, ni collègues ni ouverture en lot.
+  function domainePublic(d) { return /^(gmail|googlemail|outlook|hotmail|live|msn|yahoo|icloud|me|orange|wanadoo|free|sfr|neuf|laposte|bbox|proton|protonmail|gmx|aol)\.[a-z.]+$/.test(d); }
+  var bandes = {};   // domaine : sa bande dans le tableau
+  // Comptes du domaine sans accès à l'outil ; ni administrateur (il a tout), ni compte bloqué.
+  function sansAcces(d, o) { return liste.filter(function (c) { return domaineCompte(c) === d && !c.admin && !c.bloque && c.outils.indexOf(o.cle) === -1; }); }
+  // Pour un seul compte, sa coche suffit : l'outil n'est proposé qu'à partir de deux.
+  function outilsEnLot(d) { return M.outilsPro.filter(function (o) { return sansAcces(d, o).length > 1; }); }
+  function majOuvrirDomaine() {
+    var recherche = !!$("filtre").value.trim();   // une recherche cache des comptes : pas d'action sur ce qu'on ne voit pas
+    Object.keys(bandes).forEach(function (d) {
+      var b = bandes[d].querySelector(".ouvrir-domaine"), utile = !recherche && !domainePublic(d) && outilsEnLot(d).length;
+      if (!utile) { if (b) b.remove(); return; }
+      if (b) return;
+      b = document.createElement("span"); b.className = "ouvrir-domaine";
+      var bt = document.createElement("button");
+      bt.type = "button"; bt.className = "btn ghost petit"; bt.textContent = "Ouvrir un outil à tous";
+      bt.setAttribute("aria-label", "Ouvrir un outil à tous les comptes de " + d);
+      bt.addEventListener("click", function () { menuDomaine(b, bt, d); });
+      b.appendChild(bt);
+      bandes[d].appendChild(b);
+    });
+  }
+  // Le bouton laisse la place à la liste des outils (menu à recherche du site), puis revient.
+  function menuDomaine(cadre, bt, d) {
+    var s = document.createElement("select"), v = new Option("", "");
+    s.className = "saisie-champ";
+    s.setAttribute("aria-label", "Outil à ouvrir aux comptes de " + d);
+    s.setAttribute("data-placeholder", "Quel outil ouvrir ?");
+    v.disabled = true; s.add(v);
+    outilsEnLot(d).forEach(function (o) { var x = new Option(o.nom, o.cle); x.setAttribute("data-detail", sansAcces(d, o).length + " comptes sans accès"); s.add(x); });
+    s.value = ""; bt.hidden = true; cadre.appendChild(s);
+    var ferme = function () { var m = cadre.querySelector(".menu-liste"); if (m) m.remove(); bt.hidden = false; };
+    s.addEventListener("change", function () {
+      var o = M.outilsPro.filter(function (x) { return x.cle === s.value; })[0];
+      if (o) setTimeout(function () { ferme(); bt.focus({ preventScroll: true }); ouvreDomaine(d, o); }, 0);
+    });
+    setTimeout(function () {   // menuRecherche a remplacé la liste
+      var champ = cadre.querySelector(".menu-liste input");
+      if (!champ) return;
+      champ.addEventListener("keydown", function (e) { if (e.key === "Escape") setTimeout(function () { ferme(); bt.focus({ preventScroll: true }); }, 0); });
+      champ.addEventListener("blur", function () { setTimeout(ferme, 150); });
+      champ.focus({ preventScroll: true });
+    }, 0);
+  }
+  function ouvreDomaine(d, o) {
+    var l = sansAcces(d, o), n = l.length;
+    var bloques = liste.filter(function (c) { return domaineCompte(c) === d && c.bloque && c.outils.indexOf(o.cle) === -1; }).length;
+    if (!n) return;
+    M.confirmer("Ouvrir " + o.nom + " à " + n + " comptes ?", d + " : " + l.map(function (c) { return c.email; }).join(", ") + "." +
+      (bloques ? (bloques > 1 ? " Les comptes bloqués ne sont pas concernés." : " Le compte bloqué n'est pas concerné.") : ""), "Ouvrir à " + n + " comptes", function () {
+      lotAcces(l.map(function (c) { return { id: c.id, email: c.email, outil: o }; }), true).then(function (r) {
+        var ok = r.faits.length;
+        if (r.rates.length) {
+          echec(o.nom + " non ouvert à " + r.rates.map(function (g) { return g.email; }).join(", ") + "." +
+            (ok ? " Ouvert " + (ok > 1 ? "aux " + ok + " autres." : "à " + r.faits[0].email + ".") : "") + " Réessayez.");
+          return;
+        }
+        reponse(o.nom + " ouvert à " + ok + " comptes de " + d + ".", function () { return refermeLot(r.faits); }, ok + " accès refermés.");
+      });
+    }, true);
+  }
+
+  // ---------- Clavier ----------
+  // Un seul arrêt de tabulation pour les cases du tableau, puis les flèches. Après un enregistrement ou
+  // un nouveau dessin, le focus revient sur la même case, repérée par son nom accessible.
+  var CASES = "input.coche:not(:disabled), .tout-ajouter, .supprimer", dernier = "";
+  function parNom(selecteur, nom) { return Array.prototype.filter.call($("comptes").querySelectorAll(selecteur), function (x) { return x.getAttribute("aria-label") === nom; })[0]; }
+  function prepareClavier() {
+    M.navigationFleches($("comptes"), CASES);
+    var ici = dernier && parNom(CASES, dernier);
+    if (ici) Array.prototype.forEach.call($("comptes").querySelectorAll(CASES), function (x) { x.tabIndex = x === ici ? 0 : -1; });
+  }
+  function rendFocus() {
+    if (!dernier || document.activeElement !== document.body || document.querySelector("dialog[open]")) return;
+    var x = parNom(CASES, dernier), champ = !x && parNom(".menu-liste input", dernier);
+    if (x) x.focus({ preventScroll: true });
+    else if (champ) { champ.focus({ preventScroll: true }); champ.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); }   // le champ s'ouvre au focus : on le referme
+  }
+  $("comptes").addEventListener("focusin", function (e) { dernier = e.target.getAttribute("aria-label") || ""; });
+  document.addEventListener("pointerdown", function (e) { if (!$("comptes").contains(e.target)) dernier = ""; }, true);
+
   function entetes() {
     var tr = $("entetes");
     tr.textContent = "";
-    [["Adresse mail", ""], ["Inscrit le", ""], ["Dernière activité", ""], ["Tous les outils", "centre acces"]].concat(M.outilsPro.map(function (o) { return [o.nom, "centre acces"]; }))
+    [["Adresse mail", ""], ["Inscrit le", "col-inscrit"], ["Dernière activité", "col-activite"], ["Tous les outils", "centre acces col-tous"]].concat(M.outilsPro.map(function (o) { return [o.nom, "centre acces col-outil"]; }))
       .concat([["Admin", "centre acces separe"], ["Bloqué", "centre acces separe"], ["", "centre"]]).forEach(function (c) {
-      var th = document.createElement("th");
-      th.textContent = c[0];
+      var th = document.createElement("th"), s = document.createElement("span");   // le <span> porte le titre vertical
+      s.textContent = c[0];
+      th.appendChild(s);
       if (c[1]) th.className = c[1];
       tr.appendChild(th);
     });
   }
 
-  // Type d'accès d'un domaine : Aucun, Cabinet (logo ARIANE EXPERTS sur les PDF, Word et Excel de ses comptes connectés),
-  // Externe, Client ou Tarifold (Client et Tarifold ouvrent leur espace dans le
-  // portail client.html). Le choix est enregistré aussitôt ; s'il touche le domaine de
+  // Type d'accès d'un domaine. Il n'ouvre ni ne ferme aucun outil PRO (seules les coches comptent) :
+  // chaque choix dit son effet réel. Le choix est enregistré aussitôt ; s'il touche le domaine de
   // l'administrateur lui-même, son affichage change tout de suite.
-  var TYPES_ACCES = [["", "Aucun accès"], ["cabinet", "Cabinet"], ["externe", "Externe"], ["client", "Client"], ["tarifold", "Tarifold"]];
+  var TYPES_ACCES = [
+    ["", "Aucun type", "Aucun effet. Les outils PRO se cochent compte par compte."],
+    ["cabinet", "Cabinet", "Logo ARIANE EXPERTS sur les PDF, Word et Excel. Masque certains outils du site."],
+    ["externe", "Externe", "Aucun effet sur le site. Badge « Accès Externe » dans le portail client, tant qu'aucun outil n'y est affecté."],
+    ["client", "Client", "Aucun effet sur le site. Badge « Accès Client » dans le portail client."],
+    ["tarifold", "Tarifold", "Aucun effet sur le site. Portail client au logo et aux couleurs de Tarifold."],
+    ["era", "ERA@C3", "Aucun effet sur le site. Portail client au logo et aux couleurs d'ERA@C3."]
+  ];
+  function nomType(v) { return TYPES_ACCES.filter(function (t) { return t[0] === v; }).map(function (t) { return t[1]; })[0] || v; }
+  function regleCategorie(domaine, v) {
+    return C.definitCategorie(domaine, v).then(function () {
+      if (v) categories[domaine] = v; else delete categories[domaine];
+      affiche();
+      var moi = (C.session() || {}).email;
+      if (moi && C.domaineDe(moi) === domaine) C.profil().catch(function () {});
+    });
+  }
   function choixCategorie(domaine) {
     var sel = document.createElement("select"), actuelle = categories[domaine] || "";
     sel.className = "categorie";
     sel.setAttribute("aria-label", "Type d'accès du domaine " + domaine);
-    sel.title = "Cabinet : logo ARIANE EXPERTS sur les documents exportés et tous les espaces du portail client. Client et Tarifold : leur espace dans le portail. Externe : site public et outils communs du portail. Aucun : site public.";
     TYPES_ACCES.forEach(function (choix) {
-      var o = document.createElement("option");
-      o.value = choix[0]; o.textContent = choix[1];
+      var o = new Option(choix[1], choix[0]);
+      o.setAttribute("data-detail", choix[2]);
       sel.appendChild(o);
     });
     sel.value = actuelle;
     sel.addEventListener("change", function () {
-      var v = sel.value, lib = sel.options[sel.selectedIndex].textContent;
-      if (v === (categories[domaine] || "")) return;
+      var v = sel.value, avant = categories[domaine] || "";
+      if (v === avant) return;
       sel.disabled = true;
-      C.definitCategorie(domaine, v).then(function () {
-        if (v) categories[domaine] = v; else delete categories[domaine];
-        affiche();
-        message("Type d'accès de " + domaine + " : " + lib.toLowerCase() + ".");
-        var moi = (C.session() || {}).email;
-        if (moi && C.domaineDe(moi) === domaine) C.profil().catch(function () {});
+      regleCategorie(domaine, v).then(function () {
+        reponse("Type d'accès du domaine " + domaine + " : " + nomType(v) + ".", function () { return regleCategorie(domaine, avant); }, "Type d'accès remis : " + nomType(avant) + ".");
       }, function (err) {
         sel.disabled = false; sel.value = categories[domaine] || "";
-        message("Le type d'accès n'a pas été enregistré (" + (/check|violates/i.test(err.message) ? "la base n'accepte pas encore ce type : relancez scripts/supabase.sql dans l'éditeur SQL de Supabase" : err.message) + ").", true);
+        echec("Le type d'accès n'a pas été enregistré (" + (/check|violates/i.test(err.message) ? "la base n'accepte pas encore ce type : relancez scripts/supabase.sql dans l'éditeur SQL de Supabase" : err.message) + ").");
       });
     });
     return sel;
   }
+  // La liste ouverte tient en entier dans le cadre du tableau : décalée vers la gauche, puis ramenée en hauteur.
+  function placeListe(e) {
+    var m = e.target.closest("tr.domaine .menu-liste"), cadre = $("cadreComptes");
+    if (!m) return;
+    setTimeout(function () {
+      var ul = m.querySelector(".choix-liste");
+      if (!ul || ul.hidden) return;
+      ul.style.left = "0px";
+      var k = m.getBoundingClientRect().width / m.offsetWidth || 1, c = cadre.getBoundingClientRect(), r = ul.getBoundingClientRect();
+      var trop = r.right - (c.left + cadre.clientWidth * k) + 4;
+      if (trop > 0) ul.style.left = -Math.min(trop, r.left - c.left) / k + "px";
+      r = ul.getBoundingClientRect();
+      var bas = r.bottom - (c.top + cadre.clientHeight * k) + 8;
+      if (bas > 0) cadre.scrollTop += bas / k;
+      var sous = ul.getBoundingClientRect().bottom - window.innerHeight + 8;   // puis dans l'écran
+      if (sous > 0) window.scrollBy(0, sous);
+    }, 30);
+  }
+  ["focusin", "click", "keyup"].forEach(function (t) { $("comptes").addEventListener(t, placeListe); });
 
   function affiche() {
     var q = $("filtre").value.trim().toLowerCase(), corps = $("comptes"), n = 0;
     corps.textContent = "";
+    bandes = {};
     // Comptes regroupés par domaine de l'adresse mail (cabinet, client…), domaines et adresses par ordre
     // alphabétique ; chaque groupe s'ouvre sur une ligne qui porte le domaine et son nombre de comptes.
     var domaine = function (c) { var e = c.email.toLowerCase(); return e.slice(e.indexOf("@") + 1); };
@@ -557,25 +859,36 @@ main > .conteneur.prose > .lead, main > .conteneur.prose > p:not(.eyebrow) { max
         var trg = document.createElement("tr"), tdg = document.createElement("th"), nb = document.createElement("span");
         trg.className = "domaine";
         tdg.colSpan = colonnes; tdg.scope = "colgroup";
-        tdg.textContent = groupe;
+        var bande = bandes[groupe] = document.createElement("div");
+        bande.className = "domaine-barre";
+        bande.textContent = groupe;
         nb.className = "nombre"; nb.textContent = parDomaine[groupe] + (parDomaine[groupe] > 1 ? " comptes" : " compte");
-        tdg.appendChild(nb);
-        if (tableCategories) tdg.appendChild(choixCategorie(groupe));
+        bande.appendChild(nb);
+        if (tableCategories) bande.appendChild(choixCategorie(groupe));
+        tdg.appendChild(bande);
         trg.appendChild(tdg);
         corps.appendChild(trg);
       }
       var tr = document.createElement("tr"), td = document.createElement("td");
-      td.textContent = c.email;
+      // L'adresse se coupe au besoin avant le « @ ».
+      var coupe = c.email.indexOf("@"), suite = document.createElement("span");
+      td.textContent = c.email.slice(0, coupe);
+      suite.className = "domaine-mail"; suite.textContent = c.email.slice(coupe);
+      td.appendChild(suite);
       tr.className = (c.bloque ? "bloque" : "") + (c.email.toLowerCase() === nouveau ? " nouveau" : "");
-      if (c.admin) { var r = document.createElement("span"); r.className = "role"; r.textContent = "Admin"; r.title = "Administrateur : accès à tous les outils PRO"; td.appendChild(r); }
-      if (c.bloque) { var e = document.createElement("span"); e.className = "role"; e.textContent = "Bloqué"; e.title = "Compte bloqué : aucun outil PRO"; td.appendChild(e); }
+      if (c.admin) { var r = document.createElement("span"); r.className = "role"; r.textContent = "Admin"; r.title = "Administrateur : accès à tous les outils PRO"; td.append(" ", r); }
+      if (c.bloque) { var e = document.createElement("span"); e.className = "role"; e.textContent = "Bloqué"; e.title = "Compte bloqué : aucun outil PRO"; td.append(" ", e); }
       tr.appendChild(td);
       td = document.createElement("td");
-      td.className = "date"; td.textContent = dateFr(c.creeLe);
+      // Date d'inscription : sous l'adresse sur ordinateur, dans sa colonne sur téléphone.
+      var inscrit = document.createElement("span");
+      inscrit.className = "inscrit-sous"; inscrit.textContent = "inscrit le " + dateFr(c.creeLe);
+      tr.firstChild.appendChild(inscrit);
+      td.className = "date col-inscrit"; td.textContent = dateFr(c.creeLe);
       tr.appendChild(td);
       // Dernier jour où le compte a utilisé le site (connexion, ou page ouverte une fois connecté).
       td = document.createElement("td");
-      td.className = "date";
+      td.className = "date col-activite";
       if (c.vuLe && vuAujourdhui(c.vuLe)) {
         var aj = document.createElement("span"); aj.className = "aujourdhui"; aj.textContent = "Aujourd'hui";
         td.appendChild(aj);
@@ -592,6 +905,7 @@ main > .conteneur.prose > .lead, main > .conteneur.prose > p:not(.eyebrow) { max
         var bt = document.createElement("button");
         bt.type = "button"; bt.className = "btn ghost petit tout-ajouter"; bt.textContent = "Tout ajouter";
         bt.setAttribute("aria-label", "Ouvrir tous les outils PRO à " + c.email);
+        bt.tabIndex = -1;   // atteint par les flèches
         bt.addEventListener("click", function () { toutAjouter(c, bt); });
         ct.appendChild(bt);
       };
@@ -604,22 +918,8 @@ main > .conteneur.prose > .lead, main > .conteneur.prose > p:not(.eyebrow) { max
         b.checked = c.admin || c.outils.indexOf(o.cle) !== -1;
         b.disabled = c.admin;   // un administrateur a déjà tout
         b.setAttribute("aria-label", "Accès de " + c.email + " à " + o.nom);
-        b.addEventListener("change", function () {
-          var donne = b.checked;
-          b.disabled = true;
-          (donne ? C.donneAcces(c.id, o.cle) : C.retireAcces(c.id, o.cle)).then(function () {
-            c.outils = c.outils.filter(function (x) { return x !== o.cle; });
-            if (donne) c.outils.push(o.cle);
-            dessineTout();
-            message((donne ? "Accès ouvert" : "Accès fermé") + " : " + c.email + ", " + o.nom + ".");
-            if (donne && !c.bloque) proposePrevenir(c, o);
-            if (annonce.outil === o.cle) afficheDestinataires();
-            chargeJournal();
-          }, function (err) {
-            b.checked = !donne;
-            message("La modification n'a pas été enregistrée (" + err.message + ").", true);
-          }).then(function () { b.disabled = false; });
-        });
+        b.title = o.nom;
+        b.addEventListener("change", function () { changeAcces(c, o, b, dessineTout); });
         cell.appendChild(b);
         tr.appendChild(cell);
       });
@@ -641,24 +941,24 @@ main > .conteneur.prose > .lead, main > .conteneur.prose > p:not(.eyebrow) { max
         var titre = nommer ? "Nommer ce compte administrateur ?" : "Retirer le rôle d'administrateur ?";
         var texte = nommer
           ? c.email + " : ce compte pourra gérer tous les accès, nommer d'autres administrateurs ou leur retirer le rôle, bloquer ou supprimer des comptes et lire le journal. Il aura accès à tous les outils PRO. Ne nommez qu'une personne de confiance."
-          : c.email + " : ce compte ne pourra plus gérer les accès ni ouvrir cette page. Il garde les outils PRO cochés pour lui dans ce tableau, et ceux-là seulement.";
+          : c.email + " : ce compte ne pourra plus gérer les accès ni ouvrir cette page. " + apresRetrait(c);
         M.confirmer(titre, texte, nommer ? "Nommer administrateur" : "Retirer le rôle", function () {
           ba.disabled = true;
           C.definitAdmin(c.id, nommer).then(function () {
             c.admin = nommer;
             affiche();
-            message((nommer ? "Administrateur nommé" : "Rôle d'administrateur retiré") + " : " + c.email + ".");
+            reponse((nommer ? "Administrateur nommé" : "Rôle d'administrateur retiré") + " : " + c.email + ".");
             chargeJournal();
           }, function (err) {
-            ba.disabled = false;
-            message(err.statut === 404 ? "La fonction n'est pas encore installée : relancez scripts/supabase.sql dans l'éditeur SQL de Supabase."
-                                       : "La modification n'a pas été enregistrée (" + err.message + ").", true);
+            ba.disabled = false; rendFocus();
+            echec(err.statut === 404 ? "La fonction n'est pas encore installée : relancez scripts/supabase.sql dans l'éditeur SQL de Supabase."
+                                       : "La modification n'a pas été enregistrée (" + err.message + ").");
           });
         });
       });
       ca.appendChild(ba);
       tr.appendChild(ca);
-      // Blocage : le compte garde ses accès réglés, mais plus aucun outil PRO ne s'ouvre.
+      // Blocage : le compte garde ses accès enregistrés, mais plus aucun outil PRO ne s'ouvre.
       var cb = document.createElement("td"), bb = document.createElement("input");
       cb.className = "centre separe";
       bb.type = "checkbox"; bb.className = "coche blocage";
@@ -666,19 +966,7 @@ main > .conteneur.prose > .lead, main > .conteneur.prose > p:not(.eyebrow) { max
       bb.disabled = c.admin;   // un administrateur ne se bloque pas
       if (c.admin) bb.title = "Un administrateur ne peut pas être bloqué : retirez-lui d'abord le rôle";
       bb.setAttribute("aria-label", "Bloquer le compte " + c.email);
-      bb.addEventListener("change", function () {
-        var bloquer = bb.checked;
-        bb.disabled = true;
-        C.bloqueCompte(c.id, bloquer).then(function () {
-          c.bloque = bloquer;
-          affiche();
-          message((bloquer ? "Compte bloqué" : "Compte débloqué") + " : " + c.email + ".");
-          chargeJournal();
-        }, function (err) {
-          bb.checked = !bloquer; bb.disabled = false;
-          message("La modification n'a pas été enregistrée (" + err.message + ").", true);
-        });
-      });
+      bb.addEventListener("change", function () { changeBlocage(c, bb); });
       cb.appendChild(bb);
       tr.appendChild(cb);
       // Suppression, après confirmation.
@@ -686,7 +974,8 @@ main > .conteneur.prose > .lead, main > .conteneur.prose > p:not(.eyebrow) { max
       cs.className = "centre";
       if (!c.admin) {
         var bs = document.createElement("button");
-        bs.type = "button"; bs.className = "btn ghost petit danger supprimer"; bs.innerHTML = M.icone("supprimer", 16) + "Supprimer";
+        bs.type = "button"; bs.className = "btn ghost petit danger supprimer"; bs.innerHTML = M.icone("supprimer", 16) + '<span class="mot">Supprimer</span>';
+        bs.title = "Supprimer le compte";
         bs.setAttribute("aria-label", "Supprimer le compte " + c.email);
         bs.addEventListener("click", function () {
           M.confirmer("Supprimer ce compte ?", c.email + " : le compte et ses accès seront effacés, sans retour possible. La même adresse pourra se réinscrire, sans aucun accès ; pour l'écarter durablement, bloquez-la plutôt.", "Supprimer", function () {
@@ -694,11 +983,11 @@ main > .conteneur.prose > .lead, main > .conteneur.prose > p:not(.eyebrow) { max
             C.supprimeCompte(c.id).then(function () {
               liste = liste.filter(function (x) { return x.id !== c.id; });
               affiche();
-              message("Compte supprimé : " + c.email + ".");
+              reponse("Compte supprimé : " + c.email + ".");
               chargeJournal();
             }, function (err) {
-              bs.disabled = false;
-              message("Le compte n'a pas été supprimé (" + err.message + ").", true);
+              bs.disabled = false; rendFocus();
+              echec("Le compte n'a pas été supprimé (" + err.message + ").");
             });
           });
         });
@@ -707,6 +996,9 @@ main > .conteneur.prose > .lead, main > .conteneur.prose > p:not(.eyebrow) { max
       tr.appendChild(cs);
       corps.appendChild(tr);
     });
+    majOuvrirDomaine();
+    prepareClavier();
+    setTimeout(rendFocus, 0);   // après le remplacement des listes par menuRecherche
     var nd = Object.keys(parDomaine).length;
     $("compteur").textContent = n + (n > 1 ? " comptes" : " compte") + (q ? " sur " + liste.length : "") +
       (nd ? ", " + nd + (nd > 1 ? " domaines" : " domaine") : "");
@@ -736,31 +1028,119 @@ main > .conteneur.prose > .lead, main > .conteneur.prose > p:not(.eyebrow) { max
     }).catch(function (err) { message("Les comptes n'ont pas pu être lus (" + err.message + ").", true); });
   }
 
-  // Invitation : le mail part, puis la liste est relue pour montrer le nouveau compte.
+  // ---------- Invitation ----------
+  // Le mail part, la liste est relue, puis la réponse s'affiche sous le formulaire : ce qui s'est
+  // passé, et le choix des outils (ceux d'un collègue, ou un par un dans le tableau). La page ne bouge pas.
+  var invite = "";   // adresse invitée, celle dont parle l'encart
+  function encart(texte, genre) {
+    var b = $("etatInvitation");
+    b.hidden = !texte;
+    b.className = "etat-invitation" + (genre ? " " + genre : "");
+    b.firstElementChild.textContent = texte || "";
+    b.lastElementChild.textContent = "";
+  }
+  function boutonEncart(texte, faire) {
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "btn ghost petit"; b.textContent = texte;
+    b.addEventListener("click", faire);
+    $("etatInvitation").lastElementChild.appendChild(b);
+  }
+  function nbOutils(n) { return n + (n > 1 ? " outils" : " outil"); }
+  // Mène à la ligne du compte, le curseur sur sa première case.
+  function boutonLigne(texte) {
+    boutonEncart(texte, function () {
+      var c = compteMail(invite);
+      if (!c) return;
+      if ($("filtre").value) { $("filtre").value = ""; affiche(); }
+      var x = parNom("input.coche", "Accès de " + c.email + " à " + M.outilsPro[0].nom);
+      if (!x) return;
+      $("cadreComptes").scrollLeft = 0;
+      x.closest("tr").scrollIntoView({ block: "center" });
+      (x.closest("tr").querySelector(".tout-ajouter, input.coche:not(:disabled)") || x).focus({ preventScroll: true });
+    });
+  }
+  // « Mêmes outils que… » : collègues du même domaine, ni administrateur ni bloqué, qui ont un outil de plus.
+  function menuCollegues(c) {
+    var d = domaineCompte(c), manque = outilsManquants(c).map(function (o) { return o.cle; });
+    if (domainePublic(d)) return;
+    var l = liste.filter(function (x) { return x.id !== c.id && domaineCompte(x) === d && !x.admin && !x.bloque && outilsOuverts(x).some(function (o) { return manque.indexOf(o.cle) !== -1; }); });
+    if (!l.length) return;
+    var s = document.createElement("select"), v = new Option("", "");
+    s.className = "saisie-champ";
+    s.setAttribute("aria-label", "Mêmes outils que…"); s.setAttribute("data-placeholder", "Mêmes outils que…");
+    v.disabled = true; s.add(v);
+    l.forEach(function (x) { var o = new Option(x.email, x.id); o.setAttribute("data-detail", nbOutils(outilsOuverts(x).length)); s.add(o); });
+    s.value = "";
+    $("etatInvitation").lastElementChild.appendChild(s);
+    s.addEventListener("change", function () {
+      var m = compteId(s.value);
+      if (!m) return;
+      s.value = "";
+      var ajout = outilsOuverts(m).filter(function (o) { return manque.indexOf(o.cle) !== -1; });
+      M.confirmer("Ouvrir " + nbOutils(ajout.length) + " à ce compte ?", c.email + " aura les mêmes outils que " + m.email + " : " + noms(ajout) + ".", "Ouvrir " + nbOutils(ajout.length), function () { ouvreInvite(c, ajout, []); }, true);
+    });
+  }
+  function ouvreInvite(c, outils, deja) {
+    encart("Ouverture des outils…");
+    lotAcces(outils.map(function (o) { return { id: c.id, email: c.email, outil: o }; }), true).then(function (r) {
+      var faits = deja.concat(r.faits), n = faits.length, non = r.rates.map(function (g) { return g.outil; });
+      if (!non.length) encart(nbOutils(n) + (n > 1 ? " ouverts à " : " ouvert à ") + c.email + ".");
+      else {
+        encart((n ? nbOutils(n) + (n > 1 ? " ouverts" : " ouvert") + " sur " + (n + non.length) + " à " + c.email + ". " : "Aucun outil ouvert à " + c.email + ". ") +
+          "Non enregistré" + (non.length > 1 ? "s" : "") + " : " + noms(non) + ".", "erreur");
+        boutonEncart("Réessayer", function () { ouvreInvite(c, non, faits); });
+      }
+      if (n) boutonEncart("Annuler", function () {
+        encart("Annulation…");
+        refermeLot(faits).then(function () {
+          encart(nbOutils(n) + (n > 1 ? " refermés" : " refermé") + ". L'invitation de " + c.email + " reste valable.");
+          suiteInvitation();
+        }, function (err) { encart("Annulation incomplète, " + err.message + ".", "erreur"); boutonLigne("Voir ses outils"); });
+      });
+      boutonLigne("Voir ses outils");
+    });
+  }
+  function suiteInvitation() {
+    var c = compteMail(invite);
+    if (c && outilsManquants(c).length) menuCollegues(c);
+    boutonLigne("Choisir ses outils");
+  }
+  function inviteReussie(connu) {
+    var c = compteMail(invite);
+    if (!c) { encart("Invitation envoyée à " + invite + ", mais la liste n'a pas pu être relue. Cliquez sur « Actualiser » pour voir son compte."); return; }
+    if (!connu) { encart("Invitation envoyée à " + invite + ". Il reste à ouvrir ses outils."); suiteInvitation(); return; }
+    var debut = "Ce compte existait déjà : nouveau lien envoyé à " + invite + ". ", n = outilsOuverts(c).length, reste = outilsManquants(c).length;
+    if (c.bloque) { encart(debut + "Il est bloqué : aucun outil ne s'ouvrira tant que vous ne l'aurez pas débloqué.", "alerte"); boutonLigne("Voir son compte"); }
+    else if (c.admin) encart(debut + "Administrateur, il a déjà tous les outils.");
+    else {
+      encart(debut + (n ? "Il a déjà " + nbOutils(n) + (reste ? "." : ", tous ouverts.") : "Il reste à ouvrir ses outils."));
+      if (reste) suiteInvitation();
+    }
+  }
   $("formInvitation").addEventListener("submit", function (e) {
     e.preventDefault();
     var email = $("invite").value.trim().toLowerCase();
     if (!email) return;
-    var connu = liste.some(function (c) { return c.email.toLowerCase() === email; });
+    var connu = !!compteMail(email);
+    invite = email;
     $("inviter").disabled = true;
-    message("Envoi de l'invitation…");
+    message("");
+    encart("Envoi de l'invitation à " + email + "…");
     C.invite(email).then(function () {
       // L'invitation est inscrite au journal, puis la liste et le journal sont relus.
       return C.noteInvitation(email).catch(function () {}).then(function () { chargeJournal(); return C.comptes(); }).then(function (l) {
         liste = l; nouveau = email;
-        $("invite").value = ""; $("filtre").value = "";
+        $("filtre").value = "";
         affiche();
-        var ligne = document.querySelector("#comptes tr.nouveau");
-        if (ligne) ligne.scrollIntoView({ block: "nearest" });
-      }, function () {}).then(function () {
-        message(connu ? "Ce compte existait déjà : un nouveau lien de connexion a été envoyé à " + email + "."
-                      : "Invitation envoyée à " + email + ". Son compte est dans la liste : ouvrez-lui ses outils.");
-      });
+      }, function () {}).then(function () { $("invite").value = ""; inviteReussie(connu); });
     }, function (err) {
-      message(err.statut === 429 ? "Trop d'envois : patientez une minute avant de renvoyer une invitation (30 mails par heure au plus)."
-                                 : "L'invitation n'a pas pu être envoyée (" + err.message + ").", true);
+      encart(err.statut === 429 ? "Trop d'envois : patientez une minute avant de renvoyer une invitation (30 mails par heure au plus). L'adresse est gardée."
+                                : "L'invitation n'est pas partie (" + err.message + "). L'adresse est gardée : réessayez.", "erreur");
     }).then(function () { $("inviter").disabled = false; });
   });
+  // Une action dans le tableau rend l'encart périmé : il se referme.
+  $("comptes").addEventListener("change", function (e) { if (e.isTrusted) encart(""); }, true);
+  $("comptes").addEventListener("click", function (e) { if (e.isTrusted && e.target.closest(".tout-ajouter, .supprimer")) encart(""); }, true);
 
   $("filtre").addEventListener("input", affiche);
   $("filtreJournal").addEventListener("change", chargeJournal);
