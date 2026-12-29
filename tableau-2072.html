@@ -81,7 +81,7 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
     <p class="eyebrow">SCI à l'impôt sur le revenu — revenus fonciers</p>
     <h1>Tableau de passage <em>2072.</em></h1>
     <p class="lead">Cet outil lit le FEC d'une SCI tenue en engagement et passe au résultat foncier : loyers encaissés moins charges payées. Il retire ce qui reste dû à la clôture et ajoute ce qui était dû à l'ouverture, compte par compte.</p>
-    <p class="lead">Déposez le FEC, vérifiez le classement des comptes, contrôlez le nombre de lots et les parts des associés, proposés d'après le FEC, puis exportez le tableau en Excel ou en PDF. Survolez un montant pour voir les factures qui le composent.</p>
+    <p class="lead">Déposez le FEC, vérifiez le classement des comptes, contrôlez le nombre de lots et les parts des associés, proposés d'après le FEC, puis exportez le raisonnement en Excel ou en PDF, ou les modèles du cabinet. Survolez un montant pour voir les factures qui le composent.</p>
     <p class="lead">Ajoutez le FEC N-1 si des factures étaient impayées à l'ouverture : il donne leur compte et leur montant hors taxes exacts. Sans lui, l'outil les estime d'après les factures de l'exercice et le signale.</p>
 
     <div class="grille">
@@ -125,7 +125,8 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
             <p class="eyebrow">02 — Résultat foncier</p>
             <div class="actions">
               <span class="etat" id="etat" role="status"></span>
-              <button class="btn" id="excel" type="button">Exporter en Excel</button>
+              <button class="btn" id="pdf" type="button">Justificatif PDF</button>
+              <button class="btn ghost" id="excelModeles" type="button">Excel, modèles du cabinet</button>
               <button class="btn ghost" id="pdfPassage" type="button">PDF Tableau de passage</button>
               <button class="btn ghost" id="pdfI100" type="button">PDF I100</button>
             </div>
@@ -282,7 +283,7 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
       var pf = T.repartit(t.foncier, as, total), pb = T.repartit(bic, as, total);
       as.forEach(function (x, i) { x.part = x.type === "morale" ? pb[i] : pf[i]; });
     }
-    dernier = t && cl ? { nom: ($("dossier").value.trim() || "SCI").toUpperCase(), cloture: M.dateFr(cl), annee: cl.a, t: t, associes: as, totalParts: total, comptable: a.resultat, retraitements: ret || 0, bic: bic } : null;
+    dernier = t && cl ? { nom: ($("dossier").value.trim() || "SCI").toUpperCase(), cloture: M.dateFr(cl), annee: cl.a, t: t, associes: as, totalParts: total, encaisse: a.encaisse.ht, forfaitLot: T.FORFAIT, references: REFS, comptable: a.resultat, retraitements: ret || 0, bic: bic } : null;
     var al = t ? alertes(as, total, okLots ? +lots || 0 : 0) : [];
     if (dernier) {
       dernier.alertes = al; dernier.notes = {}; dernier.observations = {};
@@ -300,13 +301,13 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
           // Prévient la sauvegarde du dossier : une confirmation est une saisie.
           $("lots").dispatchEvent(new Event("change", { bubbles: true }));
           $("etat").textContent = quoi === "lots" ? "Nombre de lots confirmé" : "Parts confirmées";
-          var suite = document.querySelector(".tp-confirme"); (suite || $("excel")).focus();
+          var suite = document.querySelector(".tp-confirme"); (suite || $("pdf")).focus();
         });
         li.appendChild(b);
       }
       ul.appendChild(li);
     });
-    ["excel", "pdfPassage", "pdfI100"].forEach(function (id) { $(id).disabled = !dernier; });
+    ["pdf", "excelModeles", "pdfPassage", "pdfI100"].forEach(function (id) { $(id).disabled = !dernier; });
     $("etat").textContent = "";
     affichePassage(); afficheTableau(); afficheRepartition(as, total, bic, ret || 0);
   }
@@ -501,8 +502,18 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
 
   // ---------- Exports ----------
   function nomFichier(genre) { return window.MiniPdf.nomFichier([genre, dernier.annee, dernier.nom].join(" ")); }
-  $("excel").insertAdjacentHTML("afterbegin", M.icone("telecharger", 16));
-  $("excel").addEventListener("click", function () {
+  // Justificatif en forme de raisonnement : le même que le classeur Excel (excel-methodes.js).
+  function justificatif(d) {
+    var f = window.MiniPdf.fiche("Tableau de passage 2072", { sans: true });
+    f.section("Dossier");
+    f.ligne("Dossier", d.nom).ligne("Exercice", "clos le " + d.cloture);
+    f.total(d.t.foncier < 0 ? "Déficit foncier" : "Revenus fonciers", euros(d.t.foncier));
+    return f;
+  }
+  $("pdf").insertAdjacentHTML("afterbegin", M.icone("telecharger", 16));
+  $("pdf").addEventListener("click", function () { if (!dernier) return; justificatif(dernier).telecharger(nomFichier("Justificatif 2072") + ".pdf"); $("etat").textContent = "Justificatif téléchargé"; });
+  $("excelModeles").insertAdjacentHTML("afterbegin", M.icone("telecharger", 16));
+  $("excelModeles").addEventListener("click", function () {
     if (!dernier) return;
     var url = URL.createObjectURL(new Blob([X.classeur(dernier, window.MiniPdf.logoCabinet())], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })), l = document.createElement("a");
     l.href = url; l.download = nomFichier("Tableau de passage 2072") + ".xlsx"; document.body.appendChild(l); l.click(); l.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
@@ -660,7 +671,8 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
   });
   poseExemple();
   window.tableau2072 = function () { return { a: a, t: t, dernier: dernier }; };   // pour les contrôles
-  window.justificatifPdf = function (modele) { return dernier ? X.pdf(dernier, modele || X.PASSAGE) : null; };
+  window.justificatifPdf = function (modele) { return dernier ? modele ? X.pdf(dernier, modele) : justificatif(dernier) : null; };
+  window.donneesExcel = function () { return dernier; };   // classeur Excel (excel-methodes.js)
 })();
 </script>
 </body>

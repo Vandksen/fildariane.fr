@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.219.0";
+  var VERSION = "1.220.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -2924,7 +2924,7 @@ window.MiniOutils = (function () {
     "taxes-marque.html": [["pdf", "Justificatif PDF", "Le calcul des taxes, pour le dossier", "Interne"]],
     "cfe-plafonnement.html": [["pdf", "Justificatif PDF", "Le calcul du plafonnement, pour le dossier", "Interne"]],
     "lmnp.html": [["pdf", "Justificatif PDF", "Le calcul et le suivi, pour le dossier", "Interne"]],
-    "tableau-2072.html": [["pdfPassage", "PDF Tableau de passage", "Le tableau du cabinet et les répartitions", "Interne"], ["pdfI100", "PDF I100", "Détermination du résultat foncier", "Interne"]],
+    "tableau-2072.html": [["pdf", "Justificatif PDF", "Le calcul, étape par étape", "Interne"], ["pdfPassage", "PDF Tableau de passage", "Le tableau du cabinet et les répartitions", "Interne"], ["pdfI100", "PDF I100", "Détermination du résultat foncier", "Interne"]],
     "regularisation-tva.html": [["pdf", "Justificatif PDF", "Le calcul et ses références", "Interne"]],
     "plus-values-is.html": [["pdf", "Justificatif PDF", "Le calcul et ses références", "Interne"]],
     "revue-tiers.html": null, "note-synthese.html": null, "points-suspens.html": null
@@ -3013,12 +3013,13 @@ window.MiniOutils = (function () {
   // y figure pour ses comptes connectés, comme sur les PDF (MiniPdf.logoCabinet).
   function ongletExcel(barre) {
     var propre = document.getElementById("excel");   // LMNP : son bouton, son classeur
+    var modeles = document.getElementById("excelModeles");   // Tableau 2072 : le classeur aux modèles du cabinet, en plus
     if (!window.donneesExcel && !propre) return;
     var onglet = barre.onglet("ongletExcel", "Excel", "tableau", [{ titre: "Classeur Excel", texte: "Le calcul et sa méthode, étape par étape", etiquette: "1 onglet", icone: "tableau", plein: true,
-      action: function () { if (propre) propre.click(); else exporteExcel(barre); } }]);
+      action: function () { if (propre) propre.click(); else exporteExcel(barre); } }].concat(modeles ? [{ titre: "Modèles du cabinet", texte: "Tableau de passage, I100 et détail", etiquette: "3 onglets", icone: "tableau", action: function () { modeles.click(); } }] : []));
     var suit = function () {
       var non = propre ? propre.disabled : !donneesExcel();
-      if (onglet.disabled !== non) { onglet.disabled = non; onglet.lignes[0].disabled = non; if (non) barre.ferme(false); }
+      if (onglet.disabled !== non) { onglet.disabled = non; onglet.lignes.forEach(function (l) { l.disabled = non; }); if (non) barre.ferme(false); }
     }, minuteur = null, bientot = function () { clearTimeout(minuteur); minuteur = setTimeout(suit, 250); };
     suit();
     // Le résultat change avec la saisie, un dépôt de fichier ou un dossier ouvert : l'onglet suit les écritures et les montants affichés.

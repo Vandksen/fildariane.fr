@@ -950,4 +950,69 @@
     x.derniere().contenu.forEach(function (y) { if (y.cle === "effet") y.fort = true; });
     return x.attention(c.alertes).ecritures(c.ecritures).references(["PCG, art. 944-48 : charges et produits constatés d'avance.", "Code de commerce, art. L. 123-21 : seuls les produits et les charges de l'exercice entrent dans son résultat."]);
   };
+
+  // ==================== Location nue ====================
+  R["tableau-2072"] = function (d, c) {
+    var t = d.t, SENS = ["a", "b", "c", "d"], regul = [], notes = [], sections = t.sections.filter(function (s) { return s.lignes.length; }), charges = sections.filter(function (s) { return s.cle !== "loyers"; }), loyers = t.sections[0], avecLoyers = loyers.lignes.length > 0;
+    var effet = function (s, k) { return s.cle === "loyers" ? { a: "Encaissé d'avance, année N", b: "Encaissé d'avance, année N-1", c: "Loyer à recevoir, année N", d: "Loyer à recevoir, année N-1" }[k] : { a: "Charge à payer, année N", b: "Charge à payer, année N-1", c: "Charge payée d'avance, année N", d: "Charge payée d'avance, année N-1" }[k]; };
+    sections.forEach(function (s) {
+      s.lignes.forEach(function (l) {
+        if (d.notes[l.compte]) notes.push({ nom: l.compte + " - " + l.libelle, note: d.notes[l.compte] });
+        l.detail.forEach(function (x) {
+          regul.push({ compte: l.compte, sens: effet(s, x.colonne), origine: x.correction ? "Correction" + (x.motif ? " : " + x.motif : "") : [x.tiers || x.libelle || "Compte " + x.source, x.piece && "pièce " + x.piece].filter(Boolean).join(", ") + (x.estime ? " (estimé)" : ""), effet: x.montant });
+        });
+      });
+    });
+    var x = classeur(c, { titre: "Tableau de passage 2072", onglet: "Passage 2072", fichier: ["Raisonnement 2072", d.annee, d.nom], dossier: d.nom, infos: [["Exercice", "clos le " + d.cloture], ["Associés", String(d.associes.length)]],
+      question: "Quel résultat foncier la SCI déclare-t-elle sur la 2072 pour " + d.annee + " ?", reponse: "foncier", reponseNom: t.foncier < 0 ? "déficit foncier" : "revenus fonciers",
+      conclusion: "La comptabilité est tenue en engagement : elle compte ce qui est dû. La 2072 compte ce qui est encaissé et payé. Tout le tableau sert à passer de l'un à l'autre." });
+    x.donnee("comptable", "Résultat comptable", d.comptable, "eur", "FEC, comptes 7 moins comptes 6").donnee("lots", "Nombre de lots loués", t.lots, "nb", "Saisi dans l'outil").donnee("unite", "Forfait par lot", d.forfaitLot, "eur", "CGI, art. 31 : autres frais de gestion");
+    if (d.associes.some(function (y) { return y.type === "morale"; })) x.donnee("retraitements", "Retraitements fiscaux", d.retraitements, "eur", "Réintégrations moins déductions, saisies dans l'outil");
+    if (avecLoyers && d.encaisse) x.donnee("banque", "Règlements des locataires en banque, hors taxes", d.encaisse, "eur", "FEC, comptes 411 et 512 ; sert de contrôle à l'étape 3");
+    if (d.totalParts) x.donnee("parts", "Total des parts de la SCI", d.totalParts, "dec", "Saisi dans l'outil, à rapprocher des statuts");
+
+    x.etape("Quels comptes restent hors de la 2072 ?", "Une dotation aux amortissements ne donne lieu à aucun paiement : ce n'est pas une charge foncière. On écarte ces comptes avant tout calcul.", t.hors.length ? "h.solde.total" : "Aucun compte");
+    if (t.hors.length) x.tableau({ cle: "h", totaux: ["solde"], totalNom: "Total non repris", colonnes: [{ cle: "nom", nom: "Compte", large: 2 }, { cle: "motif", nom: "Motif", large: 4 }, { cle: "solde", nom: "Solde comptable", format: "eur" }], lignes: t.hors.map(function (l) { return { nom: l.compte + " - " + l.libelle, motif: l.motif, solde: l.solde }; }), comment: "une charge porte le signe moins, un produit le signe plus." });
+
+    x.etape("Quelles sommes sont à cheval sur deux années ?", "Un loyer dû en décembre et payé en janvier compte en janvier. On relève chaque décalage : à la clôture (année N) et à l'ouverture (année N-1).", regul.length ? "r.effet.total" : "Aucun décalage");
+    if (regul.length) x.tableau({ cle: "r", abrege: true, totaux: ["effet"], totalNom: "Effet des décalages", colonnes: [{ cle: "origine", nom: "Origine", large: 2 }, { cle: "compte", nom: "Compte" }, { cle: "sens", nom: "Décalage", large: 3 }, { cle: "effet", nom: "Effet sur le résultat", format: "eur" }], lignes: regul,
+      comment: "une charge encore à payer à la clôture est annulée, son effet est positif ; un loyer encore à recevoir est retiré, son effet est négatif. À l'ouverture, les signes s'inversent : la somme a été réglée pendant l'exercice. Une somme réglée d'avance suit la même logique, elle compte l'année du règlement." });
+
+    // Un tableau par section : le solde du compte, corrigé de ses décalages (sommes prises dans la liste ci-dessus).
+    var pose = function (s) {
+      var courts = s.cle === "loyers" ? ["D'avance N", "D'avance N-1", "À recevoir N", "À recevoir N-1"] : ["À payer N", "À payer N-1", "D'avance N", "D'avance N-1"];
+      x.tableau({ cle: s.cle, titre: s.nom, totaux: ["solde"].concat(SENS, ["total"]), totalNom: "Total", colonnes: [{ cle: "nom", nom: "Compte" }, { cle: "solde", nom: "Solde comptable", format: "eur" }].concat(SENS.map(function (k, i) {
+        return { cle: k, nom: courts[i], format: "eur", formule: regul.length ? function (l) { return "SUMIFS({r.effet},{r.compte},\"" + l.compte + "\",{r.sens},\"" + effet(s, k) + "\")"; } : "0" };
+      })).concat([{ cle: "total", nom: "Solde déclaration", format: "eur", formule: "[solde]+[a]+[b]+[c]+[d]" }]), lignes: s.lignes.map(function (l) { return { nom: l.compte + " - " + l.libelle, compte: l.compte, solde: l.solde, a: l.a, b: l.b, c: l.c, d: l.d, total: l.total }; }),
+        comment: s === sections[0] || s === charges[0] ? "solde déclaration = solde comptable + les quatre décalages, repris de la liste de l'étape 2." : "" });
+    };
+    x.etape("Quels loyers la SCI a-t-elle encaissés ?", "Un loyer est imposé l'année où il est reçu, même s'il concerne une autre année.", avecLoyers ? "loyers.total.total" : "Aucun loyer");
+    if (avecLoyers) pose(loyers);
+    if (avecLoyers && d.encaisse) x.calcul("controle", "Contrôle : écart avec les règlements lus en banque", "{loyers.total.total}-{banque}", loyers.totaux.total - d.encaisse, "eur", "Loyers déclarés − {banque}. Un écart important demande de revoir les comptes locataires");
+    var totalCharges = somme(charges.map(function (s) { return { v: s.totaux.total }; }), "v");
+    x.etape("Quelles charges a-t-elle payées ?", "Même règle en sens inverse : une charge se déduit l'année où elle est payée.", charges.length ? "charges" : "Aucune charge");
+    charges.forEach(pose);
+    if (charges.length) x.calcul("charges", "Charges payées, toutes sections", charges.map(function (s) { return "{" + s.cle + ".total.total}"; }).join("+"), totalCharges, "eur", "Somme des totaux « Solde déclaration » des tableaux ci-dessus", true);
+    if (notes.length) x.tableau({ cle: "n", titre: "Vos observations", totaux: [], colonnes: [{ cle: "nom", nom: "Compte", large: 2 }, { cle: "note", nom: "Observation", large: 5 }], lignes: notes });
+
+    x.etape("Quel résultat foncier déclarer ?", "Aux loyers encaissés, on retire les charges payées, puis 20 € par local pour les petits frais de gestion.", "foncier")
+      .calcul("forfait", "Forfait de 20 € par lot", "-{unite}*{lots}", t.forfait, "eur", "− {unite} × {lots}")
+      .resultat("foncier", t.foncier < 0 ? "Déficit foncier" : "Revenus fonciers", (avecLoyers ? "{loyers.total.total}+" : "") + (charges.length ? "{charges}+" : "") + "{forfait}", t.foncier, "eur", (avecLoyers ? "Loyers encaissés + " : "") + (charges.length ? "{charges} + " : "") + "{forfait}. Les charges portent déjà le signe moins");
+
+    x.etape("Retrouve-t-on ce résultat en partant de la comptabilité ?", "C'est la preuve du tableau : deux chemins différents doivent donner le même montant.", "ecart")
+      .calcul("preuve", "Résultat foncier, depuis le résultat comptable", "{comptable}" + (t.hors.length ? "-{h.solde.total}" : "") + (regul.length ? "+{r.effet.total}" : "") + "+{forfait}", t.foncier, "eur", "{comptable}" + (t.hors.length ? " − total non repris (étape 1)" : "") + (regul.length ? " + effet des décalages (étape 2)" : "") + " + {forfait}")
+      .calcul("ecart", "Écart entre les deux chemins", "ROUND({foncier}-{preuve},2)", 0, "eur", "{foncier} − {preuve}. L'écart doit être nul", true);
+
+    var qui = [["physique", "Associés personnes physiques", "foncier", t.foncier, "Résultat foncier"], ["morale", "Associés personnes morales", "bic", d.bic, "Résultat BIC"]].map(function (g) { return g.concat([d.associes.filter(function (y) { return y.type === g[0]; })]); }).filter(function (g) { return g[5].length; });
+    x.etape("Que déclare chaque associé ?", "Chacun reçoit sa part selon ses parts sociales. Une personne physique prend le résultat foncier. Une société à l'IS prend le résultat calculé en engagement.", !d.associes.length ? "Associés à renseigner" : !d.totalParts ? "Parts à renseigner" : d.associes.length + (d.associes.length > 1 ? " associés" : " associé"));
+    if (d.totalParts) qui.forEach(function (g) {
+      if (g[0] === "morale") x.calcul("bic", "Résultat BIC", "{comptable}+{retraitements}", d.bic, "eur", "{comptable} + {retraitements}", true);
+      x.tableau({ cle: g[0], titre: g[1], totaux: ["part"], totalNom: "Total réparti", colonnes: [{ cle: "nom", nom: "Associé", large: 3 }, { cle: "parts", nom: "Parts", format: "dec" }, { cle: "taux", nom: "Détention", format: "pct", formule: "[parts]/{parts}" }, { cle: "part", nom: g[4], format: "eur", formule: function (l) {
+        var ecart = l.part - (g[3] < 0 ? -1 : 1) * Math.round(Math.abs(g[3]) * l.parts / d.totalParts);
+        return "ROUND({" + g[2] + "}*[parts]/{parts},2)" + (ecart ? (ecart > 0 ? "+" : "-") + Math.abs(ecart) / 100 : "");
+      } }], lignes: g[5].map(function (y) { return { nom: y.nom || "Sans nom", parts: y.parts, taux: 1e4 * y.parts / d.totalParts, part: y.part }; }),
+        comment: "part de l'associé = " + g[4].toLowerCase().replace("bic", "BIC") + " × ses parts ÷ total des parts de la SCI. Le centime d'arrondi va à l'associé dont la part est la plus proche du centime supérieur." });
+    });
+    return x.attention(d.alertes).references(d.references);
+  };
 })(typeof window !== "undefined" ? window : globalThis);
