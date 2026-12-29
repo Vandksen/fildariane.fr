@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.198.0";
+  var VERSION = "1.199.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -76,7 +76,7 @@ window.MiniOutils = (function () {
     { fichier: "medecins-secteur1.html", nom: "Médecins secteur 1", sous: "Impôts et taxes", type: "calcul", mots: "medecin 2035 bnc csg" },
     { fichier: "taxes-marque.html", nom: "Taxes de dépôt de marque", sous: "Impôts et taxes", type: "calcul", pro: true, mots: "inpi marque depot" },
     { fichier: "plus-values-is.html", nom: "Plus-values à l'IS", sous: "Impôts et taxes", type: "calcul", pro: true, nouveau: "2026-12-22", mots: "plus-value moins-value cession impot societes is long terme court terme titres participation quote-part frais charges 12 % 219 a quinquies spi fcpr scr 15 19 238 quindecies branche complete exoneration" },
-    { fichier: "lmnp.html", nom: "LMNP", sous: "Location meublée", type: "calcul", nouveau: "2026-12-29", mots: "lmnp loueur meuble non professionnel location meublee resultat fiscal amortissement non deductible differe reporte 39 c 330 2033 bic reel plafonnement loyers loi de finances 2027" }
+    { fichier: "lmnp.html", nom: "LMNP", sous: "Location meublée", type: "calcul", nouveau: "2026-12-29", mots: "lmnp balance loueur meuble non professionnel location meublee resultat fiscal deficit reportable dix ans 156 2042 c pro 5ny 5na 5ga amortissement non deductible differe reporte 39 c 330 2033 bic reel plafonnement loyers loi de finances 2027" }
   ];
   // Catégorie « Conseil » : aide à la décision du dirigeant et recouvrement.
   var CONSEIL = [

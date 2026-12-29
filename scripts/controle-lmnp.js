@@ -20,6 +20,29 @@ assert.deepStrictEqual(v({ loyers: 500000, comptable: -1168000 }, ["solde", "lim
 assert.deepStrictEqual(v({ dotation: 750000 }, ["nonDeduit", "impute"]), [0, 0]);
 assert.deepStrictEqual(v({ dotation: 0, comptable: 672000 }, ["impute", "stockFin", "fiscal"]), [400000, 0, 272000]);
 
+// Déficits : 2016 (500), 2020 (1 000) et 2025 (300) ; bénéfice 2026 de 1 200 : 500 puis 700, reste 300 + 300.
+var d = L.deficits([{ a: 2025, montant: 30000 }, { a: 2016, montant: 50000 }, { a: 2020, montant: 100000 }, { a: 2021, montant: 0 }], [{ a: 2026, fiscal: 120000 }, { a: 2027, fiscal: -40000 }]);
+assert.deepStrictEqual(d[0].detail.map(function (x) { return [x.a, x.impute, x.perdu, x.fin, x.limite]; }), [[2016, 50000, 0, 0, 2026], [2020, 70000, 0, 30000, 2030], [2025, 0, 0, 30000, 2035]]);
+assert.deepStrictEqual([d[0].debut, d[0].impute, d[0].imposable, d[0].fin], [180000, 120000, 0, 60000]);
+assert.deepStrictEqual([d[1].debut, d[1].cree, d[1].impute, d[1].fin, d[1].detail.length], [60000, 40000, 0, 100000, 3]);
+// Dixième année : le solde de 2016 est perdu fin 2026, celui de 2017 reste ; bénéfice supérieur aux déficits.
+d = L.deficits([{ a: 2016, montant: 50000 }, { a: 2017, montant: 10000 }], [{ a: 2026, fiscal: 20000 }, { a: 2027, fiscal: 25000 }]);
+assert.deepStrictEqual([d[0].impute, d[0].perdu, d[0].fin, d[1].impute, d[1].imposable, d[1].fin], [20000, 30000, 10000, 10000, 15000, 0]);
+// Année sautée : un déficit hors délai ne s'impute pas.
+d = L.deficits([{ a: 2015, montant: 50000 }], [{ a: 2026, fiscal: 90000 }]);
+assert.deepStrictEqual([d[0].impute, d[0].perdu, d[0].imposable], [0, 50000, 90000]);
+
+// Balance : classement des comptes du plan du cabinet, puis montants repris.
+[["706000", "", "loyers", false], ["708300", "", "loyers", false], ["752000", "", "loyers", false], ["758000", "", "loyers", true], ["757000", "", "hors", true], ["775000", "", "hors", true],
+ ["606100", "", "externes", false], ["614000", "", "externes", false], ["616610", "", "externes", false], ["622610", "Honoraires comptable", "hors", false], ["622600", "Honoraires", "hors", false], ["622600", "Honoraires de gérance", "externes", false],
+ ["622800", "Honoraires de gestion", "externes", false], ["627800", "Frais bancaires", "externes", true], ["635110", "Cotisation foncière des entreprises", "hors", false], ["635100", "Taxe foncière", "taxes", false], ["635120", "Taxes foncières", "taxes", false],
+ ["635130", "", "taxes", false], ["661100", "", "interets", false], ["681120", "", "dotation", false], ["681000", "", "dotation", true], ["681700", "", "hors", true], ["641000", "", "hors", true], ["695000", "", "hors", true]
+].forEach(function (x) { assert.deepStrictEqual(L.classe(x[0], x[1]), { poste: x[2], doute: x[3] }, x[0] + " " + x[1]); });
+assert.strictEqual(L.classe("512000", "Banque"), null);
+var soldes = [["706000", -1440000], ["614000", 260000], ["622600", 78000], ["635120", 110000], ["661100", 320000], ["681100", 900000], ["512000", 5000]].map(function (x) { return { compte: x[0], n: x[1] }; }), choix = {};
+soldes.forEach(function (l) { var c = L.classe(l.compte); if (c) choix[l.compte] = c.poste; });
+assert.deepStrictEqual(L.reprend(soldes, choix), { loyers: 1440000, externes: 260000, taxes: 110000, interets: 320000, dotation: 900000, hors: 78000, comptable: -228000 });
+
 // Réforme 2027, préparée : 2,5 % de 200 000 = 5 000 ; 800 de meubles ; 5 800 admis sur 7 500 ; 3 200 perdus.
 var p = L.projette(ex({}), { nature: "longue", valeur: 20000000, dotationLocaux: 820000 });
 assert.deepStrictEqual([p.plafond, p.locaux, p.meubles, p.deduit, p.perdu, p.ecart], [500000, 500000, 80000, 580000, 320000, 170000]);

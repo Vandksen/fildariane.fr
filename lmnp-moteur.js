@@ -6,6 +6,9 @@
 //     l'ensemble des biens. Frais de comptabilité et charges générales de l'activité : hors du calcul (n° 70) ;
 //   - CGI, art. 39 C, II-3 ; BOI-BIC-AMT-20-40-10-30 (12/09/2012), n° 10 : l'amortissement écarté se déduit les
 //     exercices suivants, en sus de l'annuité, dans la même limite, sans durée.
+//   - CGI, art. 156, I-1° ter ; BOI-BIC-CHAMP-40-20 (19/08/2026), n° 240 et 250 : le déficit s'impute sur les seuls
+//     bénéfices de location meublée non professionnelle, pendant les dix années suivantes. L'ordre d'imputation n'est
+//     pas fixé par ces textes : l'outil commence par le plus ancien, qui se perd en premier.
 //
 // Réforme préparée, jamais appliquée au résultat : voir REFORME, plus bas.
 //
@@ -29,6 +32,65 @@
       // Ce que le résultat comptable contient en plus des montants saisis : honoraires, CET… (négatif : saisie à revoir).
       autresCharges: solde - e.dotation - e.comptable
     };
+  }
+
+  // ---------- Déficits reportables ----------
+  // ouverture : [{ a: année du déficit, montant }] au début du premier exercice ; exercices : [{ a: année, fiscal }],
+  // du plus ancien au plus récent. Rend, par exercice : le détail par année de déficit et les totaux.
+  var DUREE_DEFICIT = 10;
+  function deficits(ouverture, exercices) {
+    var stock = ouverture.filter(function (d) { return d.montant > 0; }).map(function (d) { return { a: d.a, montant: d.montant }; });
+    return exercices.map(function (x) {
+      stock.sort(function (d1, d2) { return d1.a - d2.a; });
+      var reste = Math.max(0, x.fiscal), t = { a: x.a, fiscal: x.fiscal, debut: 0, impute: 0, perdu: 0, cree: Math.max(0, -x.fiscal), fin: 0 };
+      t.detail = stock.map(function (d) {
+        var ouvert = x.a <= d.a + DUREE_DEFICIT, impute = ouvert ? Math.min(d.montant, reste) : 0;
+        reste -= impute;
+        // Dernière année d'imputation : ce qui reste à la clôture est perdu.
+        var solde = d.montant - impute, perdu = x.a >= d.a + DUREE_DEFICIT ? solde : 0;
+        t.debut += d.montant; t.impute += impute; t.perdu += perdu;
+        return { a: d.a, debut: d.montant, impute: impute, perdu: perdu, fin: solde - perdu, limite: d.a + DUREE_DEFICIT };
+      });
+      if (t.cree) t.detail.push({ a: x.a, debut: 0, cree: t.cree, impute: 0, perdu: 0, fin: t.cree, limite: x.a + DUREE_DEFICIT });
+      t.imposable = Math.max(0, x.fiscal) - t.impute;
+      t.fin = t.debut - t.impute - t.perdu + t.cree;
+      stock = t.detail.filter(function (d) { return d.fin > 0; }).map(function (d) { return { a: d.a, montant: d.fin }; });
+      return t;
+    });
+  }
+
+  // ---------- Reprise d'une balance ----------
+  // Classement proposé pour un compte de charges ou de produits : { poste, doute }. Postes : loyers, externes, taxes,
+  // interets, dotation, hors (hors de la limite de l'article 39 C, mais compris dans le résultat comptable).
+  // La première règle qui convient l'emporte ; doute : à vérifier par l'utilisateur.
+  var CLASSEMENT = [
+    [/^75[57]/, "hors", true], [/^(70|752)/, "loyers", false], [/^75/, "loyers", true], [/^7/, "hors", true],
+    [/^6226[56]/, "externes", true], [/^6226/, "hors", false],
+    [/^62(3|4|5|6|7|1)/, "externes", true], [/^(60|61|62)/, "externes", false],
+    [/^63511|^63510/, "hors", false], [/^6351[235]/, "taxes", false], [/^63514|^63[13]/, "hors", true], [/^63/, "taxes", true],
+    [/^661/, "interets", false],
+    [/^6811/, "dotation", false], [/^(68|680|681|6810+|6871\d*)$/, "dotation", true],
+    [/^6/, "hors", true]
+  ];
+  function classe(compte, libelle) {
+    var c = String(compte), t = String(libelle || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    // Le libellé tranche quand le numéro du cabinet s'écarte du plan : CFE, taxe foncière, honoraires.
+    if (/^63/.test(c) && /\b(cfe|cvae|cet)\b|cotisation fonciere|contribution economique/.test(t)) return { poste: "hors", doute: false };
+    if (/^63/.test(c) && /taxes? foncieres?|ordures menageres/.test(t)) return { poste: "taxes", doute: false };
+    if (/^62/.test(c) && /comptab|juridique|avocat/.test(t)) return { poste: "hors", doute: false };
+    if (/^62/.test(c) && /gerance|gestion locative|conciergerie/.test(t)) return { poste: "externes", doute: false };
+    for (var i = 0; i < CLASSEMENT.length; i++) if (CLASSEMENT[i][0].test(c)) return { poste: CLASSEMENT[i][1], doute: CLASSEMENT[i][2] };
+    return null;
+  }
+  // soldes : [{ compte, n }] en centimes, débit positif ; choix : { compte: poste }. Rend les montants de l'exercice.
+  function reprend(soldes, choix) {
+    var t = { loyers: 0, externes: 0, taxes: 0, interets: 0, dotation: 0, hors: 0, comptable: 0 };
+    soldes.forEach(function (l) {
+      if (!/^[67]/.test(l.compte)) return;
+      t[choix[l.compte]] += choix[l.compte] === "loyers" ? -l.n : l.n;
+      t.comptable -= l.n;
+    });
+    return t;
   }
 
   // ---------- Loi de finances pour 2027 : règles préparées ----------
@@ -55,7 +117,7 @@
   }
   function concerne(d) { return !!d && d.a >= REFORME.depuis.a; }
 
-  var api = { calcule: calcule, projette: projette, concerne: concerne, REFORME: REFORME };
+  var api = { calcule: calcule, projette: projette, concerne: concerne, classe: classe, reprend: reprend, deficits: deficits, DUREE_DEFICIT: DUREE_DEFICIT, REFORME: REFORME };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else racine.MoteurLmnp = api;
 })(typeof window !== "undefined" ? window : this);
