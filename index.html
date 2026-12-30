@@ -57,10 +57,20 @@
 .limites-rang { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 32px clamp(32px, 6vw, 88px); align-items: start; padding-bottom: clamp(80px, 16vh, 170px); }
 .recit .limites h2 { position: sticky; top: calc(var(--barre-page, 0px) + var(--barre-outil, 0px) + 40px); margin: 0; font-size: clamp(32px, 3.9vw, 54px); font-weight: 700; line-height: 1.05; letter-spacing: -0.035em; }
 .limites-texte { margin: 0; }
-.limites-texte p, .limites dd { margin: 0; font-size: 20px; line-height: 1.5; color: #D3DBFF; max-width: 34em; }
-.limites dl > div { padding: 26px 0; border-top: 1px solid rgba(255, 255, 255, .22); }
-.limites dl > div:first-child { padding-top: 0; border-top: 0; }
-.limites dt { margin: 0 0 6px; font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+.limites-texte p, .limites-excel dd { margin: 0; font-size: 20px; line-height: 1.5; color: #D3DBFF; max-width: 34em; }
+/* Même effet que la tempête, la parallaxe à plusieurs plans : le ciel, le titre, puis les paysans et la colline détourés.
+   Le cadre reste collé à l'écran pendant que le titre descend derrière la houe et la colline (--p de 0 à 1). */
+.labeur { --p: 0; position: relative; height: calc(var(--ecran) * 1.95); background: var(--nuit); }
+.labeur-cadre { position: sticky; top: calc(var(--barre-page, 0px) + var(--barre-outil, 0px)); height: var(--ecran); overflow: hidden; }
+.labeur-cadre > img { position: absolute; left: 0; top: -9%; width: 100%; height: 118%; object-fit: cover; object-position: 30% 60%; }
+.labeur-ciel { transform: translate3d(0, calc(var(--p) * 7%), 0); }
+.labeur-avant { z-index: 3; transform-origin: 45% 100%; transform: scale(calc(1 + var(--p) * .1)); }
+.labeur-cadre::before { content: ""; position: absolute; z-index: 1; inset: 0; background: linear-gradient(180deg, var(--nuit) 0, rgba(5, 15, 111, .55) 14%, transparent 40%); }
+.labeur-cadre::after { content: ""; position: absolute; z-index: 4; inset: auto 0 0; height: 28%; background: linear-gradient(0deg, var(--nuit), transparent); }
+.recit .labeur h2 { position: absolute; z-index: 2; inset: 8.5% 20px auto; margin: 0; color: var(--clair); text-align: center; font-size: clamp(34px, 5.6vw, 84px); font-weight: 700; line-height: 1.02; letter-spacing: -0.04em; text-shadow: 0 2px 40px rgba(5, 15, 111, .7); transform: translate3d(0, calc(max(0, var(--p) - .06) * var(--ecran) * .5), 0); }
+.limites-excel { padding: clamp(24px, 5vh, 56px) 0 clamp(80px, 16vh, 170px); }
+.limites-excel dl { display: grid; grid-template-columns: 1fr 1fr; gap: 44px clamp(32px, 6vw, 88px); }
+.limites-excel dt { margin: 0 0 6px; font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
 .manifeste-court { padding: clamp(40px, 8vh, 90px) 0 clamp(80px, 12vh, 130px); }
 .manifeste-court p { margin: 0 0 .75em; max-width: 20em; font-size: clamp(30px, 4.6vw, 62px); font-weight: 600; line-height: 1.1; letter-spacing: -0.035em; text-wrap: balance; }
 .manifeste-court .btn { margin-top: 12px; }
@@ -129,7 +139,9 @@
   .recit .limites h2 { position: static; }
   .etape, .etape:nth-child(even) { justify-content: flex-start; }
   .etape-titre { justify-content: center !important; }
-  .etape p, .limites-texte p, .limites dd { font-size: 18px; }
+  .etape p, .limites-texte p, .limites-excel dd { font-size: 18px; }
+  .labeur-cadre > img { object-position: 24% 60%; }
+  .limites-excel dl { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .foret-gauche { left: -120%; }
   .foret-droite { right: -118%; }
   .houle { left: -60%; right: -60%; }
@@ -137,7 +149,7 @@
   .autres-rang ul { columns: 1; }
   .autres-rang a { padding: 8px 0; }
 }
-@media (prefers-reduced-motion: reduce) { .houle i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .labeur { height: var(--ecran); } .houle i { animation: none; } }
 @media print { .decor, .scene-titre > img { display: none; } .etape { min-height: 0; } }
 </style>
 </head>
@@ -170,16 +182,23 @@
           <p>Ils tiennent, révisent et produisent, et ils le font bien. Mais ils sont pensés pour tous les dossiers à la fois. Le prorata d'une facture non parvenue, l'étalement d'un abonnement, la note qui justifie un montant : ces travaux restent à faire à la main.</p>
         </div>
       </div>
-      <div class="limites-rang">
-        <h2>Alors on ouvre Excel. Et Excel a ses limites.</h2>
-        <dl class="limites-texte">
-          <div data-glisse><dt>La technique</dt><dd>Une formule écrasée ne prévient personne. Une ligne ajoutée au mauvais endroit, et le total ne la compte plus.</dd></div>
-          <div data-glisse><dt>La mise à jour</dt><dd>Un taux ou un barème change : il faut corriger chaque copie, dossier par dossier. Une seule oubliée suffit.</dd></div>
-          <div data-glisse><dt>La norme</dt><dd>Chacun a son modèle, ses comptes et ses libellés. Le collègue qui reprend le dossier doit d'abord comprendre le fichier.</dd></div>
-          <div data-glisse><dt>La preuve</dt><dd>Le montant est là, son explication non. Un an plus tard, il faut refaire le calcul pour le justifier.</dd></div>
-        </dl>
-      </div>
     </div>
+  </section>
+
+  <section class="labeur" data-scene="labeur">
+    <div class="labeur-cadre">
+      <img class="labeur-ciel" src="images/recolte-ciel.webp" alt="" loading="lazy">
+      <h2>Alors on ouvre Excel.<br>Et Excel a ses limites.</h2>
+      <img class="labeur-avant" src="images/recolte-avant.webp" alt="" loading="lazy">
+    </div>
+  </section>
+  <section class="nuit limites-excel">
+    <dl class="large">
+      <div data-glisse><dt>La technique</dt><dd>Une formule écrasée ne prévient personne. Une ligne ajoutée au mauvais endroit, et le total ne la compte plus.</dd></div>
+      <div data-glisse><dt>La mise à jour</dt><dd>Un taux ou un barème change : il faut corriger chaque copie, dossier par dossier. Une seule oubliée suffit.</dd></div>
+      <div data-glisse><dt>La norme</dt><dd>Chacun a son modèle, ses comptes et ses libellés. Le collègue qui reprend le dossier doit d'abord comprendre le fichier.</dd></div>
+      <div data-glisse><dt>La preuve</dt><dd>Le montant est là, son explication non. Un an plus tard, il faut refaire le calcul pour le justifier.</dd></div>
+    </dl>
   </section>
 
   <section class="nuit manifeste-court">
@@ -368,7 +387,7 @@
       </div>
       <p class="note-controle">Les écritures, montants et calculs préparés par le Fil d’Ariane sont à contrôler avant leur utilisation : le professionnel reste responsable de ses écritures. Voir les <a href="cgu.html">conditions d'utilisation</a> et les <a href="mentions-legales.html#cookies">mentions légales</a>.</p>
       <p class="recommander">Un confrère gagnerait du temps lui aussi ? <a href="mailto:?subject=Le Fil d’Ariane%20%3A%20les%20%C3%A9critures%20r%C3%A9p%C3%A9titives%20du%20cabinet%2C%20pr%C3%AAtes%20%C3%A0%20coller&amp;body=Bonjour%2C%0A%0AJe%20te%20recommande%20Le Fil d’Ariane%20%3A%20des%20outils%20gratuits%20qui%20pr%C3%A9parent%20les%20%C3%A9critures%20r%C3%A9p%C3%A9titives%20(FNP%2C%20extournes%2C%20import%20banque%2C%20IK%E2%80%A6)%2C%20pr%C3%AAtes%20%C3%A0%20coller%20dans%20ACDCompta%20ou%20Sage.%20Les%20calculs%20se%20font%20dans%20le%20navigateur%20et%20les%20saisies%20ne%20sont%20jamais%20envoy%C3%A9es.%0A%0Ahttps%3A%2F%2Ffildariane.fr%2F%0A">Recommander le Fil d’Ariane</a></p>
-      <p class="credits">Images passées en camaïeu bleu : Peter Monamy, « Ships in Distress in a Storm » (Tate) ; Jacob van Ruisdael, « Low Waterfall in a Wooded Landscape with a Dead Beech Tree » et « Wooded and Hilly Landscape », Meindert Hobbema, « A Cottage in the Woods », Asher B. Durand, « Forest Stream with Vista » (The Cleveland Museum of Art, CC0).</p>
+      <p class="credits">Images passées en camaïeu bleu : Peter Monamy, « Ships in Distress in a Storm » (Tate) ; Gustave Brion, « La Récolte des pommes de terre pendant l'inondation du Rhin en 1852 » (Musée d'arts de Nantes) ; Jacob van Ruisdael, « Low Waterfall in a Wooded Landscape with a Dead Beech Tree » et « Wooded and Hilly Landscape », Meindert Hobbema, « A Cottage in the Woods », Asher B. Durand, « Forest Stream with Vista » (The Cleveland Museum of Art, CC0).</p>
     </div>
   </section>
 </main>
@@ -396,6 +415,8 @@
     scenes.forEach(function (s) {
       var r = s.getBoundingClientRect(), vue = r.bottom > 0 && r.top < h, course = s.dataset.scene === "titre" ? r.height : r.height - h;
       s.classList.toggle("a-l-ecran", vue);
+      // « labeur » : la part du trajet pendant laquelle son cadre reste collé à l'écran.
+      if (s.dataset.scene === "labeur") { var c = s.firstElementChild.getBoundingClientRect(); s.style.setProperty("--p", Math.max(0, Math.min(1, (c.top - r.top) / (r.height - c.height))).toFixed(4)); return; }
       if (r.bottom > -h && r.top < 2 * h) s.style.setProperty("--p", Math.max(0, Math.min(1, -(r.top - (s.dataset.scene === "titre" ? depart : 0)) / course)).toFixed(4));
     });
     glisses.forEach(function (e) {
