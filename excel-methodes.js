@@ -907,10 +907,10 @@
     var e = d.e, r = d.r, choisie = e.imputation !== null && e.imputation !== undefined;
     var x = classeur(c, { titre: "Résultat fiscal LMNP", onglet: "LMNP", fichier: ["LMNP", d.dossier], dossier: d.dossier, question: "Quel résultat déclarer, une fois l'amortissement ramené à ce que la loi permet de déduire ?", reponse: "fiscal", reponseNom: r.fiscal < 0 ? "déficit fiscal" : "résultat fiscal" });
     x.donnee("loyers", "Loyers", e.loyers, "eur", "Comptes 70 de la comptabilité").donnee("externes", "Charges externes liées au bien", e.externes, "eur", "Comptes 61 et 62, hors honoraires").donnee("taxes", "Impôts et taxes", e.taxes, "eur", "Comptes 63, hors CFE").donnee("interets", "Intérêts d'emprunt", e.interets, "eur", "Comptes 66")
-      .donnee("dotation", "Dotations aux amortissements", e.dotation, "eur", "Comptes 68").donnee("comptable", "Résultat comptable", e.comptable, "eur", "Comptabilité de l'exercice").donnee("stock", "Amortissements antérieurs non déduits", e.stock, "eur", "Dernière liasse fiscale");
+      .donnee("dotation", "Dotations aux amortissements", e.dotation, "eur", "Comptes 68").donnee("comptable", "Résultat comptable", e.comptable, "eur", "Comptabilité de l'exercice").donnee("stock", "Amortissements antérieurs non déduits", e.stock, "eur", "Dossier de l'exercice précédent");
     if (choisie) x.donnee("choix", "Imputation choisie", e.imputation, "eur", "Saisie dans l'outil");
     x.etape("Combien d'amortissement peut-on déduire ?", "L'amortissement ne peut pas créer de déficit : il se déduit dans la limite des loyers, moins les autres charges du bien.", "limite")
-      .calcul("solde", "Loyers moins charges", "{loyers}-{externes}-{taxes}-{interets}", r.solde).resultat("limite", "Limite de déduction", "MAX(0,{solde})", r.limite)
+      .calcul("solde", "Loyers moins charges", "{loyers}-{externes}-{taxes}-{interets}", r.solde).resultat("limite", "Amortissement déductible (limite)", "MAX(0,{solde})", r.limite)
       .etape("L'amortissement de l'exercice tient-il dans cette limite ?", "Ce qui dépasse n'est pas perdu : on le réintègre cette année, et on le reporte sans limite de durée.", "non")
       .calcul("deduit", "Amortissement de l'exercice déduit", "MIN({dotation},{limite})", r.deduit).resultat("non", "Amortissement non déductible, à réintégrer", "{dotation}-{deduit}", r.nonDeduit)
       .etape("Peut-on utiliser les amortissements des années passées ?", "S'il reste de la place sous la limite, les amortissements reportés se déduisent à leur tour.", "impute")

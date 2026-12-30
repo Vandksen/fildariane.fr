@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.225.0";
+  var VERSION = "1.226.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -4712,7 +4712,7 @@ window.MiniOutils = (function () {
   // elle n'afficherait que « Copier », déjà au bas de la page.
   function barreResultat() {
     if (!outilPage()) return;
-    var res = document.querySelector("#contenu .resultat"), copier = $("copier");
+    var res = document.querySelector("#contenu .resultat, #contenu [data-barre-resultat]"), copier = $("copier");
     if (!res) return;
     var cadre = res.closest(".panel") || res;
     var barre = document.createElement("div");
@@ -4737,6 +4737,7 @@ window.MiniOutils = (function () {
       var avant = res.previousElementSibling, titre = cadre.querySelector(".eyebrow");
       lib.textContent = avant && avant.classList.contains("sous-titre") && avant.textContent.trim() ? avant.textContent.trim()
         : titre ? titre.textContent.replace(/^\s*\d+\s*—\s*/, "") : "Résultat";
+      if (res.hasAttribute("data-a-confirmer")) lib.textContent += ", à confirmer";   // LMNP : le cadre porte une réserve
       val.textContent = res.textContent.trim();
       if (btn) btn.disabled = copier.disabled;
       var vide = !val.textContent || res.offsetParent === null;

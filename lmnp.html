@@ -26,17 +26,45 @@
   .lm-calcul td:first-child { white-space: normal; }
   .cadre-table + .note { margin-top: 16px; }
   .lm-provisoire { background: var(--voile-attention); }
+  /* Explications en retrait des montants ; seule la note de calcul (08), que l'on copie, garde son cadre. */
+  main .panel .note:not(#note) { padding: 0; background: none; font-size: 14px; line-height: 1.5; color: var(--muted); }
+  main .panel .note:is(#sousTitre, #phraseAmort) { color: var(--ink); }
+  #sens { margin: 10px 0 0; font: 700 14px/1.4 var(--sans); letter-spacing: 0; text-transform: none; color: var(--ink); }
+  #montant { margin-top: 0; }
+  #sousTitre { margin-bottom: 14px; }
+  /* Rappel du résultat dans la barre du haut, quand le montant du cadre 05 n'est plus à l'écran. */
+  #rappelResultat { display: none; }
+  @media screen and (min-width: 1280px) {
+    .barre-page:has(#rappelResultat.visible) .barre-page-titre { flex: 0 0 auto; }
+    .barre-page:has(#rappelResultat.visible) #barre-page-dossier { margin-right: 0; }
+    .barre-page:has(#rappelResultat.visible):has(#barre-page-dossier:not([hidden])) .barre-page-titre { display: none; }   /* le nom du dossier passe avant celui de l'outil */
+    #rappelResultat.visible { display: flex; flex: none; align-items: baseline; gap: 8px; height: 34px; margin: 0 auto 0 8px; padding: 0 12px;
+      border: 0; border-radius: var(--rayon-bouton); background: transparent; color: var(--ink); font: inherit; font-size: 14px; line-height: 34px; white-space: nowrap; cursor: pointer; }
+    #rappelResultat:hover { background: var(--chip); }
+    #rappelResultat:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 2px; }
+    #rappelResultat strong { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    #rappelResultat em { font-style: normal; color: var(--attention-texte); }
+  }
+  /* Panneau ouvert à droite : la barre se resserre, le rappel s'efface. */
+  @media screen and (max-width: 1599px) { body:is(.regles-ouvertes, .aide-pousse, .pcg-ouvert) #rappelResultat { display: none !important; } }
   .lm-calcul td.droite { white-space: nowrap; }
   .lm-calcul tr.titre td { font-weight: 700; padding-top: 14px; }
   .lm-calcul tr.fort td { font-weight: 700; }
   .lm-refs { margin: 0; padding-left: 18px; }
   .lm-refs li { margin: 4px 0; }
-  .lm-barres { display: grid; gap: 8px; margin: 16px 0 4px; font-size: 13px; }
+  .lm-barres { display: grid; gap: 10px; margin: 16px 0 12px; font-size: 14px; }
   .lm-barres[hidden] { display: none; }
-  .lm-barres div { display: grid; grid-template-columns: 84px minmax(0, 1fr); align-items: center; }
-  .lm-barres i { display: flex; height: 14px; border-radius: var(--rayon-s); background: var(--chip); overflow: hidden; }
-  .lm-barres b { background: var(--blue); }
-  .lm-barres b.exces { background: var(--attention-texte); }
+  .lm-barres > div { display: grid; grid-template-columns: 84px minmax(0, 1fr) 96px; gap: 0 12px; align-items: center; }
+  .lm-barres > div > i { display: flex; height: 16px; border-radius: var(--rayon-s); background: var(--chip); overflow: hidden; }
+  .lm-barres b, .lm-legende i { box-sizing: border-box; background: var(--blue-texte); }
+  /* Plein : déduit. Contour : marge ou excédent. La différence tient sans la couleur. */
+  .lm-barres :is(b, i).marge { background: var(--paper); border: 2px solid var(--blue-texte); }
+  .lm-barres :is(b, i).exces { background: var(--voile-attention); border: 2px solid var(--attention-texte); }
+  .lm-barres b:is(.marge, .exces) { border-radius: 0 var(--rayon-s) var(--rayon-s) 0; }
+  .lm-barres em { font-style: normal; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .lm-legende { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 2px 0 0; font-size: 13px; }
+  .lm-legende span { display: inline-flex; align-items: center; gap: 7px; }
+  .lm-legende i { flex: none; width: 12px; height: 12px; border-radius: 3px; }
   .lm-classement { min-width: 0; width: 100%; }
   .lm-classement td.droite, .lm-classement th.droite { white-space: nowrap; padding-right: 20px; }
   .lm-classement tr.doute td { background: var(--voile-attention); }
@@ -48,7 +76,13 @@
   .lm-classement :is(.menu-liste[data-icone="interdit"] .icone-champ, li[data-icone="interdit"], li[data-icone="interdit"] svg) { color: var(--rouge-etiquette); }
   .lm-classement tr.groupe td { background: var(--chip); font-weight: 700; }
   .lm-classement tr.groupe td:first-child { padding-left: 10px; }
-  .lm-titre.lm-doc-titre { margin-top: 28px; }
+  .lm-postes { margin-top: 24px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .lm-postes > summary { display: grid; grid-template-columns: 19px minmax(0, 1fr); align-items: baseline; padding: 6px 0; border-radius: var(--rayon-s); font-size: 14px; font-weight: 700; cursor: pointer; }
+  .lm-postes > summary small { grid-column: 2; margin-top: 2px; font-size: 13px; font-weight: 400; line-height: 1.5; color: var(--muted); }
+  .lm-postes > summary small + small { color: var(--ink); }
+  .lm-postes > summary:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 2px; }
+  .lm-postes > .aide-bloc { margin-top: 10px; }
+  @media screen and (max-width: 820px) { .lm-postes > summary { padding: 12px 0; } }
   .lm-doc { min-width: 0; width: 100%; }
   .lm-doc td { vertical-align: top; white-space: normal; }
   .lm-doc td:first-child { font-weight: 700; width: 25%; }
@@ -86,11 +120,21 @@
   }
   .lm-titre { margin: 0 0 4px; font-size: 14px; font-weight: 700; }
   .lm-millesimes { margin-top: 16px; }
+  /* Déficits antérieurs : deux colonnes, lues de haut en bas. */
+  .lm-anterieurs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(6, auto); grid-auto-flow: column; gap: 12px 16px; }
+  .lm-anterieurs .lm-titre { grid-area: 1 / 1 / 2 / -1; }
+  .lm-anterieurs .champ { display: block; padding: 0; border: 0; }
+  .lm-anterieurs .champ label { display: block; margin-bottom: 4px; }
   .lm-detail { min-width: 520px; }
   .lm-detail td.droite { white-space: nowrap; }
   .lm-suivi { min-width: 860px; }
   .lm-suivi td.droite { white-space: nowrap; }
   .lm-suivi tr.encours td { font-weight: 700; }
+  .lm-suivi tr.garde td { color: var(--muted); white-space: normal; }
+  .lm-pourquoi { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 13px; line-height: 1.45; white-space: normal; }
+  .lm-pourquoi .btn { flex: none; }
+  .panel:has(#balance) { scroll-margin-top: 72px; }
+  .alertes li .btn { margin-left: auto; flex: none; }
   .lm-reforme { display: grid; grid-template-columns: minmax(0, 340px) minmax(0, 1fr); gap: 32px; align-items: start; margin-top: 16px; }
   @media screen and (max-width: 1100px) { .lm-reforme { grid-template-columns: minmax(0, 1fr); } }
   /* Rappel des règles : panneau à droite, à la place et à la largeur de celui du Plan de comptes. Il pousse la page si elle garde 720 px, sinon il la recouvre. */
@@ -135,9 +179,25 @@
   <div class="conteneur">
     <p class="eyebrow">Location meublée non professionnelle — régime réel</p>
     <h1>LMNP, <em>résultat fiscal.</em></h1>
-    <p class="lead">Cet outil passe du résultat comptable au résultat fiscal d'un loueur en meublé non professionnel. Collez la balance de l'exercice, vérifiez le classement des comptes : le résultat est calculé aussitôt. L'outil donne la limite de déduction des amortissements (article 39 C du CGI), le montant à réintégrer, puis impute les amortissements des années précédentes quand la limite le permet. Il suit aussi les déficits reportables, année par année.</p>
-    <p class="lead">Règles en vigueur avant la loi de finances pour 2027. Les nouvelles règles sont préparées dans le cadre 11, sans effet sur le résultat.</p>
-
+    <p class="lead">Cet outil passe du résultat comptable au résultat fiscal d'un loueur en meublé non professionnel.</p>
+    <details class="mode-emploi"><summary class="btn ghost">Comment ça marche</summary>
+      <section><h2>10. Réunir deux documents</h2>
+        <p>La balance de l'exercice, avant l'écriture de clôture. Et le dossier de l'exercice précédent : il donne les amortissements et les déficits qui restent à utiliser.</p>
+      </section>
+      <section><h2>20. Coller la balance</h2>
+        <p>Dans le cadre 02. Les cadres 03 et 04 se remplissent. Vérifiez la date de clôture, puis saisissez les amortissements antérieurs (cadre 04) et les déficits antérieurs (cadre 10), ou 0.</p>
+      </section>
+      <section><h2>30. Vérifier le classement</h2>
+        <p>Dans le cadre 06, une seule question pour chaque charge : est-elle liée au logement, ou à l'activité du loueur ? Liée au logement, elle réduit l'amortissement déductible. Confirmez les comptes « À vérifier ».</p>
+      </section>
+      <section><h2>40. Lire le résultat</h2>
+        <p>Le cadre 05 part du résultat comptable, ajoute les amortissements non déductibles, puis retire les amortissements antérieurs imputés. Cliquez sur un montant souligné pour voir son calcul.</p>
+      </section>
+      <section><h2>50. Garder la trace</h2>
+        <p>Téléchargez le justificatif PDF pour le dossier. « Passer à l'exercice suivant » (cadre 09) reprend les reports pour l'année d'après.</p>
+        <p>Règles en vigueur avant la loi de finances pour 2027. Les nouvelles sont préparées dans le cadre 11, sans effet sur le résultat.</p>
+      </section>
+    </details>
     <button class="btn ghost bouton-aide" id="ouvrirRegles" type="button" aria-expanded="false" aria-controls="panneau-regles"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 2.75h8a2 2 0 0 1 2 2v6.5a2 2 0 0 1-2 2h-8a2 2 0 0 1-2-2v-6.5a2 2 0 0 1 2-2zM10 2.75v10.5"/></svg>Rappel des règles</button>
 
     <div class="grille">
@@ -206,7 +266,7 @@
             <input id="comptable" class="droite" type="text" inputmode="decimal" placeholder="0,00" value="-2280,00">
           </div>
           <div class="champ">
-            <label for="stock">Amortissements antérieurs non déduits<span class="aide">Montant à reporter de la dernière liasse, au début de l’exercice</span></label>
+            <label for="stock">Amortissements antérieurs non déduits<span class="aide">Montant à reporter du dossier de l’exercice précédent, ou 0</span></label>
             <input id="stock" class="droite" type="text" inputmode="decimal" placeholder="0,00" value="4000,00">
           </div>
           <div class="champ">
@@ -219,8 +279,8 @@
       <div class="colonne">
         <section class="panel">
           <p class="eyebrow">05 — Résultat fiscal</p>
-          <p class="eyebrow" id="sens">Résultat fiscal</p>
-          <p class="montant-principal" id="montant">—</p>
+          <p class="sous-titre" id="sens" tabindex="-1">Résultat fiscal</p>
+          <p class="montant-principal" id="montant" data-barre-resultat>—</p>
           <p class="note" id="sousTitre"></p>
           <ul class="alertes" id="alertes"></ul>
           <div class="cadre-table">
@@ -240,22 +300,28 @@
             </table>
           </div>
           <div class="vide" id="videComptes" hidden>Le classement s'affichera une fois la balance collée.</div>
-          <p class="lm-titre lm-doc-titre">Cinq postes à examiner</p>
-          <p class="aide-bloc">Amortissement déductible = loyers acquis − charges liées au bien, dans la limite de la dotation. Le BOFiP cite la taxe foncière ; il ne dit rien des quatre autres postes : la réponse est notre lecture, à confirmer selon le dossier.</p>
+          <details class="lm-postes">
+          <summary>Cinq postes à examiner
+            <small>Taxe foncière, CFE, cotisations professionnelles, frais de déplacement, indemnités d'assurance.</small>
+            <small>Seule la taxe foncière est citée par le BOFiP ; le reste est notre lecture, à confirmer.</small>
+          </summary>
+          <p class="aide-bloc">Amortissement déductible (limite) = loyers acquis − charges liées au bien.</p>
           <div class="cadre-table">
             <table class="lm-doc">
               <thead><tr><th>Poste</th><th>Pris en compte ?</th><th>Pourquoi</th></tr></thead>
               <tbody id="postes"></tbody>
             </table>
           </div>
+          </details>
         </section>
 
         <section class="panel">
           <p class="eyebrow">07 — Amortissement déductible et amortissement comptable</p>
           <p class="note" id="phraseAmort"></p>
           <div class="lm-barres" id="barresAmort" aria-hidden="true">
-            <div><span>Déductible</span><i><b id="barreDeductible"></b></i></div>
-            <div><span>Comptable</span><i><b id="barreComptable"></b><b class="exces" id="barreExces"></b></i></div>
+            <div><span>Limite</span><i><b id="barreLimite"></b><b class="marge" id="barreMarge"></b></i><em id="montantLimite"></em></div>
+            <div><span>Comptable</span><i><b id="barreComptable"></b><b class="exces" id="barreExces"></b></i><em id="montantComptable"></em></div>
+            <p class="lm-legende"><span><i></i><span id="legendeDeduit"></span></span><span id="legendeReste"><i></i><span></span></span></p>
           </div>
           <div class="cadre-table">
             <table class="lm-calcul">
@@ -302,7 +368,7 @@
     <section class="panel lm-suite">
       <p class="eyebrow">10 — Déficits reportables</p>
       <div class="lm-reforme">
-        <div>
+        <div class="lm-anterieurs">
           <p class="lm-titre" id="titreDeficits">Déficits antérieurs non imputés</p>
           <div class="champ">
             <label for="def10" id="lDef10">Déficit N-10</label>
@@ -419,19 +485,19 @@
         <tr><th scope="row">Part des revenus</th><td>Recettes supérieures aux autres revenus du foyer : salaires, pensions, autres BIC, BA, BNC et rémunérations de gérants (article 62)</td></tr>
       </tbody>
     </table>
-    <p>S'il manque une condition, il est non professionnel. La situation s'apprécie chaque année civile. En cas de début ou d'arrêt en cours d'année, les recettes peuvent être ramenées à douze mois.</p>
+    <p>S'il manque une condition, il est non professionnel. La situation s'apprécie chaque année civile. En cas de début ou d'arrêt en cours d'année, les recettes sont ramenées à douze mois.</p>
     <p class="source">CGI, art. 155, IV-2 ; BOI-BIC-CHAMP-40-10, n° 40, 110 à 160, 170 et 200</p>
 
     <h2>20. L'amortissement déductible</h2>
     <p>L'amortissement ne peut ni créer ni augmenter un déficit. Il se déduit dans cette limite, calculée pour l'ensemble des biens loués :</p>
-    <p class="formule">Loyers acquis − charges des biens loués = amortissement déductible</p>
+    <p class="formule">Loyers acquis − charges des biens loués = amortissement déductible (limite)</p>
     <p>Si les charges dépassent les loyers, la limite est de zéro.</p>
     <p class="source">CGI, art. 39 C, II-2 ; BOI-BIC-AMT-20-40-10-20, n° 40 à 100</p>
 
     <h2>30. Les charges à prendre en compte</h2>
     <table>
       <tbody>
-        <tr><th scope="row">Oui</th><td>Entretien, copropriété, assurance, frais de gérance, taxe foncière, intérêts d'emprunt</td></tr>
+        <tr><th scope="row">Oui</th><td>Entretien, copropriété, assurance, frais de gérance, taxe foncière, intérêts et frais d'emprunt</td></tr>
         <tr><th scope="row">Non</th><td>Frais de comptabilité, charges générales de l'activité, CFE*, cotisations professionnelles*</td></tr>
         <tr><th scope="row">À vérifier</th><td>Frais de déplacement* : oui s'ils concernent un bien. Indemnités d'assurance* : ce ne sont pas des charges ; en loyers seulement si elles remplacent un loyer</td></tr>
       </tbody>
@@ -445,8 +511,8 @@
     <table class="chiffres">
       <tbody>
         <tr><td>Résultat comptable</td><td>−2 000 €</td></tr>
-        <tr><td>Amortissement déductible (10 000 − 4 000)</td><td>6 000 €</td></tr>
-        <tr><td>+ Réintégration (8 000 − 6 000)</td><td>2 000 €</td></tr>
+        <tr><td>Amortissement déductible (limite) : 10 000 − 4 000</td><td>6 000 €</td></tr>
+        <tr><td>+ Amortissements non déductibles : 8 000 − 6 000</td><td>2 000 €</td></tr>
         <tr class="fort"><td>Résultat fiscal</td><td>0 €</td></tr>
         <tr class="fort"><td>À reporter</td><td>2 000 €</td></tr>
       </tbody>
@@ -508,8 +574,12 @@
     ["Frais de déplacement", "Selon l'objet", "Oui pour un déplacement lié au bien : état des lieux, travaux, gestion. Non pour l'activité en général : rendez-vous comptable, assemblée. Proposé en « Charges externes liées au bien », à vérifier.", "Non cité par le BOFiP. Notre lecture : il retient les charges du bien (n° 60) et exclut celles de l'activité (n° 70)."],
     ["Indemnités d'assurance", "Non, à vérifier", "C'est un produit, pas une charge, et l'indemnité d'un sinistre n'est pas un loyer acquis. La réparation, elle, compte dans les charges du bien. Garantie des loyers impayés : l'indemnité remplace un loyer, le classement en « Loyers » peut se défendre. Il augmente l'amortissement déductible ; gardez-en la justification au dossier.", "Non cité par le BOFiP. Notre lecture : il ne parle que des loyers acquis (n° 50)."]
   ];
+  // Vrai tant que des montants d'exemple peuvent rester dans les champs. La marque enregistrée ne vaut que pour cette ouverture
+  // de la page : elle sert à annuler « Vider », jamais à vider un dossier rouvert.
+  var exemple = true, tapes = {}, MARQUE = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+  document.addEventListener("input", function (e) { if (e.isTrusted && e.target.id) tapes[e.target.id] = true; }, true);
   // Exercices déjà passés : [{ cloture: "2025-12-31", loyers: "…", … }], du plus ancien au plus récent.
-  var passes = [], note = "", dernier = null;
+  var passes = [], suites = [], note = "", dernier = null;
 
   function lisible(s) { return s.replace(/\u202f/g, "\u00a0"); }
   function euros(c) { return lisible(M.affiche(c)) + "\u00a0€"; }
@@ -547,14 +617,25 @@
   }
   function minimum(l1, m1, l2, m2) { return { texte: "Le plus petit des deux montants : " + l1 + ", " + euros(m1) + " ; " + l2 + ", " + euros(m2) + "." }; }
 
-  // Pistes des montants d'un exercice, communes au tableau 04 et au suivi.
+  // Phrase sous le montant : la cause d'un déficit, puis ce que deviennent les amortissements.
+  // Antérieurs imputés : une alerte dit déjà que leur imputation peut créer le déficit.
+  function explique(e, r) {
+    var suite = r.nonDeduit ? euros(r.nonDeduit) + " d'amortissements non déductibles, reportés sur les exercices suivants."
+      : r.impute ? euros(r.impute) + " d'amortissements antérieurs déduits en plus de ceux de l'exercice." : "Amortissements de l'exercice déduits en totalité.";
+    if (r.fiscal >= 0 || r.impute || lectureDouteuse(e, r)) return suite;
+    return (r.solde < 0 ? "Ce déficit vient des charges : elles dépassent les loyers.\n" : "Ce déficit vient des charges sans effet sur l'amortissement déductible.\n") + suite;
+  }
+
+  // Pistes des montants d'un exercice, communes au tableau 05 et au suivi.
   function pistes(e, r) {
     var limite = [["", "Loyers", e.loyers], ["−", "Charges externes liées au bien", e.externes], ["−", "Impôts et taxes", e.taxes], ["−", "Intérêts d'emprunt", e.interets]];
     if (r.solde < 0) limite.push(["=", "Loyers moins charges", r.solde], ["+", "Part négative ramenée à zéro", -r.solde]);
-    limite.push(["=", "Limite de déduction des amortissements", r.limite]);
+    limite.push(["=", "Amortissement déductible (limite)", r.limite]);
     return {
       limite: { lignes: limite, cle: "limite" },
-      nonDeduit: { lignes: [["", "Dotations aux amortissements de l'exercice", e.dotation], ["−", "Amortissements de l'exercice déduits", r.deduit], ["=", "Amortissements non déductibles", r.nonDeduit]], cle: "nonDeduit" },
+      nonDeduit: r.nonDeduit
+        ? { lignes: [["", "Dotations aux amortissements de l'exercice", e.dotation], ["−", "Amortissement déductible (limite)", r.limite, r.solde > 0 ? "loyers " + M.affiche(e.loyers) + " − charges du bien " + M.affiche(e.loyers - r.solde) : "charges du bien supérieures ou égales aux loyers"], ["=", "Amortissements non déductibles", r.nonDeduit]], cle: "nonDeduit" }
+        : { texte: "Rien à réintégrer : la dotation, " + euros(e.dotation) + ", ne dépasse pas l'amortissement déductible, " + euros(r.limite) + ".", cle: "nonDeduit" },
       impute: r.impute < r.maximum || r.impute === 0
         ? { texte: r.maximum === 0 ? (e.stock ? "Aucune imputation : la limite est entièrement utilisée par la dotation de l'exercice." : "Aucun amortissement antérieur à imputer.") : "Imputation choisie : " + euros(r.impute) + ", pour un maximum de " + euros(r.maximum) + ".", cle: "impute" }
         : Object.assign(minimum("limite encore disponible", r.place, "amortissements antérieurs non déduits", e.stock), { cle: "impute" }),
@@ -570,16 +651,20 @@
     var complet = !s.manque.length && !s.erreurs.length, r = complet ? L.calcule(e) : null, P = r ? pistes(e, r) : null;
     var corps = $("calcul"); corps.textContent = "";
     note = ""; dernier = null;
+    // Le cadre 05 porte une réserve : le rappel du résultat et la barre du téléphone le disent aussi.
+    $("montant").removeAttribute("data-a-confirmer");
 
     if (!complet) {
       $("sens").textContent = "Résultat fiscal";
       $("montant").textContent = "—";
-      $("sousTitre").textContent = s.erreurs.length ? "Un montant n'est pas lisible : corrigez le champ en rouge." : "À renseigner : " + s.manque.join(", ") + ".";
+      $("sousTitre").textContent = s.erreurs.length ? s.erreurs.map(function (k) {
+          var nom = $(k).closest(".champ").querySelector("label").firstChild.textContent;
+          return nom + " : " + (isNaN(M.centimes(v[k])) ? "« " + v[k] + " » n'est pas un montant. Écrivez par exemple 1250,00." : "le montant ne peut pas être négatif. Saisissez-le sans signe moins.");
+        }).join(" ") : "À renseigner : " + s.manque.join(", ") + ".";
     } else {
       $("sens").textContent = r.fiscal < 0 ? "Déficit fiscal" : "Bénéfice fiscal";
       $("montant").textContent = euros(Math.abs(r.fiscal));
-      $("sousTitre").textContent = r.nonDeduit ? "Dont " + euros(r.nonDeduit) + " d'amortissements réintégrés, à reporter sur les exercices suivants."
-        : r.impute ? "Après imputation de " + euros(r.impute) + " d'amortissements antérieurs." : "Amortissements de l'exercice déduits en totalité.";
+      $("sousTitre").textContent = explique(e, r);
 
       titre(corps, "Du résultat comptable au résultat fiscal");
       ligne(corps, "Résultat comptable de l'exercice", e.comptable);
@@ -604,6 +689,9 @@
       if (D.perdu) alertes.push("Déficits perdus à la fin de l'exercice, faute de bénéfice dans les dix ans : " + euros(D.perdu) + "." + (r.impute ? " Les amortissements antérieurs, eux, se reportent sans durée : en imputer moins cette année permet d'utiliser ces déficits." : ""));
       if (D.illisibles) alertes.push("Déficits antérieurs : un montant n'est pas lisible, il n'est pas compté.");
     }
+    var res = r ? reserve(v, r) : null;
+    $("montant").toggleAttribute("data-a-confirmer", !!res);
+    if (res) alertes.unshift(res.texte);
     if (!cl) alertes.push("Date de clôture à renseigner.");
     if (L.concerne(cl) && !L.REFORME.enVigueur) alertes.push("Exercice clos à partir du 1er janvier 2027 : résultat calculé avec les règles d'avant la loi de finances pour 2027. Il devra être refait si la loi est promulguée.");
     liste($("alertes"), alertes);
@@ -611,7 +699,7 @@
 
     if (r) {
       var phrases = ["Résultat fiscal LMNP de l'exercice" + (cl ? " clos le " + M.dateFr(cl) : "") + ", règles antérieures à la loi de finances pour 2027.",
-        "Limite de déduction des amortissements (CGI, art. 39 C) : loyers de " + texteEuros(e.loyers) + ", moins charges externes liées au bien de " + texteEuros(e.externes) + ", impôts et taxes de " + texteEuros(e.taxes) + " et intérêts d'emprunt de " + texteEuros(e.interets) + ", soit " + texteEuros(r.limite) + (r.solde < 0 ? " (charges supérieures aux loyers)" : "") + ".",
+        "Amortissement déductible, limite de l'article 39 C du CGI : loyers de " + texteEuros(e.loyers) + ", moins charges externes liées au bien de " + texteEuros(e.externes) + ", impôts et taxes de " + texteEuros(e.taxes) + " et intérêts d'emprunt de " + texteEuros(e.interets) + ", soit " + texteEuros(r.limite) + (r.solde < 0 ? " (charges supérieures aux loyers)" : "") + ".",
         "Dotation de l'exercice : " + texteEuros(e.dotation) + ", déduite pour " + texteEuros(r.deduit) + " ; amortissements non déductibles à réintégrer : " + texteEuros(r.nonDeduit) + ".",
         "Amortissements antérieurs imputés : " + texteEuros(r.impute) + " sur " + texteEuros(e.stock) + ".",
         "Résultat comptable de " + texteEuros(e.comptable) + ", " + (r.fiscal < 0 ? "déficit" : "résultat") + " fiscal de " + texteEuros(Math.abs(r.fiscal)) + ".",
@@ -634,6 +722,7 @@
     dessineSuivi(v, r);
     dessineDeficits(D, r);
     dessineReforme(e, r);
+    if (res) { $("alertes").firstChild.id = "reserve"; $("alertes").firstChild.appendChild(boutonVoir(res.cible)); }
   }
 
   // ---------- Amortissement déductible et amortissement comptable ----------
@@ -642,26 +731,30 @@
     var corps = $("amort"), phrase = $("phraseAmort"), e = s.e, pret = !!v.loyers && !!v.dotation && !s.erreurs.length; corps.textContent = "";
     $("barresAmort").hidden = !pret || !(e.dotation || e.loyers);
     if (!pret) { phrase.textContent = "Renseignez les loyers et la dotation (cadres 03 et 04), ou collez une balance."; return; }
-    var r = L.calcule(e), exces = r.nonDeduit, marge = r.limite - r.deduit, ctx = "Amortissement déductible";
+    var r = L.calcule(e), exces = r.nonDeduit, marge = r.limite - r.deduit, ctx = "Amortissement déductible et comptable";
     var l = function (nom, m, piste, fort) { if (piste) piste.contexte = ctx; ligne(corps, nom, m, piste, fort); };
-    phrase.textContent = exces ? "L'amortissement comptable dépasse de " + euros(exces) + " l'amortissement déductible : l'excédent est réintégré et reporté."
+    phrase.textContent = exces ? "L'amortissement comptable dépasse de " + euros(exces) + " l'amortissement déductible (limite) : ce montant est ajouté au résultat (réintégration) et reporté."
       : marge ? "L'amortissement comptable est entièrement déductible. Il reste " + euros(marge) + " de marge pour les amortissements antérieurs."
       : "L'amortissement comptable est égal à l'amortissement déductible : rien à réintégrer.";
-    var max = Math.max(r.limite, e.dotation) || 1, large = function (id, m) { $(id).style.width = (m * 100 / max) + "%"; };
-    large("barreDeductible", r.limite); large("barreComptable", r.deduit); large("barreExces", exces);
+    var max = Math.max(r.limite, e.dotation) || 1, large = function (id, m) { $(id).style.width = (m * 100 / max) + "%"; $(id).hidden = !m; };
+    large("barreLimite", r.deduit); large("barreMarge", marge); large("barreComptable", r.deduit); large("barreExces", exces);
+    $("montantLimite").textContent = euros(r.limite); $("montantComptable").textContent = euros(e.dotation);
+    $("legendeDeduit").textContent = "Déduit : " + euros(r.deduit);
+    $("legendeReste").hidden = !exces && !marge; $("legendeReste").firstChild.className = exces ? "exces" : "marge";
+    $("legendeReste").lastChild.textContent = exces ? "Amortissements non déductibles : " + euros(exces) : "Marge pour les amortissements antérieurs : " + euros(marge);
     titre(corps, "Selon les loyers et les charges");
     l("Loyers", e.loyers);
     l("− Charges externes liées au bien", e.externes);
     l("− Impôts et taxes", e.taxes);
     l("− Intérêts d'emprunt", e.interets);
-    l("Amortissement déductible (limite de l'article 39 C)", r.limite, pistes(e, r).limite, true);
+    l("Amortissement déductible (limite), article 39 C", r.limite, pistes(e, r).limite, true);
     titre(corps, "Comparaison avec la comptabilité");
     // Ordre des lignes : celui de la soustraction affichée ensuite.
     if (exces) l("Amortissement comptable de l'exercice", e.dotation);
-    l((exces ? "− " : "") + "Amortissement déductible", r.limite, pistes(e, r).limite);
+    l((exces ? "− " : "") + "Amortissement déductible (limite)", r.limite, pistes(e, r).limite);
     if (!exces) l("− Amortissement comptable de l'exercice", e.dotation);
-    if (exces) l("Excédent à réintégrer (ligne 318)", exces, { lignes: [["", "Amortissement comptable de l'exercice", e.dotation], ["−", "Amortissement déductible", r.limite], ["=", "Excédent à réintégrer", exces]] }, true);
-    else l("Marge pour les amortissements antérieurs", marge, { lignes: [["", "Amortissement déductible", r.limite], ["−", "Amortissement comptable de l'exercice", e.dotation], ["=", "Marge", marge]] }, true);
+    if (exces) l("Amortissements non déductibles, article 39 C (ligne 318)", exces, { lignes: [["", "Amortissement comptable de l'exercice", e.dotation], ["−", "Amortissement déductible (limite)", r.limite], ["=", "Amortissements non déductibles", exces]] }, true);
+    else l("Marge pour les amortissements antérieurs", marge, { lignes: [["", "Amortissement déductible (limite)", r.limite], ["−", "Amortissement comptable de l'exercice", e.dotation], ["=", "Marge", marge]] }, true);
     M.navigationFleches(corps, ".a-piste");
   }
 
@@ -684,6 +777,14 @@
     };
     passes.forEach(function (x) { rang(x); });
     if (r) rang(v, true);
+    // Exercices gardés après celui qu'on a rouvert : leur report sera recalculé en y revenant.
+    copie(suites).reverse().forEach(function (x) {
+      var tr = document.createElement("tr"), a = document.createElement("td"), b = document.createElement("td");
+      tr.className = "garde"; a.textContent = clotureFr(x.cloture); b.colSpan = 7;
+      b.textContent = "Saisie gardée : « Revenir à l'exercice suivant » la remet, avec le report à jour.";
+      tr.appendChild(a); tr.appendChild(b); corps.appendChild(tr);
+    });
+    $("suivant").textContent = suites.length ? "Revenir à l'exercice suivant" : "Passer à l'exercice suivant";
     if (corps.children.length) M.navigationFleches(corps, ".a-piste");
   }
   // ---------- Déficits reportables ----------
@@ -734,42 +835,67 @@
   }
   function copie(l) { return l.map(function (x) { return Object.assign({}, x); }); }
   function change(texte, faire, texteAvant) {
-    var avant = { v: saisies(), passes: copie(passes), autres: AUTRES.map(function (k) { return $(k).value; }), choix: Object.assign({}, choix) };
+    var avant = { v: saisies(), passes: copie(passes), suites: copie(suites), autres: AUTRES.map(function (k) { return $(k).value; }), choix: Object.assign({}, choix), reforme: ["rValeur", "rDotation"].map(function (k) { return $(k).value; }), exemple: exemple };
     if (texteAvant !== undefined) avant.v.balance = texteAvant;
     faire(); dessineBalance(); calcule(); prevenir();
-    M.annulable(texte, function () { passes = avant.passes; pose(avant.v); AUTRES.forEach(function (k, i) { $(k).value = avant.autres[i]; }); choix = avant.choix; dessineBalance(); calcule(); prevenir(); });
+    M.annulable(texte, function () { passes = avant.passes; suites = avant.suites; pose(avant.v); AUTRES.forEach(function (k, i) { $(k).value = avant.autres[i]; }); choix = avant.choix; exemple = avant.exemple; $("rValeur").value = avant.reforme[0]; $("rDotation").value = avant.reforme[1]; dessineBalance(); calcule(); prevenir(); });
   }
   // Les champs sont remplis par la page : le bandeau « Exemple » et l'état du dossier suivent.
   function prevenir() { $("cloture").dispatchEvent(new Event("input", { bubbles: true })); }
+  function jour(t) { var d = M.lireDate(t); return d ? d.a * 10000 + d.m * 100 + d.j : 0; }
+  function avant(t1, t2) { return jour(t1) < jour(t2); }
+  // Exercice où quelque chose a été saisi, en plus de la date et du report calculé.
+  function rempli(v) { return !!v.balance || MONTANTS.some(function (k) { return k !== "stock" && v[k]; }); }
   $("suivant").addEventListener("click", function () {
     var v = saisies(), s = lit(v), d = M.lireDate(v.cloture);
     if (!d || s.manque.length || s.erreurs.length) return;
-    change("Exercice clos le " + M.dateFr(d) + " gardé dans le suivi.", function () {
+    var garde = suites[suites.length - 1], report = enSaisie(L.calcule(s.e).stockFin);
+    if (garde && !avant(v.cloture, garde.cloture)) {
+      M.notifie("L'exercice gardé est clos le " + clotureFr(garde.cloture) + " : corrigez d'abord la date de clôture du cadre 01.", { erreur: true });
+      $("cloture").focus();
+      return;
+    }
+    if (garde) {
+      var bouge = M.centimes(garde.stock || "0") !== M.centimes(report);
+      change("Exercice clos le " + clotureFr(garde.cloture) + " retrouvé." + (bouge ? " Report mis à jour : " + report + " €." : ""), function () {
+        passes.push(v); suites.pop(); pose(Object.assign({}, garde, { stock: report }));
+      });
+      return;
+    }
+    change("Exercice clos le " + M.dateFr(d) + " gardé dans le suivi. Collez la balance suivante.", function () {
       passes.push(v);
       var bissextile = function (a) { return a % 4 === 0 && (a % 100 !== 0 || a % 400 === 0); };
       var jour = d.m === 2 && d.j >= 28 ? (bissextile(d.a + 1) ? 29 : 28) : d.j;
       pose({ cloture: $("cloture").type === "date" ? (d.a + 1) + "-" + M.deux(d.m) + "-" + M.deux(jour) : M.dateFr({ a: d.a + 1, m: d.m, j: jour }), stock: (L.calcule(s.e).stockFin / 100).toFixed(2).replace(".", ",") });
     });
-    $("loyers").focus();
+    $("balance").focus({ preventScroll: true });
+    $("balance").closest(".panel").scrollIntoView({ block: "start" });
   });
   $("rouvrir").addEventListener("click", function () {
     if (!passes.length) return;
-    change("Exercice clos le " + clotureFr(passes[passes.length - 1].cloture) + " rouvert.", function () { pose(passes.pop()); });
+    change("Exercice clos le " + clotureFr(passes[passes.length - 1].cloture) + " rouvert." + (rempli(saisies()) ? " Le suivant est gardé." : ""), function () {
+      var v = saisies();
+      if (rempli(v)) suites.push(v);
+      pose(passes.pop());
+    });
+    if ($("rouvrir").disabled) $("suivant").focus();
   });
   // Avant la reprise de balance, l'état enregistré était la seule liste des exercices passés.
   M.etatDossier({
-    lit: function () { return { passes: copie(passes), choix: Object.assign({}, choix) }; },
+    lit: function () { return { passes: copie(passes), suites: copie(suites), choix: Object.assign({}, choix), exemple: exemple ? MARQUE : "" }; },
     ecrit: function (e) {
+      exemple = !!e && e.exemple === MARQUE;
       var l = Array.isArray(e) ? e : e && e.passes, c = !Array.isArray(e) && e && e.choix || {};
       passes = Array.isArray(l) ? copie(l) : [];
+      suites = e && Array.isArray(e.suites) ? copie(e.suites) : [];
       choix = {};
       Object.keys(c).forEach(function (k) { if (POSTES.some(function (p) { return p[0] === c[k]; })) choix[k] = c[k]; });
       dessineBalance(); calcule();
       setTimeout(repare, 0);   // une fois tous les champs du dossier remis
     }
   });
-  document.addEventListener("mini-outils-reinitialise", function () { passes = []; choix = {}; setTimeout(function () { dessineBalance(); calcule(); }, 0); });
-  document.addEventListener("mini-outils-vide", function () { passes = []; choix = {}; dessineBalance(); calcule(); });
+  document.addEventListener("mini-outils-reinitialise", function () { exemple = true; tapes = {}; passes = []; suites = []; choix = {}; setTimeout(function () { dessineBalance(); calcule(); }, 0); });
+  document.addEventListener("mini-outils-vide", function () { exemple = false; passes = []; suites = []; choix = {}; dessineBalance(); calcule(); });
 
   // ---------- Reprise d'une balance collée ----------
   var TR = window.MoteurTransmission, lue = null, choix = {}, texteLu = "";   // choix : classements corrigés par l'utilisateur
@@ -846,6 +972,7 @@
         var avant = L.reprend(lue.soldes, lue.retenu);
         choix[l.compte] = lue.retenu[l.compte] = sel.value;
         delete lue.doutes[l.compte]; tr.className = sel.value === "hors" ? "hors" : "";
+        var aide = tr.querySelector(".lm-pourquoi"); if (aide) aide.remove();
         sel.setAttribute("aria-label", "Classement du compte " + l.compte);
         // Seuls les montants touchés par ce compte sont réécrits : une correction saisie à la main ailleurs reste.
         var apres = L.reprend(lue.soldes, lue.retenu);
@@ -853,15 +980,58 @@
         ditBalance(); calcule();
       });
       var td = document.createElement("td"); td.appendChild(sel); tr.appendChild(td); corps.appendChild(tr);
+      if (!lue.doutes[l.compte]) return;
+      var aide = document.createElement("div"), mot = document.createElement("span"), ok = document.createElement("button");
+      aide.className = "lm-pourquoi"; mot.textContent = question(l.compte, l.libelle, lue.retenu[l.compte]); mot.id = "question-" + l.compte;
+      ok.type = "button"; ok.className = "btn ghost petit lm-confirmer"; ok.textContent = "Confirmer";
+      ok.setAttribute("aria-label", "Confirmer le classement du compte " + l.compte + " en « " + sel.options[sel.selectedIndex].text + " »");
+      ok.setAttribute("aria-describedby", mot.id);
+      ok.addEventListener("click", function () {
+        var i = Array.prototype.indexOf.call(corps.querySelectorAll(".lm-confirmer"), ok);
+        change("Classement du compte " + l.compte + " confirmé.", function () { choix[l.compte] = lue.retenu[l.compte]; });
+        var reste = corps.querySelectorAll(".lm-confirmer");
+        (reste[Math.min(i, reste.length - 1)] || $("sens")).focus();
+      });
+      aide.appendChild(mot); aide.appendChild(ok); td.appendChild(aide);
     }
+  }
+  // Ligne non lue qui ressemble à un compte : un numéro suivi d'un montant, ou un libellé suivi d'un montant à centimes.
+  // Titre, nom de société, pagination, compte sans montant, résultat ou total : simplement ignorés.
+  function compteManque(ligne) {
+    var c = ligne.split(ligne.indexOf("\t") !== -1 ? "\t" : ";").map(function (x) { return x.trim(); }).filter(Boolean), reste = c.slice(1);
+    if (/^[1-7]\d[0-9A-Za-z]{1,10}$/.test(c[0])) return reste.some(function (x) { return /^[-(]?\d[\dOoIl\s\u00a0\u202f.,]*[€)]?$/.test(x); });
+    return /[A-Za-zÀ-ÿ]/.test(c[0]) && !/r[ée]sultat|total|solde|b[ée]n[ée]fice|perte|classe|report|page/i.test(c[0]) && reste.some(function (x) { return /^[-(]?\d[\d\s\u00a0\u202f.]*,\d{2}\s*[€)]?$/.test(x); });
+  }
+  // Question à se poser sur un compte à vérifier (textes du professeur) : [compte et libellé, question, classement si oui,
+  // notre lecture si le BOFiP ne tranche pas]. La première règle qui convient l'emporte. BOI-BIC-AMT-20-40-10-20, n° 40 à 70.
+  var QUESTIONS = [
+    [/^75.*(indemnit|sinistre)/, "Cette indemnité d'assurance remplace-t-elle un loyer impayé ?", "loyers", true],
+    [/^7/, "Ce produit est-il un loyer, ou une charge refacturée au locataire ?", "loyers", false],
+    [/^627/, "Ces frais bancaires concernent-ils le prêt du logement ?", "externes", true],
+    [/^625/, "Ces déplacements concernent-ils le logement loué ?", "externes", true],
+    [/^623/, "Cette publicité sert-elle à louer le logement ?", "externes", true],
+    [/^626/, "Ces frais de téléphone ou d'internet concernent-ils le logement loué ?", "externes", true],
+    [/^6226/, "Ces honoraires concernent-ils la gestion ou l'entretien du logement ?", "externes", false],
+    [/^63/, "Cette taxe est-elle due sur le logement, et non sur l'activité ?", "taxes", true],
+    [/^68/, "Est-ce l'amortissement de l'immeuble ou des meubles ?", "dotation", false],
+    [/^6/, "Cette charge concerne-t-elle le logement loué ?", "externes", true]
+  ];
+  function question(compte, libelle, poste) {
+    var t = compte + " " + String(libelle || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+    var q = QUESTIONS.filter(function (x) { return x[0].test(t); })[0], nom = POSTES.filter(function (p) { return p[0] === q[2]; })[0][1];
+    var texte = q[1] + (poste === "hors" ? " Non : confirmez. Oui : « " + nom + " »." : " Oui : confirmez. Non : « Sans effet ».") + (q[3] ? " (notre lecture)" : "");
+    return texte.replace(/ ([?:»])/g, "\u00a0$1").replace(/« /g, "«\u00a0");   // pas de signe seul en début de ligne
   }
   function ditBalance() {
     var b = lue.b, n = lue.soldes.length, a = [], s = function (x) { return x > 1 ? "s" : ""; }, doutes = Object.keys(lue.doutes).length;
     // Totaux de classe (« 6 ») et ligne « C » d'une balance ACDCompta : écartés à raison, pas à signaler.
-    var rejets = Math.max(0, b.rejets - $("balance").value.split(/\r?\n/).filter(function (x) { return /^\s*[1-9C]\t[^A-Za-z]*$/.test(x); }).length);
+    var perdues = (b.lignesRejetees || []).filter(compteManque);
+    var rejets = Math.max(0, b.rejets - perdues.length - $("balance").value.split(/\r?\n/).filter(function (x) { return /^\s*[1-9C]\t[^A-Za-z]*$/.test(x); }).length);
     var ecart = Math.round((lue.cle === "p" ? b.ecartP : b.ecartN) * 100), t = L.reprend(lue.soldes, lue.retenu);
     $("etatBalance").textContent = n + " compte" + s(n) + " de charges et de produits lu" + s(n) + (b.sixColonnes ? ", soldes de clôture d'une balance à six colonnes" : "") + (b.retourne ? ", signes inversés" : "") + (rejets ? " ; " + rejets + " ligne" + s(rejets) + " ignorée" + s(rejets) : "") + ".";
+
     if (doutes) a.push(doutes + " classement" + s(doutes) + " à vérifier dans le cadre 06.");
+    if (perdues.length) a.push(perdues.length + " ligne" + s(perdues.length) + " non lue" + s(perdues.length) + ", à corriger dans la zone ci-dessus : " + perdues.slice(0, 3).map(function (x) { return "« " + x.trim().replace(/\s*\t\s*/g, " ") + " »"; }).join(", ") + (perdues.length > 3 ? " et " + (perdues.length - 3) + " de plus" : "") + ". Numéro de compte en chiffres et montant lisible.");
     if (!lue.date) a.push("Date de clôture non lue dans la balance : vérifiez celle du cadre 01.");
     if (b.sens === "inconnu") a.push("Sens des soldes non reconnu : vérifiez les montants.");
     if (b.colonnesEnTrop) a.push(b.colonnesEnTrop + " colonnes de montants trouvées : vérifiez celle qui est reprise.");
@@ -869,6 +1039,46 @@
     if (b.repris.length) a.push("Sous-total possible compté comme un compte : " + b.repris.join(", ") + ".");
     POSTES.forEach(function (p) { if (p[0] !== "hors" && t[p[0]] < 0) a.push(p[1] + " : total négatif, à corriger."); });
     liste($("alertesBalance"), a);
+    if (doutes) $("alertesBalance").firstChild.appendChild(boutonVoir("doutes"));
+    // Lecture douteuse de la balance : repris dans la réserve du cadre 05 ; la phrase du résultat ne donne alors pas de cause.
+    lue.lecture = [];
+    if (perdues.length) lue.lecture.push(perdues.length + " ligne" + s(perdues.length) + " de la balance non lue" + s(perdues.length));
+    if (ecart && b.comptes.some(function (l) { return /^[1-5]/.test(l.compte); })) lue.lecture.push("balance non équilibrée de " + euros(Math.abs(ecart)));
+    if (!lue.soldes.some(function (l) { return l.compte[0] === "7"; })) lue.lecture.push("aucun compte de produits lu");
+    if (b.sens === "inconnu") lue.lecture.push("sens des soldes non reconnu");
+    if (b.colonnesEnTrop) lue.lecture.push("colonne de montants à vérifier");
+    lue.ligneFautive = perdues[0] || "";
+  }
+  // Vrai aussi quand les champs contredisent le classement, ou que le résultat comptable dépasse ce que donnent les montants.
+  function lectureDouteuse(e, r) { return !!lue && lue.lecture.length > 0 || !e.loyers || r.autresCharges < 0 || !$("ecartBalance").hidden; }
+  // Réserve unique du cadre 05 : { texte, cible }, ou null. « cible » : ce que « Voir » ouvre, le plus grave d'abord.
+  function reserve(v, r) {
+    var doutes = lue ? Object.keys(lue.doutes) : [], a = [], cible = "", dates = passes.concat([v]).concat(copie(suites).reverse()).map(function (x) { return x.cloture; }), texte;
+    var rang = dates.findIndex(function (t, i) { return i && jour(t) && jour(dates[i - 1]) && !avant(dates[i - 1], t); });
+    if (rang > 0) { a.push(jour(dates[rang]) === jour(dates[rang - 1]) ? "deux exercices clos le " + clotureFr(dates[rang]) : "clôtures dans le désordre (" + clotureFr(dates[rang - 1]) + " puis " + clotureFr(dates[rang]) + ")"); cible = "date"; }
+    if (lue && lue.lecture.length) { a = a.concat(lue.lecture); cible = cible || "balance"; }
+    if (doutes.length) { a.push(doutes.length + (doutes.length > 1 ? " classements" : " classement") + " à vérifier (" + doutes.slice(0, 3).join(", ") + (doutes.length > 3 ? "…" : "") + ")"); cible = cible || "doutes"; }
+    texte = a.length ? "Résultat à confirmer : " + a.join(", ") + "." : "";
+    if (!v.stock) {
+      texte += (texte ? " " : "") + "Amortissements antérieurs non renseignés (cadre 04)" + (r.place ? " : jusqu'à " + euros(r.place) + " encore déductibles." : ".") + " Saisissez 0 s'il n'y en a pas.";
+      cible = cible || "stock";
+    }
+    return texte ? { texte: texte, cible: cible } : null;
+  }
+  function boutonVoir(cible) {
+    var v = document.createElement("button"), dit = { date: "la date de clôture", balance: "la balance collée", doutes: "le premier classement à vérifier", stock: "les amortissements antérieurs" };
+    v.type = "button"; v.className = "btn ghost petit"; v.textContent = "Voir"; v.setAttribute("aria-label", "Voir " + dit[cible]);
+    v.addEventListener("click", function () {
+      var c = cible === "doutes" ? document.querySelector("#comptes .lm-confirmer") : $({ date: "cloture", balance: "balance", stock: "stock" }[cible]), i;
+      if (!c) return;
+      c.focus({ preventScroll: true });
+      if (cible === "balance" && lue && lue.ligneFautive && (i = c.value.indexOf(lue.ligneFautive)) >= 0) {
+        c.setSelectionRange(i, i + lue.ligneFautive.length);
+        c.scrollTop = c.scrollHeight * c.value.slice(0, i).split("\n").length / c.value.split("\n").length - c.clientHeight / 2; c.scrollLeft = 0;
+      }
+      (cible === "doutes" ? c.closest("tr") : c).scrollIntoView({ block: "center" });
+    });
+    return v;
   }
   // Champs des cadres 03 et 04 qui ne suivent pas le classement : saisie à la main, ou dossier enregistré avec d'anciennes règles.
   function ditEcarts() {
@@ -891,24 +1101,44 @@
     var bloque = REPRIS.some(function (k) { return k !== "comptable" && M.centimes($(k).value) < 0 && t[k] >= 0; });
     if (bloque) change("Un montant négatif bloquait le calcul : les montants du classement sont repris.", function () { REPRIS.forEach(function (k) { $(k).value = enSaisie(t[k]); }); });
   }
+  // Première balance lue : les montants d'exemple que l'utilisateur n'a pas tapés lui-même quittent les champs, un par un, et
+  // les classements essayés sur l'exemple sont oubliés.
+  function quitteExemple() {
+    if (!exemple) return;
+    exemple = false;
+    if (passes.length) return;   // suivi commencé sur l'exemple : rien n'est effacé d'office
+    choix = {};
+    ["stock", "imputation", "rValeur", "rDotation"].concat(AUTRES).forEach(function (k) { if (!tapes[k] && $(k).value === $(k).defaultValue) $(k).value = ""; });
+  }
   // Porte la balance lue dans les champs des cadres 01, 03 et 04.
   function remplitChamps() {
     if (!lue) return;
     var t = L.reprend(lue.soldes, lue.retenu), d = lue.date ? M.lireDate(lue.date) : null;
-    // Exemple encore en place : ses montants fictifs ne doivent pas se mêler au dossier repris.
-    if ($("balance").value !== EXEMPLE && !passes.length && REPRIS.every(function (k) { return $(k).value === $(k).defaultValue; }))
-      ["stock", "imputation"].concat(AUTRES).forEach(function (k) { if ($(k).value === $(k).defaultValue) $(k).value = ""; });
     REPRIS.forEach(function (k) { $(k).value = enSaisie(t[k]); });
     if (d) $("cloture").value = $("cloture").type === "date" ? d.a + "-" + M.deux(d.m) + "-" + M.deux(d.j) : M.dateFr(d);
   }
+  // Balance recollée alors que le curseur est déjà dans la zone : elle remplace l'ancienne au lieu de s'y mêler. Des comptes
+  // nouveaux (suite d'une balance copiée en deux fois) s'ajoutent, comme avant.
+  $("balance").addEventListener("paste", function (e) {
+    var t = e.clipboardData ? e.clipboardData.getData("text") : "", connus = {};
+    if (!/\n/.test(t.trim())) return;
+    if (lue) lue.b.comptes.forEach(function (l) { connus[l.compte] = true; });
+    if (!lue || litBalance(t, "auto").comptes.some(function (l) { return connus[l.compte]; })) this.select();
+  });
   $("balance").addEventListener("input", function (e) {
     var avant = texteLu; texteLu = $("balance").value;
     if (e.inputType === "insertFromPaste") {
       dessineBalance();
-      if (lue) change("Balance reprise. Amortissements antérieurs et déficits restent à saisir.", remplitChamps, avant);
+      if (lue) {
+        var garde = !exemple && !passes.length && $("stock").value.trim();
+        change("Balance reprise. " + (garde ? "Amortissements antérieurs gardés : " + garde + " €, à vérifier." : passes.length ? "" : "Amortissements antérieurs et déficits restent à saisir."),
+          function () { quitteExemple(); dessineBalance(); remplitChamps(); }, avant);
+      }
       return;
     }
-    dessineBalance(); remplitChamps(); calcule();
+    dessineBalance();
+    if (lue && exemple && texteLu !== EXEMPLE) { quitteExemple(); dessineBalance(); }
+    remplitChamps(); calcule();
   });
   ["balanceFormat", "balanceAnnee"].forEach(function (id) { $(id).addEventListener("change", function () { dessineBalance(); remplitChamps(); calcule(); }); });
 
@@ -917,6 +1147,7 @@
     var corps = $("reforme"), valeur = M.centimes($("rValeur").value), dot = M.centimes($("rDotation").value); corps.textContent = "";
     var vMal = isNaN(valeur) || valeur < 0, dMal = isNaN(dot) || dot < 0 || (!!r && dot > e.dotation);
     $("rValeur").classList.toggle("erreur", vMal); $("rDotation").classList.toggle("erreur", dMal);
+    if (r && !vMal && !dMal && !$("rValeur").value.trim()) { titre(corps, "Renseignez la valeur des locaux et leur dotation."); return; }
     if (!r || vMal || dMal) { titre(corps, !r ? "Renseignez d'abord l'exercice (cadres 03 et 04)." : dMal && dot > e.dotation ? "La dotation sur les locaux dépasse la dotation totale du cadre 04." : "Un montant n'est pas lisible."); return; }
     var q = L.projette(e, { nature: $("rNature").value, valeur: valeur, dotationLocaux: dot }), ctx = "Simulation 2027, provisoire";
     var taux = M.affiche(q.regle.taux).replace(/0$/, "") + " %";
@@ -924,9 +1155,9 @@
     l("Plafond sur les locaux", q.plafond, q.auTaux > q.regle.plafond ? { texte: "Valeur des locaux × " + taux + " = " + euros(q.auTaux) + ", ramenés au plafond de " + euros(q.regle.plafond) + " par an et par foyer fiscal." }
       : { lignes: [["", "Valeur des locaux", valeur], ["×", taux], ["=", "Plafond sur les locaux", q.plafond]] });
     l("Amortissement admis, meubles compris", q.admis, { lignes: [["", "Dotation sur les locaux, dans le plafond", q.locaux], ["+", "Dotation sur les meubles", q.meubles], ["=", "Amortissement admis, meubles compris", q.admis]] });
-    l("Amortissement déductible en 2027", q.deduit, minimum("amortissement admis", q.admis, "limite de déduction", q.limite), true);
-    l("Amortissement perdu, sans report", q.perdu, { lignes: [["", "Dotations aux amortissements de l'exercice", e.dotation], ["−", "Amortissement déductible en 2027", q.deduit], ["=", "Amortissement perdu, sans report", q.perdu]] });
-    l("Déduction en moins par rapport aux règles actuelles", q.ecart, { lignes: [["", "Amortissements de l'exercice déduits", q.deduitActuel], ["−", "Amortissement déductible en 2027", q.deduit], ["=", "Déduction en moins", q.ecart]] });
+    l("Amortissement déduit en 2027", q.deduit, minimum("amortissement admis", q.admis, "amortissement déductible (limite)", q.limite), true);
+    l("Amortissement perdu, sans report", q.perdu, { lignes: [["", "Dotations aux amortissements de l'exercice", e.dotation], ["−", "Amortissement déduit en 2027", q.deduit], ["=", "Amortissement perdu, sans report", q.perdu]] });
+    l("Déduction en moins par rapport aux règles actuelles", q.ecart, { lignes: [["", "Amortissements de l'exercice déduits", q.deduitActuel], ["−", "Amortissement déduit en 2027", q.deduit], ["=", "Déduction en moins", q.ecart]] });
     M.navigationFleches(corps, ".a-piste");
   }
 
@@ -940,7 +1171,7 @@
     f.ligne("Dossier", d.dossier).ligne("Clôture de l'exercice", d.cloture ? M.dateFr(d.cloture) : "").ligne("Règles appliquées", "Avant la loi de finances pour 2027");
     f.section("Limite de déduction des amortissements (CGI, art. 39 C)");
     f.ligne("Loyers", mt(e.loyers)).ligne("− Charges externes liées au bien, hors honoraires", mt(e.externes)).ligne("− Impôts et taxes, hors CET", mt(e.taxes)).ligne("− Intérêts d'emprunt", mt(e.interets));
-    f.ligne("= Limite" + (r.solde < 0 ? " (charges supérieures aux loyers)" : ""), mt(r.limite), { gras: true });
+    f.ligne("= Amortissement déductible (limite)" + (r.solde < 0 ? " (charges supérieures aux loyers)" : ""), mt(r.limite), { gras: true });
     f.ligne("Dotations aux amortissements de l'exercice", mt(e.dotation)).ligne("Amortissements de l'exercice déduits", mt(r.deduit));
     f.section("Du résultat comptable au résultat fiscal");
     f.ligne("Résultat comptable de l'exercice", mt(e.comptable)).ligne("+ Amortissements non déductibles, article 39 C (ligne 318)", mt(r.nonDeduit)).ligne("− Amortissements antérieurs imputés", mt(r.impute));
@@ -1010,6 +1241,23 @@
   $("balance").value = texteLu = EXEMPLE;
   dessineBalance();
   calcule();
+
+  // Rappel du résultat dans la barre du haut (ordinateur), pendant qu'on classe les comptes ou qu'on saisit.
+  (function () {
+    var barre = $("barre-page"), montant = $("montant"), vu = true;
+    if (!barre || !window.IntersectionObserver) return;
+    var b = document.createElement("button"), nom = document.createElement("span"), val = document.createElement("strong"), reserve = document.createElement("em");
+    b.type = "button"; b.id = "rappelResultat"; b.title = "Revenir au résultat fiscal (cadre 05)"; reserve.textContent = "à confirmer";
+    b.append(nom, val, reserve); barre.insertBefore(b, $("actions-page"));
+    var maj = function () {
+      nom.textContent = $("sens").textContent; val.textContent = montant.textContent; reserve.hidden = !montant.hasAttribute("data-a-confirmer");
+      b.setAttribute("aria-label", nom.textContent + " : " + val.textContent + (reserve.hidden ? "" : ", à confirmer") + ". Revenir au cadre 05");
+      b.classList.toggle("visible", !vu && !!dernier);
+    };
+    b.addEventListener("click", function () { montant.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "center" }); });
+    new IntersectionObserver(function (l) { vu = l[l.length - 1].isIntersecting; maj(); }, { rootMargin: "-120px 0px 0px 0px" }).observe(montant);
+    new MutationObserver(maj).observe(montant, { childList: true, attributes: true, attributeFilter: ["data-a-confirmer"] });
+  })();
 })();
 </script>
 </body>

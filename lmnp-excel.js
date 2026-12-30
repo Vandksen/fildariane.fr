@@ -81,7 +81,7 @@
       [t("− Amortissements antérieurs imputés"), f("i14", r.impute), t("Calculés ci-dessous")],
       [{ f: "IF(i7<0,\"Déficit fiscal\",\"Résultat fiscal\")", t: fiscal, s: S.totalTexte }, f("i4+i5-i6", r.fiscal, S.total), t("", S.totalTexte)], [],
       [t("Amortissements antérieurs", S.entete), t("Montant", S.entete), t("Origine du montant", S.entete)],
-      [t("Amortissements antérieurs non déduits, début d'exercice"), n(e.stock), t("Saisi dans l'outil, d'après la dernière liasse")],
+      [t("Amortissements antérieurs non déduits, début d'exercice"), n(e.stock), t("Saisi dans l'outil, d'après le dossier de l'exercice précédent")],
       [t("Limite encore disponible"), f("k15", r.place), t("Partie 30")],
       [t("Imputation maximale"), f("MIN(i10,i11)", r.maximum), t("Le plus petit des deux montants")],
       [t("Imputation choisie"), choisie ? { t: "", s: S.saisi } : n(e.imputation), t("Facultatif. Vide : le maximum")],

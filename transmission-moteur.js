@@ -386,8 +386,9 @@
              douteux: numeros(douteux.filter(function (l) { return repris.indexOf(l) === -1; })), ecartN: ecart("n"), ecartP: ecart("p") };
   }
   function lireBalance(texte, format) {
-    var comptes = [], rejets = 0, entetes = [], lignes = String(texte || "").split(/\r?\n/), horsCompte = sansCompte(lignes);
-    lignes = lignes.filter(function (ligne) { if (!horsCompte(ligne)) return true; rejets++; return false; });
+    var comptes = [], rejets = 0, perdues = [], entetes = [], lignes = String(texte || "").split(/\r?\n/), horsCompte = sansCompte(lignes);
+    function perd(ligne) { rejets++; perdues.push(ligne); }
+    lignes = lignes.filter(function (ligne) { if (!horsCompte(ligne)) return true; perd(ligne); return false; });
     var colonnes = colonnesMontants(lignes), cols = colonnes.remplies;
     // Débit ou crédit entièrement vide : la position de la colonne dit lequel des deux est rempli.
     if (format === "debitcredit" && cols.length < 2) cols = colonnes.toutes;
@@ -401,7 +402,7 @@
       var c = cellulesBalance(ligne), iCompte = indexCompte(c);
       if (iCompte < 0) {
         if (/\d{2}\/\d{2}\/\d{4}/.test(ligne)) entetes.push(ligne);
-        else if (!/compte|intitul|total/i.test(ligne)) rejets++;
+        else if (!/compte|intitul|total/i.test(ligne)) perd(ligne);
         return;
       }
       var fin = c.length;
@@ -416,12 +417,12 @@
         debut = cols[0];
         if (six) m = [m[4] - m[5]];
         else if (ecart && Math.abs(Math.abs(m[0] - m[1]) - Math.abs(m[2])) > 0.011) ecart = false;
-      } else if (six) { rejets++; return; }
-      if (!m.length) { rejets++; return; }
+      } else if (six) { perd(ligne); return; }
+      if (!m.length) { perd(ligne); return; }
       var intitule = c.slice(iCompte + 1, debut).filter(Boolean)[0] || "";
       var n, p = null;
       if (six) n = m[0];
-      else if (format === "debitcredit") { if (m.length < 2) { rejets++; return; } n = m[0] - m[1]; }
+      else if (format === "debitcredit") { if (m.length < 2) { perd(ligne); return; } n = m[0] - m[1]; }
       else if (format === "solde") n = m[0];
       else { n = m[0]; p = m.length > 1 ? m[1] : null; }
       comptes.push({ compte: c[iCompte], intitule: intitule, n: n, p: p });
@@ -436,7 +437,7 @@
     if (retourne) comptes.forEach(function (l) { l.n = -l.n; if (l.p !== null) l.p = -l.p; });
     // Colonne N-1 faite de zéros (premier exercice) : pas d'exercice N-1.
     if (!comptes.some(function (l) { return l.p; })) comptes.forEach(function (l) { l.p = null; });
-    return { comptes: comptes, rejets: rejets, dates: clotures(entetes.join("\n")), sens: sens, retourne: retourne, comparative: comptes.some(function (l) { return l.p !== null; }),
+    return { comptes: comptes, rejets: rejets, lignesRejetees: perdues, dates: clotures(entetes.join("\n")), sens: sens, retourne: retourne, comparative: comptes.some(function (l) { return l.p !== null; }),
              sixColonnes: !!six, colonnesEnTrop: enTrop && !ecart ? cols.length : 0,
              ecartN: retourne ? -tri.ecartN : tri.ecartN, ecartP: retourne ? -tri.ecartP : tri.ecartP, repris: tri.repris, douteux: tri.douteux };
   }
