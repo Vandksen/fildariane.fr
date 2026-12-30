@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.226.0";
+  var VERSION = "1.227.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -467,25 +467,34 @@ window.MiniOutils = (function () {
   function pastille(code) { return '<i class="pastille-compte" style="--pastille:' + (/^#[0-9A-F]{6}$/.test(code) ? code : PALETTE[0].code) + '" aria-hidden="true"></i>'; }
   // Avatars des comptes : visages de tableaux du domaine public (images/avatars) : [fichier, personnage, peintre et date].
   var AVATARS = [
-    ["adonis", "Adonis", "Pierre Paul Rubens, vers 1635"], ["andromaque", "Andromaque", "Pierre Paul Prud'hon, 1813-1824"], ["aphrodite", "Aphrodite", "Cornelis van Haarlem, 1604"],
-    ["aphrodite-2", "Aphrodite", "Alessandro Turchi, vers 1640"], ["apollon", "Apollon", "John William Waterhouse, 1908"], ["apollon-2", "Apollon", "Charles Meynier, 1798"],
-    ["ares", "Arès", "Rembrandt"], ["ares-2", "Arès", "Pompeo Batoni, 1776"], ["ariane-1", "Ariane", "Evelyn De Morgan, 1877"],
-    ["ariane-2", "Ariane", "Guido Reni, vers 1620"], ["ariane-3", "Ariane", "Paulus Bor, 1630-1635"], ["arion", "Arion", "William Bouguereau, 1855"],
-    ["artemis", "Artémis", "Pierre Paul Rubens, vers 1615"], ["artemis-2", "Artémis", "Simon Vouet, vers 1640"], ["atalante", "Atalante", "Pierre Paul Rubens, vers 1616"],
-    ["athena", "Athéna", "Alessandro Turchi, vers 1640"], ["bacchante", "Bacchante", "William Bouguereau, 1855"], ["bacchus", "Bacchus", "Guido Reni, vers 1620"],
-    ["bacchus-2", "Bacchus", "Giovanni Antonio Pellegrini, années 1720"], ["boree", "Borée", "John William Waterhouse, 1903"], ["calliope", "Calliope", "Charles Meynier, 1798"],
-    ["calypso", "Calypso", "Angelica Kauffmann, 1783"], ["circe", "Circé", "John William Waterhouse, 1911"], ["cleopatre", "Cléopâtre", "Guido Cagnacci, vers 1645-1655"],
+    ["adonis", "Adonis", "Pierre Paul Rubens, vers 1635"], ["adonis-2", "Adonis", "Joos de Pape, 1629"], ["andromaque", "Andromaque", "Pierre Paul Prud'hon, 1813-1824"],
+    ["aphrodite", "Aphrodite", "Cornelis van Haarlem, 1604"], ["aphrodite-2", "Aphrodite", "Alessandro Turchi, vers 1640"], ["apollon", "Apollon", "John William Waterhouse, 1908"],
+    ["apollon-2", "Apollon", "Charles Meynier, 1798"], ["ares", "Arès", "Rembrandt"], ["ares-2", "Arès", "Pompeo Batoni, 1776"],
+    ["ariane-1", "Ariane", "Evelyn De Morgan, 1877"], ["ariane-2", "Ariane", "Guido Reni, vers 1620"], ["ariane-3", "Ariane", "Paulus Bor, 1630-1635"],
+    ["ariane-4", "Ariane", "Gerard de Lairesse, vers 1680"], ["arion", "Arion", "William Bouguereau, 1855"], ["artemis", "Artémis", "Pierre Paul Rubens, vers 1615"],
+    ["artemis-2", "Artémis", "Simon Vouet, vers 1640"], ["atalante", "Atalante", "Pierre Paul Rubens, vers 1616"], ["athena", "Athéna", "Alessandro Turchi, vers 1640"],
+    ["athena-2", "Athéna", "Ferdinand Bol, 1663"], ["bacchante", "Bacchante", "William Bouguereau, 1855"], ["bacchus", "Bacchus", "Guido Reni, vers 1620"],
+    ["bacchus-2", "Bacchus", "Giovanni Antonio Pellegrini, années 1720"], ["bacchus-3", "Bacchus", "Gerard de Lairesse, vers 1680"], ["bellone", "Bellone", "Rembrandt, 1633"],
+    ["boree", "Borée", "John William Waterhouse, 1903"], ["calliope", "Calliope", "Charles Meynier, 1798"], ["callisto", "Callisto", "Jacob de Wit, 1727"],
+    ["calypso", "Calypso", "Angelica Kauffmann, 1783"], ["calypso-2", "Calypso", "Gerard de Lairesse, vers 1680"], ["calypso-3", "Calypso", "Gerard de Lairesse, vers 1680"],
+    ["chariclee", "Chariclée", "anonyme, vers 1660"], ["circe", "Circé", "John William Waterhouse, 1911"], ["cleopatre", "Cléopâtre", "Guido Cagnacci, vers 1645-1655"],
     ["clio-1", "Clio", "Charles Meynier, 1800"], ["clio-2", "Clio", "Camille Corot, vers 1865"], ["danae", "Danaé", "Orazio Gentileschi, vers 1623"],
     ["dedale", "Dédale", "Antoine van Dyck, 1615-1625"], ["demeter", "Déméter", "Cornelis van Haarlem, 1604"], ["democrite", "Démocrite", "anonyme espagnol, vers 1630"],
-    ["eirene", "Eiréné", "Pompeo Batoni, 1776"], ["eos", "Éos", "Gerard de Lairesse, 1671"], ["erato", "Érato", "Charles Meynier, 1800"],
-    ["eros-1", "Éros", "Johann Liss, vers 1630"], ["eros-2", "Éros", "Jacques-Louis David, 1817"], ["europe", "Europe", "Johann Heinrich Tischbein, vers 1760"],
-    ["flore", "Flore", "Rembrandt, vers 1654"], ["helene", "Hélène", "Johann Heinrich Wilhelm Tischbein, vers 1787"], ["hera", "Héra", "Alessandro Turchi, vers 1640"],
-    ["heraclite", "Héraclite", "anonyme espagnol, vers 1630"], ["hermes", "Hermès", "Johann Michael Rottmayr, vers 1695"], ["icare-1", "Icare", "Antoine van Dyck, 1615-1625"],
-    ["icare-2", "Icare", "Frederic Leighton, vers 1869"], ["icare-3", "Icare", "Andrea Sacchi, vers 1645"], ["medee", "Médée", "Paulus Bor, vers 1640"],
-    ["meleagre", "Méléagre", "Pierre Paul Rubens, vers 1616"], ["minotaure", "Minotaure", "George Frederic Watts, 1885"], ["oedipe", "Œdipe", "Fulchran Jean Harriet, 1798"],
+    ["democrite-2", "Démocrite", "Hendrick ter Brugghen, 1628"], ["eirene", "Eiréné", "Pompeo Batoni, 1776"], ["enee", "Énée", "Ferdinand Bol, vers 1661-1663"],
+    ["eos", "Éos", "Gerard de Lairesse, 1671"], ["erato", "Érato", "Charles Meynier, 1800"], ["eros-1", "Éros", "Johann Liss, vers 1630"],
+    ["eros-2", "Éros", "Jacques-Louis David, 1817"], ["europe", "Europe", "Johann Heinrich Tischbein, vers 1760"], ["flore", "Flore", "Rembrandt, vers 1654"],
+    ["hebe", "Hébé", "Gustav-Adolphe Diez, 1820-1826"], ["helene", "Hélène", "Johann Heinrich Wilhelm Tischbein, vers 1787"], ["hephaistos", "Héphaïstos", "Dirck van Baburen, 1623"],
+    ["hera", "Héra", "Alessandro Turchi, vers 1640"], ["heraclite", "Héraclite", "anonyme espagnol, vers 1630"], ["hermes", "Hermès", "Johann Michael Rottmayr, vers 1695"],
+    ["hermes-2", "Hermès", "Dirck van Baburen, 1623"], ["icare-1", "Icare", "Antoine van Dyck, 1615-1625"], ["icare-2", "Icare", "Frederic Leighton, vers 1869"],
+    ["icare-3", "Icare", "Andrea Sacchi, vers 1645"], ["iphigenie", "Iphigénie", "Louis Moritz, 1800-1813"], ["medee", "Médée", "Paulus Bor, vers 1640"],
+    ["meleagre", "Méléagre", "Pierre Paul Rubens, vers 1616"], ["minotaure", "Minotaure", "George Frederic Watts, 1885"], ["muse", "Muse", "Le Tintoret"],
+    ["nymphe", "Nymphe", "Gerard van Honthorst, 1623"], ["oedipe", "Œdipe", "Fulchran Jean Harriet, 1798"], ["pandore", "Pandore", "Barend Graat, 1676"],
     ["paris", "Pâris", "Johann Heinrich Wilhelm Tischbein, vers 1787"], ["polymnie", "Polymnie", "Charles Meynier, 1800"], ["polyxene", "Polyxène", "Charles Le Brun, 1647"],
-    ["psyche", "Psyché", "John William Waterhouse, 1904"], ["socrate", "Socrate", "Jacques-Louis David, 1787"], ["terpsichore", "Terpsichore", "Angelica Kauffmann, vers 1780"],
-    ["thesee-1", "Thésée", "Charles-Édouard Chaise, vers 1791"], ["thesee-2", "Thésée", "anonyme, vers 1750"], ["triton", "Triton", "Antoine van Dyck"]
+    ["pomone", "Pomone", "Hendrick Goltzius, 1613"], ["poseidon", "Poséidon", "Maarten van Heemskerck, vers 1550-1560"], ["psyche", "Psyché", "John William Waterhouse, 1904"],
+    ["satyre", "Satyre", "Jacques Jordaens, vers 1630-1635"], ["satyre-2", "Satyre", "Gerard van Honthorst, 1623"], ["socrate", "Socrate", "Jacques-Louis David, 1787"],
+    ["terpsichore", "Terpsichore", "Angelica Kauffmann, vers 1780"], ["thesee-1", "Thésée", "Charles-Édouard Chaise, vers 1791"], ["thesee-2", "Thésée", "anonyme, vers 1750"],
+    ["triton", "Triton", "Antoine van Dyck"], ["ulysse", "Ulysse", "Gerard de Lairesse, vers 1680"], ["ulysse-2", "Ulysse", "Gerard de Lairesse, vers 1680"],
+    ["zeus", "Zeus", "anonyme, vers 1690-1710"]
   ].map(function (a) { return { id: a[0], nom: a[1], oeuvre: a[2] }; });
   function avatar(id) { return AVATARS.filter(function (a) { return a.id === id; })[0] || null; }
   // L'avatar choisi par un administrateur ; sans avatar (ou s'il n'existe plus), la pastille de couleur.
