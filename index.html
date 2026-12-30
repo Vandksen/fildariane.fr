@@ -109,6 +109,17 @@
 .traversee .decor img { position: absolute; }
 .au-large { --p: var(--mer); position: absolute; inset: 0; opacity: clamp(0, 1 - (var(--porche) - .1) / .3, 1); will-change: opacity; }
 .au-large::before { content: ""; position: absolute; inset: 0; background: var(--nuit); }
+/* L'orage, entre le ciel et le château : deux éclairs qui alternent, un toutes les 5 secondes environ. Chacun bat deux fois au
+   plus en moins d'une seconde (sous le seuil de trois éclats par seconde des règles d'accessibilité), et aucun en animations réduites. */
+.orage { position: absolute; inset: 0; opacity: clamp(0, (var(--cap) - .12) * 6, 1); }
+.orage::before, .orage img { opacity: 0; animation: eclair 10s linear infinite; }
+.orage::before { content: ""; position: absolute; inset: 0 0 30%; background: radial-gradient(ellipse 46% 74% at var(--x) 26%, rgba(150, 172, 255, .5), transparent); }
+.orage img { left: var(--x); top: 0; height: 68%; width: auto; max-width: none; margin-left: calc(var(--ecran) * -.2); }
+.orage-1 { --x: 74%; }
+.orage-2 { --x: 50%; }
+.orage-2::before, .orage-2 img { animation-delay: -5.4s; }
+@keyframes eclair { 0%, 88% { opacity: 0; } 88.6% { opacity: 1; } 90.4% { opacity: .22; } 91.6% { opacity: .9; } 97%, 100% { opacity: 0; } }
+.scene:not(.a-l-ecran) .orage::before, .scene:not(.a-l-ecran) .orage img { animation-play-state: paused; }
 .chateau-ile { left: 63%; top: 61%; height: 88%; width: auto; max-width: none; transform-origin: 0 0; opacity: clamp(0, var(--cap) * 5, 1); will-change: transform; transform: translate3d(calc(var(--cap) * var(--cap) * var(--ecran) * -.18), calc(var(--cap) * var(--cap) * var(--ecran) * .2), 0) scale(calc(.2 + var(--cap) * var(--cap) * 1.35)) translate3d(-43%, -70%, 0); }
 .chateau-salle, .chateau-porche { width: 100%; height: 100%; object-fit: cover; will-change: transform; }
 .chateau-salle { object-position: 58% 60%; transform-origin: 57% 66%; transform: scale(calc(1 + var(--salle) * .75)); }
@@ -145,11 +156,12 @@
   .limites-excel dl { grid-template-columns: minmax(0, 1fr); gap: 28px; }
   .houle { left: -60%; right: -60%; }
   .houle-2 i { background-position: right calc(100vw - var(--ecran) * 1.75) top 0; }
+  .orage-2 { --x: 41%; }
   .autres-rang { grid-template-columns: minmax(0, 1fr); }
   .autres-rang ul { columns: 1; }
   .autres-rang a { padding: 8px 0; }
 }
-@media (prefers-reduced-motion: reduce) { .labeur { height: var(--ecran); } .houle i { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .labeur { height: var(--ecran); } .houle i, .orage::before, .orage img { animation: none; } }
 @media print { .decor, .scene-titre > img { display: none; } .etape { min-height: 0; } }
 </style>
 </head>
@@ -216,6 +228,8 @@
       <img class="chateau-porche" src="images/chateau-porche.webp" alt="" loading="lazy">
       <div class="au-large">
         <img class="mer-ciel" src="images/fond-tempete.webp" alt="">
+        <div class="orage orage-1"><img src="images/eclair-1.webp" alt="" loading="lazy"></div>
+        <div class="orage orage-2"><img src="images/eclair-2.webp" alt="" loading="lazy"></div>
         <img class="chateau-ile" src="images/chateau-ile.webp" alt="">
         <div class="houle houle-1"><i></i></div>
         <div class="houle houle-2"><i></i></div>
