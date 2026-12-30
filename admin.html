@@ -116,27 +116,75 @@ main > .conteneur.prose > .lead, main > .conteneur.prose > p:not(.eyebrow) { max
   #comptes .supprimer { display: inline-grid; place-items: center; width: 32px; min-width: 0; height: 32px; min-height: 0; padding: 0; border-color: transparent; background: transparent; color: var(--rouge); }
   #comptes .supprimer .mot { display: none; }
 }
-/* Téléphone : l'adresse reste visible quand on défile vers les accès. */
+/* Téléphone : plus de tableau à faire défiler de côté. Chaque compte est une fiche ; « 5 outils sur 13 »
+   déplie ses accès, une ligne par outil, à cocher sur toute la largeur. */
+#comptes .voir-acces, #comptes .vu-sous { display: none; }
 @media (max-width: 820px) {
-  #comptes tr:not(.domaine) td:first-child, #tableComptes thead th:first-child { position: sticky; left: 0; box-sizing: border-box; width: 156px; min-width: 156px; max-width: 156px; padding-right: 8px;
-    white-space: normal; overflow-wrap: break-word; line-height: 1.3; background: var(--fond-titres-comptes, var(--cream)); box-shadow: inset -1px 0 0 var(--line); }
-  #comptes tr:not(.domaine) td:first-child { z-index: 2; font-size: 14px; }
-  #tableComptes thead th:first-child { z-index: 4; box-shadow: inset -1px -1px 0 var(--line); }
-  #comptes tr:not(.domaine) td:nth-child(2), #tableComptes thead th:nth-child(2) { padding-left: 10px; }
-  #comptes .domaine-mail { display: inline-block; overflow-wrap: anywhere; }
+  #cadreComptes { max-height: none; overflow: visible; }
+  #tableComptes thead { display: none; }
+  #tableComptes, #comptes, #comptes tr, #comptes tr.domaine th { display: block; width: auto; }
+  #comptes tr:not(.domaine) { padding: 14px 0; border-bottom: 1px solid var(--line); scroll-margin-top: 90px; }
+  #comptes tr:not(.domaine) td { display: none; border: 0; padding: 0; background: none; }
+  #comptes tr:not(.domaine) td:first-child { display: block; white-space: normal; overflow-wrap: anywhere; font-size: 16px; line-height: 1.4; }
+  #comptes .nom-compte { font-size: 18px; padding: 4px 0; }
+  #comptes .nom-compte.vide { font-size: 16px; }
+  #comptes .domaine-mail { overflow-wrap: anywhere; }
   #comptes tr.bloque .domaine-mail { text-decoration: line-through; }
-  #comptes .role, #comptes tr.bloque .role { margin-left: 0; display: table; }   /* étiquette sous l'adresse, sans son trait barré */
-  /* Jamais plus large que le cadre : sinon le nom du domaine glisse sous le bord. */
-  #comptes .domaine-barre .nombre { margin-left: 0; }
-  #comptes .domaine-barre { display: inline-flex; flex-wrap: wrap; gap: 6px 10px; box-sizing: border-box; max-width: calc(100vw - 48px); align-items: center; position: sticky; left: 0; z-index: 2; }
-  #comptes tr.domaine .domaine-barre .menu-liste { width: 150px; margin-left: 0; }
-  #comptes .domaine-barre:focus-within { z-index: 3; }
-  #comptes tr.domaine .menu-liste input { height: 52px; }
-  #comptes tr.domaine .menu-liste .choix-liste { width: 300px; }
-  #comptes .ouvrir-domaine { display: block; width: max-content; margin: 0; }
-  #comptes .ouvrir-domaine .btn { min-height: 52px; }
-  #comptes tr.domaine .domaine-barre .ouvrir-domaine .menu-liste, #comptes tr.domaine .ouvrir-domaine .choix-liste { width: 260px; }
-  #cadreComptes { scroll-padding: 60px 10px 10px 170px; }
+  #comptes .role { font-size: 13px; margin-left: 4px; }
+  #comptes .inscrit-sous, #comptes .vu-sous { display: block; font-size: 14px; color: var(--muted); }
+  #comptes .voir-acces { display: flex; align-items: center; justify-content: space-between; box-sizing: border-box; width: 100%; min-height: 52px; margin-top: 10px; padding: 0 14px; border: 1px solid var(--line); border-radius: var(--rayon-bouton);
+    background: var(--cream); color: var(--ink); font-family: var(--sans); font-size: 16px; font-weight: 500; text-align: left; text-decoration: none; cursor: pointer; }
+  #comptes .voir-acces::after { content: ""; flex: none; width: 8px; height: 8px; margin: -4px 4px 0 12px; border: solid var(--blue-texte); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  #comptes .voir-acces[aria-expanded="true"]::after { margin-top: 4px; transform: rotate(225deg); }
+  #comptes .voir-acces:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 2px; }
+  #comptes tr.ouvert td.centre { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 52px; padding: 0 14px; border-bottom: 1px solid var(--line); font-size: 16px; text-align: left; cursor: pointer; }
+  #comptes tr.ouvert td.centre[data-acces]::before { content: attr(data-acces); }
+  #comptes tr.ouvert td.centre.separe { border-left: 0; }
+  #comptes tr.ouvert td.centre.tous-ouverts, #comptes tr.ouvert td.centre:empty { display: none; }
+  #comptes tr.ouvert td.centre:last-child { border-bottom: 0; }
+  #comptes tr.ouvert td.centre:has(> .btn) { padding: 10px 0; cursor: default; }
+  #comptes td.centre > .btn { width: 100%; min-height: 52px; justify-content: center; font-size: 16px; }
+  #comptes input.coche { flex: none; width: 30px; height: 30px; }
+  #comptes td.centre:has(.coche:disabled) { cursor: default; }
+  /* Domaine : son nom, puis le type d'accès et « Ouvrir un outil à tous » côte à côte. */
+  #comptes tr.domaine th { padding: 28px 0 10px; font-size: 15px; }
+  #comptes .domaine-barre { display: grid; grid-template-columns: 1fr 1fr; align-items: center; gap: 8px 10px; position: relative; left: auto; overflow-wrap: anywhere; }
+  #comptes .domaine-barre .nombre { margin-left: 0; text-align: right; white-space: nowrap; }
+  #comptes tr.domaine .domaine-barre .menu-liste { width: 100%; margin-left: 0; }
+  #comptes .domaine-barre:not(:has(> .ouvrir-domaine)) > .menu-liste { grid-column: 1 / -1; }
+  #comptes tr.domaine .menu-liste input { height: 52px; font-size: 16px; text-overflow: ellipsis; }
+  #comptes tr.domaine .menu-liste .choix-liste { width: 330px; }
+  #comptes .ouvrir-domaine { margin: 0; }
+  #comptes .ouvrir-domaine .btn { width: 100%; min-height: 52px; justify-content: center; font-size: 15px; }
+  #comptes tr.domaine .domaine-barre .ouvrir-domaine .menu-liste { width: 100%; }
+  /* Formulaires : un champ par ligne quand il porte une adresse, texte lisible, 44 px au doigt. */
+  .invitation input.saisie-champ, .outils-admin input.saisie-champ { min-height: 52px; min-width: 0; box-sizing: border-box; font-size: 17px; }
+  .invitation #invite, .invitation #inviter, .outils-admin input { flex: 1 1 100%; }
+  .invitation .aide, .annonce .aide { font-size: 15px; }
+  .outils-admin .compteur { flex: 1 1 auto; font-size: 14px; }
+  .annonce .titre-invitation { display: flex; align-items: center; min-height: 52px; }
+  .annonce input[type=text], .annonce textarea, .annonce select { min-height: 52px; font-size: 17px; }
+  .annonce .tete-destinataires { flex-wrap: wrap; }
+  .annonce .tete-destinataires label { flex-basis: 100%; }
+  .annonce .destinataires li { flex-wrap: wrap; padding: 0; font-size: 14px; }
+  .annonce .destinataires label { min-height: 52px; }
+  .annonce .destinataires input { width: 22px; height: 22px; }
+  .annonce .lien-mini { min-height: 52px; font-size: 15px; }
+  .annonce .actions-annonce .btn { flex: 1 1 100%; min-height: 52px; justify-content: center; }
+  main .liens-admin { font-size: 16px; }
+  main .liens-admin a { display: inline-block; padding: 12px 0; }
+  /* Journal : l'action et sa date, puis le compte, l'outil et l'auteur. */
+  #cadreJournal { overflow: visible; }
+  #cadreJournal thead { display: none; }
+  #cadreJournal table, #journal { display: block; }
+  #journal tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  #journal td { grid-column: 1 / -1; padding: 0; border: 0; font-size: 15px; line-height: 1.4; white-space: normal; overflow-wrap: anywhere; }
+  #journal td.action { grid-area: 1 / 1; font-size: 16px; }
+  #journal td.date { grid-area: 1 / 2; align-self: center; font-size: 13px; }
+  #journal td:empty { display: none; }
+  #journal td.par { font-size: 14px; }
+  #journal td.par::before { content: "par "; }
+  #journal td.par.seul { display: none; }
 }
 /* Thème sombre : bleu clair, pour qu'un accès ouvert ressorte plus qu'un rond vide. */
 html.theme-sombre #comptes input.coche:checked:not(.blocage), html.theme-sombre #comptes input.coche:hover:not(:disabled):not(:checked) { background-color: var(--blue-texte); }
@@ -162,7 +210,7 @@ html.theme-sombre #comptes .tout-ajouter, html.theme-sombre #comptes .ouvrir-dom
 #comptes tr.bloque .nom-compte:not(.vide) { color: var(--muted); }
 #comptes .nomme { font-size: 13px; }
 .invitation input.nom-invite { flex: 0 1 180px; min-width: 130px; }
-@media (max-width: 820px) { .invitation input.nom-invite { flex: 1 1 40%; } #comptes .nom-compte { font-size: 15px; } }
+@media (max-width: 820px) { .invitation input.nom-invite { flex: 1 1 40%; } }
 .fenetre-nom form { display: grid; gap: 6px; text-align: left; }
 .fenetre-nom .confirmation-titre { margin: 0; text-align: center; }
 .fenetre-nom .confirmation-texte { margin: 0 0 8px; text-align: center; overflow-wrap: anywhere; }
@@ -285,7 +333,7 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
   <div class="conteneur prose">
     <p class="eyebrow">Administration</p>
     <h1>Accès <em>aux outils PRO.</em></h1>
-    <p class="lead">Invitez une personne, puis cochez ses outils dans le tableau. Chaque coche est enregistrée aussitôt.</p>
+    <p class="lead">Invitez une personne, puis cochez ses outils. Chaque coche est enregistrée aussitôt.</p>
     <details class="mode-emploi"><summary class="btn ghost">Comment ça marche</summary>
       <section><h2>Ouvrir un outil</h2><p>Un compte apparaît dès l'invitation, ou dès que la personne demande elle-même son premier lien de connexion. L'outil coché s'ouvre à la prochaine ouverture de la page.</p></section>
       <section><h2>Nommer un administrateur</h2><p>Il a tous les outils PRO et cette page, avec les mêmes droits que vous. Un compte bloqué doit d'abord être débloqué. Personne ne se retire le rôle à soi-même, et il reste toujours au moins un administrateur.</p></section>
@@ -482,7 +530,7 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
       cellule(l.cible);
       cellule(l.outil ? nomOutil(l.outil) : "");
       // Sans auteur : la personne s'est inscrite elle-même, ou l'action vient de la base.
-      cellule(l.par || "—", "par");
+      cellule(l.par || "—", "par" + (l.par ? "" : " seul"));
       corps.appendChild(tr);
     });
     $("cadreJournal").hidden = !lignes.length;
@@ -1076,6 +1124,10 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
   var CASES = "input.coche:not(:disabled), .nom-compte, .tout-ajouter, .supprimer", dernier = "";
   function parNom(selecteur, nom) { return Array.prototype.filter.call($("comptes").querySelectorAll(selecteur), function (x) { return x.getAttribute("aria-label") === nom; })[0]; }
   function prepareClavier() {
+    if (etroit.matches) {   // fiches : ordre de tabulation simple, les accès repliés sont hors d'atteinte
+      Array.prototype.forEach.call($("comptes").querySelectorAll(CASES), function (x) { x.tabIndex = 0; });
+      return;
+    }
     M.navigationFleches($("comptes"), CASES);
     var ici = dernier && parNom(CASES, dernier);
     if (ici) Array.prototype.forEach.call($("comptes").querySelectorAll(CASES), function (x) { x.tabIndex = x === ici ? 0 : -1; });
@@ -1087,7 +1139,7 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
     if (x) x.focus({ preventScroll: true });
     else if (champ) { champ.focus({ preventScroll: true }); champ.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })); }   // le champ s'ouvre au focus : on le referme
   }
-  $("comptes").addEventListener("focusin", function (e) { dernier = e.target.getAttribute("aria-label") || ""; });
+  $("comptes").addEventListener("focusin", function (e) { dernier = e.target.getAttribute("aria-label") || ""; if (etroit.matches) setTimeout(prepareClavier, 0); });
   document.addEventListener("pointerdown", function (e) { if (!$("comptes").contains(e.target)) dernier = ""; }, true);
 
   function entetes() {
@@ -1166,6 +1218,10 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
   }
   ["focusin", "click", "keyup"].forEach(function (t) { $("comptes").addEventListener(t, placeListe); });
 
+  var etroit = window.matchMedia("(max-width: 820px)"), deplies = {};
+  etroit.addEventListener("change", function () { if (liste.length) affiche(); });
+  // Au doigt, toute la ligne d'un accès coche sa case.
+  function touteLaLigne(cellule, coche) { cellule.addEventListener("click", function (e) { if (etroit.matches && e.target === cellule && !coche.disabled) coche.click(); }); }
   function affiche() {
     var q = $("filtre").value.trim(), corps = $("comptes"), n = 0;
     corps.textContent = "";
@@ -1209,7 +1265,7 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
         bn.addEventListener("click", function () { ouvreNom(c); });
         td.appendChild(bn);
         // Au doigt, toute la case ouvre la fenêtre : la ligne du nom est trop basse pour être visée.
-        td.addEventListener("click", function (e) { if (window.innerWidth <= 820 && !bn.contains(e.target)) ouvreNom(c); });
+        td.addEventListener("click", function (e) { if (etroit.matches && !e.target.closest("button")) ouvreNom(c); });
         td.className = "nomme";
       }
       td.append(c.email.slice(0, coupe));
@@ -1224,6 +1280,9 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
       var inscrit = document.createElement("span");
       inscrit.className = "inscrit-sous"; inscrit.textContent = "inscrit le " + dateFr(c.creeLe);
       tr.firstChild.appendChild(inscrit);
+      var vu = document.createElement("span");   // téléphone : la dernière activité, sans sa colonne
+      vu.className = "vu-sous"; vu.textContent = !c.vuLe ? "aucune activité" : vuAujourdhui(c.vuLe) ? "actif aujourd'hui" : "actif le " + dateFr(c.vuLe);
+      tr.firstChild.appendChild(vu);
       td.className = "date col-inscrit"; td.textContent = dateFr(c.creeLe);
       tr.appendChild(td);
       // Dernier jour où le compte a utilisé le site (connexion, ou page ouverte une fois connecté).
@@ -1235,10 +1294,21 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
       } else td.textContent = c.vuLe ? dateFr(c.vuLe) : "—";
       td.title = c.vuLe ? "Dernière connexion ou page ouverte une fois connecté" : "Aucune activité enregistrée";
       tr.appendChild(td);
+      // Téléphone : les accès du compte se déplient sous sa fiche. L'état tient quand la liste est redessinée.
+      var voir = document.createElement("button");
+      voir.type = "button"; voir.className = "voir-acces";
+      var plie = function () { var o = !!deplies[c.id]; tr.classList.toggle("ouvert", o); voir.setAttribute("aria-expanded", String(o)); };
+      voir.addEventListener("click", function () { deplies[c.id] = !deplies[c.id]; plie(); });
+      if (c.email.toLowerCase() === nouveau && deplies[c.id] === undefined) deplies[c.id] = true;
+      plie();
+      tr.firstChild.appendChild(voir);
       // Tout ajouter : ouvre d'un coup les outils PRO qui manquent au compte. Rien pour un administrateur (il a déjà tout).
       var ct = document.createElement("td");
       var dessineTout = function () {
         var reste = !c.admin && M.outilsPro.some(function (o) { return c.outils.indexOf(o.cle) === -1; });
+        var ouverts = outilsOuverts(c).length;
+        voir.textContent = c.admin ? "Tous les outils" : ouverts ? ouverts + (ouverts > 1 ? " outils sur " : " outil sur ") + M.outilsPro.length : "Aucun outil";
+        voir.setAttribute("aria-label", voir.textContent + ", accès de " + c.email);
         ct.className = "centre" + (reste ? "" : " tous-ouverts");
         ct.textContent = reste ? "" : "Tous";
         if (!reste) return;
@@ -1260,7 +1330,9 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
         b.setAttribute("aria-label", "Accès de " + c.email + " à " + o.nom);
         b.title = o.nom;
         b.addEventListener("change", function () { changeAcces(c, o, b, dessineTout); });
+        cell.setAttribute("data-acces", o.nom);
         cell.appendChild(b);
+        touteLaLigne(cell, b);
         tr.appendChild(cell);
       });
       // Administrateur : la coche ne change qu'une fois l'action confirmée puis acceptée par la
@@ -1296,6 +1368,7 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
           });
         });
       });
+      ca.setAttribute("data-acces", "Administrateur"); touteLaLigne(ca, ba);
       ca.appendChild(ba);
       tr.appendChild(ca);
       // Blocage : le compte garde ses accès enregistrés, mais plus aucun outil PRO ne s'ouvre.
@@ -1307,6 +1380,7 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
       if (c.admin) bb.title = "Un administrateur ne peut pas être bloqué : retirez-lui d'abord le rôle";
       bb.setAttribute("aria-label", "Bloquer le compte " + c.email);
       bb.addEventListener("change", function () { changeBlocage(c, bb); });
+      cb.setAttribute("data-acces", "Bloqué"); touteLaLigne(cb, bb);
       cb.appendChild(bb);
       tr.appendChild(cb);
       // Suppression, après confirmation.
@@ -1398,6 +1472,7 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
       var x = parNom("input.coche", "Accès de " + c.email + " à " + M.outilsPro[0].nom);
       if (!x) return;
       $("cadreComptes").scrollLeft = 0;
+      if (etroit.matches && !deplies[c.id]) x.closest("tr").querySelector(".voir-acces").click();
       x.closest("tr").scrollIntoView({ block: "center" });
       (x.closest("tr").querySelector(".tout-ajouter, input.coche:not(:disabled)") || x).focus({ preventScroll: true });
     });
