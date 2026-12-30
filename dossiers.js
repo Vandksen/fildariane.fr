@@ -252,6 +252,7 @@ window.MiniDossiers = (function () {
         if (champs[0]) champs[0].dispatchEvent(new Event("input", { bubbles: true }));   // relance le calcul avec cet état
       }
     } finally { enRestauration = false; }
+    document.dispatchEvent(new Event("mini-outils-dossier-ouvert"));
     signale("ouvert");
   }
 

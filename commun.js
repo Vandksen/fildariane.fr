@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.227.0";
+  var VERSION = "1.227.1";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -3599,11 +3599,11 @@ window.MiniOutils = (function () {
     // Première visite de cet outil sur ce poste : une ligne dit comment s'en servir, une seule fois.
     var CLE_VU = "mini-outils-outils-vus", vus = {};
     try { vus = JSON.parse(localStorage.getItem(CLE_VU) || "{}") || {}; } catch (e) {}
-    var ici = outilPage();
+    var ici = outilPage(), pp = null;
     if (ici && !vus[ici.fichier]) {
       vus[ici.fichier] = 1;
       try { localStorage.setItem(CLE_VU, JSON.stringify(vus)); } catch (e) {}
-      var pp = document.createElement("p");
+      pp = document.createElement("p");
       pp.className = "message premiers-pas";
       pp.innerHTML = icone("info", 16) + "<span>Les champs contiennent un exemple. Regardez le résultat, puis remplacez par votre cas : le calcul suit chaque saisie.</span>";
       var cadre1 = titre.closest(".panel") || titre.parentNode;
@@ -3634,15 +3634,23 @@ window.MiniOutils = (function () {
     var majEtiquette = function () {
       if (!depart) return;
       etiquette.hidden = depot || depart.some(function (d) { return d.c.type !== "file" && valeur(d.c) !== d.v; });
+      if (pp && !etiquette.hidden) pp.hidden = false;   // exemple remis, ou collage annulé
     };
+    // Exemple remplacé d'un coup (liste ou balance collée, dossier rouvert, « Vider ») : le message des premiers pas
+    // n'est plus vrai. Il reste pendant une saisie champ par champ, où une partie de l'exemple est encore là.
+    var exempleRemplace = function () { majEtiquette(); if (pp && etiquette.hidden) pp.hidden = true; };
+    document.addEventListener("paste", function (e) {
+      var t = e.clipboardData && e.clipboardData.getData("text/plain");
+      if (t && /\n/.test(t.trim()) && e.target.closest && e.target.closest("#contenu")) setTimeout(exempleRemplace, 0);
+    });
+    document.addEventListener("mini-outils-dossier-ouvert", exempleRemplace);
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", releve);
     else setTimeout(releve, 0);
     document.addEventListener("input", majEtiquette);
     document.addEventListener("change", majEtiquette);
     document.addEventListener("mini-outils-depot", function () {
       depot = etiquette.hidden = true;
-      var aide = document.querySelector(".premiers-pas");
-      if (aide) aide.remove();
+      if (pp) pp.hidden = true;
     });
     vider.addEventListener("click", function () {
       champsSuivis().forEach(function (c) {
@@ -3653,7 +3661,7 @@ window.MiniOutils = (function () {
         c.dispatchEvent(new Event("change", { bubbles: true }));
       });
       document.dispatchEvent(new Event("mini-outils-vide"));
-      majEtiquette();
+      exempleRemplace();
       var premier = Array.prototype.filter.call(champs, function (c) { return c.offsetParent && !c.readOnly && c.tagName !== "SELECT"; })[0];
       if (premier) premier.focus();
     });
@@ -3679,6 +3687,7 @@ window.MiniOutils = (function () {
         if (d.c.tagName !== "SELECT" && !estCase(d.c)) d.c.dispatchEvent(new Event("change", { bubbles: true }));
       });
       etiquette.hidden = false;
+      if (pp) pp.hidden = false;
       champs[0].focus();
     });
   }

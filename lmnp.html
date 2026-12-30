@@ -710,7 +710,7 @@
         phrases.push("Déficits à reporter : " + texteEuros(D.fin) + ".");
       }
       note = M.aLaLigne(phrases.join(" "));
-      dernier = { D: D, dossier: $("dossier").value.trim(), cloture: cl, e: e, r: r, alertes: alertes };
+      dernier = { D: D, dossier: $("dossier").value.trim(), cloture: cl, e: e, r: r, alertes: alertes, reserve: res ? res.texte : "" };
     }
     M.afficheNote($("note"), note || "La note s'affichera une fois les montants renseignés.");
     $("copierNote").disabled = !note;
@@ -1222,7 +1222,7 @@
     if (!dernier) return;
     var j = new Date(), soldes = lue ? lue.soldes.map(function (l) { return { compte: l.compte, libelle: l.libelle, n: l.n, poste: lue.retenu[l.compte], doute: !!lue.doutes[l.compte] }; }) : [];
     var octets = window.LmnpExcel.classeur({ dossier: dernier.dossier, cloture: dernier.cloture ? M.dateFr(dernier.cloture) : "", etabli: M.deux(j.getDate()) + "/" + M.deux(j.getMonth() + 1) + "/" + j.getFullYear(),
-      soldes: soldes, postes: POSTES, e: dernier.e, r: dernier.r, repris: L.reprend(soldes, lue ? lue.retenu : {}), refs: REFS.slice(0, 3) }, L.permis, window.MiniPdf.logoCabinet());
+      reserve: dernier.reserve.replace("(cadre 04)", "(cadre 04 de l'outil)"), soldes: soldes, postes: POSTES, e: dernier.e, r: dernier.r, repris: L.reprend(soldes, lue ? lue.retenu : {}), refs: REFS.slice(0, 3) }, L.permis, window.MiniPdf.logoCabinet());
     var url = URL.createObjectURL(new Blob([octets], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })), a = document.createElement("a");
     a.href = url; a.download = window.MiniPdf.nomFichier(["Calcul LMNP", dernier.cloture ? dernier.cloture.a : "", dernier.dossier].filter(Boolean).join(" ")) + ".xlsx";
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 4000);

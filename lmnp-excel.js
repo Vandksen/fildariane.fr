@@ -5,11 +5,12 @@
 // « 20. Données ». Un montant de l'outil qui ne suit pas le classement est écrit tel quel, en bleu, avec son origine.
 //
 //   LmnpExcel.feuilles(d) -> [{ nom, largeurs, lignes, … }] ; LmnpExcel.classeur(d, logo) -> octets (MiniZip, docx.js)
-//   d : { dossier, cloture, etabli, soldes: [{ compte, libelle, n, poste, doute }], postes: [[clé, libellé]], e, r, repris, refs }
+//   d : { dossier, cloture, etabli, reserve, soldes: [{ compte, libelle, n, poste, doute }], postes: [[clé, libellé]], e, r, repris, refs }
+//   reserve : réserve du cadre 05 au moment de l'export, ou "" ; écrite sous la réponse.
 //   e, r, repris (L.reprend) et n en centimes. Lisible par node, pour scripts/controle-lmnp.js.
 (function (racine) {
   "use strict";
-  var S = { normal: 0, titre: 1, entete: 2, texte: 3, montant: 4, saisi: 5, section: 6, totalTexte: 7, total: 8, groupe: 9, groupeMontant: 10, note: 11, saisiTexte: 12 };
+  var S = { normal: 0, titre: 1, entete: 2, texte: 3, montant: 4, saisi: 5, section: 6, totalTexte: 7, total: 8, groupe: 9, groupeMontant: 10, note: 11, saisiTexte: 12, reserve: 13 };
   function t(texte, style) { return { t: texte, s: style === undefined ? S.texte : style }; }
   function n(centimes, style) { return { n: centimes / 100, s: style === undefined ? S.saisi : style }; }
   function f(formule, centimes, style) { return { f: formule, n: centimes / 100, s: style === undefined ? S.montant : style }; }
@@ -26,7 +27,7 @@
     var donnees = [[t("LMNP, du résultat comptable au résultat fiscal", S.titre)], []].concat([["Dossier", d.dossier || "Non renseigné"], ["Clôture de l'exercice", d.cloture || "Non renseignée"],
       ["Règles appliquées", "Avant la loi de finances pour 2027"], ["Classeur établi le", d.etabli]].map(function (x) { return [t(x[0]), t(""), t(x[1]), t(""), t("")]; }), [[],
       [t("10. La question posée", S.titre)], [], [t("Quel résultat déclarer, une fois l'amortissement ramené à ce que la loi permet de déduire ?", S.section)],
-      large([{ f: "IF(i7<0,\"Réponse : déficit fiscal\",\"Réponse : résultat fiscal\")", t: "Réponse : " + (r.fiscal < 0 ? "déficit" : "résultat") + " fiscal", s: S.totalTexte }, f("i7", r.fiscal, S.total), t("Le calcul est détaillé dans les parties 30 et 40", S.totalTexte)]), [],
+      large([{ f: "IF(i7<0,\"Réponse : déficit fiscal\",\"Réponse : résultat fiscal\")", t: "Réponse : " + (r.fiscal < 0 ? "déficit" : "résultat") + " fiscal", s: S.totalTexte }, f("i7", r.fiscal, S.total), t("Le calcul est détaillé dans les parties 30 et 40", S.totalTexte)])], d.reserve ? [[t(d.reserve, S.reserve)]] : [], [[],
       large([t("La question à se poser", S.entete), t("Réponse", S.entete), t("Pourquoi cette étape", S.entete)])],
       [["1. Combien d'amortissement peut-on déduire ?", "k9", r.limite, "L'amortissement ne peut pas créer de déficit : il se limite aux loyers, moins les autres charges du bien."],
        ["2. L'amortissement de l'exercice dépasse-t-il cette limite ?", "k14", r.nonDeduit, "Ce qui dépasse n'est pas perdu : on le réintègre cette année, et on le reporte sans limite de durée."],
@@ -119,18 +120,18 @@
     var plie = ' horizontal="left" indent="1" wrapText="1"';
     return XML + '<styleSheet xmlns="' + NS + 'spreadsheetml/2006/main">' +
       '<numFmts count="1"><numFmt numFmtId="164" formatCode="#,##0.00\\ &quot;€&quot;;\\-#,##0.00\\ &quot;€&quot;"/></numFmts>' +
-      '<fonts count="6"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="14"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font>' +
-      '<font><b/><sz val="10"/><name val="Arial"/></font><font><sz val="10"/><color rgb="FF1136DB"/><name val="Arial"/></font><font><sz val="9"/><color rgb="FF565D78"/><name val="Arial"/></font></fonts>' +
-      '<fills count="5"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' + fond("1B2350") + fond("E7E6E6") + fond("E8ECFC") + '</fills>' +
+      '<fonts count="7"><font><sz val="10"/><name val="Arial"/></font><font><b/><sz val="14"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FFFFFFFF"/><name val="Arial"/></font>' +
+      '<font><b/><sz val="10"/><name val="Arial"/></font><font><sz val="10"/><color rgb="FF1136DB"/><name val="Arial"/></font><font><sz val="9"/><color rgb="FF565D78"/><name val="Arial"/></font><font><b/><sz val="10"/><color rgb="FF7A4100"/><name val="Arial"/></font></fonts>' +
+      '<fills count="6"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>' + fond("1B2350") + fond("E7E6E6") + fond("E8ECFC") + fond("F6E7D8") + '</fills>' +
       '<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border><left/><right/><top/><bottom style="thin"><color rgb="FFD0D0D0"/></bottom><diagonal/></border></borders>' +
-      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="13">' +
-      [xf(0, 0, 0), xf(1, 0, 0).replace("center", "bottom"), xf(2, 2, 0, 0, plie), xf(0, 0, 1, 0, plie), xf(0, 0, 1, 1), xf(4, 0, 1, 1), xf(3, 0, 0, 0, ' horizontal="left" indent="1"'), xf(3, 4, 1, 0, plie), xf(3, 4, 1, 1), xf(3, 3, 1, 0, plie), xf(3, 3, 1, 1), xf(5, 0, 0, 0, plie), xf(4, 0, 1, 0, plie)].join("") +
+      '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs><cellXfs count="14">' +
+      [xf(0, 0, 0), xf(1, 0, 0).replace("center", "bottom"), xf(2, 2, 0, 0, plie), xf(0, 0, 1, 0, plie), xf(0, 0, 1, 1), xf(4, 0, 1, 1), xf(3, 0, 0, 0, ' horizontal="left" indent="1"'), xf(3, 4, 1, 0, plie), xf(3, 4, 1, 1), xf(3, 3, 1, 0, plie), xf(3, 3, 1, 1), xf(5, 0, 0, 0, plie), xf(4, 0, 1, 0, plie), xf(6, 5, 0, 0, plie)].join("") +
       '</cellXfs><cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
       '<dxfs count="1"><dxf><font><color rgb="FFA31B1B"/></font><fill><patternFill patternType="solid"><fgColor rgb="FFF9E7E2"/><bgColor rgb="FFF9E7E2"/></patternFill></fill></dxf></dxfs></styleSheet>';
   }
   function feuille(fe, permis) {
     var fusions = [], rangs = fe.lignes.map(function (l, i) {
-      var no = i + 1, seule = l.length === 1 && l[0].s === S.note;
+      var no = i + 1, seule = l.length === 1 && (l[0].s === S.note || l[0].s === S.reserve);
       if (seule) fusions.push("A" + no + ":E" + no);
       // Cellules vides à droite d'un texte : le texte s'y étend (libellé en A et B, origine en D et E, en-tête du dossier de C à E).
       if (l.length === 5 && !(fe.comptes && no >= fe.comptes[0] - 1 && no <= fe.comptes[1])) {
@@ -138,7 +139,7 @@
         if (l[3].t === "" && l[2].t) fusions.push("C" + no + ":E" + no); else if (l[4].t === "") fusions.push("D" + no + ":E" + no);
       }
       var large = fe.largeurs.reduce(function (a, b) { return a + b; }, 0);
-      return '<row r="' + no + '"' + (seule ? ' ht="' + 13 * Math.ceil(l[0].t.length / (large * 0.9)) + '" customHeight="1"' : '') + '>' + l.map(function (c, k) {
+      return '<row r="' + no + '"' + (seule ? ' ht="' + (l[0].s === S.reserve ? 8 + 13 * Math.ceil(l[0].t.length / (large * 0.8)) : 13 * Math.ceil(l[0].t.length / (large * 0.9))) + '" customHeight="1"' : '') + '>' + l.map(function (c, k) {
         var tete = '<c r="' + "ABCDE"[k] + no + '" s="' + c.s + '"', formule = c.f ? '<f>' + xml(c.f) + '</f>' : "";
         if (c.n !== undefined) return tete + '>' + formule + '<v>' + c.n + '</v></c>';
         if (c.f) return tete + ' t="str">' + formule + '<v>' + xml(c.t) + '</v></c>';

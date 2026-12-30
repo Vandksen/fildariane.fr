@@ -57,9 +57,9 @@ assert.deepStrictEqual([L.concerne({ a: 2026, m: 12, j: 31 }), L.concerne({ a: 2
 // Export Excel : montants des feuilles égaux à ceux du moteur ; un montant qui ne suit pas le classement est écrit tel quel.
 var X = require("../lmnp-excel.js"), base = { loyers: 1440000, externes: 260000, taxes: 110000, interets: 320000, dotation: 900000, comptable: -228000, stock: 400000, imputation: null };
 var POSTES = [["loyers", "Loyers"], ["externes", "Charges externes"], ["taxes", "Impôts et taxes"], ["interets", "Intérêts"], ["dotation", "Dotations"], ["hors", "Sans effet"]];
-function classeurDe(e) {
+function classeurDe(e, reserve) {
   var S6 = soldes.filter(function (l) { return choix[l.compte]; }).map(function (l) { return { compte: l.compte, libelle: "", n: l.n, poste: choix[l.compte] }; });
-  return X.feuilles({ dossier: "A", cloture: "31/12/2026", etabli: "01/01/2027", soldes: S6, postes: POSTES, e: e, r: L.calcule(e), repris: L.reprend(soldes, choix), refs: ["r"] });
+  return X.feuilles({ dossier: "A", cloture: "31/12/2026", etabli: "01/01/2027", reserve: reserve, soldes: S6, postes: POSTES, e: e, r: L.calcule(e), repris: L.reprend(soldes, choix), refs: ["r"] });
 }
 var F = classeurDe(base), R0 = L.calcule(base);
 assert.deepStrictEqual(F.map(function (f) { return f.nom; }), ["LMNP"], "un seul onglet");
@@ -69,4 +69,10 @@ assert.ok(montant(F, "Loyers").f && montant(F, "Résultat comptable de l'exercic
 F[0].lignes.forEach(function (l) { l.forEach(function (c) { if (c.f) assert.ok(!/\b[ki]\d/.test(c.f), c.f); }); });
 var F2 = classeurDe(Object.assign({}, base, { loyers: 1500000 }));
 assert.deepStrictEqual([montant(F2, "Loyers").f, montant(F2, "Loyers").n], [undefined, 15000]);
+// Réserve du cadre 05 : écrite juste sous la réponse, et les formules suivent le décalage d'une ligne.
+var F3 = classeurDe(base, "Résultat à confirmer : essai."), iR = F3[0].lignes.findIndex(function (l) { return l[0] && l[0].t === "Résultat à confirmer : essai."; });
+assert.ok(iR > 0 && /^Réponse/.test(F3[0].lignes[iR - 1][0].t), "réserve sous la réponse");
+assert.strictEqual(F3[0].lignes.length, F[0].lignes.length + 1);
+var total = function (F) { var c = montant(F, "Produits"), no = F[0].lignes.findIndex(function (l) { return l[2] === c; }) + 1; return [c.f.match(/C(\d+):/)[1] - no, c.n]; };
+assert.deepStrictEqual(total(F3), total(F));
 console.log("Contrôle LMNP : tout est juste.");
