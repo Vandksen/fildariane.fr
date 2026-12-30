@@ -18,6 +18,12 @@ window.MiniCompte = (function () {
   // Elle peut figurer ici. Ne jamais y mettre une clé secrète (« sb_secret_… » ou « service_role »).
   var CLE_PUBLIQUE = "sb_publishable_XDVRR_M8nZnrHbreYLjBGg_uLhT3yFD";
 
+  // Protection contre les robots (Cloudflare Turnstile) : clé PUBLIQUE du widget (« 0x4AAA… »). Vide, la
+  // vérification est inactive. La clé secrète va seulement dans Supabase (Authentication > Attack Protection).
+  // Ordre d'activation : publier d'abord le site avec cette clé, puis activer la protection dans Supabase ;
+  // dans l'autre sens, plus aucun mail de connexion ne partirait.
+  var CLE_ROBOT = "0x4AAAAAAHJ5HN1ujFFklno8";
+
   // Session gardée sur le poste : { acces, rafraichir, expire, id, email, admin, bloque, prenom, nom, couleur, avatar, palette, outils }.
   // Le menu (commun.js, entreeCompte) lit la même clé.
   var CLE_SESSION = "mini-outils-compte";
@@ -130,6 +136,58 @@ window.MiniCompte = (function () {
   // Adresse de connexion.html, où le lien du mail ramène.
   function adresseConnexion() { return location.origin + location.pathname.replace(/[^\/]*$/, "") + "connexion.html"; }
 
+  // ---------- Vérification anti-robots ----------
+  // Chargée seulement au moment d'un envoi de mail, jamais à l'ouverture d'une page. Le plus souvent
+  // rien ne s'affiche ; en cas de doute, une case à cocher apparaît au centre de l'écran. La preuve ne sert
+  // qu'une fois : chaque envoi en demande une nouvelle. C'est Supabase qui la contrôle, pas cette page.
+  var chargementRobot = null;
+  function chargeRobot() {
+    if (window.turnstile) return Promise.resolve();
+    if (!chargementRobot) {
+      chargementRobot = new Promise(function (ok, non) {
+        var s = document.createElement("script"), delai = setTimeout(function () { s.onerror(); }, 15000);
+        s.src = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+        s.onload = function () { clearTimeout(delai); if (window.turnstile) ok(); else s.onerror(); };
+        s.onerror = function () { clearTimeout(delai); chargementRobot = null; s.remove(); non(refusRobot()); };
+        document.head.appendChild(s);
+      });
+    }
+    return chargementRobot;
+  }
+  function refusRobot() { return new Error("la vérification anti-robots n'a pas abouti ; vérifiez votre connexion ou votre bloqueur de publicités, puis réessayez"); }
+  function preuveRobot() {
+    if (!CLE_ROBOT) return Promise.resolve(null);
+    return chargeRobot().then(function () {
+      return new Promise(function (ok, non) {
+        var cadre = document.createElement("div"), id = null, fini = false, delai = 0;
+        cadre.className = "verif-robot";
+        cadre.style.cssText = "position:fixed;z-index:2147483000;left:50%;top:50%;transform:translate(-50%,-50%)";
+        document.body.appendChild(cadre);
+        var termine = function (suite, valeur) {
+          if (fini) return;
+          fini = true; clearTimeout(delai);
+          try { window.turnstile.remove(id); } catch (e) {}
+          cadre.remove(); suite(valeur);
+        };
+        var echec = function () { termine(non, refusRobot()); return true; };
+        delai = setTimeout(echec, 120000);
+        try {
+          id = window.turnstile.render(cadre, { sitekey: CLE_ROBOT, action: "connexion", appearance: "interaction-only", language: "fr", theme: "light",
+            callback: function (preuve) { termine(ok, preuve); }, "error-callback": echec, "timeout-callback": echec, "unsupported-callback": echec });
+        } catch (e) { echec(); }
+      });
+    });
+  }
+  // Seul point d'envoi d'un mail de connexion (connexion, inscription, invitation, portail client).
+  // Sans preuve (Cloudflare injoignable ou bloqué), la demande part quand même : Supabase la refuse si la
+  // protection y est active, et l'accepte sinon. Désactiver l'option dans Supabase suffit donc à tout rétablir.
+  function demandeMail(cible, corps) {
+    return preuveRobot().catch(function () { return null; }).then(function (preuve) {
+      if (preuve) corps.gotrue_meta_security = { captcha_token: preuve };
+      return appel("POST", "/auth/v1/otp?redirect_to=" + encodeURIComponent(cible), corps);
+    }).catch(function (err) { throw /captcha/i.test((err.code || "") + " " + err.message) ? refusRobot() : err; });
+  }
+
   // Envoie le lien magique. retour : page à rouvrir une fois connecté (facultatif).
   // identite : { prenom, nom, avatar } d'une inscription (facultatif). La base la reprend à la création du
   // compte ; elle est aussi gardée sur le poste, pour compléter un compte déjà créé sans nom.
@@ -140,7 +198,7 @@ window.MiniCompte = (function () {
     if (!configure()) return Promise.reject(new Error("Les comptes ne sont pas encore ouverts."));
     try { if (retour) localStorage.setItem(CLE_RETOUR, retour); else localStorage.removeItem(CLE_RETOUR); } catch (e) {}
     var cible = arrivee ? location.origin + location.pathname.replace(/[^\/]*$/, "") + arrivee : adresseConnexion();
-    return appel("POST", "/auth/v1/otp?redirect_to=" + encodeURIComponent(cible), identite ? { email: email, create_user: true, data: identite } : { email: email, create_user: true })
+    return demandeMail(cible, identite ? { email: email, create_user: true, data: identite } : { email: email, create_user: true })
       .then(function (r) {
         try { if (identite) localStorage.setItem(CLE_IDENTITE, JSON.stringify({ email: email.toLowerCase(), identite: identite })); } catch (e) {}
         return r;
@@ -295,7 +353,7 @@ window.MiniCompte = (function () {
   function invite(email, arrivee) {
     if (!configure()) return Promise.reject(new Error("Les comptes ne sont pas encore ouverts."));
     var cible = arrivee ? location.origin + location.pathname.replace(/[^\/]*$/, "") + arrivee : adresseConnexion();
-    return appel("POST", "/auth/v1/otp?redirect_to=" + encodeURIComponent(cible), { email: email, create_user: true });
+    return demandeMail(cible, { email: email, create_user: true });
   }
   // Prénom et nom d'un compte, saisis par un administrateur (vides : effacés).
   function definitNom(compte, prenom, nom) {
