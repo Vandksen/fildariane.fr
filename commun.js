@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.232.0";
+  var VERSION = "1.233.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -4438,6 +4438,8 @@ window.MiniOutils = (function () {
       "<span><strong>Ouvrir une comptabilité</strong><small>FEC ou sauvegarde .cds</small></span></button>";
     else {
       bloc.innerHTML = '<strong class="compta-nom"></strong><select id="compta-exercice" data-natif aria-label="Exercice de la comptabilité ouverte"></select><p class="compta-detail"></p>' +
+        // Accès direct au Navigateur (1.233.0) : un vrai lien, comme les autres entrées du menu.
+        (pageCourante() === "navigateur-fec.html" ? "" : '<a id="compta-naviguer" class="compta-naviguer" href="navigateur-fec.html" title="Parcourir cette comptabilité : balance, grand livre, écritures">' + icone("livre", 15) + "<span>Ouvrir le Navigateur</span></a>") +
         '<div class="compta-actions"><button type="button" id="compta-changer">Changer</button><button type="button" id="compta-fermer" title="Fermer cette comptabilité et l\'effacer de ce navigateur">Fermer</button></div>';
       bloc.querySelector("strong").textContent = c.nom; bloc.querySelector("strong").title = c.nom;
       var s = bloc.querySelector("select"), e = c.exercices[c.exo];
