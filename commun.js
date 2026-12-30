@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.240.0";
+  var VERSION = "1.241.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -5765,7 +5765,66 @@ window.MiniOutils = (function () {
     script.onload = signale;
     document.head.appendChild(script);
   }
-  window.addEventListener("load", function () { setTimeout(noteActivite, 0); });
+  window.addEventListener("load", function () { setTimeout(noteActivite, 0); setTimeout(surveilleComptes, 0); });
+
+  // Nouveaux comptes à traiter : carte en haut à droite pour un administrateur, et nombre à côté
+  // d'« Administration » dans le menu. Lue à l'ouverture de la page, au retour sur l'onglet et toutes les
+  // deux minutes. « Plus tard » la masque jusqu'au lendemain, ou jusqu'à l'inscription suivante.
+  // La base ne rend cette liste qu'aux administrateurs. Noms et adresses : posés en texte, jamais en HTML.
+  var CLE_PLUS_TARD = "mini-outils-comptes-plus-tard", lectureComptes = 0;
+  function surveilleComptes() {
+    var s = compteConnecte();
+    if (!s || s.admin !== true) return;
+    if (!window.MiniCompte) {
+      if (document.querySelector('script[src="compte.js"]')) { setTimeout(surveilleComptes, 300); return; }
+      var script = document.createElement("script");
+      script.src = "compte.js"; script.onload = surveilleComptes;
+      document.head.appendChild(script);
+      return;
+    }
+    litNouveauxComptes();
+    setInterval(function () { if (!document.hidden) litNouveauxComptes(); }, 120000);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden && Date.now() - lectureComptes > 15000) litNouveauxComptes(); });
+  }
+  function litNouveauxComptes() {
+    var s = compteConnecte();
+    if (!s || s.admin !== true || !window.MiniCompte) { montreNouveauxComptes([]); return Promise.resolve(); }
+    lectureComptes = Date.now();
+    return window.MiniCompte.comptesATraiter().then(function (l) { montreNouveauxComptes(l || []); }, function () {});
+  }
+  function montreNouveauxComptes(l) {
+    var entree = $("entree-admin"), nombre = entree && entree.querySelector(".nombre-comptes"), carte = $("nouveaux-comptes");
+    if (entree && !nombre && l.length) { nombre = document.createElement("span"); nombre.className = "nombre-comptes"; entree.appendChild(nombre); }
+    if (nombre) { nombre.hidden = !l.length; nombre.textContent = l.length; nombre.setAttribute("aria-label", l.length + (l.length > 1 ? " nouveaux comptes" : " nouveau compte")); }
+    document.dispatchEvent(new CustomEvent("fil-ariane-nouveaux-comptes", { detail: l }));
+    var marque = new Date().toISOString().slice(0, 10) + "|" + l.map(function (c) { return c.id; }).sort().join(","), vue = "";
+    try { vue = localStorage.getItem(CLE_PLUS_TARD) || ""; } catch (e) {}
+    // Reportés aujourd'hui : la carte ne revient que si un compte s'est ajouté depuis.
+    var reportes = vue.slice(0, 10) === marque.slice(0, 10) ? vue.slice(11).split(",") : [];
+    if (!l.length || /\/admin\.html$/.test(location.pathname) || l.every(function (c) { return reportes.indexOf(c.id) !== -1; })) { if (carte) carte.remove(); return; }
+    if (carte && carte.getAttribute("data-marque") === marque) return;
+    if (!carte) { carte = document.createElement("aside"); carte.id = "nouveaux-comptes"; carte.setAttribute("role", "status"); document.body.appendChild(carte); }
+    carte.setAttribute("data-marque", marque);
+    carte.innerHTML = '<p class="nc-titre"></p><ul></ul><p class="nc-suite" hidden></p><div class="nc-actions"><a class="btn">Affecter des accès</a><button type="button" class="btn ghost">Plus tard</button></div>';
+    carte.querySelector(".nc-titre").textContent = l.length > 1 ? l.length + " nouveaux comptes" : "Nouveau compte";
+    l.slice(0, 3).forEach(function (c) { carte.querySelector("ul").appendChild(ligneNouveauCompte(c)); });
+    if (l.length > 3) { carte.querySelector(".nc-suite").hidden = false; carte.querySelector(".nc-suite").textContent = "et " + (l.length - 3) + (l.length > 4 ? " autres" : " autre"); }
+    carte.querySelector("a").href = "admin.html#a-traiter";
+    carte.querySelector("button").addEventListener("click", function () {
+      try { localStorage.setItem(CLE_PLUS_TARD, marque); } catch (e) {}
+      carte.remove();
+    });
+  }
+  // Avatar, nom et adresse d'un nouveau compte : même ligne dans la carte et dans admin.html.
+  function ligneNouveauCompte(c) {
+    var li = document.createElement("li"), textes = document.createElement("span"), nom = [c.prenom, String(c.nom || "").toLocaleUpperCase("fr")].filter(Boolean).join(" ");
+    li.className = "ligne-compte";
+    li.innerHTML = figureCompte(c);
+    var b = document.createElement("strong"); b.textContent = nom || c.email; textes.appendChild(b);
+    if (nom) { var m = document.createElement("small"); m.textContent = c.email; textes.appendChild(m); }
+    li.appendChild(textes);
+    return li;
+  }
 
   // Tableaux marqués « data-suivie » : quand ils tiennent dans leur cadre, le cadre cesse de défiler et
   // leurs en-têtes suivent la page (classe « table-suivie », commun.css).
@@ -6117,7 +6176,7 @@ window.MiniOutils = (function () {
            decale: decale, dateFr: dateFr, copierTexte: copierTexte, pressePapiers: pressePapiers, fete: fete, tempsGagne: tempsGagne, verifieVersion: verifieVersion, rendre: rendre, texteACopier: texteACopier, texteLignes: texteLignes, brancher: brancher,
            annuaire: annuaire, entrepriseParSiren: entrepriseParSiren, sirenValide: sirenLuhn, sigleForme: sigleForme, avecForme: avecForme,
            envoieScanner: envoieScanner, outilsFec: outilsFec, ouvreAvecFec: ouvreAvecFec, fichierExercice: fichierExercice, fenetreLocal: fenetreLocal, brancheLocal: brancheLocal, aLaLigne: aLaLigne, afficheNote: afficheNote, calculs: calculs,
-           comptaAffichee: comptaAffichee, comptaOuverte: comptaOuverte, fichiersCompta: fichiersCompta, exerciceCompta: exerciceCompta, TRACE_COMPTE: TRACE_COMPTE, pastilleCompte: pastilleCompte, figureCompte: figureCompte, avatar: avatar, AVATARS: AVATARS, pastille: pastille, couleurCompte: couleurCompte, PALETTE: PALETTE, touches: touches, notifie: notifie, annulable: annulable, porteSaisies: porteSaisies, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, menuIci: menuIci, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, naviguerFec: naviguerFec, naviguerEcriture: naviguerEcriture, fichiersTransmis: fichiersTransmis, ficheImpression: ficheImpression, feuilleImpression: feuilleImpression, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
+           ligneNouveauCompte: ligneNouveauCompte, litNouveauxComptes: litNouveauxComptes, comptaAffichee: comptaAffichee, comptaOuverte: comptaOuverte, fichiersCompta: fichiersCompta, exerciceCompta: exerciceCompta, TRACE_COMPTE: TRACE_COMPTE, pastilleCompte: pastilleCompte, figureCompte: figureCompte, avatar: avatar, AVATARS: AVATARS, pastille: pastille, couleurCompte: couleurCompte, PALETTE: PALETTE, touches: touches, notifie: notifie, annulable: annulable, porteSaisies: porteSaisies, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, menuIci: menuIci, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, naviguerFec: naviguerFec, naviguerEcriture: naviguerEcriture, fichiersTransmis: fichiersTransmis, ficheImpression: ficheImpression, feuilleImpression: feuilleImpression, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
            // Outils PRO : { cle (nom de la page sans « .html », utilisé dans la table « acces »), nom, fichier }.
            // Le wiki et ses fiches comptent pour un seul accès ; ses autres pages PRO (Bibliothèque de mails) ont le leur.
            outilsPro: OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD, REFERENTIEL, WIKI_OUTIL, WIKI.filter(function (o) { return o.fichier !== "wiki.html"; })).filter(function (o) { return o.pro; }).map(function (o) {

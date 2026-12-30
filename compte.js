@@ -21,6 +21,7 @@ window.MiniCompte = (function () {
   // Session gardée sur le poste : { acces, rafraichir, expire, id, email, admin, bloque, prenom, nom, couleur, avatar, palette, outils }.
   // Le menu (commun.js, entreeCompte) lit la même clé.
   var CLE_SESSION = "mini-outils-compte";
+  var CLE_IDENTITE = "mini-outils-compte-identite";   // prénom, nom et avatar d'une inscription en attente du mail
   var CLE_RETOUR = "mini-outils-compte-retour";   // page à rouvrir après la connexion
 
   function configure() { return !!(URL_PROJET && CLE_PUBLIQUE); }
@@ -130,14 +131,32 @@ window.MiniCompte = (function () {
   function adresseConnexion() { return location.origin + location.pathname.replace(/[^\/]*$/, "") + "connexion.html"; }
 
   // Envoie le lien magique. retour : page à rouvrir une fois connecté (facultatif).
+  // identite : { prenom, nom, avatar } d'une inscription (facultatif). La base la reprend à la création du
+  // compte ; elle est aussi gardée sur le poste, pour compléter un compte déjà créé sans nom.
   // arrivee : page qui reçoit le lien du mail (facultatif, connexion.html par défaut). Le modèle de
   // mail de Supabase la lit ({{ .RedirectTo }}) : le portail client (client.html) reçoit ainsi son
   // propre mail, sobre. Elle doit figurer dans les « Redirect URLs » de Supabase.
-  function demandeLien(email, retour, arrivee) {
+  function demandeLien(email, retour, arrivee, identite) {
     if (!configure()) return Promise.reject(new Error("Les comptes ne sont pas encore ouverts."));
     try { if (retour) localStorage.setItem(CLE_RETOUR, retour); else localStorage.removeItem(CLE_RETOUR); } catch (e) {}
     var cible = arrivee ? location.origin + location.pathname.replace(/[^\/]*$/, "") + arrivee : adresseConnexion();
-    return appel("POST", "/auth/v1/otp?redirect_to=" + encodeURIComponent(cible), { email: email, create_user: true });
+    return appel("POST", "/auth/v1/otp?redirect_to=" + encodeURIComponent(cible), identite ? { email: email, create_user: true, data: identite } : { email: email, create_user: true })
+      .then(function (r) {
+        try { if (identite) localStorage.setItem(CLE_IDENTITE, JSON.stringify({ email: email.toLowerCase(), identite: identite })); } catch (e) {}
+        return r;
+      });
+  }
+  // La personne connectée complète son propre compte : sans effet si un nom y figure déjà (complete_identite).
+  function completeIdentite(i) {
+    return jeton().then(function (j) { return appel("POST", "/rest/v1/rpc/complete_identite", { p_prenom: i.prenom, p_nom: i.nom, p_avatar: i.avatar || null }, j); }).then(profil);
+  }
+  // Première ouverture de session après une inscription faite sur ce poste : le nom saisi rejoint le compte s'il lui manque.
+  function reprendIdentite(s) {
+    var g = null;
+    try { g = JSON.parse(localStorage.getItem(CLE_IDENTITE)); } catch (e) {}
+    if (!g || !g.identite || g.email !== String(s.email).toLowerCase()) return s;
+    try { localStorage.removeItem(CLE_IDENTITE); } catch (e) {}
+    return s.prenom || s.nom ? s : completeIdentite(g.identite).catch(function () { return s; });
   }
 
   // À l'ouverture de connexion.html : si l'adresse porte les jetons du lien magique
@@ -154,7 +173,7 @@ window.MiniCompte = (function () {
     var acces = p.get("access_token");
     return appel("GET", "/auth/v1/user", null, acces).then(function (u) {
       ecrit({ acces: acces, rafraichir: p.get("refresh_token"), expire: expiration(acces), id: u.id, email: u.email, admin: false, outils: [] });
-      return profil();
+      return profil().then(reprendIdentite);
     });
   }
   // Session rendue par Supabase après vérification d'un code ou d'un jeton (POST /auth/v1/verify).
@@ -162,7 +181,7 @@ window.MiniCompte = (function () {
     if (!r || !r.access_token) throw new Error("Connexion refusée.");
     var u = r.user || {};
     ecrit({ acces: r.access_token, rafraichir: r.refresh_token, expire: expiration(r.access_token), id: u.id, email: u.email, admin: false, outils: [] });
-    return profil();
+    return profil().then(reprendIdentite);
   }
   function messageRefus(err) {
     var code = String(err && (err.code || "") || ""), texte = String(err && err.message || "");
@@ -208,7 +227,7 @@ window.MiniCompte = (function () {
   // Session connue sur le poste (sans appel au serveur), ou null.
   function session() {
     var s = lit();
-    return s && s.email ? { id: s.id, email: s.email, admin: !!s.admin, bloque: !!s.bloque, outils: s.outils || [] } : null;
+    return s && s.email ? { id: s.id, email: s.email, admin: !!s.admin, bloque: !!s.bloque, outils: s.outils || [], prenom: s.prenom || "", nom: s.nom || "" } : null;
   }
   // Le compte connecté a-t-il accès à cet outil PRO ? D'après la session gardée ; un administrateur
   // a tout, un compte bloqué n'a rien.
@@ -376,6 +395,16 @@ window.MiniCompte = (function () {
       return appel("DELETE", "/rest/v1/affectations?compte=eq." + compte + "&outil=eq." + encodeURIComponent(outil), null, j, { Prefer: "return=minimal" });
     });
   }
+  // Nouveaux comptes, adresse confirmée, dont aucun administrateur ne s'est encore occupé (« traite_le » vide).
+  function comptesATraiter() {
+    return jeton().then(function (j) {
+      return appel("GET", "/rest/v1/comptes?select=id,email,prenom,nom,avatar,couleur,cree_le&traite_le=is.null&vu_le=not.is.null&admin=is.false&bloque=is.false&order=cree_le.desc", null, j);
+    });
+  }
+  // Classe un nouveau compte sans lui ouvrir d'accès. Un premier accès ouvert le classe tout seul (base).
+  function classeCompte(compte) {
+    return jeton().then(function (j) { return appel("POST", "/rest/v1/rpc/classe_compte", { cible: compte }, j); });
+  }
   // Inscrit au journal une invitation qui vient de partir (le mail ne passe pas par la base).
   function noteInvitation(email) {
     return jeton().then(function (j) { return appel("POST", "/rest/v1/rpc/note_invitation", { adresse: email }, j); });
@@ -464,7 +493,7 @@ window.MiniCompte = (function () {
         '<ul class="atouts-pro"><li>Des outils plus poussés, réservés aux cabinets partenaires.</li>' +
         '<li>Les mêmes garanties : calcul dans le navigateur, rien n\'est envoyé.</li>' +
         '<li>L\'accès est ouvert compte par compte, sur simple demande.</li></ul>' +
-        '<a class="btn demande-acces" href="#">Demander l\'accès</a><a class="btn ghost lien-connexion" href="connexion.html">Se connecter</a></div>';
+        '<a class="btn demande-acces" href="#">Demander l\'accès</a><a class="btn creer-compte" href="#">Créer un compte</a><a class="btn ghost lien-connexion" href="connexion.html">Se connecter</a></div>';
     }
     var ouvert = null;
     var applique = function () {
@@ -485,7 +514,10 @@ window.MiniCompte = (function () {
       // « Demander l'accès » : un courriel prérempli, avec l'outil et le compte s'il y en a un.
       var demande = cadre.querySelector("a.demande-acces");
       if (demande) {
-        demande.hidden = !!(s && s.bloque);
+        // Visiteur : il crée son compte, un administrateur est prévenu. Compte sans accès : il écrit.
+        var creer = cadre.querySelector("a.creer-compte");
+        creer.hidden = !!s; creer.href = "connexion.html?inscription=1&retour=" + encodeURIComponent(outil + ".html");
+        demande.hidden = !s || s.bloque;
         demande.href = "mailto:simon@structurre.fr?subject=" + encodeURIComponent("Accès à l'outil PRO « " + document.title.split(" — ")[0] + " »") +
           "&body=" + encodeURIComponent("Bonjour,\n\nJe souhaite accéder à cet outil" + (s ? " avec le compte " + s.email : "") + ".\n\nMerci.");
       }
@@ -498,7 +530,7 @@ window.MiniCompte = (function () {
     window.addEventListener("storage", function (e) { if (e.key === CLE_SESSION) applique(); });
   }
 
-  return { configure: configure, session: session, aAcces: aAcces, demandeLien: demandeLien, retourLien: retourLien, retourPrevu: retourPrevu,
+  return { configure: configure, session: session, aAcces: aAcces, demandeLien: demandeLien, completeIdentite: completeIdentite, comptesATraiter: comptesATraiter, classeCompte: classeCompte, retourLien: retourLien, retourPrevu: retourPrevu,
            verifieCode: verifieCode, jetonDuLien: jetonDuLien, valideLien: valideLien,
            profil: profil, deconnecte: deconnecte, comptes: comptes, donneAcces: donneAcces, retireAcces: retireAcces,
            invite: invite, bloqueCompte: bloqueCompte, definitNom: definitNom, definitCouleur: definitCouleur, definitAvatar: definitAvatar, couleurs: couleurs, enregistreCouleur: enregistreCouleur, supprimeCouleur: supprimeCouleur, nomComplet: nomComplet, correspond: correspond, definitAdmin: definitAdmin, supprimeCompte: supprimeCompte, journal: journal, rapportsRoutine: rapportsRoutine, rapportRoutine: rapportRoutine, supprimeRapportRoutine: supprimeRapportRoutine, noteInvitation: noteInvitation, noteAnnonce: noteAnnonce, annonces: annonces, noteActivite: noteActivite,

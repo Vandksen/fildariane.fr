@@ -100,20 +100,21 @@
 .houle-3 { height: 33%; bottom: -14%; transform: translate3d(calc(var(--p) * -38%), calc(var(--p) * -12%), 0); }
 .houle-3 i { background-image: url("images/flots-avant.webp"); background-position: 46% 0; animation-duration: 8s; }
 .houle::after { content: ""; position: absolute; inset: 97% 0 -120%; background: var(--nuit); }
-.mer .decor::after { content: ""; position: absolute; inset: auto 0 0; height: 26%; background: linear-gradient(0deg, var(--nuit) 12%, transparent); }
 @keyframes houle { from { transform: translate3d(-1.6%, 5%, 0) rotate(-.35deg); } to { transform: translate3d(1.6%, -5%, 0) rotate(.35deg); } }
 .scene:not(.a-l-ecran) .houle i { animation-play-state: paused; }
 
-/* La forêt : la lisière s'ouvre, les arbres s'écartent, puis le sentier */
-.foret .decor > img { will-change: transform; }
-.foret-lisiere, .foret-sentier { inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.foret-lisiere { transform: scale(calc(1.02 + var(--p) * .5)); transform-origin: 62% 62%; opacity: calc(1 - clamp(0, (var(--p) - .26) / .2, 1)); object-position: 50% 70%; }
-.foret-sentier { transform: scale(calc(1 + var(--p) * .42)); transform-origin: 48% 50%; object-position: 50% 45%; }
-.foret-gauche, .foret-droite { bottom: -3%; height: 104%; width: auto; max-width: none; }
-.foret-gauche { left: -24%; transform-origin: 0 80%; transform: translate3d(calc(var(--p) * -190%), 0, 0) scale(calc(1 + var(--p) * 1.6)); }
-.foret-droite { right: -27%; transform-origin: 100% 80%; transform: translate3d(calc(var(--p) * 165%), 0, 0) scale(calc(1 + var(--p) * 1.4)); }
-.foret .decor::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5, 15, 111, calc(1 - clamp(0, var(--p) * 14, 1))) 0, transparent 60%), rgba(5, 15, 111, .2); }
-.etape-titre { justify-content: center; text-align: center; }
+/* Le château : il se lève derrière les flots, on longe la rive où travaillent les paysans, on accoste à son pied, on franchit le porche, puis on avance dans la grande salle */
+.traversee { --mer: clamp(0, var(--p) / .42, 1); --cap: clamp(0, (var(--p) - .07) / .4, 1); --rive: clamp(0, (var(--p) - .2) / .24, 1); --porche: clamp(0, (var(--p) - .46) / .17, 1); --salle: clamp(0, (var(--p) - .46) / .54, 1); }
+.traversee .decor img { position: absolute; }
+.au-large { --p: var(--mer); position: absolute; inset: 0; opacity: clamp(0, 1 - (var(--porche) - .1) / .3, 1); will-change: opacity; }
+.au-large::before { content: ""; position: absolute; inset: 0; background: var(--nuit); }
+.chateau-ile { left: 63%; top: 61%; height: 88%; width: auto; max-width: none; transform-origin: 0 0; opacity: clamp(0, var(--cap) * 5, 1); will-change: transform; transform: translate3d(calc(var(--cap) * var(--cap) * var(--ecran) * -.18), calc(var(--cap) * var(--cap) * var(--ecran) * .2), 0) scale(calc(.2 + var(--cap) * var(--cap) * 1.35)) translate3d(-43%, -70%, 0); }
+.chateau-rive { left: 100%; bottom: 0; height: 54%; width: auto; max-width: none; transform-origin: 50% 100%; will-change: transform; transform: translate3d(calc(var(--rive) * -245%), 0, 0) scale(calc(1 + var(--rive) * .35)); }
+.chateau-salle, .chateau-porche { width: 100%; height: 100%; object-fit: cover; will-change: transform; }
+.chateau-salle { object-position: 58% 60%; transform-origin: 57% 66%; transform: scale(calc(1 + var(--salle) * .75)); }
+.chateau-porche { object-position: 64% 62%; transform-origin: 65% 56%; transform: scale(calc(1 + var(--porche) * var(--porche) * 5)); opacity: clamp(0, (1 - var(--porche)) * 6, 1); }
+.traversee .decor::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, var(--nuit) 3%, transparent 28%), linear-gradient(180deg, var(--nuit), transparent 14%), rgba(5, 15, 111, .12); }
+.etape.etape-titre { justify-content: center; text-align: center; padding-bottom: 12vh; }
 .recit .etape-titre h2 { max-width: 11em; font-size: clamp(40px, 6.4vw, 92px); }
 
 /* 5. Tous les autres outils */
@@ -142,8 +143,6 @@
   .etape p, .limites-texte p, .limites-excel dd { font-size: 18px; }
   .labeur-cadre > img { object-position: 24% 60%; }
   .limites-excel dl { grid-template-columns: minmax(0, 1fr); gap: 28px; }
-  .foret-gauche { left: -120%; }
-  .foret-droite { right: -118%; }
   .houle { left: -60%; right: -60%; }
   .autres-rang { grid-template-columns: minmax(0, 1fr); }
   .autres-rang ul { columns: 1; }
@@ -210,12 +209,18 @@
     </div>
   </section>
 
-  <section class="scene mer" data-scene="mer" id="vos-donnees">
+  <section class="scene traversee" data-scene="traversee" id="vos-donnees">
     <div class="decor" aria-hidden="true">
-      <img class="mer-ciel" src="images/fond-tempete.webp" alt="">
-      <div class="houle houle-1"><i></i></div>
-      <div class="houle houle-2"><i></i></div>
-      <div class="houle houle-3"><i></i></div>
+      <img class="chateau-salle" src="images/chateau-salle.webp" alt="" loading="lazy">
+      <img class="chateau-porche" src="images/chateau-porche.webp" alt="" loading="lazy">
+      <div class="au-large">
+        <img class="mer-ciel" src="images/fond-tempete.webp" alt="">
+        <img class="chateau-ile" src="images/chateau-ile.webp" alt="">
+        <div class="houle houle-1"><i></i></div>
+        <div class="houle houle-2"><i></i></div>
+        <img class="chateau-rive" src="images/chateau-rive.webp" alt="" loading="lazy">
+        <div class="houle houle-3"><i></i></div>
+      </div>
     </div>
     <div class="etapes">
       <article class="etape">
@@ -239,18 +244,7 @@
           <p class="etape-liens"><a class="btn" href="logiciels-compatibles.html">Logiciels compatibles</a></p>
         </div>
       </article>
-    </div>
-  </section>
-
-  <section class="scene foret" data-scene="foret" id="outils-phares" aria-labelledby="titre-phares">
-    <div class="decor" aria-hidden="true">
-      <img class="foret-sentier" src="images/foret-sentier.webp" alt="" loading="lazy">
-      <img class="foret-lisiere" src="images/foret-lisiere.webp" alt="" loading="lazy">
-      <img class="foret-gauche" src="images/foret-gauche.webp" alt="" loading="lazy">
-      <img class="foret-droite" src="images/foret-droite.webp" alt="" loading="lazy">
-    </div>
-    <div class="etapes">
-      <div class="etape etape-titre"><h2 id="titre-phares">Un chemin dans la forêt des dossiers</h2></div>
+      <div class="etape etape-titre" id="outils-phares"><h2 id="titre-phares">Cap sur le château</h2></div>
       <article class="etape">
         <div>
           <h3>Minotaure <span class="pastille-pro" title="Outil PRO : réservé aux comptes qui y ont accès">PRO</span></h3>
@@ -387,7 +381,7 @@
       </div>
       <p class="note-controle">Les écritures, montants et calculs préparés par le Fil d’Ariane sont à contrôler avant leur utilisation : le professionnel reste responsable de ses écritures. Voir les <a href="cgu.html">conditions d'utilisation</a> et les <a href="mentions-legales.html#cookies">mentions légales</a>.</p>
       <p class="recommander">Un confrère gagnerait du temps lui aussi ? <a href="mailto:?subject=Le Fil d’Ariane%20%3A%20les%20%C3%A9critures%20r%C3%A9p%C3%A9titives%20du%20cabinet%2C%20pr%C3%AAtes%20%C3%A0%20coller&amp;body=Bonjour%2C%0A%0AJe%20te%20recommande%20Le Fil d’Ariane%20%3A%20des%20outils%20gratuits%20qui%20pr%C3%A9parent%20les%20%C3%A9critures%20r%C3%A9p%C3%A9titives%20(FNP%2C%20extournes%2C%20import%20banque%2C%20IK%E2%80%A6)%2C%20pr%C3%AAtes%20%C3%A0%20coller%20dans%20ACDCompta%20ou%20Sage.%20Les%20calculs%20se%20font%20dans%20le%20navigateur%20et%20les%20saisies%20ne%20sont%20jamais%20envoy%C3%A9es.%0A%0Ahttps%3A%2F%2Ffildariane.fr%2F%0A">Recommander le Fil d’Ariane</a></p>
-      <p class="credits">Images passées en camaïeu bleu : Peter Monamy, « Ships in Distress in a Storm » (Tate) ; Gustave Brion, « La Récolte des pommes de terre pendant l'inondation du Rhin en 1852 » (Musée d'arts de Nantes) ; Jacob van Ruisdael, « Low Waterfall in a Wooded Landscape with a Dead Beech Tree » et « Wooded and Hilly Landscape », Meindert Hobbema, « A Cottage in the Woods », Asher B. Durand, « Forest Stream with Vista » (The Cleveland Museum of Art, CC0).</p>
+      <p class="credits">Images passées en camaïeu bleu : Peter Monamy, « Ships in Distress in a Storm » (Tate) ; Gustave Brion, « La Récolte des pommes de terre pendant l'inondation du Rhin en 1852 » (Musée d'arts de Nantes) ; Thomas Ender, « Burg Schachenstein » ; Thomas Fearnley, « Salle voûtée du château de Scharfenberg » ; Heinrich Hübsch, « Vestibule et escalier d’un hôtel de ville médiéval ».</p>
     </div>
   </section>
 </main>

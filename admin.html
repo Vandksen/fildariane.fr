@@ -322,6 +322,14 @@ html.theme-sombre #comptes .tout-ajouter, html.theme-sombre #comptes .ouvrir-dom
 .invitation { padding: 12px 16px; margin-top: 8px; }
 .annonce { margin-top: 10px; padding: 12px 16px; }
 .annonce:not([open]) .titre-invitation { margin: 0; }
+/* Nouveaux comptes, en tête : fond teinté, une ligne par compte. */
+.a-traiter { margin: 8px 0 12px; padding: 14px 16px; border-radius: 12px; background: color-mix(in srgb, var(--blue) 9%, var(--paper)); }
+.a-traiter .sous-titre { margin: 0; }
+.a-traiter .aide { margin: 2px 0 10px; font-size: 13px; color: var(--muted); }
+.a-traiter ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.a-traiter li { flex-wrap: wrap; }
+.a-traiter li > span { flex: 1 1 220px; }
+.a-traiter .actions-compte { display: flex; flex-wrap: wrap; gap: 8px; }
 .outils-admin { margin-top: 16px; }
 main .mode-emploi { margin-bottom: 12px; }
 main .mode-emploi[open] { display: block; max-width: 844px; }
@@ -346,7 +354,7 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
     <h1>Accès <em>aux outils PRO.</em></h1>
     <p class="lead">Invitez une personne, puis cochez ses outils. Chaque coche est enregistrée aussitôt.</p>
     <details class="mode-emploi"><summary class="btn ghost">Comment ça marche</summary>
-      <section><h2>Ouvrir un outil</h2><p>Un compte apparaît dès l'invitation, ou dès que la personne demande elle-même son premier lien de connexion. L'outil coché s'ouvre à la prochaine ouverture de la page.</p></section>
+      <section><h2>Ouvrir un outil</h2><p>Un compte apparaît dès l'invitation, ou dès que la personne s'inscrit elle-même avec son prénom et son nom. Dans ce second cas, une notification vous prévient en haut à droite de l'écran. L'outil coché s'ouvre à la prochaine ouverture de la page.</p></section>
       <section><h2>Nommer un administrateur</h2><p>Il a tous les outils PRO et cette page, avec les mêmes droits que vous. Un compte bloqué doit d'abord être débloqué. Personne ne se retire le rôle à soi-même, et il reste toujours au moins un administrateur.</p></section>
       <section><h2>Bloquer ou supprimer</h2><p>Bloquer ferme tous les outils et garde les réglages. Supprimer efface le compte ; la même adresse peut se réinscrire, sans aucun accès. Pour écarter quelqu'un durablement, bloquez-le. Un administrateur doit d'abord perdre son rôle.</p></section>
       <section><h2>Retrouver une action</h2><p>Le journal, en bas de page, garde la trace des accès, des invitations, des annonces, des blocages et des suppressions, avec leur auteur.</p></section>
@@ -354,6 +362,11 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
     <p class="liens-admin">Voir aussi : <a href="client-admin.html">administration du portail client</a>, <a href="journal-routine.html">journal de la routine</a></p>
 
     <div id="zoneAdmin" hidden>
+      <section class="a-traiter" id="a-traiter" aria-labelledby="titreATraiter" hidden>
+        <p class="sous-titre" id="titreATraiter"></p>
+        <p class="aide">Ces personnes se sont inscrites elles-mêmes. Le premier outil coché retire le compte de cette liste.</p>
+        <ul id="listeATraiter"></ul>
+      </section>
       <form class="invitation" id="formInvitation">
         <p class="sous-titre">Inviter une personne</p>
         <input id="invitePrenom" class="saisie-champ nom-invite" type="text" autocomplete="off" spellcheck="false" maxlength="80" placeholder="Prénom" aria-label="Prénom, facultatif" hidden>
@@ -765,6 +778,7 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
   // Ouvre ou ferme un accès dans la base, puis dans la liste. Promesse.
   function regleAcces(id, cle, ouvrir) {
     return (ouvrir ? C.donneAcces(id, cle) : C.retireAcces(id, cle)).then(function () {
+      if (ouvrir && !$("a-traiter").hidden) M.litNouveauxComptes();   // premier accès : le compte quitte la liste à traiter
       var c = compteId(id);
       if (!c) return;
       c.outils = c.outils.filter(function (x) { return x !== cle; });
@@ -1452,12 +1466,39 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
         prepareAnnonce();
         if (annonce.outil) choisitOutil();
         affiche();
+        M.litNouveauxComptes();
         $("zoneAdmin").hidden = false;
         message("");
         chargeJournal();
       });
     }).catch(function (err) { message("Les comptes n'ont pas pu être lus (" + err.message + ").", true); });
   }
+
+  // ---------- Nouveaux comptes ----------
+  // Liste relue par commun.js (événement « fil-ariane-nouveaux-comptes »), au chargement puis toutes les deux minutes.
+  document.addEventListener("fil-ariane-nouveaux-comptes", function (e) {
+    var l = e.detail || [], ul = $("listeATraiter");
+    $("a-traiter").hidden = !l.length;
+    $("titreATraiter").textContent = l.length > 1 ? l.length + " nouveaux comptes à traiter" : "Un nouveau compte à traiter";
+    ul.textContent = "";
+    l.forEach(function (c) {
+      var li = M.ligneNouveauCompte(c), actions = document.createElement("div"), choisir = document.createElement("button"), classer = document.createElement("button");
+      actions.className = "actions-compte";
+      choisir.type = classer.type = "button"; choisir.className = "btn petit"; classer.className = "btn ghost petit";
+      choisir.textContent = "Choisir ses outils"; classer.textContent = "Classer sans accès";
+      choisir.setAttribute("aria-label", "Choisir les outils de " + c.email); classer.setAttribute("aria-label", "Classer sans accès " + c.email);
+      choisir.addEventListener("click", function () {
+        var montre = function () { deplies[c.id] = true; $("filtre").value = c.email; affiche(); $("filtre").scrollIntoView({ block: "start" }); $("filtre").focus({ preventScroll: true }); };
+        if (compteId(c.id)) montre(); else C.comptes().then(function (r) { liste = r; montre(); });   // inscrit depuis l'ouverture de la page
+      });
+      classer.addEventListener("click", function () {
+        classer.disabled = true;
+        C.classeCompte(c.id).then(M.litNouveauxComptes, function (err) { classer.disabled = false; message("Le compte n'a pas été classé (" + err.message + ").", true); });
+      });
+      actions.append(choisir, classer); li.appendChild(actions); ul.appendChild(li);
+    });
+    if (l.length && location.hash === "#a-traiter") { history.replaceState(null, "", location.pathname); $("a-traiter").scrollIntoView({ block: "center" }); }
+  });
 
   // ---------- Invitation ----------
   // Le mail part, la liste est relue, puis la réponse s'affiche sous le formulaire : ce qui s'est

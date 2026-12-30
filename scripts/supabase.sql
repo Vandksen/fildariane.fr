@@ -982,3 +982,123 @@ end;
 $function$;
 revoke all on function public.depose_outil_prive(text, text, text, text) from public;
 grant execute on function public.depose_outil_prive(text, text, text, text) to anon, authenticated;
+
+-- ---------------------------------------------------------------------------------------------
+-- Inscription avec prénom et nom (version 1.241.0). connexion.html envoie le prénom, le nom et un
+-- avatar tiré au sort avec la demande de lien ; ils sont repris à la création du compte. Ces valeurs
+-- viennent d'un visiteur : elles sont nettoyées ici et ne donnent jamais aucun droit.
+-- « traite_le » : vide tant qu'aucun administrateur ne s'est occupé du compte. Un compte est signalé
+-- aux administrateurs quand « traite_le » est vide et que l'adresse a été confirmée (« vu_le » rempli).
+-- ---------------------------------------------------------------------------------------------
+do $$
+begin
+  if not exists (select 1 from information_schema.columns where table_schema = 'public' and table_name = 'comptes' and column_name = 'traite_le') then
+    alter table public.comptes add column traite_le timestamptz;
+    update public.comptes set traite_le = now();   -- comptes existants : déjà suivis
+  end if;
+end;
+$$;
+
+-- Prénom ou nom saisi par un visiteur : sans caractère de contrôle ni chevron, 80 caractères au plus.
+create or replace function public.nettoie_nom(valeur text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select nullif(btrim(left(regexp_replace(coalesce(valeur, ''), '[[:cntrl:]<>]', '', 'g'), 80)), '');
+$$;
+-- Avatar : un nom d'image de images/avatars, sinon rien.
+create or replace function public.nettoie_avatar(valeur text)
+returns text
+language sql
+immutable
+set search_path = ''
+as $$
+  select case when valeur ~ '^[a-z0-9-]{1,30}$' then valeur end;
+$$;
+
+create or replace function public.nouveau_compte()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  insert into public.comptes (id, email, prenom, nom, avatar)
+    values (new.id, new.email, public.nettoie_nom(new.raw_user_meta_data->>'prenom'), public.nettoie_nom(new.raw_user_meta_data->>'nom'),
+            public.nettoie_avatar(new.raw_user_meta_data->>'avatar'))
+    on conflict (id) do nothing;
+  return new;
+end;
+$$;
+
+-- La personne connectée complète son propre compte, une seule fois : un nom déjà renseigné ne change
+-- que par un administrateur (definit_nom).
+create or replace function public.complete_identite(p_prenom text, p_nom text, p_avatar text default null)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if public.nettoie_nom(p_prenom) is null or public.nettoie_nom(p_nom) is null then
+    raise exception 'Prénom et nom attendus';
+  end if;
+  update public.comptes
+    set prenom = public.nettoie_nom(p_prenom), nom = public.nettoie_nom(p_nom), avatar = coalesce(avatar, public.nettoie_avatar(p_avatar))
+    where id = (select auth.uid()) and prenom is null and nom is null;
+end;
+$$;
+
+-- Un administrateur classe un nouveau compte sans lui ouvrir d'accès.
+create or replace function public.classe_compte(cible uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.est_admin() then
+    raise exception 'Réservé à l''administrateur' using errcode = '42501';
+  end if;
+  update public.comptes set traite_le = now() where id = cible and traite_le is null;
+end;
+$$;
+
+-- Le premier accès ouvert (outil PRO ou outil du portail) vaut traitement.
+create or replace function public.traite_compte()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.comptes set traite_le = now() where id = new.compte and traite_le is null;
+  return null;
+end;
+$$;
+drop trigger if exists traite_compte on public.acces;
+create trigger traite_compte after insert on public.acces for each row execute function public.traite_compte();
+drop trigger if exists traite_compte on public.affectations;
+create trigger traite_compte after insert on public.affectations for each row execute function public.traite_compte();
+
+-- Une invitation vient d'un administrateur : le compte n'est pas à signaler.
+create or replace function public.note_invitation(adresse text)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.est_admin() then
+    raise exception 'Réservé à l''administrateur' using errcode = '42501';
+  end if;
+  perform public.note_journal('invitation', lower(trim(adresse)));
+  update public.comptes set traite_le = now() where lower(email) = lower(trim(adresse)) and traite_le is null;
+end;
+$$;
+
+revoke execute on function public.nettoie_nom(text), public.nettoie_avatar(text), public.traite_compte(), public.nouveau_compte() from public, anon, authenticated;
+revoke execute on function public.complete_identite(text, text, text), public.classe_compte(uuid) from public, anon;
+grant execute on function public.complete_identite(text, text, text), public.classe_compte(uuid) to authenticated;

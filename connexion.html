@@ -33,7 +33,26 @@ dialog.confirmation { overflow: hidden; }
 .page-compte .panel { max-width: 460px; margin: 28px 0 0; }
 .page-compte .carte-compte { max-width: none; text-align: left; justify-items: stretch; }
 .page-compte .logo-compte { justify-self: center; }
+.page-compte .logo-compte[hidden] { display: none; }
+#attenteAcces { text-align: center; }
 .page-compte .carte-compte .eyebrow, .page-compte .titre-verrou { text-align: center; }
+/* Connexion ou inscription : deux boutons accolés, le choix actif en fond plein. */
+.choix-compte { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border: 1px solid var(--line); border-radius: var(--rayon-bouton); }
+.choix-compte button { min-height: 40px; padding: 0 12px; border: 0; border-radius: var(--rayon-bouton); background: none; font: 500 15px var(--sans); color: var(--ink); cursor: pointer; }
+.choix-compte button:hover { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.choix-compte button[aria-pressed="true"] { background: #1136DB; color: #FFFFFF; font-weight: 600; }
+.identite { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.identite[hidden] { display: none; }
+.identite .btn { grid-column: 1 / -1; }
+.identite .saisie-champ { width: 100%; box-sizing: border-box; }
+.page-compte .carte-compte label { display: block; margin: 0 0 -4px; font-size: 14px; font-weight: 500; }
+.page-compte .identite label { margin: 0 0 6px; }
+.aide-compte { margin: 0; font-size: 14px; line-height: 1.45; color: var(--muted); }
+.page-compte .aide-compte a { display: inline; }
+#adresseCompte { text-align: center; overflow-wrap: anywhere; }
+.figure-compte { justify-self: center; }
+.figure-compte .avatar-compte { width: 84px; height: 84px; }
+@media (max-width: 420px) { .identite { grid-template-columns: 1fr; } }
 .message-compte { margin: 0; font-size: 14px; color: var(--muted); }
 .message-compte.erreur { color: var(--rouge); }
 .message-compte:empty { display: none; }
@@ -65,10 +84,18 @@ dialog.confirmation { overflow: hidden; }
       <!-- Non connecté : demande du lien. -->
       <form id="formConnexion" hidden>
         <div class="carte-compte">
-          <p class="titre-verrou">Recevoir mon lien de connexion</p>
-          <label for="email" class="sr-only">Adresse mail</label>
+          <div class="choix-compte" role="group" aria-label="Connexion ou inscription">
+            <button type="button" id="choixConnexion" aria-pressed="true">Se connecter</button>
+            <button type="button" id="choixInscription" aria-pressed="false">Créer un compte</button>
+          </div>
+          <div class="identite" id="identite" hidden>
+            <div><label for="prenom">Prénom</label><input id="prenom" class="saisie-champ" type="text" autocomplete="given-name" maxlength="80" spellcheck="false"></div>
+            <div><label for="nom">Nom</label><input id="nom" class="saisie-champ" type="text" autocomplete="family-name" maxlength="80" spellcheck="false"></div>
+          </div>
+          <label for="email">Adresse mail</label>
           <input id="email" class="saisie-champ" type="email" autocomplete="email" inputmode="email" placeholder="prenom.nom@cabinet.fr" required>
           <button class="btn" id="envoyer" type="submit">Recevoir le lien</button>
+          <p class="aide-compte" id="aideInscription" hidden>Un avatar vous est attribué au hasard. Un administrateur est prévenu et vous ouvre vos outils PRO. <a href="mentions-legales.html#donnees">Vos données</a></p>
         </div>
       </form>
 
@@ -95,7 +122,16 @@ dialog.confirmation { overflow: hidden; }
       <!-- Connecté : le compte et ses accès. -->
       <div id="blocCompte" hidden>
         <div class="carte-compte">
+          <div class="figure-compte" id="figureCompte" hidden></div>
           <p class="titre-verrou" id="titreCompte"></p>
+          <p class="aide-compte" id="adresseCompte" hidden></p>
+          <!-- Compte sans nom : la personne le complète elle-même, une fois. -->
+          <form id="formIdentite" class="identite" hidden>
+            <div><label for="monPrenom">Prénom</label><input id="monPrenom" class="saisie-champ" type="text" autocomplete="given-name" maxlength="80" spellcheck="false" required></div>
+            <div><label for="monNom">Nom</label><input id="monNom" class="saisie-champ" type="text" autocomplete="family-name" maxlength="80" spellcheck="false" required></div>
+            <button class="btn" type="submit" id="valideIdentite">Enregistrer mon nom</button>
+          </form>
+          <p class="aide-compte" id="attenteAcces" hidden>Un administrateur est prévenu de votre inscription. Vos outils PRO s'ouvriront ici dès qu'il les aura affectés.</p>
           <ul class="liste-pro" id="listePro"></ul>
           <a class="btn" id="lienAdmin" href="admin.html" hidden>Administration</a>
           <button class="btn ghost" id="deconnexion" type="button">Se déconnecter</button>
@@ -117,6 +153,7 @@ dialog.confirmation { overflow: hidden; }
 
 <script src="commun.js"></script>
 <script src="compte.js"></script>
+<script src="inscription.js"></script>
 <script>
 (function () {
   "use strict";
@@ -130,6 +167,23 @@ dialog.confirmation { overflow: hidden; }
     $("introPage").innerHTML = connecte ? "Voici le compte connecté sur ce poste et les outils PRO qui vous sont ouverts. Vous pouvez aussi vous déconnecter. Les autres outils restent libres, sans compte."
                                         : introConnexion;
     document.title = connecte ? "Mon compte — Le Fil d’Ariane" : titreOnglet;
+  }
+
+  // Connexion ou inscription : la seconde demande en plus le prénom et le nom.
+  var inscription = new URLSearchParams(location.search).get("inscription") === "1";
+  function majChoix() {
+    $("choixConnexion").setAttribute("aria-pressed", String(!inscription));
+    $("choixInscription").setAttribute("aria-pressed", String(inscription));
+    $("identite").hidden = $("aideInscription").hidden = !inscription;
+    $("prenom").required = $("nom").required = inscription;
+    $("envoyer").textContent = inscription ? "Créer mon compte" : "Recevoir le lien";
+  }
+  $("choixConnexion").addEventListener("click", function () { inscription = false; majChoix(); message(""); $("email").focus(); });
+  $("choixInscription").addEventListener("click", function () { inscription = true; majChoix(); message(""); $("prenom").focus(); });
+  majChoix();
+  function identite(prenom, nom) {
+    var p = $(prenom).value.trim(), n = $(nom).value.trim();
+    return p && n ? { prenom: p, nom: n, avatar: window.MiniInscription.avatarPour(p) } : null;
   }
 
   function message(texte, erreur) {
@@ -148,7 +202,14 @@ dialog.confirmation { overflow: hidden; }
     entete(!!s);
     if (!C.configure()) { message("Les comptes ne sont pas encore ouverts : revenez bientôt."); return; }
     if (!s) return;
-    $("titreCompte").textContent = s.email;
+    var complet = C.nomComplet(s), garde = M.compteConnecte() || {};
+    $("titreCompte").textContent = complet || s.email;
+    $("adresseCompte").hidden = !complet; $("adresseCompte").textContent = complet ? s.email : "";
+    $("figureCompte").innerHTML = M.avatar(garde.avatar) ? M.figureCompte({ avatar: garde.avatar }) : "";
+    $("figureCompte").hidden = !$("figureCompte").firstChild;
+    document.querySelector(".page-compte .logo-compte").hidden = !$("figureCompte").hidden;   // un seul visuel en tête de carte
+    $("formIdentite").hidden = !!(s.prenom || s.nom) || s.bloque;
+    $("attenteAcces").hidden = s.admin || s.bloque || !!s.outils.length || !(s.prenom || s.nom);
     $("lienAdmin").hidden = !s.admin;
     if (s.bloque) message("Ce compte est bloqué : les outils PRO lui sont fermés. Les autres outils restent libres.", true);
     var ul = $("listePro");
@@ -199,10 +260,12 @@ dialog.confirmation { overflow: hidden; }
   $("formConnexion").addEventListener("submit", function (e) {
     e.preventDefault();
     var email = $("email").value.trim();
+    var moi = inscription ? identite("prenom", "nom") : null;
     if (!email) return;
+    if (inscription && !moi) { message("Saisissez votre prénom et votre nom.", true); return; }
     $("envoyer").disabled = true;
     message("Envoi du lien…");
-    C.demandeLien(email, retour).then(function () {
+    C.demandeLien(email, retour, null, moi).then(function () {
       message("Mail envoyé à " + email + ". Cliquez sur son bouton sur ce poste, ou saisissez ci-dessous le code qu'il contient : valable une heure. Pensez à regarder dans les indésirables.");
       cases[0].focus();
       rappelIndesirables(email);
@@ -210,6 +273,15 @@ dialog.confirmation { overflow: hidden; }
       var attente = err.statut === 429;
       message(attente ? "Trop de demandes : patientez une minute avant de redemander un lien." : "Le lien n'a pas pu être envoyé (" + err.message + ").", true);
     }).then(function () { $("envoyer").disabled = false; });
+  });
+
+  $("formIdentite").addEventListener("submit", function (e) {
+    e.preventDefault();
+    var moi = identite("monPrenom", "monNom");
+    if (!moi) { message("Saisissez votre prénom et votre nom.", true); return; }
+    $("valideIdentite").disabled = true;
+    C.completeIdentite(moi).then(function () { previentMenu(); message("Nom enregistré."); affiche(); }, function (err) { message("Le nom n'a pas été enregistré (" + err.message + ").", true); })
+      .then(function () { $("valideIdentite").disabled = false; });
   });
 
   $("deconnexion").addEventListener("click", function () {
