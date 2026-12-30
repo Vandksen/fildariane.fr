@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.242.1";
+  var VERSION = "1.242.2";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -498,8 +498,9 @@ window.MiniOutils = (function () {
     ["proserpine", "Proserpine", "Dante Gabriel Rossetti, 1874"], ["psyche", "Psyché", "John William Waterhouse, 1904"], ["rhea-silvia", "Rhéa Silvia", "Pierre Paul Rubens, vers 1620"],
     ["sirene", "Sirène", "John William Waterhouse, 1900"], ["sphinx", "Sphinx", "Gustave Moreau, 1864"], ["stesicrate", "Stésicrate", "John William Godward, 1914"],
     ["terpsichore", "Terpsichore", "Angelica Kauffmann, vers 1780"], ["thesee-1", "Thésée", "Charles-Édouard Chaise, vers 1791"], ["thesee-2", "Thésée", "anonyme, vers 1750"],
-    ["thesee-3", "Thésée", "Angelica Kauffmann"], ["thisbe", "Thisbé", "John William Waterhouse, 1909"], ["triton", "Triton", "Antoine van Dyck"],
-    ["ulysse", "Ulysse", "Gerard de Lairesse, vers 1680"], ["victoire", "Victoire", "Jules Joseph Lefebvre"], ["voyante", "Voyante", "John William Waterhouse, 1902"]
+    ["thesee-3", "Thésée", "Angelica Kauffmann"], ["thisbe", "Thisbé", "John William Waterhouse, 1909"], ["tresseuse", "Tresseuse", "Frederic Leighton, vers 1872"],
+    ["triton", "Triton", "Antoine van Dyck"], ["ulysse", "Ulysse", "Gerard de Lairesse, vers 1680"], ["victoire", "Victoire", "Jules Joseph Lefebvre"],
+    ["voyante", "Voyante", "John William Waterhouse, 1902"]
   ].map(function (a) { return { id: a[0], nom: a[1], oeuvre: a[2] }; });
   function avatar(id) { return AVATARS.filter(function (a) { return a.id === id; })[0] || null; }
   // L'avatar choisi par un administrateur ; sans avatar (ou s'il n'existe plus), la pastille de couleur.
