@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.234.1";
+  var VERSION = "1.235.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -494,11 +494,12 @@ window.MiniOutils = (function () {
     ["icare-1", "Icare", "Antoine van Dyck, 1615-1625"], ["icare-2", "Icare", "Frederic Leighton, vers 1869"], ["icare-3", "Icare", "Andrea Sacchi, vers 1645"],
     ["iphigenie", "Iphigénie", "Louis Moritz, 1800-1813"], ["juliette", "Juliette", "John William Waterhouse, 1898"], ["magicienne", "Magicienne", "John William Waterhouse, 1886"],
     ["medee", "Médée", "Paulus Bor, vers 1640"], ["meleagre", "Méléagre", "Pierre Paul Rubens, vers 1616"], ["menelas", "Ménélas", "Simon Vouet, 1650"],
-    ["minotaure", "Minotaure", "George Frederic Watts, 1885"], ["muse", "Muse", "Le Tintoret"], ["nereide", "Néréide", "Evelyn De Morgan, vers 1886"],
-    ["nymphe", "Nymphe", "Gerard van Honthorst, 1623"], ["oedipe", "Œdipe", "Fulchran Jean Harriet, 1798"], ["oedipe-2", "Œdipe", "Gustave Moreau, 1864"],
-    ["oreste", "Oreste", "William Bouguereau, 1862"], ["pandore", "Pandore", "Barend Graat, 1676"], ["paris", "Pâris", "Johann Heinrich Wilhelm Tischbein, vers 1787"],
-    ["polymnie", "Polymnie", "Charles Meynier, 1800"], ["polyxene", "Polyxène", "Charles Le Brun, 1647"], ["pomone", "Pomone", "Hendrick Goltzius, 1613"],
-    ["poseidon", "Poséidon", "Maarten van Heemskerck, vers 1550-1560"], ["psyche", "Psyché", "John William Waterhouse, 1904"], ["rhea-silvia", "Rhéa Silvia", "Pierre Paul Rubens, vers 1620"],
+    ["minotaure", "Minotaure", "George Frederic Watts, 1885"], ["muse", "Muse", "Le Tintoret"], ["muse-2", "Muse", "William Bouguereau, 1861"],
+    ["nereide", "Néréide", "Evelyn De Morgan, vers 1886"], ["nymphe", "Nymphe", "Gerard van Honthorst, 1623"], ["oedipe", "Œdipe", "Fulchran Jean Harriet, 1798"],
+    ["oedipe-2", "Œdipe", "Gustave Moreau, 1864"], ["oreste", "Oreste", "William Bouguereau, 1862"], ["pandore", "Pandore", "Barend Graat, 1676"],
+    ["pandore-2", "Pandore", "Alexandre Cabanel, 1873"], ["paris", "Pâris", "Johann Heinrich Wilhelm Tischbein, vers 1787"], ["polymnie", "Polymnie", "Charles Meynier, 1800"],
+    ["polyxene", "Polyxène", "Charles Le Brun, 1647"], ["pomone", "Pomone", "Hendrick Goltzius, 1613"], ["poseidon", "Poséidon", "Maarten van Heemskerck, vers 1550-1560"],
+    ["proserpine", "Proserpine", "Dante Gabriel Rossetti, 1874"], ["psyche", "Psyché", "John William Waterhouse, 1904"], ["rhea-silvia", "Rhéa Silvia", "Pierre Paul Rubens, vers 1620"],
     ["satyre", "Satyre", "Jacques Jordaens, vers 1630-1635"], ["satyre-2", "Satyre", "Gerard van Honthorst, 1623"], ["sirene", "Sirène", "John William Waterhouse, 1900"],
     ["sirene-2", "Sirène", "John William Waterhouse, 1891"], ["sirene-3", "Sirène", "John William Waterhouse, 1891"], ["socrate", "Socrate", "Jacques-Louis David, 1787"],
     ["sphinx", "Sphinx", "Gustave Moreau, 1864"], ["terpsichore", "Terpsichore", "Angelica Kauffmann, vers 1780"], ["thesee-1", "Thésée", "Charles-Édouard Chaise, vers 1791"],
