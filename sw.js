@@ -22,7 +22,7 @@
    fichier du site demandé.
 
    Quand un outil est ajouté, ajouter sa page à FICHIERS et augmenter VERSION. */
-const VERSION = "mini-outils-v716";
+const VERSION = "mini-outils-v717";
 const FICHIERS = [
   "./",
   "index.html",
@@ -177,7 +177,6 @@ const FICHIERS = [
   "images/flots-arriere.webp",
   "images/flots-avant.webp",
   "images/chateau-ile.webp",
-  "images/chateau-rive.webp",
   "images/chateau-porche.webp",
   "images/chateau-salle.webp",
   "images/fond-tempete-cabinet.webp",
