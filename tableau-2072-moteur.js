@@ -35,33 +35,74 @@
 
   // ---------- Classement des comptes 6 et 7 ----------
   // Renvoie { section, motif, doute }. doute : à classer par l'utilisateur, signalé tant qu'il n'a pas choisi.
-  var FORFAITAIRE = "Frais de gestion courante, couverts par le forfait de 20 € par local";
+  // Règle : [compte, section, motif, à classer, libellé attendu, seuil en centimes]. La première qui convient l'emporte.
+  //   Règle certaine : classée, le motif dit pourquoi. « À classer » : la réponse dépend d'un fait absent du FEC.
+  //   Seuil : en dessous, un solde n'est pas soumis à l'utilisateur (100 €, la tolérance déjà retenue pour les loyers).
+  var FORFAITAIRE = "Frais de gestion courante, couverts par le forfait de 20 € par local", SEUIL = 10000;
   var REGLES = [
     [/^654/, "loyers", "Loyer jamais encaissé : vient en moins des loyers facturés"],
-    [/^70/, "loyers"], [/^752/, "loyers"],
+    [/^70/, "loyers", "Remboursé par le locataire : en recettes si la dépense est aussi déduite", false, /charge|provision|refact/i],
+    [/^(70|752)/, "loyers", "Imposé l'année de l'encaissement"],
     [/^74/, HORS, "Subvention : imposable ou non selon son objet", true],
     [/^(71|72)/, HORS, "Production : sans encaissement"],
+    [/^75/, HORS, "Dépôt de garantie gardé : imposable s'il couvre des loyers ou des charges impayés", true, /d[ée]p[ôo]t.*garantie|caution/i],
     [/^75/, HORS, "Autre produit de gestion : loyer ou non, à vérifier", true],
     [/^76/, HORS, "Produit financier : déclaré à part, hors revenus fonciers"],
     [/^77/, HORS, "Produit exceptionnel : une cession relève des plus-values", true],
     [/^78/, HORS, "Reprise : sans encaissement"],
     [/^79/, HORS, "Transfert de charges : à rattacher à la charge remboursée", true],
-    [/^614/, "copro"], [/^615/, "entretien"], [/^616/, "assurance"], [/^(621|622)/, "admin"],
+    [/^614/, "copro", "Provisions versées au syndic, régularisées l'année suivante"],
+    [/^615/, "entretien", "Entretien et réparations : déductibles une fois payés"],
+    [/^6169/, "interets", "Assurance d'un emprunt : se déclare avec les intérêts"],
+    [/^616/, "interets", "Assurance d'un emprunt : se déclare avec les intérêts", false, /emprunt|\bADI\b/i],
+    [/^616/, "assurance", "Prime sur l'immeuble : déductible une fois payée"],
+    [/^(621|622)/, "admin", "Gestion, comptabilité, procédure : déductibles au réel une fois payées"],
     [/^(623|625|626)/, HORS, FORFAITAIRE],
+    [/^627/, "interets", "Frais d'emprunt : se déclarent avec les intérêts", false, /emprunt|\bpr[êe]t\b/i],
     [/^627/, HORS, "Tenue de compte : retenue comme couverte par le forfait de 20 € ; des frais d'emprunt se classent en intérêts"],
-    [/^(63[57])/, "taxes"], [/^(631|633)/, HORS, "Taxe sur les salaires : à vérifier", true],
-    [/^6615/, "interets", "Intérêts de comptes courants : déductibles sous conditions", true],
-    [/^661/, "interets"], [/^66/, HORS, "Autre charge financière : à vérifier", true],
-    [/^658/, HORS, "Écart de règlement, sans lien avec l'immeuble"],
-    [/^671/, HORS, "Pénalité ou charge non liée à la location"],
+    [/^(63[57]|69)/, "taxes", "Contribution sur les revenus locatifs : déductible une fois payée", false, /revenus? locatif|\bCRL\b/i],
+    [/^63515/, "taxes", "Contribution sur les revenus locatifs : déductible une fois payée"],
+    [/^63[57]/, "taxes", "Taxe foncière : déductible, sauf la part d'ordures ménagères", false, /fonci[èe]re?s?\b(?!.*entreprise)/i],
+    // Taxe sur les bureaux : écartée sans question si le libellé cite l'Île-de-France, jamais dans un 63512 (taxe foncière probable).
+    [/^63(5(?!12)|7)/, HORS, "Taxe sur les bureaux d'Île-de-France : non déductible", false, /bureaux.*([îi]le.de.france|\bidf\b)/i],
+    [/^63512/, "taxes", "Taxe foncière, ou taxe sur les bureaux d'Île-de-France, non déductible : à vérifier", true, /bureaux/i],
+    [/^63[57]/, HORS, "Taxe sur les bureaux : non déductible en Île-de-France. À vérifier", true, /taxe.*bureaux/i],
+    [/^63[57]/, HORS, "Ordures ménagères : à la charge du locataire, non déductibles. À reprendre si leur remboursement est dans les loyers", true, /ordures|\bTEOM\b/i],
+    [/^63512/, "taxes", "Taxe foncière : déductible, sauf la part d'ordures ménagères"],
+    [/^63511/, "taxes", "CFE et CVAE : retenues en impôts. Le BOFiP ne les cite pas"],
+    [/^63[57]/, "taxes", "CFE et CVAE : retenues en impôts. Le BOFiP ne les cite pas", false, /\bCFE\b|\bCVAE\b|cotisation fonci/i],
+    [/^6354/, HORS, "Droits de mutation : non déductibles ; enregistrement d'un bail : couvert par le forfait de 20 €"],
+    [/^63[57]/, "taxes", "Autre impôt : déductible s'il porte sur l'immeuble et revient au propriétaire", true],
+    [/^(631|633)/, HORS, "Taxe sur les salaires : à vérifier", true],
+    [/^6615/, "interets", "Comptes courants : déductibles si l'avance a financé l'immeuble et si l'intérêt est payé", true],
+    [/^661/, "interets", "Déductibles si l'emprunt finance l'immeuble loué"], [/^66/, HORS, "Autre charge financière : à vérifier", true],
+    [/^(658|671)/, HORS, "Indemnité d'éviction : déductible si elle permet de mieux relouer", true, /[ée]viction/i, SEUIL],
+    [/^658/, HORS, "Pénalité, indemnité ou écart de règlement : à classer selon sa nature", true, null, SEUIL],
+    [/^658/, HORS, "Écart de règlement de faible montant, sans lien avec l'immeuble"],
+    [/^671/, HORS, "Pénalité, indemnité ou don : à classer selon sa nature", true, null, SEUIL],
+    [/^671/, HORS, "Charge exceptionnelle de faible montant, sans lien avec l'immeuble"],
     [/^68/, HORS, "Dotation : non déductible des revenus fonciers, aucun paiement"],
     [/^69/, HORS, "Impôt sur les bénéfices : non déductible"],
     [/^6/, HORS, "Charge à classer selon sa nature", true], [/^7/, HORS, "Produit à classer selon sa nature", true]
   ];
-  function classe(compte) {
-    for (var i = 0; i < REGLES.length; i++) if (REGLES[i][0].test(compte)) return { section: REGLES[i][1], motif: REGLES[i][2] || "", doute: !!REGLES[i][3] };
+  function classe(compte, libelle, solde) {
+    for (var i = 0; i < REGLES.length; i++) {
+      var r = REGLES[i];
+      if (r[0].test(compte) && (!r[4] || r[4].test(libelle || "")) && (!r[5] || Math.abs(solde || 0) >= r[5])) return { section: r[1], motif: r[2] || "", doute: !!r[3] };
+    }
     return { section: HORS, motif: "", doute: true };
   }
+  // Règles d'avant leur révision (dossiers enregistrés jusqu'à la 1.224.0) : la section alors proposée, si elle a changé.
+  var REGLES_VERSION = 1, AVANT = [[/^70/, "loyers"], [/^63[57]/, "taxes"], [/^616/, "assurance"], [/^(627|658|671|69)/, HORS]];
+  function classementRevu(a, choix) {
+    return Object.keys(a.comptes).sort().map(function (c) {
+      var r = AVANT.filter(function (x) { return x[0].test(c); })[0];
+      return r && !(choix && choix[c]) ? { compte: c, avant: r[1], apres: classe(c, a.comptes[c].libelle, a.comptes[c].solde).section } : null;
+    }).filter(function (x) { return x && x.avant !== x.apres; });
+  }
+  // Lignes des notices 2026 (revenus 2025) : [2072-S, 2072-C]. À relire à chaque millésime.
+  var LIGNES = { loyers: ["1", "1"], admin: ["6", "6"], assurance: ["8", "8"], entretien: ["9", "9"], taxes: ["12", "13"], copro: ["13", "14"], interets: ["17", "20"] };
+  function ligne2072(section, complete) { return LIGNES[section] ? "ligne " + LIGNES[section][complete ? 1 : 0] : ""; }
   // Parts proposées d'après l'affectation du résultat aux comptes courants (débit 12, crédit 455) : { compte: % }, ou null.
   function partsAffectees(lignes) {
     var ecr = {}, par = {}, total = 0;
@@ -257,7 +298,7 @@
 
     var immobilise = 0, mandataire = 0;
     e.lignes.forEach(function (l) {
-      if (/^(20|21|23)/.test(l.compte) && !e.estAN(l)) immobilise += solde(l);
+      if (/^(20|21|23)/.test(l.compte) && !/^211/.test(l.compte) && !e.estAN(l)) immobilise += solde(l);
       if (/^467/.test(l.compte)) mandataire += solde(l);
     });
     var resultat = 0;
@@ -278,12 +319,12 @@
   function tableau(a, choix, corrections, lots) {
     choix = choix || {}; corrections = (corrections || []).filter(function (c) { return /^[67]\d*$/.test(c.compte) && c.montant && COLONNES.indexOf(c.colonne) >= 0; });
     var par = {}, t = { sections: [], hors: [], lots: lots || 0, resultat: a.resultat };
-    function ligne(c, lib) {
+    function ligne(c, lib, s) {
       if (par[c]) return par[c];
-      var k = classe(c), libre = choix[c] && permis(c, choix[c]);
+      var k = classe(c, lib, s), libre = choix[c] && permis(c, choix[c]);
       return (par[c] = { compte: c, libelle: lib || "Compte " + c, section: libre ? choix[c] : k.section, motif: libre ? "Classé par vous" : k.motif, doute: !libre && k.doute, solde: 0, a: 0, b: 0, c: 0, d: 0, total: 0, detail: [] });
     }
-    Object.keys(a.comptes).sort().forEach(function (c) { ligne(c, a.comptes[c].libelle).solde = a.comptes[c].solde; });
+    Object.keys(a.comptes).sort().forEach(function (c) { ligne(c, a.comptes[c].libelle, a.comptes[c].solde).solde = a.comptes[c].solde; });
     a.detail.forEach(function (d) { var l = ligne(d.compte); l[d.colonne] += d.montant; l.detail.push(d); });
     corrections.forEach(function (d) { var l = ligne(d.compte); l[d.colonne] += d.montant; l.detail.push(Object.assign({ correction: true }, d)); });
     Object.keys(par).forEach(function (c) { var l = par[c]; l.total = l.solde + l.a + l.b + l.c + l.d; });
@@ -316,7 +357,7 @@
     return l;
   }
 
-  var api = { SECTIONS: SECTIONS, COLONNES: COLONNES, HORS: HORS, FORFAIT: FORFAIT, classe: classe, permis: permis, analyse: analyse, tableau: tableau, partsAffectees: partsAffectees, lotsProposes: lotsProposes, repartit: repartit, ouvertes: ouvertes };
+  var api = { SECTIONS: SECTIONS, COLONNES: COLONNES, HORS: HORS, FORFAIT: FORFAIT, classe: classe, classementRevu: classementRevu, REGLES_VERSION: REGLES_VERSION, ligne2072: ligne2072, permis: permis, analyse: analyse, tableau: tableau, partsAffectees: partsAffectees, lotsProposes: lotsProposes, repartit: repartit, ouvertes: ouvertes };
   if (NODE) module.exports = api;
   else racine.Moteur2072 = api;
 })(typeof window !== "undefined" ? window : this);

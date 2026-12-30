@@ -56,13 +56,53 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
 .tp-retirer { display: grid; place-items: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: var(--rayon-bouton); background: none; color: var(--blue-texte); cursor: pointer; }
 .tp-retirer:hover { background: var(--chip); }
 .tp-ajout { margin-top: 12px; }
-.tp-repartitions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 32px; margin-top: 20px; }
+.tp-repartitions { display: grid; grid-template-columns: minmax(0, 1fr); gap: 32px; margin-top: 20px; }
 .tp-repartitions h2 { margin: 0 0 8px; font: 700 16px/1.35 var(--sans); letter-spacing: 0; }
 .tp-repartitions tr.totaux td { font-weight: 700; border-top: 1px solid var(--ink); }
 .tp-repartitions td:first-child { white-space: normal; }
+.tp-ligne { color: var(--muted); white-space: nowrap; }
+.tp-table th .tp-ligne { display: block; font-weight: 400; }
+.tp-cas { width: 100%; min-width: 0; font-size: 14px; }
+.tp-cas td { white-space: normal; vertical-align: top; }
+.tp-cas td:last-child { width: 46%; }
+.mode-emploi ol, .aide-corps ol { margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.55; }
+:is(.mode-emploi, .aide-corps) ol li { margin: 0 0 8px; }
+.tp-foncier { min-width: 800px; }
+.tp-foncier th small { display: block; font-weight: 400; color: var(--muted); }
+.tp-deficit { margin-top: 14px; padding: 14px 16px; border-radius: 8px; background: var(--voile-bleu); font-size: 14px; line-height: 1.55; }
+.tp-deficit a { color: var(--blue-texte); text-underline-offset: 3px; }
+@media (max-width: 820px) { #aFaire li { flex-wrap: wrap; } }
 .alertes .tp-confirme { flex: none; margin-left: auto; }
+.tp-doute { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.tp-doute .btn { flex: none; }
+.tp-gestes { display: flex; flex: none; gap: 8px; margin-left: auto; }
+/* 02 : ce qui reste à faire, sous le montant ; les informations restent sous le tableau. */
+.tp-sous { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px 16px; margin: 0 0 14px; }
+.tp-sous .etat:empty { display: none; }
+#sousTitre { background: none; padding: 0; margin: 0; font-size: 15px; color: var(--muted); }
+.tp-afaire { margin: 0 0 8px; font: 700 14px/1.4 var(--sans); color: var(--ink); }
+#aFaire { margin: 0 0 16px; }
+#aFaire li { align-items: center; }
+.tp-afaire:empty, #aFaire:empty, #alertes:empty { display: none; }
+.tp-infos li { background: var(--cream); color: var(--ink); }
+/* 04 : à classer en tête. 03 : entier à 1 280 px, zéros en retrait, observation proposée lisible en sombre. */
+.tp-classement tr.tp-groupe td { padding: 14px 0 6px; font: 700 14px/1.4 var(--sans); color: var(--ink); background: none; }
+.tp-classement td:nth-child(5) { font-size: 13px; line-height: 1.4; }
+.tp-table td.tp-zero { color: var(--muted); font-weight: 400; }
+.tp-table textarea::placeholder { color: var(--muted); opacity: 1; }
+@media screen and (min-width: 821px) {
+  .tp-classement td, .tp-classement th { padding-top: 4px; padding-bottom: 4px; }
+  .tp-classement td:nth-child(2) { width: 24%; }
+  .tp-classement tr.doute td:first-child { padding-left: 10px; }
+}
+@media screen and (min-width: 821px) and (max-width: 1439px) {
+  .tp-table { min-width: 940px; }
+  .tp-table th, .tp-table td, .tp-table td.droite { padding-left: 6px; padding-right: 6px; }
+  .tp-table col.c-compte { width: 64px; } .tp-table col.c-mt { width: 99px; } .tp-table col.c-obs { width: 172px; }
+}
+.tp-rappel { display: none; }
+@media (max-width: 820px) { .tp-rappel { display: block; font-weight: 700; } }
 .actions .etat:empty { display: none; }
-@media (max-width: 1100px) { .tp-repartitions { grid-template-columns: minmax(0, 1fr); } }
 </style>
 </head>
 <body>
@@ -80,9 +120,14 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
   <div class="conteneur">
     <p class="eyebrow">SCI à l'impôt sur le revenu — revenus fonciers</p>
     <h1>Tableau de passage <em>2072.</em></h1>
-    <p class="lead">Cet outil lit le FEC d'une SCI tenue en engagement et passe au résultat foncier : loyers encaissés moins charges payées. Il retire ce qui reste dû à la clôture et ajoute ce qui était dû à l'ouverture, compte par compte.</p>
-    <p class="lead">Déposez le FEC, vérifiez le classement des comptes, contrôlez le nombre de lots et les parts des associés, proposés d'après le FEC, puis exportez le raisonnement en Excel ou en PDF, ou les modèles du cabinet. Survolez un montant pour voir les factures qui le composent.</p>
-    <p class="lead">Ajoutez le FEC N-1 si des factures étaient impayées à l'ouverture : il donne leur compte et leur montant hors taxes exacts. Sans lui, l'outil les estime d'après les factures de l'exercice et le signale.</p>
+    <p class="lead">Cet outil lit le FEC d'une SCI tenue en engagement et passe au résultat foncier : loyers encaissés moins charges payées.</p>
+    <details class="mode-emploi"><summary class="btn ghost">Comment ça marche</summary>
+      <section><h2>Le principe</h2><p>La comptabilité retient ce qui est facturé. La 2072 retient ce qui est encaissé et payé. L'outil fait le passage, compte par compte.</p></section>
+      <section><h2>Trois cas à connaître</h2>
+        <table class="tp-cas"><tbody><tr><td>Loyer de décembre pas encore payé</td><td>Retiré : imposé quand il sera encaissé</td></tr><tr><td>Loyer de janvier reçu en décembre</td><td>Ajouté : imposé dès l'encaissement</td></tr><tr><td>Facture due à la clôture</td><td>Retirée des charges : déduite une fois payée</td></tr></tbody></table></section>
+      <section><h2>Les étapes</h2><ol><li>Déposez le FEC, exporté avant l'écriture de clôture. Ajoutez celui de N-1 si des factures étaient impayées à l'ouverture : il donne leur compte et leur montant exacts. Sans lui, l'outil les estime et le signale.</li><li>Traitez les comptes à classer, dans le cadre 04.</li><li>Vérifiez les lots. Une cave ou un garage loué avec le local, au même locataire, ne compte pas en plus.</li><li>Vérifiez les parts dans les statuts, dans le cadre 06.</li><li>Comparez les deux lignes « Contrôle » du cadre 02 : elles doivent être proches.</li><li>Exportez le raisonnement en Excel ou en PDF, ou les modèles du cabinet.</li></ol></section>
+      <section><h2>Retrouver un calcul</h2><p>Survolez un montant souligné : la piste de calcul donne les factures et la raison. Un clic la garde ouverte.</p></section>
+    </details>
 
     <div class="grille">
       <div class="colonne">
@@ -124,7 +169,6 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
           <div class="barre">
             <p class="eyebrow">02 — Résultat foncier</p>
             <div class="actions">
-              <span class="etat" id="etat" role="status"></span>
               <button class="btn" id="pdf" type="button">Justificatif PDF</button>
               <button class="btn ghost" id="excelModeles" type="button">Excel, modèles du cabinet</button>
               <button class="btn ghost" id="pdfPassage" type="button">PDF Tableau de passage</button>
@@ -132,9 +176,11 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
             </div>
           </div>
           <p class="montant-principal" id="montant">—</p>
-          <p class="note" id="sousTitre"></p>
+          <div class="tp-sous"><p class="note" id="sousTitre"></p><span class="etat" id="etat" role="status"></span></div>
+          <p class="tp-afaire" id="titreAFaire" role="status"></p>
+          <ul class="alertes" id="aFaire" aria-labelledby="titreAFaire"></ul>
           <div class="cadre-table"><table class="tp-passage"><tbody id="passage"></tbody></table></div>
-          <ul class="alertes" id="alertes"></ul>
+          <ul class="alertes tp-infos" id="alertes" aria-label="Pour information"></ul>
         </section>
       </div>
     </div>
@@ -154,7 +200,7 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
           <tbody id="classement"></tbody>
         </table>
       </div>
-      <p class="legende">« Non repris » : le compte n'entre pas dans le résultat foncier. Les lignes sur fond jaune sont à classer par vous.</p>
+      <p class="legende">« Non repris » : le compte n'entre pas dans le résultat foncier. Les comptes à classer sont en tête.</p>
     </section>
 
     <section class="panel plein">
@@ -166,7 +212,7 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
         </table>
       </div>
       <button class="btn ghost petit tp-ajout" type="button" id="ajoutCorrection">Ajouter une correction</button>
-      <p class="legende">Pour un décalage que le FEC ne montre pas. Saisissez le montant sans signe : la colonne le donne. Un signe moins retire du montant déjà calculé.</p>
+      <p class="legende">Pour un décalage que le FEC ne montre pas. Saisissez le montant sans signe : la colonne le donne. Un signe moins retire du montant déjà calculé. Montant hors taxes si la SCI récupère la TVA, toutes taxes comprises sinon.</p>
     </section>
 
     <section class="panel plein">
@@ -181,15 +227,17 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
       <div class="tp-repartitions">
         <div>
           <h2>Répartition du résultat foncier</h2>
-          <div class="cadre-table"><table>
-            <thead><tr><th>Associés personnes physiques</th><th class="droite">Parts</th><th class="droite">Détention</th><th class="droite">Résultat</th></tr></thead>
+          <div class="cadre-table"><table class="tp-foncier">
+            <thead><tr><th>Associés aux revenus fonciers</th><th class="droite">Parts</th><th class="droite">Détention</th><th class="droite">Revenus bruts<small>ligne A</small></th><th class="droite">Frais et charges<small>ligne B</small></th><th class="droite">Intérêts d'emprunt<small>ligne D</small></th><th class="droite">Résultat<small id="ligneNet"></small></th></tr></thead>
             <tbody id="repFoncier"></tbody>
           </table></div>
+          <p class="legende" id="annexe2"></p>
+          <p class="tp-deficit" id="deficit" hidden>Le déficit ne reste pas dans la SCI : chaque associé déduit sa part, d'abord de ses autres revenus fonciers. Le reste va sur son revenu global jusqu'à 10 700 € par déclaration, sauf la part née des intérêts. L'excédent et cette part s'imputent sur ses revenus fonciers des dix années suivantes. <a href="https://bofip.impots.gouv.fr/bofip/4142-PGP.html" target="_blank" rel="noopener">BOI-RFPI-BASE-30-20, § 100 à 160</a></p>
         </div>
         <div>
           <h2>Répartition du résultat BIC</h2>
           <div class="cadre-table"><table>
-            <thead><tr><th>Associés personnes morales</th><th class="droite">Parts</th><th class="droite">Détention</th><th class="droite">Résultat</th></tr></thead>
+            <thead><tr><th>Associés à l'IS, ou au réel BIC ou BA</th><th class="droite">Parts</th><th class="droite">Détention</th><th class="droite">Résultat</th></tr></thead>
             <tbody id="repBic"></tbody>
           </table></div>
           <div class="champ">
@@ -198,7 +246,7 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
           </div>
         </div>
       </div>
-      <p class="legende">Une personne morale à l'IS, ou une entreprise au BIC réel, reçoit sa part du résultat calculé selon ses propres règles, en engagement (CGI, art. 238 bis K, I). Les autres associés reçoivent leur part du résultat foncier.</p>
+      <p class="legende">Un associé à l'IS, ou une entreprise au réel BIC ou BA qui a inscrit ses parts à son bilan, reçoit sa part du résultat calculé selon ses propres règles, en engagement (CGI, art. 238 bis K, I). Les autres associés reçoivent leur part du résultat foncier.</p>
     </section>
 
     <section class="panel plein">
@@ -228,10 +276,12 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
   var M = window.MiniOutils, $ = M.$, F = window.MoteurFec, T = window.Moteur2072, X = window.Exports2072;
   // Icône de chaque section (dictionnaire de commun.js), le même jeu que dans LMNP.
   var ICONES = { loyers: "loyers", admin: "dossier", copro: "appartement", entretien: "entretien", assurance: "securite", taxes: "tampon", interets: "pourcentage", hors: "interdit" };
-  var NOM_HORS = "Non repris", SIGNES = { a: 1, b: -1, c: -1, d: 1 };
-  var BOFIP = { "BOI-RFPI-BASE-10-10": 5809, "BOI-RFPI-BASE-20-10": 5804, "BOI-BIC-BASE-10-20-10": 7747 };
-  var REFS = ["CGI, art. 28, 29 et 31 : revenu foncier net, recettes et charges déductibles.",
+  var NOM_HORS = "Non repris", SIGNES = { a: 1, b: -1, c: -1, d: 1, t: -1 };
+  var BOFIP = { "BOI-RFPI-BASE-10-10": 5809, "BOI-RFPI-BASE-20-10": 5804, "BOI-BIC-BASE-10-20-10": 7747, "BOI-RFPI-BASE-20-50": 5806, "BOI-RFPI-BASE-20-30-20": 4050, "BOI-RFPI-BASE-30-20": 4142, "BOI-RFPI-BASE-10-20": 5811 };
+  var REFS = ["BOI-RFPI-BASE-20-50, § 20 et 85 à 120 : impôts déductibles et non déductibles.", "BOI-RFPI-BASE-20-30-20 : réparation, amélioration, construction.", "BOI-RFPI-BASE-30-20, § 100 à 160 : déficit foncier.",
+    "CGI, art. 28, 29 et 31 : revenu foncier net, recettes et charges déductibles.",
     "BOI-RFPI-BASE-10-10, § 60 et 120 : loyers imposés l'année de leur encaissement, loyers d'avance compris, dès leur perception par un mandataire.",
+    "BOI-RFPI-BASE-10-20, § 40 et 70 : charges remboursées par le locataire.",
     "BOI-RFPI-BASE-10-10, § 170 à 200, et CGI, art. 33 quater : recettes et dépenses hors taxes quand le bailleur est redevable de la TVA.",
     "BOI-RFPI-BASE-20-10, § 60 et 100 : honoraires de comptabilité, de déclaration et de procédure déductibles au réel.",
     "BOI-RFPI-BASE-20-10, § 210 et 240 : forfait de 20 € par local pour les autres frais de gestion (correspondance, déplacement, téléphone, publicité, matériel).",
@@ -240,8 +290,10 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
   // fec, precedent : { nom, lignes, alertes, siren, cloture } ; l'exemple suit le même chemin qu'un fichier.
   var fec = null, precedent = null, a = null, t = null, dernier = null;
   var choix = {}, notes = {}, corrections = [], associes = [];
-  var LOTS_PROPOSES = "Nombre de lots proposé", PARTS_PROPOSEES = "Parts proposées en pourcentage";
   var propose = { parts: false, lots: false };   // valeurs lues dans le FEC, à confirmer
+  var soldesVus = "", travauxVus = 0;            // points vus par l'utilisateur : ils restent dans « Points à vérifier »
+  var regles = T.REGLES_VERSION;                 // règles de classement du dossier : 0, enregistré avant leur révision et pas encore vu
+  var contexte = null, montrees = [];            // dernier calcul ; saisies fautives déjà signalées à l'écran
 
   function el(balise, classe, texte) { var e = document.createElement(balise); if (classe) e.className = classe; if (texte !== undefined) e.textContent = texte; return e; }
   function pluriel(k, un, plusieurs) { return k + " " + (k > 1 ? plusieurs : un); }
@@ -251,9 +303,20 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
   function lisParts(v) { var x = String(v || "").replace(/\s/g, "").replace(",", "."); return x === "" ? 0 : /^\d+(\.\d+)?$/.test(x) ? +x : NaN; }
   function nombre(n) { return n.toLocaleString("fr-FR", { maximumFractionDigits: 2 }); }
   function taux(n) { return M.affiche(Math.round(n * 1e4)) + "\u00a0%"; }
+  function nomSection(cle) { return "« " + (cle === T.HORS ? NOM_HORS : section(cle).nom) + " »"; }
   function section(cle) { return T.SECTIONS.filter(function (s) { return s.cle === cle; })[0]; }
 
+  // 2072-C dès qu'un associé est à l'IS, ou au réel BIC ou BA ; 2072-S sinon.
+  function complete() { return associes.some(function (x) { return x.type === "morale" && lisParts(x.parts) > 0; }); }
+  function entre(cle) { var l = T.ligne2072(cle, complete()); return l && "(" + l + ")"; }
+
   // ---------- Pistes de calcul ----------
+  // Pourquoi une régularisation s'ajoute ou se retire : une phrase par colonne.
+  var RAISONS = {
+    loyers: { a: "Reçu cette année pour une période suivante : imposé dès l'encaissement.", b: "Reçu l'an dernier pour cette année : déjà imposé l'an dernier.", c: "Facturé, pas encore encaissé à la clôture : imposé quand il le sera.", d: "Impayé à l'ouverture : ajouté. Ce qui reste impayé à la clôture est retiré en année N." },
+    charges: { a: "Dû à la clôture, pas encore payé : retiré des charges, déductible une fois payé.", b: "Dû à l'ouverture : déduit cette année. Ce qui reste dû à la clôture est retiré en année N.", c: "Payé cette année pour une période suivante : déductible dès le paiement.", d: "Payé l'an dernier pour cette année : déjà déduit l'an dernier." }
+  };
+  function raison(cle, k) { return RAISONS[cle === "loyers" ? "loyers" : "charges"][k]; }
   function origineTexte(d) {
     if (d.correction) return "Correction" + (d.motif ? " : " + d.motif : "");
     return [d.tiers || d.libelle || "Compte " + d.source, d.piece && "pièce " + d.piece].filter(Boolean).join(", ") + (d.estime ? " (estimé)" : "");
@@ -275,7 +338,7 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
   function calcule() {
     var lots = String($("lots").value).trim(), okLots = /^\d{0,4}$/.test(lots), cl = M.lireDate($("cloture").value), ret = centimes($("retraitements").value);
     $("lots").classList.toggle("erreur", !okLots); $("cloture").classList.toggle("erreur", !!fec && !cl); $("retraitements").classList.toggle("erreur", isNaN(ret));
-    var liste = corrections.map(function (c) { var m = centimes(c.montant); return { compte: String(c.compte).trim(), colonne: c.colonne, montant: isNaN(m) ? 0 : m * SIGNES[c.colonne], motif: c.motif }; });
+    var liste = corrections.map(function (c) { var m = centimes(c.montant); return { compte: String(c.compte).trim(), colonne: c.colonne === "t" ? "c" : c.colonne, montant: isNaN(m) ? 0 : m * SIGNES[c.colonne], motif: c.motif }; });
     t = fec ? T.tableau(a, choix, liste, okLots ? +lots || 0 : 0) : null;
     var as = associes.map(function (x) { var p = lisParts(x.parts); return { nom: x.nom, type: x.type, parts: isNaN(p) ? 0 : p }; }).filter(function (x) { return x.nom.trim() || x.parts; });
     var total = as.reduce(function (s, x) { return s + x.parts; }, 0), bic = a && fec ? a.resultat + (ret || 0) : 0;
@@ -284,31 +347,17 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
       as.forEach(function (x, i) { x.part = x.type === "morale" ? pb[i] : pf[i]; });
     }
     dernier = t && cl ? { nom: ($("dossier").value.trim() || "SCI").toUpperCase(), cloture: M.dateFr(cl), annee: cl.a, t: t, associes: as, totalParts: total, encaisse: a.encaisse.ht, forfaitLot: T.FORFAIT, references: REFS, comptable: a.resultat, retraitements: ret || 0, bic: bic } : null;
-    var al = t ? alertes(as, total, okLots ? +lots || 0 : 0) : [];
+    contexte = { liste: liste, as: as, total: total, lots: okLots ? +lots || 0 : 0, okLots: okLots, okRet: !isNaN(ret), cloture: !!cl };
+    var al = t ? alertes() : [];
     if (dernier) {
-      dernier.alertes = al; dernier.notes = {}; dernier.observations = {};
+      dernier.alertes = al.filter(function (x) { return !x.ecran; }).map(function (x) { return x.texte; }); dernier.notes = {}; dernier.observations = {};
       t.sections.forEach(function (s) { s.lignes.forEach(function (l) { dernier.observations[l.compte] = notes[l.compte] || observation(l, s); dernier.notes[l.compte] = notes[l.compte] || ""; }); });
       dernier.detail = detailExport();
     }
-    var ul = $("alertes"); ul.textContent = ""; al.forEach(function (x) {
-      var li = el("li"), quoi = x.indexOf(LOTS_PROPOSES) === 0 ? "lots" : x.indexOf(PARTS_PROPOSEES) === 0 ? "parts" : "";
-      li.appendChild(el("span", "", x));
-      if (quoi) {
-        var b = el("button", "btn ghost petit tp-confirme", "Confirmer"); b.type = "button";
-        b.setAttribute("aria-label", quoi === "lots" ? "Confirmer le nombre de lots" : "Confirmer les parts des associés");
-        b.addEventListener("click", function () {
-          propose[quoi] = false; calcule();
-          // Prévient la sauvegarde du dossier : une confirmation est une saisie.
-          $("lots").dispatchEvent(new Event("change", { bubbles: true }));
-          $("etat").textContent = quoi === "lots" ? "Nombre de lots confirmé" : "Parts confirmées";
-          var suite = document.querySelector(".tp-confirme"); (suite || $("pdf")).focus();
-        });
-        li.appendChild(b);
-      }
-      ul.appendChild(li);
-    });
+    afficheAlertes(al);
     ["pdf", "excelModeles", "pdfPassage", "pdfI100"].forEach(function (id) { $(id).disabled = !dernier; });
     $("etat").textContent = "";
+    [].forEach.call(document.querySelectorAll("#classement .tp-ligne"), function (e) { e.textContent = entre(e.dataset.section); });
     affichePassage(); afficheTableau(); afficheRepartition(as, total, bic, ret || 0);
   }
 
@@ -318,7 +367,7 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
       var d = l.detail.filter(function (x) { return x.colonne === k; });
       if (!d.length) return "";
       var o = d.slice(0, 2).map(origineTexte).filter(function (x, i, z) { return z.indexOf(x) === i; });
-      return noms[k] + " : " + o.join(" ; ") + (d.length > 2 ? " ; " + (d.length - 2) + " de plus" : "");
+      return (d.every(function (x) { return x.correction; }) ? "" : noms[k] + " : ") + o.join(" ; ") + (d.length > 2 ? " ; " + (d.length - 2) + " de plus" : "");
     }).filter(Boolean).join(". ");
   }
   function detailExport() {
@@ -334,29 +383,140 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
     return r;
   }
 
-  function alertes(as, total, lots) {
-    var r = fec.alertes.concat(precedent ? precedent.alertes : []), cite = function (l) { return l.slice(0, 4).join(" ; ") + (l.length > 4 ? " ; …" : ""); };
-    var doutes = t.hors.concat.apply(t.hors, t.sections.map(function (s) { return s.lignes; })).filter(function (l) { return l.doute; });
-    if (doutes.length) r.push(pluriel(doutes.length, "compte est à classer", "comptes sont à classer") + " dans le cadre 04 : " + cite(doutes.map(function (l) { return l.compte + " " + l.libelle + ", " + euros(l.solde); })) + ".");
-    if (a.nonVentiles.length) r.push(pluriel(a.nonVentiles.length, "solde de tiers n'a pas pu être rattaché", "soldes de tiers n'ont pas pu être rattachés") + " à un compte de charge ou de produit et ne " + (a.nonVentiles.length > 1 ? "sont" : "est") + " pas dans le tableau : " +
-      cite(a.nonVentiles.map(function (x) { return x.compte + (x.tiers ? " " + x.tiers : "") + ", " + euros(x.ttc) + (x.quand === "N" ? " à la clôture" : " à l'ouverture"); })) + ". Ajoutez le FEC N-1 ou passez une correction dans le cadre 05.");
-    var est = a.detail.filter(function (d) { return d.estime; });
-    if (est.length) r.push(pluriel(est.length, "régularisation est estimée", "régularisations sont estimées") + " d'après les factures de l'exercice, faute de facture d'origine : " + cite(est.map(function (d) { return d.compte + ", " + euros(d.montant); })) + "." + (a.avecN1 ? "" : " Le FEC N-1 donne le détail exact des impayés à l'ouverture."));
-    if (precedent) {
-      if (precedent.siren && fec.siren && precedent.siren !== fec.siren) r.push("Le FEC N-1 porte un autre SIREN (" + precedent.siren + ").");
-      if (a.ecartN1.length) r.push("L'ouverture ne reprend pas la clôture du FEC N-1 sur : " + cite(a.ecartN1) + ".");
+  // Une alerte : { cle, texte, genre, rang, gestes }. genre « faire » : un geste de l'utilisateur la lève ; « info » : à savoir.
+  // rang, pour l'écran : 1, ce qui fausse le montant ; 2, les comptes à classer ; 3, les confirmations.
+  // gestes : [[bouton, nom complet, action]]. saisie : le champ en cause, signalé une fois quitté. ecran : absente des exports.
+  function alertes() {
+    var total = contexte.total, lots = contexte.lots, r = [], cite = function (l) { return l.slice(0, 4).join("\u00a0; ") + (l.length > 4 ? "\u00a0; …" : ""); };
+    function faire(rang, cle, texte, gestes, plus) { r.push(Object.assign({ genre: "faire", rang: rang, cle: cle, texte: texte, gestes: gestes }, plus)); }
+    function info(cle, texte, plus) { r.push(Object.assign({ genre: "info", rang: 9, cle: cle, texte: texte }, plus)); }
+    function vers(champ, nom) { return [["Corriger", nom, function () { var c = champ(); if (c) { c.scrollIntoView({ block: "center", inline: "nearest" }); c.focus({ preventScroll: true }); if (c.select) c.select(); } }]]; }
+    [[fec, "fichier"], [precedent, "fichierN1"]].forEach(function (z) {
+      (z[0] ? z[0].alertes : []).forEach(function (x, i) {
+        x = typeof x === "string" ? { texte: x } : x;
+        faire(1, z[1] + i + x.texte, x.texte, x.cloture ? [["Confirmer", "Confirmer la date de clôture", function () { fec.alertes = fec.alertes.filter(function (y) { return !y.cloture; }); suite("Clôture confirmée"); }]]
+          : [["Reprendre le FEC", "Choisir un autre fichier", function () { $(z[1]).focus(); $(z[1]).click(); }]]);
+      });
+    });
+    if (!regles) {
+      var revu = T.classementRevu(a, choix);
+      if (revu.length) {
+        var anciens = {}; revu.forEach(function (x) { anciens[x.compte] = x.avant; });
+        var hier = T.tableau(a, Object.assign({}, anciens, choix), contexte.liste, lots).foncier;
+        if (hier !== t.foncier) faire(1, "regles", "Le classement proposé a changé depuis l'enregistrement de ce dossier. Le résultat foncier passe de " + euros(hier) + " à " + euros(t.foncier) + " : " + cite(revu.map(function (x) { return x.compte + " " + a.comptes[x.compte].libelle + ", " + nomSection(x.avant) + " devient " + nomSection(x.apres); })) + ".",
+          [["Garder l'ancien", "Garder l'ancien classement", function () { Object.assign(choix, anciens); regles = T.REGLES_VERSION; suite("Ancien classement gardé"); afficheClassement(); }], ["Accepter", "Accepter le nouveau classement", function () { regles = T.REGLES_VERSION; suite("Nouveau classement accepté"); }]]);
+      }
     }
-    if (a.immobilise) r.push("Des immobilisations ont bougé dans l'exercice (" + euros(a.immobilise) + ") : des travaux de réparation ou d'amélioration payés peuvent être déductibles. S'il y en a, passez une correction dans le cadre 05.");
-    if (a.mandataire) r.push("Le compte 467 a un solde de " + euros(a.mandataire) + ". Les loyers détenus par un mandataire sont déjà encaissés : l'outil ne les retire pas.");
+    if (!contexte.cloture) faire(1, "cloture", "Clôture de l'exercice à renseigner : sans elle, rien ne s'exporte.", vers(function () { return $("cloture").parentNode.querySelector("input:not([type=hidden])") || $("cloture"); }, "Aller à la clôture de l'exercice"));
+    if (!contexte.okLots) faire(1, "lotsFaux", "Nombre de lots illisible (« " + $("lots").value.trim() + " ») : compté pour zéro.", vers(function () { return $("lots"); }, "Corriger le nombre de lots"), { saisie: { objet: "lots", champ: function () { return $("lots"); } } });
+    if (!contexte.okRet) faire(1, "retraitements", "Retraitements fiscaux illisibles (« " + $("retraitements").value.trim() + " ») : comptés pour zéro.", vers(function () { return $("retraitements"); }, "Corriger les retraitements fiscaux"), { saisie: { objet: "retraitements", champ: function () { return $("retraitements"); } } });
+    corrections.forEach(function (c, i) {
+      var compte = String(c.compte).trim(), m = centimes(c.montant), nom = "La correction " + (i + 1), faux, texte, plus;
+      var cellule = function (k) { return function () { var l = $("corrections").children[corrections.indexOf(c)]; return l ? k ? l.querySelectorAll("input")[k === 2 ? 2 : 0] : l : null; }; };
+      if (!compte && !String(c.montant).trim() && !String(c.motif).trim()) return;
+      if (compte && !/^[67]\d*$/.test(compte)) { faux = 1; texte = nom + " n'est pas comptée : « " + compte + " » n'est pas un compte 6 ou 7."; }
+      else if (isNaN(m)) { faux = 2; texte = nom + " n'est pas comptée : montant illisible (« " + String(c.montant).trim() + " »)."; }
+      else if (!compte || !m) { faux = compte ? 2 : 1; plus = cellule(0); texte = nom + " n'est pas comptée : il manque " + (compte ? "le montant." : m ? "le compte." : "le compte et le montant."); }
+      if (faux) { faire(1, "corr" + i + texte, texte, vers(cellule(faux), "Corriger la correction " + (i + 1)), { saisie: { objet: c, champ: plus || cellule(faux) } }); return; }
+      if (c.averifier) faire(1, "averifier" + i, "Le compte " + compte + " a changé dans le nouveau FEC : " + (c.averifier.avant === c.averifier.apres ? "ses régularisations ne sont plus les mêmes" : euros(c.averifier.avant) + " avant, " + euros(c.averifier.apres) + " maintenant, sans la correction") + ". Vérifiez que la correction " + (i + 1) + " (" + euros(m * SIGNES[c.colonne]) + ") n'y est pas déjà.",
+        [["Garder", "Garder la correction " + (i + 1), function () { delete c.averifier; suite("Correction gardée"); }],
+         ["Retirer", "Retirer la correction " + (i + 1), function () { retireCorrection(c, function () { suite(""); }); }]]);
+    });
+    associes.forEach(function (x, i) {
+      var qui = x.nom.trim() || "l'associé " + (i + 1), champ = function () { var l = $("associes").children[associes.indexOf(x)]; return l && l.querySelectorAll("input")[2]; }, ligne = function () { return $("associes").children[associes.indexOf(x)]; };
+      if (isNaN(lisParts(x.parts))) faire(1, "parts" + i + qui + x.parts, "Parts illisibles pour " + qui + " (« " + x.parts.trim() + " ») : comptées pour zéro.", vers(champ, "Corriger les parts de " + qui), { saisie: { objet: x, champ: champ } });
+      else if (total && x.nom.trim() && !x.parts.trim()) faire(1, "parts" + i + qui, "Parts à renseigner pour " + qui + " : comptées pour zéro.", vers(champ, "Renseigner les parts de " + qui), { saisie: { objet: x, champ: ligne } });
+    });
+    if (a.nonVentiles.length) {
+      var s = pluriel(a.nonVentiles.length, "solde de tiers n'a pas pu être rattaché", "soldes de tiers n'ont pas pu être rattachés") + " à un compte de charge ou de produit et " + (a.nonVentiles.length > 1 ? "ne sont" : "n'est") + " pas dans le tableau : " +
+        cite(a.nonVentiles.map(function (x) { return x.compte + (x.tiers ? " " + x.tiers : "") + ", " + euros(x.ttc) + (x.quand === "N" ? " à la clôture" : " à l'ouverture"); })) + ". Ajoutez le FEC N-1 ou passez une correction dans le cadre 05.", signe = signeSoldes();
+      if (soldesVus === signe) info("soldes", s);
+      else faire(1, "soldes" + signe, s, [["Ajouter une correction", "Ajouter une correction", function () { $("ajoutCorrection").click(); }], ["Vu", "Soldes non rattachés vus", function () { soldesVus = signeSoldes(); suite("Point vu"); }]]);
+    }
+    var doutes = t.hors.concat.apply(t.hors, t.sections.map(function (s) { return s.lignes; })).filter(function (l) { return l.doute; });
+    if (doutes.length) faire(2, "comptes", pluriel(doutes.length, "compte est à classer", "comptes sont à classer") + " dans le cadre 04 : " + cite(doutes.map(function (l) { return l.compte + " " + l.libelle + ", " + euros(l.solde); })) + ".",
+      [["Classer", "Classer : aller au premier compte à classer", function () { versDoute($("classement").querySelector("tr.doute")); }]]);
+    var est = a.detail.filter(function (d) { return d.estime; });
+    if (est.length) info("estime", pluriel(est.length, "régularisation est estimée", "régularisations sont estimées") + " d'après les factures de l'exercice, faute de facture d'origine : " + cite(est.map(function (d) { return d.compte + ", " + euros(d.montant); })) + "." + (a.avecN1 ? "" : " Le FEC N-1 donne le détail exact des impayés à l'ouverture."));
+    if (precedent) {
+      if (precedent.siren && fec.siren && precedent.siren !== fec.siren) faire(1, "siren", "Le FEC N-1 porte un autre SIREN (" + precedent.siren + ").", [["Retirer", "Retirer le FEC N-1", function () { oublieN1(); toutAfficher(); suite("FEC N-1 retiré"); }]]);
+      if (a.ecartN1.length) info("ouverture", "L'ouverture ne reprend pas la clôture du FEC N-1 sur : " + cite(a.ecartN1) + ".");
+    }
+    if (a.immobilise > 0) {
+      var travaux = "Immobilisations acquises dans l'exercice, hors terrains : " + euros(a.immobilise) + ". Achat, construction, agrandissement ou travaux ? Seuls des travaux payés peuvent se déduire : entretien, réparation, amélioration d'un logement. Pour un local professionnel, l'amélioration ne se déduit que contre l'amiante ou pour l'accueil des personnes handicapées.";
+      if (travauxVus === a.immobilise) info("travaux", travaux);
+      else faire(2, "travaux", travaux, [["Ajouter une correction", "Ajouter une correction pour des travaux", function () {
+        corrections.push({ compte: "615000", colonne: "t", montant: "", motif: "Travaux immobilisés" }); afficheCorrections(); calcule();
+        vise($("corrections").lastChild.querySelector("input[aria-label^='Montant']"));
+      }], ["Vu", "Immobilisations vues", function () { travauxVus = a.immobilise; suite("Point vu"); }]]);
+    }
+    if (a.mandataire) info("mandataire", "Le compte 467 a un solde de " + euros(a.mandataire) + ". Les loyers détenus par un mandataire sont déjà encaissés : l'outil ne les retire pas.");
     var loyers = t.sections[0].totaux.total, e = loyers - a.encaisse.ht;
-    if (Math.abs(e) > Math.max(10000, Math.abs(loyers) * 0.01)) r.push("Les loyers déclarés s'écartent de " + euros(e) + " des règlements lus en banque, ramenés hors taxes : vérifiez les comptes locataires et leur lettrage.");
-    if (propose.lots && lots) r.push(LOTS_PROPOSES + " : " + lots + ", un par compte de loyers. À confirmer.");
-    if (propose.parts && total) r.push(PARTS_PROPOSEES + ", d'après l'affectation du résultat aux comptes courants d'associés. À confirmer avec les statuts.");
-    if (!lots) r.push("Nombre de lots à renseigner pour le forfait de 20 € par local.");
-    if (!total) r.push("Parts des associés à renseigner dans le cadre 06.");
-    if (as.some(function (x) { return x.type === "morale"; }) && !centimes($("retraitements").value)) r.push("Le résultat BIC reprend le résultat comptable : ajoutez les retraitements fiscaux s'il y en a.");
+    if (Math.abs(e) > Math.max(10000, Math.abs(loyers) * 0.01)) info("ecart", "Les loyers déclarés s'écartent de " + euros(e) + " des règlements lus en banque, ramenés hors taxes : vérifiez les comptes locataires et leur lettrage.");
+    if (propose.lots && lots) faire(3, "lots" + lots, "Nombre de lots proposé : " + lots + ", un par compte de loyers. À confirmer.", [["Confirmer", "Confirmer le nombre de lots", function () { propose.lots = false; suite("Nombre de lots confirmé"); }]]);
+    var sci = contexte.as.filter(function (x) { return x.type === "morale" && /\b(SC|SCI)\b/i.test(x.nom); })[0], dit = sci ? " " + sci.nom + " est proposée à l'IS : si elle est à l'IR et gère son patrimoine, choisissez « Revenus fonciers »." : "";
+    if (propose.parts && total) faire(3, "parts", "Parts proposées en pourcentage, d'après l'affectation du résultat aux comptes courants d'associés. À confirmer avec les statuts." + dit, [["Confirmer", "Confirmer les parts des associés", function () { propose.parts = false; suite("Parts confirmées"); }]]);
+    if (contexte.okLots && !lots) faire(3, "lotsVides", "Nombre de lots à renseigner pour le forfait de 20 € par local.", vers(function () { return $("lots"); }, "Renseigner le nombre de lots"));
+    if (!total && !associes.some(function (x) { return isNaN(lisParts(x.parts)); })) faire(3, "partsVides", "Parts des associés à renseigner dans le cadre 06." + dit, vers(function () { return $("associes").querySelector("tr input[aria-label^='Parts']") || $("ajoutAssocie"); }, "Renseigner les parts des associés"));
+    if (contexte.as.some(function (x) { return x.type === "morale"; }) && contexte.okRet && !centimes($("retraitements").value)) info("bic", "Le résultat BIC reprend le résultat comptable : ajoutez les retraitements fiscaux s'il y en a.");
+    var absents = Object.keys(Object.assign({}, choix, notes)).filter(function (c) { return !doutesEtLignes()[c]; }).sort();
+    if (absents.length) info("absents", (absents.length > 1 ? "Comptes absents" : "Compte absent") + " de ce FEC : " + cite(absents) + ". Votre classement et votre observation sont gardés de côté, sans effet ; ils reviennent si le compte revient.", { ecran: true });
     return r;
   }
+  function signeSoldes() { return a.nonVentiles.map(function (x) { return [x.quand, x.compte, x.tiers, x.ttc].join("|"); }).sort().join(";"); }
+  function doutesEtLignes() { var o = {}; t.sections.concat({ lignes: t.hors }).forEach(function (s) { s.lignes.forEach(function (l) { o[l.compte] = true; }); }); return o; }
+  // Une saisie fautive se signale à la sortie du champ ; une fois signalée, elle reste jusqu'à sa correction.
+  function visibles(l) {
+    var actif = document.activeElement, garde = [];
+    l = l.filter(function (x) {
+      if (!x.saisie) return true;
+      var c = x.saisie.champ(), vu = montrees.indexOf(x.saisie.objet) >= 0 || !(c && c.contains(actif));
+      if (vu) garde.push(x.saisie.objet);
+      return vu;
+    });
+    montrees = garde;
+    return l;
+  }
+  // Les alertes inchangées gardent leur élément : ni le clavier ni un clic en cours ne se perdent.
+  function poseAlertes(ul, l) {
+    var avant = {};
+    Array.prototype.slice.call(ul.children).forEach(function (li) { avant[li.cle] = li; });
+    var voulus = l.map(function (x) {
+      var cle = x.cle + "|" + x.texte, li = avant[cle];
+      if (li) { delete avant[cle]; li.gestes = x.gestes; return li; }
+      li = el("li"); li.cle = cle; li.gestes = x.gestes; li.setAttribute("data-genre", x.genre); li.setAttribute("data-rang", x.rang);
+      li.appendChild(el("span", "", x.texte));
+      if (x.gestes) {
+        var g = el("span", "tp-gestes");
+        x.gestes.forEach(function (z, i) { var b = el("button", "btn ghost petit tp-confirme", z[0]); b.type = "button"; b.setAttribute("aria-label", z[1]); b.addEventListener("click", function () { li.gestes[i][2](); }); g.appendChild(b); });
+        li.appendChild(g);
+      }
+      return li;
+    });
+    Object.keys(avant).forEach(function (k) { avant[k].remove(); });
+    voulus.forEach(function (li, i) { if (ul.children[i] !== li) ul.insertBefore(li, ul.children[i] || null); });
+  }
+  function afficheAlertes(l) {
+    l = visibles(l || (t ? alertes() : []));
+    var f = l.filter(function (x) { return x.genre === "faire"; }).map(function (x, i) { return [x, i]; }).sort(function (x, y) { return x[0].rang - y[0].rang || x[1] - y[1]; }).map(function (x) { return x[0]; });
+    var titre = f.length ? "À faire avant d'exporter : " + pluriel(f.length, "point", "points") : "";
+    if ($("titreAFaire").textContent !== titre) $("titreAFaire").textContent = titre;
+    poseAlertes($("aFaire"), f); poseAlertes($("alertes"), l.filter(function (x) { return x.genre === "info"; }));
+  }
+  // Après un geste : le clavier va au point suivant ; à l'export seulement quand il ne reste rien.
+  function suite(message) {
+    // Rang du point traité : le suivant prend sa place dans la liste. Un point sans remède immédiat n'arrête donc pas la suite.
+    var ici = document.activeElement.closest("#aFaire li") || $("aFaire").querySelector('li[data-rang="2"]'), rang = Array.prototype.indexOf.call($("aFaire").children, ici);
+    calcule();
+    $("lots").dispatchEvent(new Event("change", { bubbles: true }));   // prévient la sauvegarde du dossier
+    if (message) $("etat").textContent = message;
+    var b = ($("aFaire").children[rang] || $("aFaire")).querySelector("button") || $("pdf");
+    b.focus({ preventScroll: true }); b.scrollIntoView({ block: "nearest" });
+  }
+  ["corrections", "associes", "lots", "retraitements"].forEach(function (id) {
+    // Un clic en cours sur un bouton d'alerte passe avant : la liste ne bouge pas sous la souris.
+    $(id).addEventListener("focusout", function (e) { setTimeout(function () { if (t) afficheAlertes(); }, e.relatedTarget && $("aFaire").contains(e.relatedTarget) ? 400 : 0); });
+  });
 
   // ---------- 02 : du résultat comptable au résultat foncier ----------
   function affichePassage() {
@@ -367,17 +527,17 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
     var L = t.sections[0].totaux, C = { avance: 0, attente: 0 };
     t.sections.slice(1).forEach(function (s) { C.avance += s.totaux.a + s.totaux.b; C.attente += s.totaux.c + s.totaux.d; });
     var lignes = [["Résultat comptable", a.resultat, null], ["Comptes non repris", -t.totalHors, t.hors.map(function (l) { return [l.compte + " " + l.libelle, -l.solde]; })],
-      ["Loyers versés d'avance", L.a + L.b, [["Année N", L.a], ["Année N-1", L.b]]], ["Loyers à recevoir", L.c + L.d, [["Année N", L.c], ["Année N-1", L.d]]]];
+      ["Loyers versés d'avance", L.a + L.b, [["Année N", L.a], ["Année N-1", L.b]], ["loyers", "a", "b"]], ["Loyers à recevoir", L.c + L.d, [["Année N", L.c], ["Année N-1", L.d]], ["loyers", "c", "d"]]];
     [["Charges à payer", "a", "b", C.avance], ["Charges payées d'avance", "c", "d", C.attente]].forEach(function (g) {
       var d = [];
       t.sections.slice(1).forEach(function (s) { [[g[1], "N"], [g[2], "N-1"]].forEach(function (z) { if (s.totaux[z[0]]) d.push([s.nom + ", " + z[1], s.totaux[z[0]]]); }); });
-      lignes.push([g[0], g[3], d]);
+      lignes.push([g[0], g[3], d, ["charges", g[1], g[2]]]);
     });
     lignes.push(["Forfait de 20 € par lot", t.forfait, null]);
     lignes.forEach(function (x) {
       var tr = el("tr"), td = el("td");
       tr.appendChild(el("td", "", x[0]));
-      pose(td, x[1], x[0], x[2] && x[2].length ? lignesPiste(x[2], x[0], x[1]) : x[0].indexOf("Forfait") === 0 ? [["−", "Forfait par lot", 2000], ["×", pluriel(t.lots, "lot", "lots")], ["=", x[0], t.forfait]] : null);
+      pose(td, x[1], x[0], x[2] && x[2].length ? lignesPiste(x[2], x[0], x[1]) : x[0].indexOf("Forfait") === 0 ? [["−", "Forfait par lot", 2000], ["×", pluriel(t.lots, "lot", "lots")], ["=", x[0], t.forfait]] : null, "", x[3] ? "Année N : " + raison(x[3][0], x[3][1]) + " Année N-1 : " + raison(x[3][0], x[3][2]) : x[0] === "Comptes non repris" ? "Hors du résultat foncier. La raison de chaque compte est dans le cadre 04." : "");
       tr.appendChild(td); corps.appendChild(tr);
     });
     var tr = el("tr", "fort"), td = el("td");
@@ -389,6 +549,8 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
   }
 
   // ---------- 03 : tableau ----------
+  var etroit = window.matchMedia("(min-width: 821px) and (max-width: 1439px)");
+  etroit.addEventListener("change", function () { afficheTableau(); });
   function afficheTableau() {
     var cadre = $("tableau"); cadre.textContent = "";
     $("videTableau").hidden = !!t; cadre.hidden = !t;
@@ -397,7 +559,7 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
       if (!s.lignes.length) return;
       var tab = el("table", "tp-table"), cg = el("colgroup"), th = el("thead"), h1 = el("tr"), h2 = el("tr"), corps = el("tbody");
       ["c-compte", "", "c-mt", "c-mt", "c-mt", "c-mt", "c-mt", "c-mt", "c-obs"].forEach(function (c) { cg.appendChild(el("col", c)); });
-      [["Comptes", 1, 2], [s.nom, 1, 2], ["Solde comptable", 1, 2], [s.avance, 2, 1], [s.attente, 2, 1], ["Solde déclaration", 1, 2], ["Observations", 1, 2]].forEach(function (x) { var c = el("th", "", x[0]); c.colSpan = x[1]; c.rowSpan = x[2]; h1.appendChild(c); });
+      [["Comptes", 1, 2], [s.nom, 1, 2], ["Solde comptable", 1, 2], [s.avance, 2, 1], [s.attente, 2, 1], ["Solde déclaration", 1, 2], ["Observations", 1, 2]].forEach(function (x) { var c = el("th", "", x[0]); c.colSpan = x[1]; c.rowSpan = x[2]; if (x[0] === s.nom) c.appendChild(el("span", "tp-ligne", T.ligne2072(s.cle, complete()))); h1.appendChild(c); });
       ["Année N +", "Année N-1 −", "Année N −", "Année N-1 +"].forEach(function (x) { h2.appendChild(el("th", "", x)); });
       th.appendChild(h1); th.appendChild(h2); tab.appendChild(cg); tab.appendChild(th);
       s.lignes.forEach(function (l) {
@@ -405,19 +567,24 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
         tr.appendChild(el("td", "compte", l.compte)); tr.appendChild(el("td", "lib", l.libelle)); tr.appendChild(pose(el("td"), l.solde));
         T.COLONNES.forEach(function (k) {
           var td = el("td", "droite"), d = l.detail.filter(function (x) { return x.colonne === k; });
-          if (d.length) pose(td, l[k], X.nomColonne(s, k), lignesPiste(d.map(function (x) { return [origineTexte(x), x.montant]; }), X.nomColonne(s, k), l[k]), nom, "Part hors taxes, d'après l'écriture d'origine.");
+          if (d.length) pose(td, l[k], X.nomColonne(s, k), lignesPiste(d.map(function (x) { return [origineTexte(x), x.montant]; }), X.nomColonne(s, k), l[k]), nom, d.every(function (x) { return x.correction; }) ? "Saisi dans le cadre 05." : raison(s.cle, k) + " Part hors taxes, d'après l'écriture d'origine.");
           tr.appendChild(td);
         });
         tr.appendChild(pose(el("td"), l.total, "Solde déclaration", [op(l.solde, "Solde comptable", true)].concat(T.COLONNES.filter(function (k) { return l[k]; }).map(function (k) { return op(l[k], X.nomColonne(s, k)); }), [["=", "Solde déclaration", l.total]]), nom));
         var td = el("td"), i = el("textarea", "tp-saisie");
-        i.value = notes[l.compte] || ""; i.placeholder = observation(l, s); i.rows = Math.min(6, Math.max(1, Math.ceil((i.value || i.placeholder).length / 27))); i.title = notes[l.compte] || i.placeholder; i.setAttribute("aria-label", "Observation du compte " + l.compte);
-        i.addEventListener("change", function () { if (i.value.trim()) notes[l.compte] = i.value.trim(); else delete notes[l.compte]; calcule(); });
+        i.value = notes[l.compte] || ""; i.placeholder = observation(l, s); i.rows = Math.min(8, Math.max(1, Math.ceil((i.value || i.placeholder).length / (etroit.matches ? 20 : 27)))); i.title = notes[l.compte] || i.placeholder; i.setAttribute("aria-label", "Observation du compte " + l.compte);
+        i.addEventListener("change", function () { if (i.value.trim()) notes[l.compte] = i.value.trim(); else delete notes[l.compte];
+          // Aucun montant ne change : le tableau n'est pas redessiné, le clavier passe à la case suivante.
+          if (dernier) { dernier.notes[l.compte] = notes[l.compte] || ""; dernier.observations[l.compte] = notes[l.compte] || i.placeholder; }
+          i.value = notes[l.compte] || ""; i.title = i.value || i.placeholder; });
         td.appendChild(i); tr.appendChild(td); corps.appendChild(tr);
       });
       var tr = el("tr", "totaux"), lib = el("td", "", "Totaux"); lib.colSpan = 2; tr.appendChild(lib);
       ["solde"].concat(T.COLONNES, "total").forEach(function (k) {
         var nom = k === "solde" ? "Solde comptable" : k === "total" ? "Solde déclaration" : X.nomColonne(s, k), d = s.lignes.filter(function (l) { return l[k]; }).map(function (l) { return [l.compte + " " + l.libelle, l[k]]; });
-        tr.appendChild(pose(el("td"), s.totaux[k], nom, d.length ? lignesPiste(d, nom, s.totaux[k]) : null, s.nom + ", totaux"));
+        var c = pose(el("td"), s.totaux[k], nom, d.length ? lignesPiste(d, nom, s.totaux[k]) : null, s.nom + ", totaux");
+        if (!d.length) c.classList.add("tp-zero");
+        tr.appendChild(c);
       });
       tr.appendChild(el("td")); corps.appendChild(tr); tab.appendChild(corps); cadre.appendChild(tab);
     });
@@ -425,16 +592,41 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
   }
 
   // ---------- 04 : classement ----------
+  function vise(e) { if (!e) return; e.focus({ preventScroll: true }); e.scrollIntoView({ block: "center", inline: "nearest" }); }
+  function versDoute(ligne) { vise(ligne && ligne.querySelector(".tp-doute .btn")); }
   function afficheClassement() {
-    var corps = $("classement"); corps.textContent = "";
+    var corps = $("classement"), titre = null; corps.textContent = "";
     if (!t) return;
-    var l = t.hors.concat.apply(t.hors, t.sections.map(function (s) { return s.lignes; })).sort(function (x, y) { return x.compte < y.compte ? -1 : 1; });
-    l.forEach(function (x) {
-      var tr = el("tr", x.doute ? "doute" : ""), td = el("td"), sel = el("select", "tp-saisie"), motif = el("td", "", x.motif);
+    // Les comptes à classer passent en tête ; une ligne confirmée reste à sa place jusqu'au prochain affichage.
+    var l = t.hors.concat.apply(t.hors, t.sections.map(function (s) { return s.lignes; })).sort(function (x, y) { return !!y.doute - !!x.doute || (x.compte < y.compte ? -1 : 1); });
+    var n = l.filter(function (x) { return x.doute; }).length;
+    function groupe(texte) { var tr = el("tr", "tp-groupe"), td = el("td", "", texte); td.colSpan = 5; tr.appendChild(td); corps.appendChild(tr); return td; }
+    if (n) titre = groupe("À classer par vous : " + n);
+    l.forEach(function (x, rang) {
+      if (n && rang === n) groupe("Classés");
+      var tr = el("tr", x.doute ? "doute" : ""), td = el("td"), sel = el("select", "tp-saisie"), motif = el("td"), ok = null;
       tr.appendChild(el("td", "compte", x.compte)); tr.appendChild(el("td", "", x.libelle)); tr.appendChild(el("td", "droite", M.affiche(x.solde)));
+      function dit(cible, texte, section) { var s = el("span", "tp-ligne", entre(section)); s.dataset.section = section; cible.appendChild(document.createTextNode(texte + " ")); cible.appendChild(s); }
       T.SECTIONS.concat({ cle: T.HORS, nom: NOM_HORS }).forEach(function (s) { if (!T.permis(x.compte, s.cle)) return; var o = new Option(s.nom, s.cle); o.setAttribute("data-icone", ICONES[s.cle]); sel.appendChild(o); });
       sel.value = x.section; sel.setAttribute("aria-label", "Section du compte " + x.compte);
-      sel.addEventListener("change", function () { if (!sel.isConnected || !t) return; choix[x.compte] = sel.value; tr.className = ""; motif.textContent = "Classé par vous"; calcule(); });
+      function garde() {
+        choix[x.compte] = sel.value; tr.className = ""; motif.textContent = ""; dit(motif, "Classé par vous", sel.value);
+        var k = corps.querySelectorAll("tr.doute").length; if (titre) titre.textContent = k ? "À classer par vous : " + k : "Classés par vous";
+      }
+      sel.addEventListener("change", function () { if (!sel.isConnected || !t) return; garde(); calcule(); });
+      if (x.doute) {
+        // La section proposée convient : un geste la garde, sans passer par une autre.
+        var boite = el("div", "tp-doute"), texte = el("span"); ok = el("button", "btn ghost petit", "Confirmer"); ok.type = "button";
+        ok.setAttribute("aria-label", "Confirmer " + x.compte + " " + x.libelle + ", " + euros(x.solde) + " : " + sel.options[sel.selectedIndex].text);
+        ok.addEventListener("keydown", function (e) { if (e.repeat) e.preventDefault(); });   // touche tenue : un seul compte à la fois
+        ok.addEventListener("click", function () {
+          garde(); suite("Compte " + x.compte + " confirmé");
+          var reste = Array.prototype.slice.call(corps.querySelectorAll("tr.doute"));
+          versDoute(reste.filter(function (z) { return tr.compareDocumentPosition(z) & 4; })[0] || reste[0]);
+        });
+        texte.appendChild(el("span", "tp-rappel", x.compte + " " + x.libelle + ", " + euros(x.solde) + " : " + sel.options[sel.selectedIndex].text)); dit(texte, x.motif, x.section);
+        boite.appendChild(texte); boite.appendChild(ok); motif.appendChild(boite);
+      } else dit(motif, x.motif, x.section);
       td.appendChild(sel); tr.appendChild(td); tr.appendChild(motif); corps.appendChild(tr);
     });
   }
@@ -449,28 +641,37 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
     var b = el("button", "tp-retirer"); b.type = "button"; b.setAttribute("aria-label", nom); b.title = nom; b.innerHTML = M.icone("supprimer", 16);
     b.addEventListener("click", faire); return b;
   }
+  // Retire une ligne saisie : « Annuler » (ou Ctrl+Z) la remet à sa place, et le clavier reste dans le tableau.
+  function retireLigne(liste, i, message, corps, ajout, rend, apres) {
+    var x = liste[i], vise = function (k) { var b = $(corps).querySelectorAll(".tp-retirer"); (b[Math.min(k, b.length - 1)] || $(ajout)).focus(); };
+    liste.splice(i, 1); rend(); if (apres) apres(); else vise(i);
+    M.annulable(message, function () { liste.splice(Math.min(i, liste.length), 0, x); rend(); vise(i); $("lots").dispatchEvent(new Event("change", { bubbles: true })); }, "Ligne remise.");
+  }
   function rangee(corps, elements) { var tr = el("tr"); elements.forEach(function (e) { var td = el("td"); td.appendChild(e); tr.appendChild(td); }); corps.appendChild(tr); }
+  function retireCorrection(c, apres) {
+    retireLigne(corrections, corrections.indexOf(c), "Correction retirée" + (c.compte ? " : compte " + c.compte : "") + ".", "corrections", "ajoutCorrection", function () { afficheCorrections(); calcule(); afficheClassement(); }, apres);
+  }
   function afficheCorrections() {
     var corps = $("corrections"); corps.textContent = ""; $("cadreCorrections").hidden = !corrections.length;
     corrections.forEach(function (c, i) {
       var sel = el("select", "tp-saisie");
-      [["a", "Dû ou reçu d'avance, année N (+)"], ["b", "Dû ou reçu d'avance, année N-1 (−)"], ["c", "À recevoir ou payé d'avance, année N (−)"], ["d", "À recevoir ou payé d'avance, année N-1 (+)"]].forEach(function (o) { sel.appendChild(new Option(o[1], o[0])); });
+      [["a", "Dû ou reçu d'avance, année N (+)"], ["b", "Dû ou reçu d'avance, année N-1 (−)"], ["c", "À recevoir ou payé d'avance, année N (−)"], ["d", "À recevoir ou payé d'avance, année N-1 (+)"], ["t", "Payé, absent des charges (−)"]].forEach(function (o) { sel.appendChild(new Option(o[1], o[0])); });
       sel.value = c.colonne; sel.setAttribute("aria-label", "Colonne de la correction " + (i + 1));
       sel.addEventListener("change", function () { c.colonne = sel.value; calcule(); });
       var bon = function (v, e) { e.classList.toggle("erreur", !!v && !/^\s*[67]\d*\s*$/.test(v)); };
-      var compte = champ(c.compte, "Compte de la correction " + (i + 1), "", function (v, e) { c.compte = v; bon(v, e); }); bon(c.compte, compte);
+      var compte = champ(c.compte, "Compte de la correction " + (i + 1), "", function (v, e) { c.compte = v; delete c.averifier; bon(v, e); }); bon(c.compte, compte);
       compte.addEventListener("change", afficheClassement);
-      rangee(corps, [compte, sel, champ(c.montant, "Montant de la correction " + (i + 1), "droite", function (v, e) { c.montant = v; e.classList.toggle("erreur", isNaN(centimes(v))); }),
-        champ(c.motif, "Motif de la correction " + (i + 1), "", function (v) { c.motif = v; }), retire("Retirer la correction", function () { corrections.splice(i, 1); afficheCorrections(); calcule(); afficheClassement(); })]);
+      rangee(corps, [compte, sel, champ(c.montant, "Montant de la correction " + (i + 1), "droite", function (v, e) { c.montant = v; delete c.averifier; e.classList.toggle("erreur", isNaN(centimes(v))); }),
+        champ(c.motif, "Motif de la correction " + (i + 1), "", function (v) { c.motif = v; }), retire("Retirer la correction", function () { retireCorrection(c); })]);
     });
   }
   function afficheAssocies() {
     var corps = $("associes"); corps.textContent = "";
     associes.forEach(function (x, i) {
-      var sel = el("select", "tp-saisie"); sel.appendChild(new Option("Personne physique", "physique")); sel.appendChild(new Option("Personne morale (IS ou BIC)", "morale"));
+      var sel = el("select", "tp-saisie"); sel.appendChild(new Option("Revenus fonciers (particulier, société à l'IR)", "physique")); sel.appendChild(new Option("IS, ou BIC ou BA au réel", "morale"));
       sel.value = x.type; sel.setAttribute("aria-label", "Nature de l'associé " + (i + 1)); sel.addEventListener("change", function () { x.type = sel.value; calcule(); });
       rangee(corps, [champ(x.nom, "Nom de l'associé " + (i + 1), "", function (v) { x.nom = v; }), sel, champ(x.parts, "Parts de l'associé " + (i + 1), "droite", function (v, e) { propose.parts = false; x.parts = v; e.classList.toggle("erreur", isNaN(lisParts(v))); }),
-        retire("Retirer l'associé", function () { associes.splice(i, 1); afficheAssocies(); calcule(); })]);
+        retire("Retirer l'associé", function () { retireLigne(associes, i, "Associé retiré" + (x.nom ? " : " + x.nom : "") + ".", "associes", "ajoutAssocie", function () { afficheAssocies(); calcule(); }); })]);
     });
   }
   function afficheRepartition(as, total, bic, ret) {
@@ -480,15 +681,31 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
         var tb = el("tr"), n = el("td", "", "Résultat BIC"); n.colSpan = 3; tb.appendChild(n);
         tb.appendChild(pose(el("td"), bic, "Résultat BIC", [op(a.resultat, "Résultat comptable", true), op(ret, "Retraitements fiscaux"), ["=", "Résultat BIC", bic]], "Répartition du résultat BIC")); corps.appendChild(tb);
       }
-      as.forEach(function (x) {
+      // Revenus fonciers : les quatre montants de l'annexe 2 ; les frais donnent le solde, le total reste exact.
+      var fonc = g[1] === "physique", quatre = null, sommes = [0, 0, 0];
+      if (fonc && t && total) {
+        var A = t.sections[0].totaux.total, D = -t.sections.filter(function (s) { return s.cle === "interets"; })[0].totaux.total, B = A - D - t.foncier, pa = T.repartit(A, as, total), pd = T.repartit(D, as, total);
+        quatre = as.map(function (x, i) { return [pa[i], pa[i] - pd[i] - x.part, pd[i]]; });
+      }
+      as.forEach(function (x, i) {
         if (x.type !== g[1]) return;
         var tr = el("tr"), ok = t && x.part !== null; tp += x.parts; tm += ok ? x.part : 0;
+        var prorata = function (m, nom, base, montant) { return pose(el("td"), m, nom, [op(montant, base, true), ["×", nombre(x.parts) + " parts"], ["÷", nombre(total) + " parts"], ["=", nom, m]], (x.nom || "Sans nom") + ", au prorata des parts"); };
         tr.appendChild(el("td", "", x.nom || "Sans nom")); tr.appendChild(el("td", "droite", nombre(x.parts))); tr.appendChild(el("td", "droite", total ? taux(x.parts / total) : "—"));
-        tr.appendChild(ok ? pose(el("td"), x.part, x.nom || "Sans nom", [op(g[2], g[3], true), ["×", nombre(x.parts) + " parts"], ["÷", nombre(total) + " parts"], ["=", "Résultat", x.part]], "Répartition, au prorata des parts") : el("td", "droite", "—"));
+        if (fonc) [["Revenus bruts", "Solde déclaration des loyers", A], ["Frais et charges", "Charges hors intérêts, forfait compris", B], ["Intérêts d'emprunt", "Solde déclaration des intérêts", D]].forEach(function (y, k) {
+          tr.appendChild(quatre ? prorata(quatre[i][k], y[0], y[1], y[2]) : el("td", "droite", "—")); if (quatre) sommes[k] += quatre[i][k];
+        });
+        tr.appendChild(ok ? prorata(x.part, "Résultat", g[3], g[2]) : el("td", "droite", "—"));
         corps.appendChild(tr);
       });
-      if (!tp && !tm) { var v = el("tr"), c = el("td", "", "Aucun associé de cette nature avec des parts."); c.colSpan = 4; v.appendChild(c); corps.appendChild(v); }
-      var tr = el("tr", "totaux"); tr.appendChild(el("td", "", "Total parts de la SCI")); tr.appendChild(el("td", "droite", nombre(total))); tr.appendChild(el("td", "droite", total ? taux(tp / total) : "—")); tr.appendChild(el("td", "droite", t && total ? M.affiche(tm) : "—")); corps.appendChild(tr);
+      if (!tp && !tm) { var v = el("tr"), c = el("td", "", "Aucun associé de cette nature avec des parts."); c.colSpan = fonc ? 7 : 4; v.appendChild(c); corps.appendChild(v); }
+      var tr = el("tr", "totaux"); tr.appendChild(el("td", "", "Total parts de la SCI")); tr.appendChild(el("td", "droite", nombre(total))); tr.appendChild(el("td", "droite", total ? taux(tp / total) : "—"));
+      if (fonc) sommes.forEach(function (m) { tr.appendChild(el("td", "droite", quatre ? M.affiche(m) : "—")); });
+      tr.appendChild(el("td", "droite", t && total ? M.affiche(tm) : "—")); corps.appendChild(tr);
+      if (fonc) {
+        $("ligneNet").textContent = complete() ? "ligne F" : "ligne E"; $("deficit").hidden = !(t && t.foncier < 0 && tp);
+        $("annexe2").textContent = "Montants de l'annexe 2 de la 2072-" + (complete() ? "C, à déposer dès qu'un associé est à l'IS, ou au réel BIC ou BA" : "S, sans associé à l'IS ni au réel BIC ou BA") + ". Parts démembrées : à répartir entre nu-propriétaire et usufruitier, l'outil ne le fait pas.";
+      }
       M.navigationFleches(corps, ".a-piste");
     });
   }
@@ -534,7 +751,7 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
     if (r.rejets.length) al.push(pluriel(r.rejets.length, "ligne illisible écartée", "lignes illisibles écartées") + " du " + quoi + " (la première : ligne " + r.rejets[0].ligne + ", " + r.rejets[0].motif + ").");
     if (c.desequilibrees.length) al.push(pluriel(c.desequilibrees.length, "écriture n'est pas équilibrée", "écritures ne sont pas équilibrées") + " dans le " + quoi + ".");
     if (c.gestionSoldee) al.push("Tous les comptes 6 et 7 du " + quoi + " sont soldés : exportez-le avant l'écriture de clôture.");
-    if (!r.cloture && quoi === "FEC") al.push("Le nom du fichier ne donne pas la clôture : vérifiez sa date.");
+    if (!r.cloture && quoi === "FEC") al.push({ cloture: true, texte: "Le nom du fichier ne donne pas la clôture : vérifiez sa date." });
     return { nom: nom, lignes: r.lignes, alertes: al, siren: r.siren, cloture: r.cloture || c.derniere };
   }
   // Noms proposés d'après les comptes courants (455), parts d'après l'affectation du résultat.
@@ -551,8 +768,21 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
   function charge(nom, texte) {
     var r = lis(nom, texte, "FEC");
     if (r.refus) { $("etatLecture").textContent = r.refus; return; }
+    var etait = fec && !fec.exemple ? { etat: lisEtat(), champs: CHAMPS_PAGE.map(function (id) { return $(id).value; }) } : null;
+    var releve = etait && t ? releveCorrections() : null;
+    // Même société, même clôture : le FEC a été corrigé puis réexporté, le travail reste.
+    if (etait && r.siren && r.siren === fec.siren && F.rang(r.cloture) === F.rang(fec.cloture)) {
+      fec = r; a = T.analyse(fec.lignes, precedent && precedent.lignes);
+      compareCorrections(releve);
+      if (propose.lots) { var lp = T.lotsProposes(a); poseChamp("lots", lp ? String(lp) : ""); propose.lots = lp > 0; }
+      $("etatLecture").textContent = "Fichier lu : " + nom + ", " + pluriel(r.lignes.length, "ligne", "lignes") + ".";
+      toutAfficher();
+      M.annulable("FEC mis à jour : classement, observations, corrections et associés gardés.", function () { remet(etait); }, "FEC précédent remis.");
+      return;
+    }
     if (precedent && (precedent.exemple || !r.siren || precedent.siren !== r.siren)) oublieN1();
-    fec = null; choix = {}; notes = {}; corrections = []; associes = associesDuFec(r.lignes);
+    if (etait) setTimeout(function () { M.annulable("Nouveau FEC : le dossier précédent est remplacé.", function () { remet(etait); }, "Dossier précédent remis."); }, 0);
+    soldesVus = ""; travauxVus = 0; regles = T.REGLES_VERSION; fec = null; choix = {}; notes = {}; corrections = []; associes = associesDuFec(r.lignes);
     poseChamp("cloture", F.dateFr(r.cloture)); poseChamp("lots", ""); poseChamp("retraitements", "0,00"); poseChamp("siren", r.siren);
     var avant = r.siren ? nom.slice(0, nom.indexOf(r.siren)).replace(/[\s_-]+$/, "").replace(/_/g, " ").trim() : "";
     poseChamp("dossier", avant.toUpperCase());
@@ -563,12 +793,50 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
     toutAfficher();
     if (r.siren && M.sirenValide(r.siren)) $("siren").parentNode.querySelector(".siren-loupe").click();
   }
+  // Ce que le FEC donne pour le compte de chaque correction : solde et régularisations, sans les corrections. S'il change,
+  // la correction fait peut-être double emploi avec une écriture ajoutée : elle est à vérifier, sans être retirée d'office.
+  function releveCompte(c) {
+    var n = String(c.compte).trim(), v = [a.comptes[n] ? a.comptes[n].solde : 0, 0, 0, 0, 0];
+    a.detail.forEach(function (d) { if (d.compte === n) v[1 + T.COLONNES.indexOf(d.colonne)] += d.montant; });
+    return v;
+  }
+  function releveCorrections() { return corrections.map(releveCompte); }
+  function compareCorrections(avant) {
+    var somme = function (v) { return v.reduce(function (x, y) { return x + y; }, 0); };
+    corrections.forEach(function (c, i) {
+      var apres = releveCompte(c);
+      var base = c.averifier ? c.averifier.base : avant[i];
+      // De retour au relevé de départ : plus rien à vérifier.
+      if (base.join() === apres.join()) delete c.averifier;
+      else if (/^[67]\d*$/.test(String(c.compte).trim())) c.averifier = { base: base, avant: somme(base), apres: somme(apres) };
+    });
+  }
+  var CHAMPS_PAGE = ["siren", "dossier", "cloture", "lots", "retraitements"];
+  function remet(s) {
+    CHAMPS_PAGE.forEach(function (id, i) { poseChamp(id, s.champs[i]); });
+    ecritEtat(s.etat);
+    $("lots").dispatchEvent(new Event("change", { bubbles: true }));
+  }
   function oublieN1() { precedent = null; $("etatLectureN1").textContent = ""; }
+  // Deux FEC glissés ensemble : le plus récent est l'exercice, l'autre N-1, quel que soit l'ordre des fichiers.
+  function chargePlusieurs(l) {
+    var refuses = [], lus = l.map(function (x) { var r = lis(x.nom, x.texte, "FEC"); if (r.refus) refuses.push(x.nom); return { nom: x.nom, texte: x.texte, refus: r.refus, siren: r.siren, rang: r.cloture ? F.rang(r.cloture) : 0 }; })
+      .filter(function (x) { return !x.refus; }).sort(function (x, y) { return y.rang - x.rang; });
+    if (!lus.length) { $("etatLecture").textContent = "Aucun de ces fichiers n'est un FEC lisible. Les données affichées n'ont pas changé."; return; }
+    // N-1 : le plus récent des autres, même société, clôture antérieure.
+    var n1 = lus.slice(1).filter(function (x) { return x.rang < lus[0].rang && (!x.siren || !lus[0].siren || x.siren === lus[0].siren); })[0];
+    var reste = lus.slice(1).filter(function (x) { return x !== n1; }).map(function (x) { return x.nom; }).concat(refuses);
+    charge(lus[0].nom, lus[0].texte);
+    if (n1) chargeN1(n1.nom, n1.texte);
+    if (reste.length) $("etatLectureN1").textContent = ($("etatLectureN1").textContent + " " + (reste.length > 1 ? "Fichiers laissés" : "Fichier laissé") + " de côté : " + reste.map(function (x) { return "« " + x + " »"; }).join(", ") + ". L'outil prend l'exercice le plus récent et le précédent, d'une même société.").trim();
+  }
   function chargeN1(nom, texte) {
     if (!fec || fec.exemple) { $("etatLectureN1").textContent = "Déposez d'abord le FEC de l'exercice en cours."; return; }
     var r = lis(nom, texte, "FEC N-1");
     if (r.refus) { $("etatLectureN1").textContent = r.refus; return; }
-    precedent = r;
+    if (r.cloture && fec.cloture && F.rang(r.cloture) >= F.rang(fec.cloture)) { $("etatLectureN1").textContent = "Ce FEC est clôturé le " + F.dateFr(r.cloture) + ", pas avant celui de l'exercice (" + F.dateFr(fec.cloture) + "). Déposez celui de l'exercice précédent ; le calcul n'a pas changé."; return; }
+    var releve = releveCorrections();
+    precedent = r; a = T.analyse(fec.lignes, precedent.lignes); compareCorrections(releve);
     $("etatLectureN1").textContent = "FEC N-1 lu : " + nom + ", " + pluriel(r.lignes.length, "ligne", "lignes") + ".";
     toutAfficher();
   }
@@ -583,7 +851,14 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
     $(z[0]).addEventListener("change", function () { prend(this.files && this.files[0]); this.value = ""; });
     ["dragenter", "dragover"].forEach(function (x) { d.addEventListener(x, function (e) { e.preventDefault(); d.classList.add("survol"); }); });
     ["dragleave", "drop"].forEach(function (x) { d.addEventListener(x, function () { d.classList.remove("survol"); }); });
-    d.addEventListener("drop", function (e) { e.preventDefault(); prend(e.dataTransfer.files[0]); });
+    d.addEventListener("drop", function (e) {
+      e.preventDefault();
+      var l = Array.prototype.slice.call(e.dataTransfer.files);
+      if (l.length < 2) { prend(l[0]); return; }
+      $("depot").classList.add("occupe"); $("etatLecture").textContent = "Lecture en cours…";
+      Promise.all(l.map(function (f) { return f.arrayBuffer().then(function (x) { return { nom: f.name, texte: decode(x) }; }); })).then(chargePlusieurs)
+        .catch(function () { $("etatLecture").textContent = "Lecture impossible : les fichiers n'ont pas pu être ouverts."; }).then(function () { $("depot").classList.remove("occupe"); });
+    });
   });
   window.addEventListener("dragover", function (e) { e.preventDefault(); });
   window.addEventListener("drop", function (e) { if (!$("depot").contains(e.target) && !$("depotN1").contains(e.target)) e.preventDefault(); });
@@ -593,20 +868,18 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
   function exemple() {
     var l = [["JournalCode", "JournalLib", "EcritureNum", "EcritureDate", "CompteNum", "CompteLib", "CompAuxNum", "CompAuxLib", "PieceRef", "PieceDate", "EcritureLib", "Debit", "Credit", "EcritureLet", "DateLet", "ValidDate", "Montantdevise", "Idevise"].join("\t")], n = 0;
     var LIB = { 101000: "Capital social", 164000: "Emprunt", 168800: "Intérêts courus", 213000: "Constructions", 281300: "Amortissement des constructions", 401000: "Fournisseurs", 408100: "Factures non parvenues", 411000: "Locataires", 445660: "TVA déductible", 445710: "TVA collectée", 445860: "TVA sur factures non parvenues", 448600: "État, charges à payer", 455100: "C/c associé Henri MARCHAL", 455200: "C/c associé Claire MARCHAL", 486000: "Charges constatées d'avance", 512000: "Banque",
-      615200: "Entretien et réparations", 616000: "Assurance immeuble", 622600: "Honoraires comptables", 627000: "Frais bancaires", 635110: "CFE", 635120: "Taxe foncière", 661100: "Intérêts d'emprunt", 681120: "Dotations aux amortissements", 708300: "Loyers atelier", 708310: "Loyers bureaux" };
+      615200: "Entretien et réparations", 616000: "Assurance immeuble", 622600: "Honoraires comptables", 627000: "Frais bancaires", 635120: "Taxe foncière", 661100: "Intérêts d'emprunt", 681120: "Dotations aux amortissements", 708300: "Loyers atelier", 708310: "Loyers bureaux" };
     var TIERS = { ATELIER: "ATELIER VOSGIEN", BUREAU: "CABINET DU PARC", TOIT: "COUVERTURE DES CRÊTES", COMPTA: "CABINET COMPTABLE" };
     // Une ligne : [compte, débit, crédit, lettrage, tiers].
     function e(j, d, piece, lib, lignes) {
       n++;
       lignes.forEach(function (x) { l.push([j, j === "AN" ? "À nouveaux" : j, n, d, x[0], LIB[x[0]], x[4] || "", TIERS[x[4]] || "", piece, d, lib, x[1].toFixed(2).replace(".", ","), x[2].toFixed(2).replace(".", ","), x[3] || "", "", d, "", ""].join("\t")); });
     }
-    e("AN", "20260101", "AN", "À nouveaux", [[101000, 0, 20000], [213000, 240000, 0], [281300, 0, 32000], [164000, 0, 120000], [168800, 0, 310], [411000, 1800, 0, "A", "ATELIER"], [401000, 0, 960, "A", "TOIT"], [448600, 0, 820], [486000, 700, 0], [455100, 0, 40000], [455200, 0, 40000], [512000, 11590, 0]]);
-    e("OD", "20260101", "EXT1", "Extourne CFE 2025", [[448600, 820, 0], [635110, 0, 820]]);
+    e("AN", "20260101", "AN", "À nouveaux", [[101000, 0, 20000], [213000, 240000, 0], [281300, 0, 32000], [164000, 0, 120000], [168800, 0, 310], [411000, 1800, 0, "A", "ATELIER"], [401000, 0, 960, "A", "TOIT"], [486000, 700, 0], [455100, 0, 40000], [455200, 0, 40000], [512000, 10770, 0]]);
     e("OD", "20260101", "EXT2", "Extourne assurance 2025", [[486000, 0, 700], [616000, 700, 0]]);
     e("OD", "20260101", "EXT3", "Extourne intérêts courus 2025", [[168800, 310, 0], [661100, 0, 310]]);
     e("BQ", "20260108", "B01", "Règlement loyer décembre 2025", [[512000, 1800, 0], [411000, 0, 1800, "A", "ATELIER"]]);
     e("BQ", "20260112", "B02", "Règlement facture 2025", [[401000, 960, 0, "A", "TOIT"], [512000, 0, 960]]);
-    e("BQ", "20260115", "B03", "CFE 2025", [[635110, 820, 0], [512000, 0, 820]]);
     for (var m = 1; m <= 12; m++) {
       var mm = (m < 10 ? "0" : "") + m, k = "L" + mm;
       e("VE", "2026" + mm + "01", "A" + mm, "Loyer atelier " + mm + "/2026", [[411000, 1800, 0, m < 12 ? k : "", "ATELIER"], [708300, 0, 1500], [445710, 0, 300]]);
@@ -623,14 +896,13 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
     e("BQ", "20261015", "TF26", "Taxe foncière 2026", [[635120, 3150, 0], [512000, 0, 3150]]);
     e("BQ", "20261231", "FB", "Frais bancaires", [[627000, 96, 0], [512000, 0, 96]]);
     e("OD", "20261231", "FNP1", "Honoraires bilan 2026", [[622600, 1200, 0], [445860, 240, 0], [408100, 0, 1440]]);
-    e("OD", "20261231", "CAP1", "CFE 2026", [[635110, 845, 0], [448600, 0, 845]]);
     e("OD", "20261231", "CCA1", "Assurance 2027", [[486000, 730, 0], [616000, 0, 730]]);
     e("OD", "20261231", "ICNE", "Intérêts courus 2026", [[661100, 285, 0], [168800, 0, 285]]);
     e("OD", "20261231", "AMT", "Dotation 2026", [[681120, 8000, 0], [281300, 0, 8000]]);
     return l.join("\n");
   }
   function poseExemple() {
-    oublieN1(); choix = {}; notes = {}; corrections = []; propose = { parts: false, lots: false };
+    oublieN1(); choix = {}; notes = {}; corrections = []; propose = { parts: false, lots: false }; soldesVus = ""; travauxVus = 0; regles = T.REGLES_VERSION;
     fec = lis("exemple", exemple(), "FEC"); fec.exemple = true; fec.alertes = [];
     associes = [{ nom: "Henri MARCHAL", type: "physique", parts: "60" }, { nom: "Claire MARCHAL", type: "physique", parts: "30" }, { nom: "MARCHAL GLOBAL", type: "morale", parts: "10" }];
     $("etatLecture").textContent = "Exemple fictif affiché : déposez votre FEC pour le remplacer.";
@@ -644,20 +916,19 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
     return r && Object.assign({}, r, { lignes: r.lignes.map(function (v) { var l = { date: { a: Math.floor(v[0] / 10000), m: Math.floor(v[0] / 100) % 100, j: v[0] % 100 } }; CHAMPS.forEach(function (k, i) { l[k] = v[i + 1]; }); l.debit = l.debit || 0; l.credit = l.credit || 0; return l; }) });
   }
   function copie(x) { return JSON.parse(JSON.stringify(x)); }
-  M.etatDossier({
-    lit: function () { return copie({ exemple: !!(fec && fec.exemple), vide: !fec, fec: fec && !fec.exemple ? compacte(fec) : null, precedent: compacte(precedent), choix: choix, notes: notes, corrections: corrections, associes: associes, propose: propose }); },
-    ecrit: function (e) {
+  function lisEtat() { return copie({ exemple: !!(fec && fec.exemple), vide: !fec, fec: fec && !fec.exemple ? compacte(fec) : null, precedent: compacte(precedent), choix: choix, notes: notes, corrections: corrections, associes: associes, propose: propose, soldesVus: soldesVus, travauxVus: travauxVus, regles: regles }); }
+  function ecritEtat(e) {
       if (!e) return;
       if (e.exemple) poseExemple(); else { oublieN1(); fec = etend(e.fec); precedent = etend(e.precedent); }
       if (fec && !fec.exemple) $("etatLecture").textContent = "FEC du dossier : " + fec.nom + ".";
       if (!fec) $("etatLecture").textContent = "";
       if (precedent) $("etatLectureN1").textContent = "FEC N-1 du dossier : " + precedent.nom + ".";
-      choix = e.choix || {}; notes = e.notes || {}; corrections = e.corrections || []; associes = e.associes || []; propose = e.propose || { parts: false, lots: false };
+      choix = e.choix || {}; notes = e.notes || {}; corrections = e.corrections || []; associes = e.associes || []; propose = e.propose || { parts: false, lots: false }; soldesVus = e.soldesVus || ""; travauxVus = e.travauxVus || 0; regles = e.exemple || !e.fec ? T.REGLES_VERSION : e.regles || 0;
       toutAfficher();
-    }
-  });
+  }
+  M.etatDossier({ lit: lisEtat, ecrit: ecritEtat });
   document.addEventListener("mini-outils-reinitialise", poseExemple);
-  document.addEventListener("mini-outils-vide", function () { fec = null; oublieN1(); choix = {}; notes = {}; corrections = []; associes = [{ nom: "", type: "physique", parts: "" }]; $("etatLecture").textContent = ""; toutAfficher(); });
+  document.addEventListener("mini-outils-vide", function () { fec = null; oublieN1(); choix = {}; notes = {}; corrections = []; propose = { parts: false, lots: false }; soldesVus = ""; travauxVus = 0; regles = T.REGLES_VERSION; associes = [{ nom: "", type: "physique", parts: "" }]; $("etatLecture").textContent = ""; toutAfficher(); });
 
   $("lots").addEventListener("input", function () { propose.lots = false; });
   ["dossier", "cloture", "lots", "retraitements"].forEach(function (id) { $(id).addEventListener("input", calcule); $(id).addEventListener("change", calcule); });

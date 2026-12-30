@@ -72,6 +72,24 @@ verifie("parts lues dans l'affectation, retraits ignorés", T.partsAffectees(fec
 verifie("sans affectation : aucune part proposée", T.partsAffectees(fec(AFF.slice(1))), null);
 verifie("un lot par compte de loyers mouvementé", T.lotsProposes(T.analyse(fec([["BQ", "20260101", "Loyers", [[512000, 300, 0], [708300, 0, 100], [708310, 0, 200]]]]), null)), 2);
 
+// 48. Règles de classement : [compte, libellé, solde en centimes] → [section, à classer]
+[["616900", "Assurance sur emprunt", 0, "interets", false], ["616000", "Assurance emprunteur ADI", 0, "interets", false], ["616000", "Assurance immeuble", 0, "assurance", false],
+  ["627200", "Commission sur emprunt", 0, "interets", false], ["627000", "Frais bancaires", 0, "hors", false],
+  ["635150", "Contribution revenus locatifs", 0, "taxes", false], ["695000", "CRL 2026", 0, "taxes", false], ["695100", "Impôt sur les sociétés", 0, "hors", false],
+  ["635120", "Taxe foncière bureaux", 0, "taxes", false], ["635120", "Taxe foncière et TEOM", 0, "taxes", false], ["635120", "Taxe bureaux Épinal", 0, "taxes", true],
+  ["635130", "Taxe sur les ordures ménagères", 0, "hors", true], ["635110", "Cotisation foncière des entreprises", 0, "taxes", false], ["635800", "CFE 2026", 0, "taxes", false],
+  ["635800", "Taxe annuelle bureaux Île-de-France", 0, "hors", false], ["635800", "Taxe sur les bureaux", 0, "hors", true], ["635800", "Divers", 0, "taxes", true], ["635410", "Droits de mutation", 0, "hors", false],
+  ["658000", "Écart de règlement", -312, "hors", false], ["658000", "Indemnité", -10000, "hors", true], ["658200", "Pénalités", -9999, "hors", false], ["671200", "Indemnité d'éviction", -900000, "hors", true],
+  ["708801", "Refacturation de charges", 0, "loyers", false], ["758800", "Dépôt de garantie conservé", 0, "hors", true]].forEach(function (x) {
+  var k = T.classe(x[0], x[1], x[2]);
+  verifie("classement " + x[0] + " " + x[1] + (x[2] ? ", " + x[2] / 100 + " €" : ""), [k.section, k.doute, !!k.motif], [x[3], x[4], true]);
+});
+verifie("ligne de la 2072-S et de la 2072-C", [T.ligne2072("interets", false), T.ligne2072("interets", true), T.ligne2072("hors", true)], ["ligne 17", "ligne 20", ""]);
+var ANCIEN = T.analyse(fec([["OD", "20260301", "Droits", [[635410, 700, 0], [512000, 0, 700]]], ["OD", "20260302", "Taxe foncière", [[635120, 900, 0], [512000, 0, 900]]]]), null);
+verifie("dossier d'avant la révision : le compte qui change est cité", T.classementRevu(ANCIEN, {}), [{ compte: "635410", avant: "taxes", apres: "hors" }]);
+verifie("dossier d'avant la révision : un compte classé par l'utilisateur ne bouge pas", T.classementRevu(ANCIEN, { "635410": "taxes" }), []);
+verifie("achat de terrain : hors de l'alerte sur les travaux", T.analyse(fec([["AC", "20260301", "Achat", [[211000, 500, 0], [213000, 800, 0], [512000, 0, 1300]]]]), null).immobilise, 80000);
+
 // 50. Répartition au prorata des parts, au centime
 verifie("trois parts égales : le total est conservé", T.repartit(10000, [{ parts: 1 }, { parts: 1 }, { parts: 1 }], 3).reduce(function (s, x) { return s + x; }, 0), 10000);
 verifie("déficit réparti", T.repartit(-10000, [{ parts: 75 }, { parts: 25 }], 100), [-7500, -2500]);
