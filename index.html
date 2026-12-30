@@ -25,9 +25,121 @@
 <link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
-<!-- Image du bandeau en tête de page : fond posé par le style (.final), donc découvert seulement
-     après la lecture de commun.css ; on la demande dès l'en-tête. -->
+<!-- Première image de la page : demandée dès l'en-tête. -->
 <link rel="preload" href="images/fond-tempete.webp" as="image" type="image/webp" fetchpriority="high">
+<style>
+/* Accueil en scènes (1.239.0). Le décor d'une scène reste collé à l'écran pendant que ses textes défilent devant lui.
+   --p, posé par le script du bas, va de 0 (la scène arrive) à 1 (elle finit) : tous les mouvements s'en déduisent.
+   Sans script ou avec « réduire les animations », --p garde sa valeur de départ et tout reste lisible. */
+.recit { --nuit: #050F6F; --clair: #FFFFFF; --ecran: calc((100vh - var(--barre-page, 0px) - var(--barre-outil, 0px)) / var(--zoom, 1)); padding: 0; }
+.recit .large { max-width: 1120px; margin: 0 auto; padding: 0 clamp(20px, 5vw, 64px); }
+.recit h2, .recit h3 { text-wrap: balance; }
+.nuit, .scene, .scene-titre { background: var(--nuit); color: var(--clair); }
+.recit :is(.nuit, .scene, .scene-titre) :is(h1, h2, h3) { color: var(--clair); }
+#contenu .recit :is(.nuit, .scene, .scene-titre) a:focus-visible { outline: 3px solid var(--clair); outline-offset: 3px; box-shadow: none; }
+.recit :is(.nuit, .scene) .btn { background: var(--clair); border-color: var(--clair); color: #1136DB; }
+.recit :is(.nuit, .scene) .btn:hover { background: #DDE4FF; border-color: #DDE4FF; }
+.recit :is(.nuit, .scene) .btn.ghost { background: transparent; color: var(--clair); border-color: rgba(255, 255, 255, .6); }
+.recit :is(.nuit, .scene) .btn.ghost:hover { background: rgba(255, 255, 255, .12); }
+
+/* 1. La tempête et le titre */
+.scene-titre { --p: 0; position: relative; height: var(--ecran); min-height: 460px; overflow: hidden; }
+.scene-titre > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 60% 78%; }
+.plan-fond { transform: translate3d(0, calc(var(--p) * 34%), 0); }
+.scene-titre::after { content: ""; position: absolute; inset: auto 0 0; height: 30%; background: linear-gradient(0deg, var(--nuit), transparent); }
+.titre-centre { position: absolute; inset: 0; display: grid; place-items: center; padding: 0 20px 6%; text-align: center; transform: translate3d(0, calc(var(--p) * 62%), 0); }
+.recit .titre-centre h1 { margin: 0; font-family: var(--sans); font-weight: 800; font-size: clamp(50px, 11.5vw, 176px); line-height: .95; letter-spacing: -0.045em; text-shadow: 0 4px 60px rgba(5, 15, 111, .55); }
+.scene-titre .suite-tempete { z-index: 3; color: var(--clair); font-family: var(--sans); font-size: 14px; text-transform: none; letter-spacing: 0; }
+
+/* 2. Les limites d'aujourd'hui, puis le manifeste en trois phrases */
+.nuit { position: relative; }
+.limites { padding: clamp(80px, 14vh, 150px) 0 0; }
+.limites-rang { display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); gap: 32px clamp(32px, 6vw, 88px); align-items: start; padding-bottom: clamp(80px, 16vh, 170px); }
+.recit .limites h2 { position: sticky; top: calc(var(--barre-page, 0px) + var(--barre-outil, 0px) + 40px); margin: 0; font-size: clamp(32px, 3.9vw, 54px); font-weight: 700; line-height: 1.05; letter-spacing: -0.035em; }
+.limites-texte { margin: 0; }
+.limites-texte p, .limites dd { margin: 0; font-size: 20px; line-height: 1.5; color: #D3DBFF; max-width: 34em; }
+.limites dl > div { padding: 26px 0; border-top: 1px solid rgba(255, 255, 255, .22); }
+.limites dl > div:first-child { padding-top: 0; border-top: 0; }
+.limites dt { margin: 0 0 6px; font-size: 24px; font-weight: 700; letter-spacing: -0.02em; }
+.manifeste-court { padding: clamp(40px, 8vh, 90px) 0 clamp(80px, 12vh, 130px); }
+.manifeste-court p { margin: 0 0 .75em; max-width: 20em; font-size: clamp(30px, 4.6vw, 62px); font-weight: 600; line-height: 1.1; letter-spacing: -0.035em; text-wrap: balance; }
+.manifeste-court .btn { margin-top: 12px; }
+
+/* 3 et 4. Scènes à décor collé */
+.scene { --p: 0; position: relative; display: grid; grid-template-columns: minmax(0, 1fr); }
+.scene > * { grid-area: 1 / 1; }
+.decor { position: sticky; top: calc(var(--barre-page, 0px) + var(--barre-outil, 0px)); align-self: start; height: var(--ecran); overflow: hidden; background: var(--nuit); }
+.decor > img { position: absolute; display: block; }
+.etapes { position: relative; width: 100%; box-sizing: border-box; max-width: 1240px; margin: 0 auto; padding: 0 clamp(20px, 5vw, 64px); }
+.etape { min-height: calc(var(--ecran) * .82); display: flex; align-items: center; }
+.etape > div { max-width: 580px; }
+.etape:nth-child(even) { justify-content: flex-end; }
+.recit .etape :is(h2, h3) { margin: 0 0 16px; font-size: clamp(34px, 4.2vw, 60px); font-weight: 700; line-height: 1.03; letter-spacing: -0.04em; text-shadow: 0 2px 30px rgba(5, 15, 111, .8); }
+.etape p { margin: 0; font-size: 20px; line-height: 1.5; text-shadow: 0 1px 14px rgba(5, 15, 111, .95); }
+.etape .etape-liens { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; text-shadow: none; }
+.etape .pastille-pro { vertical-align: middle; letter-spacing: 0; text-shadow: none; background: var(--clair); color: #1136DB; }
+
+/* La mer : le ciel de la tempête, et trois rangs de flots qui se croisent */
+.mer-ciel { left: 0; top: 0; width: 100%; height: 118%; object-fit: cover; object-position: 40% 0; opacity: .8; transform: translate3d(0, calc(var(--p) * -12%), 0); -webkit-mask-image: linear-gradient(180deg, transparent 0, #000 45%); mask-image: linear-gradient(180deg, transparent 0, #000 45%); }
+.houle { position: absolute; left: -12%; right: -12%; }
+.houle i { position: absolute; inset: 0; right: -220%; background: 0 0 / auto 100% repeat-x; animation: houle 13s ease-in-out infinite alternate; will-change: transform; }
+.houle-1 { height: 44%; bottom: 6%; transform: translate3d(calc(var(--p) * -9%), calc(var(--p) * -10%), 0); }
+.houle-1 i { background-image: url("images/flots-arriere.webp"); animation-duration: 17s; }
+.houle-2 { height: 30%; bottom: -1%; transform: translate3d(calc(-22% + var(--p) * 20%), calc(var(--p) * -14%), 0); }
+.houle-2 i { background-image: url("images/flots-avant.webp"); animation-duration: 11s; animation-direction: alternate-reverse; }
+.houle-3 { height: 33%; bottom: -14%; transform: translate3d(calc(var(--p) * -38%), calc(var(--p) * -12%), 0); }
+.houle-3 i { background-image: url("images/flots-avant.webp"); background-position: 46% 0; animation-duration: 8s; }
+.houle::after { content: ""; position: absolute; inset: 97% 0 -120%; background: var(--nuit); }
+.mer .decor::after { content: ""; position: absolute; inset: auto 0 0; height: 26%; background: linear-gradient(0deg, var(--nuit) 12%, transparent); }
+@keyframes houle { from { transform: translate3d(-1.6%, 5%, 0) rotate(-.35deg); } to { transform: translate3d(1.6%, -5%, 0) rotate(.35deg); } }
+.scene:not(.a-l-ecran) .houle i { animation-play-state: paused; }
+
+/* La forêt : la lisière s'ouvre, les arbres s'écartent, puis le sentier */
+.foret .decor > img { will-change: transform; }
+.foret-lisiere, .foret-sentier { inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.foret-lisiere { transform: scale(calc(1.02 + var(--p) * .5)); transform-origin: 62% 62%; opacity: calc(1 - clamp(0, (var(--p) - .26) / .2, 1)); object-position: 50% 70%; }
+.foret-sentier { transform: scale(calc(1 + var(--p) * .42)); transform-origin: 48% 50%; object-position: 50% 45%; }
+.foret-gauche, .foret-droite { bottom: -3%; height: 104%; width: auto; max-width: none; }
+.foret-gauche { left: -24%; transform-origin: 0 80%; transform: translate3d(calc(var(--p) * -190%), 0, 0) scale(calc(1 + var(--p) * 1.6)); }
+.foret-droite { right: -27%; transform-origin: 100% 80%; transform: translate3d(calc(var(--p) * 165%), 0, 0) scale(calc(1 + var(--p) * 1.4)); }
+.foret .decor::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(5, 15, 111, calc(1 - clamp(0, var(--p) * 14, 1))) 0, transparent 60%), rgba(5, 15, 111, .2); }
+.etape-titre { justify-content: center; text-align: center; }
+.recit .etape-titre h2 { max-width: 11em; font-size: clamp(40px, 6.4vw, 92px); }
+
+/* 5. Tous les autres outils */
+.autres { padding: clamp(72px, 12vh, 130px) 0 40px; }
+.recit .autres h2 { margin: 0; font-size: clamp(34px, 4.6vw, 60px); font-weight: 700; line-height: 1.05; letter-spacing: -0.04em; color: var(--blue-texte); }
+.autres .recherche-accueil input { border-color: var(--trait-champ); box-shadow: none; }
+.autres .recherche-accueil input:focus { outline-color: var(--blue-texte); }
+.autres-outils { margin: 44px 0; }
+.autres-rang { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 8px 32px; padding: 18px 0; border-top: 1px solid var(--line); }
+.autres-rang h3 { margin: 0; font-size: 17px; font-weight: 700; line-height: 1.6; color: var(--ink); }
+.autres-rang ul { margin: 0; padding: 0; list-style: none; columns: 2; column-gap: 32px; }
+.autres-rang li { break-inside: avoid; }
+.autres-rang a { display: inline-block; padding: 3px 0; font-size: 17px; color: var(--ink); text-decoration: none; }
+.autres-rang a:hover { color: var(--blue-texte); text-decoration: underline; text-underline-offset: 3px; }
+.autres .note-controle, .autres .recommander { max-width: 760px; margin: 0 0 14px; }
+.autres .credits { max-width: 760px; margin: 28px 0 0; font-size: 13px; color: var(--muted); }
+
+@media (max-width: 820px) {
+  .recit { --ecran: calc(100lvh / var(--zoom, 1)); }
+  .scene-titre { height: calc((100svh - 60px) / var(--zoom, 1)); }
+  .scene-titre > img { object-position: 72% 78%; }
+  .limites-rang { grid-template-columns: minmax(0, 1fr); }
+  .recit .limites h2 { position: static; }
+  .etape, .etape:nth-child(even) { justify-content: flex-start; }
+  .etape-titre { justify-content: center !important; }
+  .etape p, .limites-texte p, .limites dd { font-size: 18px; }
+  .foret-gauche { left: -120%; }
+  .foret-droite { right: -118%; }
+  .houle { left: -60%; right: -60%; }
+  .autres-rang { grid-template-columns: minmax(0, 1fr); }
+  .autres-rang ul { columns: 1; }
+  .autres-rang a { padding: 8px 0; }
+}
+@media (prefers-reduced-motion: reduce) { .houle i { animation: none; } }
+@media print { .decor, .scene-titre > img { display: none; } .etape { min-height: 0; } }
+</style>
 </head>
 <body>
 <script src="avant.js"></script>
@@ -40,447 +152,225 @@
   <span>LE FIL D’ARIANE</span>
 </div>
 
-<main>
-  <div class="conteneur accueil">
-    <section class="final">
-      <div class="final-texte">
-        <p class="eyebrow">Quand la période fiscale se déchaîne, gardez le cap</p>
-        <h1>Les écritures répétitives du cabinet, <em>prêtes à coller.</em></h1>
-        <p>Vous renseignez quelques paramètres, vous copiez, vous collez dans <span class="nom-propre">ACDCompta</span> ou <span class="nom-propre">Sage Génération Experts</span>. Vos saisies restent sur votre poste. Gratuit et sans compte, à part quelques outils PRO.</p>
-        <div class="recherche-accueil" role="search">
-          <label class="sr-only" for="recherche-accueil">Rechercher un outil</label>
-          <input id="recherche-accueil" type="search" autocomplete="off" spellcheck="false"
-                 placeholder="Que voulez-vous préparer ? FNP, IK, 408…" aria-controls="resultats-accueil" aria-autocomplete="list">
-          <ul id="resultats-accueil" class="resultats-accueil" role="listbox" aria-label="Outils trouvés" hidden></ul>
-        </div>
-        <ul class="reperes-local" aria-label="Où se fait le calcul">
-          <li><a href="#vos-donnees">Calcul sur votre poste</a></li>
-          <li><a href="#vos-donnees">Saisies jamais envoyées</a></li>
-          <li><a href="#vos-donnees">Sans intelligence artificielle</a></li>
-        </ul>
-        <p class="parcourir"><a href="#outils">ou parcourir les <span data-nombre-outils>29</span> outils ↓</a></p>
-      </div>
-    </section>
+<main class="recit">
+  <!-- Accueil en scènes (images et effets : voir le style en tête et le script en bas). L'image, le titre et les flots sont
+       trois plans : au défilement, le titre descend derrière la vague. -->
+  <section class="scene-titre" data-scene="titre">
+    <img class="plan-fond" src="images/fond-tempete.webp" alt="" fetchpriority="high">
+    <div class="titre-centre"><h1>Le Fil d’Ariane</h1></div>
+    <img class="plan-flots" src="images/flots-scene.webp" alt="">
+    <a class="suite-tempete" href="#limites">Découvrir <span data-icone="caret" aria-hidden="true"></span></a>
+  </section>
 
-    <section id="outils">
-      <p class="eyebrow">01 — Ce que fait l'application</p>
-      <h2><span data-nombre-outils>29</span> outils, <em>un seul geste.</em></h2>
-      <p>La plupart des outils transforment quelques informations en écritures équilibrées, au format d'import, avec un contrôle des totaux débit et crédit avant la copie. Les autres calculent un montant de clôture ou de déclaration et rédigent sa note de calcul. Un plan de comptes normé et une liste de questions types à poser aux clients les accompagnent. Le détail des formats figure sur la page <a href="logiciels-compatibles.html">Logiciels compatibles</a>.</p>
-      <h3 class="cartes-titre">Onboarding</h3>
-      <div class="cartes">
-        <a class="carte" href="resiliation-mission.html">
-          <span class="num">01</span>
-          <strong>Résiliation de mission</strong>
-          <span>Rédige le courrier du client qui résilie sa mission d'expertise comptable : missions choisies, date de fin de chacune (dernière TVA, dernière paie), PDF au nom du client.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <a class="carte" href="reprise-dossier.html">
-          <span class="num">02</span>
-          <strong>Reprise de dossier</strong>
-          <span>Prépare le mail au précédent expert-comptable : la liste des éléments à transmettre suit la forme juridique, avec un rappel de relance en .ics.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-      </div>
-      <h3 class="cartes-titre">Outils de production</h3>
-      <div class="cartes">
-        <p class="cartes-sous">Écritures courantes</p>
-        <a class="carte" href="extournes.html">
-          <span class="num">01</span>
-          <strong>Extournes</strong>
-          <span>Contre-passe à l'ouverture les écritures d'inventaire collées, débit et crédit inversés.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <a class="carte" href="abo-mensuel.html">
-          <span class="num">02</span>
-          <strong>Abonnement mensuel</strong>
-          <span>Génère d'un coup les écritures d'un loyer ou d'un abonnement, en charge ou en produit.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <p class="cartes-sous">Dirigeant</p>
-        <a class="carte" href="loyer-bureau.html">
-          <span class="num">03</span>
-          <strong>Loyer du bureau à domicile</strong>
-          <span>Calcule le loyer d'un bureau au domicile du dirigeant d'après le loyer au m2 officiel de sa commune, ajoute les charges en 614, prépare les 12 mois d'écritures et l'aide à la déclaration.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <a class="carte" href="rem-gerance.html">
-          <span class="num">04</span>
-          <strong>Rémunération gérance</strong>
-          <span>Passe la rémunération du gérant sur plusieurs mois, avec la provision de charges sociales en option.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <a class="carte" href="indemnites-km.html">
-          <span class="num">05</span>
-          <strong>Indemnités kilométriques</strong>
-          <span>Calcule l'indemnité annuelle d'un véhicule au barème kilométrique, avec la note de calcul et l'écriture.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <a class="carte" href="cotisations-urssaf.html">
-          <span class="num">06</span>
-          <strong>Cotisations Urssaf</strong>
-          <span>Lit le courrier des cotisations définitives et provisionnelles et passe l'écriture ventilée par nature, CSG déductible à part.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <p class="cartes-sous">Banque</p>
-        <a class="carte" href="import-banque.html">
-          <span class="num">07</span>
-          <strong>Import banque</strong>
-          <span>Transforme un relevé de banque ou de caisse en écritures, banque et contrepartie.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <a class="carte" href="releve-carte.html">
-          <span class="num">08</span>
-          <strong>Relevé de carte différée</strong>
-          <span>Lit le relevé mensuel d'une carte à débit différé : paiements au débit de 467CB, total débité au crédit de 467RELCB, contrôle du total.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-      </div>
-      <h3 class="cartes-titre">Clôture</h3>
-      <div class="cartes">
-        <p class="cartes-sous">Écritures d'inventaire</p>
-        <a class="carte" href="fnp.html">
-          <span class="num">01</span>
-          <strong>Calcul de FNP</strong>
-          <span>Estime une facture non parvenue au prorata des jours et rédige la note de compte.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <a class="carte" href="interets-courus.html">
-          <span class="num">02</span>
-          <strong>Intérêts courus</strong>
-          <span>Calcule les intérêts courus d'un compte courant d'associé ou d'un compte à terme à partir du contenu collé du compte, avec le taux maximal déductible.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <a class="carte" href="decomposition-immeuble.html">
-          <span class="num">03</span>
-          <strong>Décomposition d'un immeuble</strong>
-          <span>Ventile un bien immobilier entre terrain et composants, avec l'écriture d'acquisition.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <a class="carte" href="subventions.html">
-          <span class="num">04</span>
-          <strong>Reprise des subventions d'investissement</strong>
-          <span>Établit le plan de reprise d'une subvention au rythme de l'amortissement du bien, ou par dixièmes, avec les écritures 441, 139 et 747 de l'exercice.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <a class="carte" href="revalorisation-loyer.html">
-          <span class="num">05</span>
-          <strong>Revalorisation de loyer</strong>
-          <span>Révise un loyer selon l'ILC, l'ILAT ou l'ICC à partir du détail collé du compte et provisionne le complément des mois passés.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <p class="cartes-sous">Révision</p>
-        <a class="carte" href="combinaisons.html">
-          <span class="num">06</span>
-          <strong>Chercheur de combinaisons</strong>
-          <span>Retrouve dans le détail collé d'un compte de tiers les factures et avoirs dont le total correspond à un règlement, pour les lettrer.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <a class="carte" href="revue-tiers.html">
-          <span class="num">07</span>
-          <strong>Revue assistée des tiers</strong>
-          <span>Passe en revue le grand livre collé des fournisseurs ou des clients : situation de chaque compte, lettrage des paiements tenté, question proposée au client et PDF à remplir à l'écran ou à la main.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <a class="carte" href="points-suspens.html">
-          <span class="num">08</span>
-          <strong>Points en suspens</strong>
-          <span>Liste des pièces à demander au client pour la tenue ou le bilan, cochées cycle par cycle : la liste s'écrit telle que le client la lira, puis part en PDF, annexes comprises, ou dans le mail.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <a class="carte" href="reunion-synthese.html">
-          <span class="num">09</span>
-          <strong>Réunion de synthèse</strong>
-          <span>Note pendant la réunion de fin de revue les actions par rubrique, avec responsable et échéance, les recommandations au client et les décisions prises, puis prépare le récapitulatif pour le client et l'équipe.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <a class="carte" href="note-synthese.html">
-          <span class="num">10</span>
-          <strong>Note de synthèse</strong>
-          <span>Rédige la note de synthèse d'un dossier de bilan : sujets importants choisis dans une bibliothèque avec recherche, constat, enjeu et suite à donner, contrôles de cohérence, puis note numérotée pour l'associé.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <p class="cartes-sous">Juridique</p>
-        <a class="carte" href="juridique-annuel.html">
-          <span class="num">11</span>
-          <strong>Juridique annuel</strong>
-          <span>Saisit les capitaux propres, l'affectation du résultat et les comptes courants d'associés, contrôle la réserve légale et le bénéfice distribuable, puis rédige le procès-verbal d'approbation des comptes.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-      </div>
-      <h3 class="cartes-titre">Fiscalité</h3>
-      <div class="cartes">
-        <p class="cartes-sous">TVA</p>
-        <a class="carte" href="tva-annee.html">
-          <span class="num">01</span>
-          <strong>TVA de l'année</strong>
-          <span>Additionne le contenu collé d'un compte de TVA, déductible ou collectée, pour les journaux cochés.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <a class="carte" href="recap-ca3.html">
-          <span class="num">02</span>
-          <strong>Récapitulatif des CA3</strong>
-          <span>Lit les déclarations de TVA CA3, mensuelles ou trimestrielles, déposées en PDF depuis impots.gouv.fr ou depuis le logiciel comptable, contrôle leurs totaux et dresse le récapitulatif de l'année dans les colonnes du tableau de contrôle de TVA.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <a class="carte" href="tva-avantages-nature.html">
-          <span class="num">03</span>
-          <strong>TVA sur avantages en nature</strong>
-          <span>Calcule la TVA sur les repas du personnel en restauration, répartie entre 5,5 % et 20 %.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <a class="carte" href="marchand-de-biens.html">
-          <span class="num">04</span>
-          <strong>Marchand de biens</strong>
-          <span>Qualifie la revente d'un bien acheté pour être revendu, compare en chiffres l'exonération, la TVA sur marge et la TVA sur le prix total jusqu'au résultat net, calcule la marge lot par lot et prépare la note, le message au client et l'écriture de vente.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <a class="carte" href="regularisation-tva.html">
-          <span class="num">05</span>
-          <strong>Régularisation de TVA</strong>
-          <span>Calcule le reversement ou le complément de déduction sur une immobilisation, par cinquième ou vingtième : cession, changement d'utilisation, régularisation annuelle du coefficient, cessation d'activité taxable. Ligne de CA3 et références CGI ou CIBS selon la date.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <p class="cartes-sous">Véhicules et avantages</p>
-        <a class="carte" href="avantage-nature.html">
-          <span class="num">05</span>
-          <strong>Avantage en nature véhicule</strong>
-          <span>Évalue au forfait l'avantage en nature d'un véhicule mis à disposition, avec les règles d'avant le 1er février 2025 pour les véhicules attribués avant cette date, la note de calcul et l'écriture.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <a class="carte" href="plafond-vehicule.html">
-          <span class="num">06</span>
-          <strong>Plafond d'amortissement véhicule</strong>
-          <span>Applique le plafond selon le CO₂, isole la part privée et chiffre la réintégration de la 2035 et la plus-value de cession.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <a class="carte" href="tvs.html">
-          <span class="num">07</span>
-          <strong>Taxes véhicules de tourisme (ex-TVS)</strong>
-          <span>Lit la carte grise en PDF ou en photo, calcule la taxe CO₂ et la taxe polluants de chaque véhicule du parc, prépare la déclaration, la note et l'écriture, avec chaque rubrique expliquée.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <p class="cartes-sous">Impôts et taxes</p>
-        <a class="carte" href="cfe-plafonnement.html">
-          <span class="num">08</span>
-          <strong>Plafonnement de la CFE</strong>
-          <span>Lit les avis de CFE déposés en PDF, les contrôle, puis calcule le plafonnement de la CET en fonction de la valeur ajoutée ligne par ligne comme le 1327-CET-SD : dégrèvement à demander, date limite, note, justificatif et écriture.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <a class="carte" href="medecins-secteur1.html">
-          <span class="num">09</span>
-          <strong>Médecins du secteur 1</strong>
-          <span>Calcule l'abattement de 2 %, la déduction de 3 % et le forfait du groupe III des cases DF, DG et DH de la 2035.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <a class="carte" href="taxes-marque.html">
-          <span class="num">10</span>
-          <strong>Taxes de dépôt de marque</strong>
-          <span>Propose les classes de Nice à partir de l'activité du client, chiffre les taxes de dépôt d'une marque française (INPI) ou de l'Union européenne (EUIPO), donne la ligne de débours de la facture et place les relances de renouvellement dans un fichier calendrier.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <a class="carte" href="plus-values-is.html">
-          <span class="num">11</span>
-          <strong>Plus-values à l'IS</strong>
-          <span>Classe chaque cession d'une société à l'IS en court ou long terme selon la nature et la durée de détention, calcule la quote-part de frais et charges de 12 % sur les titres de participation, les taux de 19 % et 15 %, l'exonération de l'article 238 quindecies et l'impôt correspondant.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <p class="cartes-sous">Location meublée</p>
-        <a class="carte" href="lmnp.html">
-          <span class="num">12</span>
-          <strong>LMNP</strong>
-          <span>Passe du résultat comptable au résultat fiscal d'un loueur en meublé non professionnel : limite de déduction des amortissements (article 39 C), montant à réintégrer, imputation des amortissements antérieurs, suivi par exercice et déficits reportables sur dix ans.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <p class="cartes-sous">Location nue</p>
-        <a class="carte" href="tableau-2072.html">
-          <span class="num">13</span>
-          <strong>Tableau de passage 2072</strong>
-          <span>À partir du FEC d'une SCI à l'IR tenue en engagement, calcule le résultat foncier de la 2072 : loyers encaissés, charges payées, régularisations compte par compte, répartition du résultat foncier et du résultat BIC entre les associés. Export Excel et PDF.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-      </div>
-      <h3 class="cartes-titre">Conseil au dirigeant</h3>
-      <div class="cartes">
-        <p class="cartes-sous">Dirigeant</p>
-        <a class="carte" href="remuneration-dirigeant.html">
-          <span class="num">01</span>
-          <strong>Rémunération du dirigeant</strong>
-          <span>Dit quelle rémunération retenir pour le dirigeant de SARL ou de SAS, et pourquoi : revenu net visé, trois scénarios, droits à la retraite acquis, avec le calcul de chaque montant.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <a class="carte" href="recommandations.html">
-          <span class="num">02</span>
-          <strong>Recommandations</strong>
-          <span>Recommandations au client sous forme de cartes, en cinq thèmes : rémunération, fiscalité, patrimoine, protection, pilotage. Les cartes mises en main composent le mail, prêt à copier.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <a class="carte" href="transmission.html">
-          <span class="num">03</span>
-          <strong>Valorisation et transmission</strong>
-          <span>Valorise une holding et ses filiales à partir de la balance ou de la liasse fiscale, avec retraitements et décotes justifiées, puis chiffre la donation de ses titres en nue-propriété et en pleine propriété : Dutreil, rappel fiscal, article 790 et émoluments du notaire, dans un dossier PDF.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <p class="cartes-sous">Recouvrement</p>
-        <a class="carte" href="penalites-retard.html">
-          <span class="num">04</span>
-          <strong>Pénalités de retard</strong>
-          <span>Chiffre les intérêts de retard d'une créance impayée, à 3 fois le taux d'intérêt légal entre professionnels ou au taux légal simple, semestre par semestre.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-      </div>
-      <h3 class="cartes-titre">Analyse</h3>
-      <div class="cartes">
-        <p class="cartes-sous">Contrôles</p>
-        <a class="carte" href="dates-week-end.html">
-          <span class="num">01</span>
-          <strong>Dates de week-end</strong>
-          <span>Repère dans le détail collé d'un compte les écritures datées d'un samedi ou d'un dimanche, et rédige la question au client.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <p class="cartes-sous">Lecture des données</p>
-        <a class="carte" href="navigateur-fec.html">
-          <span class="num">02</span>
-          <strong>Navigateur de comptabilité</strong>
-          <span>Lit le fichier des écritures comptables de n'importe quel logiciel, ou une sauvegarde ACDCompta (.cds) avec tous ses exercices : balance par cycle de révision avec N-1, grand livre de chaque compte, écriture complète, contrôles de la sauvegarde (TVA, banque, emprunts, immobilisations), et envoi du grand livre aux autres outils sans ressaisie.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-        <a class="carte" href="analyse-achats.html">
-          <span class="num">03</span>
-          <strong>Analyse des achats et ventes</strong>
-          <span>Passe en revue un compte d'achat ou de vente collé : fournisseurs ou clients récurrents, opérations ponctuelles au-dessus d'un seuil, loi de Benford, doublons et numérotation des factures de vente.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-      </div>
-      <h3 class="cartes-titre">Contrôles du FEC</h3>
-      <div class="cartes">
-        <a class="carte" href="minotaure.html">
-          <span class="num">01</span>
-          <strong>Minotaure</strong>
-          <span>Passe un FEC au crible avant la clôture : conformité, équilibre, cohérence comptable, TVA et fiscalité, vraisemblance. Chaque point a son calcul et ses écritures, et une liste explique le fonctionnement de chaque contrôle.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-      </div>
-      <h3 class="cartes-titre">Tableau de bord</h3>
-      <div class="cartes">
-        <a class="carte" href="cutoff.html">
-          <span class="num">01</span>
-          <strong>Abonnement</strong>
-          <span>Lit les périodes dans les libellés des charges et des produits d'un FEC, propose leur étalement mois par mois par un compte 4886 et génère les écritures. Avec le FEC N-1, estime les factures annuelles pas encore reçues.</span>
-          <span class="suite">Ouvrir l'outil →</span>
-        </a>
-      </div>
-      <h3 class="cartes-titre">Référentiel</h3>
-      <div class="cartes">
-        <p class="cartes-sous">Comptabilité</p>
-        <a class="carte consultable" href="pcg.html">
-          <span class="num">01</span>
-          <strong>Plan de comptes</strong>
-          <span>Retrouve un compte par son numéro, son libellé ou sa catégorie, et copie son libellé d'un clic.</span>
-          <span class="suite">Ouvrir le plan de comptes →</span>
-        </a>
-        <a class="carte consultable" href="reglement-pcg.html">
-          <span class="num">02</span>
-          <strong>Règlement du PCG</strong>
-          <span>Lit le règlement ANC n° 2014-03 consolidé au 1er janvier 2026, avec son sommaire complet, la recherche plein texte et l'accès direct à un article ou à un compte.</span>
-          <span class="suite">Ouvrir le règlement →</span>
-        </a>
-        <p class="cartes-sous">Fiscalité</p>
-        <a class="carte consultable" href="guide-bnc.html">
-          <span class="num">03</span>
-          <strong>Guide fiscal BNC</strong>
-          <span>Lit le guide fiscal 2026 des bénéfices non commerciaux pour la déclaration 2035, avec son sommaire, sa table alphabétique, la recherche plein texte et l'accès direct à un paragraphe.</span>
-          <span class="suite">Ouvrir le guide →</span>
-        </a>
-        <a class="carte consultable" href="taux-interets.html">
-          <span class="num">04</span>
-          <strong>Taux d'intérêts déductibles</strong>
-          <span>Donne le taux maximal des intérêts déductibles sur comptes courants d'associés selon la date de clôture, avec un justificatif PDF par période.</span>
-          <span class="suite">Ouvrir les taux →</span>
-        </a>
-        <a class="carte consultable" href="taux-interet-legal.html">
-          <span class="num">05</span>
-          <strong>Taux de l'intérêt légal</strong>
-          <span>Donne le taux de l'intérêt légal de chaque semestre, créancier particulier ou professionnel, et le minimum des pénalités de retard, avec un justificatif PDF.</span>
-          <span class="suite">Ouvrir les taux →</span>
-        </a>
-        <p class="cartes-sous">Veille et données</p>
-        <a class="carte consultable" href="veille.html">
-          <span class="num">06</span>
-          <strong>Veille comptable et fiscale</strong>
-          <span>Chaque jour, au plus 7 actualités en comptabilité, fiscalité, juridique et rémunération du dirigeant, choisies parmi 50 sources, résumées en 4 lignes avec le lien vers l'article et le texte officiel.</span>
-          <span class="suite">Ouvrir la veille →</span>
-        </a>
-        <a class="carte consultable" href="ventes-immobilieres.html">
-          <span class="num">07</span>
-          <strong>Ventes immobilières</strong>
-          <span>Retrouve les ventes récentes d'une commune avec leur prix, filtrées par nature du bien, surface, pièces et adresse, d'après les valeurs foncières de la DGFiP.</span>
-          <span class="suite">Ouvrir les ventes →</span>
-        </a>
-        <p class="cartes-sous">Relation client</p>
-        <a class="carte consultable" href="questions-clients.html">
-          <span class="num">08</span>
-          <strong>Questions aux clients</strong>
-          <span>Retrouve la question type à poser au client dans une note de compte, par cycle ou par mot, et la copie d'un clic.</span>
-          <span class="suite">Ouvrir les questions →</span>
-        </a>
-      </div>
-    </section>
-
-    <section id="vos-donnees">
-      <p class="eyebrow">02 — Vos données</p>
-      <h2>Vos saisies restent <em>sur votre poste.</em></h2>
-      <p class="contre-ia">Beaucoup d'outils récents envoient vos documents à un modèle d'intelligence artificielle hébergé ailleurs. Le Fil d’Ariane fait l'inverse : aucun grand livre n'est confié à un modèle, aucun serveur ne garde vos FEC ni vos relevés.</p>
-      <p>Les calculs se font dans votre navigateur. Les dates, comptes, libellés, montants et relevés que vous saisissez ou collez ne sont envoyés nulle part, ni à l'éditeur ni à un serveur : ils disparaissent quand vous fermez la page.</p>
-      <div class="preuve-local">
-        <p class="preuve-titre">La preuve, en dix secondes</p>
-        <p>Ouvrez un outil, coupez le wifi, continuez à saisir : le calcul ne s'arrête pas, parce qu'il ne dépend d'aucun serveur. Les outils fonctionnent avec des règles fixes, sans intelligence artificielle : le même résultat à chaque fois, et chaque montant s'explique. <a href="securite.html#verifier">Vérifiez-le vous-même en 30 secondes</a>.</p>
-      </div>
-      <p>Les outils gratuits ne demandent aucun compte ; seuls les outils marqués PRO demandent une connexion. Le site ne mesure son audience, avec Google Analytics, que si vous l'acceptez ; cette mesure porte sur les pages visitées, jamais sur ce que vous saisissez. Le détail figure dans les <a href="mentions-legales.html#cookies">mentions légales</a>.</p>
-      <p class="note-controle">Les écritures, montants et calculs préparés par le Fil d’Ariane sont à contrôler avant leur utilisation : le professionnel reste responsable de ses écritures. Voir les <a href="cgu.html">conditions d'utilisation</a>.</p>
-    </section>
-
-    <section>
-      <p class="eyebrow">03 — Le temps gagné</p>
-      <h2>Des lignes que vous <em>ne saisissez plus.</em></h2>
-      <p>Le gain vient du nombre de lignes produites en une seule fois. Trois exemples, tels que les outils les calculent :</p>
-      <div class="chiffres-cles">
-        <div class="chiffre-cle">
-          <span class="chiffre">72 lignes</span>
-          <strong>Un abonnement sur 24 mois</strong>
-          <span>Tiers, charge et TVA pour chaque mois, avec le bon libellé daté.</span>
-        </div>
-        <div class="chiffre-cle">
-          <span class="chiffre">48 lignes</span>
-          <strong>Une gérance sur 12 mois</strong>
-          <span>Rémunération et provision de charges sociales, mois par mois.</span>
-        </div>
-        <div class="chiffre-cle">
-          <span class="chiffre">200 lignes</span>
-          <strong>Un relevé de 100 opérations</strong>
-          <span>Deux lignes par opération, numérotées par pièce et triées par date.</span>
+  <section class="nuit limites" id="limites">
+    <div class="large">
+      <div class="limites-rang">
+        <h2>Les logiciels comptables s'arrêtent avant la fin du travail.</h2>
+        <div class="limites-texte" data-glisse>
+          <p>Ils tiennent, révisent et produisent, et ils le font bien. Mais ils sont pensés pour tous les dossiers à la fois. Le prorata d'une facture non parvenue, l'étalement d'un abonnement, la note qui justifie un montant : ces travaux restent à faire à la main.</p>
         </div>
       </div>
-    </section>
-
-    <section class="bandeau-bleu">
-      <p class="eyebrow" style="color: var(--on-blue-muted)">04 — S'installe comme un logiciel</p>
-      <h2>Une icône sur votre poste, <em>même hors ligne.</em></h2>
-      <ul>
-        <li>L'application s'ouvre dans sa propre fenêtre, depuis le bureau ou la barre des tâches.</li>
-        <li>Elle fonctionne sans connexion une fois installée.</li>
-        <li>Elle se met à jour toute seule quand une nouvelle version est en ligne.</li>
-        <li>Il n'y a pas de programme à télécharger : l'installation passe par Chrome ou Edge.</li>
-      </ul>
-      <p class="mobile-seul">L'installation se fait depuis un ordinateur, avec Chrome ou Edge.</p>
-      <div class="boutons">
-        <button class="btn grand" type="button" data-installer="info-bas">Installer l'application</button>
-        <span class="info-installer" id="info-bas" role="status" hidden></span>
+      <div class="limites-rang">
+        <h2>Alors on ouvre Excel. Et Excel a ses limites.</h2>
+        <dl class="limites-texte">
+          <div data-glisse><dt>La technique</dt><dd>Une formule écrasée ne prévient personne. Une ligne ajoutée au mauvais endroit, et le total ne la compte plus.</dd></div>
+          <div data-glisse><dt>La mise à jour</dt><dd>Un taux ou un barème change : il faut corriger chaque copie, dossier par dossier. Une seule oubliée suffit.</dd></div>
+          <div data-glisse><dt>La norme</dt><dd>Chacun a son modèle, ses comptes et ses libellés. Le collègue qui reprend le dossier doit d'abord comprendre le fichier.</dd></div>
+          <div data-glisse><dt>La preuve</dt><dd>Le montant est là, son explication non. Un an plus tard, il faut refaire le calcul pour le justifier.</dd></div>
+        </dl>
       </div>
-    </section>
+    </div>
+  </section>
 
-    <p class="recommander">Un confrère gagnerait du temps lui aussi ? <a href="mailto:?subject=Le Fil d’Ariane%20%3A%20les%20%C3%A9critures%20r%C3%A9p%C3%A9titives%20du%20cabinet%2C%20pr%C3%AAtes%20%C3%A0%20coller&amp;body=Bonjour%2C%0A%0AJe%20te%20recommande%20Le Fil d’Ariane%20%3A%20des%20outils%20gratuits%20qui%20pr%C3%A9parent%20les%20%C3%A9critures%20r%C3%A9p%C3%A9titives%20(FNP%2C%20extournes%2C%20import%20banque%2C%20IK%E2%80%A6)%2C%20pr%C3%AAtes%20%C3%A0%20coller%20dans%20ACDCompta%20ou%20Sage.%20Les%20calculs%20se%20font%20dans%20le%20navigateur%20et%20les%20saisies%20ne%20sont%20jamais%20envoy%C3%A9es.%0A%0Ahttps%3A%2F%2Ffildariane.fr%2F%0A">Recommander le Fil d’Ariane</a></p>
+  <section class="nuit manifeste-court">
+    <div class="large">
+      <p data-glisse>Quinze ans de cabinet, et chaque année les mêmes gestes.</p>
+      <p data-glisse>Le Fil d’Ariane réunit ces petits travaux au même endroit, à côté de votre logiciel, sans le remplacer.</p>
+      <p data-glisse>L'outil prépare. Vous vérifiez. Vous collez.</p>
+      <a class="btn ghost" href="manifeste.html">Lire le manifeste</a>
+    </div>
+  </section>
 
-  </div>
+  <section class="scene mer" data-scene="mer" id="vos-donnees">
+    <div class="decor" aria-hidden="true">
+      <img class="mer-ciel" src="images/fond-tempete.webp" alt="">
+      <div class="houle houle-1"><i></i></div>
+      <div class="houle houle-2"><i></i></div>
+      <div class="houle houle-3"><i></i></div>
+    </div>
+    <div class="etapes">
+      <article class="etape">
+        <div>
+          <h2>Le calcul reste sur votre poste</h2>
+          <p>Tout se passe dans votre navigateur. Vos saisies, vos FEC et vos relevés ne sont jamais envoyés, et aucune intelligence artificielle ne les lit. Coupez le wifi : le calcul continue.</p>
+          <p class="etape-liens"><a class="btn" href="securite.html#verifier">Vérifier par vous-même</a></p>
+        </div>
+      </article>
+      <article class="etape">
+        <div>
+          <h2>Toute la comptabilité sous les yeux</h2>
+          <p>Le Navigateur de comptabilité montre la balance par cycle, le grand livre et l'écriture complète, sur un ou plusieurs exercices.</p>
+          <p class="etape-liens"><a class="btn" href="navigateur-fec.html">Ouvrir le Navigateur</a></p>
+        </div>
+      </article>
+      <article class="etape">
+        <div>
+          <h2>Un FEC ou une sauvegarde ACDCompta suffit</h2>
+          <p>Ouvrez le fichier une seule fois, dans le menu. La comptabilité vous suit d'un outil à l'autre, sans rien ressaisir.</p>
+          <p class="etape-liens"><a class="btn" href="logiciels-compatibles.html">Logiciels compatibles</a></p>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="scene foret" data-scene="foret" id="outils-phares" aria-labelledby="titre-phares">
+    <div class="decor" aria-hidden="true">
+      <img class="foret-sentier" src="images/foret-sentier.webp" alt="" loading="lazy">
+      <img class="foret-lisiere" src="images/foret-lisiere.webp" alt="" loading="lazy">
+      <img class="foret-gauche" src="images/foret-gauche.webp" alt="" loading="lazy">
+      <img class="foret-droite" src="images/foret-droite.webp" alt="" loading="lazy">
+    </div>
+    <div class="etapes">
+      <div class="etape etape-titre"><h2 id="titre-phares">Un chemin dans la forêt des dossiers</h2></div>
+      <article class="etape">
+        <div>
+          <h3>Minotaure <span class="pastille-pro" title="Outil PRO : réservé aux comptes qui y ont accès">PRO</span></h3>
+          <p>Il passe votre comptabilité au crible avant la clôture : équilibre, TVA, tiers, vraisemblance. Chaque point montre son calcul et ses écritures.</p>
+          <p class="etape-liens"><a class="btn" href="minotaure.html">Ouvrir Minotaure</a></p>
+        </div>
+      </article>
+      <article class="etape">
+        <div>
+          <h3>Recommandations <span class="pastille-pro" title="Outil PRO : réservé aux comptes qui y ont accès">PRO</span></h3>
+          <p>Rémunération, fiscalité, patrimoine, protection, pilotage : choisissez les cartes utiles au client, le mail se compose tout seul.</p>
+          <p class="etape-liens"><a class="btn" href="recommandations.html">Ouvrir Recommandations</a></p>
+        </div>
+      </article>
+      <article class="etape">
+        <div>
+          <h3>Abonnement</h3>
+          <p>Il lit les périodes dans les libellés, étale charges et produits mois par mois et prépare les écritures.</p>
+          <p class="etape-liens"><a class="btn" href="cutoff.html">Ouvrir Abonnement</a></p>
+        </div>
+      </article>
+      <article class="etape">
+        <div>
+          <h3>Décomposition d'un immeuble</h3>
+          <p>Il ventile le bien entre terrain et composants, prépare l'écriture d'acquisition et l'import des immobilisations dans ACDCompta.</p>
+          <p class="etape-liens"><a class="btn" href="decomposition-immeuble.html">Ouvrir l'outil</a></p>
+        </div>
+      </article>
+      <article class="etape">
+        <div>
+          <h3>Points en suspens et note de synthèse</h3>
+          <p>D'un côté, la liste des pièces à demander, telle que le client la lira. De l'autre, la note du dossier, prête pour l'associé.</p>
+          <p class="etape-liens"><a class="btn" href="points-suspens.html">Points en suspens</a> <a class="btn" href="note-synthese.html">Note de synthèse</a></p>
+        </div>
+      </article>
+      <article class="etape">
+        <div>
+          <h3>LMNP et tableau de passage 2072</h3>
+          <p>Du résultat comptable au résultat fiscal, pour le loueur en meublé comme pour la SCI à l'IR. Chaque montant s'explique.</p>
+          <p class="etape-liens"><a class="btn" href="lmnp.html">LMNP</a> <a class="btn" href="tableau-2072.html">Tableau 2072</a></p>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <section class="autres" id="outils">
+    <div class="large">
+      <h2>Et tous les autres outils</h2>
+      <div class="recherche-accueil" role="search">
+        <label class="sr-only" for="recherche-accueil">Rechercher un outil</label>
+        <input id="recherche-accueil" type="search" autocomplete="off" spellcheck="false"
+               placeholder="Que voulez-vous préparer ? FNP, IK, 408…" aria-controls="resultats-accueil" aria-autocomplete="list">
+        <ul id="resultats-accueil" class="resultats-accueil" role="listbox" aria-label="Outils trouvés" hidden></ul>
+      </div>
+      <div class="autres-outils">
+        <div class="autres-rang">
+          <h3>Onboarding</h3>
+          <ul>
+            <li><a href="resiliation-mission.html">Résiliation de mission</a></li>
+            <li><a href="reprise-dossier.html">Reprise de dossier</a></li>
+          </ul>
+        </div>
+        <div class="autres-rang">
+          <h3>Outils de production</h3>
+          <ul>
+            <li><a href="extournes.html">Extournes</a></li>
+            <li><a href="abo-mensuel.html">Abonnement mensuel</a></li>
+            <li><a href="loyer-bureau.html">Loyer du bureau à domicile</a></li>
+            <li><a href="rem-gerance.html">Rémunération gérance</a></li>
+            <li><a href="indemnites-km.html">Indemnités kilométriques</a></li>
+            <li><a href="cotisations-urssaf.html">Cotisations Urssaf</a></li>
+            <li><a href="import-banque.html">Import banque</a></li>
+            <li><a href="releve-carte.html">Relevé de carte différée</a></li>
+          </ul>
+        </div>
+        <div class="autres-rang">
+          <h3>Clôture</h3>
+          <ul>
+            <li><a href="fnp.html">Calcul de FNP</a></li>
+            <li><a href="interets-courus.html">Intérêts courus</a></li>
+            <li><a href="subventions.html">Reprise des subventions d'investissement</a></li>
+            <li><a href="revalorisation-loyer.html">Revalorisation de loyer</a></li>
+            <li><a href="combinaisons.html">Chercheur de combinaisons</a></li>
+            <li><a href="revue-tiers.html">Revue assistée des tiers <span class="pastille-pro" title="Outil PRO : réservé aux comptes qui y ont accès">PRO</span></a></li>
+            <li><a href="reunion-synthese.html">Réunion de synthèse <span class="pastille-pro" title="Outil PRO : réservé aux comptes qui y ont accès">PRO</span></a></li>
+            <li><a href="juridique-annuel.html">Juridique annuel</a></li>
+          </ul>
+        </div>
+        <div class="autres-rang">
+          <h3>Fiscalité</h3>
+          <ul>
+            <li><a href="tva-annee.html">TVA de l'année</a></li>
+            <li><a href="recap-ca3.html">Récapitulatif des CA3</a></li>
+            <li><a href="tva-avantages-nature.html">TVA sur avantages en nature</a></li>
+            <li><a href="marchand-de-biens.html">Marchand de biens <span class="pastille-pro" title="Outil PRO : réservé aux comptes qui y ont accès">PRO</span></a></li>
+            <li><a href="regularisation-tva.html">Régularisation de TVA <span class="pastille-pro" title="Outil PRO : réservé aux comptes qui y ont accès">PRO</span></a></li>
+            <li><a href="avantage-nature.html">Avantage en nature véhicule</a></li>
+            <li><a href="plafond-vehicule.html">Plafond d'amortissement véhicule</a></li>
+            <li><a href="tvs.html">Taxes véhicules de tourisme (ex-TVS)</a></li>
+            <li><a href="cfe-plafonnement.html">Plafonnement de la CFE</a></li>
+            <li><a href="medecins-secteur1.html">Médecins du secteur 1</a></li>
+            <li><a href="taxes-marque.html">Taxes de dépôt de marque <span class="pastille-pro" title="Outil PRO : réservé aux comptes qui y ont accès">PRO</span></a></li>
+            <li><a href="plus-values-is.html">Plus-values à l'IS <span class="pastille-pro" title="Outil PRO : réservé aux comptes qui y ont accès">PRO</span></a></li>
+          </ul>
+        </div>
+        <div class="autres-rang">
+          <h3>Conseil au dirigeant</h3>
+          <ul>
+            <li><a href="remuneration-dirigeant.html">Rémunération du dirigeant</a></li>
+            <li><a href="transmission.html">Valorisation et transmission <span class="pastille-pro" title="Outil PRO : réservé aux comptes qui y ont accès">PRO</span></a></li>
+            <li><a href="penalites-retard.html">Pénalités de retard</a></li>
+          </ul>
+        </div>
+        <div class="autres-rang">
+          <h3>Analyse</h3>
+          <ul>
+            <li><a href="dates-week-end.html">Dates de week-end</a></li>
+            <li><a href="analyse-achats.html">Analyse des achats et ventes</a></li>
+          </ul>
+        </div>
+        <div class="autres-rang">
+          <h3>Référentiel</h3>
+          <ul>
+            <li><a href="pcg.html">Plan de comptes</a></li>
+            <li><a href="reglement-pcg.html">Règlement du PCG</a></li>
+            <li><a href="guide-bnc.html">Guide fiscal BNC <span class="pastille-pro" title="Outil PRO : réservé aux comptes qui y ont accès">PRO</span></a></li>
+            <li><a href="taux-interets.html">Taux d'intérêts déductibles</a></li>
+            <li><a href="taux-interet-legal.html">Taux de l'intérêt légal</a></li>
+            <li><a href="veille.html">Veille comptable et fiscale</a></li>
+            <li><a href="ventes-immobilieres.html">Ventes immobilières <span class="pastille-pro" title="Outil PRO : réservé aux comptes qui y ont accès">PRO</span></a></li>
+            <li><a href="questions-clients.html">Questions aux clients</a></li>
+          </ul>
+        </div>
+      </div>
+      <p class="note-controle">Les écritures, montants et calculs préparés par le Fil d’Ariane sont à contrôler avant leur utilisation : le professionnel reste responsable de ses écritures. Voir les <a href="cgu.html">conditions d'utilisation</a> et les <a href="mentions-legales.html#cookies">mentions légales</a>.</p>
+      <p class="recommander">Un confrère gagnerait du temps lui aussi ? <a href="mailto:?subject=Le Fil d’Ariane%20%3A%20les%20%C3%A9critures%20r%C3%A9p%C3%A9titives%20du%20cabinet%2C%20pr%C3%AAtes%20%C3%A0%20coller&amp;body=Bonjour%2C%0A%0AJe%20te%20recommande%20Le Fil d’Ariane%20%3A%20des%20outils%20gratuits%20qui%20pr%C3%A9parent%20les%20%C3%A9critures%20r%C3%A9p%C3%A9titives%20(FNP%2C%20extournes%2C%20import%20banque%2C%20IK%E2%80%A6)%2C%20pr%C3%AAtes%20%C3%A0%20coller%20dans%20ACDCompta%20ou%20Sage.%20Les%20calculs%20se%20font%20dans%20le%20navigateur%20et%20les%20saisies%20ne%20sont%20jamais%20envoy%C3%A9es.%0A%0Ahttps%3A%2F%2Ffildariane.fr%2F%0A">Recommander le Fil d’Ariane</a></p>
+      <p class="credits">Images passées en camaïeu bleu : Peter Monamy, « Ships in Distress in a Storm » (Tate) ; Jacob van Ruisdael, « Low Waterfall in a Wooded Landscape with a Dead Beech Tree » et « Wooded and Hilly Landscape », Meindert Hobbema, « A Cottage in the Woods », Asher B. Durand, « Forest Stream with Vista » (The Cleveland Museum of Art, CC0).</p>
+    </div>
+  </section>
 </main>
 
 <footer class="site-footer">
@@ -492,5 +382,37 @@
 </div>
 
 <script src="commun.js"></script>
+<script>
+// Scènes de l'accueil : --p suit le défilement de chaque scène (0 à 1), et les textes « data-glisse » arrivent avec un léger
+// décalage. Seuls des déplacements et des opacités bougent ; rien ne bouge si le poste demande de réduire les animations.
+(function () {
+  "use strict";
+  var scenes = Array.prototype.slice.call(document.querySelectorAll("[data-scene]")), glisses = Array.prototype.slice.call(document.querySelectorAll("[data-glisse], .etape > div"));
+  if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  var attente = false;
+  function place() {
+    attente = false;
+    var h = window.innerHeight;
+    scenes.forEach(function (s) {
+      var r = s.getBoundingClientRect(), vue = r.bottom > 0 && r.top < h, course = s.dataset.scene === "titre" ? r.height : r.height - h;
+      s.classList.toggle("a-l-ecran", vue);
+      if (r.bottom > -h && r.top < 2 * h) s.style.setProperty("--p", Math.max(0, Math.min(1, -(r.top - (s.dataset.scene === "titre" ? depart : 0)) / course)).toFixed(4));
+    });
+    glisses.forEach(function (e) {
+      var r = (e.parentNode.classList.contains("etape") ? e.parentNode : e).getBoundingClientRect();
+      if (r.bottom < -200 || r.top > h + 200) return;
+      // De 0 (sous l'écran) à 1 (en place), aux trois quarts de la hauteur.
+      var milieu = e.parentNode.classList.contains("etape") ? r.top + r.height / 2 - 60 : r.top, k = Math.max(0, Math.min(1, (h * 1.0 - milieu) / (h * .3)));
+      e.style.transform = k === 1 ? "" : "translate3d(0, " + ((1 - k) * 46).toFixed(1) + "px, 0)";
+      e.style.opacity = (.12 + .88 * k).toFixed(3);
+    });
+  }
+  var depart = scenes.length ? scenes[0].getBoundingClientRect().top + window.scrollY : 0;
+  function demande() { if (!attente) { attente = true; requestAnimationFrame(place); } }
+  window.addEventListener("scroll", demande, { passive: true });
+  window.addEventListener("resize", demande);
+  place();
+})();
+</script>
 </body>
 </html>

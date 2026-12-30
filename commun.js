@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.238.0";
+  var VERSION = "1.239.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -124,7 +124,7 @@ window.MiniOutils = (function () {
     var reserve = function (e, oui) { e.classList.toggle("reserve-compte", oui); };
     var toutReserve = function (l) { return l.length > 0 && l.every(function (a) { return a.classList.contains("reserve-compte"); }); };
     // « minotaure.html#controles » suit sa page.
-    tous("a.entree, a.carte, .plus-utilises a").forEach(function (a) { reserve(a, !!pages[(a.getAttribute("href") || "").split("#")[0]]); });
+    tous("a.entree, a.carte, .plus-utilises a, .autres-outils a").forEach(function (a) { reserve(a, !!pages[(a.getAttribute("href") || "").split("#")[0]]); });
     // Menu : sous-menus, puis catégories et leur titre.
     tous(".sous-menu:not(.pliable)").forEach(function (g) { reserve(g, toutReserve(tous("a.entree", g))); });
     tous(".groupe:not(.libres):not(.groupe-plus)").forEach(function (g) {
