@@ -220,6 +220,13 @@ html.theme-sombre #comptes .tout-ajouter, html.theme-sombre #comptes .ouvrir-dom
 .fenetre-nom .confirmation-texte { margin: 0 0 8px; text-align: center; overflow-wrap: anywhere; }
 .fenetre-nom label { font-size: 13px; font-weight: 500; }
 .fenetre-nom .saisie-champ { margin-bottom: 8px; box-sizing: border-box; font-family: var(--sans); }
+/* L'avatar du compte, en tête de la fenêtre ; il suit le choix fait dessous. */
+.figure-actuelle { display: grid; place-items: center; margin: 4px 0 8px; }
+.figure-actuelle[hidden] { display: none; }
+.figure-actuelle .avatar-compte { width: 72px; height: 72px; }
+@media (max-height: 860px) { .figure-actuelle { margin: 0 0 4px; } .figure-actuelle .avatar-compte { width: 52px; height: 52px; } }
+@media (max-height: 760px) and (min-width: 821px) { .fenetre-nom .choix-avatars { max-height: 168px; } }
+@media (max-height: 700px) { .fenetre-nom .choix-avatars { max-height: 150px; } }
 .couleurs-compte { margin: 0 0 8px; padding: 0; border: 0; min-width: 0; }
 .couleurs-compte[hidden] { display: none; }
 .couleurs-compte legend { padding: 0; margin-bottom: 4px; font-size: 13px; font-weight: 500; }
@@ -426,6 +433,7 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
 <dialog class="confirmation fenetre-nom" id="fenetreNom" aria-labelledby="titreNom">
   <form id="formNom">
     <p class="confirmation-titre" id="titreNom">Nom et avatar</p>
+    <div class="figure-actuelle" id="figureActuelle" hidden></div>
     <p class="confirmation-texte" id="adresseNom"></p>
     <label for="champPrenom">Prénom</label>
     <input id="champPrenom" class="saisie-champ" type="text" autocomplete="off" spellcheck="false" maxlength="80">
@@ -928,6 +936,8 @@ main .liens-admin { margin: 0 0 12px; font-size: 14px; color: var(--muted); }
   $("categorieAvatars").addEventListener("change", trieAvatars);
   function majAvatarPris() {
     var a = M.avatar(avatarChoisi());
+    $("figureActuelle").innerHTML = a ? M.figureCompte({ avatar: a.id }) : "";
+    $("figureActuelle").hidden = !a;
     $("couleursCompte").hidden = !!a;
     $("avatarPris").textContent = a ? a.nom + ", " + a.oeuvre + dejaPris(liste.filter(function (x) { return x.id !== compteNomme && x.avatar === a.id; }), "porté") : "Sans avatar, le compte garde sa pastille de couleur.";
   }
