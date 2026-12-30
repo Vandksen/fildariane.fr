@@ -181,7 +181,7 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
     <p class="eyebrow">Dossier préparatoire — holding et filiales</p>
     <h1>Valorisation <em>et transmission.</em></h1>
     <p class="lead">Cet outil prépare la valorisation d'une holding familiale et de ses filiales, puis chiffre leur transmission par donation. Il présente les méthodes côte à côte : vous choisissez, et vos choix restent visibles (méthode, décote, Dutreil).</p>
-    <p class="lead">Saisissez les exercices, collez une balance ou déposez la liasse fiscale de chaque société. La donation est chiffrée en nue-propriété et en pleine propriété, côte à côte, avec les émoluments du notaire au barème.</p>
+    <p class="lead">Saisissez les exercices, collez une balance, reprenez la comptabilité ouverte dans le menu ou déposez la liasse fiscale de chaque société. La donation est chiffrée en nue-propriété et en pleine propriété, côte à côte, avec les émoluments du notaire au barème.</p>
 
     <div class="zone-pro" id="zonePro">
     <div class="contenu-pro">
@@ -381,7 +381,7 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
     <p class="aide-bloc" id="importAide">Collez la balance copiée depuis le logiciel comptable : une ligne par compte, le numéro de compte puis les montants en fin de ligne. D'une balance à six colonnes (ouverture, mouvements, soldes), seuls les soldes de clôture sont repris ; les sous-totaux égaux à la somme de leurs comptes, à l'arrondi près, sont écartés. Soldes débiteurs positifs, créditeurs négatifs ; une balance de sens inverse est retournée.</p>
     <div class="reglages">
       <div><label for="importSource">Document</label>
-        <select id="importSource"><option value="balance">Balance collée</option><option value="liasse">Liasse fiscale (PDF ou texte)</option></select></div>
+        <select id="importSource"><option value="balance" id="importOptionBalance">Balance collée</option><option value="liasse">Liasse fiscale (PDF ou texte)</option></select></div>
       <div id="importFormatBloc"><label for="importFormat">Colonnes de montants</label>
         <select id="importFormat"><option value="comparative">Solde N puis solde N-1</option><option value="solde">Un seul solde</option><option value="debitcredit">Débit puis crédit</option></select></div>
       <div id="importColonneBloc"><label for="importColonne">Exercice du solde N</label><select id="importColonne"></select></div>
@@ -404,6 +404,7 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
 <script src="commun.js"></script>
 <script src="compte.js"></script>
 <script src="lecteur.js"></script>
+<script src="fec-moteur.js"></script>
 <script src="transmission-moteur.js"></script>
 <script src="pdf.js"></script>
 <script>
@@ -1570,6 +1571,26 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
   // ---------- Import d'une balance ou d'une liasse fiscale ----------
   // lu : { n, p (rubriques N et N-1, ou null), dates, codes (cases de la liasse par rubrique) }.
   var cible = null, lu = null, lecture = null;
+  // Comptabilité ouverte dans le menu : elle remplace la balance collée. compta : { nom, exercices: [{ comptes, fin }] }, ou { erreur }.
+  var compta = null, comptaDemande = 0;
+  var AIDE_COMPTA = "La balance vient de la comptabilité ouverte dans le menu, sans les écritures de clôture : l'exercice choisi, et ceux qui le précèdent. ", AIDE_COMPTA_FIN = " Fermez la comptabilité dans le menu pour coller une balance.";
+  function litCompta() {
+    var moi = ++comptaDemande;
+    compta = null;
+    if (!M.comptaOuverte()) return;
+    M.fichiersCompta(NB_EX).then(function (c) {
+      return c && Promise.all(c.exercices.map(function (x) { return window.MoteurFec.balanceFichier(x.fichier); })).then(function (l) {
+        var faux = l.filter(function (b) { return b.erreur; })[0];
+        return faux ? { erreur: faux.erreur } : { nom: c.nom, exercices: l.map(function (b, i) {
+          return { fin: c.exercices[i].fin, comptes: b.comptes.filter(function (x) { return x.solde; }).map(function (x) { return { compte: x.compte, intitule: x.libelle, n: x.solde / 100, p: null }; }) };
+        }) };
+      });
+    }).catch(function () { return { erreur: "La comptabilité ouverte n'a pas pu être lue." }; }).then(function (c) {
+      if (moi !== comptaDemande) return;
+      compta = c || { erreur: "La comptabilité ouverte n'est plus disponible : ouvrez-la à nouveau dans le menu." };
+      if ($("fenetreImport").open) apercu();
+    });
+  }
   var AIDES = {
     balance: "Collez la balance copiée depuis le logiciel comptable : une ligne par compte, le numéro de compte puis les montants en fin de ligne. D'une balance à six colonnes (ouverture, mouvements, soldes), seuls les soldes de clôture sont repris ; les sous-totaux égaux à la somme de leurs comptes, à l'arrondi près, sont écartés. Les rubriques sont calculées à partir des comptes du plan comptable ; avec une balance comparative, le solde N-1 remplit l'exercice précédent.",
     liasse: "Choisissez le PDF de la liasse (2050 à 2053 ou 2033) ou collez son texte. Les montants sont lus à côté des codes des cases ; l'aperçu indique les cases utilisées pour chaque rubrique, à vérifier avant l'import. Une case imprimée sans montant vaut zéro. La colonne N-1 remplit l'exercice précédent.",
@@ -1581,9 +1602,13 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
   function sourceImport() { return $("importSource").value; }
   function majFenetre() {
     var liasse = sourceImport() === "liasse";
-    $("importFormatBloc").hidden = liasse;
+    var ouverte = !!M.comptaOuverte(), reprise = ouverte && !liasse;
+    $("importOptionBalance").textContent = ouverte ? "Comptabilité ouverte" : "Balance collée";
+    $("importFormatBloc").hidden = liasse || reprise;
+    $("importTexte").hidden = reprise;
     $("importDepot").hidden = !liasse;
     $("importAide").textContent = AIDES[(cible === "holding" ? (liasse ? "holdingLiasse" : "holdingBalance") : (liasse ? "liasse" : "balance"))];
+    if (reprise) $("importAide").textContent = AIDE_COMPTA + (cible === "holding" ? AIDES.holdingBalance.replace(/^[^.]*\. /, "") : "Les rubriques sont calculées à partir des comptes du plan comptable. Vérifiez l'aperçu avant l'import.") + AIDE_COMPTA_FIN;
     $("importTexte").placeholder = liasse ? "Texte de la liasse : chaque code de case suivi de ses montants, colonnes séparées par une tabulation ou deux espaces (FL 700 000  650 000)" : "Compte" + TAB + "Intitulé" + TAB + "Solde N" + TAB + "Solde N-1";
     apercu();
   }
@@ -1598,9 +1623,10 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
     if (s) s.exercices.forEach(function (x, i) { var o = el("option", "", "Exercice " + (i + 1) + (x.date ? " (" + x.date + ")" : "")); o.value = i; o.selected = i === NB_EX - 1; sel.appendChild(o); });
     $("importTexte").value = "";
     $("importEtat").textContent = "";
+    litCompta();
     majFenetre();
     $("fenetreImport").showModal();
-    $("importTexte").focus();
+    if (!$("importTexte").hidden) $("importTexte").focus();
   }
   var NOMS = { ca: "Chiffre d'affaires", personnel: "Frais de personnel", ebe: "EBE", rex: "Résultat d'exploitation", rf: "Résultat financier", rexc: "Résultat exceptionnel", is: "Impôt sur les bénéfices", resultat: "Résultat net",
                aib: "Immobilisations brutes", cp: "Capitaux propres", treso: "Trésorerie nette", ac: "Actif circulant", dettes: "Dettes", dettesFin: "Dont dettes financières", provisions: "Provisions pour risques et charges" };
@@ -1608,7 +1634,19 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
     var t = $("importTexte").value, tb = $("importApercu"), liasse = sourceImport() === "liasse", msg = "";
     tb.textContent = "";
     lu = null;
-    if (t.trim() && !liasse) {
+    if (!liasse && M.comptaOuverte()) {
+      if (!compta) msg = "Lecture de la comptabilité ouverte…";
+      else if (compta.erreur) msg = compta.erreur;
+      else {
+        var ex = compta.exercices, nb = ex[0].comptes.length, ecartC = Math.round(ex[0].comptes.reduce(function (s, x) { return s + x.n; }, 0) * 100) / 100;
+        // Exercices plus anciens que N-1 : repris aussi, tant que la société a une colonne pour eux. La holding ne reprend que N.
+        var ag = ex.map(function (x) { return T.agregats(x.comptes, "n"); });
+        lu = { n: ag[0], p: cible === "holding" ? null : ag[1] || null, anciens: cible === "holding" ? [] : ag.slice(2), dates: ex.map(function (x) { return x.fin; }), codes: null };
+        if (!lu.n) lu = null;
+        msg = compta.nom + " : " + nb + " compte" + (nb > 1 ? "s" : "") + " ; exercice clos le " + ex[0].fin + (cible !== "holding" && ex.length > 1 ? ", précédé de " + (ex.length - 1) + " exercice" + (ex.length > 2 ? "s" : "") : "") +
+          (ecartC ? " ; attention, balance déséquilibrée de " + euros(Math.abs(ecartC)) : "") + ".";
+      }
+    } else if (t.trim() && !liasse) {
       var b = T.lireBalance(t, $("importFormat").value);
       if (b.comptes.length) lu = { n: T.agregats(b.comptes, "n"), p: b.comparative ? T.agregats(b.comptes, "p") : null, dates: b.dates, codes: null };
       msg = b.comptes.length + " compte" + (b.comptes.length > 1 ? "s" : "") + " lu" + (b.comptes.length > 1 ? "s" : "");
@@ -1661,13 +1699,14 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
     $("importValider").disabled = !lu;
     if (!lu) return;
     var tr = el("tr");
-    tr.appendChild(el("td", "", "")); tr.appendChild(el("td", "droite", "N")); if (lu.p) tr.appendChild(el("td", "droite", "N-1")); if (lu.codes) tr.appendChild(el("td", "codes", "Cases"));
+    tr.appendChild(el("td", "", "")); tr.appendChild(el("td", "droite", "N")); if (lu.p) tr.appendChild(el("td", "droite", "N-1")); (lu.anciens || []).forEach(function (a, i) { tr.appendChild(el("td", "droite", "N-" + (i + 2))); }); if (lu.codes) tr.appendChild(el("td", "codes", "Cases"));
     tb.appendChild(tr);
     Object.keys(NOMS).forEach(function (k) {
       var r = el("tr");
       r.appendChild(el("td", "", NOMS[k]));
       r.appendChild(el("td", "droite", euros(lu.n[k])));
       if (lu.p) r.appendChild(el("td", "droite", euros(lu.p[k])));
+      (lu.anciens || []).forEach(function (a) { r.appendChild(el("td", "droite", a ? euros(a[k]) : "")); });
       if (lu.codes) r.appendChild(el("td", "codes", lu.codes[k] || "non trouvée"));
       tb.appendChild(r);
     });
@@ -1713,6 +1752,7 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
       var dN = versDate(lu.dates[0]);
       remplit(n, col, dN, lu.nonLues);
       if (lu.p) remplit(lu.p, col - 1, versDate(lu.dates[1]) || (lu.codes ? clotureDecalee(dN, -1) || "" : ""), lu.nonLuesN1);
+      (lu.anciens || []).forEach(function (a, i) { remplit(a, col - 2 - i, versDate(lu.dates[i + 2])); });
     }
     $("fenetreImport").close();
     dessine();

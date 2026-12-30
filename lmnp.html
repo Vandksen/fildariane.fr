@@ -184,8 +184,8 @@
       <section><h2>10. Réunir deux documents</h2>
         <p>La balance de l'exercice, avant l'écriture de clôture. Et le dossier de l'exercice précédent : il donne les amortissements et les déficits qui restent à utiliser.</p>
       </section>
-      <section><h2>20. Coller la balance</h2>
-        <p>Dans le cadre 02. Les cadres 03 et 04 se remplissent. Vérifiez la date de clôture, puis saisissez les amortissements antérieurs (cadre 04) et les déficits antérieurs (cadre 10), ou 0.</p>
+      <section><h2>20. Reprendre la balance</h2>
+        <p>Collez-la dans le cadre 02, ou ouvrez le FEC ou la sauvegarde « .cds » dans le menu de gauche. Les cadres 03 et 04 se remplissent. Vérifiez la date de clôture, puis saisissez les amortissements antérieurs (cadre 04) et les déficits antérieurs (cadre 10), ou 0.</p>
       </section>
       <section><h2>30. Vérifier le classement</h2>
         <p>Dans le cadre 06, une seule question pour chaque charge : est-elle liée au logement, ou à l'activité du loueur ? Liée au logement, elle réduit l'amortissement déductible. Confirmez les comptes « À vérifier ».</p>
@@ -217,15 +217,17 @@
 
         <section class="panel">
           <p class="eyebrow">02 — Balance</p>
-          <p class="aide-bloc">Dans le logiciel comptable, copiez la balance de l'exercice avec Ctrl+C puis collez-la dans cette zone avec Ctrl+V, ligne de titres comprise, avant l'écriture de clôture. Les cadres 03 et 04 se remplissent aussitôt. Sans balance, saisissez-y les montants à la main.</p>
-          <textarea id="balance" class="saisie" spellcheck="false" wrap="off" aria-label="Balance à coller"></textarea>
+          <p class="aide-bloc" data-avec-compta>Une comptabilité est ouverte dans le menu : la balance est reprise de ses écritures, sans celles de clôture, et remplit les cadres 03 et 04. Fermez-la dans le menu pour coller une balance.</p>
+          <div class="lecteur-depot" id="depot" hidden><input type="file" id="fichierFec" class="lecteur-fichier" accept=".txt,.csv,.tsv,.cds,text/plain"></div>
+          <p class="aide-bloc" data-sans-compta>Dans le logiciel comptable, copiez la balance de l'exercice avec Ctrl+C puis collez-la dans cette zone avec Ctrl+V, ligne de titres comprise, avant l'écriture de clôture. Les cadres 03 et 04 se remplissent aussitôt. Sans balance, saisissez-y les montants à la main. Vous pouvez aussi ouvrir le FEC ou la sauvegarde « .cds » dans le menu : la balance est alors reprise d'elle-même.</p>
+          <textarea data-sans-compta id="balance" class="saisie" spellcheck="false" wrap="off" aria-label="Balance à coller"></textarea>
           <p class="aide-bloc" id="etatBalance" role="status"></p>
           <ul class="alertes" id="alertesBalance"></ul>
           <div id="ecartBalance" hidden>
             <ul class="alertes" id="listeEcarts"></ul>
             <button class="btn" id="reprendreClassement" type="button">Reprendre les montants du classement</button>
           </div>
-          <div class="champ">
+          <div class="champ" data-sans-compta>
             <label for="balanceFormat">Colonnes de montants</label>
             <select id="balanceFormat"><option value="auto">Automatique</option><option value="comparative">Solde N puis solde N-1</option><option value="solde">Un seul solde</option><option value="debitcredit">Débit puis crédit</option></select>
           </div>
@@ -546,6 +548,7 @@
 
 <script src="commun.js"></script>
 <script src="pdf.js"></script>
+<script src="fec-moteur.js"></script>
 <script src="transmission-moteur.js"></script>
 <script src="lmnp-moteur.js"></script>
 <script src="docx.js"></script>
@@ -730,7 +733,7 @@
   function dessineAmort(v, s) {
     var corps = $("amort"), phrase = $("phraseAmort"), e = s.e, pret = !!v.loyers && !!v.dotation && !s.erreurs.length; corps.textContent = "";
     $("barresAmort").hidden = !pret || !(e.dotation || e.loyers);
-    if (!pret) { phrase.textContent = "Renseignez les loyers et la dotation (cadres 03 et 04), ou collez une balance."; return; }
+    if (!pret) { phrase.textContent = "Renseignez les loyers et la dotation (cadres 03 et 04), ou reprenez une balance."; return; }
     var r = L.calcule(e), exces = r.nonDeduit, marge = r.limite - r.deduit, ctx = "Amortissement déductible et comptable";
     var l = function (nom, m, piste, fort) { if (piste) piste.contexte = ctx; ligne(corps, nom, m, piste, fort); };
     phrase.textContent = exces ? "L'amortissement comptable dépasse de " + euros(exces) + " l'amortissement déductible (limite) : ce montant est ajouté au résultat (réintégration) et reporté."
@@ -862,13 +865,13 @@
       });
       return;
     }
-    change("Exercice clos le " + M.dateFr(d) + " gardé dans le suivi. Collez la balance suivante.", function () {
+    change("Exercice clos le " + M.dateFr(d) + " gardé dans le suivi. " + (M.comptaOuverte() ? "Choisissez l'exercice suivant dans le menu." : "Collez la balance suivante."), function () {
       passes.push(v);
       var bissextile = function (a) { return a % 4 === 0 && (a % 100 !== 0 || a % 400 === 0); };
       var jour = d.m === 2 && d.j >= 28 ? (bissextile(d.a + 1) ? 29 : 28) : d.j;
       pose({ cloture: $("cloture").type === "date" ? (d.a + 1) + "-" + M.deux(d.m) + "-" + M.deux(jour) : M.dateFr({ a: d.a + 1, m: d.m, j: jour }), stock: (L.calcule(s.e).stockFin / 100).toFixed(2).replace(".", ",") });
     });
-    $("balance").focus({ preventScroll: true });
+    (M.comptaOuverte() && $("compta-exercice") || $("balance")).focus({ preventScroll: true });
     $("balance").closest(".panel").scrollIntoView({ block: "start" });
   });
   $("rouvrir").addEventListener("click", function () {
@@ -937,7 +940,7 @@
     $("balance").classList.toggle("erreur", !!b && !soldes.length);
     if (!soldes.length) {
       etat.textContent = "";
-      liste($("alertesBalance"), !b ? [] : [(b.comptes.length ? "Aucun solde en classes 6 et 7 : collez la balance d'avant l'écriture de clôture." : "Aucun compte reconnu : chaque ligne doit porter un numéro de compte et un montant.") + " Les montants des cadres 03 et 04 ne changent pas."]);
+      liste($("alertesBalance"), !b ? [] : [(b.comptes.length ? "Aucun solde en classes 6 et 7 : reprenez la balance d'avant l'écriture de clôture." : "Aucun compte reconnu : chaque ligne doit porter un numéro de compte et un montant.") + " Les montants des cadres 03 et 04 ne changent pas."]);
       return;
     }
     lue = { b: b, cle: cle, soldes: soldes, retenu: {}, doutes: {}, date: (b.dates || [])[cle === "p" ? 1 : 0] || "" };
@@ -1066,7 +1069,7 @@
     return texte ? { texte: texte, cible: cible } : null;
   }
   function boutonVoir(cible) {
-    var v = document.createElement("button"), dit = { date: "la date de clôture", balance: "la balance collée", doutes: "le premier classement à vérifier", stock: "les amortissements antérieurs" };
+    var v = document.createElement("button"), dit = { date: "la date de clôture", balance: "la balance", doutes: "le premier classement à vérifier", stock: "les amortissements antérieurs" };
     v.type = "button"; v.className = "btn ghost petit"; v.textContent = "Voir"; v.setAttribute("aria-label", "Voir " + dit[cible]);
     v.addEventListener("click", function () {
       var c = cible === "doutes" ? document.querySelector("#comptes .lm-confirmer") : $({ date: "cloture", balance: "balance", stock: "stock" }[cible]), i;
@@ -1076,7 +1079,7 @@
         c.setSelectionRange(i, i + lue.ligneFautive.length);
         c.scrollTop = c.scrollHeight * c.value.slice(0, i).split("\n").length / c.value.split("\n").length - c.clientHeight / 2; c.scrollLeft = 0;
       }
-      (cible === "doutes" ? c.closest("tr") : c).scrollIntoView({ block: "center" });
+      (cible === "doutes" ? c.closest("tr") : c.offsetParent ? c : c.closest(".panel")).scrollIntoView({ block: "center" });
     });
     return v;
   }
@@ -1139,6 +1142,22 @@
     dessineBalance();
     if (lue && exemple && texteLu !== EXEMPLE) { quitteExemple(); dessineBalance(); }
     remplitChamps(); calcule();
+  });
+  // FEC de la comptabilité ouverte (commun.js) : sa balance est écrite dans la zone, comme si elle était collée.
+  $("fichierFec").addEventListener("change", function () {
+    var f = this.files && this.files[0], zone = $("depot");
+    this.value = "";
+    if (!f) return;
+    zone.classList.add("occupe");
+    window.MoteurFec.balanceFichier(f).then(function (r) {
+      if (r.erreur) { M.notifie(r.erreur, { erreur: true, duree: 9000 }); return; }
+      var texte = ["Compte\tIntitulé\tSolde" + (r.cloture ? " " + window.MoteurFec.dateFr(r.cloture) : "")].concat(r.comptes.filter(function (l) { return l.solde; }).map(function (l) {
+        return [l.compte, String(l.libelle || "").replace(/\s+/g, " "), enSaisie(l.solde)].join("\t");
+      })).join("\n");
+      var reprend = function () { $("balance").value = texteLu = texte; $("balanceFormat").value = "solde"; $("balanceAnnee").value = "n"; quitteExemple(); dessineBalance(); remplitChamps(); };
+      if (exemple) { reprend(); calcule(); prevenir(); }
+      else change("Balance reprise de la comptabilité ouverte.", reprend);
+    }).catch(function () { M.notifie("Le fichier n'a pas pu être lu.", { erreur: true }); }).then(function () { zone.classList.remove("occupe"); });
   });
   ["balanceFormat", "balanceAnnee"].forEach(function (id) { $(id).addEventListener("change", function () { dessineBalance(); remplitChamps(); calcule(); }); });
 

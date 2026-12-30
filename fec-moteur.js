@@ -248,6 +248,18 @@
     return liste.sort(function (a, b) { return a.compte < b.compte ? -1 : (a.compte > b.compte ? 1 : 0); });
   }
 
+  // Balance d'un fichier FEC, avant les écritures de clôture : { comptes, cloture, siren } ou { erreur }. Sert aux outils à
+  // balance, quand une comptabilité est ouverte dans le menu.
+  function balanceFichier(fichier) {
+    return fichier.arrayBuffer().then(function (t) {
+      var texte;
+      try { texte = new TextDecoder("utf-8", { fatal: true }).decode(t); } catch (e) { texte = new TextDecoder("windows-1252").decode(t); }
+      var r = lire(texte, fichier.name);
+      if (r.manquantes.length) return { erreur: "FEC non lu : colonnes absentes (" + r.manquantes.join(", ") + ")." };
+      return { comptes: balance(sansCloture(r.lignes)), cloture: r.cloture, siren: r.siren };
+    });
+  }
+
   // Pièces sans numéro d'écriture étalées sur plusieurs dates, pour le contrôle d'équilibre. cle(l) : clé d'une
   // ligne du jour. Une pièce d'un même journal est une seule écriture si ses lignes s'équilibrent sur le mois,
   // ou sur l'ensemble des mois quand l'un d'eux n'a qu'un débit ou qu'un crédit : deux mois qui portent chacun les
@@ -355,7 +367,7 @@
     })).join("\n");
   }
 
-  var api = { lire: lire, lireNom: lireNom, lireDate: lireDate, centimes: centimes, balance: balance, controle: controle,
+  var api = { lire: lire, lireNom: lireNom, lireDate: lireDate, centimes: centimes, balance: balance, balanceFichier: balanceFichier, controle: controle,
               lignesDe: lignesDe, texteGrandLivre: texteGrandLivre, texteBalanceComparative: texteBalanceComparative,
               dateFr: dateFr, rang: rang, brut: brut, estAN: estAN, cleEcriture: cleEcriture,
               ecrituresCloture: ecrituresCloture, sansCloture: sansCloture, lignesAEnvoyer: lignesAEnvoyer };

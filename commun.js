@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.233.0";
+  var VERSION = "1.234.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -4008,7 +4008,7 @@ window.MiniOutils = (function () {
   // Outils du menu qui lisent un FEC entier. Pour en ajouter un : sa page ici ; sa zone de dépôt principale porte la
   // classe « lecteur-fichier », celle du FEC N-1 (facultative) l'identifiant « fichierN1 ».
   // OUVRE_AVANT : bouton à presser d'abord, quand la zone de dépôt est dans une fenêtre d'import.
-  var RECOIT_FEC = ["minotaure.html", "cutoff.html", "tableau-2072.html", "juridique-annuel.html"], OUVRE_AVANT = { "juridique-annuel.html": "#ouvrirImport" };
+  var RECOIT_FEC = ["minotaure.html", "cutoff.html", "tableau-2072.html", "juridique-annuel.html", "lmnp.html"], OUVRE_AVANT = { "juridique-annuel.html": "#ouvrirImport" };
   function outilsFec() {
     var tous = OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD);
     return RECOIT_FEC.map(function (p) { return tous.filter(function (o) { return o.fichier === p; })[0]; }).filter(Boolean);
@@ -4055,7 +4055,7 @@ window.MiniOutils = (function () {
   // l'exercice demandé s'il y en a plusieurs, puis remis à la zone de dépôt sous la forme d'un FEC (MoteurAcd.versFec),
   // avec celui de N-1 si l'outil le prend. L'outil n'a rien à prévoir, sauf « .cds » dans l'attribut accept de sa zone.
   // Tout nouvel outil qui lit un FEC : sa page dans LIT_CDS. Le Navigateur lit les sauvegardes lui-même.
-  var LIT_CDS = ["tableau-2072.html", "controle-coherence.html", "supervision-tenue.html", "minotaure.html", "cutoff.html", "juridique-annuel.html"];
+  var LIT_CDS = ["tableau-2072.html", "controle-coherence.html", "supervision-tenue.html", "minotaure.html", "cutoff.html", "juridique-annuel.html", "lmnp.html"];
   function chargeScript(src) {
     return new Promise(function (ok, ko) {
       var s = document.createElement("script");
@@ -4137,7 +4137,11 @@ window.MiniOutils = (function () {
   //   comptabilité lui est remise comme un fichier déposé. Un fichier glissé sur leur page va aussi au dépôt commun. Tout
   //   nouvel outil qui lit un FEC : une zone masquée, et sa page dans LIT_CDS.
   var CLE_COMPTA = "fil-ariane-compta", CLE_COMPTA_VU = "fil-ariane-compta-vu", CLE_COMPTA_PASSAGE = "fil-ariane-compta-passage", VERROU_COMPTA = "fil-ariane-compta:";
-  var LIT_COMPTA = LIT_CDS.concat("navigateur-fec.html");
+  // - Outils à balance (1.234.0) : sans comptabilité ouverte, on y colle une balance ; dès qu'une comptabilité est ouverte,
+  //   ce qui porte « data-sans-compta » disparaît et ce qui porte « data-avec-compta » apparaît (commun.css).
+  var LIT_COMPTA = LIT_CDS.concat("navigateur-fec.html", "transmission.html");
+  var COMPTA_A_LA_DEMANDE = ["transmission.html"];   // plusieurs sociétés : l'utilisateur dit où la reprendre
+  var COMPTA_SUR_PLACE = ["lmnp.html"];              // l'exercice change sans recharger : les exercices gardés dans l'outil restent
   var comptaCharge = false;      // la comptabilité ouverte est en train d'être remise à l'outil
   var comptaPosee = null;        // celle que l'outil affiche : { id, exo }
   var comptaTouche = false;      // un geste de l'utilisateur dans l'outil depuis son ouverture
@@ -4320,14 +4324,17 @@ window.MiniOutils = (function () {
   function suitCompta() {
     var c = comptaOuverte(), page = pageCourante(), D = window.MiniDossiers;
     if (!c || LIT_COMPTA.indexOf(page) === -1 || comptaPosee && comptaPosee.id === c.id && comptaPosee.exo === c.exo) return;
+    if (COMPTA_A_LA_DEMANDE.indexOf(page) !== -1) { peintComptaIci(); return; }
     if (page === "navigateur-fec.html" && comptaPosee && comptaPosee.id === c.id) { exerciceNavigateur(c); return; }
     if (comptaCharge) { setTimeout(suitCompta, 300); return; }
     if (D && D.dossierOuvert && D.dossierOuvert()) { peintComptaIci(); return; }
     // Même société, même exercice (FEC corrigé, N-1 ajouté) : remis dans l'outil sans recharger, le classement et les corrections restent.
     var meme = comptaPosee && c.siren && comptaPosee.siren === c.siren && comptaPosee.fin === c.exercices[c.exo].fin;
     if (meme && (outilIntact() || page !== "juridique-annuel.html")) { poseCompta(); return; }
-    if (outilIntact()) { if (comptaPosee) location.reload(); else poseCompta(); return; }
+    var surPlace = COMPTA_SUR_PLACE.indexOf(page) !== -1;
+    if (outilIntact()) { if (comptaPosee && !surPlace) location.reload(); else poseCompta(); return; }
     if (!comptaPosee) { peintComptaIci(); return; }
+    if (surPlace) { confirmer("Reprendre cet exercice ?", "Les montants repris de la balance seront remplacés par ceux de " + c.nom + ", " + nomExercice(c, c.exo).toLowerCase() + ". Le reste de la saisie est gardé.", "Reprendre", poseCompta, true); return; }
     confirmer("Recharger cet outil ?", "Il affichera " + c.nom + ", " + nomExercice(c, c.exo).toLowerCase() + ". La saisie en cours ici sera remplacée.", "Recharger", function () { if (meme) poseCompta(); else location.reload(); }, true);
   }
   function attendLibre(zone, fini) {
@@ -4348,6 +4355,8 @@ window.MiniOutils = (function () {
     var ecart = p && !p.hors && rangJour(e.debut) - rangJour(p.fin), rangs = [c.exo];
     if (navig) rangs = c.exercices.map(function (x, k) { return k; });
     else if (p && !p.hors && ecart > 0 && ecart <= 62 && (n1 || entree.multiple)) rangs.push(c.exo + 1);
+    // Corrections déjà faites dans l'outil : elles restent une saisie après le chargement, jamais remplacée sans accord.
+    var neuf = outilIntact();
     comptaCharge = true;
     peintComptaIci();
     baseCompta("readonly", function (m) { return navig && c.type === "cds" ? m.getAll(toutDe(c.id, "source/")) : m.getAll(toutDe(c.id)); }).then(function (tous) {
@@ -4361,10 +4370,10 @@ window.MiniOutils = (function () {
         // Le temps que l'outil dessine : la saisie se compte à partir de là.
         setTimeout(function () {
           comptaPosee = { id: c.id, exo: c.exo, siren: c.siren, fin: e.fin };
-          comptaTouche = false;
+          if (neuf) comptaTouche = false;
           document.dispatchEvent(new Event("mini-outils-depot"));   // l'exemple est remplacé
           comptaCharge = false;
-          if (window.MiniDossiers && window.MiniDossiers.nouveauDepart) window.MiniDossiers.nouveauDepart();
+          if (neuf && window.MiniDossiers && window.MiniDossiers.nouveauDepart) window.MiniDossiers.nouveauDepart();
           document.dispatchEvent(new CustomEvent("compta-chargee"));
           if (navig) exerciceNavigateur(comptaOuverte() || c); else peintComptaIci();
         }, 400);
@@ -4387,6 +4396,22 @@ window.MiniOutils = (function () {
       }
     }).catch(function () { comptaCharge = false; peintComptaIci(); notifie("La comptabilité ouverte n'a pas pu être chargée ici. Rechargez la page, ou ouvrez à nouveau le fichier dans le menu.", { erreur: true, duree: 9000 }); });
   }
+  // Pour un outil qui la reprend à la demande : l'exercice choisi, puis ceux qui le précèdent sans trou, du plus récent au
+  // plus ancien. Rend { nom, exercices: [{ fichier, fin (jj/mm/aaaa) }] }, ou null si rien n'est ouvert.
+  function fichiersCompta(combien) {
+    var c = comptaOuverte();
+    if (!c) return Promise.resolve(null);
+    var rangs = [c.exo];
+    for (var k = c.exo + 1; k < c.exercices.length && rangs.length < combien; k++) {
+      var trou = rangJour(c.exercices[k - 1].debut) - rangJour(c.exercices[k].fin);
+      if (c.exercices[k].hors || !(trou > 0 && trou <= 62)) break;
+      rangs.push(k);
+    }
+    return Promise.all(rangs.map(function (k) { return baseCompta("readonly", function (m) { return m.get(c.id + "/" + k); }); })).then(function (l) {
+      if (!l[0]) { perdCompta(); return null; }
+      return { nom: c.nom, exercices: l.filter(Boolean).map(function (f, i) { return { fichier: f, fin: jourRang(c.exercices[rangs[i]].fin) }; }) };
+    });
+  }
   function perdCompta() {
     comptaCharge = false;
     noteCompta(null); tientCompta("");
@@ -4404,12 +4429,13 @@ window.MiniOutils = (function () {
       z.id = "compta-ici"; z.className = "compta-ici"; z.setAttribute("role", "status");
       repere.parentNode.insertBefore(z, repere);
     }
-    var posee = !!c && !!comptaPosee && comptaPosee.id === c.id && comptaPosee.exo === c.exo, exo = c ? c.nom + ", " + nomExercice(c, c.exo).toLowerCase() : "";
+    var demande = COMPTA_A_LA_DEMANDE.indexOf(pageCourante()) !== -1;
+    var posee = !!c && (demande || !!comptaPosee && comptaPosee.id === c.id && comptaPosee.exo === c.exo), exo = c ? c.nom + ", " + nomExercice(c, c.exo).toLowerCase() : "";
     z.className = "compta-ici" + (posee || comptaCharge ? " posee" : "");
     z.innerHTML = icone("livre", 16) + "<p></p>";
     z.querySelector("p").textContent = comptaOccupe ? "Lecture de la comptabilité en cours…" :
       !c ? (comptaFermee ? "Comptabilité fermée : ce résultat reste affiché jusqu'à ce que vous quittiez la page." : "Aucune comptabilité ouverte. Un FEC ou une sauvegarde .cds ouvert ici suit d'un outil à l'autre.") :
-      (comptaCharge ? "Chargement de la comptabilité ouverte : " : posee ? "Depuis la comptabilité ouverte : " : "Comptabilité ouverte, non chargée ici : ") + exo + ".";
+      (comptaCharge ? "Chargement de la comptabilité ouverte : " : demande ? "Comptabilité ouverte : " : posee ? "Depuis la comptabilité ouverte : " : "Comptabilité ouverte, non chargée ici : ") + exo + "." + (demande ? " Reprenez-la dans la société de votre choix avec « Importer les comptes »." : "");
     if (comptaOccupe || comptaCharge || posee) return;
     var b = document.createElement("button");
     b.type = "button"; b.className = "btn ghost"; b.textContent = c ? "Charger la comptabilité ouverte" : "Ouvrir une comptabilité";
@@ -4429,6 +4455,7 @@ window.MiniOutils = (function () {
     if (!zone) return;
     var bloc = $("compta"), bouton = $("compta-bandeau");
     $("menu").classList.toggle("compta-pleine", !!c);
+    document.documentElement.classList.toggle("compta-ouverte", !!c);
     bloc.className = "compta" + (c ? "" : " vierge") + (comptaOccupe ? " occupe" : "") + (anime ? " anime" : "");
     bouton.innerHTML = icone("livre", 16) + "<span></span>";
     bouton.querySelector("span").textContent = c ? c.nom : "Ouvrir une comptabilité";
@@ -4512,7 +4539,7 @@ window.MiniOutils = (function () {
     var oublie = function () { if (!comptaCharge && comptaPosee) { comptaPosee = null; peintComptaIci(); } };
     ["mini-outils-depot", "mini-outils-reinitialise", "mini-outils-vide"].forEach(function (t) { document.addEventListener(t, oublie); });
     document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("#vider")) oublie(); });
-    if (autre || !comptaOuverte()) { peintComptaIci(); return; }
+    if (autre || !comptaOuverte() || COMPTA_A_LA_DEMANDE.indexOf(pageCourante()) !== -1) { peintComptaIci(); return; }
     // Une fois l'outil et ses dossiers installés : son état de départ est alors connu.
     var essais = 0;
     (function attend() {
@@ -6089,7 +6116,7 @@ window.MiniOutils = (function () {
            decale: decale, dateFr: dateFr, copierTexte: copierTexte, pressePapiers: pressePapiers, fete: fete, tempsGagne: tempsGagne, verifieVersion: verifieVersion, rendre: rendre, texteACopier: texteACopier, texteLignes: texteLignes, brancher: brancher,
            annuaire: annuaire, entrepriseParSiren: entrepriseParSiren, sirenValide: sirenLuhn, sigleForme: sigleForme, avecForme: avecForme,
            envoieScanner: envoieScanner, outilsFec: outilsFec, ouvreAvecFec: ouvreAvecFec, fichierExercice: fichierExercice, fenetreLocal: fenetreLocal, brancheLocal: brancheLocal, aLaLigne: aLaLigne, afficheNote: afficheNote, calculs: calculs,
-           comptaAffichee: comptaAffichee, exerciceCompta: exerciceCompta, TRACE_COMPTE: TRACE_COMPTE, pastilleCompte: pastilleCompte, figureCompte: figureCompte, avatar: avatar, AVATARS: AVATARS, pastille: pastille, couleurCompte: couleurCompte, PALETTE: PALETTE, touches: touches, notifie: notifie, annulable: annulable, porteSaisies: porteSaisies, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, menuIci: menuIci, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, naviguerFec: naviguerFec, naviguerEcriture: naviguerEcriture, fichiersTransmis: fichiersTransmis, ficheImpression: ficheImpression, feuilleImpression: feuilleImpression, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
+           comptaAffichee: comptaAffichee, comptaOuverte: comptaOuverte, fichiersCompta: fichiersCompta, exerciceCompta: exerciceCompta, TRACE_COMPTE: TRACE_COMPTE, pastilleCompte: pastilleCompte, figureCompte: figureCompte, avatar: avatar, AVATARS: AVATARS, pastille: pastille, couleurCompte: couleurCompte, PALETTE: PALETTE, touches: touches, notifie: notifie, annulable: annulable, porteSaisies: porteSaisies, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, menuIci: menuIci, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, naviguerFec: naviguerFec, naviguerEcriture: naviguerEcriture, fichiersTransmis: fichiersTransmis, ficheImpression: ficheImpression, feuilleImpression: feuilleImpression, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
            // Outils PRO : { cle (nom de la page sans « .html », utilisé dans la table « acces »), nom, fichier }.
            // Le wiki et ses fiches comptent pour un seul accès ; ses autres pages PRO (Bibliothèque de mails) ont le leur.
            outilsPro: OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD, REFERENTIEL, WIKI_OUTIL, WIKI.filter(function (o) { return o.fichier !== "wiki.html"; })).filter(function (o) { return o.pro; }).map(function (o) {
