@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.229.0";
+  var VERSION = "1.230.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -5605,7 +5605,57 @@ window.MiniOutils = (function () {
     return bloc;
   }
 
+  // ---------- Navigateur de référence (1.230.0), un « open popup » ----------
+  // « Open popup » : la petite fenêtre bleue affichée à l'ouverture (styles dialog.presentation, commun.css).
+  // Le site est conçu et contrôlé sur Chrome. Avec un autre navigateur, une fenêtre bleue le dit à l'ouverture du site :
+  // même dessin que la présentation de Minotaure, 30 secondes, une fois par session (onglet), et plus du tout après
+  // « Ne plus afficher ». Rend le nom du navigateur, ou "" pour Chrome (ordinateur, Android, iPhone) et Chromium.
+  function autreNavigateur() {
+    var ua = navigator.userAgent, marques = ((navigator.userAgentData || {}).brands || []).map(function (b) { return b.brand; });
+    var noms = [[/Edg(e|A|iOS)?\//, "Edge"], [/OPR\/|OPiOS|Opera/, "Opera"], [/SamsungBrowser/, "Samsung Internet"], [/YaBrowser/, "Yandex"], [/Vivaldi/, "Vivaldi"],
+      [/DuckDuckGo|Ddg\//, "DuckDuckGo"], [/Firefox|FxiOS/, "Firefox"], [/CriOS|Chrome\/|Chromium/, ""], [/Version\/.*Safari\//, "Safari"]];
+    if (marques.indexOf("Brave") !== -1 || navigator.brave) return "Brave";
+    for (var i = 0; i < noms.length; i++) if (noms[i][0].test(ua)) {
+      if (noms[i][1]) return noms[i][1];
+      return marques.some(function (b) { return !/Chrom|Not.*Brand/i.test(b); }) ? "un autre navigateur" : "";
+    }
+    return "un autre navigateur";
+  }
+  function conseilChrome() {
+    var VU = "fil-ariane-chrome-vu", JAMAIS = "fil-ariane-chrome-jamais", nom = autreNavigateur(), DUREE = 30;
+    try {
+      if (!nom || window.top !== window || /[?&]fenetre(=|&|$)/.test(location.search) || sessionStorage.getItem(VU) || localStorage.getItem(JAMAIS)) return;
+    } catch (e) { return; }   // stockage indisponible : le conseil reviendrait à chaque page
+    if (!window.HTMLDialogElement) return;
+    var d = document.createElement("dialog"), reste = DUREE, horloge = null, connu = nom !== "un autre navigateur";
+    d.className = "presentation conseil-chrome"; d.setAttribute("aria-labelledby", "chromeTitre");
+    d.innerHTML = '<button type="button" class="mino-croix" aria-label="Fermer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
+      '<span class="mino-temps" aria-hidden="true"></span><div class="mino-defile" tabindex="0" role="group" aria-label="Navigateur de référence">' +
+      '<div class="mino-scene"><img src="images/ariane-kauffmann.webp" width="960" height="830" alt="Tableau en bleu : Ariane, étendue sur un lit de repos, une main tendue vers la mer, l\'autre au front."></div>' +
+      '<div class="mino-texte"><h2 id="chromeTitre">N\'abandonnez pas <em>Ariane</em></h2>' +
+      "<p><strong>Le navigateur de référence du site est Chrome.</strong> Les outils sont conçus et contrôlés avec lui.</p>" +
+      "<p>Avec " + nom + ", l'affichage et certaines fonctions peuvent être différents. Avant de changer, exportez vos dossiers : ils restent dans ce navigateur.</p>" +
+      '<div class="conseil-actions"><a href="https://www.google.com/intl/fr/chrome/" target="_blank" rel="noopener noreferrer">Télécharger Chrome</a><button type="button">Continuer' + (connu ? " avec " + nom : "") + "</button></div>" +
+      '<button type="button" class="conseil-jamais">Ne plus afficher</button>' +
+      '<p class="mino-credit">Tableau d\'Angelica Kauffmann, «\u00a0Ariane abandonnée par Thésée\u00a0», 1774, teinté en bleu.</p></div></div>';
+    var f = d.querySelector(".mino-defile"), dit = function () { d.querySelector(".mino-temps").textContent = Math.ceil(reste) + " s"; }, ferme = function () { d.close(); };
+    f.addEventListener("scroll", function () { f.style.setProperty("--y", (f.scrollTop * 440 / f.clientWidth).toFixed(1)); });
+    d.addEventListener("click", function (e) { if (e.target === d) ferme(); });
+    d.querySelector(".mino-croix").addEventListener("click", ferme);
+    d.querySelector(".conseil-actions button").addEventListener("click", ferme);
+    d.querySelector(".conseil-jamais").addEventListener("click", function () { try { localStorage.setItem(JAMAIS, "1"); } catch (e) { /* il reviendra */ } ferme(); });
+    d.addEventListener("close", function () { clearInterval(horloge); d.remove(); });
+    // Après l'écran de chargement, et jamais par-dessus une autre fenêtre.
+    (function attend() {
+      if (document.getElementById("chargement") || document.hidden || document.querySelector("dialog[open]")) { setTimeout(attend, 300); return; }
+      try { sessionStorage.setItem(VU, "1"); } catch (e) { return; }
+      document.body.appendChild(d); dit(); d.showModal(); f.focus({ preventScroll: true, focusVisible: false });
+      horloge = setInterval(function () { if (document.hidden) return; reste -= .25; dit(); if (reste <= 0) ferme(); }, 250);
+    })();
+  }
+
   lienPage();
+  document.addEventListener("DOMContentLoaded", conseilChrome);
   // Après la réinitialisation (qui relève les données de départ au même moment).
   document.addEventListener("DOMContentLoaded", recoitScanner);
   document.addEventListener("DOMContentLoaded", recoitFichiers);

@@ -2244,3 +2244,49 @@ body.aide-ouverte:not(.aide-pousse) #panneau-aide { z-index: 42; box-shadow: var
     padding: 8px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--rayon-l); box-shadow: var(--ombre-bulle); }
 }
 @media (min-width: 821px) and (max-width: 1180px) { body.menu-ferme.avec-filtres #menu .recherche-menu { width: 180px; } }
+/* « Open popup » : fenêtre bleue de 30 secondes à l'ouverture. Présentation de Minotaure (minotaure.html) et navigateur de
+   référence (conseilChrome, commun.js). Le tableau (G. F. Watts, 1885, domaine public) reste
+   en arrière quand le texte défile (--y : hauteur défilée, pour une fenêtre de 440 de large). */
+dialog.presentation { width: min(440px, calc(100vw - 32px)); max-height: min(702px, calc(100dvh - 32px)); padding: 0; overflow: hidden; border: 1px solid color-mix(in srgb, var(--on-blue) 30%, var(--blue)); border-radius: 12px; background: var(--blue); color: var(--on-blue); box-shadow: var(--ombre-bulle); }
+dialog.presentation[open] { display: flex; flex-direction: column; }
+dialog.presentation::backdrop { background: var(--voile-fenetre); }
+.mino-defile { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-color: color-mix(in srgb, var(--on-blue) 45%, transparent) transparent; }
+.mino-defile:focus-visible { outline: 2px solid var(--on-blue); outline-offset: -4px; border-radius: 12px; }
+.mino-scene { position: relative; overflow: hidden; aspect-ratio: 440 / 340; background: var(--bleu-nuit); }
+.mino-scene img { position: absolute; left: 0; top: 0; width: 100%; height: auto; transform: translateY(calc(min(var(--y, 0) * .42 - 118, 0) / 517.5 * 100%)); }
+.mino-scene::after { content: ""; position: absolute; inset: 62% 0 0; background: linear-gradient(transparent, var(--blue)); }
+.mino-texte { position: relative; padding: 10px 26px 22px; background: var(--blue); font-size: 15px; line-height: 1.5; }
+.mino-texte h2 { margin: 0 0 10px; font-size: 26px; font-weight: 500; letter-spacing: -0.02em; line-height: 1.15; color: inherit; }
+.mino-texte h2 em { font-family: var(--serif); font-weight: 400; font-size: 1.12em; }
+.mino-texte p { margin: 0 0 12px; } .mino-texte ul { margin: 0 0 12px; padding: 0; list-style: none; }
+.mino-texte li { padding: 9px 0; border-top: 1px solid color-mix(in srgb, var(--on-blue) 28%, transparent); }
+.mino-texte .mino-defi { padding: 12px 14px; border-radius: var(--rayon-m); background: var(--on-blue); color: var(--blue); } .mino-defi strong { display: block; } .mino-defi strong:first-child { font-size: 17px; } .mino-defi strong:last-child { margin-top: 6px; }
+.mino-texte .mino-credit { margin: 0; font-size: 12px; color: var(--on-blue-muted); }
+.presentation .mino-croix { position: absolute; z-index: 2; top: 8px; right: 8px; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--rayon-bouton); background: color-mix(in srgb, var(--bleu-nuit) 45%, transparent); color: var(--on-blue); cursor: pointer; }
+.mino-temps { position: absolute; z-index: 2; top: 8px; left: 8px; padding: 6px 12px; border-radius: var(--rayon-bouton); background: color-mix(in srgb, var(--bleu-nuit) 45%, transparent); font-size: 14px; font-variant-numeric: tabular-nums; line-height: 1.4; pointer-events: none; }
+.presentation .mino-croix:hover { background: var(--bleu-nuit); }
+.presentation button:focus-visible { outline: 2px solid var(--on-blue); outline-offset: 2px; }
+/* Téléphone : présentation en plein écran, qui défile du bout du doigt ; la page derrière ne bouge pas. */
+@media (max-width: 819px) {
+  dialog.presentation { position: fixed; inset: 0; width: 100%; max-width: none; height: 100%; max-height: none; margin: 0; border: 0; border-radius: 0; }
+  .mino-defile { -webkit-overflow-scrolling: touch; touch-action: pan-y; padding-bottom: env(safe-area-inset-bottom); } .mino-defile:focus-visible { border-radius: 0; }
+  .presentation .mino-croix { top: calc(8px + env(safe-area-inset-top)); width: 52px; height: 52px; } .mino-temps { top: calc(8px + env(safe-area-inset-top)); }
+  .mino-texte { font-size: 17px; }
+  html:has(dialog.presentation[open]) { overflow: hidden; }
+}
+@media (prefers-reduced-motion: reduce) { .mino-scene img { transform: translateY(-22.8%); } }
+/* Navigateur de référence : Ariane abandonnée par Thésée (Angelica Kauffmann, 1774, domaine public), les deux bras visibles. */
+.conseil-chrome .mino-scene img { transform: translateY(calc(min(var(--y, 0) * .1 - 14, 0) / 380.4 * 100%)); }
+.conseil-chrome .mino-scene::after { inset: 70% 0 0; }
+.conseil-chrome .conseil-actions { display: flex; flex-wrap: wrap; gap: 10px; margin: 18px 0 6px; }
+.conseil-chrome .conseil-actions > * { flex: 1 1 170px; display: flex; align-items: center; justify-content: center; min-height: 44px; box-sizing: border-box; padding: 8px 14px; border: 1px solid var(--on-blue); border-radius: var(--rayon-bouton);
+  background: none; color: var(--on-blue); font: inherit; font-weight: 500; text-align: center; text-decoration: none; cursor: pointer; }
+.conseil-chrome .conseil-actions > a { background: var(--on-blue); color: var(--blue); }
+.conseil-chrome .conseil-actions > button:hover { background: color-mix(in srgb, var(--on-blue) 14%, transparent); }
+.conseil-chrome .conseil-jamais { display: block; min-height: 44px; margin: 0 auto 4px; padding: 0 12px; border: 0; background: none; color: var(--on-blue); font: inherit; font-size: 14px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.conseil-chrome a:focus-visible { outline: 2px solid var(--on-blue); outline-offset: 2px; }
+@media (max-width: 819px) { .conseil-chrome .conseil-actions > *, .conseil-chrome .conseil-jamais { min-height: 52px; } .conseil-chrome .conseil-jamais { font-size: 16px; } }
+/* Écran bas : tableau moins haut, pour garder les boutons à l'écran. */
+@media (min-width: 820px) and (max-height: 700px) { .conseil-chrome .mino-scene { aspect-ratio: 440 / 250; } .conseil-chrome .mino-scene img { transform: translateY(-9%); } }
+@media (prefers-reduced-motion: reduce) { .conseil-chrome .mino-scene img { transform: translateY(-3.7%); } }
+@media print { .conseil-chrome { display: none; } }
