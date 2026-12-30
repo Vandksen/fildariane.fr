@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.235.0";
+  var VERSION = "1.236.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -2989,10 +2989,17 @@ window.MiniOutils = (function () {
   function barreOutil() {
     var nom = (location.pathname.split("/").pop() || "index.html"), pdfs = nom in BARRE_OUTILS ? BARRE_OUTILS[nom] : BARRE_DEFAUT;
     if (!pdfs || !document.getElementById("contenu") || document.getElementById("barreActions")) return;
+    var sansDossier = 0;
     (function quandDossiers(essais) {
       var D = window.MiniDossiers;
       // dossiers.js, puis son installation sur la page (encadré « Dossier » de l'outil) : attendus 10 s au plus.
-      if (!D || !D.outilPresent || !D.outilPresent()) { if (essais < 100) setTimeout(function () { quandDossiers(essais + 1); }, 100); return; }
+      if (!D || !D.outilPresent || !D.outilPresent()) {
+        // Outil sans dossier (Récapitulatif des CA3) : dossiers.js, chargé depuis 1,5 s, ne s'y installe pas. L'onglet
+        // « Excel » seul, sauf dans un espace client.
+        if (D && ++sansDossier === 15 && window.donneesExcel && !document.body.classList.contains("espace-client") && !document.getElementById("barreActions")) ongletExcel(barreActions());
+        if (essais < 100) setTimeout(function () { quandDossiers(essais + 1); }, 100);
+        return;
+      }
       if (document.getElementById("barreActions")) return;
       var barre = barreActions();
       var sauvegarder = function () {
@@ -3014,6 +3021,7 @@ window.MiniOutils = (function () {
         var suit = function () {
           presents.forEach(function (b, i) { onglet.lignes[i].disabled = b.disabled; });
           onglet.disabled = presents.every(function (b) { return b.disabled; });
+          onglet.title = onglet.disabled ? "Pas encore de résultat : complétez les saisies" : "";
           if (onglet.disabled) barre.ferme(false);
         };
         suit();
@@ -3057,7 +3065,7 @@ window.MiniOutils = (function () {
       action: function () { if (propre) propre.click(); else exporteExcel(barre); } }].concat(modeles ? [{ titre: "Modèles du cabinet", texte: "Tableau de passage, I100 et détail", etiquette: "3 onglets", icone: "tableau", action: function () { modeles.click(); } }] : []));
     var suit = function () {
       var non = propre ? propre.disabled : !donneesExcel();
-      if (onglet.disabled !== non) { onglet.disabled = non; onglet.lignes.forEach(function (l) { l.disabled = non; }); if (non) barre.ferme(false); }
+      if (onglet.disabled !== non) { onglet.disabled = non; onglet.title = non ? "Pas encore de résultat : complétez les saisies" : ""; onglet.lignes.forEach(function (l) { l.disabled = non; }); if (non) barre.ferme(false); }
     }, minuteur = null, bientot = function () { clearTimeout(minuteur); minuteur = setTimeout(suit, 250); };
     suit();
     // Le résultat change avec la saisie, un dépôt de fichier ou un dossier ouvert : l'onglet suit les écritures et les montants affichés.
@@ -3110,6 +3118,7 @@ window.MiniOutils = (function () {
       var url = URL.createObjectURL(new Blob([c.octets], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })), a = document.createElement("a");
       a.href = url; a.download = c.nom;
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      notifie("Classeur « " + c.nom + " » téléchargé.");
     }).catch(function (e) { if (barre) barre.message("Classeur Excel non créé : " + (e && e.message || "erreur inattendue")); });
   }
 

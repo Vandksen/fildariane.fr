@@ -685,7 +685,7 @@
       doc: doc,
       section: function (texte) {
         place(60);   // le titre de section ne reste pas seul en bas de page
-        y += 30;
+        y += o.sans && y <= 66 ? 14 : 30;   // en haut d'une page de suite, pas de blanc inutile
         var titreSection = texte.toUpperCase(), tSection = corpsPour(titreSection, D - G, 8, 6.5, true);
         couperNet(titreSection, D - G, tSection, true).forEach(function (t, k) {
           if (k) y += 10;
@@ -850,7 +850,7 @@
         return doc;
       },
       octets: function () { return f.fin().octets(); },
-      telecharger: function (nom) { f.fin().telecharger(nom); }
+      telecharger: function (nom) { f.fin().telecharger(f.fichier ? nomFichier(f.fichier) + ".pdf" : nom); }   // même nom que le classeur Excel
     };
     // Lignes du raisonnement (excel.js, x.pdf()), à la largeur de la page : les mêmes que dans le classeur Excel.
     var raisonnement = function (lignes, largeurs) {
@@ -882,24 +882,32 @@
         y += p.haut;
         if (s.entete || s.bord) doc.trait(G, y, D, y);
       };
+      // Hauteur à garder d'un seul tenant à partir de la ligne i : un titre avec ses deux premières lignes de contenu, et
+      // jamais une ou deux lignes seules à la fin d'un tableau.
+      var tenant = function (i) {
+        var st = function (k) { return lignes[k] && lignes[k].cellules[0] && lignes[k].cellules[0].style; }, s = st(i), k = i, fin, h = 0;
+        var tete = function (y) { return !y || y.titre || y.etape || y.pourquoi || y.entete || y.sousTitre || s.titre && y.note; };
+        while (k < lignes.length - 1 && tete(st(k))) k++;
+        for (fin = k; st(fin + 1); fin++);
+        for (k = fin - k < 3 ? fin : k > i ? k + 1 : i; k >= i; k--) h += !st(k) ? 8 : lignes[k].coupe === true ? 0 : prepare(lignes[k]).haut;
+        return h;
+      };
       lignes.forEach(function (l, i) {
         var c = l.cellules[0], s = c && c.style;
         if (!c) { y += dansTableau ? 8 : 0; dansTableau = false; return; }
-        if (s.titre) { dansTableau = false; ouvert = null; place(110); f.section0(c.texte); return; }
+        if (s.titre) { dansTableau = false; ouvert = null; place(Math.max(110, 30 + tenant(i))); f.section0(c.texte); return; }
         if (l.coupe) { if (l.coupe === true) return; l = { cellules: [{ c: 0, l: largeurs.length, texte: l.coupe, style: { note: 1 } }] }; s = l.cellules[0].style; }
         if (l.pdf) l = { cellules: [Object.assign({}, c, { texte: l.pdf })] };
         if (s.reponse) { f.total(c.texte, l.cellules[1].texte); y += 4; return; }
         dansTableau = true;
-        // Un titre d'étape, un en-tête ou un sous-titre ne reste pas seul en bas de page.
-        var h = prepare(l).haut, suite = 0;
-        for (var k = i + 1, q = s; k < lignes.length && (q.etape || q.pourquoi || q.entete || q.sousTitre) && lignes[k].cellules.length; k++) { suite += prepare(lignes[k]).haut; q = lignes[k].cellules[0].style; }
-        if (y + h + suite > BAS) { saut(); if (ouvert && s.bord) ecrit(ouvert); }
+        if (y + tenant(i) > BAS) { saut(); if (ouvert && s.bord) ecrit(ouvert); }
         ouvert = s.entete ? l : s.bord ? ouvert : null;
         ecrit(l);
       });
     };
     if (o.sans) {
       var modele = window.MiniOutils && window.MiniOutils.raisonnement ? window.MiniOutils.raisonnement() : null;
+      if (modele) f.fichier = modele.fichier;
       if (modele) didactique(f, modele, o.sans, raisonnement);
     }
     return f;
@@ -931,6 +939,11 @@
     };
     ["ligne", "total", "tableau", "filet", "garde"].forEach(function (k) { var g = f[k]; f[k] = function () { return muet ? f : g.apply(f, arguments); }; });
     ["texte", "paragraphe"].forEach(function (k) { var g = f[k]; f[k] = function (t) { if (!muet) return g.apply(f, arguments); if (!deja[serre(t)]) { deja[serre(t)] = 1; phrases.push(t); } return f; }; });
+    // Déjà écrits par le raisonnement : la réponse, dans l'identification, et la même écriture comptable.
+    var rep = L.map(function (l) { return l.cellules; }).filter(function (c) { return c[0] && c[0].style.reponse; })[0], total = f.total, ecritures = f.ecritures;
+    var cle = function (l) { return JSON.stringify((l || []).map(function (e) { return [e.date, e.compte, e.debit, e.credit]; })); };
+    f.total = function (nom, valeur) { return !ecritLe && rep && serre(valeur) === serre(rep[1].texte) ? f : total(nom, valeur); };
+    f.ecritures = function (liste, affiche) { return modele.ecritures.length && cle(liste) === cle(modele.ecritures) ? f : ecritures(liste, affiche); };
     var acheve = function () {
       if (acheveLe) return;
       acheveLe = true; corps(); muet = false;

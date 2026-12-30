@@ -111,6 +111,7 @@ window.MiniDossiers = (function () {
   // jointe « fil-ariane.ariane » (voir pdf.js), compressée ou non si un autre logiciel l'a réenregistré.
   function estPdf(fichier) { return /\.pdf$/i.test(fichier.name || "") || fichier.type === "application/pdf"; }
   function lisFichier(fichier) {
+    if (/\.xls[xm]?$/i.test(fichier.name || "")) return Promise.reject(new Error("un classeur Excel ne se réimporte pas. Prenez le justificatif PDF du même calcul (même nom), ou un fichier « .ariane » fait avec « Exporter »"));
     if (!estPdf(fichier)) return fichier.text();
     return fichier.arrayBuffer().then(function (tampon) {
       var octets = new Uint8Array(tampon), texte = "";
