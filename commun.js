@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.241.2";
+  var VERSION = "1.242.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -467,36 +467,43 @@ window.MiniOutils = (function () {
   function pastille(code) { return '<i class="pastille-compte" style="--pastille:' + (/^#[0-9A-F]{6}$/.test(code) ? code : PALETTE[0].code) + '" aria-hidden="true"></i>'; }
   // Avatars des comptes : visages de tableaux du domaine public (images/avatars) : [fichier, personnage, peintre et date].
   var AVATARS = [
-    ["adonis", "Adonis", "Pierre Paul Rubens, vers 1635"], ["adonis-2", "Adonis", "Joos de Pape, 1629"], ["alcyone", "Alcyone", "Christoffer Wilhelm Eckersberg, 1813"],
-    ["andromaque", "Andromaque", "Pierre Paul Prud'hon, 1813-1824"], ["aphrodite-2", "Aphrodite", "Alessandro Turchi, vers 1640"], ["aphrodite-4", "Aphrodite", "Sandro Botticelli, vers 1485"],
-    ["aphrodite-5", "Aphrodite", "Titien, vers 1534"], ["apollon", "Apollon", "John William Waterhouse, 1908"], ["apollon-2", "Apollon", "Charles Meynier, 1798"],
-    ["ares", "Arès", "Rembrandt"], ["ares-2", "Arès", "Pompeo Batoni, 1776"], ["ares-3", "Arès", "Pierre Paul Rubens, vers 1620"],
-    ["ariane-1", "Ariane", "Evelyn De Morgan, 1877"], ["ariane-2", "Ariane", "Guido Reni, vers 1620"], ["ariane-4", "Ariane", "Gerard de Lairesse, vers 1680"],
+    ["achille", "Achille", "Benjamin West, 1804"], ["adonis", "Adonis", "Pierre Paul Rubens, vers 1635"], ["adonis-2", "Adonis", "Joos de Pape, 1629"],
+    ["alcyone", "Alcyone", "Christoffer Wilhelm Eckersberg, 1813"], ["andromaque", "Andromaque", "Pierre Paul Prud'hon, 1813-1824"], ["aphrodite-2", "Aphrodite", "Alessandro Turchi, vers 1640"],
+    ["aphrodite-4", "Aphrodite", "Sandro Botticelli, vers 1485"], ["aphrodite-5", "Aphrodite", "Titien, vers 1534"], ["apollon", "Apollon", "John William Waterhouse, 1908"],
+    ["apollon-2", "Apollon", "Charles Meynier, 1798"], ["ares", "Arès", "Rembrandt"], ["ares-2", "Arès", "Pompeo Batoni, 1776"],
+    ["ares-3", "Arès", "Pierre Paul Rubens, vers 1620"], ["ares-4", "Arès", "Giovanni Francesco Romanelli"], ["ariane-1", "Ariane", "Evelyn De Morgan, 1877"],
+    ["ariane-2", "Ariane", "Guido Reni, vers 1620"], ["ariane-4", "Ariane", "Gerard de Lairesse, vers 1680"], ["ariane-5", "Ariane", "Herbert James Draper"],
     ["arion", "Arion", "William Bouguereau, 1855"], ["artemis", "Artémis", "Pierre Paul Rubens, vers 1615"], ["artemis-2", "Artémis", "Simon Vouet, vers 1640"],
-    ["athena", "Athéna", "Alessandro Turchi, vers 1640"], ["athena-2", "Athéna", "Ferdinand Bol, 1663"], ["athena-3", "Athéna", "Gustav Klimt, 1898"],
-    ["bacchante", "Bacchante", "William Bouguereau, 1855"], ["bacchus", "Bacchus", "Guido Reni, vers 1620"], ["bacchus-2", "Bacchus", "Giovanni Antonio Pellegrini, années 1720"],
-    ["bacchus-3", "Bacchus", "Gerard de Lairesse, vers 1680"], ["bacchus-4", "Bacchus", "Caravage, vers 1598"], ["belle-dame", "Belle Dame", "John William Waterhouse, 1893"],
-    ["bellone", "Bellone", "Rembrandt, 1633"], ["calliope", "Calliope", "Charles Meynier, 1798"], ["callisto", "Callisto", "Jacob de Wit, 1727"],
-    ["calypso", "Calypso", "Angelica Kauffmann, 1783"], ["calypso-2", "Calypso", "Gerard de Lairesse, vers 1680"], ["calypso-3", "Calypso", "Gerard de Lairesse, vers 1680"],
-    ["chariclee", "Chariclée", "anonyme, vers 1660"], ["circe", "Circé", "John William Waterhouse, 1911"], ["clio-1", "Clio", "Charles Meynier, 1800"],
-    ["clio-2", "Clio", "Camille Corot, vers 1865"], ["dame-aux-roses", "Dame aux roses", "John William Waterhouse, 1908"], ["dame-de-shalott", "Dame de Shalott", "John William Waterhouse, 1888"],
+    ["atalante-2", "Atalante", "John William Godward, 1908"], ["athena", "Athéna", "Alessandro Turchi, vers 1640"], ["athena-2", "Athéna", "Ferdinand Bol, 1663"],
+    ["athena-3", "Athéna", "Gustav Klimt, 1898"], ["bacchante", "Bacchante", "William Bouguereau, 1855"], ["bacchus", "Bacchus", "Guido Reni, vers 1620"],
+    ["bacchus-2", "Bacchus", "Giovanni Antonio Pellegrini, années 1720"], ["bacchus-3", "Bacchus", "Gerard de Lairesse, vers 1680"], ["bacchus-4", "Bacchus", "Caravage, vers 1598"],
+    ["belle-dame", "Belle Dame", "John William Waterhouse, 1893"], ["bellone", "Bellone", "Rembrandt, 1633"], ["calliope", "Calliope", "Charles Meynier, 1798"],
+    ["callisto", "Callisto", "Jacob de Wit, 1727"], ["calypso", "Calypso", "Angelica Kauffmann, 1783"], ["calypso-2", "Calypso", "Gerard de Lairesse, vers 1680"],
+    ["calypso-3", "Calypso", "Gerard de Lairesse, vers 1680"], ["chariclee", "Chariclée", "anonyme, vers 1660"], ["circe", "Circé", "John William Waterhouse, 1911"],
+    ["clio-1", "Clio", "Charles Meynier, 1800"], ["clio-2", "Clio", "Camille Corot, vers 1865"], ["clymene", "Clymène", "John William Godward, 1892"],
+    ["cytheris", "Cythéris", "John William Godward, 1922"], ["dame-aux-roses", "Dame aux roses", "John William Waterhouse, 1908"], ["dame-de-shalott", "Dame de Shalott", "John William Waterhouse, 1888"],
     ["danae", "Danaé", "Orazio Gentileschi, vers 1623"], ["danaide", "Danaïde", "John William Waterhouse, 1906"], ["dedale", "Dédale", "Antoine van Dyck, 1615-1625"],
-    ["eirene", "Eiréné", "Pompeo Batoni, 1776"], ["enee", "Énée", "Ferdinand Bol, vers 1661-1663"], ["erato", "Érato", "Charles Meynier, 1800"],
-    ["eros-2", "Éros", "Jacques-Louis David, 1817"], ["europe", "Europe", "Johann Heinrich Tischbein, vers 1760"], ["flore", "Flore", "Rembrandt, vers 1654"],
-    ["flore-2", "Flore", "John William Waterhouse, 1891"], ["flore-3", "Flore", "Sandro Botticelli, vers 1480"], ["hebe", "Hébé", "Gustav-Adolphe Diez, 1820-1826"],
-    ["helene", "Hélène", "Johann Heinrich Wilhelm Tischbein, vers 1787"], ["helene-2", "Hélène", "Evelyn De Morgan, 1898"], ["helene-3", "Hélène", "Simon Vouet, 1650"],
-    ["hephaistos", "Héphaïstos", "Dirck van Baburen, 1623"], ["hera", "Héra", "Alessandro Turchi, vers 1640"], ["hermes-2", "Hermès", "Dirck van Baburen, 1623"],
-    ["hypatie", "Hypatie", "Julius Kronberg, 1889"], ["icare-1", "Icare", "Antoine van Dyck, 1615-1625"], ["icare-2", "Icare", "Frederic Leighton, vers 1869"],
-    ["icare-3", "Icare", "Andrea Sacchi, vers 1645"], ["iphigenie", "Iphigénie", "Louis Moritz, 1800-1813"], ["juliette", "Juliette", "John William Waterhouse, 1898"],
-    ["medee", "Médée", "Paulus Bor, vers 1640"], ["menelas", "Ménélas", "Simon Vouet, 1650"], ["minotaure", "Minotaure", "George Frederic Watts, 1885"],
-    ["muse", "Muse", "Le Tintoret"], ["muse-2", "Muse", "William Bouguereau, 1861"], ["nereide", "Néréide", "Evelyn De Morgan, vers 1886"],
-    ["oedipe", "Œdipe", "Fulchran Jean Harriet, 1798"], ["oedipe-2", "Œdipe", "Gustave Moreau, 1864"], ["oreste", "Oreste", "William Bouguereau, 1862"],
-    ["pandore-2", "Pandore", "Alexandre Cabanel, 1873"], ["paris", "Pâris", "Johann Heinrich Wilhelm Tischbein, vers 1787"], ["polymnie", "Polymnie", "Charles Meynier, 1800"],
-    ["poseidon", "Poséidon", "Maarten van Heemskerck, vers 1550-1560"], ["proserpine", "Proserpine", "Dante Gabriel Rossetti, 1874"], ["psyche", "Psyché", "John William Waterhouse, 1904"],
-    ["rhea-silvia", "Rhéa Silvia", "Pierre Paul Rubens, vers 1620"], ["sirene", "Sirène", "John William Waterhouse, 1900"], ["sirene-2", "Sirène", "John William Waterhouse, 1891"],
-    ["sirene-3", "Sirène", "John William Waterhouse, 1891"], ["sphinx", "Sphinx", "Gustave Moreau, 1864"], ["terpsichore", "Terpsichore", "Angelica Kauffmann, vers 1780"],
-    ["thesee-1", "Thésée", "Charles-Édouard Chaise, vers 1791"], ["thesee-2", "Thésée", "anonyme, vers 1750"], ["thisbe", "Thisbé", "John William Waterhouse, 1909"],
-    ["triton", "Triton", "Antoine van Dyck"], ["ulysse", "Ulysse", "Gerard de Lairesse, vers 1680"], ["voyante", "Voyante", "John William Waterhouse, 1902"]
+    ["eirene", "Eiréné", "Pompeo Batoni, 1776"], ["endymion", "Endymion", "Alice Pike Barney, 1910"], ["enee", "Énée", "Ferdinand Bol, vers 1661-1663"],
+    ["erato", "Érato", "Charles Meynier, 1800"], ["eros-2", "Éros", "Jacques-Louis David, 1817"], ["europe", "Europe", "Johann Heinrich Tischbein, vers 1760"],
+    ["flore", "Flore", "Rembrandt, vers 1654"], ["flore-2", "Flore", "John William Waterhouse, 1891"], ["flore-3", "Flore", "Sandro Botticelli, vers 1480"],
+    ["galatee", "Galatée", "Anne-Louis Girodet"], ["galatee-2", "Galatée", "Artemisia Gentileschi (attribution)"], ["hebe", "Hébé", "Gustav-Adolphe Diez, 1820-1826"],
+    ["hebe-2", "Hébé", "Jean-Marc Nattier, 1753"], ["helene", "Hélène", "Johann Heinrich Wilhelm Tischbein, vers 1787"], ["helene-2", "Hélène", "Evelyn De Morgan, 1898"],
+    ["helene-3", "Hélène", "Simon Vouet, 1650"], ["hephaistos", "Héphaïstos", "Dirck van Baburen, 1623"], ["hera", "Héra", "Alessandro Turchi, vers 1640"],
+    ["heracles", "Héraclès", "Giuseppe Cammarano, 1835"], ["hermes-2", "Hermès", "Dirck van Baburen, 1623"], ["hypatie", "Hypatie", "Julius Kronberg, 1889"],
+    ["icare-1", "Icare", "Antoine van Dyck, 1615-1625"], ["icare-2", "Icare", "Frederic Leighton, vers 1869"], ["icare-3", "Icare", "Andrea Sacchi, vers 1645"],
+    ["iphigenie", "Iphigénie", "Louis Moritz, 1800-1813"], ["ismenia", "Isménia", "John William Godward, 1908"], ["juliette", "Juliette", "John William Waterhouse, 1898"],
+    ["medee", "Médée", "Paulus Bor, vers 1640"], ["melissa", "Mélissa", "John William Godward, 1898"], ["menelas", "Ménélas", "Simon Vouet, 1650"],
+    ["minotaure", "Minotaure", "George Frederic Watts, 1885"], ["muse", "Muse", "Le Tintoret"], ["muse-2", "Muse", "William Bouguereau, 1861"],
+    ["myrrhina", "Myrrhina", "John William Godward, 1915"], ["nereide", "Néréide", "Evelyn De Morgan, vers 1886"], ["oedipe", "Œdipe", "Fulchran Jean Harriet, 1798"],
+    ["oedipe-2", "Œdipe", "Gustave Moreau, 1864"], ["oreste", "Oreste", "William Bouguereau, 1862"], ["pandore-2", "Pandore", "Alexandre Cabanel, 1873"],
+    ["paris", "Pâris", "Johann Heinrich Wilhelm Tischbein, vers 1787"], ["polymnie", "Polymnie", "Charles Meynier, 1800"], ["pompeienne", "Pompéienne", "John William Godward, 1901"],
+    ["pompeienne-2", "Pompéienne", "John William Godward, 1904"], ["poseidon", "Poséidon", "Maarten van Heemskerck, vers 1550-1560"], ["proserpine", "Proserpine", "Dante Gabriel Rossetti, 1874"],
+    ["psyche", "Psyché", "John William Waterhouse, 1904"], ["rhea-silvia", "Rhéa Silvia", "Pierre Paul Rubens, vers 1620"], ["sirene", "Sirène", "John William Waterhouse, 1900"],
+    ["sirene-2", "Sirène", "John William Waterhouse, 1891"], ["sirene-3", "Sirène", "John William Waterhouse, 1891"], ["sphinx", "Sphinx", "Gustave Moreau, 1864"],
+    ["stesicrate", "Stésicrate", "John William Godward, 1914"], ["terpsichore", "Terpsichore", "Angelica Kauffmann, vers 1780"], ["thesee-1", "Thésée", "Charles-Édouard Chaise, vers 1791"],
+    ["thesee-2", "Thésée", "anonyme, vers 1750"], ["thesee-3", "Thésée", "Angelica Kauffmann"], ["thisbe", "Thisbé", "John William Waterhouse, 1909"],
+    ["triton", "Triton", "Antoine van Dyck"], ["ulysse", "Ulysse", "Gerard de Lairesse, vers 1680"], ["victoire", "Victoire", "Jules Joseph Lefebvre"],
+    ["voyante", "Voyante", "John William Waterhouse, 1902"]
   ].map(function (a) { return { id: a[0], nom: a[1], oeuvre: a[2] }; });
   function avatar(id) { return AVATARS.filter(function (a) { return a.id === id; })[0] || null; }
   // L'avatar choisi par un administrateur ; sans avatar (ou s'il n'existe plus), la pastille de couleur.
