@@ -152,13 +152,9 @@
 <!-- Fenêtre d'import : hors de #contenu, ses champs ne sont pas enregistrés avec le dossier. -->
 <dialog class="fenetre import" id="fenetreImport" aria-labelledby="importTitre">
   <div class="fenetre-corps">
-    <div class="barre"><p class="eyebrow" id="importTitre">Importer la balance ou le FEC</p><button class="fermer" type="button" id="importFermer" aria-label="Fermer" title="Fermer"></button></div>
-    <p class="aide-bloc">Collez la balance copiée depuis le logiciel comptable (une ligne par compte, le numéro puis les montants en fin de ligne), ou déposez le FEC. Les capitaux propres (classe 1) donnent le montant distribuable ; les comptes 455 donnent les comptes courants d'associés, un par compte ou par compte auxiliaire ; les intérêts courus (4558) sont portés sur le compte courant de l'associé s'il est seul, ou nommé dans l'intitulé, sinon signalés comme restant à répartir, de même que les intérêts du compte 6615 qui n'y figurent pas. Si un compte courant du groupe (451) est créditeur, les intérêts du 6615 non lus au 455 restent à répartir : complétez « Intérêts crédités » dans les fiches, ou la ligne « Intérêts revenant au groupe » sous les associés. Rien n'est envoyé.</p>
-    <label class="lecteur-depot" id="importDepot">
-      <input type="file" id="importFichier" class="lecteur-fichier" accept=".txt,.csv,.tsv,.cds,text/plain">
-      <span class="lecteur-titre">Glisser ici le FEC ou une sauvegarde ACDCompta (.cds)</span>
-      <span class="lecteur-sous">ou cliquer pour choisir — fichier texte (.txt), lu dans votre navigateur</span>
-    </label>
+    <div class="barre"><p class="eyebrow" id="importTitre">Coller la balance</p><button class="fermer" type="button" id="importFermer" aria-label="Fermer" title="Fermer"></button></div>
+    <p class="aide-bloc">Collez la balance copiée depuis le logiciel comptable (une ligne par compte, le numéro puis les montants en fin de ligne), ou ouvrez le FEC dans le menu : les montants sont alors repris d'eux-mêmes. Les capitaux propres (classe 1) donnent le montant distribuable ; les comptes 455 donnent les comptes courants d'associés, un par compte ou par compte auxiliaire ; les intérêts courus (4558) sont portés sur le compte courant de l'associé s'il est seul, ou nommé dans l'intitulé, sinon signalés comme restant à répartir, de même que les intérêts du compte 6615 qui n'y figurent pas. Si un compte courant du groupe (451) est créditeur, les intérêts du 6615 non lus au 455 restent à répartir : complétez « Intérêts crédités » dans les fiches, ou la ligne « Intérêts revenant au groupe » sous les associés. Rien n'est envoyé.</p>
+    <div class="lecteur-depot" id="importDepot" hidden><input type="file" id="importFichier" class="lecteur-fichier" accept=".txt,.csv,.tsv,.cds,text/plain"></div>
     <div class="reglages">
       <div><label for="importFormat">Colonnes de montants</label>
         <select id="importFormat"><option value="comparative">Solde N puis solde N-1</option><option value="solde">Un seul solde</option><option value="debitcredit">Débit puis crédit</option></select></div>
@@ -234,7 +230,7 @@
     <section class="panel" id="cadreChiffres">
       <div class="barre">
         <p class="eyebrow">02 — Les chiffres et les documents</p>
-        <div class="actions"><span class="etat" id="etatSauve" role="status"></span><button class="btn ghost" id="exemple" type="button">Charger un exemple</button><button class="btn" id="ouvrirImport" type="button">Importer la balance ou le FEC</button></div>
+        <div class="actions"><span class="etat" id="etatSauve" role="status"></span><button class="btn ghost" id="exemple" type="button">Charger un exemple</button><button class="btn" id="ouvrirImport" type="button">Coller la balance</button></div>
       </div>
       <div class="ja-grille">
         <div class="ja-saisie">
@@ -1307,7 +1303,7 @@
   function lisFichierImport(f) {
     if (!f) return;
     var refus = function (t) { $("importMessage").textContent = t; $("importMessage").classList.add("erreur"); };
-    if (!/\.(txt|csv|tsv)$/i.test(f.name)) { refus("« " + f.name + " » n'est pas un fichier texte : déposez le FEC (.txt), ou collez la balance."); return; }
+    if (!/\.(txt|csv|tsv)$/i.test(f.name)) { refus("« " + f.name + " » n'est pas un fichier texte : ouvrez le FEC (.txt) dans le menu, ou collez la balance."); return; }
     f.arrayBuffer().then(function (t) { fichierFec = { nom: f.name, texte: decode(t) }; $("importTexte").value = ""; apercuImport(); },
       function () { refus("Lecture de « " + f.name + " » impossible : déposez-le à nouveau."); });
   }

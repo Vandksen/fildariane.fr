@@ -350,8 +350,8 @@ body.grand-ecran #resumeDepot, body.grand-ecran .nav-fec ~ *, body.grand-ecran m
     <h1>Navigateur de <em>comptabilité.</em></h1>
     <p class="lead">Parcourez un FEC ou une sauvegarde ACDCompta comme dans votre logiciel de révision : la balance par cycle, puis le grand livre de chaque compte et l'écriture complète de chaque ligne.</p>
     <details class="mode-emploi"><summary class="btn ghost">Comment ça marche</summary>
-      <section><h2>10. Déposer la comptabilité</h2>
-        <p>Déposez une sauvegarde ACDCompta (.cds), qui contient tous les exercices, ou jusqu'à cinq FEC du même dossier. La marche à suivre pour créer la sauvegarde est sous la zone de dépôt.</p>
+      <section><h2>10. Ouvrir la comptabilité</h2>
+        <p>Dans le menu, « Ouvrir une comptabilité » : une sauvegarde ACDCompta (.cds), qui contient tous les exercices, ou jusqu'à cinq FEC du même dossier. Elle suit ensuite dans les autres outils qui lisent un FEC. La marche à suivre pour créer la sauvegarde est sous « Où trouver la sauvegarde dans ACDCompta ? ».</p>
         <p>Le menu placé au-dessus des cycles passe d'un exercice à l'autre.</p>
       </section>
       <section><h2>20. Lire la balance</h2>
@@ -377,18 +377,14 @@ body.grand-ecran #resumeDepot, body.grand-ecran .nav-fec ~ *, body.grand-ecran m
     <div class="resume-depot" id="resumeDepot" hidden>
       <strong id="resumeNom"></strong><span class="detail" id="resumeDetail"></span>
       <span id="rappelCds" hidden>Supprimez le fichier .cds du poste une fois la révision terminée.</span>
-      <button class="btn ghost petit" id="changeFichier" type="button" aria-expanded="false" aria-controls="panneauDepot">Changer de fichier</button>
+      <button class="btn ghost petit" id="changeFichier" type="button" aria-expanded="false" aria-controls="panneauDepot">Détail des fichiers</button>
     </div>
     <section class="panel" id="panneauDepot">
       <div class="champ">
         <label for="dossier">Dossier<span class="aide">Facultatif, repris dans l'enregistrement</span></label>
         <input id="dossier" type="text" value="SAS EXEMPLE FICTIF">
       </div>
-      <label class="lecteur-depot depot-nav" id="depot">
-        <input id="fichier" class="lecteur-fichier" type="file" multiple accept=".txt,.csv,.tsv,.cds,text/plain">
-        <span class="lecteur-titre">Glisser ici une sauvegarde ACDCompta (.cds), ou les FEC du dossier</span>
-        <span class="lecteur-sous">la sauvegarde contient tous les exercices ; sinon, jusqu'à cinq FEC. Lus dans votre navigateur, jamais envoyés</span>
-      </label>
+      <div class="lecteur-depot" id="depot" hidden><input id="fichier" class="lecteur-fichier" type="file" multiple accept=".txt,.csv,.tsv,.cds,text/plain"></div>
       <details class="procedure">
         <summary>Où trouver la sauvegarde dans ACDCompta ?</summary>
         <ol>
@@ -397,7 +393,7 @@ body.grand-ecran #resumeDepot, body.grand-ecran .nav-fec ~ *, body.grand-ecran m
           <li>Dans « Eléments à sauvegarder », choisissez <strong>Dossier</strong>, sans ses documents GED (les pièces numérisées) : le fichier reste léger.</li>
           <li>Dans « Support », indiquez où enregistrer le fichier, par exemple sur votre Bureau. Ne cochez pas « Mot de passe ».</li>
           <li>Cliquez sur <strong>OK</strong>. Dans « Choix des applications », décochez la Paie si elle est proposée, puis <strong>OK</strong>.</li>
-          <li>Glissez dans la zone ci-dessus le fichier obtenu, qui se termine par <strong>.cds</strong>.</li>
+          <li>Glissez dans le menu, sur « Ouvrir une comptabilité », le fichier obtenu, qui se termine par <strong>.cds</strong>.</li>
         </ol>
         <p>La sauvegarde ne modifie pas le dossier. Elle contient toute la comptabilité du client : supprimez le fichier une fois la lecture terminée. Elle ne remplace pas le FEC à remettre à l'administration.</p>
       </details>
@@ -721,7 +717,7 @@ body.grand-ecran #resumeDepot, body.grand-ecran .nav-fec ~ *, body.grand-ecran m
   // Fichier lu : le dépôt se replie sur une ligne, qui dit ce qui est ouvert.
   function deplieDepot(oui) {
     document.body.classList.toggle("fichier-ouvert", oui);
-    $("changeFichier").textContent = oui ? "Replier" : "Changer de fichier";
+    $("changeFichier").textContent = oui ? "Replier" : "Détail des fichiers";
     $("changeFichier").setAttribute("aria-expanded", String(oui));
   }
   function dessineBandeau() {
@@ -757,7 +753,7 @@ body.grand-ecran #resumeDepot, body.grand-ecran .nav-fec ~ *, body.grand-ecran m
   }
 
   // Exercice affiché : rang dans tous (0 : le plus récent).
-  function fixeExercice(k) { exos = tous.slice(k); $("envoisFec").hidden = !exos[0] || !(exos[0].fichier || exos[0].sauvegarde); construitComptes(); dessineExercices(); dessineBoutonControles(); }
+  function fixeExercice(k) { exos = tous.slice(k); M.exerciceCompta(k); $("envoisFec").hidden = !exos[0] || !(exos[0].fichier || exos[0].sauvegarde); construitComptes(); dessineExercices(); dessineBoutonControles(); }
   // Le compte ouvert le reste. Sa ligne choisie est gardée pour le retour ; sinon, même période de l'exercice.
   function afficheExercice(k) {
     if (!tous[k]) return;
@@ -942,7 +938,7 @@ body.grand-ecran #resumeDepot, body.grand-ecran .nav-fec ~ *, body.grand-ecran m
     });
     if (totaux) { ferme("sc"); ferme("cl"); }
     if (!l.length) {
-      var tr = document.createElement("tr"), c = td(tr, exos.length ? "Aucun compte ne répond à ces critères." : "Déposez un FEC ou une sauvegarde pour afficher la balance.", "muet"); c.colSpan = 7; corps.appendChild(tr);
+      var tr = document.createElement("tr"), c = td(tr, exos.length ? "Aucun compte ne répond à ces critères." : "Ouvrez une comptabilité dans le menu pour afficher la balance.", "muet"); c.colSpan = 7; corps.appendChild(tr);
     }
     if (!corps.querySelector("tr.ligne[tabindex='0']")) { var p = corps.querySelector("tr.ligne"); if (p) p.tabIndex = 0; }
     $("copierBalance").disabled = !l.length;
@@ -1127,7 +1123,7 @@ body.grand-ecran #resumeDepot, body.grand-ecran .nav-fec ~ *, body.grand-ecran m
       M.pisteCalcul(td(tot, mt(d - c), "droite"), actif ? { contexte: "Compte " + ouvert, titre: motTotal(), lignes: [["", "Débits des lignes trouvées", d], ["−", "Crédits des lignes trouvées", c], ["=", "Total filtré", d - c]] } : pisteSolde());
       corps.appendChild(tot);
     } else {
-      var v = td(cree("tr", {}, corps), !x ? "Déposez un FEC." : actif && toutesGl.length ? "Aucune ligne ne correspond. " : "Aucune ligne pour ce compte dans l'exercice" + (anneeDe(x) ? " " + anneeDe(x) : "") + ".", "muet");
+      var v = td(cree("tr", {}, corps), !x ? "Ouvrez une comptabilité dans le menu." : actif && toutesGl.length ? "Aucune ligne ne correspond. " : "Aucune ligne pour ce compte dans l'exercice" + (anneeDe(x) ? " " + anneeDe(x) : "") + ".", "muet");
       v.colSpan = 8;
       if (actif && toutesGl.length) cree("button", { type: "button", className: "lien-exo", textContent: "Effacer le filtre", onclick: effaceFiltre }, v);
       else {
@@ -1482,7 +1478,7 @@ body.grand-ecran #resumeDepot, body.grand-ecran .nav-fec ~ *, body.grand-ecran m
     trouves = cherche($("champPalette").value);
     rangPalette = Math.min(rangPalette, Math.max(trouves.length - 1, 0));
     ul.textContent = "";
-    if (!trouves.length) { var v = document.createElement("li"); v.className = "vide-palette"; v.textContent = exos.length ? "Aucun compte trouvé." : "Déposez un FEC."; v.setAttribute("aria-disabled", "true"); ul.appendChild(v); return; }
+    if (!trouves.length) { var v = document.createElement("li"); v.className = "vide-palette"; v.textContent = exos.length ? "Aucun compte trouvé." : "Ouvrez une comptabilité dans le menu."; v.setAttribute("aria-disabled", "true"); ul.appendChild(v); return; }
     trouves.forEach(function (x, k) {
       var li = document.createElement("li");
       li.id = "palette-" + k; li.setAttribute("role", "option"); li.setAttribute("aria-selected", String(k === rangPalette));
@@ -1719,12 +1715,12 @@ body.grand-ecran #resumeDepot, body.grand-ecran .nav-fec ~ *, body.grand-ecran m
       x.fichier = new File([q[1]], q[0], { type: "text/plain" });   // l'exemple s'ouvre aussi dans les autres outils
       return x;
     });
-    $("etatLecture").textContent = "Exemple fictif affiché : déposez une sauvegarde ou des FEC pour le remplacer.";
+    $("etatLecture").textContent = "Exemple fictif affiché : ouvrez une comptabilité dans le menu pour le remplacer.";
     demarre();
   }
   document.addEventListener("mini-outils-reinitialise", function () { setTimeout(chargeExemple, 0); });
   // Un vrai dossier est ouvert : rien n'est gardé sur le poste, le navigateur demande avant de quitter la page.
-  window.addEventListener("beforeunload", function (e) { if (!tous.length || tous === exemple) return; e.preventDefault(); e.returnValue = ""; });
+  window.addEventListener("beforeunload", function (e) { if (!tous.length || tous === exemple || M.comptaAffichee()) return; e.preventDefault(); e.returnValue = ""; });
   window.navigateurFec = function () { return { exos: exos, tous: tous, comptes: comptes }; };   // pour les contrôles
   // Ouvert depuis un autre outil par « Naviguer dans ce FEC » : les fichiers attendent dans le navigateur.
   var transmis = /#fec=([a-z0-9]+)/.exec(location.hash), cible = null;
@@ -1745,6 +1741,11 @@ body.grand-ecran #resumeDepot, body.grand-ecran .nav-fec ~ *, body.grand-ecran m
     ouvreCompte(trouve.compte);
     choisitLigne(trouve);
     var tr = ligneDe(trouve); if (tr) garde(tr, true);
+  }
+  // Même ligne citée, avec la comptabilité ouverte : une fois celle-ci chargée.
+  if (cible && !transmis) {
+    history.replaceState(null, "", location.pathname + location.search);
+    document.addEventListener("compta-chargee", function () { ouvreLigneCitee(cible); cible = null; });
   }
   if (transmis && M.fichiersTransmis) {
     history.replaceState(null, "", location.pathname + location.search);

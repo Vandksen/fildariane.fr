@@ -105,6 +105,13 @@ const VERBE = /^(Ajoutez|Activez|Changez|Choisissez|Cherchez|Cliquez|Cochez|Coll
         await p.setInputFiles(a.cible || "#fichier", { name: a.nom || path.basename(a.fichier), mimeType: a.mime || "application/pdf", buffer: fs.readFileSync(path.resolve(base, a.fichier)) });
         await p.waitForFunction(re => new RegExp(re).test(document.getElementById("etatLecture").textContent), a.attendre || " lu|non reconnu|impossible", { timeout: 60000 });
         break;
+      // Comptabilité ouverte dans le menu : { fichiers: [...] }, puis attente du chargement dans l'outil.
+      case "compta":
+        await p.setInputFiles("#compta-fichier", a.fichiers.map(f => ({ name: path.basename(f), mimeType: "text/plain", buffer: fs.readFileSync(path.resolve(base, f)) })));
+        await p.waitForSelector(".compta-ici.posee", { state: "attached", timeout: 20000 });
+        await p.waitForFunction(() => /^Depuis/.test(document.querySelector("#compta-ici p").textContent), null, { timeout: 20000 });
+        await p.evaluate(() => { const m = document.getElementById("message-bref"); if (m) m.style.visibility = "hidden"; });
+        break;
       case "remplir": await loc(a.cible).first().fill(a.valeur); await p.waitForTimeout(300); break;
       case "choisir": // liste déroulante remplacée par un menu du site : valeur posée par script
         await p.evaluate(([c, v]) => { const s = document.querySelector(c); s.value = v; s.dispatchEvent(new Event("change", { bubbles: true })); }, [a.cible, a.valeur]);
@@ -131,7 +138,7 @@ const VERBE = /^(Ajoutez|Activez|Changez|Choisissez|Cherchez|Cliquez|Cochez|Coll
 
   await p.goto(url); await p.waitForTimeout(900);
   const refuser = p.getByRole("button", { name: "Refuser" });
-  if (await refuser.count()) await refuser.first().click();          // bandeau de mesure d'audience
+  if (await refuser.count()) await refuser.first().evaluate(b => b.click());          // bandeau de mesure d'audience
   await p.evaluate(() => { const e = document.getElementById("nouveautes"); if (e) e.remove(); });
   // Bulle de calcul opaque : le texte de la page ne transparaît pas dessous.
   await p.addStyleTag({ content: ".piste-calcul{background:#fff !important;opacity:1 !important;backdrop-filter:none !important;transition:none !important}" });
@@ -154,12 +161,12 @@ const VERBE = /^(Ajoutez|Activez|Changez|Choisissez|Cherchez|Cliquez|Cochez|Coll
     const actions = e.actions || [], marge = Math.max(e.marge || 0, 170);
     await defile(e.cible, marge);
     // Gestes montrés : les deux premiers de l'étape (« montrer: false » pour en taire un).
-    const montres = actions.filter(a => /^(remplir|choisir|cocher|clic|fichier)$/.test(a.type) && a.montrer !== false && !NEUTRE.test(a.cible || "")).slice(0, e.gestes == null ? 2 : e.gestes);
+    const montres = actions.filter(a => /^(remplir|choisir|cocher|clic|fichier|compta)$/.test(a.type) && a.montrer !== false && !NEUTRE.test(a.cible || "")).slice(0, e.gestes == null ? 2 : e.gestes);
     let avant = null, survol = null;
     if (montres.length) avant = await releve(e.cible).catch(() => null);
     for (const a of actions) {
       if (montres.includes(a)) {
-        const c = a.type === "fichier" ? (a.depot || "#depot") : a.cible;
+        const c = a.type === "fichier" ? (a.depot || "#depot") : a.type === "compta" ? "#compta-zone" : a.cible;
         if (a.type === "remplir") await agit({ type: "sortir" });      // un clic peut viser une liste ouverte : on la laisse
         let r = await rect(c);
         if (r.y < 130 || r.y + Math.min(r.h, 300) > VUE.height - 60) { await defile(c, 300); r = await rect(c); }
@@ -296,7 +303,7 @@ const VERBE = /^(Ajoutez|Activez|Changez|Choisissez|Cherchez|Cliquez|Cochez|Coll
     if (!but) { await cliche(Math.round(Math.max(1.8, lecture(plan.texte) * part) * 10) / 10); continue; }
     const b = proj(but); b.x = Math.min(L - 30, Math.max(8, b.x)); b.y = Math.min(HE - 34, Math.max(8, b.y));
     if (plan.survol) { await pose(b.x, b.y, 0); await cliche(lecture(plan.texte) + .8); souris = b; continue; }
-    const doc = plan.geste === "fichier" ? "FICHIER" : "";
+    const doc = /^(fichier|compta)$/.test(plan.geste) ? "FICHIER" : "";
     for (let i = 0; i <= 5; i++) {      // le curseur rejoint l'élément, puis clique
       const t = i / 5, d = t * t * (3 - 2 * t);
       await pose(souris.x + (b.x - souris.x) * d, souris.y + (b.y - souris.y) * d, 0, doc);

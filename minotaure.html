@@ -230,7 +230,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
   <div class="conteneur">
     <p class="eyebrow">Contrôles du FEC</p>
     <h1>Le <em>Minotaure.</em></h1>
-    <p class="lead">Déposez le fichier des écritures comptables d'un exercice : Minotaure passe chaque contrôle, montre les points à revoir avec leur calcul, et explique ce qu'il a vérifié.</p>
+    <p class="lead">Ouvrez dans le menu le fichier des écritures comptables d'un exercice : Minotaure passe chaque contrôle, montre les points à revoir avec leur calcul, et explique ce qu'il a vérifié.</p>
     <p class="lead">Le fichier est lu dans votre navigateur : il n'est jamais envoyé, et aucune intelligence artificielle n'intervient.</p>
 
     <div class="zone-pro" id="zonePro">
@@ -251,7 +251,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     <div id="vueControle">
     <div class="resume-depot" id="resumeDepot" hidden>
       <div><p><strong id="resumeFichier"></strong></p><p id="resumeReglages"></p></div>
-      <button class="btn ghost" id="deplieDepot" type="button" aria-expanded="false" aria-controls="grilleDepot">Ouvrir les réglages et la liste des fichiers</button>
+      <button class="btn ghost" id="deplieDepot" type="button" aria-expanded="false" aria-controls="grilleDepot">Ouvrir les réglages</button>
     </div>
     <div class="grille" id="grilleDepot">
       <div class="colonne">
@@ -261,17 +261,9 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
             <label for="dossier">Dossier<span class="aide">Repris en référence du PDF</span></label>
             <input id="dossier" type="text" value="">
           </div>
-          <label class="lecteur-depot" id="depot">
-            <input id="fichier" class="lecteur-fichier" type="file" accept=".txt,.csv,.tsv,.cds,text/plain">
-            <span class="lecteur-titre">Glisser ici le FEC ou une sauvegarde ACDCompta (.cds)</span>
-            <span class="lecteur-sous">ou cliquer pour choisir — fichier texte à tabulations ou à barres verticales</span>
-          </label>
+          <div class="lecteur-depot" id="depot" hidden><input id="fichier" class="lecteur-fichier" type="file" accept=".txt,.csv,.tsv,.cds,text/plain"></div>
           <p class="lecteur-etat" id="etatLecture" role="status"></p>
-          <label class="lecteur-depot depot-n1" id="depotN1">
-            <input id="fichierN1" type="file" hidden accept=".txt,.csv,.tsv,.cds,text/plain">
-            <span class="lecteur-titre">FEC de l'exercice précédent (facultatif)</span>
-            <span class="lecteur-sous">ajoute la comparaison avec N-1</span>
-          </label>
+          <div class="lecteur-depot" id="depotN1" hidden><input id="fichierN1" type="file" hidden accept=".txt,.csv,.tsv,.cds,text/plain"></div>
           <p class="lecteur-etat" id="etatN1" role="status"></p>
           <p class="aide-bloc" id="exemple"></p>
         </section>
@@ -363,7 +355,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
         </div>
       </div>
       <div id="revue"></div>
-      <p class="aide-bloc">Rouge : à corriger avant la clôture. Jaune : à vérifier sur pièce. Vert : amélioration ou simple information. Les points traités, vos conclusions et le journal des passages sont gardés avec le dossier ; le FEC ne l'est pas : déposez-le de nouveau à la réouverture.</p>
+      <p class="aide-bloc">Rouge : à corriger avant la clôture. Jaune : à vérifier sur pièce. Vert : amélioration ou simple information. Les points traités, vos conclusions et le journal des passages sont gardés avec le dossier ; le FEC ne l'est pas : ouvrez-le de nouveau dans le menu à la réouverture.</p>
     </section>
     </div>
 
@@ -574,7 +566,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     }) };
     brutN1 = null;
     $("etatLecture").textContent = "Exemple chargé.";
-    $("exemple").textContent = "Exemple fictif : une société de démonstration, avec quelques erreurs volontaires. Déposez votre FEC pour le remplacer.";
+    $("exemple").textContent = "Exemple fictif : une société de démonstration, avec quelques erreurs volontaires. Ouvrez votre FEC dans le menu pour le remplacer.";
     analyse();
   }
   function lisFichier(f, n1) {
@@ -645,7 +637,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
   function resumeDepot() {
     var lu = !!(resultat && brut && !brut.exemple), ouvert = !lu || deplie, z = $("resumeDepot"), b = $("deplieDepot");
     z.hidden = !lu; $("grilleDepot").hidden = !ouvert;
-    b.textContent = ouvert ? "Fermer les réglages et la liste des fichiers" : "Ouvrir les réglages et la liste des fichiers"; b.setAttribute("aria-expanded", String(ouvert));
+    b.textContent = ouvert ? "Fermer les réglages" : "Ouvrir les réglages"; b.setAttribute("aria-expanded", String(ouvert));
     if (!lu) return;
     $("resumeFichier").textContent = ($("dossier").value.trim() ? $("dossier").value.trim() + " : " : "") + brut.nom;
     var t = TYPES[resultat.type], rejets = resultat.rejets.length;
@@ -827,7 +819,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     var z = $("revue"), garde = Array.prototype.map.call(z.querySelectorAll("details.ctl[open]"), function (d) { return d.id; });
     z.textContent = ""; ordre = []; ouvertParParcours = null; compteurs(); bandeau(); resumeDepot();
     $("exportExcel").disabled = $("exportPdf").disabled = !resultat;
-    if (!resultat) { $("etatRevue").textContent = ""; etatParcours(); z.appendChild(el("p", "vide-revue", "Déposez un FEC pour lancer les contrôles.")); return; }
+    if (!resultat) { $("etatRevue").textContent = ""; etatParcours(); z.appendChild(el("p", "vide-revue", "Ouvrez une comptabilité dans le menu pour lancer les contrôles.")); return; }
     var l = visibles();
     $("etatRevue").textContent = l.length + (l.length > 1 ? " contrôles affichés" : " contrôle affiché");
     if (!l.length) z.appendChild(el("p", "vide-revue", "Aucun contrôle pour ces filtres."));
@@ -1249,7 +1241,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     var z = $("zoneLecture"), r = $("lectureRubrique").value, haut = window.scrollY, garde = Array.prototype.map.call(z.querySelectorAll("details.ctl[open]"), function (d) { return d.id; }); z.textContent = ""; $("lectureTexte").textContent = "";
     $("blocFiltre").hidden = r !== "statuer" && r !== "charges"; $("blocSignal").hidden = r !== "charges";
     $("lectureFiltre").options[0].textContent = r === "charges" ? "Lignes signalées" : "Reste à statuer"; $("lectureFiltre").value = $("lectureFiltre").value;
-    if (!resultat) { $("etatLecture2").textContent = ""; z.appendChild(el("p", "vide-revue", "Déposez un FEC pour lire le dossier.")); return; }
+    if (!resultat) { $("etatLecture2").textContent = ""; z.appendChild(el("p", "vide-revue", "Ouvrez une comptabilité dans le menu pour lire le dossier.")); return; }
     compteLecture(); FAIRE[r](z, resultat.lecture(), function (t) { $("lectureTexte").textContent = t; });
     // Un tableau : un seul arrêt de tabulation, puis les flèches. Les montants des lignes fermées gardent chacun le leur.
     Array.prototype.forEach.call(z.querySelectorAll(".cadre-lignes"), function (t) { M.navigationFleches(t, ".a-piste"); });
@@ -1399,7 +1391,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     $("exportRapport").disabled = $("exportRapportExcel").disabled = !resultat;
     if ($("panneauRapport").hidden || !G) return;
     var z = $("zoneRapport"), j = $("journal"), ouverts0 = Array.prototype.map.call(z.querySelectorAll("details.ctl[open]"), function (d) { return d.id; }); z.textContent = ""; j.textContent = "";
-    if (!resultat) z.appendChild(el("p", "vide-revue", suivi.passages.length ? "Déposez de nouveau le FEC pour retrouver le rapport complet. Les passages précédents restent ci-dessous." : "Déposez un FEC pour obtenir son rapport de passage."));
+    if (!resultat) z.appendChild(el("p", "vide-revue", suivi.passages.length ? "Ouvrez de nouveau le FEC dans le menu pour retrouver le rapport complet. Les passages précédents restent ci-dessous." : "Ouvrez une comptabilité dans le menu pour obtenir son rapport de passage."));
     else {
       z.appendChild(blocRevue());
       var ex = resultat.exercice;
@@ -1423,7 +1415,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
       ouverts0.forEach(function (id) { var d = document.getElementById(id); if (d) { d.construit(); d.open = true; } });   // le thème d'abord, puis ses contrôles
     }
     $("etatJournal").textContent = suivi.passages.length ? suivi.passages.length + (suivi.passages.length > 1 ? " passages inscrits." : " passage inscrit.") : "Aucun passage inscrit.";
-    if (!suivi.passages.length) j.appendChild(el("p", "vide-revue", "Aucun passage inscrit : déposez un FEC."));
+    if (!suivi.passages.length) j.appendChild(el("p", "vide-revue", "Aucun passage inscrit : ouvrez une comptabilité dans le menu."));
     suivi.passages.slice().reverse().forEach(function (p, i, T) {
       var d = el("details", "passage"), av = T[i + 1];
       d.appendChild(el("summary", "", "Passage du " + moment(p.quand) + " : " + p.fichier + (p.arrete ? ", provisoire au " + p.arrete : "") + ", " + p.points[0] + " à corriger, " + p.points[1] + " à vérifier, " + p.points[2] + " à améliorer"));

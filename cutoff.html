@@ -152,24 +152,16 @@
     <h1>Abonne<em>ment.</em></h1>
     <p class="lead">Cet outil lit le FEC du dossier et repère, dans les libellés des comptes 6 et 7, les périodes comme « 01.01.26 au 31.12.26 ». Il propose de déplacer ces montants dans un compte 4886 et de les répartir mois par mois, pour que chaque mois porte sa juste part.</p>
     <p class="lead">Relisez les propositions : décochez celles à laisser de côté, corrigez les périodes, puis copiez les écritures. Une période proposée à partir d'un 29, 30 ou 31 finit, si ce jour manque dans le mois d'arrivée, l'avant-dernier jour de ce mois (du 29/02/2028 au 27/02/2029).</p>
-    <p class="lead">Ajoutez le FEC N-1 pour les factures annuelles qui arrivent en cours d'année : l'outil passe une estimation chaque mois, puis la régularise à l'arrivée de la facture.</p>
+    <p class="lead">Ajoutez le FEC N-1 dans le menu pour les factures annuelles qui arrivent en cours d'année : l'outil passe une estimation chaque mois, puis la régularise à l'arrivée de la facture.</p>
 
     <div class="grille">
 
       <div class="colonne">
         <section class="panel">
           <p class="eyebrow">01 — Dossier</p>
-          <label class="lecteur-depot" id="depot">
-            <input id="fichier" class="lecteur-fichier" type="file" accept=".txt,.csv,.tsv,.cds,text/plain">
-            <span class="lecteur-titre">Glisser ici le FEC ou une sauvegarde ACDCompta (.cds)</span>
-            <span class="lecteur-sous">ou cliquer pour choisir — fichier lu dans votre navigateur, jamais envoyé</span>
-          </label>
+          <div class="lecteur-depot" id="depot" hidden><input id="fichier" class="lecteur-fichier" type="file" accept=".txt,.csv,.tsv,.cds,text/plain"></div>
           <div class="lecteur-suivi"><p class="lecteur-etat" id="etatLecture" role="status"></p></div>
-          <label class="lecteur-depot depot-n1" id="depotN1">
-            <input id="fichierN1" class="lecteur-fichier" type="file" accept=".txt,.csv,.tsv,.cds,text/plain">
-            <span class="lecteur-titre">FEC N-1, facultatif</span>
-            <span class="lecteur-sous">pour estimer les factures annuelles pas encore reçues</span>
-          </label>
+          <div class="lecteur-depot" id="depotN1" hidden><input id="fichierN1" class="lecteur-fichier" type="file" accept=".txt,.csv,.tsv,.cds,text/plain"></div>
           <div class="lecteur-suivi"><p class="lecteur-etat" id="etatLectureN1" role="status"></p></div>
           <div class="champ">
             <label for="siren">SIREN<span class="aide">Lu dans le nom du fichier</span></label>
@@ -530,7 +522,7 @@
     corps.textContent = "";
     $("cadreFaits").hidden = !faits.length;
     $("videFaits").hidden = faits.length > 0;
-    $("videFaits").textContent = fec ? "Aucune écriture de l'outil dans ce FEC." : "Déposez un FEC.";
+    $("videFaits").textContent = fec ? "Aucune écriture de l'outil dans ce FEC." : "Ouvrez une comptabilité dans le menu.";
     faits.forEach(function (e) {
       var tr = el("tr"), ctx = (e.prevu ? "Estimation " : "Étalement ") + e.code;
       [[e.code, "code"], [e.compte || "—", "compte"], [(e.prevu ? "Estimation - " : "") + e.libelle + (e.fnp ? " (passée en FNP)" : ""), "lib"]].forEach(function (c) { tr.appendChild(el("td", c[1], c[0])); });
@@ -589,7 +581,7 @@
       dit(p.doute.sorte === "interrompu" ? "Contrat peut-être interrompu, puis repris avec " + df + " du même fournisseur ou de même libellé : à vérifier. " : "Période peut-être déjà couverte par " + df + " de l'exercice : à vérifier. ");
     }
     if (p.libre) dit(p.sort ? "" : "La facture est retrouvée sans reprendre cette estimation : annulez-la, ou choisissez-la dans la liste « reprend » de la facture. ");
-    else if (!p.source) dit("Déposez le FEC N-1 pour estimer les mois suivants. ");
+    else if (!p.source) dit("Ajoutez le FEC N-1 dans le menu pour estimer les mois suivants. ");
     if (p.libre && p.sort === "annule" && p.estimation.groupee) dit("Sa facture est retrouvée : elle regroupe plusieurs échéances de N-1. ");
     if (p.sort === "annule") { dit("À reprendre : "); montant(-r.net, { titre: "Estimation annulée", texte: "Tout ce qui est déjà passé est repris au " + C.dateFr(C.rang(reglages.jusqua) > C.rang(reglages.cloture) ? reglages.cloture : reglages.jusqua) + "." }); dit("."); return; }
     if (r.corrections.length) {
@@ -703,7 +695,7 @@
       zone.appendChild(dr);
     }
     $("videAttendues").hidden = l.length > 0;
-    $("videAttendues").textContent = !fec ? "Déposez un FEC." : !reglages ? "Complétez les dates du cadre 01." : !precedent && !attentes.length ? "Déposez le FEC N-1 dans le cadre 01 : les factures annuelles pas encore reçues s'afficheront ici." : "Aucune facture annuelle n'est en attente.";
+    $("videAttendues").textContent = !fec ? "Ouvrez une comptabilité dans le menu." : !reglages ? "Complétez les dates du cadre 01." : !precedent && !attentes.length ? "Ajoutez le FEC N-1 dans le menu : les factures annuelles pas encore reçues s'afficheront ici." : "Aucune facture annuelle n'est en attente.";
     $("legendeAttendues").textContent = !precedent && !attentes.length ? "" :
       "Une facture N-1 qui couvre plusieurs mois est attendue un an plus tard, ou à la suite si elle couvre plus de douze mois. Si l'exercice continue après cette période, la suivante est attendue aussi. Quand le FEC N-1 compte moins de douze mois, les échéances du début de l'exercice sont attendues à la suite de la dernière facture de N-1. Dans un exercice de plus de douze mois, un contrat commencé dans l'exercice est prolongé jusqu'à la clôture, s'il est facturé à l'année ou par factures qui se suivent. Une facture soldée par un avoir n'est pas attendue. Une facture de l'exercice dont la période commence avant l'ouverture l'est aussi. Une facture qui regroupe plusieurs échéances de N-1 les solde toutes. À son arrivée, l'écart avec l'estimation est passé sur le mois de réception, ou à la clôture si elle arrive après : les mois précédents ne changent pas.";
     if (l.length) M.navigationFleches(zone, ".a-piste");
@@ -1043,7 +1035,7 @@
     });
     $("compteRevue").textContent = fec ? pluriel(sel.length, "compte", "comptes") + ", " + pluriel(nbL, "ligne", "lignes") : "";
     $("videRevue").hidden = sel.length > 0;
-    $("videRevue").textContent = !fec ? "Déposez un FEC pour afficher le grand livre." : !reglages ? "Complétez les dates du cadre 01." : !comptes.length ? "Ce FEC n'a aucune écriture sur les comptes 6 et 7." : "Aucune ligne pour cette recherche et ces filtres.";
+    $("videRevue").textContent = !fec ? "Ouvrez une comptabilité dans le menu pour afficher le grand livre." : !reglages ? "Complétez les dates du cadre 01." : !comptes.length ? "Ce FEC n'a aucune écriture sur les comptes 6 et 7." : "Aucune ligne pour cette recherche et ces filtres.";
     afficheFiltres();
     majIndex();
   }
@@ -1196,7 +1188,7 @@
     $("texteAbsents").textContent = absents.length > 1 ? "Comptes sans écriture dans ce FEC, à créer s'ils n'existent pas dans le dossier : " + absents.join(", ") + "."
       : "Compte sans écriture dans ce FEC, à créer s'il n'existe pas dans le dossier : " + absents.join("") + ".";
     $("etatComptes").textContent = "";
-    M.rendre(ecritures, !fec ? "Déposez un FEC." : !reglages ? "Complétez les dates du cadre 01." : !ecritures.length ? "Aucune écriture à passer." : "", alertes, MAX_ECRITURES);
+    M.rendre(ecritures, !fec ? "Ouvrez une comptabilité dans le menu." : !reglages ? "Complétez les dates du cadre 01." : !ecritures.length ? "Aucune écriture à passer." : "", alertes, MAX_ECRITURES);
   }
   $("copierComptes").addEventListener("click", function () {
     var j = C.dateFr(reglages.cloture), l = [];
@@ -1264,7 +1256,7 @@
   function chargeN1(nom, texte) {
     var r = F.lire(texte, nom), etat = $("etatLectureN1");
     if (r.manquantes.length || !r.lignes.length) { etat.textContent = "« " + nom + " » n'est pas un FEC lisible. Les données affichées n'ont pas changé."; return; }
-    if (!fec || fec.exemple) { etat.textContent = "Déposez d'abord le FEC de l'exercice en cours."; return; }
+    if (!fec || fec.exemple) { etat.textContent = "Ouvrez d'abord le FEC de l'exercice en cours."; return; }
     // Seules les lignes utiles sont gardées, pour un dossier enregistré léger.
     var c = F.controle(r), cloture = r.cloture || C.finDeMois(c.derniere);
     precedent = { nom: nom, exemple: false, siren: r.siren, ouverture: { a: c.premiere.a, m: c.premiere.m, j: 1 }, cloture: cloture, lignes: utiles(r.lignes).filter(function (l) { return /^(6|488)/.test(l.compte) && C.utileN1(l, cloture.a); }),
@@ -1344,7 +1336,7 @@
   function poseExemple() {
     fec = prepare("exemple", exemple(), [], true);
     precedent = { nom: "exemple", exemple: true, siren: "", cloture: { a: 2025, m: 12, j: 31 }, lignes: exempleN1(), alertes: [] };
-    $("etatLecture").textContent = "Exemple fictif affiché : déposez votre FEC pour le remplacer.";
+    $("etatLecture").textContent = "Exemple fictif affiché : ouvrez votre FEC dans le menu pour le remplacer.";
     $("etatLectureN1").textContent = "Exemple fictif, lui aussi.";
   }
   function chargeExemple() {

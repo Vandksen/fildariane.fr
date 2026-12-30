@@ -968,6 +968,11 @@ window.MiniDossiers = (function () {
     window.addEventListener("pagehide", gardeSaisie);
   }
 
+  // Comptabilité ouverte (commun.js) : la page est-elle installée, porte-t-elle une saisie, et nouveau départ une fois le fichier lu.
+  function estPret() { return pretReprise; }
+  function saisieModifiee() { return !!CLE_REPRISE && (courante ? touche && texteDe(releve()) !== propre : texteDe(releve()) !== depart); }
+  function nouveauDepart() { if (CLE_REPRISE && !courante) { depart = texteDe(releve()); touche = false; } }
+
   // Feuille de style des dossiers, à part de commun.css.
   var style = document.createElement("link");
   style.rel = "stylesheet";
@@ -986,5 +991,5 @@ window.MiniDossiers = (function () {
            releve: releve, restaure: restaure, fenetre: fenetre, ouvreFiche: ouvreFiche,
            instantane: instantane, differeDe: differeDe, rappelle: rappelle, sauvegarderSous: sauvegarderSous,
            contenuDe: contenuDe, fichesDe: fichesDe, versOutil: versOutil, depotFichier: depotFichier,
-           connecte: connecte, adresseConnexion: adresseConnexion, surCompte: surCompte, sauvegarder: sauvegarder, ouvrirDossier: ouvrirDossier, dossierOuvert: dossierOuvert, outilPresent: outilPresent, exporteOutil: exporteOutil, fermerDossier: fermerDossier, noteRechargement: noteRechargement, TRACE_ENREGISTRER: TRACE_ENREGISTRER, TRACE_OUVRIR: TRACE_OUVRIR };
+           connecte: connecte, adresseConnexion: adresseConnexion, surCompte: surCompte, sauvegarder: sauvegarder, ouvrirDossier: ouvrirDossier, dossierOuvert: dossierOuvert, pret: estPret, saisieModifiee: saisieModifiee, nouveauDepart: nouveauDepart, outilPresent: outilPresent, exporteOutil: exporteOutil, fermerDossier: fermerDossier, noteRechargement: noteRechargement, TRACE_ENREGISTRER: TRACE_ENREGISTRER, TRACE_OUVRIR: TRACE_OUVRIR };
 })();

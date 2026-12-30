@@ -125,7 +125,7 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
       <section><h2>Le principe</h2><p>La comptabilité retient ce qui est facturé. La 2072 retient ce qui est encaissé et payé. L'outil fait le passage, compte par compte.</p></section>
       <section><h2>Trois cas à connaître</h2>
         <table class="tp-cas"><tbody><tr><td>Loyer de décembre pas encore payé</td><td>Retiré : imposé quand il sera encaissé</td></tr><tr><td>Loyer de janvier reçu en décembre</td><td>Ajouté : imposé dès l'encaissement</td></tr><tr><td>Facture due à la clôture</td><td>Retirée des charges : déduite une fois payée</td></tr></tbody></table></section>
-      <section><h2>Les étapes</h2><ol><li>Déposez le FEC, exporté avant l'écriture de clôture. Ajoutez celui de N-1 si des factures étaient impayées à l'ouverture : il donne leur compte et leur montant exacts. Sans lui, l'outil les estime et le signale.</li><li>Traitez les comptes à classer, dans le cadre 04.</li><li>Vérifiez les lots. Une cave ou un garage loué avec le local, au même locataire, ne compte pas en plus.</li><li>Vérifiez les parts dans les statuts, dans le cadre 06.</li><li>Comparez les deux lignes « Contrôle » du cadre 02 : elles doivent être proches.</li><li>Exportez le raisonnement en Excel ou en PDF, ou les modèles du cabinet.</li></ol></section>
+      <section><h2>Les étapes</h2><ol><li>Ouvrez dans le menu le FEC, exporté avant l'écriture de clôture. Ajoutez celui de N-1 si des factures étaient impayées à l'ouverture : il donne leur compte et leur montant exacts. Sans lui, l'outil les estime et le signale.</li><li>Traitez les comptes à classer, dans le cadre 04.</li><li>Vérifiez les lots. Une cave ou un garage loué avec le local, au même locataire, ne compte pas en plus.</li><li>Vérifiez les parts dans les statuts, dans le cadre 06.</li><li>Comparez les deux lignes « Contrôle » du cadre 02 : elles doivent être proches.</li><li>Exportez le raisonnement en Excel ou en PDF, ou les modèles du cabinet.</li></ol></section>
       <section><h2>Retrouver un calcul</h2><p>Survolez un montant souligné : la piste de calcul donne les factures et la raison. Un clic la garde ouverte.</p></section>
     </details>
 
@@ -133,17 +133,9 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
       <div class="colonne">
         <section class="panel">
           <p class="eyebrow">01 — Dossier</p>
-          <label class="lecteur-depot" id="depot">
-            <input id="fichier" class="lecteur-fichier" type="file" accept=".txt,.csv,.tsv,.cds,text/plain">
-            <span class="lecteur-titre">Glisser ici le FEC ou une sauvegarde ACDCompta (.cds)</span>
-            <span class="lecteur-sous">ou cliquer pour choisir — fichier lu dans votre navigateur, jamais envoyé</span>
-          </label>
+          <div class="lecteur-depot" id="depot" hidden><input id="fichier" class="lecteur-fichier" type="file" accept=".txt,.csv,.tsv,.cds,text/plain"></div>
           <div class="lecteur-suivi"><p class="lecteur-etat" id="etatLecture" role="status"></p></div>
-          <label class="lecteur-depot depot-n1" id="depotN1">
-            <input id="fichierN1" class="lecteur-fichier" type="file" accept=".txt,.csv,.tsv,.cds,text/plain">
-            <span class="lecteur-titre">FEC N-1, facultatif</span>
-            <span class="lecteur-sous">pour le détail exact des impayés à l'ouverture</span>
-          </label>
+          <div class="lecteur-depot" id="depotN1" hidden><input id="fichierN1" class="lecteur-fichier" type="file" accept=".txt,.csv,.tsv,.cds,text/plain"></div>
           <div class="lecteur-suivi"><p class="lecteur-etat" id="etatLectureN1" role="status"></p></div>
           <div class="champ">
             <label for="siren">SIREN<span class="aide">Lu dans le nom du fichier</span></label>
@@ -188,7 +180,7 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
     <section class="panel plein">
       <p class="eyebrow">03 — Tableau de passage</p>
       <div class="cadre-table" id="tableau"></div>
-      <div class="vide" id="videTableau" hidden>Déposez un FEC pour remplir le tableau.</div>
+      <div class="vide" id="videTableau" hidden>Ouvrez une comptabilité dans le menu pour remplir le tableau.</div>
       <p class="legende">Les charges sont négatives et chaque régularisation porte le signe de son effet : le solde déclaration est la somme de sa ligne. Montants hors taxes si la SCI récupère la TVA. L'observation est proposée par l'outil ; écrivez la vôtre pour la remplacer.</p>
     </section>
 
@@ -522,7 +514,7 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
   function affichePassage() {
     var corps = $("passage"); corps.textContent = "";
     $("montant").textContent = t ? euros(t.foncier) : "—";
-    $("sousTitre").textContent = t ? (t.foncier < 0 ? "Déficit foncier" : "Revenus fonciers") + " de l'exercice, avant répartition entre les associés." : "Déposez un FEC.";
+    $("sousTitre").textContent = t ? (t.foncier < 0 ? "Déficit foncier" : "Revenus fonciers") + " de l'exercice, avant répartition entre les associés." : "Ouvrez une comptabilité dans le menu.";
     if (!t) return;
     var L = t.sections[0].totaux, C = { avance: 0, attente: 0 };
     t.sections.slice(1).forEach(function (s) { C.avance += s.totaux.a + s.totaux.b; C.attente += s.totaux.c + s.totaux.d; });
@@ -831,10 +823,10 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
     if (reste.length) $("etatLectureN1").textContent = ($("etatLectureN1").textContent + " " + (reste.length > 1 ? "Fichiers laissés" : "Fichier laissé") + " de côté : " + reste.map(function (x) { return "« " + x + " »"; }).join(", ") + ". L'outil prend l'exercice le plus récent et le précédent, d'une même société.").trim();
   }
   function chargeN1(nom, texte) {
-    if (!fec || fec.exemple) { $("etatLectureN1").textContent = "Déposez d'abord le FEC de l'exercice en cours."; return; }
+    if (!fec || fec.exemple) { $("etatLectureN1").textContent = "Ouvrez d'abord le FEC de l'exercice en cours."; return; }
     var r = lis(nom, texte, "FEC N-1");
     if (r.refus) { $("etatLectureN1").textContent = r.refus; return; }
-    if (r.cloture && fec.cloture && F.rang(r.cloture) >= F.rang(fec.cloture)) { $("etatLectureN1").textContent = "Ce FEC est clôturé le " + F.dateFr(r.cloture) + ", pas avant celui de l'exercice (" + F.dateFr(fec.cloture) + "). Déposez celui de l'exercice précédent ; le calcul n'a pas changé."; return; }
+    if (r.cloture && fec.cloture && F.rang(r.cloture) >= F.rang(fec.cloture)) { $("etatLectureN1").textContent = "Ce FEC est clôturé le " + F.dateFr(r.cloture) + ", pas avant celui de l'exercice (" + F.dateFr(fec.cloture) + "). Ouvrez celui de l'exercice précédent ; le calcul n'a pas changé."; return; }
     var releve = releveCorrections();
     precedent = r; a = T.analyse(fec.lignes, precedent.lignes); compareCorrections(releve);
     $("etatLectureN1").textContent = "FEC N-1 lu : " + nom + ", " + pluriel(r.lignes.length, "ligne", "lignes") + ".";
@@ -905,7 +897,7 @@ textarea.tp-saisie { height: auto; min-height: 34px; padding: 5px 8px; font-size
     oublieN1(); choix = {}; notes = {}; corrections = []; propose = { parts: false, lots: false }; soldesVus = ""; travauxVus = 0; regles = T.REGLES_VERSION;
     fec = lis("exemple", exemple(), "FEC"); fec.exemple = true; fec.alertes = [];
     associes = [{ nom: "Henri MARCHAL", type: "physique", parts: "60" }, { nom: "Claire MARCHAL", type: "physique", parts: "30" }, { nom: "MARCHAL GLOBAL", type: "morale", parts: "10" }];
-    $("etatLecture").textContent = "Exemple fictif affiché : déposez votre FEC pour le remplacer.";
+    $("etatLecture").textContent = "Exemple fictif affiché : ouvrez votre FEC dans le menu pour le remplacer.";
     toutAfficher();
   }
 

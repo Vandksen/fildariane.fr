@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.231.0";
+  var VERSION = "1.232.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -1297,6 +1297,10 @@ window.MiniOutils = (function () {
       '<span class="invite-courte">Chercher <kbd>' + (barreObliquePrise() ? RACCOURCI : "/") + '</kbd></span></span>' +
       '<button type="button" id="effacer-recherche" class="effacer-recherche" aria-label="Annuler la recherche" title="Annuler la recherche" hidden>' +
       ICONE_EFFACER + '</button></div>' +
+      // Comptabilité ouverte : un FEC ou une sauvegarde, qui suit d'un outil à l'autre (voir peintCompta).
+      '<div class="compta-zone" id="compta-zone"><button type="button" class="compta-bandeau" id="compta-bandeau" aria-expanded="false" aria-controls="compta"></button>' +
+      '<div class="compta" id="compta" role="region" aria-label="Comptabilité ouverte"></div>' +
+      '<input type="file" id="compta-fichier" hidden multiple accept=".cds,.txt,.csv,.tsv,text/plain" aria-label="FEC ou sauvegarde ACDCompta"></div>' +
       // Prénom et nom du compte connecté, ou son adresse (voir majCompte) ; mène à « Mon compte ».
       '<a class="encart-compte" id="encart-compte" href="connexion.html" hidden><span></span></a>' +
       '<a class="lien-pcg" id="lien-pcg" href="pcg.html?fenetre" target="_blank" title="Plan de comptes : ouvrir dans une fenêtre à part, pour lire les libellés des comptes">' +
@@ -1403,6 +1407,10 @@ window.MiniOutils = (function () {
       var n = estNouveau(o) && nav.querySelector('a.entree[href="' + o.fichier + '"]');
       if (n) n.insertAdjacentHTML("beforeend", PASTILLE_NOUVEAU);
       if (a) a.insertAdjacentHTML("beforeend", o.pro ? PASTILLE_PRO : PASTILLE_BETA);   // PRO toujours en dernier
+    });
+    LIT_COMPTA.forEach(function (p) {
+      var a = nav.querySelector('a.entree[href="' + p + '"] .lib');
+      if (a) a.insertAdjacentHTML("afterend", '<span class="repere-compta" title="Lit la comptabilité ouverte">' + icone("livre", 13) + '</span>');
     });
     marqueHorsCabinet(nav);
     marqueReserves(nav);
@@ -1530,6 +1538,7 @@ window.MiniOutils = (function () {
     window.addEventListener("storage", function (e) { if (e.key === "mini-outils-compte") majCompte(); });
     window.addEventListener("mini-outils-compte", majCompte);
     majPile(false);
+    installeCompta();
     // Décor des feuilles empilées retiré depuis 1.157.0 (lot 3 des réglages façon application Mac).
     // Menu réduit sur ordinateur (classe « menu-replie ») : le CSS en fait un bandeau en haut de la
     // page, où chaque catégorie ouvre sa liste au survol ou au clic. Sans choix gardé sur ce poste, le
@@ -3934,7 +3943,7 @@ window.MiniOutils = (function () {
     baseDepot(function (m) { return m.put(l, "attente"); }).then(function () {
       sessionStorage.setItem(CLE_DEPOT, page);
       location.href = page;
-    }).catch(function () { effaceDepot(); notifie("Le fichier n'a pas pu être transmis. Ouvrez l'outil, puis déposez-le dans sa zone.", { erreur: true, duree: 9000 }); });
+    }).catch(function () { effaceDepot(); notifie("Le fichier n'a pas pu être transmis. Recommencez, ou ouvrez-le dans le menu.", { erreur: true, duree: 9000 }); });
   }
   // À l'arrivée dans l'outil : le fichier est remis à sa zone de dépôt, comme s'il y avait été déposé.
   function recoitFichiers() {
@@ -3972,6 +3981,8 @@ window.MiniOutils = (function () {
   function naviguerFec(fichiers, cible) {
     var cle = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     var suite = cible ? "&ecriture=" + encodeURIComponent(JSON.stringify(cible)) : "";
+    // Comptabilité ouverte : la nouvelle fenêtre la reprend d'elle-même, avec tous ses exercices.
+    if (comptaPosee) { if (!window.open("navigateur-fec.html" + suite.replace("&", "#"), "_blank")) notifie("La nouvelle fenêtre a été bloquée par le navigateur. Autorisez les fenêtres pour ce site, puis recommencez.", { erreur: true, duree: 9000 }); return; }
     baseNav(function (m) { return m.put(fichiers, cle); }).then(function () {
       var w = window.open("navigateur-fec.html#fec=" + cle + suite, "_blank");
       if (!w) notifie("La nouvelle fenêtre a été bloquée par le navigateur. Autorisez les fenêtres pour ce site, puis recommencez.", { erreur: true, duree: 9000 });
@@ -4005,6 +4016,7 @@ window.MiniOutils = (function () {
   // Ouvre l'outil dans une nouvelle fenêtre avec ces fichiers, du plus récent (N) au plus ancien, par la même base
   // du navigateur que « Naviguer dans ce FEC » : lue puis effacée à l'arrivée, rien ne quitte le poste.
   function ouvreAvecFec(page, fichiers) {
+    if (comptaPosee && LIT_COMPTA.indexOf(page) !== -1) { if (!window.open(page, "_blank")) notifie("La nouvelle fenêtre a été bloquée par le navigateur. Autorisez les fenêtres pour ce site, puis recommencez.", { erreur: true, duree: 9000 }); return; }
     var cle = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
     baseNav(function (m) { return m.put(fichiers, cle); }).then(function () {
       var w = window.open(page + "#fec=" + cle, "_blank");
@@ -4019,7 +4031,7 @@ window.MiniOutils = (function () {
     var t = /^#fec=([a-z0-9]+)$/.exec(location.hash);
     if (!t || RECOIT_FEC.indexOf(pageCourante()) === -1) return;
     history.replaceState(history.state, "", location.pathname + location.search);
-    var echec = function () { notifie("Le FEC n'a pas pu être transmis. Déposez-le dans la zone prévue.", { erreur: true, duree: 9000 }); };
+    var echec = function () { notifie("Le FEC n'a pas pu être transmis. Ouvrez-le dans le menu.", { erreur: true, duree: 9000 }); };
     fichiersTransmis(t[1]).then(function (l) {
       var avant = OUVRE_AVANT[pageCourante()];
       if (l.length && avant) document.querySelector(avant).click();
@@ -4113,11 +4125,420 @@ window.MiniOutils = (function () {
     window.addEventListener("change", function (e) {
       if (e.target.matches && e.target.matches("input[type=file]") && e.target.closest(".lecteur-depot")) prendSauvegarde(e, e.target, e.target.files);
     }, true);
-    window.addEventListener("drop", function (e) {
-      var z = e.target.closest && e.target.closest(".lecteur-depot, #fenetreImport, #resumeDepot");
-      if (z && avecFichiers(e)) prendSauvegarde(e, z.querySelector("input[type=file]") || entreeFichier() || $("fichier"), e.dataTransfer.files);
-    }, true);
   }
+  // ---------- Comptabilité ouverte (1.232.0) ----------
+  // Un FEC (jusqu'à cinq exercices) ou une sauvegarde « .cds », déposé dans le menu, suit d'un outil à l'autre.
+  // - L'onglet (sessionStorage) garde sa description et l'exercice choisi : chaque fenêtre a sa comptabilité, et le menu
+  //   se dessine sans attendre. Les fichiers sont dans une base du navigateur : « <id>/info », « <id>/source/<n> » et
+  //   « <id>/<rang de l'exercice> » (un FEC par exercice, écrit une seule fois pour une sauvegarde).
+  // - Chaque page qui s'en sert tient un verrou du navigateur (Web Locks). Une comptabilité que plus aucune fenêtre ne
+  //   tient est effacée à l'ouverture suivante du site ; « Fermer » l'efface aussitôt.
+  // - Les outils reliés n'ont plus d'encart de dépôt : leur zone est dans la page, masquée (.lecteur-depot[hidden]), et la
+  //   comptabilité lui est remise comme un fichier déposé. Un fichier glissé sur leur page va aussi au dépôt commun. Tout
+  //   nouvel outil qui lit un FEC : une zone masquée, et sa page dans LIT_CDS.
+  var CLE_COMPTA = "fil-ariane-compta", CLE_COMPTA_VU = "fil-ariane-compta-vu", CLE_COMPTA_PASSAGE = "fil-ariane-compta-passage", VERROU_COMPTA = "fil-ariane-compta:";
+  var LIT_COMPTA = LIT_CDS.concat("navigateur-fec.html");
+  var comptaCharge = false;      // la comptabilité ouverte est en train d'être remise à l'outil
+  var comptaPosee = null;        // celle que l'outil affiche : { id, exo }
+  var comptaTouche = false;      // un geste de l'utilisateur dans l'outil depuis son ouverture
+  var comptaFermee = false;      // fermée pendant que l'outil l'affichait
+  var comptaLache = null, comptaTenue = "", comptaOccupe = false;
+  var comptaVide = document.createElement("template");
+  function comptaOuverte() { try { return JSON.parse(sessionStorage.getItem(CLE_COMPTA) || "null"); } catch (e) { return null; } }
+  function noteCompta(c) { if (c) sessionStorage.setItem(CLE_COMPTA, JSON.stringify(c)); else sessionStorage.removeItem(CLE_COMPTA); }
+  function baseCompta(mode, faire) {
+    return new Promise(function (ok, ko) {
+      var d = indexedDB.open(CLE_COMPTA, 1);
+      d.onupgradeneeded = function () { d.result.createObjectStore("fichiers"); };
+      d.onerror = function () { ko(d.error); };
+      d.onsuccess = function () {
+        var b = d.result, t = b.transaction("fichiers", mode), r = faire(t.objectStore("fichiers"));
+        t.oncomplete = function () { b.close(); ok(r && r.result); };
+        t.onerror = t.onabort = function () { b.close(); ko(t.error); };
+      };
+    });
+  }
+  function toutDe(id, suite) { return IDBKeyRange.bound(id + "/" + (suite || ""), id + "/" + (suite || "") + "\uffff"); }
+  function litVus() { try { return JSON.parse(localStorage.getItem(CLE_COMPTA_VU) || "null") || {}; } catch (e) { return {}; } }
+  function noteVu(id, quand) {
+    try {
+      var v = litVus();
+      if (quand) v[id] = quand; else delete v[id];
+      if (Object.keys(v).length) localStorage.setItem(CLE_COMPTA_VU, JSON.stringify(v)); else localStorage.removeItem(CLE_COMPTA_VU);
+    } catch (e) {}
+  }
+  function tientCompta(id) {
+    if (comptaTenue === id) return;
+    if (comptaLache) { comptaLache(); comptaLache = null; }
+    comptaTenue = id || "";
+    if (!id || !navigator.locks) return;
+    navigator.locks.request(VERROU_COMPTA + id, { mode: "shared" }, function () {
+      return new Promise(function (fin) { if (comptaTenue === id) comptaLache = fin; else fin(); });
+    }).catch(function () {});
+  }
+  function comptasTenues() {
+    return navigator.locks ? navigator.locks.query().then(function (q) { return q.held.map(function (l) { return l.name; }); }) : Promise.resolve(null);
+  }
+  function effaceCompta(id) { noteVu(id, 0); return baseCompta("readwrite", function (m) { m.delete(toutDe(id)); }).catch(function () {}); }
+  // Comptabilités que plus aucune fenêtre ne tient. Deux minutes de marge : une autre fenêtre peut être entre deux pages.
+  function purgeCompta() {
+    var ici = comptaOuverte();
+    if (!window.indexedDB) return;
+    Promise.all([baseCompta("readonly", function (m) { return m.getAllKeys(); }), comptasTenues()]).then(function (r) {
+      var ids = {}, vus = litVus(), marge = r[1] ? 120000 : 86400000;
+      r[0].forEach(function (k) { ids[String(k).split("/")[0]] = true; });
+      Object.keys(ids).forEach(function (id) {
+        if (ici && ici.id === id || r[1] && r[1].indexOf(VERROU_COMPTA + id) !== -1 || Date.now() - (vus[id] || 0) < marge) return;
+        effaceCompta(id);
+      });
+    }).catch(function () {});
+  }
+
+  // Lecture du dépôt : rend { type, nom, siren, exercices: [{ debut, fin, n, hors }], source: [File], fecs: [File] }, du plus récent au plus ancien.
+  function rangJour(r) { return Date.UTC(Math.floor(r / 10000), Math.floor(r / 100) % 100 - 1, r % 100) / 86400000; }
+  function jourRang(r) { return ("0" + r % 100).slice(-2) + "/" + ("0" + Math.floor(r / 100) % 100).slice(-2) + "/" + Math.floor(r / 10000); }
+  function litDepotCompta(l) {
+    var cds = l.filter(function (f) { return /\.cds$/i.test(f.name); });
+    if (l.some(function (f) { return !/\.(cds|txt|csv|tsv)$/i.test(f.name); })) return Promise.reject(new Error("Déposez un FEC (.txt) ou une sauvegarde ACDCompta (.cds)."));
+    if (cds.length && l.length > 1) return Promise.reject(new Error("Déposez la sauvegarde seule : elle contient déjà tous les exercices."));
+    if (l.length > 5) return Promise.reject(new Error("Cinq FEC au plus, un par exercice."));
+    return moteurAcd().then(function (A) {
+      var F = window.MoteurFec;
+      if (cds.length) return l[0].arrayBuffer().then(A.lire).then(function (s) {
+        var rangs = s.exercices.map(function (e, k) { return k; }).filter(function (k) { return s.exercices[k].lignes.length; });
+        if (!rangs.length) throw new Error("Aucune écriture dans « " + l[0].name + " ».");
+        return { type: "cds", nom: s.nom || l[0].name, siren: s.siren.slice(0, 9), source: l, fecs: rangs.map(function (k) { return fichierExercice(s, k); }),
+                 exercices: rangs.map(function (k) { var e = s.exercices[k]; return { debut: F.rang(e.debut), fin: F.rang(e.fin), n: e.lignes.length, hors: !!e.horsBornes }; }) };
+      }, function (e) { throw new Error("« " + l[0].name + " » : " + (e && e.message || "lecture impossible.")); });
+      return Promise.all(l.map(function (f) {
+        return f.arrayBuffer().then(function (t) {
+          var texte;
+          try { texte = new TextDecoder("utf-8", { fatal: true }).decode(t); } catch (e) { texte = new TextDecoder("windows-1252").decode(t); }
+          var r = F.lire(texte, f.name), debut = Infinity, fin = 0;
+          if (r.manquantes.length || !r.lignes.length) throw new Error("« " + f.name + " » n'est pas un FEC lisible" + (r.manquantes.length && r.manquantes[0] !== "toutes" ? " : colonne absente, " + r.manquantes.join(", ") : "") + ".");
+          r.lignes.forEach(function (x) { var j = F.rang(x.date); if (j < debut) debut = j; if (j > fin) fin = j; });
+          return { fichier: f, siren: r.siren, exercice: { debut: debut, fin: Math.max(fin, F.rang(r.cloture)), n: r.lignes.length, hors: false } };
+        });
+      })).then(function (x) {
+        var sirens = x.map(function (y) { return y.siren; }).filter(function (s, i, t) { return s && t.indexOf(s) === i; });
+        if (sirens.length > 1) throw new Error("Ces FEC viennent de sociétés différentes : SIREN " + sirens.join(" et ") + ". Déposez ceux d'un seul dossier.");
+        x.sort(function (a, b) { return b.exercice.fin - a.exercice.fin; });
+        x.forEach(function (y, i) { if (i && x[i - 1].exercice.fin === y.exercice.fin) throw new Error("Deux fichiers portent sur l'exercice clos le " + jourRang(y.exercice.fin) + ". Déposez-en un seul."); });
+        var fecs = x.map(function (y) { return y.fichier; });
+        return { type: "fec", nom: sirens[0] ? "SIREN " + sirens[0].replace(/(\d{3})(?=\d)/g, "$1 ") : fecs[0].name, siren: sirens[0] || "", source: fecs, fecs: fecs, exercices: x.map(function (y) { return y.exercice; }) };
+      });
+    });
+  }
+  // FEC du même SIREN qu'une comptabilité déjà ouverte : ses autres exercices sont gardés, le fichier déposé s'y ajoute.
+  function joinsExercices(avant, x) {
+    if (!avant || avant.type !== "fec" || x.type !== "fec" || !x.siren || avant.siren !== x.siren) return Promise.resolve(x);
+    var garde = [];
+    avant.exercices.forEach(function (e, k) { if (!x.exercices.some(function (y) { return y.fin === e.fin; })) garde.push(k); });
+    if (!garde.length) return Promise.resolve(x);
+    return Promise.all(garde.map(function (k) { return baseCompta("readonly", function (m) { return m.get(avant.id + "/" + k); }); })).then(function (f) {
+      var l = x.exercices.map(function (e, i) { return [e, x.fecs[i]]; });
+      garde.forEach(function (k, i) { if (f[i]) l.push([avant.exercices[k], f[i]]); });
+      l = l.sort(function (p, q) { return q[0].fin - p[0].fin; }).slice(0, 5);
+      x.exercices = l.map(function (y) { return y[0]; }); x.fecs = l.map(function (y) { return y[1]; }); x.ajout = true;
+      return x;
+    }).catch(function () { return x; });
+  }
+  // « page » (facultative) : l'outil à ouvrir une fois la comptabilité gardée.
+  function ouvreCompta(liste, page) {
+    var l = Array.prototype.slice.call(liste || []);
+    if (!l.length || comptaOccupe) return;
+    comptaOccupe = true;
+    peintCompta();
+    var id = Date.now().toString(36) + Math.random().toString(36).slice(2, 8), avant = comptaOuverte();
+    litDepotCompta(l).then(function (x) { return joinsExercices(avant, x); }).then(function (x) {
+      var dedans = x.exercices.findIndex(function (e) { return !e.hors; });
+      if (x.ajout) dedans = Math.max(0, x.exercices.findIndex(function (e) { return e.fin === avant.exercices[avant.exo].fin; }));
+      var c = { id: id, exo: Math.max(0, dedans), type: x.type, nom: x.nom, siren: x.siren, exercices: x.exercices };
+      noteVu(id, Date.now());
+      return baseCompta("readwrite", function (m) {
+        m.put({ quand: Date.now() }, id + "/info");
+        x.fecs.forEach(function (f, k) { m.put(f, id + "/" + k); });
+        if (x.type === "cds") m.put(x.source[0], id + "/source/0");
+      }).then(function () { noteCompta(c); return c; }).catch(function () {
+        effaceCompta(id);
+        throw new Error("Ce navigateur refuse de garder le fichier (navigation privée ou espace plein). Libérez de la place ou quittez la navigation privée, puis recommencez.");
+      });
+    }).then(function (c) {
+      comptaOccupe = comptaFermee = false;
+      tientCompta(c.id);
+      return avant ? quitteCompta(avant.id).then(function () { return c; }, function () { return c; }) : c;   // effacée avant de changer de page
+    }).then(function (c) {
+      if (page && page !== pageCourante()) { location.href = page; return; }
+      peintCompta(true);
+      notifie("Comptabilité ouverte : " + c.nom + (c.exercices.length > 1 ? ", " + c.exercices.length + " exercices" : "") + ". Elle suit d'un outil à l'autre." +
+        (c.type === "cds" ? " Supprimez le fichier .cds du poste une fois le travail terminé." : ""), { duree: 8000 });
+      suitCompta();
+    }).catch(function (e) {
+      comptaOccupe = false;
+      peintCompta();
+      notifie(e && e.message || "Lecture impossible.", { erreur: true, duree: 10000 });
+    });
+  }
+  // Cette fenêtre n'en a plus besoin : effacée, sauf si une autre fenêtre s'en sert encore. Rend vrai si elle est effacée.
+  function quitteCompta(id) {
+    if (comptaTenue === id) tientCompta("");
+    return new Promise(function (ok) { setTimeout(ok, 50); }).then(comptasTenues).then(function (t) {
+      if (t && t.indexOf(VERROU_COMPTA + id) !== -1) return false;
+      return effaceCompta(id).then(function () { return true; });
+    });
+  }
+  function fermeCompta() {
+    var c = comptaOuverte();
+    if (!c) return;
+    noteCompta(null);
+    comptaFermee = !!comptaPosee;
+    comptaPosee = null;
+    peintCompta();
+    quitteCompta(c.id).then(function (efface) { notifie(efface ? "Comptabilité fermée et effacée de ce navigateur." : "Comptabilité fermée ici. Elle reste ouverte dans une autre fenêtre."); });
+    var b = $("compta-ouvrir"); if (b && b.offsetParent) b.focus();
+  }
+  function choisitExerciceCompta(k) {
+    var c = comptaOuverte();
+    if (!c || !c.exercices[k] || k === c.exo) return;
+    c.exo = k;
+    noteCompta(c);
+    peintCompta();
+    suitCompta();
+  }
+  function nomExercice(c, k) {
+    var e = c.exercices[k], an = Math.floor(e.fin / 10000);
+    var seul = c.exercices.filter(function (x) { return Math.floor(x.fin / 10000) === an; }).length === 1;
+    return "Exercice " + (seul ? an : "clos le " + jourRang(e.fin));
+  }
+
+  // --- Dans l'outil ---
+  function outilIntact() {
+    var D = window.MiniDossiers;
+    return !(D && D.dossierOuvert && D.dossierOuvert()) && !(comptaTouche && (!D || !D.saisieModifiee || D.saisieModifiee() !== false));
+  }
+  // La comptabilité ou l'exercice vient de changer dans le menu : l'outil affiché suit, avec l'accord de l'utilisateur s'il y a une saisie.
+  function suitCompta() {
+    var c = comptaOuverte(), page = pageCourante(), D = window.MiniDossiers;
+    if (!c || LIT_COMPTA.indexOf(page) === -1 || comptaPosee && comptaPosee.id === c.id && comptaPosee.exo === c.exo) return;
+    if (page === "navigateur-fec.html" && comptaPosee && comptaPosee.id === c.id) { exerciceNavigateur(c); return; }
+    if (comptaCharge) { setTimeout(suitCompta, 300); return; }
+    if (D && D.dossierOuvert && D.dossierOuvert()) { peintComptaIci(); return; }
+    // Même société, même exercice (FEC corrigé, N-1 ajouté) : remis dans l'outil sans recharger, le classement et les corrections restent.
+    var meme = comptaPosee && c.siren && comptaPosee.siren === c.siren && comptaPosee.fin === c.exercices[c.exo].fin;
+    if (meme && (outilIntact() || page !== "juridique-annuel.html")) { poseCompta(); return; }
+    if (outilIntact()) { if (comptaPosee) location.reload(); else poseCompta(); return; }
+    if (!comptaPosee) { peintComptaIci(); return; }
+    confirmer("Recharger cet outil ?", "Il affichera " + c.nom + ", " + nomExercice(c, c.exo).toLowerCase() + ". La saisie en cours ici sera remplacée.", "Recharger", function () { if (meme) poseCompta(); else location.reload(); }, true);
+  }
+  function attendLibre(zone, fini) {
+    var essais = 0;
+    (function attend() { if (zone && zone.classList.contains("occupe") && essais++ < 1800) setTimeout(attend, 100); else fini(); })();
+  }
+  function exerciceNavigateur(c) {
+    var s = $("choixExercice");
+    if (s && s.options.length === c.exercices.length && Number(s.value) !== c.exo) { s.value = String(c.exo); s.dispatchEvent(new Event("change", { bubbles: true })); }
+    comptaPosee = { id: c.id, exo: c.exo, siren: c.siren, fin: c.exercices[c.exo].fin };
+    peintComptaIci();
+  }
+  // Remet la comptabilité à la zone de dépôt de l'outil : l'exercice choisi, et celui d'avant s'il le précède et que l'outil le prend.
+  function poseCompta() {
+    var c = comptaOuverte(), page = pageCourante(), entree = entreeFichier();
+    if (!c || comptaCharge || LIT_COMPTA.indexOf(page) === -1 || !entree) return;
+    var navig = page === "navigateur-fec.html", e = c.exercices[c.exo], p = c.exercices[c.exo + 1], n1 = $("fichierN1");
+    var ecart = p && !p.hors && rangJour(e.debut) - rangJour(p.fin), rangs = [c.exo];
+    if (navig) rangs = c.exercices.map(function (x, k) { return k; });
+    else if (p && !p.hors && ecart > 0 && ecart <= 62 && (n1 || entree.multiple)) rangs.push(c.exo + 1);
+    comptaCharge = true;
+    peintComptaIci();
+    baseCompta("readonly", function (m) { return navig && c.type === "cds" ? m.getAll(toutDe(c.id, "source/")) : m.getAll(toutDe(c.id)); }).then(function (tous) {
+      return navig && c.type === "cds" ? tous : baseCompta("readonly", function (m) { return m.getAllKeys(toutDe(c.id)); }).then(function (cles) {
+        return rangs.map(function (k) { return tous[cles.indexOf(c.id + "/" + k)]; }).filter(Boolean);
+      });
+    }).then(function (l) {
+      if (!l.length) { perdCompta(); return; }
+      var zone = entree.closest(".lecteur-depot");
+      var fini = function () {
+        // Le temps que l'outil dessine : la saisie se compte à partir de là.
+        setTimeout(function () {
+          comptaPosee = { id: c.id, exo: c.exo, siren: c.siren, fin: e.fin };
+          comptaTouche = false;
+          document.dispatchEvent(new Event("mini-outils-depot"));   // l'exemple est remplacé
+          comptaCharge = false;
+          if (window.MiniDossiers && window.MiniDossiers.nouveauDepart) window.MiniDossiers.nouveauDepart();
+          document.dispatchEvent(new CustomEvent("compta-chargee"));
+          if (navig) exerciceNavigateur(comptaOuverte() || c); else peintComptaIci();
+        }, 400);
+      };
+      if (page === "juridique-annuel.html") {
+        // Import du Juridique annuel : la fenêtre reste fermée, son bouton « Reprendre » est pressé une fois le FEC lu.
+        ["cloture", "siren"].forEach(function (id) { if ($(id)) $(id).value = ""; });
+        var essais = 0, valider = $("importValider");
+        valider.disabled = true;
+        donneFichiers(entree, l.slice(0, 1));
+        (function attend() { if (valider.disabled && essais++ < 300) setTimeout(attend, 100); else { if (!valider.disabled) valider.click(); fini(); } })();
+      } else if (entree.multiple) { donneFichiers(entree, l); attendLibre(zone, fini); }
+      else {
+        donneFichiers(entree, l.slice(0, 1));
+        attendLibre(zone, function () {
+          if (!n1 || !l[1]) { fini(); return; }
+          donneFichiers(n1, [l[1]]);
+          attendLibre(n1.closest(".lecteur-depot"), fini);
+        });
+      }
+    }).catch(function () { comptaCharge = false; peintComptaIci(); notifie("La comptabilité ouverte n'a pas pu être chargée ici. Rechargez la page, ou ouvrez à nouveau le fichier dans le menu.", { erreur: true, duree: 9000 }); });
+  }
+  function perdCompta() {
+    comptaCharge = false;
+    noteCompta(null); tientCompta("");
+    peintCompta();
+    notifie("La comptabilité ouverte n'est plus sur ce poste : elle a été effacée quand le site n'était plus ouvert. Déposez-la à nouveau dans le menu.", { duree: 10000 });
+  }
+  // Ligne posée au-dessus des cadres de l'outil : ce qui est affiché vient de la comptabilité ouverte, ou peut la recevoir.
+  function peintComptaIci() {
+    var c = comptaOuverte(), z = $("compta-ici");
+    if (LIT_COMPTA.indexOf(pageCourante()) === -1) return;
+    if (!z) {
+      var repere = Array.prototype.filter.call(document.querySelectorAll("#contenu .grille, #contenu .panel"), function (e) { return !e.closest("dialog") && !e.classList.contains("reserve"); })[0];
+      if (!repere) return;
+      z = document.createElement("div");
+      z.id = "compta-ici"; z.className = "compta-ici"; z.setAttribute("role", "status");
+      repere.parentNode.insertBefore(z, repere);
+    }
+    var posee = !!c && !!comptaPosee && comptaPosee.id === c.id && comptaPosee.exo === c.exo, exo = c ? c.nom + ", " + nomExercice(c, c.exo).toLowerCase() : "";
+    z.className = "compta-ici" + (posee || comptaCharge ? " posee" : "");
+    z.innerHTML = icone("livre", 16) + "<p></p>";
+    z.querySelector("p").textContent = comptaOccupe ? "Lecture de la comptabilité en cours…" :
+      !c ? (comptaFermee ? "Comptabilité fermée : ce résultat reste affiché jusqu'à ce que vous quittiez la page." : "Aucune comptabilité ouverte. Un FEC ou une sauvegarde .cds ouvert ici suit d'un outil à l'autre.") :
+      (comptaCharge ? "Chargement de la comptabilité ouverte : " : posee ? "Depuis la comptabilité ouverte : " : "Comptabilité ouverte, non chargée ici : ") + exo + ".";
+    if (comptaOccupe || comptaCharge || posee) return;
+    var b = document.createElement("button");
+    b.type = "button"; b.className = "btn ghost"; b.textContent = c ? "Charger la comptabilité ouverte" : "Ouvrir une comptabilité";
+    b.addEventListener("click", function () {
+      if (!c) { $("compta-fichier").click(); return; }
+      // Dossier rouvert : le fichier s'y ajoute comme avant. Le Juridique annuel, lui, remplace des montants saisis.
+      var rouvert = window.MiniDossiers && window.MiniDossiers.dossierOuvert && window.MiniDossiers.dossierOuvert() && pageCourante() !== "juridique-annuel.html";
+      if (outilIntact() || rouvert) poseCompta();
+      else confirmer("Charger la comptabilité ouverte ?", "Les données affichées dans cet outil seront remplacées par " + exo + ".", "Charger", poseCompta, true);
+    });
+    z.appendChild(b);
+  }
+
+  // --- Dans le menu ---
+  function peintCompta(anime) {
+    var zone = $("compta-zone"), c = comptaOuverte();
+    if (!zone) return;
+    var bloc = $("compta"), bouton = $("compta-bandeau");
+    $("menu").classList.toggle("compta-pleine", !!c);
+    bloc.className = "compta" + (c ? "" : " vierge") + (comptaOccupe ? " occupe" : "") + (anime ? " anime" : "");
+    bouton.innerHTML = icone("livre", 16) + "<span></span>";
+    bouton.querySelector("span").textContent = c ? c.nom : "Ouvrir une comptabilité";
+    bouton.title = c ? c.nom + ", " + nomExercice(c, c.exo).toLowerCase() : "Ouvrir une comptabilité : FEC ou sauvegarde .cds";
+    if (comptaOccupe) bloc.innerHTML = '<p class="compta-lecture" role="status">Lecture en cours…</p>';
+    else if (!c) bloc.innerHTML = '<button type="button" id="compta-ouvrir" class="compta-ouvrir" title="Le fichier reste sur votre poste et suit d\'un outil à l\'autre">' + icone("importer", 16) +
+      "<span><strong>Ouvrir une comptabilité</strong><small>FEC ou sauvegarde .cds</small></span></button>";
+    else {
+      bloc.innerHTML = '<strong class="compta-nom"></strong><select id="compta-exercice" data-natif aria-label="Exercice de la comptabilité ouverte"></select><p class="compta-detail"></p>' +
+        '<div class="compta-actions"><button type="button" id="compta-changer">Changer</button><button type="button" id="compta-fermer" title="Fermer cette comptabilité et l\'effacer de ce navigateur">Fermer</button></div>';
+      bloc.querySelector("strong").textContent = c.nom; bloc.querySelector("strong").title = c.nom;
+      var s = bloc.querySelector("select"), e = c.exercices[c.exo];
+      c.exercices.forEach(function (x, k) { var o = document.createElement("option"); o.value = String(k); o.textContent = nomExercice(c, k) + (x.hors ? " (hors dossier)" : ""); s.appendChild(o); });
+      s.value = String(c.exo);
+      s.disabled = c.exercices.length < 2;
+      s.addEventListener("change", function () { choisitExerciceCompta(Number(s.value)); var n = $("compta-exercice"); if (n) n.focus(); });
+      bloc.querySelector("p").textContent = (c.type === "cds" ? "Sauvegarde .cds, " : "FEC, ") + e.n.toLocaleString("fr-FR") + (e.n > 1 ? " lignes" : " ligne");
+      $("compta-fermer").addEventListener("click", fermeCompta);
+    }
+    var choix = $("compta-ouvrir") || $("compta-changer");
+    if (choix) choix.addEventListener("click", function () { $("compta-fichier").click(); });
+    peintComptaIci();
+  }
+  // Appelé par le menu une fois posé dans la page.
+  function installeCompta() {
+    var zone = $("compta-zone"), nav = $("menu"), bouton = $("compta-bandeau"), entree = $("compta-fichier");
+    if (!zone) return;
+    if (!window.indexedDB) { zone.hidden = true; return; }
+    reprendCompta();
+    entree.addEventListener("change", function (e) { e.stopPropagation(); var l = Array.prototype.slice.call(entree.files); entree.value = ""; ouvreCompta(l); });
+    // Menu replié ou en bandeau : le bloc s'ouvre sous son bouton.
+    var montre = function (oui) { zone.classList.toggle("ouverte", oui); bouton.setAttribute("aria-expanded", String(oui)); };
+    bouton.addEventListener("click", function () { montre(!zone.classList.contains("ouverte")); });
+    document.addEventListener("pointerdown", function (e) { if (!zone.contains(e.target)) montre(false); });
+    zone.addEventListener("keydown", function (e) { if (e.key === "Escape" && zone.classList.contains("ouverte")) { e.stopPropagation(); montre(false); bouton.focus(); } });
+    // Le fichier peut être glissé n'importe où sur le menu.
+    var surMenu = function (e) { return avecFichiers(e) && e.target.closest && e.target.closest("#menu"); }, relie = LIT_COMPTA.indexOf(pageCourante()) !== -1;
+    window.addEventListener("dragover", function (e) { var oui = !!surMenu(e); nav.classList.toggle("compta-survol", oui); if (oui) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } }, true);
+    window.addEventListener("dragleave", function (e) { if (!e.relatedTarget) nav.classList.remove("compta-survol"); }, true);
+    window.addEventListener("drop", function (e) {
+      nav.classList.remove("compta-survol");
+      if (!avecFichiers(e)) return;
+      var l = Array.prototype.slice.call(e.dataTransfer.files);
+      if (!surMenu(e) && !(relie && l.length && l.every(function (f) { return /\.(cds|txt|csv|tsv)$/i.test(f.name); }))) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      ouvreCompta(l);
+    }, true);
+    peintCompta();
+    var c = comptaOuverte();
+    if (c) tientCompta(c.id);
+    setTimeout(purgeCompta, 1500);
+    setInterval(purgeCompta, 180000);
+    window.addEventListener("pagehide", function () { if (comptaTenue) { noteVu(comptaTenue, Date.now()); tientCompta(""); } });
+    window.addEventListener("pageshow", function (e) { if (!e.persisted) return; var c = comptaOuverte(); tientCompta(c ? c.id : ""); peintCompta(); });
+  }
+  // Fenêtre ouverte depuis une page qui a une comptabilité (Ctrl + clic, clic du milieu, « Ouvrir dans un nouvel onglet ») : elle la
+  // reprend. window.open la transmet déjà avec l'onglet ; pour un lien, la page d'origine laisse un mot, lu une fois.
+  function reprendCompta() {
+    var note = function (e) {
+      var a = e.target.closest && e.target.closest("a[href]"), c = comptaOuverte();
+      if (!a || !c || a.origin !== location.origin || e.type === "click" && !(e.ctrlKey || e.metaKey || e.shiftKey || a.target === "_blank")) return;
+      try { localStorage.setItem(CLE_COMPTA_PASSAGE, JSON.stringify({ page: a.pathname, quand: Date.now(), compta: c })); } catch (x) {}
+    };
+    ["click", "auxclick", "contextmenu"].forEach(function (t) { document.addEventListener(t, note, true); });
+    try {
+      var p = JSON.parse(localStorage.getItem(CLE_COMPTA_PASSAGE) || "null");
+      if (!p) return;
+      if (Date.now() - p.quand > 60000) { localStorage.removeItem(CLE_COMPTA_PASSAGE); return; }
+      if (history.length === 1 && p.page === location.pathname) { localStorage.removeItem(CLE_COMPTA_PASSAGE); if (!comptaOuverte()) noteCompta(p.compta); }
+    } catch (x) {}
+  }
+  // À l'ouverture d'un outil : chargée d'elle-même, sauf si la page reçoit déjà autre chose (dossier enregistré, fichier transmis).
+  function arriveeCompta() {
+    if (LIT_COMPTA.indexOf(pageCourante()) === -1) return;
+    var autre = /[?&]fiche=/.test(location.search) || /#fec=/.test(location.hash) || comptaAutre;
+    ["pointerdown", "keydown", "paste", "drop"].forEach(function (t) {
+      document.addEventListener(t, function (e) { if (e.isTrusted && e.target.closest && e.target.closest("#contenu, dialog") && !e.target.closest("#compta-ici")) comptaTouche = true; }, true);
+    });
+    var oublie = function () { if (!comptaCharge && comptaPosee) { comptaPosee = null; peintComptaIci(); } };
+    ["mini-outils-depot", "mini-outils-reinitialise", "mini-outils-vide"].forEach(function (t) { document.addEventListener(t, oublie); });
+    document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("#vider")) oublie(); });
+    if (autre || !comptaOuverte()) { peintComptaIci(); return; }
+    // Une fois l'outil et ses dossiers installés : son état de départ est alors connu.
+    var essais = 0;
+    (function attend() {
+      var D = window.MiniDossiers;
+      if ((!D || D.pret && !D.pret()) && $("reinit") && essais++ < 30) { setTimeout(attend, 100); return; }
+      if (D && D.dossierOuvert && D.dossierOuvert() || comptaTouche && !outilIntact()) peintComptaIci(); else poseCompta();
+    })();
+  }
+  // Relevé avant que les autres scripts ne consomment ces marques.
+  var comptaAutre = (function () {
+    try {
+      if (sessionStorage.getItem(CLE_DEPOT) === pageCourante()) return true;
+      var r = JSON.parse(sessionStorage.getItem("mini-outils-rechargement") || "null");
+      return !!(r && r.outil === pageCourante() && r.fiche);
+    } catch (e) { return false; }
+  })();
+  document.addEventListener("DOMContentLoaded", arriveeCompta);
+  // Le Navigateur demande avant de quitter la page, sauf si son contenu vient de la comptabilité ouverte, qui reste là.
+  function comptaAffichee() { return !!comptaPosee || comptaCharge; }
+  // Exercice changé dans le Navigateur : le menu et les outils ouverts ensuite le suivent.
+  function exerciceCompta(k) {
+    var c = comptaOuverte();
+    if (!c || !comptaPosee || comptaPosee.id !== c.id || !c.exercices[k] || c.exo === k) return;
+    c.exo = comptaPosee.exo = k;
+    noteCompta(c);
+    peintCompta();
+  }
+
   document.addEventListener("DOMContentLoaded", recoitFec);
   function boutonNaviguer() {
     var page = pageCourante();
@@ -4219,13 +4640,13 @@ window.MiniOutils = (function () {
         Array.prototype.some.call(document.querySelectorAll("#fichier, input.lecteur-fichier, #fichiersAnnexes"), function (c) { return !c.closest("[inert]") && accepte(c, l[0]); });
       if (nature === "saisies") notifie("Ce PDF contient un dossier du Fil d’Ariane. Déposez-le sur son outil, ou dans « Mes dossiers ».", { duree: 9000 });
       else if (ici) notifie("Cette page lit ce fichier : " + (document.querySelector("#fichier[hidden]") ? "passez par son bouton d'import." : "déposez-le dans la zone prévue."), { duree: 6000 });
-      else if (nature === "fec") confirmer("Ouvrir ce FEC ?", texteDepot(l), "Ouvrir le Navigateur de comptabilité", function () { envoieFichiers(l, "navigateur-fec.html"); }, true);
-      else if (nature === "acd") confirmer("Ouvrir cette sauvegarde ACDCompta ?", texteDepot(l), "Ouvrir le Navigateur de comptabilité", function () { envoieFichiers(l, "navigateur-fec.html"); }, true);
+      else if (nature === "fec") confirmer("Ouvrir ce FEC ?", texteDepot(l), "Ouvrir le Navigateur de comptabilité", function () { ouvreCompta(l, "navigateur-fec.html"); }, true);
+      else if (nature === "acd") confirmer("Ouvrir cette sauvegarde ACDCompta ?", texteDepot(l), "Ouvrir le Navigateur de comptabilité", function () { ouvreCompta(l, "navigateur-fec.html"); }, true);
       else if (nature === "pdf") choisitOutil(l);
       else notifie(/\.(ariane|fa|mo)$/i.test(l[0].name) ? "Pour ouvrir un fichier .ariane, passez par « Mes dossiers »." : "Aucun outil ne lit « " + (l[0].name.length > 40 ? l[0].name.slice(0, 39) + "…" : l[0].name) + " » déposé ici. Rien n'a changé.", { duree: 7000 });
     });
   });
-  document.addEventListener("change", function (e) { if (e.target.type === "file") noteDepot(e.target.files); }, true);
+  document.addEventListener("change", function (e) { if (e.target.type === "file" && e.target.id !== "compta-fichier" && !comptaCharge) noteDepot(e.target.files); }, true);
   function texteMaj(version) { return "Version " + version + " disponible" + (fichierDepose ? ". Le fichier déposé pourra être à redéposer." : ""); }
   function proposeMaj(version) {
     if (document.querySelector(".maj")) return;
@@ -4720,6 +5141,7 @@ window.MiniOutils = (function () {
     contenu.querySelectorAll('input[type="file"]').forEach(function (f) {
       if (/\.(ariane|fa|mo)\b/.test(f.accept || "")) return;
       var zone = f.closest(".lecteur-depot, .depot, .depot-referentiel, .depot-liasse") || f.parentNode;
+      if (zone.hidden) return;   // reçoit la comptabilité ouverte, sans encart
       if (zone.nextElementSibling && zone.nextElementSibling.classList.contains("fichier-local")) return;
       zone.parentNode.insertBefore(ligne(f.multiple ? "Ces fichiers sont lus sur votre poste. Ils ne sont envoyés nulle part."
         : "Ce fichier est lu sur votre poste. Il n'est envoyé nulle part."), zone.nextSibling);
@@ -5665,7 +6087,7 @@ window.MiniOutils = (function () {
            decale: decale, dateFr: dateFr, copierTexte: copierTexte, pressePapiers: pressePapiers, fete: fete, tempsGagne: tempsGagne, verifieVersion: verifieVersion, rendre: rendre, texteACopier: texteACopier, texteLignes: texteLignes, brancher: brancher,
            annuaire: annuaire, entrepriseParSiren: entrepriseParSiren, sirenValide: sirenLuhn, sigleForme: sigleForme, avecForme: avecForme,
            envoieScanner: envoieScanner, outilsFec: outilsFec, ouvreAvecFec: ouvreAvecFec, fichierExercice: fichierExercice, fenetreLocal: fenetreLocal, brancheLocal: brancheLocal, aLaLigne: aLaLigne, afficheNote: afficheNote, calculs: calculs,
-           TRACE_COMPTE: TRACE_COMPTE, pastilleCompte: pastilleCompte, figureCompte: figureCompte, avatar: avatar, AVATARS: AVATARS, pastille: pastille, couleurCompte: couleurCompte, PALETTE: PALETTE, touches: touches, notifie: notifie, annulable: annulable, porteSaisies: porteSaisies, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, menuIci: menuIci, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, naviguerFec: naviguerFec, naviguerEcriture: naviguerEcriture, fichiersTransmis: fichiersTransmis, ficheImpression: ficheImpression, feuilleImpression: feuilleImpression, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
+           comptaAffichee: comptaAffichee, exerciceCompta: exerciceCompta, TRACE_COMPTE: TRACE_COMPTE, pastilleCompte: pastilleCompte, figureCompte: figureCompte, avatar: avatar, AVATARS: AVATARS, pastille: pastille, couleurCompte: couleurCompte, PALETTE: PALETTE, touches: touches, notifie: notifie, annulable: annulable, porteSaisies: porteSaisies, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, menuIci: menuIci, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, naviguerFec: naviguerFec, naviguerEcriture: naviguerEcriture, fichiersTransmis: fichiersTransmis, ficheImpression: ficheImpression, feuilleImpression: feuilleImpression, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
            // Outils PRO : { cle (nom de la page sans « .html », utilisé dans la table « acces »), nom, fichier }.
            // Le wiki et ses fiches comptent pour un seul accès ; ses autres pages PRO (Bibliothèque de mails) ont le leur.
            outilsPro: OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD, REFERENTIEL, WIKI_OUTIL, WIKI.filter(function (o) { return o.fichier !== "wiki.html"; })).filter(function (o) { return o.pro; }).map(function (o) {

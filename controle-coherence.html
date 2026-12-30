@@ -98,7 +98,7 @@ table.detail-fec .droite { text-align: right; font-family: var(--mono, monospace
     <h1>Contrôle de <em>cohérence.</em></h1>
     <p class="lead"><strong>Cet outil est retiré : <a href="minotaure.html">Minotaure</a> le remplace.</strong> Cette page reste ouverte pour relire les dossiers déjà sauvegardés.</p>
     <p class="lead">Cet outil repère, dans une balance sur deux exercices, les comptes dont l'évolution demande une explication. Il retient les fortes variations, en pourcentage ou en valeur, et y signale les comptes nouveaux, soldés ou de sens inversé. Il relève aussi, quel que soit N-1, les soldes qui ne devraient pas exister à la clôture : compte d'attente non soldé, caisse créditrice, compte courant d'associé débiteur…</p>
-    <p class="lead">Collez la balance copiée depuis ACDCompta ou Sage Génération Experts, ou déposez le FEC de l'exercice, et celui de N-1 si vous l'avez. L'analyse est faite aussitôt ; elle désigne les points à regarder, elle ne les explique pas.</p>
+    <p class="lead">Collez la balance copiée depuis ACDCompta ou Sage Génération Experts, ou ouvrez le FEC de l'exercice dans le menu, avec celui de N-1 si vous l'avez. L'analyse est faite aussitôt ; elle désigne les points à regarder, elle ne les explique pas.</p>
     <p class="lead">Avec un FEC, l'outil mène aussi des contrôles sur les écritures elles-mêmes : écritures hors exercice, à-nouveaux comparés à la clôture N-1, affectation du résultat, mois sans écriture, chiffre d'affaires mensuel, fournisseurs habituels sans facture en fin d'exercice, banque passée hors du journal de banque, compte courant d'associé débiteur en cours d'année et intérêts déductibles.</p>
 
     <div class="grille">
@@ -138,12 +138,8 @@ table.detail-fec .droite { text-align: right; font-family: var(--mono, monospace
 
         <section class="panel">
           <p class="eyebrow">02 — Balance comparative</p>
-          <p class="aide-bloc">Copiez les lignes dans ACDCompta ou Sage Génération Experts, en-tête compris si possible, puis collez-les ici. Colonnes attendues : cycle, compte, intitulé, collaborateur, superviseur, solde N, solde N-1. Les sous-totaux sont reconnus et recalculés.</p>
-          <label class="lecteur-depot" id="depot">
-            <input id="fichierFec" class="lecteur-fichier" type="file" multiple accept=".txt,.csv,.tsv,.cds,text/plain">
-            <span class="lecteur-titre">Ou glisser ici le FEC, et celui de N-1 si besoin, ou une sauvegarde ACDCompta (.cds)</span>
-            <span class="lecteur-sous">La balance comparative est reconstituée à partir des écritures et remplace le collage — fichier lu dans votre navigateur</span>
-          </label>
+          <p class="aide-bloc">Copiez les lignes dans ACDCompta ou Sage Génération Experts, en-tête compris si possible, puis collez-les ici. Colonnes attendues : cycle, compte, intitulé, collaborateur, superviseur, solde N, solde N-1. Les sous-totaux sont reconnus et recalculés. Avec une comptabilité ouverte dans le menu, la balance est reconstituée à partir des écritures.</p>
+          <div class="lecteur-depot" id="depot" hidden><input id="fichierFec" class="lecteur-fichier" type="file" multiple accept=".txt,.csv,.tsv,.cds,text/plain"></div>
           <p class="lecteur-etat" id="etatFec" role="status"></p>
           <textarea id="source" class="saisie" spellcheck="false" wrap="off" aria-label="Balance comparative à coller">Cyc&#9;N° de compte&#9;Intitulé&#9;Collab.&#9;Superv.&#9;Sld. 31/12/2025&#9;Solde N-1&#9;Variation N/N-1&#9;% var. N/N-1
 B&#9;471000&#9;Compte d'attente&#9;&#9;&#9;350,00&#9;0,00&#9;350,00&#9;0,00
@@ -245,7 +241,7 @@ D&#9;626000&#9;Frais postaux et télécommunications&#9;&#9;&#9;1 320,00&#9;1 29
         <p class="eyebrow">08 — Contrôles du FEC</p>
         <div class="actions"><span class="etat" id="etatControlesFec" role="status"></span></div>
       </div>
-      <p class="aide-bloc">Contrôles menés sur les écritures du FEC déposé en 02, et sur celui de N-1 s'il est déposé : dates, continuité des à-nouveaux, affectation du résultat, régularité des journaux, chiffre d'affaires mensuel, factures manquantes, banque et comptes courants d'associés. Les écritures de clôture (détermination du résultat, bilan de clôture) sont écartées. Les contrôles conformes restent affichés : ils prouvent que le contrôle a été fait.</p>
+      <p class="aide-bloc">Contrôles menés sur les écritures de la comptabilité ouverte, et sur celles de N-1 si elles y sont : dates, continuité des à-nouveaux, affectation du résultat, régularité des journaux, chiffre d'affaires mensuel, factures manquantes, banque et comptes courants d'associés. Les écritures de clôture (détermination du résultat, bilan de clôture) sont écartées. Les contrôles conformes restent affichés : ils prouvent que le contrôle a été fait.</p>
       <div class="exercice-fec">
         <div class="champ">
           <label for="exoDebut">Début de l'exercice N<span class="aide">Déduit des fichiers, modifiable</span></label>
@@ -264,7 +260,7 @@ D&#9;626000&#9;Frais postaux et télécommunications&#9;&#9;&#9;1 320,00&#9;1 29
           <tbody id="controlesFec"></tbody>
         </table>
       </div>
-      <div class="vide" id="videFec">Déposez un FEC en 02 pour lancer ces contrôles.</div>
+      <div class="vide" id="videFec">Ouvrez une comptabilité dans le menu pour lancer ces contrôles.</div>
     </section>
   </div>
 </main>
@@ -800,7 +796,7 @@ D&#9;626000&#9;Frais postaux et télécommunications&#9;&#9;&#9;1 320,00&#9;1 29
     var debut = F.lireDate($("exoDebut").value), fin = F.lireDate($("exoFin").value);
     $("exoDebut").classList.toggle("erreur", !!fec && !debut);
     $("exoFin").classList.toggle("erreur", !!fec && (!fin || (debut && F.rang(fin) <= F.rang(debut))));
-    if (!fec) { $("videFec").hidden = false; $("videFec").textContent = "Déposez un FEC en 02 pour lancer ces contrôles."; $("etatControlesFec").textContent = ""; return ""; }
+    if (!fec) { $("videFec").hidden = false; $("videFec").textContent = "Ouvrez une comptabilité dans le menu pour lancer ces contrôles."; $("etatControlesFec").textContent = ""; return ""; }
     if (!debut || !fin || F.rang(fin) <= F.rang(debut)) { $("videFec").hidden = false; $("videFec").textContent = "Saisissez les dates de début et de fin de l'exercice N, au format JJ/MM/AAAA."; return ""; }
     var min = M.centimes($("ecartMin").value.trim());
     var a = CF.analyse(fec.n.r, fec.p ? fec.p.r : null, { debut: debut, fin: fin, seuil: isNaN(min) ? 0 : min, taux: tauxMax });
