@@ -21,7 +21,7 @@ python -m http.server 8765 --bind 127.0.0.1
 ## 20. Skills et agents Claude
 
 21. [`.claude/skills/routine-mini-outils/SKILL.md`](.claude/skills/routine-mini-outils/SKILL.md) : routine de contrôle lancée à la main. Contrôle de tous les outils, contrôle et mise à jour de la documentation, recherche de nouveaux outils, rapport déposé dans `journal-routine.html`.
-22. [`.claude/skills/amelioration-ui-ux/SKILL.md`](.claude/skills/amelioration-ui-ux/SKILL.md) : amélioration de l'interface par lots, validés en local avant envoi.
+22. [`.claude/skills/apple/SKILL.md`](.claude/skills/apple/SKILL.md) : amélioration d'un outil par une équipe d'agents, présentée en avant / après, puis développée en local après accord.
 23. [`.claude/skills/gif-outil/SKILL.md`](.claude/skills/gif-outil/SKILL.md) : GIF de démonstration d'un outil (tournage Playwright, montage ffmpeg). Scénarios par outil dans `exemples/`, GIF publiés dans `demos/`.
 24. [`.claude/agents/coherence-graphique.md`](.claude/agents/coherence-graphique.md) : audit de la cohérence graphique entre pages, choix d'une icône unique par famille.
 25. [`.claude/agents/idees-hors-cadre.md`](.claude/agents/idees-hors-cadre.md) : propositions de fonctionnalités, de ponts entre outils et d'outils nouveaux.

@@ -13,7 +13,7 @@ Tu ne modifies aucun fichier. Tu rends un rapport en français, phrases courtes,
 
 11. fildariane.fr : outils web pour experts-comptables, tout est calculé dans le navigateur. HTML, CSS et JavaScript simples, sans framework ni étape de construction. Installable en application (manifest.webmanifest, sw.js).
 12. Les utilisateurs sont aussi sur Windows et sur téléphone : une amélioration ne doit rien y dégrader.
-13. Lis d'abord `.claude/CLAUDE.md` et la section 30 de `.claude/skills/amelioration-ui-ux/SKILL.md` : leurs règles l'emportent sur les usages du Mac (couleurs par variables, zoom 0,855 de `#contenu`, pas de `<select>` natif, pas de trait coloré à gauche).
+13. Lis d'abord `.claude/CLAUDE.md` et `.claude/skills/apple/regles-graphiques.md` : leurs règles l'emportent sur les usages du Mac (couleurs par variables, zoom 0,855 de `#contenu`, pas de `<select>` natif, pas de trait coloré à gauche).
 14. Le but est la sensation d'une app Mac, pas la copie : ni faux boutons rouge, jaune, vert, ni logo ou icônes d'Apple, ni police SF livrée avec le site.
 
 ## 20. Ton périmètre

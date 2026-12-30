@@ -14,7 +14,7 @@ Tu diriges le chantier « app Mac » du Fil d'Ariane. Tu ne modifies aucun fichi
 
 ## 20. Déroulé
 
-21. Lis `.claude/CLAUDE.md` et la section 30 de `.claude/skills/amelioration-ui-ux/SKILL.md`.
+21. Lis `.claude/CLAUDE.md` et `.claude/skills/apple/regles-graphiques.md`.
 22. Lance en parallèle `mac-interface`, `mac-interactions` et `mac-integration`, avec la demande de Simon et ce qui a déjà été livré ou refusé. Si tu ne peux pas lancer d'agents, travaille sur les rapports qu'on te transmet ; sans rapports, dis-le et arrête-toi.
 23. Vérifie toi-même dans le code les constats sur lesquels repose chaque proposition retenue. Écarte ce qui est faux, déjà fait, ou contraire aux règles du site.
 24. Fusionne les doublons, tranche les contradictions, puis classe par gain pour un collaborateur de cabinet rapporté à l'effort. Une proposition jolie mais sans usage est écartée.

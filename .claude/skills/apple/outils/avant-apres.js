@@ -9,31 +9,16 @@
 //   "prepare": "JavaScript",                  joué des deux côtés : remplir l'outil avec des données fictives
 //   "css": "…", "js": "…",                    la maquette, jouée du seul côté « après »
 //   "cadre": "main .panel",                   facultatif : ne montrer que cet élément
+//   "aveugle": { "A": "apres", "B": "avant" },  pour essai.js : quel écran se cache derrière chaque lettre
 //   "changements": [{ "avant": "sélecteur", "apres": "sélecteur" }]   l'un des deux suffit (élément ajouté ou retiré)
 // }
 // Sorties : avant.png, apres.png, focus-1-avant.png, focus-1-apres.png…
-const fs = require("fs"), path = require("path"), { chromium } = require("playwright");
+const fs = require("fs"), path = require("path"), { chromium } = require("playwright"), ouvre = require("./ouvrir.js");
 const R = JSON.parse(fs.readFileSync(process.argv[2], "utf8")), SORTIE = path.resolve(process.argv[3] || ".");
 fs.mkdirSync(SORTIE, { recursive: true });
 
 async function vue(nav, cote) {
-  const contexte = await nav.newContext({ viewport: { width: R.largeur || 1280, height: R.hauteur || 900 }, deviceScaleFactor: 2, serviceWorkers: "block", colorScheme: R.sombre ? "dark" : "light" });
-  const hote = new URL(R.adresse).hostname;
-  await contexte.route((u) => u.hostname !== hote, (r) => r.abort());
-  await contexte.addInitScript((outils) => localStorage.setItem("mini-outils-compte", JSON.stringify({ email: "essai@exemple.fr", id: "x", categorie: "gratuit", outils })), R.acces || []);
-  const page = await contexte.newPage();
-  page.setDefaultTimeout(8000);
-  page.on("pageerror", (e) => console.log(cote, "erreur de page :", e.message));
-  await page.goto(R.adresse);
-  await page.waitForTimeout(900);
-  await page.evaluate((sombre) => {
-    document.documentElement.classList.toggle("theme-sombre", sombre);
-    [...document.querySelectorAll("button")].filter((b) => b.textContent.trim() === "Refuser").forEach((b) => b.click());
-  }, !!R.sombre);
-  const joue = (code) => page.evaluate((c) => new (Object.getPrototypeOf(async function () {}).constructor)(c)(), code);
-  if (R.prepare) await joue(R.prepare);
-  if (cote === "apres") { if (R.css) await page.addStyleTag({ content: R.css }); if (R.js) await joue(R.js); }
-  await page.waitForTimeout(400);
+  const { contexte, page } = await ouvre(nav, R, cote, (m) => console.log(cote, "erreur de page :", m));
 
   const cibles = (R.changements || []).map((c, k) => ({ n: k + 1, sel: c[cote] })).filter((c) => c.sel);
   // Détails d'abord, sans repère ; puis la vue d'ensemble, avec les repères.
