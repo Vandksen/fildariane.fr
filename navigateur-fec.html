@@ -374,6 +374,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
       <section><h2>20. Lire la balance</h2>
         <p>Les comptes sont rangés par cycle, avec le solde N, le solde N-1 et l'évolution. Un solde positif, en bleu, est débiteur ; un solde négatif, en rouge, est créditeur.</p>
         <p>Le filtre, en tête de la colonne des intitulés, garde les comptes dont le numéro commence par ce que vous tapez, ou dont le libellé le contient. Il trouve aussi un client ou un fournisseur par son nom ou son code.</p>
+        <p>Il comprend des mots courants : « ventes » (comptes 70), « achats » (60), « charges » (6), « charges externes » (61 et 62), « salariés » (641), « clients », « fournisseurs », « TVA », « banque », « emprunt », « immobilisations »… La ligne du total rappelle les comptes retenus.</p>
         <p>Cliquez sur un compte pour ouvrir son grand livre.</p>
         <p>Les collectifs client et fournisseur sont détaillés : une ligne par client ou par fournisseur, avec son solde et son propre grand livre. Le bouton placé sur la ligne du collectif, par exemple « 12 fournisseurs », replie ce détail. Les totaux ne comptent que les collectifs.</p>
         <p>« Fenêtre à part » ouvre le Navigateur dans une fenêtre séparée, à garder à côté d'un autre outil.</p>
@@ -450,7 +451,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
             </div>
           </div>
           <div class="filtre-gl" id="filtreBal">
-            <input id="filtreBalance" type="search" autocomplete="off" spellcheck="false" placeholder="Filtrer : numéro ou libellé" title="Numéro de compte, libellé, client ou fournisseur" aria-label="Filtrer la balance : numéro de compte, libellé, client ou fournisseur">
+            <input id="filtreBalance" type="search" autocomplete="off" spellcheck="false" placeholder="Filtrer : 44, loyer, ventes…" title="Numéro de compte, libellé, client ou fournisseur, ou un mot courant : ventes, achats, charges, charges externes, salariés, TVA, banque…" aria-label="Filtrer la balance : numéro de compte, libellé, client ou fournisseur">
             <span class="annonce" id="etatFiltreBalance" role="status"></span>
           </div>
           <div class="grille-fec" id="cadreBalance">
@@ -912,7 +913,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
       var s3 = document.createElement("span"); s3.className = "avance"; s3.textContent = l.length ? String(l.length) : "—";
       s3.title = l.length + " compte(s)";
       b.appendChild(s1); b.appendChild(s2); b.appendChild(s3);
-      b.addEventListener("click", function () { cycleChoisi = c.code; montreBalance(); });
+      b.addEventListener("click", function () { cycleChoisi = c.code; montreBalance(); $("cadreBalance").scrollTop = 0; });
       z.appendChild(b);
       if (c.code === focus) b.focus({ preventScroll: true });
     });
@@ -941,16 +942,56 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
 
   // Filtre de la balance : chaque mot est cherché au début du numéro de compte ou du code du tiers, et dans le libellé.
   function motsQuete() { return simple(quete).trim().split(/\s+/).filter(Boolean); }
+  // Mots courants (1.246.0) : ils désignent une famille de comptes, au singulier comme au pluriel. « seul » : la famille et rien
+  // d'autre, pour que le total soit celui des ventes ou des charges ; sinon, les libellés qui portent le mot s'y ajoutent.
+  // Quatre lettres suffisent (« sala »), les libellés s'ajoutant alors toujours.
+  var FAMILLES = [
+    { mots: "vente", racines: ["70"], seul: true }, { mots: "produit", racines: ["7"], seul: true },
+    { mots: "charge", racines: ["6"], seul: true }, { mots: "achat", racines: ["60"], seul: true }, { mots: "externe", racines: ["61", "62"], seul: true },
+    { mots: "salarie salaire", racines: ["641"], seul: true }, { mots: "personnel", racines: ["42", "64"], seul: true }, { mots: "cotisation urssaf", racines: ["43", "645", "646"] },
+    { mots: "client", racines: ["41"], seul: true }, { mots: "fournisseur", racines: ["40"], seul: true }, { mots: "associe", racines: ["455"] },
+    { mots: "tva", racines: ["445"] }, { mots: "impot", racines: ["444", "63", "695"] }, { mots: "taxe", racines: ["63"] },
+    { mots: "banque", racines: ["512"] }, { mots: "caisse", racines: ["53"] }, { mots: "tresorerie", racines: ["5"] }, { mots: "emprunt", racines: ["16"] }, { mots: "interet", racines: ["661"] },
+    { mots: "capitaux", racines: ["10", "11", "12"] }, { mots: "immobilisation", racines: ["2"] }, { mots: "amortissement", racines: ["28", "68"] }, { mots: "stock", racines: ["3", "603", "713"] },
+    { mots: "loyer", racines: ["613"] }, { mots: "entretien", racines: ["615"] }, { mots: "assurance", racines: ["616"] }, { mots: "honoraire", racines: ["622"] },
+    { mots: "publicite", racines: ["623"] }, { mots: "deplacement", racines: ["625"] }, { mots: "telephone", racines: ["626"] },
+    { mots: "financier", racines: ["66", "76"] }, { mots: "exceptionnel", racines: ["67", "77"] }, { mots: "subvention", racines: ["13", "74"] }
+  ];
+  function singulier(m) { return m.replace(/[sx]$/, ""); }
+  // Familles désignées par un mot : { racines, seul }, ou rien.
+  function famille(m) {
+    var s = singulier(m), racines = [], seul = false;
+    FAMILLES.forEach(function (f) {
+      f.mots.split(" ").forEach(function (n) {
+        if (singulier(n) === s) { racines = racines.concat(f.racines); seul = !!f.seul; }
+        else if (m.length >= 4 && n.indexOf(m) === 0) racines = racines.concat(f.racines);
+      });
+    });
+    return racines.length ? { racines: racines, seul: seul } : null;
+  }
+  function parNom(x, m) { return simple(x.libelle).indexOf(m) !== -1 || !!x.aux && simple(x.aux).indexOf(m) === 0; }
   function repond(x, mots) {
-    var lib = simple(x.libelle), aux = simple(x.aux);
-    return mots.every(function (m) { return x.compte.indexOf(m) === 0 || lib.indexOf(m) !== -1 || !!aux && aux.indexOf(m) === 0; });
+    return mots.every(function (m) {
+      var f = famille(m);
+      if (f && f.racines.some(function (r) { return x.compte.indexOf(r) === 0; })) return true;
+      return !(f && f.seul) && (x.compte.indexOf(m) === 0 || parNom(x, m));
+    });
+  }
+  // « charges externes » : ce que les mots courants ont désigné, dit sur la ligne du total.
+  function motFamilles(mots) {
+    var l = mots.map(famille).filter(Boolean).map(function (f) { return f.racines; });
+    if (!l.length) return "";
+    // Une famille contenue dans une autre l'emporte : « charges » (6) et « externes » (61, 62) donnent 61 et 62.
+    var u = l.reduce(function (a, b) { var c = []; a.forEach(function (x) { b.forEach(function (y) { if (x.indexOf(y) === 0) c.push(x); else if (y.indexOf(x) === 0) c.push(y); }); }); return c; });
+    u = u.filter(function (x, k) { return u.indexOf(x) === k; });
+    return u.length ? ", comptes " + (u.length > 1 ? u.slice(0, -1).join(", ") + " et " + u[u.length - 1] : u[0]) : "";
   }
   // Lignes affichées. Un tiers d'un collectif replié n'apparaît que si le filtre le désigne lui-même.
   function lignesBalance(liste) {
     var mots = motsQuete();
     return liste.filter(function (x) {
       if (!mots.length) return !replies[x.tiers];
-      return repond(x, mots) && (!replies[x.tiers] || !mots.every(function (m) { return x.tiers.indexOf(m) === 0; }));
+      return repond(x, mots) && (!replies[x.tiers] || mots.some(function (m) { return parNom(x, m); }));
     });
   }
   // Sans compter deux fois : un tiers est laissé de côté quand son collectif est dans la liste.
@@ -1004,7 +1045,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     if (totaux) { ferme("sc"); ferme("cl"); }
     if (actif && l.length) {
       var s = sansDoublon(l).reduce(function (a, x) { return { n: a.n + x.n, p: a.p + x.p }; }, { n: 0, p: 0 }), tf = document.createElement("tr"); tf.className = "tc";
-      td(tf, "-", "muet"); td(tf, "TOTAL FILTRÉ (" + pluriel(l.length) + ")").colSpan = 2;
+      td(tf, "-", "muet"); td(tf, "TOTAL FILTRÉ (" + pluriel(l.length) + motFamilles(motsQuete()) + ")").colSpan = 2;
       td(tf, mt(s.n), "droite" + sensDe(s.n)); td(tf, aP ? mt(s.p) : "", "droite" + sensDe(s.p)); td(tf, aP ? mt(s.n - s.p) : "", "droite"); tdPct(tf, s.n, s.p, aP);
       corps.appendChild(tf);
     }
@@ -1017,7 +1058,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
       if (actif) { c.appendChild(document.createTextNode(" ")); cree("button", { type: "button", className: "lien-exo", textContent: "Effacer le filtre", onclick: function () { quete = ""; $("filtreBalance").value = ""; dessineBalance(); $("filtreBalance").focus(); } }, c); }
     }
     if (!corps.querySelector("tr.ligne[tabindex='0']")) { var p = corps.querySelector("tr.ligne"); if (p) p.tabIndex = 0; }
-    $("copierBalance").disabled = !l.length;
+    $("copierBalance").disabled = document.querySelector('[data-excel="balance"]').disabled = !l.length;
     $("etatBalance").textContent = "";
   }
 
