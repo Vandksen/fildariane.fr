@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.243.2";
+  var VERSION = "1.244.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -3993,6 +3993,29 @@ window.MiniOutils = (function () {
       if (!w) notifie("La nouvelle fenêtre a été bloquée par le navigateur. Autorisez les fenêtres pour ce site, puis recommencez.", { erreur: true, duree: 9000 });
     }).catch(function () { notifie("Le FEC n'a pas pu être transmis au Navigateur.", { erreur: true, duree: 9000 }); });
   }
+  // Le Navigateur dans une fenêtre à part (pop-up), sans menu ni en-tête, à garder à côté d'un outil. Une seule fenêtre :
+  // déjà ouverte, elle revient devant, là où l'on en était, ou passe à la comptabilité ouverte ici si c'en est une autre
+  // (chaque fenêtre garde la sienne). fichiers
+  // (facultatifs) : ceux que le Navigateur a reçus sans qu'une comptabilité soit ouverte.
+  function navigateurAPart(fichiers) {
+    var l = Math.min(1280, screen.availWidth - 40), h = Math.min(860, screen.availHeight - 60), deja = false, x = Math.max(0, screen.availWidth - l - 20);
+    var f = window.open("", "navigateur-comptabilite", "popup=yes,width=" + l + ",height=" + h + ",left=" + x + ",top=30");
+    if (!f) { notifie("La nouvelle fenêtre a été bloquée par le navigateur. Autorisez les fenêtres pour ce site, puis recommencez.", { erreur: true, duree: 9000 }); return; }
+    var va = function (suite) { f.location.href = new URL("navigateur-fec.html?fenetre" + suite, location.href).href; f.focus(); };
+    if (!fichiers || !fichiers.length) {
+      var c = comptaOuverte();
+      try {
+        var la = JSON.parse(f.sessionStorage.getItem(CLE_COMPTA) || "null");
+        deja = !!f.navigateurFec && f.location.search === "?fenetre" && (!c || !!la && la.id === c.id);
+        if (c && !deja) f.sessionStorage.setItem(CLE_COMPTA, JSON.stringify(c));
+      } catch (e) {}
+      if (deja) f.focus(); else va("");
+      return;
+    }
+    var cle = Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+    baseNav(function (m) { return m.put(fichiers, cle); }).then(function () { va("&depot=" + cle + "#fec=" + cle); })
+      .catch(function () { f.close(); notifie("Le FEC n'a pas pu être transmis au Navigateur.", { erreur: true, duree: 9000 }); });
+  }
   // Côté Navigateur : les fichiers transmis, puis effacés. La fenêtre peut s'ouvrir avant la fin de
   // l'écriture : quelques essais, une demi-seconde d'écart.
   function fichiersTransmis(cle, essai) {
@@ -4471,7 +4494,7 @@ window.MiniOutils = (function () {
     else {
       bloc.innerHTML = '<strong class="compta-nom"></strong><select id="compta-exercice" data-natif aria-label="Exercice de la comptabilité ouverte"></select><p class="compta-detail"></p>' +
         // Accès direct au Navigateur (1.233.0) : un vrai lien, comme les autres entrées du menu.
-        (pageCourante() === "navigateur-fec.html" ? "" : '<a id="compta-naviguer" class="compta-naviguer" href="navigateur-fec.html" title="Parcourir cette comptabilité : balance, grand livre, écritures">' + icone("dossier", 15) + "<span>Ouvrir le Navigateur</span></a>") +
+        (pageCourante() === "navigateur-fec.html" ? "" : '<a id="compta-naviguer" class="compta-naviguer" href="navigateur-fec.html" title="Parcourir cette comptabilité : balance, grand livre, écritures">' + icone("dossier", 15) + '<span>Ouvrir le Navigateur</span></a><button type="button" id="compta-a-part" class="compta-a-part">Dans une fenêtre à part</button>') +
         '<div class="compta-actions"><button type="button" id="compta-changer">Changer</button><button type="button" id="compta-fermer" title="Fermer cette comptabilité et l\'effacer de ce navigateur">Fermer</button></div>';
       bloc.querySelector("strong").textContent = c.nom; bloc.querySelector("strong").title = c.nom;
       var s = bloc.querySelector("select"), e = c.exercices[c.exo];
@@ -4481,6 +4504,7 @@ window.MiniOutils = (function () {
       s.addEventListener("change", function () { choisitExerciceCompta(Number(s.value)); var n = $("compta-exercice"); if (n) n.focus(); });
       bloc.querySelector("p").textContent = (c.type === "cds" ? "Sauvegarde .cds, " : "FEC, ") + e.n.toLocaleString("fr-FR") + (e.n > 1 ? " lignes" : " ligne");
       $("compta-fermer").addEventListener("click", fermeCompta);
+      if ($("compta-a-part")) $("compta-a-part").addEventListener("click", function () { navigateurAPart(); });
     }
     var choix = $("compta-ouvrir") || $("compta-changer");
     if (choix) choix.addEventListener("click", function () { $("compta-fichier").click(); });
@@ -6182,7 +6206,7 @@ window.MiniOutils = (function () {
            decale: decale, dateFr: dateFr, copierTexte: copierTexte, pressePapiers: pressePapiers, fete: fete, tempsGagne: tempsGagne, verifieVersion: verifieVersion, rendre: rendre, texteACopier: texteACopier, texteLignes: texteLignes, brancher: brancher,
            annuaire: annuaire, entrepriseParSiren: entrepriseParSiren, sirenValide: sirenLuhn, sigleForme: sigleForme, avecForme: avecForme,
            envoieScanner: envoieScanner, outilsFec: outilsFec, ouvreAvecFec: ouvreAvecFec, fichierExercice: fichierExercice, fenetreLocal: fenetreLocal, brancheLocal: brancheLocal, aLaLigne: aLaLigne, afficheNote: afficheNote, calculs: calculs,
-           ligneNouveauCompte: ligneNouveauCompte, litNouveauxComptes: litNouveauxComptes, comptaAffichee: comptaAffichee, comptaOuverte: comptaOuverte, fichiersCompta: fichiersCompta, exerciceCompta: exerciceCompta, TRACE_COMPTE: TRACE_COMPTE, pastilleCompte: pastilleCompte, figureCompte: figureCompte, avatar: avatar, AVATARS: AVATARS, pastille: pastille, couleurCompte: couleurCompte, PALETTE: PALETTE, touches: touches, notifie: notifie, annulable: annulable, porteSaisies: porteSaisies, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, menuIci: menuIci, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, naviguerFec: naviguerFec, naviguerEcriture: naviguerEcriture, fichiersTransmis: fichiersTransmis, ficheImpression: ficheImpression, feuilleImpression: feuilleImpression, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
+           ligneNouveauCompte: ligneNouveauCompte, litNouveauxComptes: litNouveauxComptes, comptaAffichee: comptaAffichee, navigateurAPart: navigateurAPart, comptaOuverte: comptaOuverte, fichiersCompta: fichiersCompta, exerciceCompta: exerciceCompta, TRACE_COMPTE: TRACE_COMPTE, pastilleCompte: pastilleCompte, figureCompte: figureCompte, avatar: avatar, AVATARS: AVATARS, pastille: pastille, couleurCompte: couleurCompte, PALETTE: PALETTE, touches: touches, notifie: notifie, annulable: annulable, porteSaisies: porteSaisies, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, menuIci: menuIci, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, naviguerFec: naviguerFec, naviguerEcriture: naviguerEcriture, fichiersTransmis: fichiersTransmis, ficheImpression: ficheImpression, feuilleImpression: feuilleImpression, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
            // Outils PRO : { cle (nom de la page sans « .html », utilisé dans la table « acces »), nom, fichier }.
            // Le wiki et ses fiches comptent pour un seul accès ; ses autres pages PRO (Bibliothèque de mails) ont le leur.
            outilsPro: OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD, REFERENTIEL, WIKI_OUTIL, WIKI.filter(function (o) { return o.fichier !== "wiki.html"; })).filter(function (o) { return o.pro; }).map(function (o) {
