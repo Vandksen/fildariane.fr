@@ -388,7 +388,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
         <p>« Ouvrir ce FEC dans » transmet l'exercice affiché aux outils qui lisent un FEC.</p>
       </section>
       <section><h2>50. Aller plus vite au clavier</h2>
-        <p><kbd>Ctrl K</kbd> cherche un compte, <kbd>K</kbd> et <kbd>J</kbd> passent au compte suivant ou précédent, <kbd>F</kbd> ouvre le grand écran, <kbd>Échap</kbd> revient à la balance.</p>
+        <p><kbd>Ctrl K</kbd> cherche un compte, <kbd>F7</kbd> et <kbd>F8</kbd> passent au compte précédent ou suivant, <kbd>F</kbd> ouvre le grand écran, <kbd>Échap</kbd> revient à la balance.</p>
       </section>
       <section><h2>60. Terminer</h2>
         <p>Supprimez le fichier .cds de votre poste : il contient toute la comptabilité du client.</p>
@@ -462,7 +462,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
               <tbody id="balance"></tbody>
             </table>
           </div>
-          <p class="legende">Solde positif, en bleu : débiteur ; négatif, en rouge : créditeur. Évolution % : hausse ou baisse du montant, sans tenir compte du signe. Écritures de clôture écartées. Cliquez sur un compte, ou choisissez-le avec les flèches ou <kbd>K</kbd> / <kbd>J</kbd> puis <kbd>Entrée</kbd>, pour ouvrir son grand livre. <kbd>Ctrl K</kbd> (<kbd>⌘K</kbd> sur Mac) cherche un compte, <kbd>F</kbd> passe en grand écran.</p>
+          <p class="legende">Solde positif, en bleu : débiteur ; négatif, en rouge : créditeur. Évolution % : hausse ou baisse du montant, sans tenir compte du signe. Écritures de clôture écartées. Cliquez sur un compte, ou choisissez-le avec les flèches ou <kbd>F7</kbd> / <kbd>F8</kbd> puis <kbd>Entrée</kbd>, pour ouvrir son grand livre. <kbd>Ctrl K</kbd> (<kbd>⌘K</kbd> sur Mac) cherche un compte, <kbd>F</kbd> passe en grand écran.</p>
         </section>
 
         <!-- ---------- Contrôles de la sauvegarde ACDCompta ---------- -->
@@ -486,8 +486,8 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
             <div class="tete-gauche">
               <button class="btn ghost petit" id="retour" type="button" title="Retour à la balance (Échap)">‹ Balance</button>
               <button class="btn ghost petit" id="revenir" type="button" hidden></button>
-              <button class="btn ghost petit" id="precedent" type="button" title="Compte précédent (J)" aria-label="Compte précédent (J)">Préc. <kbd>J</kbd></button>
-              <button class="btn ghost petit" id="suivant" type="button" title="Compte suivant (K)" aria-label="Compte suivant (K)">Suiv. <kbd>K</kbd></button>
+              <button class="btn ghost petit" id="precedent" type="button" title="Compte précédent (F7)" aria-label="Compte précédent (F7)">Préc. <kbd>F7</kbd></button>
+              <button class="btn ghost petit" id="suivant" type="button" title="Compte suivant (F8)" aria-label="Compte suivant (F8)">Suiv. <kbd>F8</kbd></button>
               <h2 id="titreCompte"></h2>
             </div>
             <div class="actions">
@@ -1185,9 +1185,8 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     var tr = e.target.closest && e.target.closest("tr.ligne");
     if (!tr || e.target.closest(".detail-tiers") && (e.key === "Enter" || e.key === " ")) return;
     var lignes = Array.prototype.slice.call($("balance").querySelectorAll("tr.ligne")), i = lignes.indexOf(tr), cible = null;
-    var simpleTouche = !e.ctrlKey && !e.metaKey && !e.altKey;
-    if (e.key === "ArrowDown" || simpleTouche && e.key === "k") cible = lignes[i + 1];
-    else if (e.key === "ArrowUp" || simpleTouche && e.key === "j") cible = lignes[i - 1];
+    if (e.key === "ArrowDown") cible = lignes[i + 1];
+    else if (e.key === "ArrowUp") cible = lignes[i - 1];
     else if (e.key === "Home") cible = lignes[0];
     else if (e.key === "End") cible = lignes[lignes.length - 1];
     else if (e.key === "Enter") { e.preventDefault(); choisi = tr.getAttribute("data-compte"); ouvreCompte(choisi); return; }
@@ -1282,7 +1281,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     dessineFiltre(actif);
     $("legendeGl").textContent = (actif ? "Lignes filtrées ; le solde cumulé reste celui du compte entier. " : "") +
       (trouvees.length > MAX_LIGNES ? "Les " + nombre(MAX_LIGNES) + " premières lignes" + (actif ? " trouvées" : "") + " sont affichées ; le total, la copie et l'export les reprennent toutes. " : "") +
-      (x && x.cloture ? "Écritures de clôture écartées. " : "") + "↑ ↓ : ligne et écriture. Entrée : contrepartie. ← → : exercice. J K : compte. Échap : ferme l'écriture, puis revient à la balance. F : grand écran.";
+      (x && x.cloture ? "Écritures de clôture écartées. " : "") + "↑ ↓ : ligne et écriture. Entrée : contrepartie. ← → : exercice. F7 F8 : compte. Échap : ferme l'écriture, puis revient à la balance. F : grand écran.";
   }
   function libelleLigne(l) { return l.libelle + (l.auxLib && l.libelle.indexOf(l.auxLib) === -1 ? " - " + l.auxLib : ""); }
   function cumulsGl() { var m = new Map(), s = 0; toutesGl.forEach(function (x) { s += x.debit - x.credit; m.set(x, s); }); return m; }
@@ -1511,7 +1510,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     for (i = 0; i < listeVisible.length && listeVisible[i] < ouvert; i++);
     return pas > 0 ? i : i - 1;
   }
-  // J et K : une seule étape dans l'historique, quel que soit le nombre de comptes parcourus.
+  // F7 et F8 : une seule étape dans l'historique, quel que soit le nombre de comptes parcourus.
   function voisin(pas) {
     var c = listeVisible[rangVoisin(pas)];
     if (c) { poseCompte(c); noteBientot(); }
@@ -1554,7 +1553,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     if (!s || s.fec !== charge || !tous[s.exo]) return;
     vaAu(s); montreRevenir();
   });
-  // Contrepartie : même écriture, même exercice ; le cycle suit, pour que J et K restent utiles.
+  // Contrepartie : même écriture, même exercice ; le cycle suit, pour que F7 et F8 restent utiles.
   function suisContrepartie(l) {
     var de = ouvert;
     note();
@@ -1600,7 +1599,20 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     else if (surControles) return;
     else if (e.altKey && e.key === "ArrowDown") { e.preventDefault(); voisin(1); }
     else if (e.altKey && e.key === "ArrowUp") { e.preventDefault(); voisin(-1); }
-    else if (!saisie && !e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "j" || e.key === "k")) { e.preventDefault(); voisin(e.key === "k" ? 1 : -1); }
+  });
+  // F7 : compte précédent ; F8 : compte suivant (1.247.0), même depuis un filtre. Grand livre : le compte s'ouvre ;
+  // balance : la ligne est choisie, Entrée l'ouvre.
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "F7" && e.key !== "F8" || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || surControles || document.querySelector("dialog[open]")) return;
+    var pas = e.key === "F8" ? 1 : -1;
+    e.preventDefault();
+    if (!$("vueCompte").hidden) { voisin(pas); return; }
+    if ($("vueBalance").hidden) return;
+    if (document.activeElement === $("filtreBalance")) filtreBal();
+    var lignes = Array.prototype.slice.call($("balance").querySelectorAll("tr.ligne")), tr = document.activeElement.closest("#balance tr.ligne"), i = lignes.indexOf(tr);
+    if (i === -1) i = lignes.findIndex(function (x) { return x.getAttribute("data-compte") === choisi; });
+    var cible = i === -1 ? lignes[pas > 0 ? 0 : lignes.length - 1] : lignes[i + pas];
+    if (cible) cible.focus();
   });
 
   // ---------- Recherche d'un compte : Cmd+K (Mac) ou Ctrl+K ----------

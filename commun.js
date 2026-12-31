@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.246.0";
+  var VERSION = "1.247.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -349,6 +349,8 @@ window.MiniOutils = (function () {
     dossier: "M245,110.64A16,16,0,0,0,232,104H216V88a16,16,0,0,0-16-16H130.67L102.94,51.2a16.14,16.14,0,0,0-9.6-3.2H40A16,16,0,0,0,24,64V208h0a8,8,0,0,0,8,8H211.1a8,8,0,0,0,7.59-5.47l28.49-85.47A16.05,16.05,0,0,0,245,110.64ZM93.34,64,123.2,86.4A8,8,0,0,0,128,88h72v16H69.77a16,16,0,0,0-15.18,10.94L40,158.7V64Z",
     commande: "M180,140H164V116h16a40,40,0,1,0-40-40V92H116V76a40,40,0,1,0-40,40H92v24H76a40,40,0,1,0,40,40V164h24v16a40,40,0,1,0,40-40ZM164,76a16,16,0,1,1,16,16H164ZM60,76a16,16,0,0,1,32,0V92H76A16,16,0,0,1,60,76ZM92,180a16,16,0,1,1-16-16H92Zm24-64h24v24H116Zm64,80a16,16,0,0,1-16-16V164h16a16,16,0,0,1,0,32Z",
     securite: "M208,40H48A16,16,0,0,0,32,56v56c0,52.72,25.52,84.67,46.93,102.19,23.06,18.86,46,25.26,47,25.53a8,8,0,0,0,4.2,0c1-.27,23.91-6.67,47-25.53C198.48,196.67,224,164.72,224,112V56A16,16,0,0,0,208,40Zm-34.32,69.66-56,56a8,8,0,0,1-11.32,0l-24-24a8,8,0,0,1,11.32-11.32L112,148.69l50.34-50.35a8,8,0,0,1,11.32,11.32Z",
+    // X (Phosphor, graisse Bold) : fermer la comptabilité ouverte dans le menu.
+    croix: "M208.49,191.51a12,12,0,0,1-17,17L128,145,64.49,208.49a12,12,0,0,1-17-17L111,128,47.51,64.49a12,12,0,0,1,17-17L128,111l63.51-63.52a12,12,0,0,1,17,17L145,128Z",
     // Livre ouvert (Phosphor Book Open Text, graisse Fill) : page « Mode d’emploi ».
     livre: "M232,48H168a32,32,0,0,0-32,32v87.73a8.17,8.17,0,0,1-7.47,8.25,8,8,0,0,1-8.53-8V80A32,32,0,0,0,88,48H24a8,8,0,0,0-8,8V200a8,8,0,0,0,8,8H96a24,24,0,0,1,24,23.94,7.9,7.9,0,0,0,5.12,7.55A8,8,0,0,0,136,232a24,24,0,0,1,24-24h72a8,8,0,0,0,8-8V56A8,8,0,0,0,232,48ZM208,168H168.27a8.17,8.17,0,0,1-8.25-7.47,8,8,0,0,1,8-8.53h39.73a8.17,8.17,0,0,1,8.25,7.47A8,8,0,0,1,208,168Zm0-32H168.27a8.17,8.17,0,0,1-8.25-7.47,8,8,0,0,1,8-8.53h39.73a8.17,8.17,0,0,1,8.25,7.47A8,8,0,0,1,208,136Zm0-32H168.27A8.17,8.17,0,0,1,160,96.53,8,8,0,0,1,168,88h39.73A8.17,8.17,0,0,1,216,95.47,8,8,0,0,1,208,104Z",
     aide: "M128,24A104,104,0,1,0,232,128,104.11,104.11,0,0,0,128,24Zm0,168a12,12,0,1,1,12-12A12,12,0,0,1,128,192Zm8-48.72V144a8,8,0,0,1-16,0v-8a8,8,0,0,1,8-8c13.23,0,24-9,24-20s-10.77-20-24-20-24,9-24,20v4a8,8,0,0,1-16,0v-4c0-19.85,17.94-36,40-36s40,16.15,40,36C168,125.38,154.24,139.93,136,143.28Z",
@@ -1406,7 +1408,7 @@ window.MiniOutils = (function () {
     });
     LIT_COMPTA.forEach(function (p) {
       var a = nav.querySelector('a.entree[href="' + p + '"] .lib');
-      if (a) a.insertAdjacentHTML("afterend", '<span class="repere-compta" title="Lit la comptabilité ouverte">' + icone("livre", 13) + '</span>');
+      if (a) a.insertAdjacentHTML("afterend", '<span class="repere-compta" title="Lit la comptabilité ouverte">' + icone("dossier", 13) + '</span>');
     });
     marqueHorsCabinet(nav);
     marqueReserves(nav);
@@ -4460,7 +4462,7 @@ window.MiniOutils = (function () {
     var demande = COMPTA_A_LA_DEMANDE.indexOf(pageCourante()) !== -1;
     var posee = !!c && (demande || !!comptaPosee && comptaPosee.id === c.id && comptaPosee.exo === c.exo), exo = c ? c.nom + ", " + nomExercice(c, c.exo).toLowerCase() : "";
     z.className = "compta-ici" + (posee || comptaCharge ? " posee" : "");
-    z.innerHTML = icone("livre", 16) + "<p></p>";
+    z.innerHTML = icone("dossier", 16) + "<p></p>";
     z.querySelector("p").textContent = comptaOccupe ? "Lecture de la comptabilité en cours…" :
       !c ? (comptaFermee ? "Comptabilité fermée : ce résultat reste affiché jusqu'à ce que vous quittiez la page." : "Aucune comptabilité ouverte. Un FEC ou une sauvegarde .cds ouvert ici suit d'un outil à l'autre.") :
       (comptaCharge ? "Chargement de la comptabilité ouverte : " : demande ? "Comptabilité ouverte : " : posee ? "Depuis la comptabilité ouverte : " : "Comptabilité ouverte, non chargée ici : ") + exo + "." + (demande ? " Reprenez-la dans la société de votre choix avec « Importer les comptes »." : "");
@@ -4485,17 +4487,17 @@ window.MiniOutils = (function () {
     $("menu").classList.toggle("compta-pleine", !!c);
     document.documentElement.classList.toggle("compta-ouverte", !!c);
     bloc.className = "compta" + (c ? "" : " vierge") + (comptaOccupe ? " occupe" : "") + (anime ? " anime" : "");
-    bouton.innerHTML = icone("livre", 16) + "<span></span>";
+    bouton.innerHTML = icone("dossier", 16) + "<span></span>";
     bouton.querySelector("span").textContent = c ? c.nom : "Ouvrir une comptabilité";
     bouton.title = c ? c.nom + ", " + nomExercice(c, c.exo).toLowerCase() : "Ouvrir une comptabilité : FEC ou sauvegarde .cds";
     if (comptaOccupe) bloc.innerHTML = '<p class="compta-lecture" role="status">Lecture en cours…</p>';
     else if (!c) bloc.innerHTML = '<button type="button" id="compta-ouvrir" class="compta-ouvrir" title="Le fichier reste sur votre poste et suit d\'un outil à l\'autre">' + icone("importer", 16) +
       "<span><strong>Ouvrir une comptabilité</strong><small>FEC ou sauvegarde .cds</small></span></button>";
     else {
-      bloc.innerHTML = '<strong class="compta-nom"></strong><select id="compta-exercice" data-natif aria-label="Exercice de la comptabilité ouverte"></select><p class="compta-detail"></p>' +
+      bloc.innerHTML = '<div class="compta-tete"><strong class="compta-nom"></strong><button type="button" id="compta-fermer" class="compta-fermer" aria-label="Fermer cette comptabilité" title="Fermer cette comptabilité et l\'effacer de ce navigateur">' + icone("croix", 13) + '</button></div><select id="compta-exercice" data-natif aria-label="Exercice de la comptabilité ouverte"></select><p class="compta-detail"></p><p class="compta-partout"></p>' +
         // Accès direct au Navigateur (1.233.0) : un vrai lien, comme les autres entrées du menu.
         (pageCourante() === "navigateur-fec.html" ? "" : '<a id="compta-naviguer" class="compta-naviguer" href="navigateur-fec.html" title="Parcourir cette comptabilité : balance, grand livre, écritures">' + icone("dossier", 15) + '<span>Ouvrir le Navigateur</span></a><button type="button" id="compta-a-part" class="compta-a-part">Dans une fenêtre à part</button>') +
-        '<div class="compta-actions"><button type="button" id="compta-changer">Changer</button><button type="button" id="compta-fermer" title="Fermer cette comptabilité et l\'effacer de ce navigateur">Fermer</button></div>';
+        '<div class="compta-actions"><button type="button" id="compta-changer">Changer</button></div>';
       bloc.querySelector("strong").textContent = c.nom; bloc.querySelector("strong").title = c.nom;
       var s = bloc.querySelector("select"), e = c.exercices[c.exo];
       c.exercices.forEach(function (x, k) { var o = document.createElement("option"); o.value = String(k); o.textContent = nomExercice(c, k) + (x.hors ? " (hors dossier)" : ""); s.appendChild(o); });
@@ -4503,6 +4505,7 @@ window.MiniOutils = (function () {
       s.disabled = c.exercices.length < 2;
       s.addEventListener("change", function () { choisitExerciceCompta(Number(s.value)); var n = $("compta-exercice"); if (n) n.focus(); });
       bloc.querySelector("p").textContent = (c.type === "cds" ? "Sauvegarde .cds, " : "FEC, ") + e.n.toLocaleString("fr-FR") + (e.n > 1 ? " lignes" : " ligne");
+      bloc.querySelector(".compta-partout").innerHTML = (c.type === "cds" ? "Sauvegarde lue" : "FEC lu") + " dans tous les outils marqués&nbsp;" + icone("dossier", 13);
       $("compta-fermer").addEventListener("click", fermeCompta);
       if ($("compta-a-part")) $("compta-a-part").addEventListener("click", function () { navigateurAPart(); });
     }

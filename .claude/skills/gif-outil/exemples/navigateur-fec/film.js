@@ -47,10 +47,10 @@ dit("Flèche, puis Entrée : le grand livre s'ouvre","Naviguer");await appuie("A
 dit("Le grand livre se filtre aussi : ici, un montant","Filtrer");await va("#filtreGl",{fx:.5});await clic(200);await tape("103",160);pose(1000);await appuie("Escape","Échap",350,250);
 dit("Un clic sur une ligne montre l'écriture complète","Naviguer");await va("#grandLivre tr.ligne:nth-child(3) td.lib",{fx:.5});await clic(1100,250);
 dit("La contrepartie s'ouvre, et vous revenez d'un clic","Naviguer");await va(p.locator("#ecriture .lien-compte").first());await clic(1200,300);await va("#revenir");await clic(500,350);
-dit("J et K : d'un compte à l'autre. Flèches : d'un exercice à l'autre","Naviguer");await p.evaluate(()=>document.activeElement.blur());
+dit("F7 et F8 : d'un compte à l'autre. Flèches : d'un exercice à l'autre","Naviguer");await p.evaluate(()=>document.activeElement.blur());
 await appuie("Escape","Échap",200,250);if(await p.isHidden("#vueBalance"))await appuie("Escape","Échap",300,250);await p.fill("#filtreBalance","");await p.waitForTimeout(250);
 await p.locator('#balance tr[data-compte="606400"]').evaluate(e=>e.scrollIntoView({block:"center"}));await etat(200);await va('#balance tr[data-compte="606400"] .lib',{fx:.3});await clic(500,250);
-for(let i=0;i<3;i++)await appuie("k","K",430,200);await appuie("ArrowLeft","←",800,300);await appuie("ArrowRight","→",600,300);
+for(let i=0;i<3;i++)await appuie("F8","F8",430,200);await appuie("ArrowLeft","←",800,300);await appuie("ArrowRight","→",600,300);
 dit("Ctrl K : cherchez un compte depuis n'importe où","Chercher");await appuie("Control+k","Ctrl K",350,250);await tape("banq",130);pose(600);await appuie("Enter","Entrée",900,300);
 dit("Exportez le grand livre en Excel","Exporter");await va("#ouvreActions");await clic(400);await va("#excelGl");{const d=p.waitForEvent("download");await clic(200);dit("Le classeur obtenu : toutes les lignes, montants en nombres","Exporter");await classeur(await d,2400)}
 dit("La balance s'exporte aussi, filtrée ou entière","Exporter");await p.evaluate(()=>document.activeElement.blur());await appuie("Escape","Échap",400,300);if(await p.isHidden("#vueBalance"))await appuie("Escape","Échap",400,300);
