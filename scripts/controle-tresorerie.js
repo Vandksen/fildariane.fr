@@ -8,6 +8,39 @@ function e(j, num, d, lib, l) { return l.map(function (x) { return [j, "", num, 
 var TITRES = "JournalCode\tJournalLib\tEcritureNum\tEcritureDate\tCompteNum\tCompteLib\tCompAuxNum\tCompAuxLib\tPieceRef\tPieceDate\tEcritureLib\tDebit\tCredit\tEcritureLet\tDateLet\tValidDate\tMontantdevise\tIdevise";
 function lignes(l) { return F.lire([TITRES].concat([].concat.apply([], l)).join("\n"), "").lignes; }
 function passe(l, o, c) { var a = T.analyse(lignes(l), o); return a.refus ? a : T.compose(a, c || {}); }
+// Toute composition de ce fichier passe par ce contrôle : étapes, postes et lignes disent le même total, au centime.
+var somme = function (l, k) { return l.reduce(function (t, x) { return t + x[k]; }, 0); }, compositions = 0, compose = T.compose;
+function defauts(r) {
+  var d = [], T0 = r.tresorerie, x = r.sansAN ? 0 : T0.ouverture;
+  if (somme(r.etapes, "montant") !== T0.variation) d.push("somme des étapes ≠ variation");
+  if (T0.ouverture + somme(r.etapes, "montant") !== T0.cloture) d.push("départ + étapes ≠ arrivée");
+  r.etapes.forEach(function (e, i) {
+    if (e.numero !== i + 1 || e.de !== x || e.a !== x + e.montant) d.push("enchaînement, " + e.nom);
+    x = e.a;
+    if (!i) { if (e.cle !== "resultat" || e.montant !== r.resultat) d.push("première étape"); return; }
+    if (!e.postes.length || e.seul !== (e.postes.length === 1) || somme(e.postes, "montant") !== e.montant) d.push("postes ≠ étape, " + e.nom);
+    e.postes.forEach(function (p) { if (!p.montant || somme(p.lignes, "m") !== p.montant) d.push("lignes ≠ poste, " + p.nom); });
+    if (!e.explication || !e.icone || e.postes.some(function (p) { return !p.libelle; })) d.push("texte absent, " + e.nom);
+  });
+  r.phrases.forEach(function (p) { var g = r.groupes.filter(function (x) { return x.cle === p.cle; })[0]; if (!g || /^Le poste «/.test(p.texte) && p.texte.indexOf("« " + g.nom + " » représente " + T.euros(Math.abs(g.montant)) + " ") < 0) d.push("phrase ≠ détail, " + p.cle); });
+  if (somme(r.groupes, "montant") !== somme(r.postes, "montant") || somme(r.groupes.map(function (g) { return { n: g.lignes.length }; }), "n") !== somme(r.postes.map(function (g) { return { n: g.lignes.length }; }), "n")) d.push("groupes ≠ postes");
+  return d;
+}
+// Plaquette : mêmes montants, trois flux. Sans compte déplacé, chaque montant a sa ligne : rien ne va au reste.
+function defautsPlaquette(r, b, c) {
+  var p = T.plaquette(r, b), m = function (k) { return p.par[k].montant; }, d = [];
+  if (m("var") !== r.tresorerie.variation || m("var") !== somme(r.etapes, "montant")) d.push("plaquette : (e) ≠ variation du graphique");
+  if (m("clo") !== r.tresorerie.cloture || m("clo") !== m("ouv") + m("var")) d.push("plaquette : (f) ≠ (a) + (e)");
+  if (m("var") !== m("fe") + m("fi") + m("ff") + m("prec") || m("fe") !== m("res") + m("elim") + m("bfr")) d.push("plaquette : flux ≠ variation");
+  if (p.faux.length) d.push("plaquette : garde-fou");
+  if (m("prec") !== r.postes.filter(function (x) { return x.cle === "aclasser"; })[0].montant) d.push("plaquette : montants à préciser");
+  p.lignes.forEach(function (l) { if (!l.somme && (somme(l.detail, "montant") !== l.montant || l.detail.some(function (x) { return /undefined|NaN/.test(x.nom); }))) d.push("plaquette : détail, " + l.nom); });
+  if (!Object.keys((c || {}).choix || {}).length && JSON.stringify(p.lignes).indexOf("à la main") >= 0) d.push("plaquette : montant sans ligne");
+  return d;
+}
+T.compose = function (b, c) { var r = compose(b, c), d = defauts(r).concat(defautsPlaquette(r, b, c)); compositions++; if (d.length) verifie("étapes, composition n° " + compositions, d, []); return r; };
+// Étapes, en euros, sans le résultat.
+function etapes(r) { var o = {}; r.etapes.slice(1).forEach(function (e) { o[e.cle] = e.montant / 100; }); return o; }
 // Postes non nuls, en euros.
 function postes(r) { if (r.refus) return r.refus; var x = {}; r.presents.forEach(function (p) { if (p.montant) x[p.cle] = p.montant / 100; }); return x; }
 function etats(r) { return r.recoupements.map(function (x) { return x.etat; }).join(" "); }
@@ -209,6 +242,143 @@ var cc = cas(BIEN, [SORTIE, e("OD", 4, "20260901", "Prix en compte courant", [[4
 verifie("125 vente réglée par compte courant", dit(cc, "cessions"), "Une vente d'immobilisation a été réglée à hauteur de 6 000,00 €, TVA comprise, par le compte d'un associé, sans passer par la banque.");
 verifie("126 liste des charges sans mouvement", /\(amortissements, provisions et créances perdues\)/.test(dit(cas([[411000, 100, 0]], [e("OD", 3, "20261231", "Dotation", [[681100, 50, 0], [281500, 0, 50]]), e("OD", 4, "20261231", "Perte", [[654000, 100, 0], [411000, 0, 100]])]), "sans")), true);
 verifie("127 total exact", [vrai, annule, rev, mixte, mele, c123, c123b, av, av2, av3, ac, cc].every(function (x) { return x.ecart === 0; }), true);
+
+// 130. Étapes : les postes réunis par thème, dans l'ordre du graphique.
+verifie("131 exemple", ex.etapes.map(function (e) { return [e.cle, e.montant]; }), [["resultat", 4375000], ["clients", -5280000], ["autre-moment", -672000], ["biens", -3050000], ["emprunts", 760000], ["associes", -3000000], ["aclasser", 84000]]);
+verifie("131 arrivée", [ex.etapes[0].de, ex.etapes[6].a], [7523000, 740000]);
+verifie("131 postes d'une étape, du plus lourd au plus léger", ex.etapes[2].postes.map(function (p) { return p.cle; }), ["stocks", "sans", "fournisseurs", "is", "social", "tva", "autres"]);
+verifie("131 enchaînement du cas 10", etapes(r), { clients: -800, "autre-moment": 600, biens: -2500, emprunts: 1700, associes: -160 });
+// Subvention reçue 500, quote-part 50 : 500 à part, la quote-part reste avec les écarts sans paiement. Le poste « autres » ne change pas.
+var aide = passe(BASE.concat([e("BQ", 34, "20260401", "Subvention", [[512000, 500, 0], [131000, 0, 500]]), e("OD", 35, "20261231", "Quote-part", [[139000, 50, 0], [777000, 0, 50]]), e("BQ", 36, "20261230", "Avance", [[512000, 7, 0], [467000, 0, 7]])]));
+verifie("132 subvention à part", [etapes(aide), postes(aide).autres], [{ clients: -800, "autre-moment": 557, biens: -2500, subventions: 500, emprunts: 1700, associes: -160 }, 507]);
+var promise = passe(BASE.concat([e("OD", 34, "20260401", "Subvention notifiée", [[441100, 500, 0], [131000, 0, 500]]), e("BQ", 35, "20260601", "Acompte", [[512000, 200, 0], [441100, 0, 200]])]));
+verifie("132 subvention à recevoir : seule l'aide encaissée", etapes(promise).subventions, 200);
+verifie("132 subvention notifiée, rien d'encaissé", etapes(passe(BASE.concat([e("OD", 34, "20260401", "Subvention notifiée", [[441100, 500, 0], [131000, 0, 500]])]))).subventions, undefined);
+verifie("132 nom proposé pour le compte", [T.cibles("131000"), T.cibles("467000")].map(function (l) { return l.filter(function (x) { return x.cle === "autres"; })[0].nom; }), ["Subventions d'investissement", "Autres décalages"]);
+verifie("133 sans à-nouveaux : départ de zéro, mêmes étapes", [force.etapes[0].de, force.etapes[force.etapes.length - 1].a, etapes(force), force.duDepart], [0, 10000, etapes(r), null]);
+verifie("133 sans à-nouveaux : pas de sens « à payer »", force.etapes[2].postes.filter(function (p) { return p.cle === "fournisseurs"; })[0].libelle, "Fournisseurs");
+// Découvert : 10 000 + 5 000 − 24 000 = −9 000 à l'arrivée ; puis 10 000 − 13 000 = −3 000 au départ, + 5 000 + 5 000 = 7 000.
+var rouge = cas([], [e("BQ", 3, "20260901", "Loyers", [[613200, 24000, 0], [512000, 0, 24000]])]);
+verifie("134 découvert à l'arrivée", [rouge.etapes[0].nom, rouge.etapes[0].montant, etapes(rouge), rouge.tresorerie.cloture], ["Perte", -1900000, {}, -900000]);
+var avant = cas([[519000, 0, 13000]], [e("BQ", 3, "20260901", "Client", [[512000, 5000, 0], [411000, 0, 5000]])]);
+verifie("134 découvert au départ", [avant.etapes[0].de, avant.tresorerie.cloture], [-300000, 700000]);
+// Dettes envers les vendeurs d'immobilisations : « encore dus » seulement si rien n'était dû au départ et si l'achat dépasse la dette.
+var M404 = e("AC", 3, "20260901", "Machine", [[215000, 10000, 0], [404000, 0, 10000]]), P404 = function (m) { return e("BQ", 4, "20260930", "Règlement", [[404000, m, 0], [512000, 0, m]]); };
+var libelle = function (r) { return r.etapes.filter(function (x) { return x.cle === "biens"; })[0].postes[0].libelle; }, phraseDue = "10 000,00 € de biens nouveaux, moins 4 000,00 € encore dus aux vendeurs : 6 000,00 €. Un bien durable n'entre pas dans les charges au moment de l'achat.";
+var d0 = cas([], [M404, P404(6000)]), d1b = cas([[404000, 0, 3000]], [M404, P404(6000)]), suite = function (r) { return (r.phrases.filter(function (p) { return p.cle === "invest"; })[0].suite || "").replace(/\u00a0/g, " "); };
+verifie("135 rien dû au départ", [d0.duDepart, dit(d0, "invest"), suite(d0), libelle(d0)], [0, phraseDue, "", "Biens nouveaux, moins ce qui reste dû aux vendeurs"]);
+verifie("135 déjà dû au départ : aucun « encore dus »", [d1b.duDepart, /encore dus/.test(dit(d1b, "invest")), suite(d1b), libelle(d1b)], [300000, false, "Au total : 6 000,00 € de moins en trésorerie.", "Biens nouveaux, et sommes dues aux vendeurs"]);
+verifie("135 facture au 401 : départ inconnu", [i1.duDepart, /encore dus/.test(dit(i1, "invest"))], [null, false]);
+verifie("135 compte déplacé : départ inconnu", cas([[404000, 0, 3000]], [M404, P404(6000)], {}, { choix: { 404000: "fournisseurs" } }).duDepart, null);
+verifie("135 sans à-nouveaux : départ inconnu", passe([e("VE", 2, "20260215", "Vente", [[512000, 5000, 0], [707000, 0, 5000]]), M404, P404(6000)], { sansAN: true }).duDepart, null);
+verifie("136 compte déplacé : nom neutre", passe(BASE, {}, { choix: { 404000: "clients" } }).etapes[1].explication, "évolution des comptes clients");
+verifie("136 exploitant", bnc.etapes.map(function (x) { return x.nom; }), ["Bénéfice", "Payé ou reçu à un autre moment", "Exploitant"]);
+verifie("137 étapes contrôlées sur toutes les compositions", compositions > 60, true);
+
+// 140. Tableau pour la plaquette. Lignes non nulles, en euros, hors totaux.
+var montre = function (p) { var o = {}; p.lignes.forEach(function (l) { if (!l.total && l.montant) o[l.cle] = l.montant / 100; }); return o; };
+var plaq = function (l, o, c) { var b = T.analyse(lignes(l), o || {}); return T.plaquette(T.compose(b, c || {}), b); }, plaqCas = function (an, l, o, c) { return plaq([e("AN", 1, "20260101", "À nouveaux", an.concat([[512000, 10000, 0], [101000, 0, 10000 + an.reduce(function (t, x) { return t + x[1] - x[2]; }, 0)]])), e("VE", 2, "20260215", "Vente", [[512000, 5000, 0], [707000, 0, 5000]])].concat(l), o, c); };
+var pb = plaq(BASE), tt = function (p) { return ["ouv", "mba", "fe", "fi", "ff", "var", "clo"].map(function (k) { return p.par[k].montant / 100; }); };
+// Cas 10, à la main : 1 260 + 700 = 1 960 ; BFR −800 −300 +200 = −900 ; −3 000 + 500 dus = −2 500 ; 2 000 − 300 − 160 = 1 540.
+verifie("141 lignes", montre(pb), { res: 1260, elim: 700, bfr: -900, ac: -3000, df: 500, div: -160, dp: 2000, dm: -300 });
+verifie("141 totaux", tt(pb), [1000, 1960, 1060, -2500, 1540, 100, 1100]);
+verifie("141 modèle entier, puis sans les lignes à zéro", [T.lignesPlaquette(pb).length, T.lignesPlaquette(pb, null, true).length, T.lignesPlaquette(pb).filter(function (x) { return x.n.facultative; }).length], [25, 15, 0]);
+verifie("141 affichage", [T.entier(pb.par.bfr), T.entier(pb.par.ouv), T.entier(pb.par.ci), T.entier(T.plaquette(r, T.analyse(lignes(BASE), {})).par.prec)], ["(900)", "1\u00a0000", "", ""]);
+// Cessions : corporelle payée le mois suivant, incorporelle au comptant, titres à perte.
+var trois = [[205000, 3000, 0], [215000, 10000, 0], [281500, 0, 6000], [261000, 4000, 0]], VENTES = [SORTIE, PRIX, e("BQ", 5, "20261002", "Prix", [[512000, 6000, 0], [462000, 0, 6000]]),
+  e("OD", 6, "20260401", "Sortie", [[657000, 3000, 0], [205000, 0, 3000]]), e("BQ", 7, "20260401", "Marque vendue", [[512000, 3500, 0], [757000, 0, 3500]]),
+  e("BQ", 8, "20260501", "Titres", [[512000, 3200, 0], [667100, 4000, 0], [261000, 0, 4000], [767100, 0, 3200]])];
+// Résultat : 5 000 + (5 000 − 4 000) + (3 500 − 3 000) + (3 200 − 4 000) = 5 700 ; banque : 5 000 + 6 000 + 3 500 + 3 200 = 17 700.
+verifie("142 cessions par nature, TVA comprise", montre(plaqCas(trois, VENTES)), { res: 5700, elim: 4000 - 5000 + 3000 - 3500 + 4000 - 3200, ci: 3500, cc: 6000, cf: 3200 });
+verifie("142 prix non encaissé : aucune cession", montre(plaqCas(BIEN, [SORTIE, PRIX])), { res: 6000, elim: -1000 });
+verifie("142 créance d'un exercice passé, nature inconnue", montre(plaqCas([[462000, 700, 0]], [e("BQ", 3, "20260301", "Prix 2025", [[512000, 700, 0], [462000, 0, 700]])])), { res: 5000, cx: 700 });
+// Deux natures vendues et un encaissement global : la nature n'est pas devinée.
+verifie("142 encaissement global de deux natures", montre(plaqCas(trois.slice(0, 3), [SORTIE, PRIX, e("OD", 6, "20260401", "Sortie", [[657000, 3000, 0], [205000, 0, 3000]]), e("OD", 7, "20260401", "Prix marque", [[462000, 3500, 0], [757000, 0, 3500]]), e("BQ", 8, "20261002", "Prix", [[512000, 9500, 0], [462000, 0, 9500]])])), { res: 6500, elim: -1500, cx: 9500 });
+// Capital : 2 000 souscrits, 1 500 versés ; réserves incorporées ; dividende dont une part laissée en compte courant.
+var CAP = [e("OD", 3, "20260301", "Souscription", [[456100, 2000, 0], [101300, 0, 2000]]), e("BQ", 4, "20260302", "Versement", [[512000, 1500, 0], [456100, 0, 1500]])];
+verifie("143 capital souscrit et versé en partie", montre(plaqCas([], CAP)), { res: 5000, kp: 2000, dec: -500 });
+verifie("143 réserves incorporées : aucun flux", montre(plaqCas([[106100, 0, 3000]], [e("OD", 3, "20260301", "Incorporation", [[106100, 3000, 0], [101300, 0, 3000]])])), { res: 5000 });
+verifie("143 compte courant transformé en capital : aucun flux", montre(plaqCas([[455000, 0, 3000]], [e("OD", 3, "20260301", "Capital", [[455000, 3000, 0], [101300, 0, 3000]])])), { res: 5000 });
+verifie("143 dividende : seule la part payée", montre(plaqCas([[120000, 0, 4000]], [e("OD", 3, "20260601", "Vote", [[120000, 4000, 0], [457000, 0, 4000]]), e("OD", 4, "20260602", "Inscription", [[457000, 1500, 0], [455000, 0, 1500]]), e("BQ", 5, "20260701", "Dividendes", [[457000, 2500, 0], [512000, 0, 2500]])])), { res: 5000, div: -2500 });
+verifie("143 comptes courants, sommes reçues et rendues", montre(plaqCas([[455000, 0, 3000]], [e("BQ", 3, "20260301", "Apport", [[512000, 800, 0], [455000, 0, 800]]), e("BQ", 4, "20260401", "Retrait", [[455000, 1200, 0], [512000, 0, 1200]]), e("OD", 5, "20260501", "Frais avancés", [[625000, 70, 0], [455000, 0, 70]])])), { res: 4930, dp: 870, dm: -1200 });
+verifie("144 avance conditionnée, dépôt reçu, prêt et dépôt versés", montre(plaqCas([[274000, 900, 0]], [e("BQ", 3, "20260301", "Divers", [[512000, 1000, 0], [167300, 0, 1000]]), e("BQ", 4, "20260302", "Dépôt reçu", [[512000, 200, 0], [165000, 0, 200]]), e("BQ", 5, "20260303", "Prêt remboursé", [[512000, 300, 0], [274000, 0, 300]]), e("BQ", 6, "20260304", "Dépôt versé", [[275000, 150, 0], [512000, 0, 150]])])), { res: 5000, cf: 300, af: -150, dp: 200, avp: 1000 });
+var pAide = plaq(BASE.concat([e("BQ", 34, "20260401", "Subvention", [[512000, 500, 0], [131000, 0, 500]]), e("OD", 35, "20261231", "Quote-part", [[139000, 50, 0], [777000, 0, 50]])]));
+verifie("145 subvention : ligne propre en financement", [montre(pAide).sub, montre(pAide).elim, montre(pAide).bfr, pAide.par.ff.montant], [500, 650, -900, 204000]);
+var pPrec = plaqCas([], [e("BQ", 3, "20261203", "À identifier", [[512000, 840, 0], [471000, 0, 840]])]);
+verifie("146 montants à préciser entre (d) et (e)", [montre(pPrec), tt(pPrec), T.lignesPlaquette(pPrec).map(function (x) { return x.n.cle; }).slice(-4)], [{ res: 5000, prec: 840 }, [10000, 5000, 5000, 0, 0, 5840, 15840], ["ff", "prec", "var", "clo"]]);
+verifie("146 dépréciation du stock dans le BFR, provision dans (1)", montre(plaqCas([[370000, 900, 0]], [e("OD", 3, "20261231", "Dépréciation", [[681700, 100, 0], [397000, 0, 100]]), e("OD", 4, "20261231", "Provision", [[681500, 40, 0], [151200, 0, 40]])])), { res: 4860, elim: 40, bfr: 100 });
+verifie("146 compte déplacé : total constant", (function () { var p = plaqCas([[455000, 0, 3000]], [e("BQ", 4, "20260401", "Retrait", [[455000, 1200, 0], [512000, 0, 1200]])], {}, { choix: { 455000: "autres" } }); return [montre(p), p.par["var"].montant]; })(), [{ res: 5000, bfr: -1200 }, 380000]);
+// Arrondis : 0,50 + 0,50 + 0,50 s'affichent 1 + 1 + 1, le total 1,50 s'affiche 2. Rien n'est forcé, une note le dit.
+var pArr = plaqCas([], [e("BQ", 3, "20260301", "A", [[512000, 0.5, 0], [164000, 0, 0.5]]), e("BQ", 4, "20260302", "B", [[512000, 0.5, 0], [167300, 0, 0.5]]), e("BQ", 5, "20260303", "C", [[512000, 0.5, 0], [101300, 0, 0.5]])]), dite = function (p, a) { return T.notesPlaquette(p, a).some(function (t) { return /arrondis à l'euro/.test(t); }); };
+verifie("147 arrondis", [["dp", "avp", "kp", "ff"].map(function (k) { return T.entier(pArr.par[k]); }), pArr.par.ff.montant, pArr.ecartArrondi, dite(pArr), dite(pb)], [["1", "1", "1", "2"], 150, 1, true, false]);
+// N et N-1. Clôture de 2025 : 600 + 400 = 1 000, l'ouverture du cas 10 ; puis un écart de 50.
+var N1 = function (m) { return [e("AN", 1, "20250101", "À nouveaux", [[512000, 600, 0], [101000, 0, 600]]), e("VE", 2, "20250601", "Vente", [[512000, m, 0], [707000, 0, m]])]; }, p1 = plaq(N1(400)), p2 = plaq(N1(450));
+verifie("148 N-1 : raccord et écart", [tt(p1), T.raccord(pb, p1), T.raccord(pb, p2)], [[600, 400, 400, 0, 0, 400, 1000], 0, -5000]);
+verifie("148 lignes communes aux deux exercices", T.lignesPlaquette(pb, p1, true).length, 15);
+var pSans = plaq(SANS, { sansAN: true });
+verifie("149 sans à-nouveaux : soldes inconnus, variation juste", [T.entier(pSans.par.ouv), T.entier(pSans.par.clo), T.entier(pSans.par["var"]), T.raccord(pb, pSans)], ["—", "—", "100", null]);
+verifie("149 base enregistrée avant ce tableau", (function () { var b = T.analyse(lignes(BASE), {}); delete b.flux; return T.plaquette(compose(b, {}), b); })(), null);
+// Généré et consommé : leur somme est la variation ; montant nul et perte.
+verifie("150 généré, consommé", [ex.bilan, ex.bilan.genere + ex.bilan.consomme === ex.tresorerie.variation, rouge.bilan, [1, -1, 0].map(T.sens)], [{ genere: 5219000, consomme: -12002000 }, true, { genere: 0, consomme: -1900000 }, ["genere", "consomme", "nul"]]);
+
+// 160. Relecture. Un cas par défaut corrigé ; attendus calculés à la main.
+// 161. 462 déplacé : (e) = résultat 5 000 + 2 000 encaissés, une seule fois, où que le compte aille.
+var B161 = [e("AN", 1, "20260101", "À nouveaux", [[512000, 5000, 0], [462000, 2000, 0], [101300, 0, 7000]]), e("VE", 2, "20260301", "Vente", [[512000, 1000, 0], [706000, 0, 1000]]), e("BQ", 3, "20260601", "Prix encaissé", [[512000, 2000, 0], [462000, 0, 2000]])];
+var b161 = T.analyse(lignes(B161), {}), vers161 = function (cle) { return T.plaquette(compose(b161, { choix: { 462000: cle } }), b161); };
+verifie("161 462 vers « Autres décalages »", [montre(vers161("autres")), tt(vers161("autres")).slice(-2)], [{ res: 1000, bfr: 2000 }, [3000, 8000]]);
+verifie("161 462 vers chacun des postes", T.cibles("462000").map(function (x) { return vers161(x.cle).par["var"].montant; }).filter(function (m) { return m !== 300000; }), []);
+// Garde-fou : une base abîmée (flux ajouté) est signalée sur (e) et sur (f), avec les deux montants.
+var b162 = JSON.parse(JSON.stringify(b161)); b162.flux.push({ c: "*", p: "cessions", l: "c", m: 700 });
+verifie("161 garde-fou", [vers161("autres").faux, T.plaquette(compose(b162, {}), b162).faux], [[], [["(e)", 300700, 300000], ["(f)", 800700, 800000]]]);
+// 162. Clôture : celle du fichier, pas la dernière écriture ; sans elle, la période.
+var clos = function (o) { var b = T.analyse(lignes(B161), o), p = T.plaquette(T.compose(b, {}), b); return [T.titreExercice(p), T.dateColonne(p), b.cloture]; };
+verifie("162 clôture connue", clos({ cloture: { a: 2026, m: 12, j: 31 } }), ["Exercice clos le 31/12/2026", "31/12/2026", 20261231]);
+verifie("162 clôture inconnue : rien n'est inventé", clos({}), ["Période du 01/01/2026 au 01/06/2026", "01/06/2026", 0]);
+verifie("162 clôture corrigée dans la page", (function () { var b = T.analyse(lignes(B161), {}); b.cloture = 20260630; var x = T.compose(b, {}); return [T.titreExercice(x), x.periode]; })(), ["Exercice clos le 30/06/2026", "du 01/01/2026 au 30/06/2026"]);
+// 163. N-1 : la page compare l'ouverture de N à la clôture de N-1, gardée par l'analyse même si la dernière écriture est loin.
+verifie("163 clôture de N-1 gardée", (function () { var b = T.analyse(lignes(N1(400)), { cloture: { a: 2025, m: 12, j: 31 } }); return [b.cloture, b.derniere]; })(), [20251231, 20250601]);
+// 164. Phrases et détail : 3 000 de subvention, 500 au 467.
+var c164 = passe([AN2(), VENTE2(), e("BQ", 3, "20260601", "Subvention", [[512000, 3000, 0], [131000, 0, 3000]]), e("BQ", 4, "20260602", "Divers", [[512000, 500, 0], [467000, 0, 500]])]);
+verifie("164 phrases", c164.phrases.map(function (x) { return x.texte.replace(/\u00a0/g, " "); }), ["Le poste « Subventions d'investissement » représente 3 000,00 € de plus en trésorerie que dans le résultat.", "Le poste « Autres décalages » représente 500,00 € de plus en trésorerie que dans le résultat."]);
+// 166. Sans banque : 404 soldé par un emprunt.
+function AN2(plus) { var l = (plus || []).concat([[512000, 5000, 0]]), s = l.reduce(function (t, x) { return t + x[1] - x[2]; }, 0); return e("AN", 1, "20260101", "À nouveaux", l.concat([[101300, s < 0 ? -s : 0, s > 0 ? s : 0]])); }
+function VENTE2() { return e("VE", 2, "20260301", "Vente", [[512000, 1000, 0], [706000, 0, 1000]]); }
+function tab(plus, mouvements, o) { var b = T.analyse(lignes([AN2(plus), VENTE2()].concat(mouvements)), o || {}), x = T.compose(b, {}); return { b: b, r: x, p: T.plaquette(x, b) }; }
+var ACHAT = e("AC", 3, "20260601", "Machine", [[215400, 3000, 0], [404000, 0, 3000]]), c166 = tab([], [ACHAT, e("OD", 4, "20260602", "Déblocage au vendeur", [[404000, 3000, 0], [164000, 0, 3000]])]), direct = function (x) { return [montre(x.p), x.r.alertes.some(function (t) { return /sans passer par la banque.* 3\u00a0000,00/.test(t); }), T.notesPlaquette(x.p).some(function (t) { return /sans passer par la banque : 3\u00a0000,00/.test(t); })]; };
+verifie("166 404 soldé par un 164 : alerte et note", direct(c166), [{ res: 1000, ac: -3000, dp: 3000 }, true, true]);
+verifie("166 achat payé par la banque : ni alerte ni note", direct(tab([], [ACHAT, e("BQ", 4, "20260602", "Règlement", [[404000, 3000, 0], [512000, 0, 3000]])])), [{ res: 1000, ac: -3000 }, false, false]);
+verifie("166 note de N-1", /: 3\u00a0000,00\u00a0€ sur l'exercice précédent\./.test(T.notesPlaquette(pb, c166.p).join(" ")), true);
+// 167. Avances accordées, frais d'emprunt, subvention à recevoir.
+verifie("167 avance à une filiale", montre(tab([], [e("BQ", 3, "20260601", "Avance", [[451000, 800, 0], [512000, 0, 800]])]).p), { res: 1000, acc: -800 });
+verifie("167 compte courant de 300 créditeur, retrait de 800 : 300 de dette, 500 d'avance", montre(tab([[455100, 0, 300]], [e("BQ", 3, "20260601", "Retrait", [[455100, 800, 0], [512000, 0, 800]])]).p), { res: 1000, dm: -300, acc: -500 });
+verifie("167 avance de 2025 rendue, puis apport", montre(tab([[451000, 600, 0]], [e("BQ", 3, "20260601", "Retour", [[512000, 1000, 0], [451000, 0, 1000]])]).p), { res: 1000, dp: 400, acc: 600 });
+verifie("167 avance accordée puis rendue : ligne absente", T.lignesPlaquette(tab([], [e("BQ", 3, "20260601", "Avance", [[455100, 800, 0], [512000, 0, 800]]), e("BQ", 4, "20260901", "Retour", [[512000, 800, 0], [455100, 0, 800]])]).p).some(function (x) { return x.n.cle === "acc" || x.n.montant && /^d[pm]$/.test(x.n.cle); }), false);
+verifie("167 frais d'emprunt : pas un remboursement", (function () { var x = tab([], [e("BQ", 3, "20260601", "Emprunt", [[512000, 980, 0], [481600, 20, 0], [164000, 0, 1000]]), e("OD", 4, "20261231", "Étalement", [[681200, 5, 0], [481600, 0, 5]])]); return [montre(x.p), x.p.par.fem.nom, x.r.phrases.some(function (y) { return /capital des emprunts|remboursements d'emprunts/i.test(y.texte); })]; })(), [{ res: 995, elim: 5, dp: 1000, fem: -20 }, "Frais et primes d'emprunts, charges à répartir", false]);
+var AIDE = e("OD", 3, "20260601", "Subvention notifiée", [[441000, 2000, 0], [131000, 0, 2000]]), dite441 = function (x) { return x.r.alertes.some(function (t) { return /Un compte 441 autre/.test(t); }); };
+verifie("167 subvention au 441000 non encaissée : aucun flux", (function () { var x = tab([], [AIDE]); return [montre(x.p), dite441(x)]; })(), [{ res: 1000 }, false]);
+verifie("167 subvention au 441000 encaissée en partie", (function () { var x = tab([], [AIDE, e("BQ", 4, "20260701", "Acompte", [[512000, 1200, 0], [441000, 0, 1200]])]); return [montre(x.p), dite441(x)]; })(), [{ res: 1000, sub: 1200 }, false]);
+verifie("167 441000 mêlé à une aide d'exploitation : signalé, pas deviné", (function () { var x = tab([], [AIDE, e("OD", 4, "20260701", "Aide à l'embauche", [[441000, 300, 0], [740000, 0, 300]])]); return [montre(x.p), dite441(x)]; })(), [{ res: 1300, bfr: -2300, sub: 2000 }, true]);
+// 168. 590 déplacé vers la trésorerie : 150 de dépréciation, la variation est 1 000 − 150 des deux côtés.
+verifie("168 590 en trésorerie", (function () { var x = tab([[503000, 2000, 0]], [e("OD", 3, "20261231", "Dépréciation", [[686650, 150, 0], [590000, 0, 150]])]), s = T.compose(x.b, { choix: { 590000: "tresorerie" } }), v = T.compose(x.b, { vmp: true, choix: { 590000: "tresorerie" } }); return [s.ecart, s.tresorerie.variation, v.ecart, montre(T.plaquette(s, x.b))]; })(), [0, 85000, 0, { res: 850 }]);
+// 169. Dotation : la phrase est là, et seulement là.
+verifie("169 charge sans paiement", [].concat.apply([], r.etapes.map(function (x) { return x.postes.map(function (p) { return p.aide; }); })).filter(Boolean), ["Amortissement\u00a0: une charge sans paiement, l'argent n'est pas sorti."]);
+
+// 170. Tirage à graine fixe, comptes déplacés compris : chaque composition passe par defauts() et defautsPlaquette().
+var graine = 20261231, hasard = function () { graine = graine * 48271 % 2147483647; return graine / 2147483647; }, un = function (l) { return l[Math.floor(hasard() * l.length)]; }, montant = function () { return hasard() < 0.4 ? un([1000, 200, 1200]) : Math.round(hasard() * 1e6) / 100; };
+var PLAN = "101300 109000 456100 106800 108000 110000 120000 131000 139000 151000 164000 167400 168840 169000 205000 215400 261000 274000 275000 281540 370000 397000 401000 404000 411000 421000 441000 441100 442500 444000 445620 445710 451000 455100 457000 462000 467000 471000 481600 486000 491000 503000 590000 512000 512000 512000 519000 580000 607000 654000 657000 661100 667000 675000 681100 681740 686650 706000 706000 747000 757000 767000 775000 777000 781500".split(" "), BILAN = PLAN.filter(function (c) { return c < "6"; }), tires = 0, avantTirage = compositions, echecsAvant = echecs;
+for (var i170 = 0; i170 < 1500 && echecs === echecsAvant; i170++) {
+  var mv170 = [[512000, 5000, 0]], pieces = [VENTE2()], equilibre = function (l, c) { var s = Math.round(l.reduce(function (t, x) { return t + (x[1] - x[2]) * 100; }, 0)); return s ? l.concat([[c, s < 0 ? -s / 100 : 0, s > 0 ? s / 100 : 0]]) : l; };
+  for (var j170 = 0; j170 < 4; j170++) { var m170 = montant(); mv170.push(hasard() < 0.5 ? [un(BILAN), m170, 0] : [un(BILAN), 0, m170]); }
+  pieces.unshift(e("AN", 1, "20260101", "À nouveaux", equilibre(mv170, 101300)));
+  for (var k170 = 0, n170 = 1 + Math.floor(hasard() * 6); k170 < n170; k170++) {
+    var l170 = []; for (var h170 = 0, q170 = 1 + Math.floor(hasard() * 3); h170 < q170; h170++) { var x170 = montant(); l170.push(hasard() < 0.5 ? [un(PLAN), x170, 0] : [un(PLAN), 0, x170]); }
+    pieces.push(e(un(["BQ", "OD"]), 3 + k170, un(["20260401", "20260402", "20260601"]), un(["Vente", "Cession machine", "Annulation", "OD"]), equilibre(l170, un(PLAN))));
+  }
+  var b170 = T.analyse(lignes(pieces), {}); if (b170.refus) continue;
+  var c170 = { vmp: hasard() < 0.5, choix: {} }; for (var g170 = 0; g170 < 3; g170++) { var y170 = un(b170.comptes); c170.choix[y170.c] = un(T.cibles(y170.c)).cle; }
+  if (T.compose(b170, { vmp: c170.vmp }).ecart || T.compose(b170, c170).ecart) verifie("170 écart, tirage " + i170, c170, "aucun écart"); tires++;
+}
+verifie("170 tirage : assez de cas, tous justes", [tires > 1200, compositions - avantTirage >= 2 * tires, echecs - echecsAvant], [true, true, 0]);
 
 console.log(echecs ? echecs + " échec(s) sur " + faits : "Tableau de flux de trésorerie : " + faits + " contrôles, tout est juste.");
 process.exit(echecs ? 1 : 0);

@@ -18,5 +18,20 @@ module.exports = {
     ["17", "13", "7,5"].forEach(function (v, i) { pose(document.getElementById("associes").children[i].querySelector("input.droite"), v); });
     pose(document.getElementById("retraitements"), "-1 234,56");
   } }],
+  // Perte, exercice précédent (sans raccord : l'écart passe dans les alertes) et lignes à zéro masquées.
+  "tableau-flux-tresorerie": [{ nom: "perte et N-1", fait: function () {
+    var T = window.MoteurTresorerie, lit = function (t) { return T.analyse(window.MoteurFec.lire(t, "").lignes, {}); }, t = T.exemple(), d = t.split("\n")[1].split("\t"), ligne = function (c, debit, credit) { var l = d.slice(); l[0] = "BQ"; l[1] = "Banque"; l[2] = "9999"; l[3] = l[9] = l[15] = "20261220"; l[4] = c; l[5] = "Compte " + c; l[10] = "Loyers"; l[11] = debit; l[12] = credit; return l.join("\t"); };
+    var perte = lit([t, ligne("613200", "90000,37", "0,00"), ligne("512000", "0,00", "90000,37")].join("\n"));
+    window.MiniOutils.etatPage().ecrit({ source: { nom: "cas", siren: "" }, base: perte, choix: {}, lecture: [], precedent: { nom: "cas N-1", base: lit(t.replace(/2026/g, "2025")) } });
+    var m = document.getElementById("masquer"); m.checked = true; m.dispatchEvent(new Event("change", { bubbles: true }));
+  } },
+  // Compte 590 compté en trésorerie, frais d'emprunt, avance à une filiale, achat réglé par l'emprunt, clôture inconnue.
+  { nom: "590 déplacé et avances", fait: function () {
+    var T = window.MoteurTresorerie, t = T.exemple(), d = t.split("\n")[1].split("\t"), n = 9000, l = [t];
+    [["BQ", [["481600", "20,00", "0,00"], ["451000", "800,00", "0,00"], ["512000", "0,00", "820,00"]]], ["OD", [["686650", "150,37", "0,00"], ["590000", "0,00", "150,37"]]], ["OD", [["404000", "3000,00", "0,00"], ["164000", "0,00", "3000,00"]]]].forEach(function (x) {
+      n++; x[1].forEach(function (y) { var c = d.slice(); c[0] = c[1] = x[0]; c[2] = String(n); c[3] = c[9] = c[15] = "20261220"; c[4] = y[0]; c[5] = "Compte " + y[0]; c[10] = "Divers"; c[11] = y[1]; c[12] = y[2]; l.push(c.join("\t")); });
+    });
+    window.MiniOutils.etatPage().ecrit({ source: { nom: "cas", siren: "" }, base: T.analyse(window.MoteurFec.lire(l.join("\n"), "").lignes, {}), choix: { 590000: "tresorerie" }, lecture: [] });
+  } }],
   "analyse-achats": [{ nom: "ventes", fait: function () { var n = document.getElementById("nature"); n.value = "ventes"; n.dispatchEvent(new Event("change", { bubbles: true })); } }]
 };

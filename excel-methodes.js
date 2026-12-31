@@ -1096,10 +1096,14 @@
   // Le raisonnement suit la page : résultat, charges et produits sans mouvement d'argent, comptes de bilan classés par poste,
   // passage, puis contrôle par les comptes de trésorerie et recoupements.
   R["tableau-flux-tresorerie"] = function (d, c) {
-    var r = d.r, T0 = r.tresorerie, sans = r.presents.filter(function (p) { return p.cle === "sans"; })[0], autres = r.presents.filter(function (p) { return p.cle !== "sans"; });
-    var x = classeur(c, { titre: "Tableau de flux de trésorerie", onglet: "Résultat à trésorerie", fichier: ["Flux de tresorerie", Math.floor(r.fin / 10000), d.nom], dossier: d.nom, infos: [["Période", r.periode]],
+    var r = d.r, T0 = r.tresorerie, sans = r.groupes.filter(function (p) { return p.cle === "sans"; })[0], autres = r.groupes.filter(function (p) { return p.cle !== "sans"; });
+    var T = racine.MoteurTresorerie, couleur = function (l) { return T.sens(l.effet); }, dit = "IF([effet]>0,\"" + T.SENS.genere + "\",IF([effet]<0,\"" + T.SENS.consomme + "\",\"" + T.SENS.nul + "\"))";
+    // Postes de chaque étape, dans l'ordre du graphique : mêmes étapes que la page et le PDF client.
+    var etapes = r.etapes.filter(function (e) { return e.postes.length; }), postes = [];
+    etapes.forEach(function (e) { e.postes.forEach(function (p) { postes.push({ etape: e.nom, sens: T.SENS[T.sens(p.montant)], poste: p.nom, numeros: p.comptes, sans: p.cle === "sans", effet: p.montant }); }); });
+    var x = classeur(c, { titre: "Tableau de flux de trésorerie", onglet: "Résultat à trésorerie", fichier: ["Flux de tresorerie", Math.floor((r.cloture || r.fin) / 10000), d.nom], dossier: d.nom, infos: [["Période", r.periode]],
       question: "Comment passe-t-on du résultat à la variation de la trésorerie ?", reponse: "variation", reponseNom: "variation de la trésorerie",
-      conclusion: r.phrases.map(function (p) { return p.texte; }).join(" ") || "Aucun poste ne sépare le résultat de la trésorerie." });
+      conclusion: r.phrases.map(function (p) { return p.texte + (p.suite ? " " + p.suite : ""); }).join(" ") || "Aucun poste ne sépare le résultat de la trésorerie." });
     x.donnee("produits", "Produits", d.produits, "eur", "FEC, comptes 7, crédits moins débits").donnee("charges", "Charges", d.charges, "eur", "FEC, comptes 6, débits moins crédits");
     if (!r.sansAN) x.donnee("ouverture", "Trésorerie au départ", T0.ouverture, "eur", "FEC, à-nouveaux des comptes de trésorerie");
     x.etape("Quel est le résultat de la période ?", "C'est le point de départ. Il compte ce qui est facturé et dû, pas ce qui est encaissé et payé.", "resultat").calcul("resultat", "Résultat", "{produits}-{charges}", r.resultat, "eur", null, true);
@@ -1111,14 +1115,39 @@
     x.etape("Qu'est-ce qui a bougé dans les autres comptes ?", "Une dette qui augmente laisse de l'argent en banque. Une créance, un stock ou une immobilisation qui augmente en prend.", comptes.length ? "b.effet.total" : "Aucun mouvement");
     if (comptes.length) x.tableau({ cle: "b", abrege: true, totaux: ["effet"], totalNom: "Total des comptes", colonnes: [{ cle: "compte", nom: "Compte", large: 2 }, { cle: "poste", nom: "Poste", large: 2 }, { cle: "net", nom: "Crédits moins débits", format: "eur" }, { cle: "part", nom: "Compté ailleurs", format: "eur" }, { cle: "effet", nom: "Effet", format: "eur", formule: "[net]+[part]" }], lignes: comptes,
       comment: "effet = crédits − débits + part comptée ailleurs. Cette part annule la contrepartie des dotations, reprises et sorties de biens, déjà retirées à l'étape 2 ; elle passe aussi d'un poste à l'autre la fraction d'un compte que ses écritures y rattachent ; pour un emprunt, elle sépare les sommes reçues des remboursements." });
-    x.etape("Quel poste a pris ou laissé de l'argent ?", "On additionne les comptes de chaque poste. Le total des postes, ajouté au résultat, donne la variation de la trésorerie.", "variation");
-    if (r.presents.length) x.tableau({ cle: "p", totaux: ["effet"], totalNom: "Total des postes", colonnes: [{ cle: "poste", nom: "Poste", large: 3 }, { cle: "numeros", nom: "Comptes", large: 3 }, { cle: "effet", nom: "Effet", format: "eur", formule: function (l) { return l.sans ? "{s.effet.total}" : "SUMIFS({b.effet},{b.poste},\"" + l.poste + "\")"; } }],
-      lignes: r.presents.map(function (p) { return { poste: p.nom, numeros: p.comptes, sans: p.cle === "sans", effet: p.montant }; }), comment: "la première ligne vient de l'étape 2 ; les autres additionnent les comptes du poste à l'étape 3." });
-    x.resultat("variation", "Variation de la trésorerie", "{resultat}" + (r.presents.length ? "+{p.effet.total}" : ""), T0.variation, "eur", "{resultat}" + (r.presents.length ? " + total des postes" : ""));
+    x.etape("Quelle étape a pris ou laissé de l'argent ?", "On additionne les comptes de chaque poste, puis les postes de chaque étape. Le total des étapes, ajouté au résultat, donne la variation de la trésorerie.", "variation");
+    if (postes.length) {
+      x.tableau({ cle: "p", titre: "Les postes", totaux: ["effet"], totalNom: "Total des postes", colonnes: [{ cle: "etape", nom: "Étape" }, { cle: "poste", nom: "Poste", large: 2 }, { cle: "numeros", nom: "Comptes", large: 2 }, { cle: "sens", nom: "Sens", formule: dit, sens: couleur }, { cle: "effet", nom: "Effet", format: "eur", sens: couleur, formule: function (l) { return l.sans ? "{s.effet.total}" : "SUMIFS({b.effet},{b.poste},\"" + l.poste + "\")"; } }],
+        lignes: postes, comment: "chaque poste additionne ses comptes de l'étape 3" + (sans && sans.montant ? " ; celui des charges et produits sans mouvement d'argent vient de l'étape 2." : ".") });
+      x.tableau({ cle: "e", titre: "Les étapes, du résultat à la trésorerie", totaux: ["effet"], totalNom: "Total des étapes", colonnes: [{ cle: "etape", nom: "Étape", large: 4 }, { cle: "sens", nom: "Sens", formule: dit, sens: couleur }, { cle: "effet", nom: "Effet", format: "eur", sens: couleur, formule: function (l) { return "SUMIFS({p.effet},{p.etape},\"" + l.etape + "\")"; } }],
+        lignes: etapes.map(function (e) { return { etape: e.nom, sens: T.SENS[T.sens(e.montant)], effet: e.montant }; }), comment: "chaque étape additionne ses postes. Ce sont les étapes du graphique et du PDF client." });
+    }
+    if (postes.length) {
+      var gagne = r.resultat > 0, perd = r.resultat < 0;
+      x.calcul("genere", "Total généré", (gagne ? "{resultat}+" : "") + "SUMIF({e.effet},\">0\")", r.bilan.genere, "eur", (gagne ? "Bénéfice et étapes" : "Étapes") + " qui ont généré de la trésorerie");
+      x.calcul("consomme", "Total consommé", (perd ? "{resultat}+" : "") + "SUMIF({e.effet},\"<0\")", r.bilan.consomme, "eur", (perd ? "Perte et étapes" : "Étapes") + " qui ont consommé de la trésorerie. Généré + consommé = variation");
+    }
+    x.resultat("variation", "Variation de la trésorerie", "{resultat}" + (postes.length ? "+{e.effet.total}" : ""), T0.variation, "eur", "{resultat}" + (postes.length ? " + total des étapes" : ""));
     if (!r.sansAN) x.calcul("cloture", "Trésorerie à l'arrivée", "{ouverture}+{variation}", T0.cloture);
     x.etape("Retrouve-t-on cette variation dans les comptes de trésorerie ?", r.definition + " L'écart est toujours nul si les écritures sont équilibrées : il prouve l'addition, pas le classement.", "ecart");
     if (T0.comptes.length) x.tableau({ cle: "t", totaux: ["effet"], totalNom: "Variation lue dans les comptes", colonnes: [{ cle: "nom", nom: "Compte", large: 3 }, { cle: "debit", nom: "Débits", format: "eur" }, { cle: "credit", nom: "Crédits", format: "eur" }, { cle: "effet", nom: "Variation", format: "eur", formule: "[debit]-[credit]" }], lignes: T0.comptes.map(function (l) { return { nom: (l.c + " " + l.lib).trim(), debit: l.d, credit: l.k, effet: l.m }; }), comment: "variation = débits − crédits, hors à-nouveaux." });
     x.calcul("ecart", "Écart", "ROUND({variation}" + (T0.comptes.length ? "-{t.effet.total}" : "") + ",2)", 0, "eur", "Variation expliquée − variation lue dans les comptes. L'écart doit être nul", true);
+    if (d.plaquette) {   // tableau des comptes annuels : mêmes lignes que la page et son PDF
+      var P = d.plaquette, L = T.lignesPlaquette(P.n, P.avant, P.masque), rang = {}, an = function (q) { return (q.cloture ? "Clos " : "Au ") + T.dateColonne(q); };
+      L.forEach(function (y, i) { rang[y.n.cle] = i + 1; });
+      // Un total additionne ses lignes ; le résultat et la trésorerie d'ouverture viennent des étapes précédentes ; le reste est repris de l'outil.
+      var fait = function (col) { return function (y) {
+        if (y.x[col].inconnu) return "";
+        if (y.x[col].somme) return y.x[col].somme.filter(function (k) { return rang[k]; }).map(function (k) { return "{q." + col + "." + rang[k] + "}"; }).join("+") || "0";
+        return col !== "n" ? "" : y.x.n.cle === "res" ? "{resultat}" : y.x.n.cle === "ouv" ? "{ouverture}" : "";
+      }; }, cote = function (l) { return !l || l.inconnu || !l.montant && !l.total ? null : l.montant; };
+      x.etape("Comment ces mouvements se présentent-ils dans la plaquette ?", "Les mêmes comptes, rangés en trois flux : exploitation, investissement et financement. Le tableau part aussi du résultat.", "q.n." + rang["var"]);
+      x.tableau({ cle: "q", titre: "Tableau de flux de trésorerie, en euros", totaux: [], fort: function (y) { return y.x.n.total; },
+        colonnes: [{ cle: "ligne", nom: "Ligne", large: P.avant ? 5 : 6 }, { cle: "n", nom: an(P.n), format: "plaquette", formule: fait("n") }].concat(P.avant ? [{ cle: "avant", nom: an(P.avant), format: "plaquette", formule: fait("avant") }] : []),
+        lignes: L.map(function (y) { var l = y.n; return { x: y, ligne: (l.signe ? l.signe + " " : "") + l.nom + (l.renvoi ? " (" + l.renvoi + ")" : "") + (l.lettre ? " (" + l.lettre + ")" : ""), n: cote(l), avant: cote(y.avant) }; }),
+        comment: "les montants en bleu rangent les comptes des étapes 2 et 3 par nature, et par sens pour les sommes reçues ou rendues. (e) = (b) + (c) + (d)" + (rang.prec ? " + montants à préciser" : "") + " ; (f) = (a) + (e). " + T.notesPlaquette(P.n, P.avant).join(" ") });
+      x.calcul("raccord", "Écart avec la variation", "ROUND({q.n." + rang["var"] + "}-{variation},2)", 0, "eur", "Variation (e) du tableau − variation de l'étape 4. L'écart doit être nul", true);
+    }
     var l = r.recoupements.filter(function (y) { return y.etat !== "sans" && y.cle !== "tresorerie"; });
     x.etape("Le classement résiste-t-il à d'autres contrôles ?", "Ces recoupements passent par d'autres comptes que le tableau. Un écart désigne une écriture à relire.", l.length ? l.every(function (y) { return y.etat === "ok"; }) ? "Tous conformes" : "À regarder" : "Sans objet");
     if (l.length) x.tableau({ cle: "k", titre: "Recoupements", totaux: [], colonnes: [{ cle: "nom", nom: "Contrôle", large: 2 }, { cle: "lu", nom: "Lu dans", large: 2 }, { cle: "calc", nom: "Recalculé", format: "eur" }, { cle: "attendu", nom: "Lu", format: "eur" }, { cle: "ecart", nom: "Écart", format: "eur", formule: "[calc]-[attendu]" }], lignes: l.map(function (y) { return { nom: y.nom, lu: y.nomTotal, calc: y.total, attendu: y.attendu, ecart: y.ecart }; }), comment: "écart = recalculé − lu dans les comptes." });

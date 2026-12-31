@@ -30,6 +30,9 @@
     fondCharte: [0.953, 0.953, 0.953], traitCharte: [0.82, 0.82, 0.82],
     // Couleur des liens vers Dext (dépôt des justificatifs).
     dext: [0.949, 0.396, 0.133],
+    // Tableau de flux de trésorerie : a généré, a consommé. Bleu et orange foncé, distincts pour un daltonien et en clarté ;
+    // les mêmes en mode cabinet, où l'orange de la charte serait trop clair pour écrire un montant.
+    genere: [0.067, 0.212, 0.859], consomme: [0.706, 0.325, 0.035],
     // Titres et totaux du Tableau de passage 2072, repris du modèle du cabinet (#FFC000 et #FFF2CC).
     or: [1, 0.753, 0], orClair: [1, 0.949, 0.8]
   };
@@ -241,6 +244,46 @@
     return (lignes.length - 1) * pas;
   }
 
+  // Icône du dictionnaire de commun.js (tracé Phosphor, grille de 256) traduite en tracés PDF, dans un carré de 1 × 1,
+  // y vers le haut. Tous les ordres d'un tracé SVG sauf Q et T ; les arcs deviennent des courbes de Bézier.
+  var traces = {};
+  function traceIcone(d) {
+    if (traces[d]) return traces[d];
+    var j = d.match(/[a-z]|-?(?:\d+\.?\d*|\.\d+)/gi), i = 0, cmd = "", x = 0, y = 0, x0 = 0, y0 = 0, cx = 0, cy = 0, o = [];
+    var pt = function (a, b) { return (a / 256).toFixed(4) + " " + (1 - b / 256).toFixed(4); };
+    var courbe = function (a, b, c, e, f, g) { o.push(pt(a, b) + " " + pt(c, e) + " " + pt(f, g) + " c"); cx = c; cy = e; x = f; y = g; };
+    var arc = function (rx, ry, phi, grand, sens, X, Y) {   // annexe F.6 de la norme SVG
+      if (x === X && y === Y) return;
+      phi *= Math.PI / 180; var co = Math.cos(phi), si = Math.sin(phi), ux = (x - X) / 2, uy = (y - Y) / 2, a = co * ux + si * uy, b = co * uy - si * ux;
+      var l = a * a / (rx * rx) + b * b / (ry * ry); if (l > 1) { rx *= Math.sqrt(l); ry *= Math.sqrt(l); }
+      var k = Math.sqrt(Math.max(0, (rx * rx * ry * ry - rx * rx * b * b - ry * ry * a * a) / (rx * rx * b * b + ry * ry * a * a))) * (grand === sens ? -1 : 1);
+      var p = k * rx * b / ry, q = -k * ry * a / rx, mx = co * p - si * q + (x + X) / 2, my = si * p + co * q + (y + Y) / 2;
+      var t = Math.atan2((b - q) / ry, (a - p) / rx), dt = Math.atan2((-b - q) / ry, (-a - p) / rx) - t;
+      if (sens && dt < 0) dt += 2 * Math.PI; else if (!sens && dt > 0) dt -= 2 * Math.PI;
+      var n = Math.ceil(Math.abs(dt) / (Math.PI / 2) - 1e-9), u = dt / n, h = 4 / 3 * Math.tan(u / 4);
+      var P = function (r, v) { return [mx + co * rx * r - si * ry * v, my + si * rx * r + co * ry * v]; };
+      for (var m = 0; m < n; m++) {
+        var t1 = t + m * u, t2 = t1 + u, A = P(Math.cos(t1) - h * Math.sin(t1), Math.sin(t1) + h * Math.cos(t1)), B = P(Math.cos(t2) + h * Math.sin(t2), Math.sin(t2) - h * Math.cos(t2)), C = m === n - 1 ? [X, Y] : P(Math.cos(t2), Math.sin(t2));
+        courbe(A[0], A[1], B[0], B[1], C[0], C[1]);
+      }
+    };
+    while (i < j.length) {
+      if (/[a-z]/i.test(j[i])) cmd = j[i++];
+      var C = cmd.toUpperCase(), r = cmd !== C, n = function () { return +j[i++]; }, X = function () { return n() + (r ? ox : 0); }, Y = function () { return n() + (r ? oy : 0); }, ox = x, oy = y;
+      if (C === "Z") { o.push("h"); x = x0; y = y0; }
+      else if (C === "M") { x = X(); y = Y(); x0 = x; y0 = y; o.push(pt(x, y) + " m"); cmd = r ? "l" : "L"; }
+      else if (C === "L" || C === "H" || C === "V") { if (C !== "V") x = X(); if (C !== "H") y = Y(); o.push(pt(x, y) + " l"); }
+      else if (C === "C") courbe(X(), Y(), X(), Y(), X(), Y());
+      else if (C === "S") courbe(2 * x - cx, 2 * y - cy, X(), Y(), X(), Y());
+      else if (C === "A") arc(n(), n(), n(), drapeau(), drapeau(), X(), Y());
+      else throw new Error("tracé d'icône : ordre « " + cmd + " » inconnu");
+      if (!/[CSA]/.test(C)) { cx = x; cy = y; }
+    }
+    // Les deux drapeaux d'un arc sont parfois collés à la valeur qui les suit (« 0,01.66,8 »).
+    function drapeau() { var v = j[i]; if (v.length > 1) { j[i] = v.slice(1); return +v.charAt(0); } i++; return +v; }
+    return traces[d] = o.join(" ") + " f";
+  }
+
   function creer() {
     // Mode cabinet : tout le document prend les couleurs de la charte (voir CHARTE).
     paletteCabinet = cabinet();
@@ -281,7 +324,8 @@
       },
       nbPages: function () { return pages.length; },
       // options : taille (10), gras, couleur (nom dans COULEURS), align ("droite" : x est le bord droit),
-      // espaceMots (points ajoutés à chaque espace, pour justifier ; remis à zéro après la ligne).
+      // espaceMots (points ajoutés à chaque espace, pour justifier ; remis à zéro après la ligne),
+      // debout (texte tourné d'un quart de tour, écrit de bas en haut ; (x, y) est le bas de la ligne).
       texte: function (x, y, texte, o) {
         o = o || {};
         texte = String(texte);
@@ -289,7 +333,7 @@
         if (o.align === "droite") x -= largeur(texte, taille, o.gras);
         contenu.push("BT /" + (o.gras ? "F2" : "F1") + " " + nombre(taille) + " Tf " + couleur(o.couleur) + " rg " +
                      (o.espaceMots ? nombre(o.espaceMots) + " Tw " : "") +
-                     nombre(x) + " " + nombre(HAUTEUR - y) + " Td " + chaine(texte, o.gras) + " Tj" + (o.espaceMots ? " 0 Tw" : "") + " ET");
+                     (o.debout ? "0 1 -1 0 " : "") + nombre(x) + " " + nombre(HAUTEUR - y) + (o.debout ? " Tm " : " Td ") + chaine(texte, o.gras) + " Tj" + (o.espaceMots ? " 0 Tw" : "") + " ET");
         return doc;
       },
       // Texte coupé à la largeur donnée. Renvoie la position verticale de la ligne suivante.
@@ -343,6 +387,11 @@
             }
           });
         });
+        return doc;
+      },
+      // Icône du site, d'un seul ton, coin haut gauche en (x, y) : doc.icone(48, 90, 12, MiniOutils.TRACES.banque, "encre").
+      icone: function (x, y, cote, trace, nom) {
+        contenu.push("q " + couleur(nom || "encre") + " rg " + nombre(cote) + " 0 0 " + nombre(cote) + " " + nombre(x) + " " + nombre(HAUTEUR - y - cote) + " cm " + traceIcone(trace) + " Q");
         return doc;
       },
       // Image PNG indexée, coin haut gauche en (x, y), étirée sur l × h points. img : { largeur,
@@ -862,11 +911,12 @@
           var gras = !!(s.entete || s.etape || s.question || s.sousTitre || s.fort || s.fort2), T = s.question ? 11 : s.etape ? 10 : s.sousTitre ? 9 : s.entete ? 7.5 : s.note || s.pourquoi ? 8 : s.gris || s.repere ? 7.5 : 8.5;
           var max = x2 - x1 - 6;
           if (s.droite && !s.entete && /^[\s\d.,\-€%/]+$/.test(texte)) T = corpsPour(texte, max, T, 5.5, gras);
+          if (s.sens) T = corpsPour(texte, max, T, 7);   // « a consommé » sur une ligne
           if (s.entete) texte.split(" ").forEach(function (m) { T = Math.min(T, corpsPour(m, max, 7.5, 5.5, true)); });   // aucun mot coupé en tête de colonne
           var coupees = texte ? couperNet(texte, max, T, gras) : [];
           haut = Math.max(haut, coupees.length * T * 1.3);
           return { x: s.droite ? x2 - 3 : s.repere ? (x1 + x2) / 2 : x1 + 3, T: T, gras: gras, lignes: coupees, align: s.droite ? "droite" : s.repere ? "centre" : "",
-                   couleur: s.entete || s.note || s.pourquoi || s.repere || s.gris && !s.fort ? "gris" : s.etape || s.saisi ? "bleu" : undefined };
+                   couleur: s.sens && COULEURS[s.sens] ? s.sens : s.entete || s.note || s.pourquoi || s.repere || s.gris && !s.fort ? "gris" : s.etape || s.saisi ? "bleu" : undefined };
         });
         return { cases: cases, haut: haut + 7 };
       };

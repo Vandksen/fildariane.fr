@@ -24,14 +24,16 @@
 //   x.texte(phrase, vrai : classeur seul) ; x.ecritures(liste, formules) (une formule par ligne, ou { debit, credit }) ; x.attention([textes]) ; x.references([textes])
 //   x.classeur(logo) -> octets (MiniZip, docx.js)
 //   x.pdf() -> { largeurs, lignes } : les mêmes lignes, montants déjà écrits en toutes lettres, pour pdf.js (MiniPdf.fiche)
+//       tableau.fort : fonction (ligne) -> vrai pour une ligne en gras
 //       tableau.abrege : longue liste reprise d'un journal, coupée après 12 lignes dans le PDF (entière dans le classeur)
 (function (racine) {
   "use strict";
-  // Formats : unité reçue de l'outil -> valeur de la cellule. « eur » : centimes ; « euros » : euros entiers ; « pct » :
+  // Formats : unité reçue de l'outil -> valeur de la cellule. « eur » et « plaquette » : centimes ; « euros » : euros entiers ; « pct » :
   // centièmes de pour cent (20 % = 2000) ; « nb » : nombre tel quel ; « date » : { a, m, j } ; « txt » : texte.
   var FORMATS = {
     eur: { code: "#,##0.00\\ \"€\";\\-#,##0.00\\ \"€\"", cellule: function (v) { return v / 100; } },
     euros: { code: "#,##0\\ \"€\";\\-#,##0\\ \"€\"", cellule: function (v) { return v; } },
+    plaquette: { code: "#,##0;\\(#,##0\\);0", cellule: function (v) { return v / 100; } },   // comptes annuels : à l'euro, négatifs entre parenthèses
     pct: { code: "0.00##\\ %", cellule: function (v) { return v / 10000; } },
     pctFin: { code: "0.000\\ %", cellule: function (v) { return v; } },
     nb: { code: "#,##0", cellule: function (v) { return v; } },
@@ -43,6 +45,7 @@
   };
   var LARGEURS = [9, 42, 15, 15, 15, 15, 15, 15], LETTRES = "ABCDEFGH", NB = LARGEURS.length;
   var BLEU = "1136DB", NUIT = "1B2350", GRIS = "565D78", CLAIR = "E8ECFC", PALE = "F4F6FD";
+  var SENS = { genere: "1136DB", consomme: "B45309" };   // « sens » d'une colonne : fonction (ligne) -> « genere », « consomme » ou rien (Tableau de flux de trésorerie)
 
   function creer(o) {
     var donnees = [], etapes = [], fin = { ecritures: null, attention: [], references: [] };
@@ -174,7 +177,7 @@
               return LETTRES[pos[q]] + (p ? r - 1 : r);
             }) }, v);
             if (k.choix) v.choix = 1;   // texte à choisir dans le classeur, lu par une formule
-            return cel(pos[j], v, { bord: 1, droite: fm !== "txt", saisi: k.choix || !f && fm !== "txt" && !k.fixe }, k.large || 1, fm);
+            return cel(pos[j], v, { bord: 1, fort2: b.fort && b.fort(lg), sens: k.sens && k.sens(lg), droite: fm !== "txt", saisi: k.choix || !f && fm !== "txt" && !k.fixe }, k.large || 1, fm);
           })), b.abrege && b.lignes.length > 20 && i >= 12 ? { coupe: i === 12 ? "… et " + (b.lignes.length - 12) + " autres lignes, toutes présentes dans le classeur Excel. Le total les compte." : true } : null);
         });
         var der = rang() - 1;
@@ -358,6 +361,7 @@
   function lisible(v, format) {
     var fr = function (n, mini, maxi) { return n.toLocaleString("fr-FR", { minimumFractionDigits: mini, maximumFractionDigits: maxi }).replace(/\u202f/g, "\u00a0"); };
     if (format === "eur") return fr(v, 2, 2) + "\u00a0€";
+    if (format === "plaquette") return v <= -0.5 ? "(" + fr(-v, 0, 0) + ")" : fr(v, 0, 0).replace("-", "");
     if (format === "euros") return fr(v, 0, 0) + "\u00a0€";
     if (format === "pct") return fr(v * 100, 0, 4) + "\u00a0%";
     if (format === "pctFin") return fr(v * 100, 0, 3) + "\u00a0%";
@@ -396,6 +400,7 @@
       else if (s.saisi) p = police(10, false, BLEU);
       else if (s.fort2) p = police(10, true);
       else if (s.repere) p = police(9, false, GRIS);
+      else if (SENS[s.sens]) p = police(10, true, SENS[s.sens]);
       else if (s.gris) p = police(9, false, GRIS);
       var nf = format && format !== "txt" ? 164 + formats.indexOf(format) : 0;
       xfs.push('<xf numFmtId="' + nf + '" fontId="' + p + '" fillId="' + f + '" borderId="' + (s.entete ? 2 : s.bord ? 1 : 0) + '" xfId="0" applyFont="1" applyFill="1" applyBorder="1" applyNumberFormat="1" applyAlignment="1"><alignment vertical="' + v + '" horizontal="' +

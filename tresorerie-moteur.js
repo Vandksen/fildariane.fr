@@ -15,7 +15,10 @@
 // montant du poste vient d'une écriture de trésorerie (« q »).
 //
 //   var a = MoteurTresorerie.analyse(lignes, { sansAN, journalAN, cloture, format }) -> { refus } ou la base (petite, enregistrable)
-//   var r = MoteurTresorerie.compose(a, { choix: { compte: poste }, vmp: vrai })     -> postes, trésorerie, recoupements, phrases
+//   var r = MoteurTresorerie.compose(a, { choix: { compte: poste }, vmp: vrai })     -> postes, étapes, trésorerie, recoupements, phrases
+//
+// Étapes (« r.etapes ») : les postes réunis par thème, dans l'ordre du chemin, du solde de départ au solde d'arrivée. Seule
+// source du graphique, du détail, du tableau, des PDF et du classeur Excel.
 //
 // Montants en centimes. Ne touche pas à la page : scripts/controle-tresorerie.js le lance avec node.
 (function (racine) {
@@ -47,7 +50,11 @@
   var CIBLES = [["clients"], ["stocks"], ["fournisseurs"], ["tva"], ["is"], ["social"], ["invest"], ["cessions"], ["emprunts", "Emprunts (reçus ou remboursés)"], ["depots"], ["titres"], ["associes"], ["placements"], ["autres"], ["aclasser"]]
     .map(function (x) { return { cle: x[0], nom: x[1] || PAR_CLE[x[0]].nom }; });
   var TRESORERIE = { cle: "tresorerie", nom: "Trésorerie" };
-  function cibles(compte) { return /^5/.test(compte) ? [TRESORERIE].concat(CIBLES) : CIBLES; }
+  // Une subvention d'investissement garde le poste « autres » ; seul son nom change, comme dans les étapes.
+  var CIBLES_AIDE = CIBLES.map(function (x) { return x.cle === "autres" ? { cle: "autres", nom: "Subventions d'investissement" } : x; });
+  function cibles(compte, aide) { return /^5/.test(compte) ? [TRESORERIE].concat(CIBLES) : subvention({ c: compte, aide: aide }) ? CIBLES_AIDE : CIBLES; }
+  // « aide » : autre compte 441 dont chaque créance de la période est née face à un compte 13 (analyse).
+  function subvention(l) { return /^(13|4411)/.test(l.c) || !!l.aide; }
 
   function est(re) { return function (c) { return re.test(c); }; }
   var gestion = est(/^[67]/), brut = est(/^2(?![89])/), amort = est(/^2[89]/), calcule = est(/^(14|15|28|29|39|49|59)/);
@@ -128,6 +135,35 @@
     return r;
   }
 
+  // ---------- Lignes du tableau de la plaquette, écriture par écriture ----------
+  // La base garde, en plus du passage, la ligne de chaque mouvement que le seul numéro de compte ne donne pas : sommes reçues ou
+  // rendues, capital, distributions, nature d'un bien vendu. « l » : clé de PLAQUETTE, « i », « c », « f » ou "" pour une vente.
+  function nature(c) { return /^(20|232|237)/.test(c) ? "i" : /^2[67]/.test(c) ? "f" : "c"; }
+  var FRAIS = /^(169|481)/;   // frais, primes et charges à répartir : pas un remboursement
+  function frais(c) { return FRAIS.test(c); }
+  function avance(c, lib) { return /^1673/.test(c) || /^1674/.test(c) && !/int.r.t/i.test(lib || ""); }
+  function unique(l) { return l.length && l.every(function (x) { return x === l[0]; }) ? l[0] : ""; }
+  // Capitaux propres et comptes d'associés d'une écriture. Par la banque : chaque ligne. Sans la banque : ce que les comptes du
+  // groupe se passent entre eux n'est pas un flux (réserves incorporées, dividende porté en compte courant) ; seul un capital
+  // souscrit garde ses deux lignes, l'augmentation et le montant non encore versé.
+  function fluxCapitaux(u, reel, parBanque, pose) {
+    var cs = Object.keys(reel).filter(function (c) { return capitaux(c) && reel[c]; }), capital = est(/^10[1-4]/), souscrit = est(/^(109|456)/);
+    var ligne = function (c, m) { return capital(c) || /^108/.test(c) ? m > 0 ? "kp" : "km" : /^(457|4423)/.test(c) ? "div" : /^45/.test(c) && !souscrit(c) ? m > 0 ? "dp" : "dm" : "dec"; };
+    if (parBanque) return cs.forEach(function (c) {
+      var L = u.filter(function (l) { return l.compte === c; });
+      if (/^(457|4423|109|456|10[5-7]|1[12])/.test(c)) pose(c, ligne(c, reel[c]), reel[c]); else L.forEach(function (l) { var m = l.credit - l.debit; if (m) pose(c, ligne(c, m), m); });
+    });
+    var total = function (l) { return l.reduce(function (t, c) { return t + reste[c]; }, 0); }, reste = Object.assign({}, reel), K = cs.filter(capital), S = cs.filter(souscrit), k = total(K), v = total(S);
+    // Prend « m » dans des comptes, du plus lourd au plus léger, sans dépasser leur montant.
+    var prend = function (l, m) {
+      l.filter(function (c) { return reste[c] * m > 0; }).sort(function (x, y) { return Math.abs(reste[y]) - Math.abs(reste[x]) || (x < y ? -1 : 1); }).forEach(function (c) {
+        var p = Math.abs(reste[c]) < Math.abs(m) ? reste[c] : m; if (!p) return; reste[c] -= p; m -= p; pose(c, ligne(c, p), p);
+      });
+    };
+    if (k * v < 0) { var m = Math.min(Math.abs(k), Math.abs(v)) * (k > 0 ? 1 : -1); prend(K, m); prend(S, -m); }
+    prend(cs, total(cs));
+  }
+
   function refus(code, titre, texte, plus) { return Object.assign({ refus: code, titre: titre, texte: texte }, plus || {}); }
   function somme(l) { return l.reduce(function (t, x) { return t + x.debit - x.credit; }, 0); }
 
@@ -163,16 +199,20 @@
     var ignores = horsBilan.length && horsBilan.reduce(function (t, c) { return t + mouv[c].k - mouv[c].d; }, 0) === 0;
 
     // ---------- Écriture par écriture ----------
-    var sans = {}, unites = ecritures(s.mouvements), K = { brutSorti: 0, amortSortis: 0, vnc: 0, prix: 0, prixClient: 0, tvaCession: 0, tvaDoute: 0, pertes: 0, pertesDoute: 0, perteMixte: 0, tvaPerte: 0, tvaDate: 0, tvaPayee: 0, inverses: 0, cessionCompte: 0, autres757: 0, immo401: 0, immoDoute: 0, immoDouteNb: 0, votes: 0, payes: 0, an457: 0, directs: 0, directsNb: 0, capitaux: 0, capitauxNb: 0 };
-    var sorties = {}, parts = {}, tiers401 = {}, signes = {};
+    var sans = {}, unites = ecritures(s.mouvements), K = { brutSorti: 0, amortSortis: 0, vnc: 0, prix: 0, prixClient: 0, tvaCession: 0, tvaDoute: 0, pertes: 0, pertesDoute: 0, perteMixte: 0, tvaPerte: 0, tvaDate: 0, tvaPayee: 0, inverses: 0, cessionCompte: 0, autres757: 0, aides: 0, immo401: 0, immoDoute: 0, immoDouteNb: 0, votes: 0, payes: 0, an457: 0, directs: 0, directsNb: 0, capitaux: 0, capitauxNb: 0 };
+    var flux = {}, courants = {}, aides = {}, ventes = [], natures = {}, sorties = {}, parts = {}, tiers401 = {}, signes = {};
     function plat(t) { return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase(); }
     unites.forEach(function (u) {
       u.banque = u.niveau < 4 && u.some(function (l) { return /^5[134]/.test(l.compte); });
-      if (u.some(function (l) { return brut(l.compte) && l.credit; }) && u.some(function (l) { return amort(l.compte) && l.debit || /^(657|675|6671)/.test(l.compte); })) u.forEach(function (l) { sorties[F.rang(l.date)] = true; });
+      if (u.some(function (l) { return brut(l.compte) && l.credit; }) && u.some(function (l) { return amort(l.compte) && l.debit || /^(657|675|6671)/.test(l.compte); })) {
+        u.natures = u.filter(function (l) { return brut(l.compte) && l.credit; }).map(function (l) { return nature(l.compte); });
+        u.forEach(function (l) { var j = F.rang(l.date); sorties[j] = true; natures[j] = (natures[j] || []).concat(u.natures); });
+      }
       u.forEach(function (l) { if (poste(l.compte) === "fournisseurs") (tiers401[l.compte + "|" + l.aux] = tiers401[l.compte + "|" + l.aux] || []).push({ l: l, u: u }); });
     });
     var ouvert401 = {}; s.an.forEach(function (l) { var k = l.compte + "|" + l.aux; ouvert401[k] = (ouvert401[k] || 0) + l.credit - l.debit; });
     var cessionDansExo = Object.keys(sorties).length > 0;
+    function note(c, p, l, m) { var k = c + "|" + p + "|" + l, x = flux[k] = flux[k] || { c: c, p: p, l: l, m: 0 }; x.m += m; }
     // Pose une fraction d'un compte dans un autre poste. « q » : sa part passée par une écriture de trésorerie.
     function part(c, vers, montant, nature, q, plus) {
       var k = c + "|" + vers + "|" + nature, x = parts[k] = parts[k] || Object.assign({ c: c, lib: nature, p: vers, v: 0, q: 0 }, plus);
@@ -271,6 +311,27 @@
       if (client && avecBanque) touche.forEach(function (c) { if (/^445/.test(c)) reel[c] = 0; });
       Object.keys(reel).forEach(function (c) { mouv[c].v += reel[c]; if (q) mouv[c].q += reel[c]; });
 
+      // Lignes de la plaquette que le numéro de compte ne donne pas.
+      Object.keys(reel).forEach(function (c) {
+        var p = poste(c, noms[c]), m = reel[c]; if (!m || gestion(c)) return;
+        if (p === "titres" || /^275/.test(c)) note(c, p, m > 0 ? "cf" : "af", m);
+        else if (/^165/.test(c)) note(c, p, m > 0 ? "dp" : "dm", m);
+        else if (p === "autres" && avance(c, noms[c])) note(c, p, m > 0 ? "avp" : "avm", m);
+      });
+      // Compte courant (45, sauf capital et dividendes) : ses lignes attendent la suite de ses soldes, lue plus bas.
+      var suivi = function (c) { return /^45(?![67])/.test(c) && s.an.length; };
+      touche.forEach(function (c) { if (suivi(c) && v[c]) (courants[c] = courants[c] || []).push({ jour: F.rang(u[0].date), m: v[c], l: [] }); });
+      fluxCapitaux(u, reel, q || u.niveau === 4, function (c, l, m) {
+        if (!suivi(c) || l !== "dp" && l !== "dm" || !v[c]) return note(c, "associes", l, m);
+        courants[c][courants[c].length - 1].l.push({ l: l, m: m });
+      });
+      // Créance de subvention hors 4411 : née face à un compte 13, ou d'une autre façon.
+      touche.forEach(function (c) {
+        if (!/^441(?!1)/.test(c) || !v[c]) return;
+        var x = aides[c] = aides[c] || { oui: 0, non: 0 }, en13 = touche.reduce(function (t, y) { return t + (/^13/.test(y) ? v[y] : 0); }, 0);
+        if (v[c] < 0) { var y = Math.min(-v[c], Math.max(0, en13)); x.oui += y; x.non += -v[c] - y; } else if (!q) x.non += Math.max(0, v[c] - Math.max(0, -en13));
+      });
+
       // Emprunts. Avec la banque : ligne à ligne, un déblocage et une échéance réunis dans une écriture mensuelle restent
       // séparés ; une écriture contre-passée annule la première. Sans la banque : en net, un virement de compte à compte s'annule.
       var dette = Object.keys(reel).filter(function (c) { return poste(c, noms[c]) === "emprunts"; });
@@ -299,13 +360,22 @@
         part(c, titre, v[c], v[c] > 0 ? "Gain sur la vente" : "Perte sur la vente", q ? v[c] : 0, { vmp: titre === "placements" });
       });
 
+      var tvaVente = 0;
       // TVA d'une vente d'immobilisation : elle suit le prix, toutes taxes comprises, tant que rien d'autre n'est vendu dans l'écriture.
       if (touche.some(prix)) {
         var tva = touche.filter(function (c) { return /^445/.test(c) && v[c] > 0; }), seul = u.niveau < 3 && !touche.some(function (c) { return /^7/.test(c) && !prix(c) && !calc(c); });
         if (a(/^41/)) K.prixClient += touche.filter(prix).reduce(function (t, c) { return t + v[c]; }, 0);
-        else if (tva.length && seul) tva.forEach(function (c) { deplace(c, "cessions", v[c], "TVA sur la vente d'immobilisations", q); K.tvaCession += v[c]; K.tvaDate = Math.min(K.tvaDate || Infinity, F.rang(u[0].date)); });
+        else if (tva.length && seul) tva.forEach(function (c) { deplace(c, "cessions", v[c], "TVA sur la vente d'immobilisations", q); K.tvaCession += v[c]; tvaVente += v[c]; K.tvaDate = Math.min(K.tvaDate || Infinity, F.rang(u[0].date)); });
         else if (tva.length) K.tvaDoute++;
       }
+
+      // Vente d'un bien : prix, créance au 462 et TVA de l'écriture. Sa nature est cherchée une fois toutes les écritures lues.
+      var c462 = touche.filter(function (c) { return /^462/.test(c); });
+      if (c462.length || touche.some(prix)) ventes.push({
+        u: u, prix: touche.some(prix), c462: c462, m: touche.reduce(function (t, c) { return t + (prix(c) || /^462/.test(c) ? prix(c) ? v[c] : reel[c] || 0 : 0); }, 0) + tvaVente,
+        d462: c462.reduce(function (t, c) { return t + v[c]; }, 0),
+        comptes: touche.filter(prix).map(function (c) { return /^(7571|7751)/.test(c) ? "i" : /^(7671|7756)/.test(c) ? "f" : /^(7572|7752)/.test(c) ? "c" : ""; })
+      });
 
       // Prix d'une vente porté au compte d'un associé ou de l'exploitant.
       if (!q && u.niveau < 3 && (touche.some(prix) || a(/^462/)) && touche.every(function (c) { return /^(45|108|462|445|2|657|675)/.test(c) || prix(c); })) K.cessionCompte -= touche.reduce(function (t, c) { return t + (/^(45|108)/.test(c) ? v[c] : 0); }, 0);
@@ -329,9 +399,38 @@
         else if (/^457/.test(l.compte)) K.payes += l.debit - l.credit;
       });
       // Achat financé sans passer par la banque : compté dans les investissements et dans l'autre poste à la fois.
-      var achat = -touche.filter(brut).reduce(function (t, c) { return t + v[c]; }, 0), apport = touche.filter(function (c) { return /^(10|16|17|45)/.test(c) && v[c] > 0; }).reduce(function (t, c) { return t + v[c]; }, 0);
-      if (achat > 0 && apport > 0 && !tresor && !a(/^40/)) { K.directs += Math.min(achat, apport); K.directsNb++; }
+      var immoDue = function (c) { return /^(404|405|4084)/.test(c); };   // achat de l'écriture, ou dette de l'achat soldée par un emprunt
+      var achat = -touche.filter(function (c) { return brut(c) || immoDue(c); }).reduce(function (t, c) { return t + v[c]; }, 0), apport = touche.filter(function (c) { return /^(10(?!5)|16|17|45)/.test(c) && v[c] > 0; }).reduce(function (t, c) { return t + v[c]; }, 0);
+      if (achat > 0 && apport > 0 && !tresor && !touche.some(function (c) { return /^40/.test(c) && !immoDue(c); })) { K.directs += Math.min(achat, apport); K.directsNb++; }
       if (a(/^1(0[4-7]|1|2)/) && !a(/^5[0134]/) && touche.some(function (c) { return !capitaux(c); })) { K.capitauxNb++; K.capitaux += Math.abs(touche.filter(capitaux).reduce(function (t, c) { return t + v[c]; }, 0)); }
+    });
+
+    // Nature des biens vendus : le bien sorti dans l'écriture, sinon ceux sortis le même jour, sinon le compte du prix, sinon ceux de
+    // l'exercice, s'ils sont tous de la même nature. Un encaissement au 462 suit la vente du même montant, ou les ventes du compte.
+    var toutes = []; Object.keys(natures).forEach(function (j) { toutes = toutes.concat(natures[j]); });
+    ventes.forEach(function (x) { if (x.prix) x.l = unique(x.u.natures || []) || unique(natures[F.rang(x.u[0].date)] || []) || unique(x.comptes) || unique(toutes); });
+    ventes.forEach(function (x) {
+      if (!x.prix) {
+        var c = ventes.filter(function (y) { return y.prix && y.c462.some(function (z) { return x.c462.indexOf(z) >= 0; }); }), memes = c.filter(function (y) { return y.d462 === -x.d462; });
+        x.l = unique(memes.map(function (y) { return y.l; })) || (x.c462.some(function (z) { return mouv[z].an; }) ? "" : unique(c.map(function (y) { return y.l; })));
+      }
+      if (x.m) note("*", "cessions", x.l, x.m);
+    });
+
+    // Compte courant débiteur : l'entreprise a prêté. La part de chaque mouvement faite sous un solde débiteur est une avance
+    // accordée ou rendue ; le reste est une dette. Un même jour, les sommes reçues passent avant les sommes versées.
+    Object.keys(courants).forEach(function (c) {
+      var solde = mouv[c].an, debiteur = function (x) { return Math.max(0, x); };
+      courants[c].sort(function (x, y) { return x.jour - y.jour || (y.m > 0) - (x.m > 0); }).forEach(function (x) {
+        var part = debiteur(solde) - debiteur(solde - x.m); solde -= x.m;
+        x.l.forEach(function (y) { var p = y.m * part > 0 ? Math.min(Math.abs(y.m), Math.abs(part)) * (part > 0 ? 1 : -1) : 0; part -= p; if (p) note(c, "associes", "acc", p); if (y.m - p) note(c, "associes", y.l, y.m - p); });
+      });
+    });
+    var avecAide = Object.keys(mouv).some(function (c) { return /^13/.test(c); });
+    Object.keys(aides).forEach(function (c) {
+      var x = aides[c], m = mouv[c];
+      if (x.oui && !x.non && !m.an && s.an.length) m.aide = true;
+      else if (x.oui || avecAide && m.an && m.k) { K.aides += x.oui || Math.min(Math.abs(m.an), m.k); }
     });
 
     // ---------- Mise en forme ----------
@@ -360,20 +459,26 @@
     if (K.tvaDoute) alertes.push("La TVA d'une vente d'immobilisation n'a pas pu être séparée : elle est restée dans « TVA ».");
     if (K.pertesDoute) alertes.push("Une perte sur créance (654) n'a pas de compte client en face : " + euros(K.pertesDoute) + ". Elle est restée dans le résultat.");
     if (K.autres757 && cessionDansExo) alertes.push("Des produits au compte 757 ne sont rattachés à aucune vente d'immobilisation : " + euros(K.autres757) + ". Ils sont restés dans le résultat. S'il s'agit d'un prix de vente, passez-le par le 462.");
-    if (K.directsNb) alertes.push("Achat d'immobilisation financé sans passer par la banque (emprunt, apport ou compte courant) : " + euros(K.directs) + ". Le montant est compté en moins dans « Investissements payés » et en plus dans le poste du financement. L'effet total est nul.");
+    if (K.directsNb) alertes.push("Achat d'immobilisation financé sans passer par la banque (emprunt, apport ou compte courant) : " + euros(K.directs) + ". Le montant est compté en moins dans « Investissements » et en plus dans le poste du financement. L'effet total est nul.");
     if (K.capitauxNb) alertes.push("Écriture passée directement en capitaux propres (comptes 104 à 107, 11 ou 12) avec un compte qui n'est pas un compte d'associé : " + euros(K.capitaux) + ". Vérifiez que « Associés » est le bon poste.");
     if (K.an12 && K.an12 + K.mv12) alertes.push("Le résultat précédent (" + euros(K.an12) + ") n'est pas entièrement affecté : le compte 12 garde " + euros(Math.abs(K.an12 + K.mv12)) + ". Sans effet sur la trésorerie.");
-    var cloture = o.cloture ? F.rang(o.cloture) : 0, borne = fin;
-    if (cloture && cloture > fin) { if (Math.floor(cloture / 100) === Math.floor(fin / 100)) borne = cloture; else alertes.push("Le FEC s'arrête au " + dateRang(fin) + ", avant la clôture du " + dateRang(cloture) + " : le passage porte sur cette période seulement."); }
-    if (cloture && fin > cloture) alertes.push("Des écritures sont datées après la clôture du " + dateRang(cloture) + " : elles sont comptées.");
+    if (K.aides) alertes.push("Un compte 441 autre que le 4411 porte peut-être une subvention d'investissement : " + euros(K.aides) + ". Ses écritures ne le disent pas entièrement. Elle est restée dans « Autres décalages », donc en exploitation dans le tableau pour la plaquette. Passez-la au 4411.");
+    var cloture = o.cloture ? F.rang(o.cloture) : 0;
     return {
-      debut: min, fin: borne, resultat: resultat, produits: produits, charges: charges, sansAN: !s.an.length, exploitant: a108 && !a45, K: K, alertes: alertes,
+      debut: min, fin: finPeriode(fin, cloture), derniere: fin, cloture: cloture, resultat: resultat, produits: produits, charges: charges, sansAN: !s.an.length, exploitant: a108 && !a45, K: K, alertes: alertes,
+      flux: Object.keys(flux).sort().map(function (k) { return flux[k]; }).filter(function (x) { return x.m; }),
       sans: Object.keys(sans).sort().map(function (c) { return sans[c]; }).filter(function (x) { return x.d || x.k; }),
       parts: Object.keys(parts).sort().map(function (k) { return parts[k]; }).filter(function (x) { return x.v || x.q; }),
-      comptes: liste.filter(function (x) { return x.v || x.r || x.b || !gestion(x.c) && (x.d || x.k || x.an); }).map(function (x) { return { c: x.c, lib: x.lib, an: x.an, d: x.d, k: x.k, v: x.v, q: x.q, r: x.r, b: x.b, qr: x.qr, qb: x.qb, p: x.p || (calcule(x.c) ? "aclasser" : poste(x.c, x.lib)) }; })
+      comptes: liste.filter(function (x) { return x.v || x.r || x.b || !gestion(x.c) && (x.d || x.k || x.an); }).map(function (x) { return { c: x.c, lib: x.lib, an: x.an, d: x.d, k: x.k, v: x.v, q: x.q, r: x.r, b: x.b, qr: x.qr, qb: x.qb, p: x.p || (calcule(x.c) ? "aclasser" : poste(x.c, x.lib)), aide: x.aide }; })
     };
   }
   function dateRang(r) { return ("0" + r % 100).slice(-2) + "/" + ("0" + Math.floor(r / 100) % 100).slice(-2) + "/" + Math.floor(r / 10000); }
+
+  // Fin de la période lue : la dernière écriture, ou la clôture si elle est du même mois.
+  function finPeriode(derniere, cloture) { return cloture > derniere && Math.floor(cloture / 100) === Math.floor(derniere / 100) ? cloture : derniere; }
+  // La clôture ne se déduit pas de la dernière écriture : sans elle, le tableau de la plaquette porte la période.
+  function titreExercice(q) { return q.cloture ? "Exercice clos le " + dateRang(q.cloture) : "Période du " + dateRang(q.debut) + " au " + dateRang(q.fin); }
+  function dateColonne(q) { return dateRang(q.cloture || q.fin); }
 
   // ---------- Passage ----------
   function compose(base, o) {
@@ -392,12 +497,16 @@
       if (p === "tresorerie") {
         var mv = x.d - x.k;
         T.comptes.push({ c: x.c, lib: x.lib, an: x.an, d: x.d, k: x.k, m: mv, fin: x.an + mv, deplace: p !== x.p });
-        T.ouverture += x.an; T.variation += mv; return;
+        T.ouverture += x.an; T.variation += mv;
+        // Dépréciation (59) comptée en trésorerie : sa contrepartie n'est plus à retirer du résultat, le compte la porte déjà.
+        var reprise = p === origine ? 0 : x.v + mv;
+        if (reprise) pose("sans", { c: x.c, lib: x.lib, d: Math.max(0, reprise), k: Math.max(0, -reprise) }, reprise, { fixe: true, charge: true, contre: true, neutre: 0 });
+        return;
       }
       if (p !== "emprunts") par[p].an += x.an;
       if (p === "emprunts" && !x.r && !x.b && x.v) { if (x.v > 0) x = Object.assign({}, x, { r: x.v, qr: x.q }); else x = Object.assign({}, x, { b: x.v, qb: x.q }); }
       if (p === "emprunts" ? !x.r && !x.b : !x.v) { if (p !== "emprunts") par[p].q += x.q || 0; return; }   // dividendes votés puis payés : solde nul, mais passage en banque
-      var plus = { fixe: fixe, neutre: x.v - (x.k - x.d), deplace: p !== origine, choix: p, origine: origine, q: x.q };
+      var plus = { fixe: fixe, neutre: x.v - (x.k - x.d), deplace: p !== origine, choix: p, origine: origine, q: x.q, aide: x.aide };
       if (p === "emprunts") {
         if (x.r) pose("recus", x, x.r, Object.assign({ part: x.b ? "r" : "" }, plus, { q: x.qr }));
         if (x.b) pose("rembourses", x, x.b, Object.assign({ part: x.r ? "b" : "" }, plus, { q: x.qb }));
@@ -405,18 +514,238 @@
     });
     T.cloture = T.ouverture + T.variation;
     var total = base.resultat + postes.reduce(function (t, p) { return t + p.montant; }, 0);
-    var r = { debut: base.debut, fin: base.fin, periode: "du " + dateRang(base.debut) + " au " + dateRang(base.fin), resultat: base.resultat, exploitant: base.exploitant, sansAN: base.sansAN, vmp: !!o.vmp,
+    var derniere = base.derniere || base.fin, cloture = base.cloture || 0, fin = base.derniere ? finPeriode(derniere, cloture) : base.fin;
+    var r = { debut: base.debut, fin: fin, cloture: cloture, choix: choix, periode: "du " + dateRang(base.debut) + " au " + dateRang(fin), resultat: base.resultat, exploitant: base.exploitant, sansAN: base.sansAN, vmp: !!o.vmp,
               postes: postes, presents: postes.filter(function (p) { return p.lignes.length; }), tresorerie: T, total: total, ecart: total - T.variation, alertes: base.alertes.slice() };
+    if (cloture > fin) r.alertes.push("Le FEC s'arrête au " + dateRang(derniere) + ", avant la clôture du " + dateRang(cloture) + " : le passage porte sur cette période seulement. Pour une situation en cours d'exercice, videz la date de clôture dans le cadre 01 : le tableau pour la plaquette portera la période.");
+    if (cloture && derniere > cloture) r.alertes.push("Des écritures sont datées après la clôture du " + dateRang(cloture) + " : elles sont comptées.");
     var c = par.aclasser;
     if (c.lignes.length) r.alertes.unshift("À classer : " + (c.lignes.length > 1 ? c.lignes.length + " comptes" : "un compte") + ", " + euros(c.montant) + " au total. Déplacez " + (c.lignes.length > 1 ? "chaque compte" : "ce compte") + " vers son poste avant d'envoyer le PDF au client.");
     var v50 = base.comptes.filter(function (x) { return /^50/.test(x.c); });
     if (v50.length) r.alertes.push(o.vmp ? "Les valeurs mobilières de placement (50) sont comptées dans la trésorerie, à votre demande. Vérifiez qu'elles sont disponibles à tout moment." : "Des valeurs mobilières de placement (50) existent : elles sont hors de la trésorerie, dans le poste « Placements ».");
     if (base.comptes.some(function (x) { return /^518|^5198/.test(x.c) && x.d - x.k; })) r.alertes.push("Des intérêts courus (518 ou 5198) sont compris dans la trésorerie : c'est un montant dû ou à recevoir, pas un solde de banque. Vous pouvez les déplacer.");
     if (base.K.virements) r.alertes.push("Le compte de virements internes (58) n'est pas soldé : " + euros(base.K.virements) + ". Un virement est passé d'un seul côté ; la trésorerie est fausse de ce montant tant qu'il n'est pas corrigé.");
+    // Sommes dues aux vendeurs d'immobilisations au départ. Inconnues sans à-nouveaux, si une part vient du 401 ou si un compte a été déplacé.
+    r.duDepart = base.sansAN || (base.parts || []).some(function (x) { return x.p === "invest"; }) || base.comptes.some(function (x) { return choix[x.c] && x.p !== choix[x.c] && (x.p === "invest" || choix[x.c] === "invest"); }) ? null
+      : base.comptes.reduce(function (t, x) { return t - (x.p === "invest" && /^40/.test(x.c) ? x.an : 0); }, 0);
     r.definition = definition(o.vmp);
     r.recoupements = recoupements(base, r);
+    r.groupes = groupes(r);
     r.phrases = phrases(r, base);
+    r.etapes = etapes(r, base);
+    // Total des étapes qui ont généré de la trésorerie, et de celles qui en ont consommé (négatif). Leur somme est la variation.
+    r.bilan = { genere: 0, consomme: 0 }; r.etapes.forEach(function (e) { if (e.montant) r.bilan[sens(e.montant)] += e.montant; });
     return r;
+  }
+
+  // ---------- Tableau de flux pour la plaquette : exploitation, investissement, financement ----------
+  // Les mêmes comptes que les étapes, rangés autrement. Montants en centimes, signés par leur effet sur la trésorerie.
+  // « facultative » : ligne ajoutée au modèle seulement si elle n'est pas nulle.
+  var PLAQUETTE = [
+    { cle: "ouv", nom: "Trésorerie d'ouverture", lettre: "a", total: true },
+    { cle: "res", groupe: "exploitation", nom: "Résultat net" },
+    { cle: "elim", groupe: "exploitation", signe: "+/−", nom: "Élimination des charges et produits d'exploitation sans incidence sur la trésorerie", renvoi: 1 },
+    { cle: "mba", groupe: "exploitation", nom: "Marge brute d'autofinancement", total: true, somme: ["res", "elim"] },
+    { cle: "bfr", groupe: "exploitation", signe: "−", nom: "Variation du besoin en fonds de roulement" },
+    { cle: "fe", groupe: "exploitation", nom: "Flux de trésorerie d'exploitation", lettre: "b", total: true, somme: ["mba", "bfr"] },
+    { cle: "ci", groupe: "investissement", signe: "+", nom: "Cessions d'immobilisations incorporelles" },
+    { cle: "cc", groupe: "investissement", signe: "+", nom: "Cessions d'immobilisations corporelles" },
+    { cle: "cf", groupe: "investissement", signe: "+", nom: "Cessions ou réductions d'immobilisations financières" },
+    { cle: "cx", groupe: "investissement", signe: "+", nom: "Cessions d'immobilisations, nature non déterminée", facultative: true },
+    { cle: "ai", groupe: "investissement", signe: "−", nom: "Acquisitions d'immobilisations incorporelles" },
+    { cle: "ac", groupe: "investissement", signe: "−", nom: "Acquisitions d'immobilisations corporelles" },
+    { cle: "af", groupe: "investissement", signe: "−", nom: "Acquisitions d'immobilisations financières" },
+    { cle: "ax", groupe: "investissement", signe: "−", nom: "Acquisitions d'immobilisations, nature non déterminée", facultative: true },
+    { cle: "df", groupe: "investissement", signe: "+/−", nom: "Variation des dettes fournisseurs sur immobilisations" },
+    { cle: "pl", groupe: "investissement", signe: "+/−", nom: "Valeurs mobilières de placement", facultative: true },
+    { cle: "fi", groupe: "investissement", nom: "Flux de trésorerie d'investissement", lettre: "c", total: true, somme: ["ci", "cc", "cf", "cx", "ai", "ac", "af", "ax", "df", "pl"] },
+    { cle: "kp", groupe: "financement", signe: "+", nom: "Augmentation de capital", exploitant: "Apports de l'exploitant" },
+    { cle: "km", groupe: "financement", signe: "−", nom: "Réduction de capital", exploitant: "Prélèvements de l'exploitant" },
+    { cle: "sub", groupe: "financement", signe: "+", nom: "Subventions d'investissement reçues", facultative: true },
+    { cle: "div", groupe: "financement", signe: "−", nom: "Distributions mises en paiement" },
+    { cle: "dp", groupe: "financement", signe: "+", nom: "Augmentation des dettes financières", renvoi: 2 },
+    { cle: "dm", groupe: "financement", signe: "−", nom: "Remboursement des dettes financières", renvoi: 2 },
+    { cle: "avp", groupe: "financement", signe: "+", nom: "Avances reçues des tiers" },
+    { cle: "avm", groupe: "financement", signe: "−", nom: "Avances remboursées aux tiers" },
+    { cle: "acc", groupe: "financement", signe: "+/−", nom: "Avances accordées aux associés et au groupe", facultative: true },
+    { cle: "fem", groupe: "financement", signe: "−", nom: "Frais et primes d'emprunts, charges à répartir", facultative: true },
+    { cle: "dec", groupe: "financement", signe: "+/−", nom: "Décalages (dont variation du capital souscrit)" },
+    { cle: "ff", groupe: "financement", nom: "Flux de trésorerie de financement", lettre: "d", total: true, somme: ["kp", "km", "sub", "div", "dp", "dm", "avp", "avm", "acc", "fem", "dec"] },
+    { cle: "prec", signe: "+/−", nom: "Montants à préciser", facultative: true },
+    { cle: "var", nom: "Variation de la trésorerie", lettre: "e", total: true, somme: ["fe", "fi", "ff", "prec"] },
+    { cle: "clo", nom: "Trésorerie de clôture", lettre: "f", total: true, somme: ["ouv", "var"] }
+  ];
+  var GROUPES = { exploitation: "Opérations d'exploitation", investissement: "Opérations d'investissement", financement: "Opérations de financement" };
+  var RENVOIS = ["Hors actif circulant.", "Y compris les comptes courants d'associés créditeurs."];
+  // r : résultat de compose() ; base : la sienne. Rend null pour une base enregistrée avant ce tableau (sans « flux »).
+  function plaquette(r, base) {
+    if (!base.flux) return null;
+    var detail = {}, T = r.tresorerie; PLAQUETTE.forEach(function (l) { detail[l.cle] = []; });
+    function pose(cle, nom, m) { if (!m) return; var d = detail[cle].filter(function (x) { return x.nom === nom; })[0]; if (d) d.montant += m; else detail[cle].push({ nom: nom, montant: m }); }
+    function compte(l) { return (l.c + " " + (l.lib || "")).trim(); }
+    // Lignes notées écriture par écriture ; un compte déplacé à la main n'y est plus, et le reste du poste va sur « defaut ».
+    function note(p, defaut) {
+      var ici = {}, fait = 0; p.lignes.forEach(function (l) { ici[l.c] = l; });
+      base.flux.forEach(function (x) { if (x.p === p.cle && p.garde[x.c] && !(ici[x.c] && ici[x.c].deplace)) { pose(x.l, compte(p.garde[x.c]), x.m); fait += x.m; } });
+      p.lignes.forEach(function (l) { if (l.nature) { pose("cf", compte(l), l.m); fait += l.m; } });
+      defaut(p.montant - fait, p);
+    }
+    r.postes.forEach(function (p) {
+      p.garde = {}; base.comptes.forEach(function (x) { if (x.p === p.cle && !(r.choix[x.c] && r.choix[x.c] !== x.p)) p.garde[x.c] = x; });
+      var parSigne = function (plus, moins) { return function (m) { pose(m > 0 ? plus : moins, "Comptes déplacés à la main", m); }; };
+      if (p.cle === "sans") p.lignes.forEach(function (l) { /^[67]817/.test(l.c) ? pose("bfr", "Dépréciations de l'actif circulant", l.m) : /^654/.test(l.c) ? pose("bfr", "Créances perdues", l.m) : pose("elim", compte(l), l.m); });
+      else if (p.cle === "autres") {
+        base.flux.forEach(function (x) { if (x.p === "autres" && p.garde[x.c]) pose(x.l, compte(p.garde[x.c]), x.m); });
+        p.lignes.forEach(function (l) { if (avance(l.c, l.lib) && !l.deplace) return; subvention(l) ? pose("sub", compte(l), l.m) : pose("bfr", p.nom, l.m); });
+      } else if (p.cle === "invest") p.lignes.forEach(function (l) { pose(/^40/.test(l.c) ? "df" : /^2/.test(l.c) ? "a" + nature(l.c) : "ax", compte(l), l.m); });
+      else if (p.cle === "cessions") {
+        // Un compte du poste est ailleurs, ou un autre compte y est venu : la nature notée ne vaut plus, seul le montant du poste compte.
+        var f = p.lignes.some(function (l) { return l.deplace; }) || base.comptes.some(function (x) { return x.p === "cessions" && !p.garde[x.c]; }) ? [{ l: "", m: p.montant }] : base.flux.filter(function (x) { return x.p === "cessions"; });
+        f.forEach(function (x) { pose("c" + (x.l || "x"), "Prix encaissés sur les ventes de biens", x.m); });
+      } else if (p.cle === "recus" || p.cle === "rembourses") p.lignes.forEach(function (l) { frais(l.c) && !l.deplace ? pose("fem", compte(l), l.m) : pose((avance(l.c, l.lib) ? "av" : "d") + (p.cle === "recus" ? "p" : "m"), compte(l), l.m); });
+      else if (p.cle === "titres" || p.cle === "depots") note(p, parSigne("cf", "af"));
+      else if (p.cle === "associes") note(p, function (m) { pose("dec", "Comptes déplacés à la main", m); });
+      else if (p.cle === "placements") p.lignes.forEach(function (l) { pose("pl", compte(l), l.m); });
+      else if (p.cle === "aclasser") p.lignes.forEach(function (l) { pose("prec", compte(l), l.m); });
+      else p.lignes.forEach(function (l) { pose("bfr", p.nom, l.m); });
+      delete p.garde;
+    });
+    detail.res = [{ nom: "Produits (comptes 7)", montant: base.produits }, { nom: "Charges (comptes 6)", montant: -base.charges }];
+    detail.ouv = T.comptes.filter(function (x) { return x.an; }).map(function (x) { return { nom: compte(x), montant: x.an }; });
+    var par = {}, lignes = PLAQUETTE.map(function (l) {
+      var x = par[l.cle] = { cle: l.cle, groupe: l.groupe || "", signe: l.signe || "", nom: base.exploitant && l.exploitant || l.nom, lettre: l.lettre || "", renvoi: l.renvoi || 0, total: !!l.total, facultative: !!l.facultative, somme: l.somme || null, detail: detail[l.cle] };
+      x.montant = (l.somme || []).length ? l.somme.reduce(function (t, c) { return t + par[c].montant; }, 0) : x.detail.reduce(function (t, d) { return t + d.montant; }, 0);
+      x.inconnu = r.sansAN && (l.cle === "ouv" || l.cle === "clo");   // sans à-nouveaux, aucun solde n'est connu
+      x.arrondi = arrondi(x.montant);
+      return x;
+    });
+    // Un total affiché peut différer de la somme des lignes affichées : on le signale, on ne force aucun chiffre.
+    var ecart = 0; lignes.forEach(function (l) { if (l.somme && !l.inconnu) ecart = Math.max(ecart, Math.abs(l.somme.reduce(function (t, c) { return t + par[c].arrondi; }, 0) - l.arrondi)); });
+    // Garde-fou : (e) et (f) sont ceux du graphique, au centime. Sinon la page le dit et rien ne s'exporte.
+    var faux = [["(e)", par["var"].montant, T.variation], ["(f)", par.clo.montant, T.cloture]].filter(function (x) { return x[1] !== x[2]; });
+    // Achats financés sans la banque : dits sous le tableau, sauf si un compte déplacé a pu les changer de flux.
+    var directs = base.K && !Object.keys(r.choix).some(function (c) { return /^(1|2|40|45)/.test(c); }) ? base.K.directs : 0;
+    return { fin: r.fin, debut: r.debut, cloture: r.cloture, sansAN: r.sansAN, lignes: lignes, par: par, ecartArrondi: ecart, faux: faux, directs: directs };
+  }
+  function arrondi(c) { return (c < 0 ? -1 : 1) * Math.round(Math.abs(c) / 100) || 0; }
+  // Montant de la plaquette : euros entiers, négatifs entre parenthèses ; vide pour une ligne à zéro, « 0 » pour un total.
+  function entier(l) {
+    if (l.inconnu) return "—";
+    var t = String(Math.abs(l.arrondi)).replace(/\B(?=(\d{3})+$)/g, "\u00a0");
+    return l.montant || l.total ? l.arrondi < 0 ? "(" + t + ")" : t : "";
+  }
+  // Les deux exercices, ligne à ligne. « masque » : sans les lignes à zéro. « avant » : plaquette de N-1, facultative.
+  function lignesPlaquette(p, avant, masque) {
+    return p.lignes.map(function (l) { return { n: l, avant: avant ? avant.par[l.cle] : null }; }).filter(function (x) {
+      return x.n.total || x.n.montant || x.avant && x.avant.montant || !masque && !x.n.facultative;
+    });
+  }
+  // La trésorerie de clôture de N-1 doit être celle d'ouverture de N. Rend null si l'une des deux n'est pas connue.
+  function raccord(p, avant) { return p.sansAN || avant.sansAN ? null : p.par.ouv.montant - avant.par.clo.montant; }
+  // Notes imprimées sous le tableau, dans l'ordre.
+  function notesPlaquette(p, avant) {
+    var l = RENVOIS.map(function (t, i) { return "(" + (i + 1) + ") " + t; });
+    l.push("Le signe devant une ligne rappelle son sens habituel. Entre parenthèses : montant qui diminue la trésorerie.");
+    var d = p.directs, da = avant ? avant.directs : 0;
+    if (d || da) l.push("Achats de biens financés sans passer par la banque : " + [d ? euros(d) : "", da ? euros(da) + " sur l'exercice précédent" : ""].filter(Boolean).join(", ") + ". Ils comptent en moins dans l'investissement et en plus dans le financement, sans mouvement d'argent.");
+    var e = Math.max(p.ecartArrondi, avant ? avant.ecartArrondi : 0);
+    if (e) l.push("Montants calculés au centime et arrondis à l'euro : un total diffère " + (e > 1 ? "de " + e + " euros au plus" : "d'un euro") + " de la somme des lignes affichées.");
+    if (p.sansAN || avant && avant.sansAN) l.push("Pas d'à-nouveaux dans la comptabilité" + (p.sansAN ? "" : " de l'exercice précédent") + " : les soldes d'ouverture et de clôture ne sont pas connus.");
+    return l;
+  }
+
+  // Sens d'un montant : son nom sert aussi de couleur (page, pdf.js, excel.js) ; le mot est toujours écrit à côté.
+  var SENS = { genere: "a généré", consomme: "a consommé", nul: "sans effet" };
+  function sens(m) { return m > 0 ? "genere" : m < 0 ? "consomme" : "nul"; }
+
+  // ---------- Étapes : les postes réunis par thème ----------
+  // « court » : nom sous la colonne du graphique ; « icone » : nom dans le dictionnaire de commun.js (M.icone).
+  var ETAPES = [
+    { cle: "clients", nom: "Clients", icone: "personnes", postes: ["clients"] },
+    { cle: "autre-moment", nom: "Payé ou reçu à un autre moment", icone: "horloge", postes: ["sans", "stocks", "fournisseurs", "tva", "is", "social", "autres"] },
+    { cle: "biens", nom: "Investissements et placements", icone: "activite", postes: ["invest", "cessions", "depots", "titres", "placements"] },
+    { cle: "subventions", nom: "Subventions d'investissement", icone: "loyers", postes: ["subventions"] },
+    { cle: "emprunts", nom: "Emprunts", icone: "banque", postes: ["recus", "rembourses"] },
+    { cle: "associes", nom: "Associés", icone: "poignee", postes: ["associes"] },
+    { cle: "aclasser", nom: "Montants à préciser", icone: "aide", postes: ["aclasser"] }
+  ];
+  // Postes mouvementés, les subventions d'investissement (13 et 4411, donc l'aide encaissée) sorties des « Autres décalages ».
+  function groupes(r) {
+    var l = [];
+    r.presents.forEach(function (p) {
+      var s = p.cle === "autres" ? p.lignes.filter(subvention) : [];
+      if (!s.length) return l.push(p);
+      var part = function (cle, nom, comptes, lignes) { if (lignes.length) l.push({ cle: cle, nom: nom, comptes: comptes, montant: lignes.reduce(function (t, x) { return t + x.m; }, 0), lignes: lignes }); };
+      part("autres", p.nom, "467, 468, 486, 487, 1688…", p.lignes.filter(function (x) { return !subvention(x); }));
+      part("subventions", "Subventions d'investissement", "13, 4411", s);
+    });
+    return l;
+  }
+  // Achats de biens et sommes dues aux vendeurs. « reste » : rien n'était dû au départ, la hausse est donc ce qui reste à payer.
+  function achatsDus(p, r) {
+    var s = function (re) { return p.lignes.reduce(function (t, l) { return t + (re.test(l.c) ? l.m : 0); }, 0); }, achats = -s(/^2/), du = s(/^40/);
+    if (achats <= 0 || !du || !p.lignes.every(function (l) { return /^(2|40)/.test(l.c); })) return null;
+    return { achats: achats, du: du, net: achats - du, reste: r.duDepart === 0 && du > 0 && du < achats };
+  }
+  // Libellé d'un poste dans le détail : le sens n'est écrit que si tous les comptes sont de la nature du poste.
+  function libelle(p, r, b) {
+    var re = { clients: /^4[19]/, stocks: /^3/, fournisseurs: /^40/, tva: /^445/, is: /^444/, social: /^4[234]/, titres: /^2[67]/ }[p.cle], plus = p.montant > 0, debut = -p.an, fin = debut + p.montant;
+    var a = function (x) { return p.lignes.some(function (l) { return x.test(l.c); }); }, tous = function (x) { return p.lignes.every(function (l) { return x.test(l.c); }); };
+    var du = function (nom) { return r.sansAN ? nom : nom + "\u00a0: " + (debut >= 0 && fin >= 0 ? "reste à payer en " + (plus ? "hausse" : "baisse") : debut <= 0 && fin <= 0 ? "à récupérer en " + (plus ? "baisse" : "hausse") : "solde qui change de sens"); };
+    if (re && !tous(re) || p.cle === "clients" && (b.K.pertes || b.K.pertesDoute || b.K.perteMixte)) return p.nom;
+    switch (p.cle) {
+      case "sans":   // 657, 757, 667, 767 : le paiement existe, il est compté dans « Ventes d'immobilisations » ou « Placements »
+        var am = a(/^(68|78)/), sec = a(/^(654|747|777)/), ailleurs = a(/^(657|675|757|775|[67]67)/);
+        return (am ? "Amortissements, provisions" + (sec || ailleurs ? " et lignes " : "") : sec || ailleurs ? "Lignes " : "") + (sec ? "sans paiement" : "") + (sec && ailleurs ? " ou " : "") + (ailleurs ? "comptées plus bas" : "") || p.nom;
+      case "clients": return "Clients\u00a0: ils doivent " + (plus ? "moins" : "plus") + " qu'au départ" + (!plus && tous(/^41[1-8]/) ? ", factures pas encore réglées" : "");
+      case "stocks": return "Stock en " + (plus ? "baisse" : "hausse");
+      case "fournisseurs": return du("Fournisseurs");
+      case "tva": return du("TVA");
+      case "is": return du("Impôt sur les bénéfices");
+      case "social": return du("Salaires, charges sociales et taxes");
+      case "invest": var x = achatsDus(p, r); return !x ? "Investissements" : x.reste ? "Biens nouveaux, moins ce qui reste dû aux vendeurs" : "Biens nouveaux, et sommes dues aux vendeurs";
+      case "rembourses": return a(FRAIS) ? tous(FRAIS) ? "Frais et primes d'emprunts" : "Emprunts remboursés, frais d'emprunt compris" : tous(/^1[67]/) ? "Emprunts remboursés, en capital" : p.nom;
+      case "titres": return "Titres et prêts accordés en " + (plus ? "baisse" : "hausse");
+      case "associes": return p.q !== p.montant || !p.lignes.every(function (l) { return capitaux(l.c); }) ? "Mouvements de leurs comptes" : r.exploitant ? "Apports moins prélèvements" : "Sommes apportées moins sommes reçues";
+      default: return p.nom;
+    }
+  }
+  // Explication d'une étape de plusieurs postes : seulement ce qui y figure.
+  var MOTS = { fournisseurs: "factures des fournisseurs", stocks: "stock", sans: "écarts sans paiement", tva: "impôts, taxes et salaires dus", is: "impôts, taxes et salaires dus", social: "impôts, taxes et salaires dus", autres: "autres écarts de date",
+    invest: "biens nouveaux", cessions: "biens vendus", depots: "dépôts de garantie", titres: "titres et prêts accordés", placements: "argent placé", recus: "emprunts nouveaux", rembourses: "capital remboursé" };
+  function explique(postes) {
+    var t = [];
+    Object.keys(MOTS).forEach(function (cle) {
+      var p = postes.filter(function (x) { return x.cle === cle; })[0]; if (!p) return;
+      var m = cle === "sans" && p.lignes.some(function (l) { return /^68/.test(l.c); }) ? "charges sans paiement (amortissements)" : cle === "rembourses" && p.lignes.some(function (l) { return frais(l.c); }) ? "capital remboursé et frais d'emprunt" : MOTS[cle];
+      if (t.indexOf(m) < 0) t.push(m);
+    });
+    return (t.length > 1 ? t.filter(function (m) { return m !== MOTS.autres; }) : t).join(", ");
+  }
+  // Une dotation monte la trésorerie au-dessus du résultat sans rien encaisser : dit sous la ligne, à l'écran et au client.
+  function sansPaiement(p) {
+    var a = function (re) { return p.lignes.some(function (l) { return re.test(l.c) && l.m > 0; }); }, nom = a(/^68(1[12]|71)/) ? "Amortissement" : a(/^68/) ? "Provision" : "";
+    return nom && nom + "\u00a0: une charge sans paiement, l'argent n'est pas sorti.";
+  }
+  // [{ numero, cle, nom, court, icone, montant, explication, postes, seul, de, a }] : « de » et « a », niveaux avant et après
+  // l'étape, depuis le solde de départ (depuis zéro sans à-nouveaux). « seul » : un seul poste, que l'étape ne répète pas.
+  function etapes(r, b) {
+    var l = [{ cle: "resultat", nom: r.resultat < 0 ? "Perte" : "Bénéfice", icone: "balance", montant: r.resultat, postes: [], seul: true, explication: "ventes et produits moins charges, réglés ou non" }], x = r.sansAN ? 0 : r.tresorerie.ouverture;
+    ETAPES.forEach(function (f) {
+      var ps = r.groupes.filter(function (p) { return f.postes.indexOf(p.cle) >= 0 && p.montant; }).sort(function (y, z) { return Math.abs(z.montant) - Math.abs(y.montant); });
+      if (!ps.length) return;
+      ps = ps.map(function (p) {
+        var o = r.postes.filter(function (y) { return y.cle === p.cle; })[0];
+        return { cle: p.cle, nom: p.nom, comptes: p.comptes, montant: p.montant, lignes: p.lignes, libelle: o && p.cle !== "autres" ? libelle(o, r, b) : p.nom, aide: p.cle === "sans" && p.montant > 0 ? sansPaiement(p) : "" };
+      });
+      var e = { cle: f.cle, nom: f.cle === "associes" && r.exploitant ? "Exploitant" : f.nom, icone: f.icone, montant: ps.reduce(function (t, p) { return t + p.montant; }, 0), postes: ps, seul: ps.length === 1 }, t = ps[0].libelle;
+      if (f.cle === "autre-moment") e.court = "Payé ou reçu";
+      if (f.cle === "clients") t = /^Clients\u00a0: /.test(t) ? t.slice(10) : "évolution des comptes clients";
+      e.explication = f.cle === "subventions" ? "aides pour investir" : f.cle === "aclasser" ? "nature encore à identifier" : !e.seul ? explique(ps) : /^TVA/.test(t) ? t : t.charAt(0).toLowerCase() + t.slice(1);
+      l.push(e);
+    });
+    l.forEach(function (e, i) { e.numero = i + 1; e.de = x; x += e.montant; e.a = x; });
+    return l;
   }
   function definition(vmp) {
     return "Trésorerie : banques, chèques à encaisser et caisse (comptes 51, 53 et 54), moins les découverts et crédits bancaires courants (519). " +
@@ -475,13 +804,15 @@
       case "social": return tous(/^4[234]/) ? solde(p, r, "", { nom: "Les salaires, charges sociales et taxes restant à payer", court: "salaires, charges sociales et taxes", pluriel: true }, "Le montant à recevoir au titre des salaires, charges sociales et taxes") : neutre;
       case "invest":
         if (!tous(/^(2|40)/)) return neutre;
+        var x = achatsDus(p, r);
+        if (x && x.reste) return euros(x.achats) + " de biens nouveaux, moins " + euros(x.du) + " encore dus aux vendeurs\u00a0: " + euros(x.net) + ". Un bien durable n'entre pas dans les charges au moment de l'achat.";
         var achats = -total(/^2/), du = total(/^40/);
         return [achats > 0 ? "Les immobilisations nouvelles s'élèvent à " + euros(achats) + ". Elles n'entrent pas dans les charges au moment de l'achat." : achats < 0 ? "Les immobilisations ont diminué de " + euros(-achats) + ", hors biens vendus." : "", du ? "Les sommes dues à " + (achats > 0 ? "leurs fournisseurs" : "des fournisseurs d'immobilisations") + ", taxes comprises, ont " + evolue(du) + "." : ""].filter(Boolean).join(" ");
       case "cessions":
         if (plus && K.cessionCompte > 0 && p.q + K.cessionCompte === p.montant && tous(/^(462|757|775|7671|445)/)) return "Une vente d'immobilisation a été réglée à hauteur de " + euros(K.cessionCompte) + (K.tvaCession ? ", TVA comprise," : "") + " par le compte " + (b.exploitant ? "de l'exploitant" : "d'un associé") + ", sans passer par la banque." + (p.q > 0 ? " Les ventes d'immobilisations ont aussi rapporté " + euros(p.q) + " en banque." : "");
         return plus && banque && tous(/^(462|757|775|7671|445)/) ? "Les ventes d'immobilisations ont rapporté " + m + " en banque" + (K.tvaCession ? ", TVA comprise" : "") + "." : neutre;
       case "recus": return banque ? "Les emprunts reçus s'élèvent à " + m + ". Un emprunt n'est pas un produit." : "Les emprunts nouveaux s'élèvent à " + m + ". Un emprunt n'est pas un produit.";
-      case "rembourses": return banque ? "Les remboursements d'emprunts s'élèvent à " + m + ". Le capital remboursé n'est pas une charge." : "Le capital des emprunts a diminué de " + m + ".";
+      case "rembourses": if (!tous(/^1[67](?!9)/)) return neutre; return banque ? "Les remboursements d'emprunts s'élèvent à " + m + ". Le capital remboursé n'est pas une charge." : "Le capital des emprunts a diminué de " + m + ".";
       case "depots":
         if (!tous(/^(165|275)/)) return neutre;
         var recus = total(/^165/), verses = -total(/^275/);
@@ -497,7 +828,13 @@
     }
   }
   function phrases(r, b) {
-    return r.presents.filter(function (p) { return p.montant && p.cle !== "aclasser"; }).sort(function (x, y) { return Math.abs(y.montant) - Math.abs(x.montant); }).slice(0, 3).map(function (p) { return { cle: p.cle, texte: phrase(p, r, b) }; });
+    // Mêmes postes que le détail (r.groupes) : une subvention d'investissement n'est pas dans les « Autres décalages ».
+    return r.groupes.filter(function (p) { return p.montant && p.cle !== "aclasser"; }).sort(function (x, y) { return Math.abs(y.montant) - Math.abs(x.montant); }).slice(0, 3).map(function (p) {
+      var x = p.cle === "invest" ? achatsDus(p, r) : null, q = { cle: p.cle, texte: phrase(p, r, b) };
+      // Deux montants dans la phrase, aucun n'est celui du poste : « suite » le donne.
+      if (x && !x.reste) q.suite = "Au total\u00a0: " + euros(Math.abs(x.net)) + (x.net > 0 ? " de moins" : " de plus") + " en trésorerie.";
+      return q;
+    });
   }
   function ouverture(r) {   // phrase d'ouverture du PDF client et de la page
     var v = r.tresorerie.variation;
@@ -524,6 +861,7 @@
   ];
 
   // ---------- Exemple fictif ----------
+  var CLOTURE_EXEMPLE = { a: 2026, m: 12, j: 31 };
   function exemple() {
     var LIB = { 101300: "Capital", 106100: "Réserve légale", 110000: "Report à nouveau", 120000: "Résultat de l'exercice", 131000: "Subvention d'investissement", 139000: "Subvention inscrite au résultat", 151200: "Provision garantie clients", 164000: "Emprunt bancaire", 168800: "Intérêts courus sur emprunts", 215400: "Matériel industriel", 218200: "Matériel de transport", 281540: "Amort. matériel industriel", 281820: "Amort. matériel de transport", 370000: "Stock de marchandises", 397000: "Dépréciation du stock",
       401000: "Fournisseurs", 404000: "Fournisseurs d'immobilisations", 408100: "Factures non parvenues", 411000: "Clients", 421000: "Personnel, rémunérations dues", 431000: "Urssaf", 444000: "État, impôt sur les bénéfices", 445510: "TVA à décaisser", 445620: "TVA sur immobilisations", 445660: "TVA déductible", 445710: "TVA collectée", 445860: "TVA sur factures non parvenues", 447000: "Autres impôts et taxes", 455100: "C/c Henri MARCHAL", 457000: "Dividendes à payer", 462000: "Créances sur cessions", 471000: "Compte d'attente", 486000: "Charges constatées d'avance", 512000: "Banque", 530000: "Caisse", 580000: "Virements internes",
@@ -583,7 +921,7 @@
     return t.join("\n");
   }
 
-  var api = { analyse: analyse, compose: compose, cascade: cascade, cibles: cibles, poste: poste, POSTES: POSTES, euros: euros, dateRang: dateRang, ouverture: ouverture, definition: definition, definitionClient: definitionClient, REFERENCES: REFERENCES, exemple: exemple };
+  var api = { analyse: analyse, compose: compose, cascade: cascade, cibles: cibles, poste: poste, POSTES: POSTES, euros: euros, dateRang: dateRang, ouverture: ouverture, definition: definition, definitionClient: definitionClient, sens: sens, SENS: SENS, plaquette: plaquette, lignesPlaquette: lignesPlaquette, notesPlaquette: notesPlaquette, raccord: raccord, titreExercice: titreExercice, dateColonne: dateColonne, entier: entier, GROUPES: GROUPES, REFERENCES: REFERENCES, exemple: exemple, CLOTURE_EXEMPLE: CLOTURE_EXEMPLE };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else racine.MoteurTresorerie = api;
 })(typeof window !== "undefined" ? window : this);

@@ -33,29 +33,73 @@
 #exports { justify-content: flex-end; }
 #exports .etat { order: 1; flex-basis: 100%; text-align: right; }
 .actions .btn { display: inline-flex; align-items: center; gap: 6px; }
-/* Cascade : une ligne par poste. Totaux pleins en encre, hausses pleines en bleu, baisses hachurées et cernées :
-   le sens se lit sans la couleur, et le montant signé est écrit à côté. */
-.oa-cascade { margin: 0; padding: 0; list-style: none; }
-.oa-cascade li { position: relative; display: grid; grid-template-columns: minmax(150px, 30%) minmax(0, 1fr) 132px; align-items: center; gap: 14px; min-height: 36px; padding: 0 6px; border-radius: var(--rayon-m); font-size: 14px; }
-.oa-cascade li.total { font-weight: 700; }
-.oa-cascade li:hover { background: var(--voile-bleu); }
-.oa-nom { line-height: 1.3; }
-.oa-nom a { color: inherit; text-decoration: none; display: block; padding: 6px 0; }
-.oa-nom a::after { content: ""; position: absolute; inset: 0; border-radius: var(--rayon-m); }   /* toute la ligne se clique */
-.oa-nom a:hover { text-decoration: underline; text-underline-offset: 3px; }
-.oa-montant { text-align: right; font-family: var(--mono); font-size: 13px; white-space: nowrap; }
-.oa-piste { position: relative; align-self: stretch; min-height: 36px; }
-.oa-piste::before { content: ""; position: absolute; left: var(--zero); top: 0; bottom: 0; width: 1px; background: var(--trait-champ); }
-.oa-barre { position: absolute; top: 9px; bottom: 9px; left: var(--de); width: max(3px, var(--long)); box-sizing: border-box; border-radius: 4px; }
-.oa-barre.total { background: var(--ink); }
-.oa-barre.plus { background: var(--blue-texte); }
-.oa-barre.moins { border: 1.5px solid var(--blue-texte); background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--blue-texte) 60%, transparent) 0 2px, transparent 2px 6px); }
-/* Trait fin d'une barre à la suivante : la fin de l'une est le départ de l'autre. */
-.oa-lien { position: absolute; left: var(--fin); top: calc(100% - 9px); height: 18px; width: 1px; background: var(--muted); }
-.oa-legende { display: flex; flex-wrap: wrap; gap: 6px 18px; margin: 14px 0 0; font-size: 13px; color: var(--muted); }
-.oa-legende span { display: inline-flex; align-items: center; gap: 7px; }
-.oa-legende i { position: static; width: 22px; height: 12px; }
-@media (forced-colors: active) { .oa-barre { forced-color-adjust: none; } }
+/* Le chemin en colonnes (tresorerie-graphique.js) : soldes en encre, hausses pleines, baisses rayées. Le sens se lit sans la couleur. */
+/* Deux sens, deux couleurs : a généré, a consommé. Le mot et la flèche sont toujours à côté. */
+#contenu { --genere: var(--blue-texte); --consomme: var(--attention); }
+html.theme-sombre #contenu { --consomme: color-mix(in srgb, var(--attention) 80%, var(--paper)); }   /* plus sombre que le bleu clair : distinct en clarté */
+.oa-genere { color: var(--genere); } .oa-consomme { color: var(--consomme); }
+.oa-sens { display: block; font: 400 12px/16px var(--sans); white-space: nowrap; }
+.oa-fleche { display: inline-block; width: 9px; height: 8px; margin-right: 5px; background: currentColor; clip-path: polygon(50% 0, 100% 100%, 0 100%); forced-color-adjust: none; }
+.oa-consomme .oa-fleche { clip-path: polygon(0 0, 100% 0, 50% 100%); }
+.oa-sens-net { margin: 0 0 14px; } .oa-sens-net .oa-sens { font-size: 16px; line-height: 22px; font-weight: 700; }
+.oa-bilan { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 6px 8px; margin: 0 0 6px; font-size: 13px; }
+.oa-bilan > span { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
+.oa-bilan .oa-fleche { margin: 0; }
+.oa-bilan b { font-family: var(--mono); font-size: 12px; }
+#legende { margin: 0 0 12px; }
+.oa-graphe { font-family: var(--sans); }
+.oa-graphe svg { display: block; width: 100%; height: auto; font-variant-numeric: tabular-nums; forced-color-adjust: none; }
+.oa-graphe .f-encre { fill: var(--ink); } .oa-graphe .f-genere { fill: var(--genere); } .oa-graphe .f-consomme { fill: var(--consomme); } .oa-graphe .f-gris { fill: var(--muted); }
+.oa-graphe .f-fond { fill: var(--cream); } .oa-graphe .f-papier { fill: var(--paper); }
+.oa-graphe .t-encre { stroke: var(--ink); } .oa-graphe .t-consomme { stroke: var(--consomme); } .oa-graphe .t-gris { stroke: var(--muted); }
+/* Le détail : une ligne par étape, ses postes dessous, et une petite barre par montant, toutes à la même échelle. */
+.oa-detail-etapes { container-type: inline-size; margin-top: 14px; }
+.oa-etapes, .oa-etapes ol { margin: 0; padding: 0; list-style: none; }
+.oa-etapes > li { border-top: 1px solid var(--line); padding: 8px 0; }
+.oa-ligne { display: grid; grid-template-columns: 50px minmax(0, 1fr) 24% 128px; align-items: start; gap: 0 10px; padding: 4px 0; font-size: 14px; line-height: 20px; }
+.oa-etapes > li > .oa-ligne { font-weight: 700; font-size: 15px; }
+.oa-etapes li li:first-child { margin-top: 4px; }
+.oa-tete { display: inline-flex; align-items: center; justify-content: end; gap: 7px; height: 20px; width: 45px; }
+.oa-numero { display: inline-grid; place-items: center; width: 18px; height: 18px; background: var(--ink); color: var(--paper); font: 700 12px/1 var(--sans); }
+.oa-ligne small { display: block; color: var(--muted); font-size: 13px; font-weight: 400; }
+.oa-ligne a { color: inherit; text-decoration: none; }
+.oa-ligne a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.oa-cote { justify-self: end; text-align: right; }
+.oa-titres { font-size: 12px; padding: 0 0 2px; }
+.oa-titres .oa-mini { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; text-align: right; }
+.oa-titres .oa-mini::before { display: none; }
+.oa-titres .oa-mini > :last-child { text-align: left; }
+.oa-valeur { font-family: var(--mono); font-size: 13px; white-space: nowrap; }
+.oa-mini { position: relative; align-self: stretch; }
+.oa-mini::before { content: ""; position: absolute; left: 50%; top: -4px; bottom: -4px; width: 1px; background: var(--trait-champ); }
+.oa-mini i { position: absolute; top: 5px; height: 10px; left: var(--de); width: max(2px, var(--long)); box-sizing: border-box; forced-color-adjust: none; }
+.oa-mini i.plus, .oa-cle.plus { background: var(--genere); }
+.oa-cle { width: 18px; height: 10px; box-sizing: border-box; forced-color-adjust: none; }
+.oa-mini i.moins, .oa-cle.moins { border: 1px solid var(--consomme); background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--consomme) 70%, transparent) 0 1px, transparent 1px 4px); }
+.oa-mini i.coupee::after { content: "//"; position: absolute; top: -3px; bottom: -3px; left: calc(50% - 7px); padding: 0 1px; background: var(--paper); color: var(--ink); font: 700 12px/16px var(--sans); }
+@container (max-width: 520px) { .oa-ligne { grid-template-columns: 46px minmax(0, 1fr) auto; } .oa-mini, .oa-titres { display: none; } }
+.oa-mot { width: 100%; min-height: 64px; box-sizing: border-box; padding: 8px 10px; resize: vertical; font: 14px/1.45 var(--sans); color: var(--ink); background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: var(--rayon-m); margin-top: 8px; }
+.champ:has(> .oa-mot) { display: block; }
+#motEtat:empty { display: none; }
+.oa-vues { margin: 0 0 20px; }
+/* Le tableau de la plaquette : trois bandes, montants à l'euro. */
+.oa-plaquette { width: 100%; border-collapse: collapse; font-size: 14px; line-height: 20px; border-top: 1px solid var(--ink); }
+.oa-plaquette caption { text-align: left; font-size: 13px; color: var(--muted); padding: 0 0 8px; }
+.oa-plaquette thead th { padding: 8px 6px; font: 700 13px/18px var(--sans); text-align: right; border-bottom: 1px solid var(--ink); color: var(--ink); background: none; text-transform: none; letter-spacing: 0; }
+.oa-plaquette td, .oa-plaquette tbody th { padding: 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.oa-plaquette tbody th { font-weight: 400; text-align: left; }
+.oa-plaquette .bande { width: 30px; padding: 6px 4px; background: var(--cream); border-bottom: 1px solid var(--ink); vertical-align: middle; text-align: center; }
+.oa-plaquette .bande span { writing-mode: vertical-rl; transform: rotate(180deg); font: 700 12px/20px var(--sans); white-space: nowrap; }
+.oa-plaquette .signe { width: 26px; padding-right: 0; color: var(--muted); white-space: nowrap; }
+.oa-plaquette .lettre { color: var(--muted); font-weight: 400; }
+.oa-plaquette .montant { width: 92px; text-align: right; white-space: nowrap; font-family: var(--mono); font-size: 13px; }
+.oa-plaquette .montant:not(.negatif) { padding-right: calc(6px + 1ch); }   /* chiffres alignés sous ceux entre parenthèses */
+.oa-plaquette tr.total > :not(.bande) { color: var(--ink); font-weight: 700; background: var(--cream); border-bottom-color: var(--ink); }
+#vuePlaquette .champ { grid-template-columns: minmax(0, 1fr) auto; margin: 16px 0; }
+.oa-notes { margin: 12px 0 0; padding: 0; list-style: none; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.oa-raccord:empty, #clotureEtat:empty { display: none; }
+.oa-faux { margin: 0 0 14px; padding: 12px 16px; border-radius: var(--rayon-m); background: var(--voile-attention); color: var(--attention-texte); font-weight: 700; font-size: 15px; line-height: 1.5; }
+.oa-raccord.est-voir { color: var(--attention-texte); font-weight: 700; }
 .oa-phrases { margin: 20px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; }
 .oa-phrases li { padding: 12px 16px; border-radius: var(--rayon-m); background: var(--cream); font-size: 15px; line-height: 1.55; }
 .oa-refus h2 { margin: 0 0 8px; font: 700 18px/1.35 var(--sans); letter-spacing: 0; }
@@ -67,6 +111,10 @@
 .oa-table td.droite { font-family: var(--mono); font-size: 13px; }
 .oa-table .oa-num { width: 38px; color: var(--muted); font-family: var(--mono); font-size: 12px; }
 .oa-table tr.fort td { font-weight: 700; border-top: 1px solid var(--ink); }
+.oa-table td.droite .oa-sens { font-weight: 400; }
+.oa-table tr.etape td { font-weight: 700; }
+.oa-table tr.etape td.oa-comptes { font-weight: 400; }
+.oa-table tr.poste td:nth-child(2) { padding-left: 22px; }
 .oa-table tr.doute td { background: var(--voile-attention); }
 .oa-comptes { color: var(--muted); font-size: 13px; }
 .oa-passage { min-width: 680px; }
@@ -76,7 +124,7 @@
 .oa-poste summary::before { margin-left: 3px; }
 .oa-poste summary:hover { background: var(--voile-bleu); }
 .oa-poste summary small { color: var(--muted); font-size: 13px; font-weight: 400; }
-.oa-poste summary b { font-family: var(--mono); font-size: 13px; padding-right: 6px; white-space: nowrap; }
+.oa-poste summary b { text-align: right; font-family: var(--mono); font-size: 13px; padding-right: 6px; white-space: nowrap; }
 .oa-poste.doute summary { background: var(--voile-attention); }
 .oa-poste .cadre-table { padding: 0 6px 18px 30px; }
 .oa-saisie { width: 100%; height: 36px; box-sizing: border-box; padding: 0 10px; font: 14px var(--sans); color: var(--ink); background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: var(--rayon-m); }
@@ -98,14 +146,10 @@
 .mode-emploi ol, .aide-corps ol { margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.55; }
 :is(.mode-emploi, .aide-corps) ol li { margin: 0 0 8px; }
 @media (max-width: 820px) {
-  .oa-cascade li { grid-template-columns: minmax(0, 1fr) auto; gap: 0 10px; padding: 4px 0 6px; }
-  .oa-nom a { padding: 4px 0 2px; }
   .oa-passage { min-width: 0; }
   .oa-passage :is(th, td):nth-child(3) { display: none; }
   .oa-passage td:nth-child(2) { white-space: normal; }
-  .oa-piste { grid-column: 1 / -1; grid-row: 2; min-height: 22px; }
-  .oa-barre { top: 4px; bottom: 4px; }
-  .oa-lien { display: none; }
+  .oa-mot { font-size: 16px; }
   .oa-poste .cadre-table { padding-left: 0; }
   /* Tableaux 04 et 05 : chaque ligne devient un bloc, sans défilement de côté. */
   :is(.oa-detail, .oa-recoupements) { min-width: 0; display: block; }
@@ -141,7 +185,7 @@
     <p class="lead">« J'ai fait du bénéfice, pourquoi n'ai-je rien en banque ? » L'outil part du résultat et montre, poste par poste, ce qui a changé la trésorerie.</p>
     <details class="mode-emploi"><summary class="btn ghost">Comment ça marche</summary>
       <section><h2>Le principe</h2><p>Le bénéfice compte ce qui est facturé. La banque compte ce qui est payé. Entre les deux, il y a les clients qui n'ont pas encore réglé, le stock, les emprunts, les investissements et les associés.</p></section>
-      <section><h2>Les étapes</h2><ol><li>Ouvrez dans le menu la comptabilité de l'exercice, avec ses à-nouveaux et avant l'écriture de clôture. L'exercice précédent n'est pas nécessaire.</li><li>Traitez le poste « À classer », dans le cadre 04 : choisissez le bon poste pour chaque compte.</li><li>Lisez les recoupements du cadre 05. Ils passent par d'autres comptes que le tableau.</li><li>Envoyez au client le « PDF client » : une page, sans numéro de compte.</li></ol></section>
+      <section><h2>Les étapes</h2><ol><li>Ouvrez dans le menu la comptabilité de l'exercice, avec ses à-nouveaux et avant l'écriture de clôture. L'exercice précédent est facultatif : il ajoute une colonne au « Tableau pour la plaquette ».</li><li>Traitez le poste « À classer », dans le cadre 04 : choisissez le bon poste pour chaque compte.</li><li>Lisez les recoupements du cadre 05. Ils passent par d'autres comptes que le tableau.</li><li>Envoyez au client le « PDF client » : une page, sans numéro de compte. « Le mot de votre cabinet », facultatif, s'imprime en bas.</li><li>Pour les comptes annuels, choisissez « Tableau pour la plaquette » : les mêmes montants en trois flux, exploitation, investissement et financement.</li></ol></section>
       <section><h2>Ce que le total prouve</h2><p>Chaque écriture est équilibrée : le total tombe donc toujours juste. Il prouve l'addition, pas le classement des comptes. D'où la liste des comptes et les recoupements.</p></section>
       <section><h2>Retrouver un calcul</h2><p>Survolez un montant souligné : la piste de calcul le détaille. Un clic la garde ouverte.</p></section>
     </details>
@@ -152,6 +196,8 @@
           <p class="eyebrow">01 — Dossier</p>
           <div class="lecteur-depot" id="depot" hidden><input id="fichier" class="lecteur-fichier" type="file" accept=".txt,.csv,.tsv,.cds,text/plain"></div>
           <div class="lecteur-suivi"><p class="lecteur-etat" id="etatLecture" role="status"></p></div>
+          <div class="lecteur-depot" id="depotN1" hidden><input id="fichierN1" class="lecteur-fichier" type="file" accept=".txt,.csv,.tsv,.cds,text/plain"></div>
+          <div class="lecteur-suivi"><p class="lecteur-etat" id="etatLectureN1" role="status"></p></div>
           <div class="champ">
             <label for="siren">SIREN<span class="aide">Lu dans le nom du fichier</span></label>
             <input id="siren" type="text" inputmode="numeric" maxlength="11" autocomplete="off" value="">
@@ -161,8 +207,18 @@
             <input id="dossier" type="text" value="MIRABELLE ENTREPRISE">
           </div>
           <div class="champ">
+            <label for="cloture">Clôture de l'exercice<span class="aide">Lue dans le nom du fichier. À vider pour une situation en cours d'exercice.</span></label>
+            <input id="cloture" type="date" value="2026-12-31" aria-describedby="clotureEtat">
+            <p class="legende" id="clotureEtat" role="status"></p>
+          </div>
+          <div class="champ">
             <label for="vmp">Placements (compte 50)</label>
             <select id="vmp" class="segments"><option value="non">À part</option><option value="oui">En trésorerie</option></select>
+          </div>
+          <div class="champ">
+            <label for="mot">Le mot de votre cabinet<span class="aide">Facultatif, imprimé en bas du PDF client. Deux lignes au plus.</span></label>
+            <textarea id="mot" class="oa-mot" rows="2" maxlength="300" aria-describedby="motEtat"></textarea>
+            <p class="legende" id="motEtat" role="status"></p>
           </div>
           <div class="champ">
             <label for="imprimerCalculs">Imprimer avec le détail des calculs<span class="aide">Annexe numérotée en fin d'impression</span></label>
@@ -185,10 +241,28 @@
           <div class="oa-refus" id="refus" role="alert" hidden></div>
           <div id="reponse">
             <p class="montant-principal" id="montant">—</p>
+            <p class="oa-sens-net" id="sens"></p>
             <p class="oa-ouverture" id="ouverture"></p>
-            <ul class="oa-cascade" id="cascade" aria-label="Du résultat à la variation de la trésorerie, poste par poste"></ul>
-            <p class="oa-legende" aria-hidden="true"><span><i class="oa-barre total"></i>Départ et arrivée</span><span><i class="oa-barre plus"></i>En plus du résultat</span><span><i class="oa-barre moins"></i>En moins du résultat</span></p>
+            <div class="oa-vues"><label class="sr-only" for="vue">Présentation</label><select id="vue" class="segments"><option value="graphique">Graphique</option><option value="plaquette">Tableau pour la plaquette</option></select></div>
+            <div id="vueGraphique">
+            <div class="oa-bilan" id="bilan"></div>
+            <p class="legende" id="legende"></p>
+            <div class="oa-graphe" id="graphe"></div>
+            <div class="oa-detail-etapes"><div class="oa-ligne oa-titres" aria-hidden="true"><span></span><span></span><span class="oa-mini"><span class="oa-consomme">Consommé</span><span class="oa-genere">Généré</span></span><span></span></div><ol class="oa-etapes" id="etapes" aria-label="De la trésorerie au départ à la trésorerie à l'arrivée, étape par étape"></ol></div>
             <ul class="oa-phrases" id="phrases" aria-label="Les postes les plus lourds"></ul>
+            </div>
+            <div id="vuePlaquette" hidden>
+              <p class="oa-faux" id="faux" role="alert" hidden></p>
+              <table class="oa-plaquette" id="plaquette"></table>
+              <ul class="oa-notes" id="notesPlaquette"></ul>
+              <p class="legende oa-raccord" id="raccord" role="status"></p>
+              <p class="legende">Présentation usuelle en trois flux, facultative. Ce n'est pas un modèle imposé par le plan comptable général.</p>
+              <div class="champ">
+                <label for="masquer">Masquer les lignes à zéro<span class="aide">Ici, dans le PDF et dans le classeur Excel</span></label>
+                <input id="masquer" type="checkbox" class="bascule" role="switch">
+              </div>
+              <button class="btn" id="pdfPlaquette" type="button">PDF pour la plaquette</button>
+            </div>
           </div>
           <div class="vide" id="vide" hidden>Ouvrez une comptabilité dans le menu pour voir le passage.</div>
         </section>
@@ -210,7 +284,7 @@
         <thead><tr><th>N°</th><th>Poste</th><th>Comptes</th><th class="droite">Effet sur la trésorerie</th><th class="droite">Cumul</th></tr></thead>
         <tbody id="passage"></tbody>
       </table></div>
-      <p class="legende">Plus : la trésorerie est plus haute que le résultat, du montant du poste. Moins : elle est plus basse. Une créance qui augmente compte en moins, une dette qui augmente compte en plus.</p>
+      <p class="legende">Les étapes sont celles du graphique. « A généré » : la trésorerie est plus haute que le résultat, du montant du poste, même sans encaissement. « A consommé » : elle est plus basse, même sans paiement. Une créance qui augmente compte en moins, une dette qui augmente compte en plus.</p>
     </section>
 
     <section class="panel plein">
@@ -232,7 +306,7 @@
     <section class="panel plein">
       <p class="eyebrow">06 — Références</p>
       <ul id="refs"></ul>
-      <p class="legende">Le tableau part du résultat (présentation dite indirecte). Ses postes ne sont pas regroupés en exploitation, investissement et financement. Ce n'est pas le tableau de financement du plan comptable général.</p>
+      <p class="legende">Le tableau part du résultat (présentation dite indirecte). Le tableau pour la plaquette range les mêmes montants en exploitation, investissement et financement ; cette présentation est facultative. Ce n'est pas le tableau de financement du plan comptable général.</p>
     </section>
   </div>
 </main>
@@ -249,13 +323,16 @@
 <script src="fec-moteur.js"></script>
 <script src="pdf.js"></script>
 <script src="tresorerie-moteur.js"></script>
+<script src="tresorerie-graphique.js"></script>
 <script>
 (function () {
   "use strict";
-  var M = window.MiniOutils, $ = M.$, F = window.MoteurFec, T = window.MoteurTresorerie, PAGE = 100;
+  var M = window.MiniOutils, $ = M.$, F = window.MoteurFec, T = window.MoteurTresorerie, G = window.GraphiqueTresorerie, PAGE = 100;
   // source : { nom, siren, exemple } ; base : résultat du moteur, enregistré dans le dossier à la place du FEC.
   // attente : FEC lu mais refusé, gardé le temps que l'utilisateur choisisse ses à-nouveaux.
   var source = null, base = null, choix = {}, attente = null, r = null, ouverts = {}, vus = {}, pistes = false, lecture = [];
+  // precedent : exercice précédent, { nom, base } ; plaq : tableau de la plaquette, { n, avant, masque }, ou null.
+  var precedent = null, plaq = null;
 
   function el(t, classe, texte) { var e = document.createElement(t); if (classe) e.className = classe; if (texte !== undefined) e.textContent = texte; return e; }
   function euros(c) { return M.affiche(c).replace("-", "−") + " €"; }
@@ -274,8 +351,10 @@
     if (!r) return;
     $("montant").textContent = signe(r.tresorerie.variation);
     $("montant").setAttribute("aria-label", "Variation de la trésorerie : " + signe(r.tresorerie.variation));
+    $("montant").className = "montant-principal"; $("sens").textContent = ""; poseSens($("sens"), $("montant"), r.tresorerie.variation);
+    $("sens").firstChild.appendChild(document.createTextNode(r.tresorerie.variation ? " de la trésorerie" : " sur la trésorerie"));
     $("ouverture").textContent = T.ouverture(r);
-    rendCascade(); rendPhrases(); rendAlertes(); rendPassage(); rendPostes(); rendRecoupements();
+    rendPlaquette(); rendBilan(); rendGraphe(); rendEtapes(); rendPhrases(); rendAlertes(); rendPassage(); rendPostes(); rendRecoupements();
   }
   function rendRefus() {
     var z = $("refus"), x = attente.refus, boutons = el("div", "oa-choix");
@@ -292,28 +371,125 @@
     }
     if (boutons.children.length) z.appendChild(boutons);
   }
-  function rendCascade() {
-    var c = T.cascade(r), etendue = c.max - c.min, pct = function (v) { return (100 * v / etendue).toFixed(3) + "%"; }, ul = $("cascade");
-    ul.textContent = "";
-    c.barres.forEach(function (b, i) {
-      var li = el("li", b.genre === "total" ? "total" : ""), nom = el("span", "oa-nom"), piste = el("span", "oa-piste"), barre = el("span", "oa-barre " + b.genre);
-      if (b.genre === "total") nom.textContent = b.nom;
-      else {
-        var a = el("a", "", b.nom); a.href = "#poste-" + b.cle; a.title = "Voir les comptes de ce poste";
-        a.addEventListener("click", function (e) { e.preventDefault(); ouvrePoste(b.cle); });
-        nom.appendChild(a);
-      }
-      piste.setAttribute("aria-hidden", "true");
-      piste.style.setProperty("--zero", pct(-c.min));
-      barre.style.setProperty("--de", pct(Math.min(b.de, b.a) - c.min)); barre.style.setProperty("--long", pct(Math.abs(b.a - b.de)));
-      piste.appendChild(barre);
-      if (i < c.barres.length - 1) { var lien = el("span", "oa-lien"); lien.style.setProperty("--fin", pct(b.a - c.min)); piste.appendChild(lien); }
-      li.appendChild(nom); li.appendChild(piste); li.appendChild(el("span", "oa-montant", signe(b.montant)));
-      ul.appendChild(li);
-    });
+  // Couleur d'un montant, puis la flèche et le mot, écrits dessous.
+  function poseSens(z, montant, m) {
+    var s = T.sens(m), e = el("span", "oa-sens oa-" + s), f = el("i", "oa-fleche"); montant.classList.add("oa-" + s);
+    if (m) { f.setAttribute("aria-hidden", "true"); e.appendChild(f); }
+    e.appendChild(document.createTextNode(T.SENS[s])); z.appendChild(e);
   }
-  function rendPhrases() { $("phrases").textContent = ""; r.phrases.forEach(function (p) { $("phrases").appendChild(el("li", "", p.texte)); }); }
-  function alertes() { return lecture.concat(r.alertes, r.recoupements.filter(function (x) { return x.etat === "voir"; }).map(function (x) { return "Recoupement « " + x.nom + " » : écart de " + euros(x.ecart) + ". " + x.texte; })); }
+  // Légende et bilan : une ligne au-dessus du graphique.
+  function rendBilan() {
+    var z = $("bilan"), v = r.tresorerie.variation; z.textContent = "";
+    function un(genre, nom, m, piste) {
+      var e = el("span", genre ? "oa-" + genre : ""), b = el("b", "oa-" + T.sens(m), signe(m));
+      if (genre) [el("i", "oa-cle " + (genre === "genere" ? "plus" : "moins")), el("i", "oa-fleche")].forEach(function (x) { x.setAttribute("aria-hidden", "true"); e.appendChild(x); });
+      e.appendChild(el("span", "", nom)); e.appendChild(b); z.appendChild(e); M.pisteCalcul(b, Object.assign({ contexte: "Bilan" }, piste));
+    }
+    function total(genre, nom) {
+      var l = r.etapes.filter(function (e) { return T.sens(e.montant) === genre; });
+      return { titre: nom, cle: "b." + genre, sources: l.map(function (e) { return "e." + e.cle; }), lignes: (l.length ? l.map(function (e, i) { return op(e.montant, e.nom, !i); }) : [["", "Aucune étape", 0]]).concat([["=", nom, r.bilan[genre]]]) };
+    }
+    un("genere", "A généré", r.bilan.genere, total("genere", "Total généré")); un("consomme", "A consommé", r.bilan.consomme, total("consomme", "Total consommé"));
+    un("", "= Variation nette", v, { titre: "Variation nette", sources: ["b.genere", "b.consomme"], lignes: [["", "Total généré", r.bilan.genere], op(r.bilan.consomme, "Total consommé"), ["=", "Variation nette", v]] });
+    M.navigationFleches(z, ".a-piste");
+  }
+  function rendGraphe() { if (r) { G.pose($("graphe"), r); $("legende").textContent = G.legende(r, $("graphe").clientWidth <= 520); } }
+  // Le graphique suit la largeur de la page ; il est redessiné quand elle change et quand la police est prête.
+  var largeur = 0;
+  new ResizeObserver(function () { var l = $("graphe").clientWidth; if (l && l !== largeur) { largeur = l; rendGraphe(); } }).observe($("graphe"));
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(rendGraphe);
+
+  // Détail numéroté : le même chemin que le graphique, en texte, avec les pistes de calcul.
+  function rendEtapes() {
+    var ul = $("etapes"), T0 = r.tresorerie, h = G.echelle(r), pct = function (v) { return (50 * v / h.plafond).toFixed(2) + "%"; };
+    ul.textContent = "";
+    function ligne(z, o) {
+      var d = el("div", "oa-ligne"), tete = el("span", "oa-tete"), nom = el("span"), mini = el("span", "oa-mini"), cote = el("span", "oa-cote"), v = el("span", "oa-valeur", o.solde ? euros(o.montant) : signe(o.montant));
+      if (o.numero) tete.appendChild(el("span", "oa-numero", o.numero));
+      if (o.icone) tete.insertAdjacentHTML("beforeend", M.icone(o.icone, 20));
+      if (o.poste) {
+        var a = el("a", "", o.nom); a.href = "#poste-" + o.poste; a.title = "Voir les comptes de ce poste";
+        a.addEventListener("click", function (e) { e.preventDefault(); ouvrePoste(o.poste); }); nom.appendChild(a);
+      } else nom.textContent = o.nom;
+      if (o.texte) nom.appendChild(el("small", "", o.texte.charAt(0).toUpperCase() + o.texte.slice(1)));
+      mini.setAttribute("aria-hidden", "true");
+      if (o.barre) {
+        var m = Math.min(h.plafond, Math.abs(o.montant)), b = el("i", (o.montant < 0 ? "moins" : "plus") + (Math.abs(o.montant) > h.plafond ? " coupee" : ""));
+        b.style.setProperty("--de", pct(o.montant < 0 ? h.plafond - m : h.plafond)); b.style.setProperty("--long", pct(m)); mini.appendChild(b);
+      } else mini.style.visibility = "hidden";
+      cote.appendChild(v); if (!o.solde) poseSens(cote, v, o.montant);
+      [tete, nom, mini, cote].forEach(function (x) { d.appendChild(x); }); z.appendChild(d);
+      M.pisteCalcul(v, Object.assign({ contexte: "Étapes" }, o.piste));
+    }
+    var pose = function (o) { var li = el("li"); ligne(li, o); ul.appendChild(li); return li; }, S = "portefeuille";
+    if (!r.sansAN) pose({ icone: S, nom: "Trésorerie au départ", montant: T0.ouverture, solde: true, piste: Object.assign(pisteDepart(), { cle: "e.depart" }) });
+    r.etapes.forEach(function (e) {
+      var li = pose({ numero: e.numero, icone: e.icone, nom: e.nom, poste: e.seul && e.postes.length ? e.postes[0].cle : "", texte: e.explication + (e.seul && e.postes.length && e.postes[0].aide ? ". " + e.postes[0].aide : ""), montant: e.montant, barre: e.seul, piste: Object.assign(pisteEtape(e, "e."), { cle: "e." + e.cle }) });
+      if (e.seul) return;
+      var ol = el("ol"); li.appendChild(ol);
+      e.postes.forEach(function (p) { var l = el("li"); ligne(l, { nom: p.libelle, poste: p.cle, texte: p.aide, montant: p.montant, barre: true, piste: { titre: p.nom, cle: "e.p." + p.cle, lignes: pistePoste(p) } }); ol.appendChild(l); });
+    });
+    pose({ icone: S, nom: r.sansAN ? "Variation de la trésorerie" : "Trésorerie à l'arrivée", montant: r.sansAN ? T0.variation : T0.cloture, solde: !r.sansAN, piste: {
+      titre: r.sansAN ? "Variation de la trésorerie" : "Trésorerie à l'arrivée", sources: (r.sansAN ? [] : ["e.depart"]).concat(r.etapes.map(function (e) { return "e." + e.cle; })),
+      lignes: (r.sansAN ? [] : [["", "Trésorerie au départ", T0.ouverture]]).concat(r.etapes.map(function (e, i) { return op(e.montant, e.nom, r.sansAN && !i); })).concat([["=", r.sansAN ? "Variation de la trésorerie" : "Trésorerie à l'arrivée", r.sansAN ? T0.variation : T0.cloture]]) } });
+    M.navigationFleches(ul, ".a-piste");
+  }
+  // ---------- Tableau pour la plaquette ----------
+  function composePlaquette() {
+    var o = { choix: choix, vmp: $("vmp").value === "oui" }, n = T.plaquette(r, base), a = n && precedent ? T.plaquette(T.compose(precedent.base, o), precedent.base) : null;
+    return n ? { n: n, avant: a, masque: $("masquer").checked } : null;
+  }
+  function pistePlaquette(q, l, prefixe) {
+    var note = "Calculé au centime, affiché à l'euro.", x = l.somme ? l.somme.map(function (c) { return q.par[c]; }).filter(function (y) { return y.montant; }) : l.detail.slice().sort(function (y, z) { return l.cle === "res" ? 0 : Math.abs(z.montant) - Math.abs(y.montant); });
+    var garde = x.length > 12 ? x.slice(0, 11) : x, reste = x.slice(garde.length), lignes = garde.map(function (y, i) { return op(y.montant, y.nom, !i); });
+    if (reste.length) lignes.push(op(reste.reduce(function (t, y) { return t + y.montant; }, 0), pluriel(reste.length, "autre compte", "autres comptes")));
+    return { titre: l.nom, contexte: T.titreExercice(q), cle: prefixe + l.cle, sources: l.somme ? x.map(function (y) { return prefixe + y.cle; }) : [], lignes: (lignes.length ? lignes : [["", "Aucun mouvement", 0]]).concat([["=", l.nom, l.montant]]), note: note };
+  }
+  function rendPlaquette() {
+    var t = $("plaquette"), voir = $("vue").value === "plaquette"; plaq = composePlaquette();
+    $("vueGraphique").hidden = voir; $("vuePlaquette").hidden = !voir; $("pdfPlaquette").hidden = !plaq; t.textContent = ""; $("notesPlaquette").textContent = "";
+    $("raccord").className = "legende oa-raccord";
+    $("faux").textContent = texteFaux(); $("faux").hidden = !texteFaux(); $("pdfPlaquette").disabled = !!texteFaux();
+    if (!plaq) { $("raccord").textContent = "Ce dossier a été enregistré avant l'arrivée de ce tableau. Ouvrez à nouveau sa comptabilité dans le menu pour l'afficher."; return; }
+    var L = T.lignesPlaquette(plaq.n, plaq.avant, plaq.masque), tete = el("thead"), h = el("tr"), corps = el("tbody"), vide = el("td"), nb = {};
+    t.appendChild(el("caption", "", T.titreExercice(plaq.n) + ". État exprimé en euros."));
+    vide.colSpan = 3; h.appendChild(vide);
+    [plaq.n, plaq.avant].forEach(function (q) { if (q) { var c = el("th", "", T.dateColonne(q)); c.scope = "col"; h.appendChild(c); } });
+    tete.appendChild(h); t.appendChild(tete); t.appendChild(corps);
+    L.forEach(function (x) { nb[x.n.groupe] = (nb[x.n.groupe] || 0) + 1; });
+    L.forEach(function (x, i) {
+      var l = x.n, tr = el("tr", l.total ? "total" : ""), nom = el("th", "", l.nom + (l.renvoi ? " (" + l.renvoi + ")" : ""));
+      if (l.groupe && (!i || L[i - 1].n.groupe !== l.groupe)) { var b = el("th", "bande"); b.scope = "rowgroup"; b.rowSpan = nb[l.groupe]; b.appendChild(el("span", "", T.GROUPES[l.groupe])); tr.appendChild(b); }
+      if (l.signe) tr.appendChild(el("td", "signe", l.signe));
+      nom.scope = "row"; nom.colSpan = (l.groupe ? 2 : 3) - (l.signe ? 1 : 0);
+      if (l.lettre) nom.appendChild(el("span", "lettre", " (" + l.lettre + ")"));
+      tr.appendChild(nom);
+      [[plaq.n, l, "q."], [plaq.avant, x.avant, "q1."]].forEach(function (y, rang) {
+        if (!y[0]) return;
+        var td = el("td", "montant" + (y[1].montant < 0 ? " negatif" : ""), T.entier(y[1])); tr.appendChild(td);
+        td.setAttribute("data-fleches", rang + 1);   // bande et signes décalent les cellules : la colonne d'exercice est dite aux flèches
+        if (y[1].inconnu || !y[1].montant && !y[1].total) return;
+        M.pisteCalcul(td, pistePlaquette(y[0], y[1], y[2]));
+        if (y[1].montant < 0) td.setAttribute("aria-label", td.getAttribute("aria-label").replace(/^\(([^)]*)\)/, "moins $1"));
+      });
+      corps.appendChild(tr);
+    });
+    M.navigationFleches(corps, ".a-piste");
+    T.notesPlaquette(plaq.n, plaq.avant).forEach(function (n) { $("notesPlaquette").appendChild(el("li", "", n)); });
+    var e = ecartRaccord();
+    $("raccord").textContent = !plaq.avant ? "Pas de colonne N-1. Pour l'obtenir, ouvrez aussi dans le menu la comptabilité de l'exercice précédent : plusieurs FEC du même dossier, ou une sauvegarde ACDCompta." : e === null ? "Le passage d'un exercice à l'autre n'est pas contrôlé : sans à-nouveaux, un des soldes n'est pas connu." : e ? texteRaccord(e) : "Trésorerie de clôture de N-1 égale à la trésorerie d'ouverture de N.";
+    if (e) $("raccord").classList.add("est-voir");
+  }
+  // Garde-fou : (e) ou (f) différent du graphique, au centime. Le tableau reste visible, ses exports sont bloqués.
+  function texteFaux() {
+    var l = []; if (!plaq) return "";
+    [[plaq.n, ""], [plaq.avant, ", exercice précédent"]].forEach(function (y) { if (y[0]) y[0].faux.forEach(function (x) { l.push(x[0] + y[1] + " : " + euros(x[1]) + " au lieu de " + euros(x[2])); }); });
+    return l.length ? "Tableau pour la plaquette à ne pas utiliser. Il ne donne pas la trésorerie du graphique. " + l.join(" ; ") + ". Son PDF et son étape dans le classeur Excel sont bloqués." + (Object.keys(choix).length ? " Remettez à leur place les comptes déplacés." : "") : "";
+  }
+  function ecartRaccord() { return plaq && plaq.avant ? T.raccord(plaq.n, plaq.avant) : null; }
+  function texteRaccord(e) { return "La trésorerie d'ouverture (" + euros(plaq.n.par.ouv.montant) + ") n'est pas la trésorerie de clôture de l'exercice précédent (" + euros(plaq.avant.par.clo.montant) + ") : écart de " + euros(e) + ". Vérifiez les à-nouveaux."; }
+  function rendPhrases() { $("phrases").textContent = ""; r.phrases.forEach(function (p) { $("phrases").appendChild(el("li", "", p.texte + (p.suite ? " " + p.suite : ""))); }); }
+  function alertes() { return lecture.concat(texteFaux() || [], r.cloture ? [] : ["Clôture non renseignée (cadre 01) : le tableau pour la plaquette porte la période, pas « Exercice clos le »."], ecartRaccord() ? [texteRaccord(ecartRaccord())] : [], r.alertes, r.recoupements.filter(function (x) { return x.etat === "voir"; }).map(function (x) { return "Recoupement « " + x.nom + " » : écart de " + euros(x.ecart) + ". " + x.texte; })); }
   function rendAlertes() {
     var l = alertes(); $("cadreAlertes").hidden = !l.length; $("alertes").textContent = "";
     l.forEach(function (t) { var li = el("li"); li.insertAdjacentHTML("afterbegin", M.icone("alerte", 16)); li.appendChild(el("span", "", t)); $("alertes").appendChild(li); });
@@ -326,25 +502,35 @@
     if (reste.length) lignes.push(op(reste.reduce(function (t, x) { return t + x.m; }, 0), pluriel(reste.length, "autre compte", "autres comptes")));
     return lignes.concat([["=", p.nom, p.montant]]);
   }
+  function pisteResultat() { return { titre: "Résultat", lignes: [["", "Produits (comptes 7)", base.produits], op(-base.charges, "Charges (comptes 6)"), ["=", "Résultat", r.resultat]] }; }
+  function pisteDepart() { return { titre: "Trésorerie au départ", lignes: r.tresorerie.comptes.map(function (x, i) { return op(x.an, nomCompte(x), !i); }).concat([["=", "Trésorerie au départ", r.tresorerie.ouverture]]) }; }
+  // Piste d'une étape : ses postes ; les comptes si elle n'en a qu'un. « prefixe » : clés des montants à éclairer.
+  function pisteEtape(e, prefixe) {
+    if (e.cle === "resultat") return pisteResultat();
+    if (e.seul) return { titre: e.nom, lignes: pistePoste({ nom: e.nom, montant: e.montant, lignes: e.postes[0].lignes }) };
+    return { titre: e.nom, sources: e.postes.map(function (p) { return prefixe + "p." + p.cle; }), lignes: e.postes.map(function (p, i) { return op(p.montant, prefixe === "e." ? p.libelle : p.nom, !i); }).concat([["=", e.nom, e.montant]]) };
+  }
   function rendPassage() {
-    var corps = $("passage"), cumul = r.resultat, n = 0;
+    var corps = $("passage"), cumul = 0, n = 0, T0 = r.tresorerie, avantE = "";
     corps.textContent = "";
     function ligne(nom, comptes, m, piste, total, pisteTotal, classe) {
       var tr = el("tr", classe || ""), a = el("td", "droite", signe(m)), b = el("td", "droite", total === null ? "" : euros(total));
       tr.appendChild(el("td", "oa-num", "")); tr.appendChild(el("td", "", nom)); tr.appendChild(el("td", "oa-comptes", comptes)); tr.appendChild(a); tr.appendChild(b); corps.appendChild(tr);
+      if (!/^t[01]$/.test(piste.cle)) poseSens(a, a, m);
       M.pisteCalcul(a, Object.assign({ contexte: "Passage", numero: ++n }, piste)); tr.firstChild.textContent = n;
       if (pisteTotal) M.pisteCalcul(b, Object.assign({ contexte: "Passage", numero: ++n }, pisteTotal));
     }
-    var T0 = r.tresorerie;
-    ligne(r.resultat < 0 ? "Perte" : "Bénéfice", "7 moins 6", r.resultat, { titre: "Résultat", cle: "resultat", lignes: [["", "Produits (comptes 7)", base.produits], op(-base.charges, "Charges (comptes 6)"), ["=", "Résultat", r.resultat]] }, r.resultat, null, "fort");
-    r.presents.forEach(function (p, i) {
-      var avant = cumul; cumul += p.montant;
-      ligne(p.nom, p.comptes, p.montant, { titre: p.nom, cle: "p." + p.cle, lignes: pistePoste(p) }, cumul,
-        { titre: "Cumul après « " + p.nom + " »", cle: "c." + p.cle, sources: [i ? "c." + r.presents[i - 1].cle : "resultat", "p." + p.cle], lignes: [["", i ? "Cumul précédent" : "Résultat", avant], op(p.montant, p.nom), ["=", "Cumul", cumul]] }, p.cle === "aclasser" && p.montant ? "doute" : "");
+    r.etapes.forEach(function (e, i) {
+      var avant = cumul; cumul += e.montant;
+      ligne(e.numero + ". " + e.nom, e.cle === "resultat" ? "7 moins 6" : e.seul ? e.postes[0].comptes : "", e.montant, Object.assign(pisteEtape(e, ""), { cle: "t." + e.cle }), cumul,
+        i ? { titre: "Cumul après « " + e.nom + " »", cle: "c." + e.cle, sources: [i > 1 ? "c." + avantE : "t.resultat", "t." + e.cle], lignes: [["", i > 1 ? "Cumul précédent" : "Résultat", avant], op(e.montant, e.nom), ["=", "Cumul", cumul]] } : null,
+        (i ? "etape" : "fort") + (e.cle === "aclasser" ? " doute" : ""));
+      if (!e.seul) e.postes.forEach(function (p) { ligne(p.nom, p.comptes, p.montant, { titre: p.nom, cle: "p." + p.cle, lignes: pistePoste(p) }, null, null, "poste"); });
+      avantE = e.cle;
     });
     ligne("Variation de la trésorerie", "51, 53, 54" + (r.vmp ? ", 50" : ""), T0.variation, { titre: "Variation de la trésorerie, lue dans ses comptes", cle: "variation", lignes: T0.comptes.map(function (x, i) { return op(x.m, nomCompte(x), !i); }).concat([["=", "Variation de la trésorerie", T0.variation]]) }, null, null, "fort");
     if (!r.sansAN) {
-      ligne("Trésorerie au départ", "à-nouveaux", T0.ouverture, { titre: "Trésorerie au départ", cle: "t0", lignes: T0.comptes.map(function (x, i) { return op(x.an, nomCompte(x), !i); }).concat([["=", "Trésorerie au départ", T0.ouverture]]) }, null, null, "");
+      ligne("Trésorerie au départ", "à-nouveaux", T0.ouverture, Object.assign(pisteDepart(), { cle: "t0" }), null, null, "");
       ligne("Trésorerie à l'arrivée", "soldes", T0.cloture, { titre: "Trésorerie à l'arrivée", cle: "t1", sources: ["t0", "variation"], lignes: [["", "Trésorerie au départ", T0.ouverture], op(T0.variation, "Variation de la trésorerie"), ["=", "Trésorerie à l'arrivée", T0.cloture]] }, null, null, "fort");
       Array.prototype.slice.call(corps.rows, -2).forEach(function (tr) { tr.cells[3].textContent = tr.cells[3].textContent.replace(/^\+/, ""); });
     }
@@ -364,12 +550,12 @@
   }
   function rendPostes() {
     var z = $("postes"); z.textContent = "";
-    var groupes = r.presents.slice().sort(function (x, y) { return (y.cle === "aclasser") - (x.cle === "aclasser"); }).concat([{ cle: "tresorerie", nom: "Trésorerie", montant: r.tresorerie.variation, lignes: r.tresorerie.comptes }]);
+    var groupes = r.groupes.slice().sort(function (x, y) { return (y.cle === "aclasser") - (x.cle === "aclasser"); }).concat([{ cle: "tresorerie", nom: "Trésorerie", montant: r.tresorerie.variation, lignes: r.tresorerie.comptes }]);
     groupes.forEach(function (p) {
       var d = el("details", "oa-poste" + (p.cle === "aclasser" ? " doute" : "")), s = el("summary"), nom = el("span"), corps = el("div", "cadre-table");
       d.id = "poste-" + p.cle;
       nom.appendChild(document.createTextNode(p.nom + " ")); nom.appendChild(el("small", "", pluriel(p.lignes.length, "compte", "comptes")));
-      s.appendChild(nom); s.appendChild(el("b", "", signe(p.montant))); d.appendChild(s); d.appendChild(corps); z.appendChild(d);
+      var b = el("b", "", signe(p.montant)); poseSens(b, b, p.montant); s.appendChild(nom); s.appendChild(b); d.appendChild(s); d.appendChild(corps); z.appendChild(d);
       // Le tableau n'est dessiné qu'à l'ouverture : une grosse comptabilité compte des centaines de comptes.
       var pose = function () { if (!corps.firstChild) rendComptes(p, corps); };
       d.addEventListener("toggle", function () { ouverts[p.cle] = d.open; if (d.open) pose(); });
@@ -378,7 +564,7 @@
   }
   function pisteCompte(p, x) {
     if (p.cle === "tresorerie") return { titre: "Mouvement de la période", lignes: [["", "Débits de la période", x.d], ["−", "Crédits de la période", x.k], ["=", "Effet", x.m]] };
-    if (x.charge) return { titre: "À retirer du résultat", lignes: [["", "Débits", x.d], ["−", "Crédits", x.k], ["=", "Effet", x.m]], note: x.m > 0 ? "Cette charge a baissé le résultat sans sortir d'argent : elle est rajoutée." : "Ce produit a augmenté le résultat sans entrée d'argent, ou il est compté dans un autre poste : il est retiré." };
+    if (x.charge) return { titre: "À retirer du résultat", lignes: [["", "Débits", x.d], ["−", "Crédits", x.k], ["=", "Effet", x.m]], note: x.contre ? "Contrepartie d'une dotation ou d'une reprise. Le compte est compté dans la trésorerie : elle n'est plus à retirer du résultat." : x.m > 0 ? "Cette charge a baissé le résultat sans sortir d'argent : elle est rajoutée." : "Ce produit a augmenté le résultat sans entrée d'argent, ou il est compté dans un autre poste : il est retiré." };
     if (x.nature) return { titre: "Part du compte " + x.c, lignes: [["", x.lib, x.m], ["=", "Effet", x.m]], note: "Montant relevé écriture par écriture. Le reste du compte est dans un autre poste." };
     var l = [["", "Crédits de la période", x.k], ["−", "Débits de la période", x.d]], autre = x.m - (x.k - x.d) - x.neutre;
     if (x.neutre) l.push(op(x.neutre, "Part comptée dans un autre poste"));
@@ -408,7 +594,7 @@
   function selecteur(p, x) {
     var s = el("select", "oa-saisie"), ici = p.cle === "tresorerie" ? "tresorerie" : x.choix, propose = p.cle === "tresorerie" ? proposeDe(x.c) : x.origine;
     s.setAttribute("aria-label", "Poste du compte " + nomCompte(x));
-    T.cibles(x.c).forEach(function (y) { var o = el("option", "", y.nom + (y.cle === propose ? " (proposé)" : "")); o.value = y.cle; s.appendChild(o); });
+    T.cibles(x.c, x.aide).forEach(function (y) { var o = el("option", "", y.nom + (y.cle === propose ? " (proposé)" : "")); o.value = y.cle; s.appendChild(o); });
     s.value = ici;
     s.addEventListener("change", function () {
       if (s.value === ici) return;
@@ -444,36 +630,20 @@
 
   // ---------- Exports ----------
   function nomDossier() { return $("dossier").value.trim(); }
-  function nomFichier(genre) { return window.MiniPdf.nomFichier([genre, Math.floor(r.fin / 10000), nomDossier()].join(" ")) + ".pdf"; }
-  // Page du client : ni numéro de compte, ni alerte, ni pièce jointe.
+  function nomFichier(genre) { return window.MiniPdf.nomFichier([genre, Math.floor((r.cloture || r.fin) / 10000), nomDossier()].join(" ")) + ".pdf"; }
+  // Page du client (tresorerie-graphique.js) : ni numéro de compte, ni alerte, ni pièce jointe.
   function pdfClient() {
-    var P = window.MiniPdf, doc = P.creer(), G = 48, D = 547, y;
+    var P = window.MiniPdf, doc = P.creer();
     P.entete(doc, r.periode.charAt(0).toUpperCase() + r.periode.slice(1), "Tableau de flux de trésorerie");
-    y = doc.debutCorps + 16;
-    if (nomDossier()) { doc.texte(G, y, nomDossier(), { taille: 11, gras: true }); y += 18; }
-    y = doc.paragraphe(G, y, D - G, T.ouverture(r), { taille: 10.5 }) + 10;
-    var c = T.cascade(r), haut = Math.min(23, 380 / c.barres.length), X = 232, L = 216, pos = function (v) { return X + L * (v - c.min) / (c.max - c.min); };
-    c.barres.forEach(function (b, i) {
-      var g = pos(Math.min(b.de, b.a)), l = Math.max(1.2, pos(Math.max(b.de, b.a)) - g), h = haut - 9, milieu = y + haut / 2 + 3.2, fort = b.genre === "total";
-      if (fort) doc.rectangle(G, y, D - G, haut, "fond");
-      var nom = b.cle === "aclasser" ? "Montants à préciser" : b.nom;
-      doc.texte(G + 5, milieu, nom, { taille: P.largeur(nom, 9, fort) > X - G - 12 ? 8 : 9, gras: fort });
-      if (b.genre === "moins") {   // baisse : cadre vide et traits, lisible en noir et blanc
-        doc.cadre(g, y + 4.5, l, h, "bleu", 0.9);
-        for (var k = g + 4; k < g + l - 1; k += 4) doc.trait(k, y + 4.5, k, y + 4.5 + h, "bleu", 0.4);
-      } else doc.rectangle(g, y + 4.5, l, h, fort ? "encre" : "bleu");
-      if (i < c.barres.length - 1) doc.trait(pos(b.a), y + haut - 4.5, pos(b.a), y + haut + 4.5, "gris", 0.5);
-      doc.texte(D - 5, milieu, signe(b.montant), { taille: 9, gras: fort, align: "droite" });
-      y += haut;
-    });
-    y += 11;
-    doc.texte(G, y, "Barre pleine : la trésorerie est plus haute que le résultat, du montant du poste. Barre rayée : elle est plus basse.", { taille: 8, couleur: "gris" });
-    y += 24;
-    if (r.phrases.length) { doc.texte(G, y, r.phrases.length > 1 ? "Les postes les plus lourds" : "Le poste le plus lourd", { taille: 11, gras: true }); y += 17; }
-    r.phrases.forEach(function (p, i) { doc.texte(G, y, String(i + 1), { taille: 10, gras: true, couleur: "bleu" }); y = doc.paragraphe(G + 16, y, D - G - 16, p.texte, { taille: 9.5 }) + 5; });
-    y += 6; doc.trait(G, y, D, y); y += 14;
-    y = doc.paragraphe(G, y, D - G, T.definitionClient(r.vmp), { taille: 8, couleur: "gris" }) + 2;
-    doc.paragraphe(G, y, D - G, "Ce tableau part du résultat pour arriver à la trésorerie. Ce n'est pas le tableau de financement prévu par le plan comptable général.", { taille: 8, couleur: "gris" });
+    G.pageClient(doc, r, { nom: nomDossier(), mot: $("mot").value });
+    P.pied(doc, new Date(), "");
+    return doc;
+  }
+  // Tableau à insérer dans la plaquette : document client, sans pièce jointe.
+  function pdfPlaquette() {
+    var P = window.MiniPdf, doc = P.creer();
+    P.entete(doc, T.titreExercice(r), "Tableau de flux de trésorerie");
+    G.pagePlaquette(doc, Object.assign({ nom: nomDossier() }, plaq));
     P.pied(doc, new Date(), "");
     return doc;
   }
@@ -493,6 +663,12 @@
       $("etat").textContent = c ? "PDF téléchargé, avec une ligne « Montants à préciser »" : "PDF client téléchargé";
     });
   });
+  $("pdfPlaquette").insertAdjacentHTML("afterbegin", M.icone("telecharger", 16));
+  $("pdfPlaquette").addEventListener("click", function () {
+    if (!plaq) { $("etat").textContent = "Ouvrez à nouveau la comptabilité pour ce tableau"; return; }
+    if (texteFaux()) { $("etat").textContent = "Tableau à corriger avant l'export"; return; }
+    window.MiniPdf.prepareLogo().then(function () { pdfPlaquette().telecharger(nomFichier("Plaquette flux de tresorerie")); $("etat").textContent = "PDF pour la plaquette téléchargé"; });
+  });
   $("pdf").insertAdjacentHTML("afterbegin", M.icone("telecharger", 16));
   $("pdf").addEventListener("click", function () { if (!r) return; justificatif().telecharger(nomFichier("Justificatif tresorerie")); $("etat").textContent = "Justificatif téléchargé"; });
 
@@ -501,57 +677,91 @@
   function poseChamp(id, v) { $(id).value = v; $(id).dispatchEvent(new Event("input", { bubbles: true })); }
   function analyse(options) {
     var b = T.analyse(attente.lignes, Object.assign({ cloture: attente.cloture, format: attente.format }, options));
-    if (b.refus) { attente.refus = b; source = null; base = null; choix = {}; } else { base = b; source = { nom: attente.nom, siren: attente.siren }; attente = null; }
-    rend();
+    if (b.refus) { attente.refus = b; source = null; base = null; choix = {}; } else { base = b; source = { nom: attente.nom, siren: attente.siren }; if (attente.saisie && attente.saisie.debut === b.debut) { b.cloture = attente.saisie.cloture; b.clotureSaisie = true; } attente = null; }
+    poseCloture(); rend();
     if (base) signale();
   }
   function charge(nom, texte) {
     var f = F.lire(texte, nom);
     if (f.manquantes.length || !f.lignes.length) { $("etatLecture").textContent = "« " + nom + " » n'est pas un FEC lisible" + (f.manquantes.length ? " : colonnes absentes (" + f.manquantes.join(", ") + ")." : " : aucune écriture.") + " Les données affichées n'ont pas changé."; return; }
-    var etait = source && !source.exemple ? { etat: lisEtat(), dossier: $("dossier").value, siren: $("siren").value } : null, meme = etait && f.siren && f.siren === source.siren;
+    var avant = attente, etait = source && !source.exemple ? { etat: lisEtat(), dossier: $("dossier").value, siren: $("siren").value, mot: $("mot").value } : null, meme = etait && f.siren && f.siren === source.siren;
     lecture = f.rejets.length ? [pluriel(f.rejets.length, "ligne illisible écartée", "lignes illisibles écartées") + " à la lecture (la première : ligne " + f.rejets[0].ligne + ", " + f.rejets[0].motif + ")."] : [];
-    attente = { nom: nom, lignes: f.lignes, siren: f.siren, cloture: f.cloture, format: f.format };
+    attente = { nom: nom, lignes: f.lignes, siren: f.siren, cloture: f.cloture, format: f.format, saisie: meme && base && base.clotureSaisie ? { debut: base.debut, cloture: base.cloture } : null };
+    oublieN1();   // le menu remet l'exercice précédent juste après, s'il est ouvert
     if (!meme) { choix = {}; ouverts = {}; vus = {}; }
+    // Le mot du cabinet s'adresse à un seul client : gardé s'il a été écrit avant d'ouvrir la première comptabilité, effacé d'un dossier à l'autre.
+    if (!meme && (etait || avant && !(f.siren && f.siren === avant.siren))) poseChamp("mot", "");
     poseChamp("siren", f.siren || "");
     if (!meme) poseChamp("dossier", (f.siren ? nom.slice(0, nom.indexOf(f.siren)).replace(/[\s_-]+$/, "").replace(/_/g, " ").trim() : "").toUpperCase());
     $("etatLecture").textContent = "Fichier lu : " + nom + ", " + pluriel(f.lignes.length, "ligne", "lignes") + ".";
     analyse({});
-    if (etait) M.annulable(meme && base ? "Comptabilité mise à jour : vos déplacements de comptes sont gardés." : "Nouvelle comptabilité : le passage précédent est remplacé.", function () { ecritEtat(etait.etat); poseChamp("dossier", etait.dossier); poseChamp("siren", etait.siren); }, "Passage précédent remis.");
+    if (etait) M.annulable(meme && base ? "Comptabilité mise à jour : vos déplacements de comptes sont gardés." : "Nouvelle comptabilité : le passage précédent est remplacé" + (etait.mot && !meme ? ", le mot du cabinet est effacé." : "."), function () { ecritEtat(etait.etat); poseChamp("dossier", etait.dossier); poseChamp("siren", etait.siren); poseChamp("mot", etait.mot); }, "Passage précédent remis.");
     if (f.siren && M.sirenValide(f.siren)) { var loupe = $("siren").parentNode.querySelector(".siren-loupe"); if (loupe) loupe.click(); }
   }
-  $("fichier").addEventListener("change", function () {
-    var f = this.files && this.files[0]; this.value = "";
-    if (!f) return;
-    $("depot").classList.add("occupe"); $("etatLecture").textContent = "Lecture en cours…";
-    f.arrayBuffer().then(function (x) { try { charge(f.name, decode(x)); } catch (e) { $("etatLecture").textContent = "Le fichier est lu, mais son analyse a échoué (" + e.message + ")."; } },
-      function () { $("etatLecture").textContent = "Lecture impossible : le fichier n'a pas pu être ouvert."; }).then(function () { $("depot").classList.remove("occupe"); });
+  // Clôture : celle du nom du fichier, ou celle que l'utilisateur écrit. Jamais déduite de la dernière écriture.
+  function poseCloture() { poseChamp("cloture", base && base.cloture ? T.dateRang(base.cloture) : ""); }
+  $("cloture").addEventListener("input", function () {
+    var t = this.value.trim(), d = t ? M.lireDate(t) : null, c = d ? F.rang(d) : 0, bon = !t || base && c >= base.debut && c < base.debut + 20000;
+    this.classList.toggle("erreur", !!base && !bon); $("clotureEtat").textContent = base && !bon ? "Date non reprise : elle doit suivre le début de l'exercice, le " + T.dateRang(base.debut) + "." : "";
+    if (!base || (base.cloture || 0) === (bon ? c : 0)) return;
+    base.cloture = bon ? c : 0; base.clotureSaisie = true; rend();
+  });
+  function oublieN1() { precedent = null; $("etatLectureN1").textContent = ""; }
+  // Exercice précédent : il n'alimente que la colonne N-1 de la plaquette.
+  function chargeN1(nom, texte) {
+    var f = F.lire(texte, nom), dit = function (t) { $("etatLectureN1").textContent = t; };
+    if (f.manquantes.length || !f.lignes.length) return dit("« " + nom + " » n'est pas un FEC lisible : pas de colonne N-1.");
+    if (!base || source.exemple) return dit("Ouvrez d'abord la comptabilité de l'exercice.");
+    if (f.siren && source.siren && f.siren !== source.siren) return dit("« " + nom + " » vient d'une autre société : pas de colonne N-1.");
+    var o = { cloture: f.cloture, format: f.format }, b = T.analyse(f.lignes, o);
+    if (b.refus === "sansAN" && !b.candidats.length) b = T.analyse(f.lignes, Object.assign({ sansAN: true }, o));   // seuls les soldes manquent
+    if (b.refus) return dit("Exercice précédent non repris. " + b.titre + ".");
+    var jour = function (x) { return Date.UTC(Math.floor(x / 10000), Math.floor(x / 100) % 100 - 1, x % 100) / 86400000; }, arret = b.cloture || b.fin, trou = jour(base.debut) - jour(arret);
+    if (trou <= 0 || trou > 62) return dit("« " + nom + " » " + (b.cloture ? "est clos le " : "a sa dernière écriture au ") + T.dateRang(arret) + (b.cloture ? " : ce n'est pas l'exercice qui précède." : ", et son nom ne donne pas la clôture. Ajoutez-la au nom du fichier, comme 123456789FEC20251231.txt."));
+    precedent = { nom: nom, base: b }; dit("Exercice précédent lu : " + nom + ", " + pluriel(f.lignes.length, "ligne", "lignes") + ".");
+    rend(); signale();
+  }
+  [["fichier", "depot", "etatLecture", charge], ["fichierN1", "depotN1", "etatLectureN1", chargeN1]].forEach(function (z) {
+    $(z[0]).addEventListener("change", function () {
+      var f = this.files && this.files[0]; this.value = "";
+      if (!f) return;
+      $(z[1]).classList.add("occupe"); $(z[2]).textContent = "Lecture en cours…";
+      f.arrayBuffer().then(function (x) { try { z[3](f.name, decode(x)); } catch (e) { $(z[2]).textContent = "Le fichier est lu, mais son analyse a échoué (" + e.message + ")."; } },
+        function () { $(z[2]).textContent = "Lecture impossible : le fichier n'a pas pu être ouvert."; }).then(function () { $(z[1]).classList.remove("occupe"); });
+    });
   });
   M.annuaire({ siren: $("siren"), remplit: function (e) { if (e.nom) poseChamp("dossier", M.avecForme(e.forme, e.nom).toUpperCase()); return []; } });
 
-  function vide() { source = null; base = null; choix = {}; attente = null; ouverts = {}; vus = {}; lecture = []; $("etatLecture").textContent = ""; }
+  function vide() { source = null; base = null; choix = {}; attente = null; ouverts = {}; vus = {}; lecture = []; $("etatLecture").textContent = ""; oublieN1(); }
   function poseExemple() {
-    vide(); base = T.analyse(F.lire(T.exemple(), "").lignes, {}); source = { nom: "exemple", siren: "", exemple: true };
+    vide(); base = T.analyse(F.lire(T.exemple(), "").lignes, { cloture: T.CLOTURE_EXEMPLE }); source = { nom: "exemple", siren: "", exemple: true };
     $("etatLecture").textContent = "Exemple fictif affiché : ouvrez votre comptabilité dans le menu pour le remplacer.";
-    rend();
+    poseCloture(); rend();
   }
 
   // ---------- Dossier enregistré ----------
-  function lisEtat() { return JSON.parse(JSON.stringify({ exemple: !!(source && source.exemple), source: source, base: source && source.exemple ? null : base, choix: choix, lecture: lecture })); }
+  function lisEtat() { return JSON.parse(JSON.stringify({ exemple: !!(source && source.exemple), source: source, base: source && source.exemple ? null : base, choix: choix, lecture: lecture, precedent: precedent || undefined })); }
   function ecritEtat(e) {
     if (!e) return;
-    if (e.exemple) poseExemple(); else { vide(); source = e.source || null; base = e.base || null; lecture = e.lecture || []; if (source) $("etatLecture").textContent = "Comptabilité du dossier : " + source.nom + "."; }
+    if (e.exemple) poseExemple(); else { vide(); source = e.source || null; base = e.base || null; lecture = e.lecture || []; precedent = e.precedent || null; if (precedent) $("etatLectureN1").textContent = "Exercice précédent du dossier : " + precedent.nom + "."; if (source) $("etatLecture").textContent = "Comptabilité du dossier : " + source.nom + "."; }
     choix = e.choix || {};
-    rend();
+    poseCloture(); rend();
   }
   M.etatDossier({ lit: lisEtat, ecrit: ecritEtat });
   document.addEventListener("mini-outils-reinitialise", poseExemple);
-  document.addEventListener("mini-outils-vide", function () { vide(); rend(); });
-  $("vmp").addEventListener("change", rend);
+  document.addEventListener("mini-outils-vide", function () { vide(); poseCloture(); rend(); });
+  ["vmp", "vue", "masquer"].forEach(function (id) { $(id).addEventListener("change", rend); });
+  // Le mot du cabinet : deux lignes de la page client au plus, le reste n'est pas gardé.
+  $("mot").addEventListener("input", function () {
+    var x = G.deuxLignes(this.value);
+    if (x.coupe) this.value = x.texte;
+    $("motEtat").textContent = x.coupe ? "Deux lignes au plus : la fin du texte n'est pas gardée." : "";
+  });
   $("imprimerCalculs").addEventListener("change", function () { $("annexePistes").classList.toggle("a-imprimer", this.checked); });
   T.REFERENCES.forEach(function (x) { $("refs").appendChild(el("li", "", x)); });
   poseExemple();
   window.justificatifPdf = function (client) { return r ? client ? pdfClient() : justificatif() : null; };
-  window.donneesExcel = function () { return r ? { r: r, nom: nomDossier(), produits: base.produits, charges: base.charges, alertes: alertes(), references: T.REFERENCES } : null; };   // classeur Excel (excel-methodes.js)
+  window.donneesExcel = function () { return r ? { r: r, nom: nomDossier(), produits: base.produits, charges: base.charges, alertes: alertes(), plaquette: texteFaux() ? null : plaq, references: T.REFERENCES } : null; };   // classeur Excel (excel-methodes.js)
 })();
 </script>
 </body>
