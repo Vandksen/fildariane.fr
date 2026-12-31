@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.249.3";
+  var VERSION = "1.249.4";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -4134,12 +4134,19 @@ window.MiniOutils = (function () {
       d.querySelectorAll(".choix-outil-liste button")[Math.min(defaut, s.exercices.length - 1)].focus();
     });
   }
-  function fichierExercice(s, k) { var f = window.MoteurAcd.versFec(s, k); return new File([f.texte], f.nom, { type: "text/plain" }); }
+  // Le FEC écrit depuis une sauvegarde en garde la date et l'heure (s.quand, à défaut celles du fichier déposé).
+  function fichierExercice(s, k) { var f = window.MoteurAcd.versFec(s, k); return new File([f.texte], f.nom, s.quand ? { type: "text/plain", lastModified: s.quand } : { type: "text/plain" }); }
+  function dateSauvegarde(f) { return function (s) { s.quand = s.quand || f.lastModified; return s; }; }
+  // « 31/12/2026 à 14:32 », à l'heure du poste.
+  function horodatage(ms) {
+    var d = new Date(ms), n = function (x) { return ("0" + x).slice(-2); };
+    return ms > 0 ? n(d.getDate()) + "/" + n(d.getMonth() + 1) + "/" + d.getFullYear() + " à " + n(d.getHours()) + ":" + n(d.getMinutes()) : "";
+  }
   function ouvreSauvegarde(entree, f) {
     var zone = entree.closest(".lecteur-depot"), n1 = $("fichierN1"), pourN1 = entree === n1;
     var fini = function () { if (zone) zone.classList.remove("occupe", "survol"); };
     if (zone) { zone.classList.remove("survol"); zone.classList.add("occupe"); }
-    moteurAcd().then(function (A) { return f.arrayBuffer().then(A.lire); }).then(function (s) {
+    moteurAcd().then(function (A) { return f.arrayBuffer().then(A.lire).then(dateSauvegarde(f)); }).then(function (s) {
       if (!s.exercices.length) throw new Error("aucune écriture dans cette sauvegarde.");
       var dedans = s.exercices.findIndex(function (e) { return !e.horsBornes; });
       return choisitExercice(s, Math.max(0, dedans) + (pourN1 ? 1 : 0), pourN1).then(function (k) {
@@ -4249,11 +4256,11 @@ window.MiniOutils = (function () {
     if (l.length > 5) return Promise.reject(new Error("Cinq FEC au plus, un par exercice."));
     return moteurAcd().then(function (A) {
       var F = window.MoteurFec;
-      if (cds.length) return l[0].arrayBuffer().then(A.lire).then(function (s) {
+      if (cds.length) return l[0].arrayBuffer().then(A.lire).then(dateSauvegarde(l[0])).then(function (s) {
         var rangs = s.exercices.map(function (e, k) { return k; }).filter(function (k) { return s.exercices[k].lignes.length; });
         if (!rangs.length) throw new Error("Aucune écriture dans « " + l[0].name + " ».");
         return { type: "cds", nom: s.nom || l[0].name, siren: s.siren.slice(0, 9), source: l, fecs: rangs.map(function (k) { return fichierExercice(s, k); }),
-                 exercices: rangs.map(function (k) { var e = s.exercices[k]; return { debut: F.rang(e.debut), fin: F.rang(e.fin), n: e.lignes.length, hors: !!e.horsBornes }; }) };
+                 exercices: rangs.map(function (k) { var e = s.exercices[k]; return { debut: F.rang(e.debut), fin: F.rang(e.fin), n: e.lignes.length, hors: !!e.horsBornes, quand: s.quand }; }) };
       }, function (e) { throw new Error("« " + l[0].name + " » : " + (e && e.message || "lecture impossible.")); });
       return Promise.all(l.map(function (f) {
         return f.arrayBuffer().then(function (t) {
@@ -4262,7 +4269,7 @@ window.MiniOutils = (function () {
           var r = F.lire(texte, f.name), debut = Infinity, fin = 0;
           if (r.manquantes.length || !r.lignes.length) throw new Error("« " + f.name + " » n'est pas un FEC lisible" + (r.manquantes.length && r.manquantes[0] !== "toutes" ? " : colonne absente, " + r.manquantes.join(", ") : "") + ".");
           r.lignes.forEach(function (x) { var j = F.rang(x.date); if (j < debut) debut = j; if (j > fin) fin = j; });
-          return { fichier: f, siren: r.siren, exercice: { debut: debut, fin: Math.max(fin, F.rang(r.cloture)), n: r.lignes.length, hors: false } };
+          return { fichier: f, siren: r.siren, exercice: { debut: debut, fin: Math.max(fin, F.rang(r.cloture)), n: r.lignes.length, hors: false, quand: f.lastModified } };
         });
       })).then(function (x) {
         var sirens = x.map(function (y) { return y.siren; }).filter(function (s, i, t) { return s && t.indexOf(s) === i; });
@@ -4494,6 +4501,12 @@ window.MiniOutils = (function () {
     z.querySelector("p").textContent = comptaOccupe ? "Lecture de la comptabilité en cours…" :
       !c ? (comptaFermee ? "Comptabilité fermée : ce résultat reste affiché jusqu'à ce que vous quittiez la page." : "Aucune comptabilité ouverte. Un FEC ou une sauvegarde .cds ouvert ici suit d'un outil à l'autre.") :
       (comptaCharge ? "Chargement de la comptabilité ouverte : " : posee ? "Depuis la comptabilité ouverte : " : "Comptabilité ouverte, non chargée ici : ") + exo + ".";
+    // Navigateur : pas d'encart « FEC lu », et pas de menu dans la fenêtre à part ; la date et l'heure du fichier sont dites ici.
+    if (posee && !comptaOccupe && pageCourante() === "navigateur-fec.html" && c.exercices[c.exo].quand) {
+      var h = document.createElement("small");
+      h.textContent = (c.type === "cds" ? "Sauvegarde du " : "Fichier du ") + horodatage(c.exercices[c.exo].quand);
+      z.querySelector("p").append(" ", h);
+    }
     if (comptaOccupe || comptaCharge || posee) return;
     var b = document.createElement("button");
     b.type = "button"; b.className = "btn ghost"; b.textContent = c ? "Charger la comptabilité ouverte" : "Ouvrir une comptabilité";
@@ -4532,7 +4545,11 @@ window.MiniOutils = (function () {
       s.value = String(c.exo);
       s.disabled = c.exercices.length < 2;
       s.addEventListener("change", function () { choisitExerciceCompta(Number(s.value)); var n = $("compta-exercice"); if (n) n.focus(); });
-      bloc.querySelector("p").textContent = "Sauvegarde .cds"; bloc.querySelector("p").hidden = c.type !== "cds";   // un FEC est déjà nommé à la ligne suivante
+      // Date et heure du fichier : celles de la sauvegarde pour un .cds, celles du dernier enregistrement pour un FEC.
+      var quand = horodatage(e.quand), dit = bloc.querySelector("p");
+      dit.textContent = quand ? (c.type === "cds" ? "Sauvegarde du " : "Fichier du ") + quand : "Sauvegarde .cds";
+      dit.title = !quand ? "" : c.type === "cds" ? "Date et heure de la sauvegarde ACDCompta" : "Date et heure du dernier enregistrement du fichier sur ce poste";
+      dit.hidden = !quand && c.type !== "cds";
       bloc.querySelector(".compta-partout").innerHTML = (c.type === "cds" ? "Sauvegarde lue" : "FEC lu") + " dans tous les outils marqués&nbsp;" + icone("dossier", 13);
       $("compta-fermer").addEventListener("click", fermeCompta);
       if ($("compta-a-part")) $("compta-a-part").addEventListener("click", function () { navigateurAPart(); });
@@ -4646,7 +4663,7 @@ window.MiniOutils = (function () {
     // Il reprend le message de lecture de l'outil (.lecteur-etat sous la première zone), qui reste lu par les lecteurs d'écran.
     var bloc = document.createElement("div"), b = document.createElement("button");
     bloc.className = "fec-lu" + (AILLEURS[page] ? " large" : ""); bloc.hidden = true;
-    bloc.innerHTML = '<div class="fec-lu-fichier" aria-hidden="true">' + icone("valide", 18) + "<p><strong></strong><span></span></p></div>";
+    bloc.innerHTML = '<div class="fec-lu-fichier" aria-hidden="true">' + icone("valide", 18) + "<p><strong></strong><span></span><small></small></p></div>";
     b.type = "button"; b.className = "naviguer-fec";
     b.innerHTML = icone("dossier", 18) + '<span>Naviguer dans ce FEC</span><span class="fec-lu-fleche" aria-hidden="true">→</span>';
     b.title = "Ouvrir le Navigateur de comptabilité dans une nouvelle fenêtre, avec le FEC déposé";
@@ -4669,6 +4686,11 @@ window.MiniOutils = (function () {
       var n = /, ([\d\s]+ lignes?)\.$/.exec(m[2]);
       bloc.querySelector("strong").textContent = m[1].replace("Fichier lu", "FEC lu");
       bloc.querySelector("p span").textContent = n ? m[2].slice(0, n.index) : m[2].replace(/^(\S.*\.(?:txt|csv|tsv))\.$/i, "$1");
+      // Date et heure du fichier, pour savoir sur lequel on travaille ; celles du N-1 à la suite, si elles diffèrent. Le nom d'un FEC finit par la date de clôture.
+      var cloture = function (f) { return +(/(\d{8})\.\w+$/.exec(f.name) || [0, 0])[1]; };
+      var l = Object.keys(fecDeposes).map(function (k) { return fecDeposes[k]; }).sort(function (a, b) { return cloture(b) - cloture(a); });
+      var dates = l.map(function (f) { return horodatage(f.lastModified); });
+      bloc.querySelector("small").textContent = dates[0] ? "Enregistré le " + dates[0] + (dates[1] && dates[1] !== dates[0] ? " (N-1 : " + dates[1] + ")" : "") : "";
     };
     if (etat) new MutationObserver(montre).observe(etat, { childList: true, characterData: true, subtree: true });
     var releve = function (zone, liste) {

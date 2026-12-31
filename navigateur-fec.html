@@ -751,7 +751,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     return Promise.all(fichiers.map(function (f) {
       return f.arrayBuffer().then(function (t) {
         if (!window.MoteurAcd.estSauvegarde(f.name)) { var x = prepare(f.name, decode(t)); x.fichier = x.source = f; return [x]; }
-        return window.MoteurAcd.lire(t).then(function (s) { return prepareAcd(f.name, s).map(function (x) { x.source = f; return x; }); }, function (e) { return [enErreur(f.name, e && e.message || "lecture impossible.")]; });
+        return window.MoteurAcd.lire(t).then(function (s) { s.quand = s.quand || f.lastModified; return prepareAcd(f.name, s).map(function (x) { x.source = f; return x; }); }, function (e) { return [enErreur(f.name, e && e.message || "lecture impossible.")]; });
       });
     })).then(function (lus) {
       lus = [].concat.apply([], lus).sort(function (a, b) { return (b.fin || b.derniere) - (a.fin || a.derniere); });

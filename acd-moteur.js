@@ -6,7 +6,8 @@
 // histo_ligne_ecriture). Les écritures sont rendues au format de fec-moteur.js, un bloc par exercice.
 //
 //   MoteurAcd.lire(octets) -> promesse de { nom, siren, code, exercices: [{ debut, fin, clos, lignes }], rejets,
-//                                           regimeTva, courant: { debut, fin }, tables }
+//                                           regimeTva, courant: { debut, fin }, tables, quand }
+// quand : date et heure de la sauvegarde, écrites par ACDCompta dans l'archive (millisecondes, heure du poste) ; 0 si absentes.
 //
 // tables : lignes brutes des modules du dossier (TVA, relevés, emprunts, immobilisations…), pour
 // acd-controles.js. Une table absente de l'export vaut null ; une table vide, []. clos : écritures historisées.
@@ -32,16 +33,22 @@
     if (NODE) return Promise.resolve().then(function () { var z = require("zlib"); return new Uint8Array(format === "gzip" ? z.gunzipSync(o) : z.inflateRawSync(o)); });
     return new Response(new Blob([o]).stream().pipeThrough(new DecompressionStream(format))).arrayBuffer().then(function (b) { return new Uint8Array(b); });
   }
-  // { nom sans dossier: fonction qui rend une promesse des octets } et le commentaire de l'archive.
+  // Date et heure d'un fichier de l'archive (format DOS). Une date impossible ou d'avant 2000 est écartée.
+  function instant(h, d) {
+    var a = 1980 + (d >> 9), m = d >> 5 & 15, j = d & 31, x = new Date(a, m - 1, j, h >> 11, h >> 5 & 63, (h & 31) * 2);
+    return a >= 2000 && x.getMonth() === m - 1 && x.getDate() === j ? x.getTime() : 0;
+  }
+  // { nom sans dossier: fonction qui rend une promesse des octets }, leurs dates et le commentaire de l'archive.
   function archive(o) {
     if (o.length < 22 || u32(o, 0) !== 0x04034b50) throw new Error("ce n'est pas une sauvegarde ACDCompta (.cds).");
     var fin = -1;
     for (var p = o.length - 22; p >= Math.max(0, o.length - 65557); p--) if (u32(o, p) === 0x06054b50) { fin = p; break; }
     if (fin === -1) throw new Error("sauvegarde incomplète : refaites-la dans ACDCompta.");
-    var n = u16(o, fin + 10), q = u32(o, fin + 16), r = { fichiers: {}, commentaire: latin(o.subarray(fin + 22, fin + 22 + u16(o, fin + 20))) };
+    var n = u16(o, fin + 10), q = u32(o, fin + 16), r = { fichiers: {}, dates: {}, commentaire: latin(o.subarray(fin + 22, fin + 22 + u16(o, fin + 20))) };
     for (var k = 0; k < n && u32(o, q) === 0x02014b50; k++) {
-      var lNom = u16(o, q + 28);
-      ajoute(latin(o.subarray(q + 46, q + 46 + lNom)).replace(/^.*[\\\/]/, "").toLowerCase(), u16(o, q + 8), u16(o, q + 10), u32(o, q + 20), u32(o, q + 42));
+      var lNom = u16(o, q + 28), nom = latin(o.subarray(q + 46, q + 46 + lNom)).replace(/^.*[\\\/]/, "").toLowerCase();
+      r.dates[nom] = instant(u16(o, q + 12), u16(o, q + 14));
+      ajoute(nom, u16(o, q + 8), u16(o, q + 10), u32(o, q + 20), u32(o, q + 42));
       q += 46 + lNom + u16(o, q + 30) + u16(o, q + 32);
     }
     function ajoute(nom, drapeaux, methode, taille, local) {
@@ -220,7 +227,7 @@
         return {
           regimeTva: d.DOS_REG || "", courant: courant, tables: x.tables,
           nom: texte(rs ? rs[1] : d.DOS_RS).toUpperCase(), siren: (d.DOS_SIREN || "").replace(/\D/g, ""), code: d.DOS_CODE || "",
-          exercices: parExercice(x, courant), rejets: x.rejets
+          exercices: parExercice(x, courant), rejets: x.rejets, quand: z.dates["compta.gz"]
         };
       });
     });

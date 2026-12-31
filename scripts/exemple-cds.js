@@ -10,6 +10,9 @@ function zip(fichiers, commentaire) {
     var nom = Buffer.from(f[0], "latin1"), d = zlib.deflateRawSync(f[1]), l = Buffer.alloc(30), c = Buffer.alloc(46);
     l.writeUInt32LE(0x04034b50, 0); l.writeUInt16LE(8, 8); l.writeUInt32LE(d.length, 18); l.writeUInt16LE(nom.length, 26);
     c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(8, 10); c.writeUInt32LE(d.length, 20); c.writeUInt16LE(nom.length, 28); c.writeUInt32LE(p, 42);
+    // Sauvegarde fictive du 31/12/2026 à 14:32 (date et heure au format DOS).
+    var heure = 14 << 11 | 32 << 5, jour = 46 << 9 | 12 << 5 | 31;
+    l.writeUInt16LE(heure, 10); l.writeUInt16LE(jour, 12); c.writeUInt16LE(heure, 12); c.writeUInt16LE(jour, 14);
     corps.push(l, nom, d); index.push(c, nom); p += 30 + nom.length + d.length;
   });
   var i = Buffer.concat(index), t = Buffer.from(commentaire, "latin1"), e = Buffer.alloc(22);

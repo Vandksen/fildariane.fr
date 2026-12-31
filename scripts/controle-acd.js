@@ -44,6 +44,7 @@ A.lire(cds(sql, "Sauvegarde\r\nRaison sociale : SAS Exemple fictif\r\nSiren : 90
   verifie("Nom avec la forme, en majuscules", s.nom, "SAS EXEMPLE FICTIF");
   verifie("SIREN", s.siren, "900000001");
   verifie("Trois exercices", s.exercices.length, 3);
+  verifie("Date de sauvegarde absente de l'archive", s.quand, 0);
   verifie("Exercice en cours lu dans la fiche", F.dateFr(s.exercices[0].fin), "30/06/2027");
   verifie("Exercice décalé : juin 2026 dans l'exercice clos au 30/06/2026", F.dateFr(s.exercices[1].fin) + " " + s.exercices[1].lignes.length, "30/06/2026 2");
   verifie("Exercice long, 16 mois", F.dateFr(s.exercices[2].debut), "01/03/2024");
@@ -64,6 +65,8 @@ A.lire(cds(sql, "Sauvegarde\r\nRaison sociale : SAS Exemple fictif\r\nSiren : 90
   .then(function () { return refuse("Sauvegarde sans comptabilité", zip([["0001.SVD", Buffer.from(svd)]]), /ne contient pas la comptabilité/); })
   .then(function () { return refuse("Export coupé", cds(sql.slice(0, sql.lastIndexOf("'v'") + 1)), /incomplète/); })
   .then(function () { return refuse("Autre base", cds("CREATE TABLE `x` (\n  `a` int\n) ENGINE=X;"), /non reconnue/); })
+  .then(function () { return A.lire(require("./exemple-cds.js")(false)); })
+  .then(function (s) { verifie("Date et heure de la sauvegarde", new Date(s.quand).toString(), new Date(2026, 11, 31, 14, 32).toString()); })
   .then(function () {
     if (!process.argv[2]) return;
     return A.lire(fs.readFileSync(process.argv[2])).then(function (s) {
