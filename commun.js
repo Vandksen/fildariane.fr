@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.249.4";
+  var VERSION = "1.249.5";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -4137,6 +4137,11 @@ window.MiniOutils = (function () {
   // Le FEC écrit depuis une sauvegarde en garde la date et l'heure (s.quand, à défaut celles du fichier déposé).
   function fichierExercice(s, k) { var f = window.MoteurAcd.versFec(s, k); return new File([f.texte], f.nom, s.quand ? { type: "text/plain", lastModified: s.quand } : { type: "text/plain" }); }
   function dateSauvegarde(f) { return function (s) { s.quand = s.quand || f.lastModified; return s; }; }
+  // Pastille « horloge, 31/12/2026 à 14:32 ». dit : ce que la date désigne, lu par un lecteur d'écran et affiché au survol. avant : repère court (« N-1 »).
+  function pastilleHeure(quand, dit, avant) {
+    return '<span class="pastille-heure" role="img" title="' + dit + '" aria-label="' + dit + " : " + quand + '">' + icone("horloge", 13) + (avant ? "<b>" + avant + "</b>" : "") + quand + "</span>";
+  }
+  var DIT_CDS = "Date et heure de la sauvegarde ACDCompta", DIT_FEC = "Date et heure du dernier enregistrement du fichier";
   // « 31/12/2026 à 14:32 », à l'heure du poste.
   function horodatage(ms) {
     var d = new Date(ms), n = function (x) { return ("0" + x).slice(-2); };
@@ -4503,9 +4508,7 @@ window.MiniOutils = (function () {
       (comptaCharge ? "Chargement de la comptabilité ouverte : " : posee ? "Depuis la comptabilité ouverte : " : "Comptabilité ouverte, non chargée ici : ") + exo + ".";
     // Navigateur : pas d'encart « FEC lu », et pas de menu dans la fenêtre à part ; la date et l'heure du fichier sont dites ici.
     if (posee && !comptaOccupe && pageCourante() === "navigateur-fec.html" && c.exercices[c.exo].quand) {
-      var h = document.createElement("small");
-      h.textContent = (c.type === "cds" ? "Sauvegarde du " : "Fichier du ") + horodatage(c.exercices[c.exo].quand);
-      z.querySelector("p").append(" ", h);
+      z.querySelector("p").insertAdjacentHTML("beforeend", " " + pastilleHeure(horodatage(c.exercices[c.exo].quand), c.type === "cds" ? DIT_CDS : DIT_FEC));
     }
     if (comptaOccupe || comptaCharge || posee) return;
     var b = document.createElement("button");
@@ -4547,8 +4550,7 @@ window.MiniOutils = (function () {
       s.addEventListener("change", function () { choisitExerciceCompta(Number(s.value)); var n = $("compta-exercice"); if (n) n.focus(); });
       // Date et heure du fichier : celles de la sauvegarde pour un .cds, celles du dernier enregistrement pour un FEC.
       var quand = horodatage(e.quand), dit = bloc.querySelector("p");
-      dit.textContent = quand ? (c.type === "cds" ? "Sauvegarde du " : "Fichier du ") + quand : "Sauvegarde .cds";
-      dit.title = !quand ? "" : c.type === "cds" ? "Date et heure de la sauvegarde ACDCompta" : "Date et heure du dernier enregistrement du fichier sur ce poste";
+      dit.innerHTML = quand ? pastilleHeure(quand, c.type === "cds" ? DIT_CDS : DIT_FEC) : "Sauvegarde .cds";
       dit.hidden = !quand && c.type !== "cds";
       bloc.querySelector(".compta-partout").innerHTML = (c.type === "cds" ? "Sauvegarde lue" : "FEC lu") + " dans tous les outils marqués&nbsp;" + icone("dossier", 13);
       $("compta-fermer").addEventListener("click", fermeCompta);
@@ -4690,7 +4692,7 @@ window.MiniOutils = (function () {
       var cloture = function (f) { return +(/(\d{8})\.\w+$/.exec(f.name) || [0, 0])[1]; };
       var l = Object.keys(fecDeposes).map(function (k) { return fecDeposes[k]; }).sort(function (a, b) { return cloture(b) - cloture(a); });
       var dates = l.map(function (f) { return horodatage(f.lastModified); });
-      bloc.querySelector("small").textContent = dates[0] ? "Enregistré le " + dates[0] + (dates[1] && dates[1] !== dates[0] ? " (N-1 : " + dates[1] + ")" : "") : "";
+      bloc.querySelector("small").innerHTML = dates[0] ? pastilleHeure(dates[0], "Date et heure du fichier") + (dates[1] && dates[1] !== dates[0] ? pastilleHeure(dates[1], "Date et heure du fichier N-1", "N-1") : "") : "";
     };
     if (etat) new MutationObserver(montre).observe(etat, { childList: true, characterData: true, subtree: true });
     var releve = function (zone, liste) {
