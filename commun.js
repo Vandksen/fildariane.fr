@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.249.2";
+  var VERSION = "1.249.3";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -4659,7 +4659,7 @@ window.MiniOutils = (function () {
     while (!etat && (suivant = suivant.nextElementSibling) && !suivant.matches(".lecteur-depot")) etat = suivant.matches(".lecteur-etat") ? suivant : suivant.querySelector(".lecteur-etat");
     var apres = AILLEURS[page] ? document.querySelector(AILLEURS[page]) : !etat ? zones[0] : etat.closest(".lecteur-suivi") || etat;
     apres.parentNode.insertBefore(bloc, apres.nextSibling);
-    // « Fichier lu : X.txt, 532 lignes. » devient « FEC lu, 532 lignes » et « X.txt » ; une lecture en cours ou refusée garde son message.
+    // « Fichier lu : X.txt, 532 lignes. » devient « FEC lu » et « X.txt » ; une lecture en cours ou refusée garde son message.
     var montre = function () {
       var noms = Object.keys(fecDeposes).map(function (k) { return fecDeposes[k].name; });
       var m = etat ? /^(Fichier lu|FEC lu|Deux FEC lus)\s:\s([\s\S]+)$/.exec(etat.textContent) : noms.length ? ["", "Fichier importé", noms.join(", ")] : null;
@@ -4667,7 +4667,7 @@ window.MiniOutils = (function () {
       if (etat) etat.classList.toggle("sr-only", !bloc.hidden);
       if (bloc.hidden) return;
       var n = /, ([\d\s]+ lignes?)\.$/.exec(m[2]);
-      bloc.querySelector("strong").textContent = m[1].replace("Fichier lu", "FEC lu") + (n ? ", " + n[1] : "");
+      bloc.querySelector("strong").textContent = m[1].replace("Fichier lu", "FEC lu");
       bloc.querySelector("p span").textContent = n ? m[2].slice(0, n.index) : m[2].replace(/^(\S.*\.(?:txt|csv|tsv))\.$/i, "$1");
     };
     if (etat) new MutationObserver(montre).observe(etat, { childList: true, characterData: true, subtree: true });
