@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.243.1";
+  var VERSION = "1.243.2";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -1293,10 +1293,6 @@ window.MiniOutils = (function () {
       '<span class="invite-courte">Chercher <kbd>' + (barreObliquePrise() ? RACCOURCI : "/") + '</kbd></span></span>' +
       '<button type="button" id="effacer-recherche" class="effacer-recherche" aria-label="Annuler la recherche" title="Annuler la recherche" hidden>' +
       ICONE_EFFACER + '</button></div>' +
-      // Comptabilité ouverte : un FEC ou une sauvegarde, qui suit d'un outil à l'autre (voir peintCompta).
-      '<div class="compta-zone" id="compta-zone"><button type="button" class="compta-bandeau" id="compta-bandeau" aria-expanded="false" aria-controls="compta"></button>' +
-      '<div class="compta" id="compta" role="region" aria-label="Comptabilité ouverte"></div>' +
-      '<input type="file" id="compta-fichier" hidden multiple accept=".cds,.txt,.csv,.tsv,text/plain" aria-label="FEC ou sauvegarde ACDCompta"></div>' +
       // Prénom et nom du compte connecté, ou son adresse (voir majCompte) ; mène à « Mon compte ».
       '<a class="encart-compte" id="encart-compte" href="connexion.html" hidden><span></span></a>' +
       '<a class="lien-pcg" id="lien-pcg" href="pcg.html?fenetre" target="_blank" title="Plan de comptes : ouvrir dans une fenêtre à part, pour lire les libellés des comptes">' +
@@ -1388,6 +1384,10 @@ window.MiniOutils = (function () {
       // Dans le bandeau, ce bloc s'ouvre sous un bouton qui porte le nombre de lignes empilées.
       '<button type="button" class="pile-bandeau" id="pile-bandeau" aria-expanded="false" aria-controls="pile-zone" hidden></button>' +
       '<div class="pile-zone" id="pile-zone" hidden></div>' +
+      // Comptabilité ouverte : un FEC ou une sauvegarde, qui suit d'un outil à l'autre (voir peintCompta). En bas du menu, au-dessus du pied.
+      '<div class="compta-zone" id="compta-zone"><button type="button" class="compta-bandeau" id="compta-bandeau" aria-expanded="false" aria-controls="compta"></button>' +
+      '<div class="compta" id="compta" role="region" aria-label="Comptabilité ouverte"></div>' +
+      '<input type="file" id="compta-fichier" hidden multiple accept=".cds,.txt,.csv,.tsv,text/plain" aria-label="FEC ou sauvegarde ACDCompta"></div>' +
       '<div class="pied">' +
       '<button id="installer" type="button">Installer l’application</button>' +
       '<span id="installer-info" role="status" hidden></span>' +
@@ -4471,7 +4471,7 @@ window.MiniOutils = (function () {
     else {
       bloc.innerHTML = '<strong class="compta-nom"></strong><select id="compta-exercice" data-natif aria-label="Exercice de la comptabilité ouverte"></select><p class="compta-detail"></p>' +
         // Accès direct au Navigateur (1.233.0) : un vrai lien, comme les autres entrées du menu.
-        (pageCourante() === "navigateur-fec.html" ? "" : '<a id="compta-naviguer" class="compta-naviguer" href="navigateur-fec.html" title="Parcourir cette comptabilité : balance, grand livre, écritures">' + icone("livre", 15) + "<span>Ouvrir le Navigateur</span></a>") +
+        (pageCourante() === "navigateur-fec.html" ? "" : '<a id="compta-naviguer" class="compta-naviguer" href="navigateur-fec.html" title="Parcourir cette comptabilité : balance, grand livre, écritures">' + icone("dossier", 15) + "<span>Ouvrir le Navigateur</span></a>") +
         '<div class="compta-actions"><button type="button" id="compta-changer">Changer</button><button type="button" id="compta-fermer" title="Fermer cette comptabilité et l\'effacer de ce navigateur">Fermer</button></div>';
       bloc.querySelector("strong").textContent = c.nom; bloc.querySelector("strong").title = c.nom;
       var s = bloc.querySelector("select"), e = c.exercices[c.exo];
@@ -4493,11 +4493,13 @@ window.MiniOutils = (function () {
     if (!window.indexedDB) { zone.hidden = true; return; }
     reprendCompta();
     entree.addEventListener("change", function (e) { e.stopPropagation(); var l = Array.prototype.slice.call(entree.files); entree.value = ""; ouvreCompta(l); });
+    // Liste des exercices dépliée : Échap la referme, elle seule. (Un navigateur qui ne connaît pas « :open » gère la sienne à part.)
+    var listeOuverte = function () { try { return !!zone.querySelector("select:open"); } catch (x) { return false; } };
     // Menu replié ou en bandeau : le bloc s'ouvre sous son bouton.
     var montre = function (oui) { zone.classList.toggle("ouverte", oui); bouton.setAttribute("aria-expanded", String(oui)); };
     bouton.addEventListener("click", function () { montre(!zone.classList.contains("ouverte")); });
     document.addEventListener("pointerdown", function (e) { if (!zone.contains(e.target)) montre(false); });
-    zone.addEventListener("keydown", function (e) { if (e.key === "Escape" && zone.classList.contains("ouverte")) { e.stopPropagation(); montre(false); bouton.focus(); } });
+    zone.addEventListener("keydown", function (e) { if (e.key === "Escape" && zone.classList.contains("ouverte") && !listeOuverte()) { e.stopPropagation(); montre(false); bouton.focus(); } });
     // Le fichier peut être glissé n'importe où sur le menu.
     var surMenu = function (e) { return avecFichiers(e) && e.target.closest && e.target.closest("#menu"); }, relie = LIT_COMPTA.indexOf(pageCourante()) !== -1;
     window.addEventListener("dragover", function (e) { var oui = !!surMenu(e); nav.classList.toggle("compta-survol", oui); if (oui) { e.preventDefault(); e.dataTransfer.dropEffect = "copy"; } }, true);
@@ -4589,7 +4591,7 @@ window.MiniOutils = (function () {
     bloc.className = "fec-lu" + (AILLEURS[page] ? " large" : ""); bloc.hidden = true;
     bloc.innerHTML = '<div class="fec-lu-fichier" aria-hidden="true">' + icone("valide", 18) + "<p><strong></strong><span></span></p></div>";
     b.type = "button"; b.className = "naviguer-fec";
-    b.innerHTML = icone("livre", 18) + '<span>Naviguer dans ce FEC</span><span class="fec-lu-fleche" aria-hidden="true">→</span>';
+    b.innerHTML = icone("dossier", 18) + '<span>Naviguer dans ce FEC</span><span class="fec-lu-fleche" aria-hidden="true">→</span>';
     b.title = "Ouvrir le Navigateur de comptabilité dans une nouvelle fenêtre, avec le FEC déposé";
     b.addEventListener("click", function () {
       var l = Object.keys(fecDeposes).map(function (k) { return fecDeposes[k]; });
