@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.249.0";
+  var VERSION = "1.249.1";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -4532,7 +4532,7 @@ window.MiniOutils = (function () {
       s.value = String(c.exo);
       s.disabled = c.exercices.length < 2;
       s.addEventListener("change", function () { choisitExerciceCompta(Number(s.value)); var n = $("compta-exercice"); if (n) n.focus(); });
-      bloc.querySelector("p").textContent = (c.type === "cds" ? "Sauvegarde .cds, " : "FEC, ") + e.n.toLocaleString("fr-FR") + (e.n > 1 ? " lignes" : " ligne");
+      bloc.querySelector("p").textContent = "Sauvegarde .cds"; bloc.querySelector("p").hidden = c.type !== "cds";   // un FEC est déjà nommé à la ligne suivante
       bloc.querySelector(".compta-partout").innerHTML = (c.type === "cds" ? "Sauvegarde lue" : "FEC lu") + " dans tous les outils marqués&nbsp;" + icone("dossier", 13);
       $("compta-fermer").addEventListener("click", fermeCompta);
       if ($("compta-a-part")) $("compta-a-part").addEventListener("click", function () { navigateurAPart(); });

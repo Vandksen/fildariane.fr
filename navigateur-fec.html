@@ -147,15 +147,16 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
 .soldes-exo button[aria-pressed="true"] .m { font-weight: 700; }
 .soldes-exo.serre { gap: 3px; }
 .soldes-exo.serre button > span { padding: 3px 6px; }
-/* Filtre : dans l'en-tête du tableau, à côté de « Libellé ». Aucune rangée de plus. */
+/* Filtre : grand livre, dans l'en-tête du tableau, à côté de « Libellé » ; balance, sur sa propre ligne au-dessus du tableau. */
 .filtre-gl { display: flex; align-items: center; gap: 6px; text-transform: none; letter-spacing: 0; font-family: var(--sans); font-weight: 400; }
-#cadreGl th .filtre-gl, #cadreBalance th .filtre-gl { position: absolute; inset: 0 4px 0 4px; }   /* n'élargit jamais la colonne */
-#cadreBalance thead th { height: 34px; box-sizing: border-box; padding-top: 0; padding-bottom: 0; }
+#cadreGl th .filtre-gl { position: absolute; inset: 0 4px 0 4px; }   /* n'élargit jamais la colonne */
+#filtreBal { margin: 0 0 10px; }
+#filtreBal input { flex: 1 1 100%; width: 100%; max-width: none; height: 38px; padding: 0 12px; font-size: 14px; }
 #cadreGl thead th { height: 34px; box-sizing: border-box; padding-top: 0; padding-bottom: 0; }
 .filtre-gl[hidden], #cadreGl th .filtre-gl[hidden] { display: none; }
-:is(#cadreGl, #cadreBalance) thead th.filtrable { min-width: 200px; box-sizing: border-box; }
+#cadreGl thead th.filtrable { min-width: 200px; box-sizing: border-box; }
 #cadreGl thead th.filtrable:has(#tiersActif:not([hidden])) { min-width: 234px; }
-:is(#cadreGl, #cadreBalance) th.filtrable .mot-libelle { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+#cadreGl th.filtrable .mot-libelle { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .filtre-gl input { box-sizing: border-box; flex: 1 1 60px; width: 60px; max-width: 260px; min-width: 0; text-overflow: ellipsis; height: 26px; padding: 0 8px; font: inherit; font-size: 12px; color: var(--ink); background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: 7px; }
 .filtre-gl button { flex: none; height: 26px; padding: 0 9px; border: 1px solid var(--trait-champ); border-radius: 7px; background: var(--paper); color: var(--ink); font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer; }
 .filtre-gl button[aria-pressed="true"], .filtre-gl .lettre-active { background: var(--blue); border-color: var(--blue); color: var(--on-blue); font-weight: 700; }
@@ -175,6 +176,7 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
   .ligne-exercices:has(.serre) { flex-wrap: wrap; }
   .soldes-exo.serre { flex: 1 1 100%; }
   .filtre-gl input { flex: 1 1 60px; max-width: none; height: 52px; font-size: calc(16px / var(--zoom)); }
+  #filtreBal input { height: 52px; font-size: calc(16px / var(--zoom)); }
   .filtre-gl button { height: 52px; font-size: 14px; }
   #grandLivre tr:not(.ligne):not(.tc) td { white-space: normal; }
   .lien-exo { min-height: 52px; padding: 0 10px 0 0; }
@@ -414,7 +416,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
       </section>
       <section><h2>20. Lire la balance</h2>
         <p>Les comptes sont rangés par cycle, avec le solde N, le solde N-1 et l'évolution. Un solde positif, en bleu, est débiteur ; un solde négatif, en rouge, est créditeur.</p>
-        <p>Le filtre, en tête de la colonne des intitulés, garde les comptes dont le numéro commence par ce que vous tapez, ou dont le libellé le contient. Il trouve aussi un client ou un fournisseur par son nom ou son code.</p>
+        <p>Le filtre, au-dessus du tableau, garde les comptes dont le numéro commence par ce que vous tapez, ou dont le libellé le contient. Il trouve aussi un client ou un fournisseur par son nom ou son code.</p>
         <p>Il comprend des mots courants : « ventes » (comptes 70), « achats » (60), « charges » (6), « charges externes » (61 et 62), « salariés » (641), « clients », « fournisseurs », « TVA », « banque », « emprunt », « immobilisations »… La ligne du total rappelle les comptes retenus.</p>
         <p>Cliquez sur un compte pour ouvrir son grand livre.</p>
         <p>Les collectifs client et fournisseur sont détaillés : une ligne par client ou par fournisseur, avec son solde et son propre grand livre. Le bouton placé sur la ligne du collectif, par exemple « 12 fournisseurs », replie ce détail. Les totaux ne comptent que les collectifs.</p>
@@ -493,13 +495,13 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
             </div>
           </div>
           <div class="filtre-gl" id="filtreBal">
-            <input id="filtreBalance" type="search" autocomplete="off" spellcheck="false" placeholder="Filtrer : 44, loyer, ventes…" title="Numéro de compte, libellé, client ou fournisseur, ou un mot courant : ventes, achats, charges, charges externes, salariés, TVA, banque…" aria-label="Filtrer la balance : numéro de compte, libellé, client ou fournisseur">
+            <input id="filtreBalance" type="search" autocomplete="off" spellcheck="false" placeholder="Filtrer : numéro de compte, libellé, client, fournisseur, ventes, salariés…" title="Numéro de compte, libellé, client ou fournisseur, ou un mot courant : ventes, achats, charges, charges externes, salariés, TVA, banque…" aria-label="Filtrer la balance : numéro de compte, libellé, client ou fournisseur">
             <span class="annonce" id="etatFiltreBalance" role="status"></span>
           </div>
           <div class="grille-fec" id="cadreBalance">
             <table>
               <thead>
-                <tr><th>Cyc</th><th>N° de compte</th><th id="thIntitule" class="filtrable" data-texte="Intitulé"><span class="mot-libelle">Intitulé</span></th><th class="droite" id="thSoldeN">Solde N</th><th class="droite" id="thSoldeP">Solde N-1</th><th class="droite">Variation N/N-1</th><th class="droite" title="Hausse ou baisse du montant, sans tenir compte du signe">Évolution %</th></tr>
+                <tr><th>Cyc</th><th>N° de compte</th><th>Intitulé</th><th class="droite" id="thSoldeN">Solde N</th><th class="droite" id="thSoldeP">Solde N-1</th><th class="droite">Variation N/N-1</th><th class="droite" title="Hausse ou baisse du montant, sans tenir compte du signe">Évolution %</th></tr>
               </thead>
               <tbody id="balance"></tbody>
             </table>
@@ -1502,8 +1504,8 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   function effaceFiltre() { filtre = filtreVide(); $("filtreGl").value = ""; refiltre(); $("filtreGl").focus(); }
   function revientAuxLignes() { placeSur(ligneDe(ligneChoisie) || lignesGl()[0], false); }
   var tarde = 0, etroit = matchMedia("(max-width: 820px)");
-  // Dans l'en-tête du tableau sur ordinateur, au-dessus du tableau sur téléphone.
-  function rangeFiltre() { if (etroit.matches) { $("cadreGl").parentNode.insertBefore($("filtre"), $("cadreGl")); $("cadreBalance").parentNode.insertBefore($("filtreBal"), $("cadreBalance")); } else { $("thLibelle").appendChild($("filtre")); $("thIntitule").appendChild($("filtreBal")); } }
+  // Filtre du grand livre : dans l'en-tête du tableau sur ordinateur, au-dessus du tableau sur téléphone.
+  function rangeFiltre() { if (etroit.matches) { $("cadreGl").parentNode.insertBefore($("filtre"), $("cadreGl")); } else { $("thLibelle").appendChild($("filtre")); } }
   rangeFiltre(); etroit.addEventListener("change", rangeFiltre);
   $("filtreGl").addEventListener("input", function () { filtre.texte = $("filtreGl").value; clearTimeout(tarde); tarde = setTimeout(refiltre, 120); });
   $("filtreGl").addEventListener("keydown", function (e) {
