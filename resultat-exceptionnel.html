@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Résultat exceptionnel : les comptes 67, 77 et 79 et les comptes supprimés du nouveau plan comptable, relevés dans la comptabilité, triés ligne par ligne, avec l'effet sur le résultat et l'écriture de reclassement. Calcul local, rien n'est envoyé.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
+<title>Résultat exceptionnel — Le Fil d’Ariane</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Le Fil d’Ariane">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Résultat exceptionnel — Le Fil d’Ariane">
+<meta property="og:description" content="Les comptes 67, 77 et 79 et les comptes supprimés du nouveau plan comptable : ce qui reste en exceptionnel, ce qui se reclasse, et l'écriture.">
+<meta property="og:url" content="https://fildariane.fr/resultat-exceptionnel.html">
+<link rel="canonical" href="https://fildariane.fr/resultat-exceptionnel.html">
+<link rel="stylesheet" href="commun.css">
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+.plein { margin-top: 32px; }
+[hidden] { display: none !important; }
+#note { white-space: pre-line; }
+.lecteur-etat { overflow-wrap: anywhere; }
+#refs { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.6; }
+.compteurs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; }
+.compteur { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: var(--rayon-pilule); border: 1px solid var(--line); font-size: 13px; }
+.compteur strong { font-size: 15px; }
+.point-statut { display: inline-block; width: 11px; height: 11px; border-radius: 50%; flex: none; }
+.st-justifier { background: var(--jaune); }
+.st-info { background: var(--succes); }
+.st-conforme { box-shadow: inset 0 0 0 2px var(--succes); }
+.st-sansobjet { background: var(--trait-champ); }
+.pastille-etat.constat { white-space: nowrap; }
+.pastille-etat.constat:not(.decide) { background: transparent; box-shadow: inset 0 0 0 1px var(--trait-bleu); color: var(--blue-texte); }
+/* Un cadre par compte, ses lignes et leur décision. */
+.exc-option { display: flex; gap: 10px; align-items: center; margin: 12px 0 0; font-size: 14px; }
+.exc-compte { border: 1px solid var(--line); border-radius: var(--rayon-l); padding: 14px 16px; margin: 0 0 14px; }
+.exc-tete { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: baseline; }
+.exc-tete .num { font-family: var(--mono); font-size: 13px; font-weight: 600; }
+.exc-tete .nom { font-weight: 600; font-size: 14px; }
+.exc-tete .solde { margin-left: auto; font-family: var(--mono); font-size: 13px; }
+.exc-texte { font-size: 13px; line-height: 1.5; margin: 8px 0 0; max-width: 90ch; }
+.exc-texte .source { color: var(--muted); }
+.exc-suite:focus { outline: none; }
+.exc-suite:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 2px; border-radius: var(--rayon-s); }
+.exc-ecriture { margin-top: 14px; }
+.exc-compte:last-child { margin-bottom: 0; }
+.exc-tous { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: 6px 14px; align-items: center; margin: 12px 0 0; font-size: 13px; }
+table.exc-lignes { width: 100%; border-collapse: collapse; margin-top: 10px; table-layout: fixed; }
+table.exc-lignes col.c-date { width: 104px; } table.exc-lignes col.c-piece { width: 96px; } table.exc-lignes col.c-montant { width: 120px; } table.exc-lignes col.c-choix { width: 380px; }
+table.exc-lignes th { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); font-weight: 600; text-align: left; padding: 6px 8px 6px 0; border-bottom: 1px solid var(--line); }
+table.exc-lignes td { vertical-align: top; padding: 10px 8px 10px 0; border-bottom: 1px solid var(--line); font-size: 13px; line-height: 1.45; white-space: normal; overflow-wrap: anywhere; font-family: var(--sans); }
+table.exc-lignes tbody tr:last-child td { border-bottom: 0; }
+table.exc-lignes .droite { text-align: right; padding-right: 16px; }
+table.exc-lignes td.droite, table.exc-lignes td.date { font-family: var(--mono); font-size: 12px; white-space: nowrap; }
+.exc-choix input[type="text"] { width: 100%; height: 36px; padding: 0 12px; font-family: var(--sans); font-size: 13px; color: var(--ink); background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: var(--rayon-m); }
+.exc-choix .menu-liste input { padding-right: 30px; }
+.exc-choix .precision { margin-top: 6px; }
+.exc-suite { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+.exc-suite.manque { color: var(--attention-texte); }
+.exc-suite:empty { display: none; }
+.exc-reste { margin-top: 10px; }
+/* Montant avec piste de calcul : un bouton, sans l'aspect d'un bouton. */
+button.montant { padding: 2px 4px; margin: -2px -4px; border: 0; background: none; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; }
+button.montant:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: -2px; border-radius: var(--rayon-s); }
+.pastille-etat.constat.decide { background: var(--voile-attention); color: var(--attention-texte); box-shadow: none; }
+@media (max-width: 819px) {
+  .exc-tete .solde { margin-left: 0; width: 100%; }
+  .exc-tous { grid-template-columns: minmax(0, 1fr); }
+  table.exc-lignes, table.exc-lignes tbody { display: block; }
+  table.exc-lignes thead, table.exc-lignes colgroup { display: none; }
+  table.exc-lignes tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  table.exc-lignes tbody tr:last-child { border-bottom: 0; }
+  table.exc-lignes td { border: 0; padding: 0; }
+  table.exc-lignes td.droite { padding-right: 0; grid-column: 3; grid-row: 1; }
+  table.exc-lignes td.libelle, table.exc-lignes td.exc-choix { grid-column: 1 / 4; }
+  table.exc-lignes td.exc-choix { margin-top: 6px; }
+  .exc-choix input[type="text"] { height: 52px; }
+  /* Effet et écriture : chaque ligne devient un bloc, sans défilement de côté. */
+  :is(.exc-resultat, .exc-ecriture), :is(.exc-resultat, .exc-ecriture) tbody { display: block; min-width: 0; width: 100%; }
+  :is(.exc-resultat, .exc-ecriture) thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  :is(.exc-resultat, .exc-ecriture) tbody tr > td { border: 0 !important; padding: 0; white-space: normal; }
+  .exc-resultat tr { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 10px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  .exc-resultat td:first-child { grid-column: 1 / -1; font-weight: 600; }
+  .exc-resultat td.droite { text-align: left; font-size: 13px; }
+  .exc-resultat td[data-nom]::before { content: attr(data-nom); display: block; font: 12px var(--sans); color: var(--muted); }
+  .exc-ecriture tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .exc-ecriture td:is(.num, .droite:empty) { display: none; }
+  .exc-ecriture td.code { grid-column: 2 / 4; grid-row: 1; }
+  .exc-ecriture td.compte { grid-column: 1; grid-row: 2; }
+  .exc-ecriture td.lib { grid-column: 1 / -1; grid-row: 3; }
+  .exc-ecriture td.droite { grid-column: 2 / 4; grid-row: 2; }
+  .exc-ecriture td:nth-child(6)::before { content: "Débit "; color: var(--muted); }
+  .exc-ecriture td:nth-child(7)::before { content: "Crédit "; color: var(--muted); }
+}
+</style>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur">
+    <p class="eyebrow">Clôture — révision</p>
+    <h1>Résultat <em>exceptionnel</em></h1>
+    <p class="lead">Depuis les exercices ouverts le 1er janvier 2025, le résultat exceptionnel est réduit à quelques cas et plusieurs comptes ont disparu. L'outil relève les comptes concernés. Vous tranchez ligne par ligne : rien n'est reclassé sans votre décision.</p>
+    <details class="mode-emploi"><summary class="btn ghost">Comment ça marche</summary>
+      <section><h2>Le principe</h2><p>Reste en exceptionnel ce qui vient d'un événement majeur et inhabituel, d'une écriture purement fiscale, de certains changements de méthode ou d'une correction d'erreur. Le reste va en exploitation ou en financier.</p></section>
+      <section><h2>Les étapes</h2><ol><li>Ouvrez dans le menu la comptabilité de l'exercice.</li><li>Pour chaque ligne, retenez le compte proposé, choisissez-en un autre, ou gardez-la en exceptionnel avec son motif.</li><li>Vérifiez l'effet sur le résultat : le résultat net ne change pas.</li><li>Copiez l'écriture. Elle ne reprend que les lignes tranchées.</li></ol></section>
+      <section><h2>Un compte proposé reste à confirmer</h2><p>Il vient du compte d'origine ou d'un mot du libellé. Si rien n'est sûr, l'outil liste les comptes possibles sans choisir.</p></section>
+    </details>
+
+    <div class="grille">
+      <div class="colonne">
+        <section class="panel">
+          <p class="eyebrow">01 — Dossier</p>
+          <div class="lecteur-depot" id="depot" hidden><input id="fichier" class="lecteur-fichier" type="file" accept=".txt,.csv,.tsv,.cds,text/plain"></div>
+          <div class="lecteur-depot" id="depotN1" hidden><input id="fichierN1" type="file" accept=".txt,.csv,.tsv,text/plain"></div>
+          <div class="lecteur-suivi"><p class="lecteur-etat" id="etatLecture" role="status"></p></div>
+          <div class="champ">
+            <label for="dossier">Dossier</label>
+            <input id="dossier" type="text" value="MIRABELLE ENTREPRISE">
+          </div>
+          <div class="champ">
+            <label for="exoDebut">Ouverture<span class="aide">Déduite du fichier</span></label>
+            <input id="exoDebut" type="text" inputmode="numeric" placeholder="JJ/MM/AAAA">
+          </div>
+          <div class="champ">
+            <label for="exoFin">Clôture</label>
+            <input id="exoFin" type="text" inputmode="numeric" placeholder="JJ/MM/AAAA">
+          </div>
+          <div class="champ" id="cadreOption" hidden>
+            <label for="optionAnticipee">Nouveau plan par anticipation<span class="aide">À vérifier dans l'annexe</span></label>
+            <input id="optionAnticipee" type="checkbox" class="bascule" role="switch">
+          </div>
+          <div class="message" id="messageExc" hidden></div>
+        </section>
+      </div>
+
+      <div class="colonne">
+        <section class="panel" id="cadreEffet">
+          <div class="barre">
+            <p class="eyebrow">02 — Effet sur le résultat</p>
+            <div class="actions"><span class="etat" id="etatPdf" role="status"></span><button class="btn ghost" id="pdf" type="button">Justificatif PDF</button></div>
+          </div>
+          <div class="compteurs" id="compteurs"></div>
+          <table class="exc-resultat">
+            <thead><tr><th>Niveau de résultat</th><th class="droite">Avant</th><th class="droite">Effet</th><th class="droite">Après</th></tr></thead>
+            <tbody id="niveaux"></tbody>
+          </table>
+        </section>
+      </div>
+    </div>
+
+    <div id="suite">
+    <section class="panel plein">
+      <p class="eyebrow">03 — Comptes relevés</p>
+      <div id="comptes"></div>
+    </section>
+
+    <section class="panel plein">
+      <div class="barre">
+        <p class="eyebrow">04 — Écriture de reclassement</p>
+        <div class="actions">
+          <span class="etat" id="etat" role="status"></span>
+          <button class="btn" id="copier" type="button">Copier pour ACDCompta</button>
+        </div>
+      </div>
+      <ul class="alertes" id="alertes"></ul>
+      <div class="cadre-table">
+        <table class="exc-ecriture">
+          <thead><tr><th>N°</th><th>Date</th><th>Pièce</th><th>Compte</th><th>Libellé</th><th class="droite">Débit</th><th class="droite">Crédit</th></tr></thead>
+          <tbody id="lignes"></tbody>
+        </table>
+      </div>
+      <div class="vide" id="vide" hidden></div>
+    </section>
+
+    <section class="panel plein">
+      <div class="barre">
+        <p class="eyebrow">05 — Note pour le dossier</p>
+        <div class="actions"><span class="etat" id="etatNote" role="status"></span><button class="btn ghost" id="copierNote" type="button">Copier la note</button></div>
+      </div>
+      <p class="note" id="note"></p>
+    </section>
+    </div>
+
+    <section class="panel plein">
+      <p class="eyebrow">06 — Références</p>
+      <ul id="refs"></ul>
+    </section>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Colonnes copiées : date — pièce — compte — libellé — débit — crédit</span>
+    <span>Calcul effectué dans votre navigateur : vos saisies ne sont jamais envoyées.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script src="pdf.js"></script>
+<script src="fec-moteur.js"></script>
+<script src="coherence-fec-moteur.js"></script>
+<script src="resultat-exceptionnel-moteur.js"></script>
+<script>
+(function () {
+  "use strict";
+  var M = window.MiniOutils, $ = M.$, F = window.MoteurFec, CF = window.MoteurCoherenceFec, X = window.MoteurExceptionnel;
+  // exc : { rel, r, memo } : relevé, conclusion et décisions affichés. Le relevé est enregistré dans le dossier ; la
+  // comptabilité (lus : exercice N et N-1), elle, ne l'est pas.
+  var exc = null, lus = { n: null, p: null }, nomFec = "", note = "", lignesMontrees = 40, reglages = [];
+  function boutonMontant(texte, piste, contexte) {
+    var b = document.createElement("button");
+    b.type = "button";
+    b.className = "montant";
+    b.textContent = texte;
+    M.pisteCalcul(b, { contexte: contexte, titre: piste.titre, lignes: piste.lignes, note: piste.note });
+    return b;
+  }
+  function nomDossier() { return $("dossier").value.trim().toUpperCase(); }
+  function creeEl(nom, classe, texte) {
+    var e = document.createElement(nom);
+    if (classe) e.className = classe;
+    if (texte != null) e.textContent = texte;
+    return e;
+  }
+  // Montant dans le sens habituel du compte : une charge au débit, un produit au crédit. Compte de bilan : sans signe.
+  function sensNaturel(l) { return /^7/.test(l.compte) ? l.montant : /^6/.test(l.compte) ? -l.montant : Math.abs(l.montant); }
+  function pluriel(n, un, plusieurs) { return n + " " + (n > 1 ? plusieurs : un); }
+
+  function messageExc(texte, genre) {
+    var m = $("messageExc");
+    m.hidden = !texte;
+    m.className = "message" + (genre ? " " + genre : "");
+    m.innerHTML = texte ? M.icone(genre === "alerte" ? "alerte" : "info", 18) : "";
+    m.appendChild(creeEl("span", "", texte));
+  }
+  function concluExc() { exc.r = X.conclut(exc.rel, exc.memo.d, { option: exc.memo.o }); }
+
+  // Une décision, pour une ligne ou pour toutes celles d'un compte. Rien n'est choisi d'avance.
+  function reglage(c, lignes, groupe) {
+    var el = creeEl(groupe ? "div" : "td", "exc-choix"), sel = document.createElement("select"), precision = document.createElement("input"), suite = creeEl("div", "exc-suite");
+    var nom = groupe ? "les " + lignes.length + " lignes du " + c.compte : lignes[0].libelle || c.compte, p = X.propositions(lignes[0]);
+    var option = function (parent, valeur, texte, detail) { var o = creeEl("option", "", texte); o.value = valeur; if (detail) o.setAttribute("data-detail", detail); parent.appendChild(o); };
+    var bloc = function (titre) { var g = document.createElement("optgroup"); g.label = titre; sel.appendChild(g); return g; };
+    sel.setAttribute("aria-label", "Décision pour " + nom);
+    option(sel, "", groupe ? "Une même décision pour les " + lignes.length + " lignes…" : "À trancher");
+    var g = bloc("Reclasser vers");
+    p.liste.forEach(function (x) { option(g, "v:" + x.compte, x.compte + " " + x.nom, "PCG, " + x.ref); });
+    option(g, "autre", "Autre compte…");
+    if (c.garde) {
+      g = bloc("Garder en exceptionnel");
+      X.MOTIFS.forEach(function (m) { option(g, "g:" + m.cle, "Garder : " + m.nom.charAt(0).toLowerCase() + m.nom.slice(1), m.ref); });
+    }
+    suite.tabIndex = -1;   // reçoit le curseur après « Retenir » : le placer dans le choix déplierait sa liste
+    precision.type = "text"; precision.className = "precision"; precision.hidden = true; precision.autocomplete = "off";
+    el.appendChild(sel); el.appendChild(precision); el.appendChild(suite);
+    var lit = function (l) { return exc.memo.d[l.cle] || null; };
+    var valeur = function (d) { return !d ? "" : d.d === "garder" ? "g:" + d.m : p.liste.some(function (x) { return x.compte === d.c; }) && !d.a ? "v:" + d.c : "autre"; };
+    var pose = function (v, t) {
+      var d = !v ? null : v === "autre" ? { d: "vers", c: t || "", a: 1 } : v.charAt(0) === "g" ? { d: "garder", m: v.slice(2), t: t || "" } : { d: "vers", c: v.slice(2) };
+      lignes.forEach(function (l) { if (d) exc.memo.d[l.cle] = Object.assign({}, d); else delete exc.memo.d[l.cle]; });
+      concluExc(); majExc();
+    };
+    sel.addEventListener("change", function () {
+      pose(sel.value, "");
+      if (!precision.hidden) setTimeout(function () { precision.focus(); }, 0);
+    });
+    precision.addEventListener("change", function () { pose(sel.value, precision.value.trim()); });
+    // Remet le réglage à l'image des décisions retenues.
+    var sync = function () {
+      var d = lit(lignes[0]), v = valeur(d);
+      if (groupe && !lignes.every(function (l) { return JSON.stringify(lit(l)) === JSON.stringify(d); })) { d = null; v = ""; }
+      if (sel.value !== v) sel.value = v;
+      var motif = d && d.d === "garder" ? X.MOTIFS.filter(function (m) { return m.cle === d.m; })[0] : null, demande = v === "autre" ? "Numéro de compte" : motif ? motif.demande : "";
+      precision.hidden = !demande;
+      precision.placeholder = v === "autre" ? "Numéro de compte" : motif && motif.cle === "evenement" ? "Quel événement ?" : motif && motif.cle === "erreur" ? "Quelle erreur, sur quel exercice ?" : "Quelle méthode, pour quelle règle fiscale ?";
+      precision.setAttribute("aria-label", demande + " : " + nom);
+      if (document.activeElement !== precision) precision.value = d ? (v === "autre" ? d.c : d.t) || "" : "";
+      suite.textContent = ""; suite.className = "exc-suite";
+      if (groupe) return;
+      var l = null;
+      exc.r.comptes.some(function (x) { if (x.compte !== c.compte) return false; l = x.lignes.filter(function (y) { return y.cle === lignes[0].cle; })[0]; return true; });
+      if (!l) return;
+      if (l.manque) { suite.className += " manque"; suite.textContent = l.manque; }
+      else if (l.statut === "reclasse") suite.textContent = "Reclassé au " + l.vers + ".";
+      else if (l.statut === "garde") suite.textContent = l.vers ? "Reste en exceptionnel, au " + l.vers + " : le " + l.compte + " n'existe plus à la clôture." : "Reste au " + l.compte + ".";
+      else if (l.statut === "trancher" && p.choix) {
+        suite.appendChild(creeEl("span", "", "Proposé : " + p.choix.compte + ", " + p.pourquoi));
+        var b = creeEl("button", "btn ghost petit", "Retenir");
+        b.type = "button";
+        b.setAttribute("aria-label", "Retenir le " + p.choix.compte + " pour " + nom);
+        b.addEventListener("click", function () { pose("v:" + p.choix.compte, ""); suite.focus(); });
+        suite.appendChild(b);
+      } else if (l.statut === "trancher") suite.textContent = "Le libellé ne suffit pas pour proposer un compte.";
+    };
+    reglages.push(sync);
+    return el;
+  }
+
+  function dessineComptes() {
+    var zone = $("comptes");
+    zone.textContent = "";
+    reglages = [];
+    if (!exc || !exc.r.applicable) return;
+    if (!exc.r.comptes.length) { zone.appendChild(creeEl("div", "vide", "Aucun compte supprimé, renuméroté ou exceptionnel dans cet exercice.")); return; }
+    exc.r.comptes.forEach(function (c) {
+      var cadre = creeEl("div", "exc-compte"), tete = creeEl("div", "exc-tete"), solde = creeEl("span", "solde"), bilan = !/^[67]/.test(c.compte);
+      tete.appendChild(creeEl("span", "num", c.compte));
+      tete.appendChild(creeEl("span", "nom", c.nom));
+      tete.appendChild(creeEl("span", "pastille-etat constat" + (c.decision ? " decide" : ""), X.ETATS[c.etat]));
+      var naturel = sensNaturel({ compte: c.compte, montant: c.solde }), cote = c.solde > 0 ? " créditeur" : c.solde < 0 ? " débiteur" : "";
+      if (bilan || !c.lignes.length) solde.textContent = M.affiche(naturel) + " €" + cote;
+      else solde.appendChild(boutonMontant(M.affiche(naturel) + " €", pisteSolde(c, naturel), c.compte));
+      tete.appendChild(solde);
+      cadre.appendChild(tete);
+      var t = creeEl("p", "exc-texte", (c.etat === "solde" ? "Des mouvements, mais un solde nul à la clôture : rien à reclasser. " : "") + c.regle.texte + " ");
+      t.appendChild(creeEl("span", "source", "(" + c.regle.ref + ")"));
+      cadre.appendChild(t);
+      var plus = [];
+      if (c.etat === "cours" && !exc.rel.complet) plus.push("Le fichier s'arrête avant le mois de clôture : ce compte peut encore servir, il sera à solder à la clôture.");
+      if (c.avant != null && c.regle.etat !== "fiscal") plus.push(c.avant ? "Même compte en N-1 : " + M.affiche(sensNaturel({ compte: c.compte, montant: c.avant })) + " €. Une opération qui revient chaque année n'est en principe pas inhabituelle." : "Aucun montant dans ce compte en N-1.");
+      if (c.avis) plus.unshift(c.avis);
+      if (plus.length) cadre.appendChild(creeEl("p", "exc-texte", plus.join(" ")));
+      if (c.decision) {
+        if (c.lignes.length > 1) {
+          var tous = creeEl("div", "exc-tous");
+          tous.appendChild(creeEl("span", "", pluriel(c.lignes.length, "ligne", "lignes") + " : une décision par ligne, ou la même pour toutes."));
+          tous.appendChild(reglage(c, c.lignes, true));
+          cadre.appendChild(tous);
+        }
+        cadre.appendChild(tableLignes(c));
+      }
+      zone.appendChild(cadre);
+    });
+    M.navigationFleches(zone, ".a-piste");
+  }
+  function pisteSolde(c, naturel) {
+    var l = c.lignes.length <= 12 ? c.lignes.map(function (x, i) { var n = sensNaturel(x); return [n < 0 ? "−" : i ? "+" : "", F.dateFr(x.date) + " " + (x.libelle || ""), Math.abs(n)]; })
+      : /^7/.test(c.compte) ? [["", "Total des crédits", c.credit], ["−", "Total des débits", c.debit]] : [["", "Total des débits", c.debit], ["−", "Total des crédits", c.credit]];
+    return { titre: "Solde du " + c.compte, lignes: l.concat([["=", "Solde du " + c.compte, naturel]]), note: "Hors écritures de clôture et à-nouveaux." };
+  }
+  function tableLignes(c) {
+    var cadre = document.createElement("div"), table = creeEl("table", "exc-lignes"), corps = document.createElement("tbody"), montrees = 0;
+    table.innerHTML = '<colgroup><col class="c-date"><col class="c-piece"><col><col class="c-montant"><col class="c-choix"></colgroup><thead><tr><th>Date</th><th>Pièce</th><th>Libellé</th><th class="droite">Montant</th><th>Décision</th></tr></thead>';
+    table.appendChild(corps);
+    cadre.appendChild(table);
+    var plus = creeEl("button", "btn ghost petit exc-reste");
+    plus.type = "button";
+    var suite = function () {
+      c.lignes.slice(montrees, montrees + lignesMontrees).forEach(function (l) {
+        var tr = document.createElement("tr");
+        tr.appendChild(creeEl("td", "date", F.dateFr(l.date)));
+        tr.appendChild(creeEl("td", "", l.piece || ""));
+        tr.appendChild(creeEl("td", "libelle", l.libelle || ""));
+        tr.appendChild(creeEl("td", "droite", M.affiche(sensNaturel(l))));
+        tr.appendChild(reglage(c, [l], false));
+        corps.appendChild(tr);
+      });
+      montrees = Math.min(c.lignes.length, montrees + lignesMontrees);
+      var reste = c.lignes.length - montrees;
+      plus.hidden = !reste;
+      plus.textContent = "Afficher " + (reste > lignesMontrees ? "les " + lignesMontrees + " lignes suivantes (" + reste + " restent)" : reste > 1 ? "les " + reste + " lignes restantes" : "la dernière ligne");
+    };
+    plus.addEventListener("click", function () { var i = montrees; suite(); reglages.forEach(function (s) { s(); }); var tr = corps.children[i], ch = tr && tr.querySelector("select, input"); if (ch) ch.focus(); });
+    cadre.appendChild(plus);
+    suite();
+    return cadre;
+  }
+
+  // Ce qui suit les décisions : compteurs, effet sur le résultat, écriture.
+  function majExc() {
+    var r = exc.r, compteurs = $("compteurs"), corps = $("niveaux");
+    reglages.forEach(function (s) { s(); });
+    compteurs.textContent = "";
+    [[r.nb.trancher, "à trancher", "justifier"], [r.nb.reclasse, "à reclasser", "info"], [r.nb.garde, r.nb.garde > 1 ? "gardées en exceptionnel" : "gardée en exceptionnel", "conforme"], [r.nb.regarder, r.nb.regarder > 1 ? "comptes à regarder" : "compte à regarder", "sansobjet"]].forEach(function (x) {
+      var s = creeEl("span", "compteur");
+      s.innerHTML = '<span class="point-statut st-' + x[2] + '"></span><strong>' + x[0] + "</strong>";
+      s.appendChild(document.createTextNode(x[1]));
+      compteurs.appendChild(s);
+    });
+    corps.textContent = "";
+    var ligne = function (nom, cle, avant, effet, apres, pa, pe, pp) {
+      var tr = document.createElement("tr");
+      if (cle === "net") tr.className = "total";
+      tr.appendChild(creeEl("td", "", nom));
+      [[avant, pa, "avant", "Avant"], [effet, pe, "effet", "Effet"], [apres, pp, "apres", "Après"]].forEach(function (x) {
+        var td = creeEl("td", "droite"), b = creeEl("button", "montant", M.affiche(x[0]));
+        b.type = "button";
+        M.pisteCalcul(b, Object.assign({ contexte: nom, cle: cle + "-" + x[2] }, x[1]));
+        td.setAttribute("data-nom", x[3]);
+        td.appendChild(b);
+        tr.appendChild(td);
+      });
+      corps.appendChild(tr);
+    };
+    r.niveaux.forEach(function (n) {
+      ligne(n.nom, n.cle, n.avant, n.effet, n.apres,
+        { titre: n.nom + ", avant", lignes: [["", "Produits", n.produits], ["−", "Charges", n.charges], ["=", n.nom + ", avant", n.avant]], note: "Comptes de l'exercice, classés d'après leur racine. Hors écritures de clôture." },
+        n.detail.length ? { titre: n.nom + ", effet", lignes: n.detail.map(function (e) { var plus = (e[0] === "+") === (e[2] > 0); return [plus ? "+" : "−", e[1], Math.abs(e[2])]; }).concat([["=", n.nom + ", effet", n.effet]]) }
+          : { titre: n.nom + ", effet", texte: "Aucune ligne tranchée ne change ce niveau." },
+        { titre: n.nom + ", après", lignes: [["", "Avant", n.avant], ["+", "Effet", n.effet], ["=", n.nom + ", après", n.apres]], sources: [n.cle + "-avant", n.cle + "-effet"] });
+    });
+    var total = function (k, titre) { return { titre: titre, lignes: r.niveaux.map(function (n, i) { return [n[k] < 0 ? "−" : i ? "+" : "", n.nom, Math.abs(n[k])]; }).concat([["=", titre, r.net[k]]]), sources: r.niveaux.map(function (n) { return n.cle + "-" + k; }) }; };
+    ligne("Résultat net", "net", r.net.avant, r.net.effet, r.net.apres, total("avant", "Résultat net, avant"), total("effet", "Résultat net, effet"), total("apres", "Résultat net, après"));
+    M.navigationFleches(corps, ".a-piste");
+    M.rendre(r.ecritures, r.ecritures.length ? "" : r.nb.trancher ? "L'écriture reprendra les seules lignes tranchées." : "Aucun reclassement à passer.",
+      r.ecritures.length && r.nb.trancher ? [pluriel(r.nb.trancher, "ligne reste à trancher : elle n'est pas", "lignes restent à trancher : elles ne sont pas") + " dans cette écriture."] : []);
+    note = M.aLaLigne(texteExc());
+    M.afficheNote($("note"), note);
+    $("etatNote").textContent = "";
+  }
+  // Données du classeur et du PDF : relevé, décisions en clair, niveaux de résultat, écriture.
+  function donneesExc() {
+    if (!exc || !exc.r.applicable) return null;
+    var r = exc.r, NOMS = { exploitation: "Exploitation", commun: "Opérations en commun", financier: "Financier", exceptionnel: "Exceptionnel", impots: "Impôts" };
+    r.niveaux.forEach(function (n) { n.court = NOMS[n.cle]; });
+    return { dossier: nomDossier(), exemple: !!exc.rel.exemple, anticipe: r.anticipe, debut: F.dateFr(exc.rel.debut), fin: F.dateFr(exc.rel.fin), nb: r.nb, niveaux: r.niveaux, net: r.net, ecritures: r.ecritures,
+      comptes: r.comptes.map(function (c) { return { compte: c.compte, nom: c.nom, etat: X.ETATS[c.etat], solde: c.solde, texte: c.regle.texte, avis: c.avis, ref: c.regle.ref }; }),
+      lignes: [].concat.apply([], r.comptes.filter(function (c) { return c.decision; }).map(function (c) { return c.lignes.map(function (l) {
+        return { compte: l.compte, date: F.dateFr(l.date), libelle: l.libelle, montant: l.montant, vers: l.vers || (l.statut === "garde" ? l.compte : ""), decision: decisionEnClair(l),
+          sens: l.vers ? (NOMS[X.niveau(l.compte)] || "Bilan") + " vers " + (NOMS[X.niveau(l.vers)] || "Bilan").toLowerCase() : "" }; }); })) };
+  }
+  function decisionEnClair(l) {
+    return l.statut === "garde" ? "Garder en exceptionnel : " + l.motif.nom.toLowerCase() + (l.explication ? ", " + l.explication : "") : l.statut === "reclasse" ? "Reclasser au " + l.vers : "À trancher";
+  }
+  function texteExc() {
+    if (!exc) return "";
+    var r = exc.r, t = (exc.rel.exemple ? "Exemple fictif. " : "") + "Résultat exceptionnel et comptes supprimés, exercice du " + F.dateFr(exc.rel.debut) + " au " + F.dateFr(exc.rel.fin) + " : ";
+    if (!r.applicable) return t + "exercice ouvert avant le 1er janvier 2025, le nouveau plan ne s'applique pas.";
+    if (!r.comptes.length) return t + "aucun compte concerné.";
+    var l = [t + pluriel(r.comptes.length, "compte relevé", "comptes relevés") + ", " + pluriel(r.nb.trancher, "ligne à trancher", "lignes à trancher") + ", " + r.nb.reclasse + " à reclasser, " + pluriel(r.nb.garde, "gardée en exceptionnel", "gardées en exceptionnel") + "."];
+    if (r.anticipe) l.push("Nouveau plan appliqué par anticipation : à vérifier dans l'annexe.");
+    r.comptes.forEach(function (c) {
+      l.push("- " + c.compte + " " + c.nom + " : " + M.affiche(sensNaturel({ compte: c.compte, montant: c.solde })) + " Euros, " + X.ETATS[c.etat].toLowerCase() + " (" + c.regle.ref.replace(/ ; /g, ", ") + ").");
+      if (c.avis) l.push("  " + c.avis);
+      if (!c.decision) return;
+      var par = {}, ordre = [];
+      c.lignes.forEach(function (x) { var k = decisionEnClair(x); if (!par[k]) { par[k] = { n: 0, m: 0 }; ordre.push(k); } par[k].n++; par[k].m += sensNaturel(x); });
+      ordre.forEach(function (k) { l.push("  " + k + " : " + pluriel(par[k].n, "ligne", "lignes") + ", " + M.affiche(par[k].m) + " Euros."); });
+    });
+    r.niveaux.forEach(function (n) { if (n.effet) l.push(n.nom + " : " + M.affiche(n.avant) + " avant, " + M.affiche(n.apres) + " après."); });
+    if (r.ecritures.length) l.push("Résultat net inchangé : " + M.affiche(r.net.apres) + " Euros.");
+    if (r.nb.garde) l.push("L'annexe donne la nature des charges et des produits exceptionnels, et décrit l'événement (PCG, art. 832-21, p. 116).");
+    return l.join("\n");
+  }
+
+  // ---------- Affichage ----------
+  function pose(rel, decisions, option) {
+    exc = rel ? { rel: rel, memo: { d: decisions || {}, o: !!option } } : null;
+    if (exc) { $("exoDebut").value = F.dateFr(rel.debut); $("exoFin").value = F.dateFr(rel.fin); }
+    affiche();
+  }
+  function affiche() {
+    var rel = exc && exc.rel;
+    if (exc) concluExc();
+    ["exoDebut", "exoFin"].forEach(function (id) { $(id).disabled = !lus.n; $(id).classList.remove("erreur"); });
+    $("cadreOption").hidden = !exc || exc.r.ouvert;
+    $("optionAnticipee").checked = !!exc && exc.memo.o;
+    var visible = !!exc && exc.r.applicable, alerte = visible && (exc.r.anticipe || !!(lus.n && exc.rel.soldee));
+    ["cadreEffet", "suite"].forEach(function (id) { $(id).hidden = !visible; });
+    messageExc(!exc ? "Ouvrez une comptabilité dans le menu pour relever ses comptes."
+      : !visible ? "Exercice ouvert le " + F.dateFr(rel.debut) + ", avant le 1er janvier 2025 : le nouveau plan ne s'applique pas. Les comptes de l'ancien plan restent valables."
+      : exc.r.anticipe ? "Exercice ouvert avant le 1er janvier 2025 : le nouveau plan ne s'applique que si le dossier l'a choisi par anticipation. Ce choix est à vérifier."
+      : rel.soldee ? "Tous les comptes 6 et 7 se soldent à zéro dans ce fichier : une écriture de clôture n'a sans doute pas été reconnue. Les montants sont à vérifier."
+      : rel.exemple ? "Exemple fictif : ouvrez une comptabilité dans le menu pour relever les comptes de votre dossier."
+      : rel.hors ? pluriel(rel.hors, "ligne datée hors de l'exercice a été écartée", "lignes datées hors de l'exercice ont été écartées") + "." : "", alerte || exc && rel.soldee ? "alerte" : "");
+    dessineComptes();
+    if (visible) majExc();
+    else { M.rendre([], "", []); note = exc ? M.aLaLigne(texteExc()) : ""; }
+  }
+  // ---------- Lecture ----------
+  function decode(tampon) { try { return new TextDecoder("utf-8", { fatal: true }).decode(tampon); } catch (e) { return new TextDecoder("windows-1252").decode(tampon); } }
+  function poseChamp(id, v) { $(id).value = v; $(id).dispatchEvent(new Event("input", { bubbles: true })); }
+  // Relevé de la comptabilité lue. ex, facultatif : dates saisies.
+  function releve(ex) {
+    var rel = X.releve(lus.n, lus.p, ex || CF.exercice(lus.n, lus.p));
+    rel.soldee = F.controle(lus.n).gestionSoldee;
+    return rel;
+  }
+  function etatLecture() {
+    $("etatLecture").textContent = "Fichier lu : " + nomFec + ", " + pluriel(lus.n.lignes.length, "ligne", "lignes") + (lus.p ? ", avec l'exercice précédent" : "") + "." +
+      (lus.n.rejets.length ? " " + pluriel(lus.n.rejets.length, "ligne illisible écartée", "lignes illisibles écartées") + "." : "");
+  }
+  function charge(nom, texte, precedent) {
+    var f = F.lire(texte, nom);
+    if (f.manquantes.length || !f.lignes.length) { $("etatLecture").textContent = "« " + nom + " » n'est pas un FEC lisible. Les données affichées n'ont pas changé."; return; }
+    var avant = exc && !exc.rel.exemple ? { etat: lisEtat(), dossier: $("dossier").value, lus: lus } : null;
+    if (precedent) {
+      if (!lus.n || f.siren && lus.n.siren && f.siren !== lus.n.siren) return;
+      lus = { n: lus.n, p: f };
+      pose(releve(), exc.memo.d, exc.memo.o);
+      etatLecture();
+      return;
+    }
+    // Décisions gardées si c'est la même entreprise ; l'option anticipée, si c'est aussi le même exercice.
+    var meme = !!avant && !!f.siren && f.siren === avant.etat.rel.siren, memo = meme ? exc.memo : { d: {}, o: false }, debut = meme ? F.rang(exc.rel.debut) : 0;
+    lus = { n: f, p: null };
+    nomFec = nom;
+    var rel = releve();
+    // Nom du dossier : celui de la sauvegarde ouverte dans le menu, sinon ce qui précède le SIREN dans le nom du FEC.
+    var ouverte = M.comptaAffichee() && M.comptaOuverte(), decoupe = f.siren && nom.indexOf(f.siren) > 0 ? nom.slice(0, nom.indexOf(f.siren)).replace(/[\s_-]+$/, "").replace(/_/g, " ").trim() : "";
+    if (!meme) poseChamp("dossier", (decoupe || (ouverte && ouverte.type === "cds" && ouverte.siren === f.siren ? ouverte.nom : "")).toUpperCase());
+    pose(rel, memo.d, memo.o && F.rang(rel.debut) === debut);
+    etatLecture();
+    if (avant && Object.keys(avant.etat.d).length) M.annulable(meme ? "Comptabilité mise à jour : vos décisions sont gardées." : "Nouvelle comptabilité : le relevé précédent est remplacé.",
+      function () { ecritEtat(avant.etat); lus = avant.lus; affiche(); poseChamp("dossier", avant.dossier); }, "Relevé précédent remis.");
+  }
+  function brancheFichier(id, zone, precedent) {
+    $(id).addEventListener("change", function () {
+      var f = this.files && this.files[0]; this.value = "";
+      if (!f) return;
+      $(zone).classList.add("occupe"); $("etatLecture").textContent = "Lecture en cours…";
+      f.arrayBuffer().then(function (x) { try { charge(f.name, decode(x), precedent); } catch (e) { $("etatLecture").textContent = "Le fichier est lu, mais son analyse a échoué (" + e.message + ")."; } },
+        function () { $("etatLecture").textContent = "Lecture impossible : le fichier n'a pas pu être ouvert."; }).then(function () { $(zone).classList.remove("occupe"); });
+    });
+  }
+  brancheFichier("fichier", "depot", false);
+  brancheFichier("fichierN1", "depotN1", true);
+  ["exoDebut", "exoFin"].forEach(function (id) {
+    $(id).addEventListener("change", function () {
+      if (!lus.n || !exc) return;
+      var d = F.lireDate($("exoDebut").value), f = F.lireDate($("exoFin").value);
+      $("exoDebut").classList.toggle("erreur", !d);
+      $("exoFin").classList.toggle("erreur", !f || !!d && F.rang(f) <= F.rang(d));
+      if (!d || !f || F.rang(f) <= F.rang(d)) { messageExc("Saisissez les dates de début et de fin de l'exercice, au format JJ/MM/AAAA.", "alerte"); return; }
+      pose(releve({ debut: d, fin: f }), exc.memo.d, exc.memo.o);
+    });
+  });
+  $("optionAnticipee").addEventListener("change", function () { if (exc) { exc.memo.o = this.checked; affiche(); } });
+
+  // ---------- PDF, note, dossier ----------
+  function justificatif() {
+    var f = window.MiniPdf.fiche("Résultat exceptionnel", { sans: true });
+    f.section("Dossier");
+    f.ligne("Dossier", nomDossier()).ligne("Exercice", "du " + F.dateFr(exc.rel.debut) + " au " + F.dateFr(exc.rel.fin) + (exc.rel.exemple ? " (exemple fictif)" : ""));
+    return f;
+  }
+  $("pdf").addEventListener("click", function () {
+    if (!donneesExc()) return;
+    justificatif().telecharger(window.MiniPdf.nomFichier(["Resultat exceptionnel", exc.rel.fin.a, nomDossier()].filter(Boolean).join(" ")) + ".pdf");
+    $("etatPdf").textContent = "Justificatif téléchargé";
+  });
+  $("copierNote").addEventListener("click", function () {
+    if (note) M.pressePapiers(note, function () { $("etatNote").textContent = "Note copiée"; }, function () { $("etatNote").textContent = "Copie impossible dans ce navigateur"; });
+  });
+  function vide() { lus = { n: null, p: null }; nomFec = ""; $("etatLecture").textContent = ""; $("exoDebut").value = ""; $("exoFin").value = ""; }
+  function poseExemple() { var e = X.exemple(); vide(); pose(e.releve, e.decisions, false); }
+  function lisEtat() { return JSON.parse(JSON.stringify(exc ? { exemple: !!exc.rel.exemple, rel: exc.rel, d: exc.memo.d, o: exc.memo.o, nom: nomFec } : { rel: null })); }
+  function ecritEtat(e) {
+    if (!e) return;
+    vide();
+    nomFec = e.nom || "";
+    pose(e.rel, e.d, e.o);
+    if (e.rel && !e.exemple) $("etatLecture").textContent = "Comptabilité du dossier" + (nomFec ? " : " + nomFec : "") + ". Ouvrez-la à nouveau dans le menu pour changer les dates.";
+  }
+  M.etatDossier({ lit: lisEtat, ecrit: ecritEtat });
+  document.addEventListener("mini-outils-reinitialise", poseExemple);
+  document.addEventListener("mini-outils-vide", function () { vide(); pose(null); });
+  ["PCG (règlement ANC n° 2014-03, version au 1er janvier 2026), art. 513-5, p. 42 et 43 : contenu du résultat exceptionnel", "PCG, art. 1121-1, p. 133 à 149 : plan de comptes",
+    "PCG, art. 1221-64 à 1221-69, p. 177 à 179, et art. 1222-74 à 1222-78, p. 180 à 182 : fonctionnement des comptes", "PCG, art. 832-21, p. 116 : information à donner en annexe",
+    "Équivalences établies d'après les intitulés et les articles : le règlement ne publie pas de table de passage", "Intitulés des comptes : ceux du PCG ; une précision ajoutée est entre parenthèses"].forEach(function (x) { $("refs").appendChild(creeEl("li", "", x)); });
+  M.brancher([], function () {});
+  poseExemple();
+  window.justificatifPdf = function () { return donneesExc() ? justificatif() : null; };   // pour les contrôles
+  window.donneesExcel = function () { return donneesExc(); };   // classeur Excel (excel-methodes.js)
+})();
+</script>
+</body>
+</html>

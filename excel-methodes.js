@@ -56,10 +56,15 @@
       .calcul("loyerP", "Loyer de la période", "{loyer}*{nb}", d.loyerPeriode)
       .calcul("chargesP", "+ Charges de la période", "{charges}*{nb}", d.chargesPeriode)
       .resultat("total", "= Charge totale de la société", "{loyerP}+{chargesP}", total)
-      .etape("Que déclare le dirigeant ?", "Le loyer est un revenu foncier. Jusqu'à 15 000 € de loyers par an, le micro-foncier applique un abattement de 30 %.", d.micro ? "imposable" : "Régime réel, 2044")
-      .calcul("annuel", "Loyers sur douze mois", "{loyer}*12", d.annuel);
-    if (d.micro) x.calcul("imposable", "Revenu imposable après abattement", "ROUND({annuel}*70%,2)", d.imposable, "eur", "{annuel} × 70 % (100 % − 30 % d'abattement). Case 4BE de la 2042");
-    return finit(x, c, [["cc", d.loyerCC, auCredit], ["charges", d.charges, function (e) { return auDebit(e) && / - Charges bureau /.test(e.libelle); }], ["loyer", d.loyer, function (e) { return auDebit(e) && !/ - Charges bureau /.test(e.libelle); }]], ["CGI, art. 32 : régime du micro-foncier, abattement de 30 % jusqu'à 15 000 € de loyers par an."].concat(L.titre ? ["Loyer au m² : " + L.titre + (L.source ? " (" + L.source + ")" : "") + ". Loyer d'annonce estimé, charges comprises, pour un bien loué vide."] : []));
+      .etape("Que déclare le dirigeant ?", "Le loyer est un revenu foncier. Il se déclare pour l'année civile où il est perçu. Jusqu'à 15 000 € de loyers dans l'année, le micro-foncier applique un abattement de 30 %.", d.annees.length > 1 ? d.annees.length + " années à déclarer" : "l" + d.annees[0].an)
+      .donnee("m0", "Mois de la première écriture", d.moisDebut, "nb", "Date saisie dans l'outil");
+    d.annees.forEach(function (y, i) {
+      var avant = d.annees.slice(0, i).map(function (z) { return "-{n" + z.an + "}"; }).join("");
+      x.calcul("n" + y.an, "Mois de " + y.an, i ? "MIN(12,{nb}" + avant + ")" : "MIN({nb},13-{m0})", y.mois, "nb")
+        .calcul("l" + y.an, "Loyers de " + y.an, "{loyer}*{n" + y.an + "}", y.loyer, "eur", "{loyer} × {n" + y.an + "}. " + (y.micro ? "Case 4BE de la 2042" : "Plus de 15 000 € : régime réel, déclaration 2044"), true);
+      if (y.micro) x.calcul("i" + y.an, "Revenu imposable de " + y.an + " après abattement", "ROUND({l" + y.an + "}*70%,2)", y.imposable, "eur", "{l" + y.an + "} × 70 % (100 % − 30 % d'abattement)");
+    });
+    return finit(x, c, [["cc", d.loyerCC, auCredit], ["charges", d.charges, function (e) { return auDebit(e) && / - Charges bureau /.test(e.libelle); }], ["loyer", d.loyer, function (e) { return auDebit(e) && !/ - Charges bureau /.test(e.libelle); }]], ["CGI, art. 32 : régime du micro-foncier, abattement de 30 % jusqu'à 15 000 € de loyers par an ; BOI-RFPI-DECLA-10 : limite sans prorata, même pour une location de quelques mois."].concat(L.titre ? ["Loyer au m² : " + L.titre + (L.source ? " (" + L.source + ")" : "") + ". Loyer d'annonce estimé, charges comprises, pour un bien loué vide."] : []));
   };
 
   R["indemnites-km"] = function (d, c) {
@@ -105,7 +110,7 @@
 
   R["decomposition-immeuble"] = function (d, c) {
     var C = d.composants, n = C.length;
-    var x = classeur(c, { titre: "Décomposition d'un immeuble", onglet: "Décomposition immeuble", fichier: ["Decomposition immeuble", d.ville, d.dossier], dossier: d.dossier, infos: [["Adresse du bien", d.adresse], ["Date d'acquisition", d.date ? dt(d.date) : ""]],
+    var x = classeur(c, { titre: "Décomposition d'un immeuble", onglet: "Décomposition immeuble", fichier: ["Decomposition immeuble", d.ville, d.dossier], dossier: d.dossier, infos: [["Adresse du bien", d.adresse], ["Date d'acquisition", d.date ? dt(d.date) : ""], ["Date de mise en service", d.service ? dt(d.service) : ""]],
       question: "Comment répartir le prix de l'immeuble entre le terrain et les composants, et combien amortir chaque année ?", reponse: "dotation", reponseNom: "amortissement d'une année entière" });
     x.donnee("valeur", "Valeur d'origine", d.valeur, "eur", "Acte d'acquisition").donnee("droits", "Droits d'enregistrement", d.droits, "eur", "Décompte du notaire")
       .donnee("honoraires", "Honoraires de notaire ou d'agent immobilier", d.honoraires, "eur", "Décompte du notaire, facture de l'agence").donnee("taux", "Part du terrain", d.taux, "pct", "Estimée d'après des ventes comparables");
@@ -118,50 +123,56 @@
         { cle: "valeur", nom: "Valeur", format: "eur", formule: function (l, i) { return i === n - 1 ? "{reste}" + (n > 1 ? "-SUM({k.valeur.1}:{k.valeur." + (n - 1) + "})" : "") : "ROUND({total}*[pct],2)"; } },
         { cle: "duree", nom: "Durée (ans)", format: "nb" }, { cle: "dotation", nom: "Dotation par an", format: "eur", formule: "IF([duree]>0,ROUND([valeur]/[duree],2),0)" }],
         lignes: C.map(function (k) { return clone(k, { dotation: k.dotation || 0 }); }), comment: "valeur = {total} × part ; le dernier composant prend le reste, pour tomber juste au centime. Dotation = valeur ÷ durée." })
-      .etape("Combien amortir par an ?", "La dotation d'une année entière est la somme des dotations des composants. La première année se compte au prorata du temps.", "dotation")
+      .etape("Combien amortir par an ?", "La dotation d'une année entière est la somme des dotations des composants. La première année se compte au prorata du temps" + (d.service || d.date ? ", à partir du " + dt(d.service || d.date) + (d.service ? " (mise en service)" : " (acquisition)") : "") + ".", "dotation")
       .resultat("dotation", "Amortissement d'une année entière", "{k.dotation.total}", somme(C, "dotation"), "eur", "Somme des dotations des composants");
     return finit(x, c, [["total", d.total, auCredit], ["terrain", d.terrain, function (e) { return auDebit(e) && e.compte === d.cptTerrain; }]].concat(C.map(function (k, i) { return ["k.valeur." + (i + 1), k.valeur, function (e) { return auDebit(e) && e.compte === k.cpt && e.libelle.indexOf(k.nom) === 0; }]; })),
       ["PCG, art. 214-9 : décomposition d'une immobilisation en composants.", "BOI-ANNX-000115 : durées et quotes-parts moyennes par type d'immeuble, données pour repère."]);
   };
 
   R["subventions"] = function (d, c) {
-    var L = d.r.lignes, non = d.non, k = L.indexOf(d.courant), nb = d.r.base, decale = L.some(function (l) { return l.avant; });
+    var L = d.r.lignes, non = d.non, k = L.indexOf(d.courant), nb = d.r.base, decale = L.some(function (l) { return l.avant; }), S = d.r.sortie;
     var x = classeur(c, { titre: "Reprise d'une subvention d'investissement", onglet: "Reprise subvention", fichier: ["Reprise subvention", d.organisme, d.cloture.a, d.dossier], dossier: d.dossier, infos: [["Organisme", d.organisme], ["Bien financé", d.bien], ["Exercice étudié", "clos le " + dt(d.cloture)]],
       question: "Quelle part de la subvention passer en produit pour l'exercice clos le " + dt(d.cloture) + " ?", reponse: "reprise", reponseNom: "reprise de l'exercice" });
     x.donnee("sub", "Montant de la subvention", d.montant, "eur", "Convention ou notification" + (d.organisme ? ", " + d.organisme : ""));
     if (non) x.donnee("nb", "Nombre d'exercices de reprise", nb, "nb", d.inalien ? "Durée d'inaliénabilité prévue au contrat" : "Pas de clause : un dixième par exercice");
-    else x.donnee("cout", "Coût d'entrée du bien HT", d.cout, "eur", "Facture d'acquisition").donnee("duree", "Durée d'amortissement (ans)", d.duree, "nb", "Plan d'amortissement du bien")
-      .donnee("jours", "Jours du premier exercice, sur 360", d.r.joursPremier, "nb", "De la mise en service du " + dt(d.debut) + " à la première clôture, mois de 30 jours");
+    else x.donnee("cout", "Coût d'entrée du bien HT", d.cout, "eur", "Facture d'acquisition").donnee("duree", "Durée d'amortissement (ans)", d.duree, "nb", "Plan d'amortissement du bien");
+    if (!non && !L[0].sortie) x.donnee("jours", "Jours du premier exercice, sur 360", d.r.joursPremier, "nb", "De la mise en service du " + dt(d.debut) + " à la première clôture, mois de 30 jours");
+    if (S && !non) x.donnee("joursSortie", "Jours de la mise en service à la sortie du bien", S.joursTotal, "nb", "Jusqu'à la sortie du " + dt(S.date) + ", mois de 30 jours");
     x.etape("Sur quel rythme la subvention devient-elle un produit ?", non ? "Le bien ne s'amortit pas. La subvention suit la durée pendant laquelle il ne peut pas être vendu, ou dix ans à défaut." : "La subvention finance un bien qui s'use. Elle devient un produit au même rythme que l'amortissement du bien.", non ? nb + " exercices" : "Celui du bien, " + d.duree + " ans")
       .etape("Que donne le plan de reprise, exercice par exercice ?", "On calcule d'abord les cumuls, puis on retire ce qui a déjà été repris : la somme des reprises égale ainsi la subvention, au centime.", "p.reprise.total");
     var col = [{ cle: "nom", nom: "Exercice clos le" }];
-    if (!non) col.push({ cle: "cumulDotation", nom: "Amortissements cumulés", format: "eur", formule: function (l, i) { return "ROUND(MIN({cout},{cout}/{duree}*({jours}/360+" + i + ")),2)"; } });
+    if (!non) col.push({ cle: "cumulDotation", nom: "Amortissements cumulés", format: "eur", formule: function (l, i) { return l.sortie ? "ROUND(MIN({cout},{cout}/{duree}*{joursSortie}/360),2)" : "ROUND(MIN({cout},{cout}/{duree}*({jours}/360+" + i + ")),2)"; } });
     col.push({ cle: "cible", nom: "Reprises cumulées", format: "eur", formule: function (l, i) { return non ? "ROUND({sub}*" + (i + 1) + "/{nb},2)" : "ROUND({sub}*[cumulDotation]/{cout},2)"; } },
-      { cle: "reprise", nom: "Reprise de l'exercice", format: "eur", formule: function (l, i) { return l.avant ? "0" : l.rattrapage || !i ? "[cible]" : "[cible]-[<cible]"; } },
-      { cle: "nette", nom: "Reste à reprendre", format: "eur", formule: function (l) { return l.avant ? "{sub}" : "{sub}-[cible]"; } });
+      { cle: "reprise", nom: "Reprise de l'exercice", format: "eur", formule: function (l, i) { return l.avant ? "0" : l.sortie ? "{sub}" + (l.rattrapage || !i ? "" : "-[<cible]") : l.rattrapage || !i ? "[cible]" : "[cible]-[<cible]"; } },
+      { cle: "nette", nom: "Reste à reprendre", format: "eur", formule: function (l) { return l.avant ? "{sub}" : l.sortie ? "0" : "{sub}-[cible]"; } });
     var cum = 0;
     x.tableau({ cle: "p", totaux: ["reprise"], totalNom: "Total du plan", colonnes: col, lignes: L.map(function (l, i) {
       cum = non ? Math.round(d.montant * (i + 1) / nb) : Math.round(d.montant * l.cumulDotation / d.cout);
-      return { nom: dt(l.cloture) + (l === d.courant ? ", exercice étudié" : l.avant ? ", avant l'attribution" : ""), cumulDotation: l.cumulDotation, cible: cum, reprise: l.reprise, nette: l.avant ? d.montant : l.nette };
-    }), comment: (non ? "reprises cumulées = {sub} × rang de l'exercice ÷ {nb}" : "reprises cumulées = {sub} × amortissements cumulés ÷ {cout}") + " ; reprise = cumul de l'exercice moins cumul précédent." + (decale ? " Les reprises des exercices d'avant l'attribution sont rattrapées sur l'exercice d'attribution." : "") })
-      .etape("Quel montant pour l'exercice étudié ?", "C'est la ligne du plan qui correspond à la clôture.", "reprise")
+      return { nom: dt(l.cloture) + (l === d.courant ? ", exercice étudié" + (l.sortie ? ", sortie du bien" : "") : l.sortie ? ", sortie du bien" : l.avant ? ", avant l'attribution" : ""), cumulDotation: l.cumulDotation, cible: cum, reprise: l.reprise, sortie: l.sortie, avant: l.avant, rattrapage: l.rattrapage, nette: l.avant ? d.montant : l.nette };
+    }), comment: (non ? "reprises cumulées = {sub} × rang de l'exercice ÷ {nb}" : "reprises cumulées = {sub} × amortissements cumulés ÷ {cout}") + " ; reprise = cumul de l'exercice moins cumul précédent." + (decale ? " Les reprises des exercices d'avant l'attribution sont rattrapées sur l'exercice d'attribution." : "") + (S ? " L'année de la sortie, le cumul s'arrête au " + dt(S.date) + (S.solde ? " et la reprise comprend aussi le solde." : ".") : "") });
+    if (S && S.solde) x.etape("Que devient la part non reprise quand le bien sort ?", "Le bien n'est plus là pour porter la subvention : le reste passe en produit sur l'exercice de la sortie.", "solde")
+      .calcul("solde", "Solde à la sortie du bien", "{sub}-{p.cible." + L.length + "}", S.solde, "eur", "Subvention moins reprises cumulées à la sortie");
+    x.etape("Quel montant pour l'exercice étudié ?", "C'est la ligne du plan qui correspond à la clôture.", "reprise")
       .resultat("reprise", "Reprise de l'exercice", k >= 0 ? "{p.reprise." + (k + 1) + "}" : "0", k >= 0 ? L[k].reprise : 0, "eur", k >= 0 ? "Ligne " + (k + 1) + " du plan" : "Aucune ligne du plan pour cette clôture");
     return finit(x, c, [["reprise", k >= 0 ? L[k].reprise : 0, function (e) { return /^Reprise /.test(e.libelle); }], ["sub", d.montant, function (e) { return !/^Reprise /.test(e.libelle); }]], [non ? "PCG, art. 312-1, 2° : bien non amortissable, reprise sur la durée d'inaliénabilité, ou par dixième à défaut." : "PCG, art. 312-1, 1° : bien amortissable, reprise sur la même durée et au même rythme que l'amortissement.",
-      "PCG, art. 213-6 : la subvention ne réduit pas le coût du bien."]);
+      "PCG, art. 213-6 : la subvention ne réduit pas le coût du bien."].concat(S && S.solde ? ["BOI-BIC-PDSTK-10-30-10-20, § 130 : en cas de cession, le solde non rapporté est compris dans le bénéfice imposable."] : []));
   };
 
   R["revalorisation-loyer"] = function (d, c) {
-    var dec = "ROUND({ancien}*{inouv}/{ibase},2)";
-    var x = classeur(c, { titre: "Revalorisation de loyer", onglet: "Revalorisation loyer", fichier: ["Revalorisation loyer", d.fin.slice(6), d.dossier], dossier: d.dossier, infos: [["Loyer", d.produit ? "Perçu (produit)" : "Versé (charge)"], ["Indice du bail", d.serie.nom + ", trimestre T" + d.t], ["Période provisionnée", "du " + d.revision + " au " + d.fin]],
-      question: "Le loyer aurait dû être révisé au " + d.revision + " : quel complément reste à enregistrer ?", reponse: "total", reponseNom: "complément à provisionner, HT" });
-    x.donnee("ancien", "Loyer avant révision", d.ancienLoyer, "eur", "Loyer comptabilisé").donnee("ibase", "Indice de base", d.iBase, "dec", "Publié par l'Insee : " + d.nomIndices).donnee("inouv", "Nouvel indice", d.iNouveau, "dec", "Même trimestre, année suivante");
+    var dec = "ROUND({ancien}*{inouv}/{ibase},2)", P = d.retard > 1 ? d.paliers : null;   // P : révisions rattrapées, de la plus récente à la plus ancienne
+    var x = classeur(c, { titre: "Revalorisation de loyer", onglet: "Revalorisation loyer", fichier: ["Revalorisation loyer", d.fin.slice(6), d.dossier], dossier: d.dossier, infos: [["Loyer", d.produit ? "Perçu (produit)" : "Versé (charge)"], ["Indice du bail", d.serie.nom + ", trimestre T" + d.t], ["Période provisionnée", "du " + d.debut + " au " + d.fin]],
+      question: (P ? "Le loyer n'est plus révisé depuis " + d.retard + " ans" : "Le loyer aurait dû être révisé au " + d.revision) + " : quel complément reste à enregistrer ?", reponse: "total", reponseNom: "complément à provisionner, HT" });
+    x.donnee("ancien", "Loyer avant révision", d.ancienLoyer, "eur", "Loyer comptabilisé").donnee("ibase", "Indice de base", d.iBase, "dec", "Publié par l'Insee : " + d.nomIndices).donnee("inouv", "Nouvel indice", d.iNouveau, "dec", P ? "Même trimestre, " + d.retard + " ans après" : "Même trimestre, année suivante");
     if (d.tva) x.donnee("tva", "TVA du complément", d.tva, "eur", "Calculée par l'outil sur le total HT");
     x.etape("De combien l'indice a-t-il varié ?", "Le bail lie le loyer à un indice publié. Le loyer suit sa variation, à la hausse comme à la baisse.", "var")
       .calcul("var", "Variation de l'indice", "{inouv}/{ibase}-1", (d.iNouveau / d.iBase - 1) * 10000, "pct", "{inouv} ÷ {ibase} − 1")
-      .etape("Quel est le nouveau loyer ?", "On applique à l'ancien loyer le rapport des deux indices.", "nouveau").calcul("nouveau", "Loyer révisé, HT", dec, d.nouveauLoyer)
-      .etape("Quels loyers sont restés à l'ancien montant ?", "Chaque loyer enregistré après la date de révision à l'ancien prix laisse une différence à constater.", "l.complement.total")
+      .etape("Quel est le nouveau loyer ?", "On applique à l'ancien loyer le rapport des deux indices.", "nouveau").calcul("nouveau", "Loyer révisé, HT", dec, d.nouveauLoyer);
+    if (P) x.etape("Quel loyer pour chaque révision oubliée ?", "Le loyer aurait dû changer chaque année. Entre deux révisions, il suit l'indice de la dernière.", P.length + " révisions")
+      .tableau({ cle: "r", colonnes: [{ cle: "nom", nom: "Indice" }, { cle: "depuis", nom: "À partir du", format: "date" }, { cle: "indice", nom: "Valeur", format: "dec", fixe: true }, { cle: "loyer", nom: "Loyer révisé", format: "eur", formule: "ROUND({ancien}*[indice]/{ibase},2)" }], lignes: P, comment: "loyer révisé = loyer avant révision × indice ÷ indice de base." });
+    var du = P ? function (l) { return "{r.loyer." + (l.rangPalier + 1) + "}"; } : function () { return "{nouveau}"; };
+    x.etape("Quels loyers sont restés à l'ancien montant ?", "Chaque loyer enregistré après la date de révision à l'ancien prix laisse une différence à constater.", "l.complement.total")
       .tableau({ cle: "l", totaux: ["montant", "complement"], totalNom: "Total", colonnes: [{ cle: "libelle", nom: "Libellé" }, { cle: "date", nom: "Date", format: "date" }, { cle: "montant", nom: "Comptabilisé", format: "eur" },
-        { cle: "revise", nom: "Loyer révisé", format: "eur", formule: "SIGN([montant])*{nouveau}" }, { cle: "complement", nom: "Complément", format: "eur", formule: "SIGN([montant])*MAX(0,{nouveau}-ABS([montant]))" }], lignes: d.lignes,
+        { cle: "revise", nom: "Loyer révisé", format: "eur", formule: function (l) { return "SIGN([montant])*" + du(l); } }, { cle: "complement", nom: "Complément", format: "eur", formule: function (l) { return "SIGN([montant])*MAX(0," + du(l) + "-ABS([montant]))"; } }], lignes: d.lignes,
         comment: "complément = loyer révisé moins loyer comptabilisé." })
       .etape("Quel montant provisionner ?", "La somme des différences appartient à l'exercice, même si la facture n'est pas encore émise.", "total")
       .resultat("total", "Provision HT au " + d.fin, "{l.complement.total}", d.total, "eur", "Somme des compléments");
@@ -196,6 +207,7 @@
       var tout = T.length === K.length, tt = T.reduce(function (t, i) { return t + K[i - 1].r.tva; }, 0), hh = T.reduce(function (t, i) { return t + K[i - 1].r.ht; }, 0);
       liens.push([tout ? "tva" : T.map(function (i) { return "{p.tva." + i + "}"; }).join("+"), tt, function (e) { return sien(e) && auDebit(e) === (sens > 0); }], [tout ? "ttc" : plus(T), hh + tt, function (e) { return sien(e) && auDebit(e) !== (sens > 0); }]);
     });
+    x.attention((d.aVoir || []).concat((d.ecartees || []).map(function (k) { return "Non retenue, à vérifier : " + (k.f.libelle || "facture " + k.f.compte) + ", facturée sur un seul jour ; elle donnerait " + eu(k.r.ht) + " HT."; })));
     return finit(x, c, liens, ["PCG, compte 408 : factures non parvenues ; 44586 : TVA sur factures non parvenues."]);
   };
 
@@ -204,7 +216,10 @@
     var ttc = d.principal + d.secondaire + d.tva, produit = d.sens === "produit";
     var x = classeur(c, { titre: "Abonnement mensuel", onglet: "Abonnement mensuel", fichier: ["Abonnement mensuel", d.tiers], infos: [["Tiers", d.tiers], ["Nature", produit ? "Produit" : "Charge"], ["Première date", dt(d.date)]],
       question: "Quelle écriture passer chaque mois pour cet abonnement, et quel total sur la période ?", reponse: "total", reponseNom: "total TTC de la période" });
-    x.donnee("principal", "Montant principal HT", d.principal, "eur", "Bail, contrat ou facture").donnee("secondaire", "Montant secondaire HT", d.secondaire, "eur", "Charges ou complément, si le contrat en prévoit").donnee("tva", "TVA", d.tva, "eur", "Facture du mois").donnee("nb", "Nombre de mois", d.nb, "nb", "Période à générer");
+    x.donnee("principal", "Montant principal HT", d.principal, "eur", "Bail, contrat ou facture").donnee("secondaire", "Montant secondaire HT", d.secondaire, "eur", "Charges ou complément, si le contrat en prévoit");
+    if (d.taux) x.donnee("taux", "Taux de TVA", d.taux, "pct", "Facture du mois"); else x.donnee("tva", "TVA", d.tva, "eur", "Facture du mois");
+    x.donnee("nb", "Nombre de mois", d.nb, "nb", "Période à générer");
+    if (d.taux) x.etape("Quelle TVA chaque mois ?", "La TVA se calcule sur le montant HT du mois, charges comprises.", "tva").calcul("tva", "TVA du mois", "ROUND(({principal}+{secondaire})*{taux},2)", d.tva);
     x.etape("Combien le tiers " + (produit ? "doit-il" : "facture-t-il") + " chaque mois ?", "Le compte du tiers porte le TTC : c'est ce qui sera " + (produit ? "encaissé" : "payé") + ".", "ttc").calcul("ttc", "Montant TTC du mois", "{principal}+{secondaire}+{tva}", ttc)
       .etape("Dans quel sens enregistrer ?", produit ? "Un produit s'inscrit au crédit ; le client doit le TTC, au débit." : "Une charge s'inscrit au débit ; la dette envers le fournisseur, au crédit.", produit ? "Tiers au débit" : "Tiers au crédit")
       .texte(produit ? "Débit : tiers, TTC. Crédit : produits HT et TVA collectée." : "Débit : charges HT et TVA déductible. Crédit : tiers, TTC.")
@@ -220,22 +235,27 @@
     x.donnee("montant", "Rémunération mensuelle", d.montant, "eur", "Décision des associés").donnee("nb", "Nombre de mois", d.nb, "nb", "Période à générer");
     if (prov) x.donnee("taux", "Cotisations en % de la rémunération", d.taux, "pct", d.tauxCalcule ? "Barème des indépendants " + d.annee + ", pour douze mois de cette rémunération" : "Saisi dans l'outil");
     x.etape("Que verse-t-on au gérant ?", "La rémunération est une charge de la société. Elle est inscrite chaque mois sur le compte du gérant, qui la retire quand il veut.", "remun").calcul("remun", "Rémunération de la période", "{montant}*{nb}", d.montant * d.nb)
-      .etape("Quelles cotisations prévoir ?", "Les cotisations du gérant sont appelées plus tard, puis régularisées. Les provisionner chaque mois évite de découvrir la charge à la clôture.", prov ? "charges" : "Non provisionnées");
+      .etape("Quelles cotisations prévoir ?", "Les cotisations du gérant sont appelées plus tard, puis régularisées. " + (d.solde ? "À la clôture, on calcule celles de l'exercice entier, pour les rattacher à la bonne année." : "Les provisionner chaque mois évite de découvrir la charge à la clôture."), prov ? "charges" : "Non provisionnées");
     if (prov) x.calcul("charges", "Cotisations du mois", "ROUND({montant}*{taux},2)", d.charges).calcul("cotis", "Cotisations de la période", "{charges}*{nb}", d.charges * d.nb);
     else x.texte("La provision des cotisations n'est pas demandée dans l'outil : seule la rémunération est enregistrée.");
+    if (d.solde) x.donnee("appels", "Appels Urssaf déjà en charges", d.solde.appels, "eur", "Comptabilité de l'exercice, hors régularisation de l'année précédente")
+      .etape("Que reste-t-il à provisionner à la clôture ?", "Les appels Urssaf de l'exercice sont déjà en charges. Provisionner toutes les cotisations les compterait deux fois : on ne passe que la différence.", "solde")
+      .calcul("solde", d.solde.reste < 0 ? "Trop appelé, à retirer des charges" : "Reste à provisionner", "{cotis}-{appels}", d.solde.reste, "eur", d.solde.reste < 0 ? "{cotis} − {appels}. Négatif : l'écriture est inversée" : "{cotis} − {appels}", true);
     x.etape("Quel est le coût pour la société ?", "Le coût réel est la rémunération plus les cotisations.", "total").resultat("total", "Coût total de la période", prov ? "{remun}+{cotis}" : "{remun}", (d.montant + (prov ? d.charges : 0)) * d.nb);
-    return finit(x, c, [["montant", d.montant, function (e) { return !/^Charges sociales|[ -]Charges sociales gérance/.test(e.libelle); }]].concat(prov ? [["charges", d.charges, function (e) { return /Charges sociales gérance/.test(e.libelle); }]] : []), []);
+    var social = function (e) { return / - (Charges sociales gérance|Solde charges sociales) \S+$/.test(e.libelle); };
+    return finit(x, c, [["montant", d.montant, function (e) { return !social(e); }]].concat(d.solde ? [["solde", d.solde.reste, social]] : prov ? [["charges", d.charges, social]] : []), []);
   };
 
   // ==================== TVA ====================
   R["tva-annee"] = function (d, c) {
-    var J = d.journaux.map(function (j) { return clone(j, { retenu: d.retenus.indexOf(j.nom) >= 0 ? "Oui" : "Non", net: d.collectee ? j.credit - j.debit : j.debit - j.credit }); }), a = d.collectee ? "credit" : "debit", b = d.collectee ? "debit" : "credit";
+    var N = d.comptes.length, P = N > 1 && d.detail, J = (P ? d.detail : d.journaux).map(function (j) { return clone(j, { retenu: (P ? j.retenu : d.retenus.indexOf(j.nom) >= 0) ? "Oui" : "Non", net: d.collectee ? j.credit - j.debit : j.debit - j.credit }); }), a = d.collectee ? "credit" : "debit", b = d.collectee ? "debit" : "credit";
     var x = classeur(c, { titre: d.nomTva + " de l'année", onglet: "TVA de l'année", fichier: [d.nomTva + " annee", d.dossier], dossier: d.dossier, infos: [["Période", d.periode], ["Lignes retenues", String(d.nb)]],
       question: "Quel montant de " + d.nomTva + " l'année a-t-elle réellement produit, sans les écritures de déclaration ?", reponse: "euro", reponseNom: "à l'euro, comme sur la déclaration" });
-    x.tableau({ cle: "j", titre: "Total du compte, journal par journal", colonnes: [{ cle: "nom", nom: "Journal" }, { cle: "retenu", nom: "Retenu ?", choix: true }, { cle: "lignes", nom: "Lignes", format: "nb" }, { cle: "debit", nom: "Débit", format: "eur" }, { cle: "credit", nom: "Crédit", format: "eur" }], lignes: J });
-    x.etape("Quels journaux garder ?", "Les déclarations de TVA soldent le compte chaque mois. Il faut les écarter, sinon le compte paraît vide. On garde les achats, les ventes et les autres journaux d'activité.", d.retenus.length + " sur " + J.length)
-      .texte("Changez « Oui » ou « Non » dans la partie 30 pour retenir ou écarter un journal.", true)
-      .etape("Quel est le solde des journaux retenus ?", d.collectee ? "La TVA collectée naît au crédit ; les avoirs la diminuent au débit." : "La TVA déductible naît au débit ; les avoirs la diminuent au crédit.", "total")
+    x.tableau({ cle: "j", titre: P ? "Total par journal et par compte" : "Total du compte, journal par journal", colonnes: [{ cle: "nom", nom: "Journal" }].concat(P ? [{ cle: "compte", nom: "Compte" }] : [], [{ cle: "retenu", nom: "Retenu ?", choix: true }, { cle: "lignes", nom: "Lignes", format: "nb" }, { cle: "debit", nom: "Débit", format: "eur" }, { cle: "credit", nom: "Crédit", format: "eur" }]), lignes: J });
+    x.etape("Quels journaux garder ?", "Les déclarations de TVA soldent le compte chaque mois. Il faut les écarter, sinon le compte paraît vide. On garde les achats, les ventes et les autres journaux d'activité.", d.retenus.length + " sur " + d.journaux.length)
+      .texte("Changez « Oui » ou « Non » dans la partie 30 pour retenir ou écarter " + (P ? "une ligne." : "un journal."), true);
+    if (P) x.etape("Quels comptes garder ?", d.collectee ? "Chaque compte de TVA collectée collé est retenu, sauf s'il a été décoché." : d.immoRetenue ? d.immoRetenue.texte : "La TVA sur les immobilisations (44562) se suit à part : la mêler aux biens et services gonflerait le total.", d.comptesRetenus.length + " sur " + N);
+    x.etape("Quel est le solde des journaux retenus ?", d.collectee ? "La TVA collectée naît au crédit ; les avoirs la diminuent au débit." : "La TVA déductible naît au débit ; les avoirs la diminuent au crédit.", "total")
       .calcul("a", "Total des " + (d.collectee ? "crédits" : "débits") + " retenus", "SUMIF({j.retenu},\"Oui\",{j." + a + "})", d.collectee ? d.totC : d.totD, "eur", "Somme des lignes marquées « Oui »")
       .calcul("b", "− Total des " + (d.collectee ? "débits" : "crédits") + " retenus", "SUMIF({j.retenu},\"Oui\",{j." + b + "})", d.collectee ? d.totD : d.totC, "eur", "Somme des lignes marquées « Oui »")
       .calcul("total", "= " + d.nomTva + " de l'année", "{a}-{b}", d.total)
@@ -256,7 +276,31 @@
     return finit(x, c, [["tva", d.tva]], []);
   };
 
+  // Plusieurs biens : une ligne par bien, puis les reversements et les compléments, sans compensation.
+  function regularisationBiens(d, c) {
+    var an = d.cas === "annuelle", B = d.biens, deux = d.rev.biens.length && d.comp.biens.length, r = d.rev.biens.length || !d.comp.biens.length ? "rev" : "comp", TXT = { rev: ["TVA à reverser", "Reversement, ligne 15 de la CA3", "<0"], comp: ["TVA complémentaire à déduire", "Complément, ligne 21 de la CA3", ">0"] };
+    var x = classeur(c, { titre: "Régularisation de TVA : " + d.titre.toLowerCase(), onglet: "Régularisation TVA", fichier: ["Regularisation TVA", d.dE.a, d.dossier], dossier: d.dossier, infos: [["Biens", String(B.length)], [an ? "Année régularisée" : "Événement", an ? String(d.dE.a) : dt(d.dE)]],
+      question: "La TVA déduite à l'achat de ces biens doit-elle être en partie rendue, ou complétée ?", reponse: r + "D", reponseNom: d.sansObjet ? "aucune régularisation" : TXT[r][0], conclusion: d.sansObjet || (deux ? "S'y ajoute la TVA complémentaire à déduire : {compD}." : "") });
+    x.donnee("cn", an ? "Coefficient définitif de l'année" : "Coefficient après l'événement", d.coefApres, "pct", { cession: d.coefApres ? "Cession taxée : bien réputé affecté à une activité taxée" : "Cession exonérée : plus aucun droit à déduction", cessation: "Plus d'activité ouvrant droit à déduction" }[d.cas] || "Saisi dans l'outil")
+      .donnee("aE", an ? "Année régularisée" : "Année de l'événement", d.dE.a, "annee", "Date de l'événement");
+    if (an) x.donnee("adm", "Coefficient d'admission", d.admission, "pct", "Part de TVA que la loi permet de déduire pour ces biens");
+    x.tableau({ cle: "b", titre: "Biens concernés", totaux: ["tva"], totalNom: "Total", colonnes: [{ cle: "nom", nom: "Bien" }, { cle: "nature", nom: "Nature" }, { cle: "tva", nom: "TVA à l'achat", format: "eur" }, { cle: "coefInit", nom: "Part déduite", format: "pct" }, { cle: "aA", nom: "Année d'achat", format: "annee" }, { cle: "periode", nom: "Période (ans)", format: "nb" }],
+      lignes: B.map(function (b) { return clone(b, { nature: b.nature === "immeuble" ? "Immeuble" : "Meuble", aA: b.dA.a }); }) });
+    var de = function (k) { return function (l, i) { return k.replace(/@/g, String(i + 1)); }; };
+    x.etape("Où en est chaque bien, et combien corriger ?", "La déduction n'est acquise que peu à peu : cinq ans pour un meuble, vingt ans pour un immeuble, chaque année civile commencée comptant en entier. " + (an ? "On ne régularise que si l'écart dépasse 10 points, et seulement après l'année d'acquisition." : "On corrige les années qui restent."), B.length + (B.length > 1 ? " biens" : " bien"))
+      .tableau({ cle: "r", colonnes: [{ cle: "nom", nom: "Bien" }, { cle: "ecoulees", nom: an ? "Rang de l'année" : "Années écoulées", format: "nb", formule: de("{aE}-{b.aA.@}+1") }].concat(an ? [] : [{ cle: "restantes", nom: "Années restantes", format: "nb", formule: de("MAX(0,{b.periode.@}-[ecoulees])") }], [{ cle: "ecart", nom: "Écart de coefficient", format: "pct", formule: de("{cn}-{b.coefInit.@}") },
+        { cle: "regul", nom: "Régularisation", format: "eur", formule: de(an ? "IF(AND([ecoulees]>1,[ecoulees]<={b.periode.@},ROUND(ABS([ecart])/{adm},6)>10%),ROUND({b.tva.@}*[ecart]/{b.periode.@},2),0)" : "ROUND({b.tva.@}*[ecart]*[restantes]/{b.periode.@},2)") }]),
+        lignes: B.map(function (b) { return clone(b, { ecart: d.coefApres - b.coefInit }); }), comment: "régularisation = TVA à l'achat × écart de coefficient" + (an ? " ÷ période" : " × années restantes ÷ période") + ". Négative, elle se reverse." });
+    (deux ? ["rev", "comp"] : [r]).forEach(function (k) {
+      x.etape(k === "rev" ? "Quel montant reverser ?" : "Quel montant déduire en plus ?", deux ? "Reversements et compléments vont sur deux lignes de la CA3 : ils ne se compensent pas." : "On additionne les biens, puis on arrondit une seule fois à l'euro.", k + "D")
+        .calcul(k, "Total des biens", "ABS(SUMIF({r.regul},\"" + TXT[k][2] + "\",{r.regul}))", d[k].total, "eur", "Somme des régularisations " + (k === "rev" ? "négatives" : "positives"))
+        .resultat(k + "D", TXT[k][1], "ROUND({" + k + "},0)", d[k].declare, "eur", "Arrondi à l'euro le plus proche");
+    });
+    return finit(x, c, (deux ? ["rev", "comp"] : [r]).map(function (k) { return [k + "D", d[k].declare, function (e) { return /^Reversement/.test(e.libelle) === (k === "rev"); }]; }), d.refs);
+  }
+
   R["regularisation-tva"] = function (d, c) {
+    if (d.plusieurs) return regularisationBiens(d, c);
     var an = d.cas === "annuelle", s = d.sansObjet;
     var x = classeur(c, { titre: "Régularisation de TVA : " + d.titre.toLowerCase(), onglet: "Régularisation TVA", fichier: ["Regularisation TVA", d.dE ? d.dE.a : "", d.dossier], dossier: d.dossier, infos: [["Bien", d.nature === "immeuble" ? "Immeuble" : "Bien meuble"], ["Acquis le", dt(d.dA)], [an ? "Année régularisée" : "Événement", an ? String(d.dE.a) : dt(d.dE)]],
       question: "La TVA déduite à l'achat doit-elle être en partie rendue, ou complétée ?", reponse: "declare", reponseNom: s ? "aucune régularisation" : d.reversement ? "TVA à reverser" : "TVA complémentaire à déduire", conclusion: s || "" });
@@ -286,48 +330,56 @@
     if (loc) x.donnee("prixLoueur", "Prix d'achat TTC par le loueur", d.prixLoueur, "eur", "Contrat ou attestation du loueur").donnee("tauxAchat", "Taux du forfait d'un véhicule acheté", d.tauxAchat * 100, "pct", "Même véhicule, s'il avait été acheté");
     if (d.abattu) x.donnee("abat", "Abattement véhicule électrique", d.abatTaux * 100, "pct", d.ancien ? "Véhicule 100 % électrique" : "100 % électrique, éco-score atteint").donnee("abatMax", "Plafond de l'abattement", d.abatPlafond, "eur", "Montant de l'année");
     x.donnee("mois", "Mois de mise à disposition", d.mois, "nb", "Dates de remise et de retour du véhicule");
+    if (d.redevance) x.donnee("redevance", "Redevance payée par le salarié, par mois", d.redevance, "eur", "Bulletins de paie ou versements du salarié");
     x.etape("Que vaut l'usage privé pour une année entière ?", "Suivre chaque trajet serait lourd. La règle permet un forfait : un pourcentage du coût du véhicule.", "forfait").calcul("forfait", "Forfait annuel", "ROUND({base}*{taux},2)", d.forfait);
     if (loc) x.calcul("plafond", "Forfait si le véhicule avait été acheté", "ROUND({prixLoueur}*{tauxAchat},2)", d.plafond).calcul("brut", "Avantage annuel retenu", "MIN({forfait},{plafond})", d.brut, "eur", "Le plus petit des deux : louer ne doit pas coûter plus cher au salarié qu'un achat");
     else x.calcul("brut", "Avantage annuel", "{forfait}", d.brut);
     x.etape("Un abattement s'applique-t-il ?", "Un véhicule 100 % électrique bénéficie d'un abattement, limité à un montant par an.", d.abattu ? "abattement" : "Non");
     if (d.abattu) x.calcul("abattement", "− Abattement", "MIN(ROUND({brut}*{abat},2),{abatMax})", d.abattement, "eur", "{brut} × {abat}, dans la limite du plafond de l'année ({abatMax})").calcul("annuel", "= Avantage annuel après abattement", "{brut}-{abattement}", d.annuel);
     else x.texte("Aucun abattement : l'avantage annuel est repris tel quel.").calcul("annuel", "Avantage annuel après abattement", "{brut}", d.annuel);
-    x.etape("Combien pour la durée réelle ?", "Le forfait vaut pour douze mois. On le ramène au nombre de mois où le véhicule était disponible.", "montant").resultat("montant", "Avantage en nature " + d.annee, "ROUND({annuel}*{mois}/12,2)", d.montant);
+    x.etape("Combien pour la durée réelle ?", "Le forfait vaut pour douze mois. On le ramène au nombre de mois où le véhicule était disponible.", d.redevance ? "avant" : "montant");
+    if (d.redevance) x.calcul("avant", "Avantage de l'année, avant redevance", "ROUND({annuel}*{mois}/12,2)", d.avant)
+      .etape("Le salarié participe-t-il ?", "La redevance qu'il paie se déduit de l'avantage. Si elle le dépasse, il n'y a plus d'avantage.", "montant")
+      .calcul("deduite", "− Redevance du salarié", "MIN({avant},{redevance}*{mois})", d.deduite, "eur", "{redevance} × {mois} mois, dans la limite de l'avantage")
+      .resultat("montant", "Avantage en nature " + d.annee, "{avant}-{deduite}", d.montant).calcul("parMois", "Soit par mois", "ROUND({montant}/{mois},2)", d.parMois);
+    else x.resultat("montant", "Avantage en nature " + d.annee, "ROUND({annuel}*{mois}/12,2)", d.montant);
     return finit(x, c, [["montant", d.montant]], ["Arrêté du 25 février 2025 relatif à l'évaluation des avantages en nature ; règles antérieures maintenues pour les véhicules mis à disposition avant le 1er février 2025."]);
   };
 
   R["plafond-vehicule"] = function (d, c) {
     var e = d.ligne, L = d.lignes, i = L.indexOf(e), zero = { annuite: 0, nonDed: 0, prive: 0, reint: 0, deduit: 0 };
-    var x = classeur(c, { titre: "Plafond véhicule de tourisme " + d.exercice, onglet: "Plafond véhicule", fichier: ["Plafond vehicule", d.exercice, d.vehicule, d.dossier], dossier: d.dossier, infos: [["Véhicule", d.vehicule], ["Détention", d.achat ? "Achat" : "Location ou crédit-bail"], [d.achat ? "Acquis le" : "Loué depuis le", d.acq]],
-      question: "Quelle part du coût du véhicule n'est pas déductible en " + d.exercice + " ?", reponse: "reint", reponseNom: "à réintégrer, ligne 36 de la 2035" });
+    var x = classeur(c, { titre: "Plafond véhicule de tourisme " + d.exercice, onglet: "Plafond véhicule", fichier: ["Plafond vehicule", d.exercice, d.vehicule, d.dossier], dossier: d.dossier, infos: [["Véhicule", d.vehicule], ["Détention", d.achat ? "Achat" : "Location ou crédit-bail"], [d.achat ? "Acquis le" : "Loué depuis le", d.acq]].concat(d.is ? [["Société à l'IS, exercice clos en", d.cloture]] : []),
+      question: "Quelle part du coût du véhicule n'est pas déductible en " + d.exercice + " ?", reponse: "reint", reponseNom: d.is ? "à réintégrer au résultat fiscal" : "à réintégrer, ligne 36 de la 2035" });
     x.donnee("prix", "Prix TTC du véhicule", d.prix, "eur", d.achat ? "Facture d'achat" : "Prix d'achat du bailleur").donnee("plafond", "Plafond de déduction", d.plafond === null ? d.prix : d.plafond, "eur", d.plafond === null ? "Pas de plafond : véhicule d'avant le 2 juin 2004" : "Barème selon le CO₂ (" + d.co2 + " g/km) et l'année : " + d.regle)
-      .donnee("duree", "Durée d'amortissement (ans)", d.duree || 5, "nb", d.achat ? "Plan d'amortissement" : "Celle du bailleur").donnee("pro", "Usage professionnel", d.pro, "pct", "Relevé des kilomètres");
+      .donnee("duree", "Durée d'amortissement (ans)", d.duree || 5, "nb", d.achat ? "Plan d'amortissement" : "Celle du bailleur");
+    if (!d.is) x.donnee("pro", "Usage professionnel", d.pro, "pct", "Relevé des kilomètres");   // société à l'IS : pas de part privée
     if (!d.achat) x.donnee("loyers", "Loyers de l'exercice", e.annuite, "eur", "Factures du bailleur").donnee("jours", "Jours de location dans l'exercice, sur 360", e.jours, "nb", "Dates du contrat, mois de 30 jours");
     x.etape("Quelle fraction du prix dépasse le plafond ?", "La loi limite la déduction des véhicules de tourisme selon leur pollution. La part du prix au-delà du plafond n'est jamais déductible.", "excedent").calcul("excedent", "Prix au-delà du plafond", "MAX(0,{prix}-{plafond})", d.excedent);
     if (d.achat) {
-      x.etape("Que devient chaque annuité d'amortissement ?", "On amortit le prix entier. De chaque annuité, on retire d'abord la part au-delà du plafond, puis la part d'usage privé sur ce qui reste.", "a.reint.total")
-        .tableau({ cle: "a", totaux: ["annuite", "nonDed", "prive", "reint"], totalNom: "Total", colonnes: [{ cle: "nom", nom: "Année" }, { cle: "jours", nom: "Jours, sur 360", format: "nb" },
+      x.etape("Que devient chaque annuité d'amortissement ?", d.is ? "On amortit le prix entier. De chaque annuité, on retire la part au-delà du plafond. L'usage privé du dirigeant s'évalue à part, en avantage en nature." : "On amortit le prix entier. De chaque annuité, on retire d'abord la part au-delà du plafond, puis la part d'usage privé sur ce qui reste.", "a.reint.total")
+        .tableau({ cle: "a", totaux: d.is ? ["annuite", "nonDed", "reint"] : ["annuite", "nonDed", "prive", "reint"],totalNom: "Total", colonnes: [{ cle: "nom", nom: "Année" }, { cle: "jours", nom: "Jours, sur 360", format: "nb" },
           { cle: "annuite", nom: "Annuité", format: "eur", formule: function (l, k) { var r = "{prix}" + (k ? "-SUM({a.annuite.1}:{a.annuite." + k + "})" : ""); return l.solde ? r : "MIN(" + r + ",ROUND({prix}*[jours]/(360*{duree}),2))"; } },
-          { cle: "nonDed", nom: "Au-delà du plafond", format: "eur", formule: "ROUND([annuite]*{excedent}/{prix},2)" }, { cle: "prive", nom: "Part privée", format: "eur", formule: "ROUND(([annuite]-[nonDed])*(1-{pro}),2)" },
-          { cle: "reint", nom: "À réintégrer", format: "eur", formule: "[nonDed]+[prive]" }, { cle: "deduit", nom: "Déduit", format: "eur", formule: "[annuite]-[reint]" }],
+          { cle: "nonDed", nom: "Au-delà du plafond", format: "eur", formule: "ROUND([annuite]*{excedent}/{prix},2)" }].concat(d.is ? [] : [{ cle: "prive", nom: "Part privée", format: "eur", formule: "ROUND(([annuite]-[nonDed])*(1-{pro}),2)" }],
+          [{ cle: "reint", nom: "À réintégrer", format: "eur", formule: d.is ? "[nonDed]" : "[nonDed]+[prive]" }, { cle: "deduit", nom: "Déduit", format: "eur", formule: "[annuite]-[reint]" }]),
           lignes: L.map(function (l, k) { var th = Math.round(d.prix * l.jours / (360 * d.duree)), reste = d.prix - somme(L.slice(0, k), "annuite"); return clone(l, { nom: String(l.annee) + (l === e ? ", exercice étudié" : ""), solde: l.annuite === reste && l.annuite > th }); }),
-          comment: "annuité = {prix} × jours ÷ (360 × {duree}) ; au-delà du plafond = annuité × {excedent} ÷ {prix} ; part privée = reste × (1 − {pro})." });
+          comment: "annuité = {prix} × jours ÷ (360 × {duree}) ; au-delà du plafond = annuité × {excedent} ÷ {prix}" + (d.is ? "." : " ; part privée = reste × (1 − {pro}).") });
       var w = e || zero;
       x.etape("Que reste-t-il pour l'exercice " + d.exercice + " ?", "On lit la ligne de l'exercice : ce qui est à réintégrer s'ajoute au résultat fiscal.", "reint")
-        .calcul("annuite", "Amortissement de l'exercice", e ? "{a.annuite." + (i + 1) + "}" : "0", w.annuite, "eur", "Tableau ci-dessus").resultat("reint", "À réintégrer", e ? "{a.reint." + (i + 1) + "}" : "0", w.reint, "eur", "Part au-delà du plafond + part privée")
+        .calcul("annuite", "Amortissement de l'exercice", e ? "{a.annuite." + (i + 1) + "}" : "0", w.annuite, "eur", "Tableau ci-dessus").resultat("reint", "À réintégrer", e ? "{a.reint." + (i + 1) + "}" : "0", w.reint, "eur", d.is ? "Part au-delà du plafond, à porter au tableau 2058-A (2033-B au régime simplifié)" : "Part au-delà du plafond + part privée")
         .calcul("deduit", "Charge réellement déduite", "{annuite}-{reint}", w.deduit);
       if (d.pv) {
         var p = d.pv;
-        x.etape("Quel résultat de cession ?", "La plus-value se calcule avec tous les amortissements, même la part non déduite, puis se réduit à la part professionnelle.", "imposable")
+        x.etape("Quel résultat de cession ?", "La plus-value se calcule avec tous les amortissements, même la part non déduite" + (d.is ? "." : ", puis se réduit à la part professionnelle."), "imposable")
           .calcul("cumul", "Amortissements jusqu'à la cession", "{a.annuite.total}", p.cumul, "eur", "Total du tableau").calcul("vnc", "Valeur nette", "{prix}-{cumul}", p.vnc)
-          .donnee("prixCession", "Prix de cession, le " + p.date, p.prix, "eur", "Acte ou facture de cession").calcul("brute", "Résultat de cession", "{prixCession}-{vnc}", p.brute).resultat("imposable", "Résultat de cession imposable", "ROUND({brute}*{pro},2)", p.imposable);
+          .donnee("prixCession", "Prix de cession, le " + p.date, p.prix, "eur", "Acte ou facture de cession").calcul("brute", "Résultat de cession", "{prixCession}-{vnc}", p.brute).resultat("imposable", "Résultat de cession imposable", d.is ? "{brute}" : "ROUND({brute}*{pro},2)", p.imposable);
         if (p.lt) x.calcul("ct", "Dont court terme", "MIN({imposable},ROUND({cumul}*{pro},2))", p.ct, "eur", "Dans la limite des amortissements professionnels").calcul("lt", "Dont long terme", "{imposable}-{ct}", p.lt);
       }
     } else {
       x.etape("Quelle part des loyers dépasse le plafond ?", "Le loyer rembourse l'amortissement du bailleur. La part qui correspond au prix au-delà du plafond n'est pas déductible.", "nonDed");
       if (e.estime) x.calcul("nonDed", "Part non déductible des loyers", "MIN({loyers},ROUND({excedent}*{jours}/(360*{duree}),2))", e.nonDed, "eur", "{excedent} ÷ {duree} × {jours} ÷ 360, dans la limite des loyers");
       else x.donnee("nonDed", "Part non déductible des loyers", e.nonDed, "eur", "Indiquée par le bailleur : ce montant prévaut sur une estimation");
-      x.etape("Et l'usage privé ?", "La part privée se calcule sur ce qui reste, après la part au-delà du plafond.", "prive").calcul("prive", "Part privée", "ROUND(({loyers}-{nonDed})*(1-{pro}),2)", e.prive, "eur", "({loyers} − {nonDed}) × (1 − {pro})")
+      if (d.is) x.etape("Combien réintégrer ?", "Une société à l'IS n'a pas de part privée : l'usage privé du dirigeant s'évalue à part, en avantage en nature.", "reint").resultat("reint", "À réintégrer", "{nonDed}", e.reint).calcul("deduit", "Loyers réellement déduits", "{loyers}-{reint}", e.deduit);
+      else x.etape("Et l'usage privé ?", "La part privée se calcule sur ce qui reste, après la part au-delà du plafond.", "prive").calcul("prive", "Part privée", "ROUND(({loyers}-{nonDed})*(1-{pro}),2)", e.prive, "eur", "({loyers} − {nonDed}) × (1 − {pro})")
         .etape("Combien réintégrer ?", "Les deux parts non déductibles s'ajoutent au résultat fiscal.", "reint").resultat("reint", "À réintégrer", "{nonDed}+{prive}", e.reint).calcul("deduit", "Loyers réellement déduits", "{loyers}-{reint}", e.deduit);
     }
     return finit(x, c, d.achat && e ? [["annuite", e.annuite]] : [], ["CGI, art. 39, 4 : plafond de déduction des véhicules de tourisme.", "BOI-BIC-AMT-20-40-50 : calcul pour les véhicules achetés et loués."]);
@@ -335,23 +387,25 @@
 
   // ==================== Recouvrement ====================
   R["penalites-retard"] = function (d, c) {
-    var T = d.r.tranches;
+    var T = d.r.tranches, bce = d.base === "bce", fixe = d.base === "fixe";
     var x = classeur(c, { titre: "Pénalités de retard", onglet: "Pénalités de retard", fichier: ["Penalites de retard", d.debiteur, d.dossier], dossier: d.dossier, infos: [["Client débiteur", d.debiteur], ["Échéance", dt(d.echeance)], ["Calcul arrêté au", dt(d.fin)]],
       question: "Combien réclamer au client pour son retard de paiement ?", reponse: "du", reponseNom: "somme due au titre du retard", conclusion: "Cette somme s'ajoute à la créance elle-même. Elle n'est pas soumise à la TVA." });
-    x.donnee("montant", "Montant en litige", d.montant, "eur", "Facture impayée").donnee("echeance", "Date d'échéance", d.echeance, "date", "Facture").donnee("fin", "Calcul arrêté au", d.fin, "date", "Date de la réclamation")
-      .donnee("multiple", "Multiple du taux légal", d.multiple / 100, "dec", d.client === "pro" ? "Conditions de vente ; trois fois au moins entre professionnels" : "Client particulier");
+    x.donnee("montant", "Montant en litige", d.montant, "eur", "Facture impayée").donnee("echeance", "Date d'échéance", d.echeance, "date", "Facture").donnee("fin", "Calcul arrêté au", d.fin, "date", "Date de la réclamation");
+    if (bce) x.donnee("majoration", "Majoration du taux de la BCE", 1000, "pct", "Code de commerce, art. L. 441-10 : 10 points, faute de taux prévu");
+    else if (fixe) x.donnee("fixe", "Taux annuel prévu", d.tauxFixe, "pct", "Contrat ou conditions de vente ; trois fois le taux légal au moins");
+    else x.donnee("multiple", "Multiple du taux légal", d.multiple / 100, "dec", d.client === "pro" ? "Conditions de vente ; trois fois au moins entre professionnels" : "Client particulier");
     if (d.avecIndemnite) x.donnee("factures", "Nombre de factures en retard", d.factures, "nb", "Factures impayées").donnee("forfait", "Indemnité par facture", Math.round(d.indemnite / d.factures), "eur", "Code de commerce, art. D. 441-5");
     x.etape("Combien de jours de retard ?", "Les intérêts courent du lendemain de l'échéance au jour du calcul.", "jours").calcul("jours", "Jours de retard", "{fin}-{echeance}", d.r.jours, "nb")
-      .etape("Quel taux pour chaque semestre ?", "Le taux légal change tous les six mois. On découpe donc le retard par semestre, chacun à son taux.", T.length + (T.length > 1 ? " semestres" : " semestre"))
+      .etape("Quel taux pour chaque semestre ?", bce ? "Aucun taux n'est prévu : la loi retient le taux de refinancement de la Banque centrale européenne, majoré de 10 points. Celui du 1er janvier vaut pour le premier semestre, celui du 1er juillet pour le second." : fixe ? "Le contrat fixe un taux unique. On découpe tout de même le retard par semestre, pour le comparer à trois fois le taux légal, le minimum permis." : "Le taux légal change tous les six mois. On découpe donc le retard par semestre, chacun à son taux.", T.length + (T.length > 1 ? " semestres" : " semestre"))
       .etape("Quels intérêts en résultent ?", "Montant × taux × jours ÷ 365, semestre par semestre.", "interets")
       .tableau({ cle: "s", totaux: ["jours", "interets"], totalNom: "Total", colonnes: [{ cle: "nom", nom: "Semestre" }, { cle: "debut", nom: "Du", format: "date" }, { cle: "fin", nom: "Au", format: "date" }, { cle: "jours", nom: "Jours", format: "nb", formule: "[fin]-[debut]+1" },
-        { cle: "legal", nom: "Taux légal", format: "pct" }, { cle: "applique", nom: "Taux appliqué", format: "pct", formule: "[legal]*{multiple}" }, { cle: "interets", nom: "Intérêts", format: "eur", formule: "ROUND({montant}*[applique]*[jours]/365,2)" }],
-        lignes: T.map(function (t) { return clone(t, { nom: (t.debut.m < 7 ? "1er" : "2e") + " semestre " + t.debut.a + (t.estime ? " (taux à contrôler)" : "") }); }), comment: "taux appliqué = taux légal × {multiple} ; intérêts = {montant} × taux appliqué × jours ÷ 365." })
+        { cle: "legal", nom: bce ? "Taux BCE" : "Taux légal", format: "pct" }, { cle: "applique", nom: "Taux appliqué", format: "pct", formule: bce ? "[legal]+{majoration}" : fixe ? "{fixe}" : "[legal]*{multiple}" }, { cle: "interets", nom: "Intérêts", format: "eur", formule: "ROUND({montant}*[applique]*[jours]/365,2)" }],
+        lignes: T.map(function (t) { return clone(t, { nom: (t.debut.m < 7 ? "1er" : "2e") + " semestre " + t.debut.a }); }), comment: "taux appliqué = " + (bce ? "taux BCE + {majoration}" : fixe ? "{fixe}" : "taux légal × {multiple}") + " ; intérêts = {montant} × taux appliqué × jours ÷ 365." })
       .calcul("interets", "Intérêts de retard", "{s.interets.total}", d.r.interets, "eur", "Somme des semestres")
       .etape("Une indemnité s'ajoute-t-elle ?", "Entre professionnels, chaque facture en retard ouvre droit à 40 € pour frais de recouvrement, sans avoir à les justifier.", d.avecIndemnite ? "indemnite" : "Non");
     if (d.avecIndemnite) x.calcul("indemnite", "+ Indemnité forfaitaire", "{factures}*{forfait}", d.indemnite); else x.texte("Pas d'indemnité forfaitaire retenue dans l'outil.");
     x.etape("Combien réclamer ?", "On ajoute les intérêts et l'indemnité.", "du").resultat("du", "= Total dû au titre du retard", d.avecIndemnite ? "{interets}+{indemnite}" : "{interets}", d.du);
-    return finit(x, c, [["du", d.du]], ["Code de commerce, art. L. 441-10 et D. 441-5 : pénalités de retard et indemnité forfaitaire entre professionnels.", "Taux d'intérêt légal publié chaque semestre (service-public.gouv.fr)."]);
+    return finit(x, c, [["du", d.du]], ["Code de commerce, art. L. 441-10 et D. 441-5 : pénalités de retard et indemnité forfaitaire entre professionnels.", bce ? "Taux des opérations principales de refinancement de la Banque centrale européenne (ecb.europa.eu), " + d.verifieLe + "." : "Taux d'intérêt légal, fixé par arrêté chaque semestre (service-public.gouv.fr), " + d.verifieLe + "."]);
   };
 
   // ==================== Impôts et taxes ====================
@@ -405,6 +459,14 @@
     x.etape("Sur quelles bases calculer ?", "Les 2 % portent sur toutes les recettes. Les deux autres déductions ne portent que sur les honoraires conventionnels, hors permanence des soins déjà exonérée.", "base")
       .calcul("rec", "Recettes retenues", "ROUND({recettes}" + q + ",2)", d.rec).calcul("base", "Honoraires conventionnels retenus", "ROUND(({conv}-{permanence})" + q + ",2)", d.base);
     if (D.DF) x.etape("Quels frais couvre l'abattement de 2 % ?", "Il remplace, sans justificatif, les petits frais : représentation, réception, cadeaux, blanchissage, petits déplacements.", "df").calcul("df", "Abattement de 2 % (case DF)", "ROUND({rec}*2%,2)", D.DF.montant);
+    if (d.nonRepris) x.etape("Peut-on reprendre l'abattement de 2 % ?", "Des frais inscrits en charges font renoncer à cet abattement : il n'entre pas dans la ligne 43, et un reclassement n'est pas proposé.", "Non")
+      .calcul("df", "Abattement de 2 %, non repris, frais en charges", "ROUND({rec}*2%,2)", d.df);
+    if (d.aPreciser) x.texte("À préciser : si les frais couverts sont en charges, cet abattement ne peut pas être repris.");
+    if (d.choix) {
+      var h = d.choix, fr = h.frais.map(function (f, i) { x.donnee("fr" + i, "Frais réels : " + f.nom, f.montant, "eur", (f.compte ? "Compte " + f.compte + ", " : "") + (d.enCharges ? "enregistrés en charges" : d.aPreciser ? "enregistrement à préciser" : "au compte de l'exploitant")); return "{fr" + i + "}"; }).join("+");
+      x.etape("Les 2 % sont-ils plus favorables que les frais réels ?", "Les deux modes s'excluent, pour l'année entière et pour tous les frais couverts. On compare l'abattement aux frais saisis.", "ecart")
+        .calcul("reel", "Frais réels saisis", d.quotePart ? "ROUND((" + fr + ")*{qp},2)" : fr, h.reel).calcul("ecart", h.nom, h.mieux === "reel" ? "{reel}-{df}" : "{df}-{reel}", h.ecart);
+    }
     if (D.DG) {
       x.etape("Quelle déduction complémentaire ?", "Les médecins conventionnés du secteur 1 déduisent 3 % de leurs honoraires conventionnels.", "dg").calcul("dg", "Déduction de 3 % (case DG)", "ROUND({base}*3%,2)", D.DG.montant)
         .etape("Quel forfait du groupe III ?", "Un barème donne un forfait selon les honoraires de l'année. Les salaires médicaux comptent pour choisir la tranche, puis réduisent le forfait.", "dh")
@@ -413,18 +475,20 @@
         .calcul("dh", "Forfait du groupe III (case DH)", "IF({base}=0,0,ROUND({forfait}*{jours}/360" + (d.salaires ? "*{annuelle}/{lecture}" : "") + ",2))", D.DH.montant, "eur", "{forfait} × {jours} ÷ 360" + (d.salaires ? " × {annuelle} ÷ {lecture}" : ""));
     }
     var k = ["DF", "DG", "DH"].filter(function (y) { return D[y]; }).map(function (y) { return "{" + y.toLowerCase() + "}"; });
-    x.etape("Quel total déclarer ?", "La 2035 se remplit en euros entiers : chaque case s'arrondit, puis on additionne.", "declare").calcul("total", "Total au centime", k.join("+"), d.total).resultat("declare", "Total de la ligne 43", k.map(function (y) { return "ROUND(" + y + ",0)"; }).join("+"), d.declare, "eur", "Somme des cases, chacune arrondie à l'euro");
-    return finit(x, c, [], ["BOI-BAREME-000025 : barème du groupe III.", "Guide fiscal 2035, n° 390, 391 et 560."]);
+    x.etape("Quel total déclarer ?", "La 2035 se remplit en euros entiers : chaque case s'arrondit, puis on additionne.", "declare").calcul("total", "Total au centime", k.join("+") || "0", d.total).resultat("declare", "Total de la ligne 43", k.map(function (y) { return "ROUND(" + y + ",0)"; }).join("+") || "0", d.declare, "eur", "Somme des cases, chacune arrondie à l'euro");
+    return finit(x, c, [], ["BOI-BAREME-000025 : barème du groupe III.", "Guide fiscal 2035, n° 390, 391 et 560."].concat(d.option2 ? ["BOI-BNC-SECT-40, § 130 et 140 : choix entre l'abattement de 2 % et les frais réels."] : []));
   };
 
   R["plus-values-is"] = function (d, c) {
     var S = d.S, tout = [], de = {};
     var suite = [["ct", "Court terme"], ["zero", "Long terme, 0 %"], ["t19", "Long terme, 19 %"], ["t15", "Long terme, 15 %"]];
     suite.forEach(function (s) { de[s[0]] = []; S[s[0]].forEach(function (y) { tout.push(clone(y, { sort: s[1] })); de[s[0]].push(tout.length); }); });
+    var amorties = tout.filter(function (y) { return y.brut; });
     var add = function (cle, pos) { return de[cle].map(function (i) { return pos ? "MAX(0,{p.pv." + i + "})" : "{p.pv." + i + "}"; }).join("+") || "0"; };
     var x = classeur(c, { titre: "Plus-values de cession, société à l'IS", onglet: "Plus-values IS", fichier: ["Plus-values IS", d.cloture ? d.cloture.a : "", d.dossier], dossier: d.dossier, infos: [["Exercice clos le", d.cloture ? dt(d.cloture) : ""]],
       question: "Quel impôt sur les sociétés les cessions de l'exercice entraînent-elles ?", reponse: "total", reponseNom: d.total < 0 ? "économie d'impôt" : "impôt correspondant aux cessions" });
-    x.donnee("taux", "Taux normal de l'IS", d.taux, "pct", "CGI, art. 219").tableau({ cle: "v", titre: "Cessions de l'exercice", colonnes: [{ cle: "nom", nom: "Bien cédé" }, { cle: "nature", nom: "Nature", large: 2 }, { cle: "date", nom: "Date" }, { cle: "prix", nom: "Prix", format: "eur" }, { cle: "vnc", nom: "Valeur fiscale", format: "eur" }], lignes: tout });
+    x.donnee("taux", "Taux normal de l'IS", d.taux, "pct", "CGI, art. 219").tableau({ cle: "v", titre: "Cessions de l'exercice", colonnes: [{ cle: "nom", nom: "Bien cédé" }, { cle: "nature", nom: "Nature", large: 2 }, { cle: "date", nom: "Date" }, { cle: "prix", nom: "Prix", format: "eur" }, { cle: "vnc", nom: "Valeur fiscale", format: "eur", formule: function (l) { var k = amorties.indexOf(l) + 1; return k ? "{a.brut." + k + "}-{a.amort." + k + "}" : null; } }], lignes: tout });
+    if (amorties.length) x.tableau({ cle: "a", titre: "Immobilisations amorties", colonnes: [{ cle: "nom", nom: "Bien cédé", large: 2 }, { cle: "brut", nom: "Valeur brute", format: "eur" }, { cle: "amort", nom: "Amortissements", format: "eur" }, { cle: "cptAmort", nom: "Compte d'amortissement", large: 2 }], lignes: amorties, comment: "valeur nette = valeur brute − amortissements, arrêtés à la date de cession. C'est la valeur fiscale du tableau précédent." });
     if (d.exo) x.donnee("val238", "Valeur des éléments cédés (branche complète)", d.valeur238, "eur", "Acte de cession");
     if (d.mvlt) x.donnee("mvlt", "Moins-values à long terme antérieures", d.mvlt, "eur", "Suivi des dix derniers exercices");
     x.etape("Que gagne ou perd la société sur chaque bien ?", "La plus-value est l'écart entre le prix de vente et la valeur du bien encore inscrite au bilan fiscal.", "p.pv.total")
@@ -452,7 +516,9 @@
     }
     x.etape("Quel impôt au total ?", "On additionne l'impôt de chaque secteur.", "total").resultat("total", d.total < 0 ? "= Économie d'impôt totale" : "= Impôt correspondant aux cessions", t.join("+"), d.total);
     var liens = []; tout.forEach(function (y, i) { // Titres de placement et de portefeuille : prix au débit, valeur au crédit, et l'écart. Autres biens : prix et valeur des deux côtés.
-      var net = y.nat === "place" || y.nat === "fcpr", lib = ("Cession " + y.nom).slice(0, 60), sien = function (cote) { return function (e) { return e.libelle === lib && e.date === y.date && (!cote || cote(e)); }; };
+      var net = y.nat === "place" || y.nat === "fcpr", lib = ("Cession " + y.nom).slice(0, 60), k = amorties.indexOf(y) + 1, sorti = function (e) { return !!k && (auDebit(e) ? e.compte === y.cptAmort : e.compte === y.compte); };
+      var sien = function (cote) { return function (e) { return e.libelle === lib && e.date === y.date && !sorti(e) && (!cote || cote(e)); }; }, sortie = function (cote) { return function (e) { return e.libelle === lib && e.date === y.date && sorti(e) && cote(e); }; };
+      if (k) liens.push(["a.brut." + k, y.brut, sortie(auCredit)], ["a.amort." + k, y.amort, sortie(auDebit)]);
       liens.push(["v.prix." + (i + 1), y.prix, sien(net && auDebit)], ["v.vnc." + (i + 1), y.vnc, sien(net && auCredit)]);
       if (net) liens.push(["p.pv." + (i + 1), y.pv, sien(y.pv < 0 ? auDebit : auCredit)]);
     });
@@ -480,22 +546,22 @@
     var L = d.lots, n = L.length, S = d.scen, C = d.regimes, der = L.reduce(function (a, l, i) { return l.qp ? i : a; }, 0), derP = n - 1, tx = d.taux, nomR = function (k) { return C.filter(function (r) { return r.cle === k; })[0].nom; };
     var autres = function (col, k) { var l = []; for (var i = 1; i <= k; i++) l.push("{m." + col + "." + i + "}"); return l.length ? "-" + l.join("-") : ""; };
     var x = classeur(c, { titre: "Marchand de biens : choix du régime de TVA", onglet: "Marchand de biens", fichier: ["Marchand de biens", d.bien, d.dossier], dossier: d.dossier, infos: [["Opération", d.bien], ["Qualification", d.verdict]],
-      question: "Quel régime de TVA laisse le meilleur résultat, au même prix payé par l'acquéreur ?", reponse: d.meilleur + ".net", reponseNom: nomR(d.meilleur) + ", résultat net", conclusion: d.detail });
+      question: d.horsTaxe ? "Quel régime de TVA laisse le meilleur résultat, au même prix hors taxe, l'acquéreur récupérant la TVA ?" : "Quel régime de TVA laisse le meilleur résultat, au même prix payé par l'acquéreur ?", reponse: d.meilleur + ".net", reponseNom: nomR(d.meilleur) + ", résultat net", conclusion: d.detail });
     x.donnee("prixAchat", "Prix de l'acte", d.prixAchat, "eur", "Acte d'acquisition").donnee("dmto", "Droits de mutation", d.dmto, "eur", d.nomDmto).donnee("frais", "Autres frais sans TVA", d.fraisSansTva, "eur", "Décompte du notaire").donnee("hon", "Honoraires HT", d.honorairesHT, "eur", "Factures avec TVA à 20 %")
       .donnee("trav", "Travaux HT", d.travauxHT, "eur", "Devis ou factures").donnee("txTrav", "TVA des travaux", d.tauxTravaux, "pct", "Factures de travaux").donnee("autres", "Autres charges HT", d.autresHT, "eur", "Budget de l'opération").donnee("tvaAchat", "TVA de l'acquisition", d.tvaAchat, "eur", "Acte, si l'achat a porté la TVA")
       .donnee("chg", "Charges augmentatives du prix", d.charges, "eur", "Charges du vendeur payées par l'acquéreur").donnee("tx", "Taux de TVA de la vente", tx, "pct", "Taux applicable à la vente").donnee("regulP", "Part de TVA à reverser en cas d'exonération", d.pctRegul, "pct", "Droit à déduction perdu")
-      .tableau({ cle: "l", titre: "Lots vendus", totaux: ["prix", "qp"], totalNom: "Total", colonnes: [{ cle: "nom", nom: "Lot" }, { cle: "prix", nom: "Prix de vente", format: "eur" }, { cle: "qp", nom: "Part de l'achat", format: "pct" }], lignes: L });
+      .tableau({ cle: "l", titre: "Lots vendus", totaux: ["prix", "qp"], totalNom: "Total", colonnes: [{ cle: "nom", nom: "Lot" }, { cle: "prix", nom: d.horsTaxe ? "Prix de vente HT" : "Prix de vente", format: "eur" }, { cle: "qp", nom: "Part de l'achat", format: "pct" }], lignes: L });
     x.etape("Quel régime la loi permet-elle ?", "Tout dépend de l'état de l'immeuble à la revente : neuf, il est taxé sur le prix total ; ancien, il est exonéré, ou taxé sur option.", C.filter(function (r) { return S[r.cle].statut !== "exclu"; }).map(function (r) { return r.nom; }).join(" ou "))
       .etape("Quel est le coût de l'opération ?", "Tous les coûts comptent dans le résultat. Mais seuls le prix, les droits et les frais sans TVA entrent dans le prix d'achat de la marge.", "cout")
       .calcul("baseAchat", "Prix d'achat retenu pour la marge", "{prixAchat}+{dmto}+{frais}", d.baseAchat).calcul("cout", "Coût de revient HT", "{baseAchat}+{hon}+{trav}+{autres}", d.coutHT)
       .calcul("tvaHon", "TVA sur honoraires", "ROUND({hon}*20%,2)", d.tvaHon).calcul("tvaTrav", "TVA sur travaux", "ROUND({trav}*{txTrav},2)", d.tvaTrav).calcul("deductible", "TVA déductible sur les dépenses", "{tvaHon}+{tvaTrav}+{tvaAchat}", S.exo.deductible)
-      .etape("Quelle marge sur chaque lot ?", "La marge se calcule lot par lot : la perte d'un lot ne réduit pas la marge d'un autre. La TVA est comprise dans la marge.", "m.tvaMarge.total")
+      .etape("Quelle marge sur chaque lot ?", "La marge se calcule lot par lot : la perte d'un lot ne réduit pas la marge d'un autre. " + (d.horsTaxe ? "La TVA s'ajoute à la marge, car le prix est hors taxe." : "La TVA est comprise dans la marge."), "m.tvaMarge.total")
       .tableau({ cle: "m", totaux: ["ttc", "achat", "tvaMarge", "tvaTotal"], totalNom: "Total", colonnes: [{ cle: "nom", nom: "Lot" }, { cle: "charges", nom: "Charges réparties", format: "eur", formule: function (l, i) { return !l.charges && !d.charges ? "0" : i === derP ? "{chg}" + autres("charges", i) : "ROUND({chg}*{l.prix." + (i + 1) + "}/{l.prix.total},2)"; } },
-        { cle: "ttc", nom: "Prix TTC", format: "eur", formule: function (l, i) { return "{l.prix." + (i + 1) + "}+[charges]"; } }, { cle: "achat", nom: "Prix d'achat retenu", format: "eur", formule: function (l, i) { return !l.qp ? "0" : i === der ? "{baseAchat}" + autres("achat", i) : "ROUND({baseAchat}*{l.qp." + (i + 1) + "},2)"; } },
-        { cle: "marge", nom: "Marge TTC", format: "eur", formule: "[ttc]-[achat]" }, { cle: "tvaMarge", nom: "TVA sur marge", format: "eur", formule: "ROUND(MAX(0,[marge])*{tx}/(1+{tx}),2)" }, { cle: "tvaTotal", nom: "TVA sur prix total", format: "eur", formule: "ROUND([ttc]*{tx}/(1+{tx}),2)" }],
-        lignes: L.map(function (l) { return clone(l, { ttc: l.prix + l.charges }); }), comment: "marge = prix TTC − prix d'achat retenu ; TVA comprise dans un montant TTC = montant ÷ (1 + {tx}) × {tx} ; une marge négative ne porte pas de TVA." })
-      .etape("Que donne chaque régime ?", "On garde le même prix pour l'acquéreur et on compare. La TVA collectée réduit le chiffre d'affaires ; une vente exonérée oblige à rendre la TVA déduite.", d.meilleur + ".net");
-    var g = function (cle, nom, f, comment, fort) { return { cle: cle, nom: nom, formule: f, valeur: function (k) { return cle === "prix" ? d.prixTotal + d.charges : cle === "coutR" ? d.coutHT : S[k.cle][cle]; }, comment: comment, fort: fort }; }, p = function (t) { return function (k) { return t.replace(/@/g, k.cle + "."); }; };
+        { cle: "ttc", nom: d.horsTaxe ? "Prix HT" : "Prix TTC", format: "eur", formule: function (l, i) { return "{l.prix." + (i + 1) + "}+[charges]"; } }, { cle: "achat", nom: "Prix d'achat retenu", format: "eur", formule: function (l, i) { return !l.qp ? "0" : i === der ? "{baseAchat}" + autres("achat", i) : "ROUND({baseAchat}*{l.qp." + (i + 1) + "},2)"; } },
+        { cle: "marge", nom: d.horsTaxe ? "Marge HT" : "Marge TTC", format: "eur", formule: "[ttc]-[achat]" }, { cle: "tvaMarge", nom: "TVA sur marge", format: "eur", formule: "ROUND(MAX(0,[marge])*{tx}" + (d.horsTaxe ? "" : "/(1+{tx})") + ",2)" }, { cle: "tvaTotal", nom: "TVA sur prix total", format: "eur", formule: "ROUND([ttc]*{tx}" + (d.horsTaxe ? "" : "/(1+{tx})") + ",2)" }],
+        lignes: L.map(function (l) { return clone(l, { ttc: l.prix + l.charges }); }), comment: d.horsTaxe ? "marge HT = prix HT − prix d'achat retenu ; TVA = montant HT × {tx} ; une marge négative ne porte pas de TVA." : "marge = prix TTC − prix d'achat retenu ; TVA comprise dans un montant TTC = montant ÷ (1 + {tx}) × {tx} ; une marge négative ne porte pas de TVA." })
+      .etape("Que donne chaque régime ?", (d.horsTaxe ? "L'acquéreur récupère la TVA : on garde le même prix hors taxe, et la TVA s'y ajoute. Une vente exonérée" : "On garde le même prix pour l'acquéreur et on compare. La TVA collectée réduit le chiffre d'affaires ; une vente exonérée") + " oblige à rendre la TVA déduite.", d.meilleur + ".net");
+    var g = function (cle, nom, f, comment, fort) { return { cle: cle, nom: nom, formule: f, valeur: function (k) { return cle === "prix" ? S[k.cle].prix + d.charges : cle === "coutR" ? d.coutHT : S[k.cle][cle]; }, comment: comment, fort: fort }; }, p = function (t) { return function (k) { return t.replace(/@/g, k.cle + "."); }; };
     x.grille({ nom: "Régime", colonnes: C, lignes: [
       { cle: "statut", nom: "Applicable ?", format: "txt", valeur: function (k) { return { droit: "De plein droit", option: "Sur option", reserve: "Sous réserve", exclu: "Non applicable" }[S[k.cle].statut]; }, comment: "Selon la qualification de l'opération" },
       { titre: "TVA à verser au Trésor" },
@@ -504,7 +570,7 @@
       g("regul", "+ TVA déduite à reverser", function (k) { return k.cle === "exo" ? "ROUND({exo.deductible}*{regulP},2)" : "0"; }, "Vente exonérée seulement : {deductible} × {regulP}"),
       g("nette", "= TVA nette à verser", p("{@collectee}-{@deductible}+{@regul}"), "Collectée − déductible + à reverser", true),
       { titre: "Résultat de l'opération" },
-      g("prix", "Prix payé par l'acquéreur", p("{m.ttc.total}"), "Identique dans les trois régimes"),
+      g("prix", "Prix payé par l'acquéreur", p(d.horsTaxe ? "{m.ttc.total}+{@collectee}" : "{m.ttc.total}"), d.horsTaxe ? "Prix hors taxe + TVA, que l'acquéreur récupère si elle figure dans l'acte" : "Identique dans les trois régimes"),
       g("caHT", "= Chiffre d'affaires HT", p("{@prix}-{@collectee}"), "Prix − TVA collectée", true),
       g("coutR", "− Coût de revient HT", p("{cout}"), "{cout}"),
       g("resultat", "= Résultat de l'opération", p("{@caHT}-{@coutR}-{@regul}"), "Chiffre d'affaires − coût − TVA à reverser, qui devient une charge", true),
@@ -512,9 +578,9 @@
       g("net", "= Résultat net", p("{@resultat}-{@is}"), "Résultat − impôt", true)] });
     // Régime de l'écriture, lu sur sa ligne de TVA. Une ligne de vente par lot : son prix moins sa TVA.
     var E = c.ecritures, tvaE = E.length > n + 1 ? E[n + 1] : null, col = !tvaE ? "" : /^TVA sur marge /.test(tvaE.libelle) ? "tvaMarge" : "tvaTotal";
-    var liens = [["l.prix.total", d.prixTotal, auDebit]];
+    var ht = d.horsTaxe, liens = [ht && col ? ["{l.prix.total}+{m." + col + ".total}", d.prixTotal + somme(L, col), auDebit] : ["l.prix.total", d.prixTotal, auDebit]];
     if (col) liens.push(["m." + col + ".total", somme(L, col), function (e) { return e === tvaE; }]);
-    L.forEach(function (l, i) { liens.push(["{l.prix." + (i + 1) + "}" + (col ? "-{m." + col + "." + (i + 1) + "}" : ""), l.prix - (col ? l[col] : 0), function (e) { return e === E[i + 1]; }]); });
+    L.forEach(function (l, i) { liens.push(["{l.prix." + (i + 1) + "}" + (col && !ht ? "-{m." + col + "." + (i + 1) + "}" : ""), l.prix - (col && !ht ? l[col] : 0), function (e) { return e === E[i + 1]; }]); });
     return finit(x, c, liens, ["CGI, art. 256, 257, 260 et 268 : TVA immobilière, option et TVA sur marge ; art. 261, 5 : exonération.", "BOI-TVA-IMM-10-20-10 : base de la TVA sur marge ; BOI-TVA-IMM-10-10-10-20 : immeuble redevenu neuf."]);
   };
 
@@ -574,6 +640,7 @@
       .etape("Comment les annuler ?", "On passe la même écriture en sens inverse : le débit devient un crédit, et le crédit un débit.", "i.dE.total")
       .tableau({ cle: "i", totaux: ["dE", "cE"], totalNom: "Total", colonnes: [{ cle: "libelle", nom: "Libellé", large: 2 }, { cle: "compte", nom: "Compte" }, { cle: "dE", nom: "Débit", format: "eur", formule: function (l, i) { return "{o.cO." + (i + 1) + "}"; } }, { cle: "cE", nom: "Crédit", format: "eur", formule: function (l, i) { return "{o.dO." + (i + 1) + "}"; } }], lignes: L, comment: "débit de l'extourne = crédit d'origine ; crédit de l'extourne = débit d'origine." })
       .etape("L'annulation est-elle complète ?", "L'écriture d'origine et son extourne doivent s'annuler exactement.", "ctl").resultat("ctl", "Contrôle, attendu à zéro", "ROUND({o.dO.total}-{o.cO.total}+{i.dE.total}-{i.cE.total},2)", 0, "eur", "Débits moins crédits, origine et extourne ensemble");
+    if (d.cote && d.cote.length) x.attention(d.cote.map(function (g) { return "Laissée de côté, non extournée : " + (g.lignes[0].libelle || "sans libellé") + " (" + g.lignes.map(function (l) { return l.compte; }).join(" / ") + "), " + eu(g.lignes.reduce(function (t, l) { return t + (l.debit || 0); }, 0)) + "."; }));
     return x.ecritures(c.ecritures, function (e, i) { return { debit: "{i.dE." + (i + 1) + "}", credit: "{i.cE." + (i + 1) + "}" }; }).attention(c.alertes);
   };
 
@@ -593,12 +660,12 @@
       question: "Quelles lignes du compte le règlement de " + eu(k.cible) + " solde-t-il ?", reponse: "somme", reponseNom: L.length + (L.length > 1 ? " lignes, total" : " ligne, total") });
     x.donnee("cible", "Règlement à retrouver", k.cible, "eur", k.reglement ? "Ligne du " + dt(k.reglement.date) + (k.reglement.libelle ? ", " + k.reglement.libelle : "") : "Saisi dans l'outil").donnee("solde", "Solde du compte avant lettrage", k.solde, "eur", "Débits moins crédits des lignes non lettrées");
     x.etape("Que cherche-t-on ?", "Un client paie souvent plusieurs factures en une fois, sans le préciser. On cherche les lignes dont la somme donne exactement le montant reçu.", "cible")
-      .etape("Quelles lignes donnent ce total ?", "L'outil essaie les combinaisons, des plus courtes aux plus longues. Voici celle qui est retenue.", "somme")
+      .etape("Quelles lignes donnent ce total ?", "L'outil essaie les combinaisons et place en tête les lignes citées dans le libellé du règlement, en dernier les factures postérieures au règlement. Voici celle qui est retenue." + (d.indice(s) ? " " + d.indice(s) + "." : ""), "somme")
       .tableau({ cle: "l", totaux: ["debit", "credit"], totalNom: "Total", colonnes: [{ cle: "libelle", nom: "Libellé", large: 2 }, { cle: "date", nom: "Date", format: "date" }, { cle: "journal", nom: "Journal" }, { cle: "piece", nom: "Pièce" }, { cle: "debit", nom: "Débit", format: "eur" }, { cle: "credit", nom: "Crédit", format: "eur" }], lignes: L })
       .resultat("somme", "Total de la combinaison", sg < 0 ? "{l.credit.total}-{l.debit.total}" : "{l.debit.total}-{l.credit.total}", s.somme * sg, "eur", sg < 0 ? "Crédits − débits" : "Débits − crédits")
       .etape("Le total est-il exact ?", "Un écart de quelques centimes peut être un arrondi ; un écart plus grand demande une explication.", "ecart").calcul("ecart", "Écart avec le règlement", "{somme}-{cible}", s.ecart * sg)
       .etape("Est-ce la seule réponse possible ?", "Plusieurs combinaisons peuvent donner le même total. Dans ce cas, le hasard ne suffit pas : on confirme avec le client ou son avis de paiement.", d.solutions.length > 1 ? d.solutions.length + " combinaisons" : "Oui, une seule");
-    if (d.solutions.length > 1) x.tableau({ cle: "a", colonnes: [{ cle: "nom", nom: "Combinaison" }, { cle: "nb", nom: "Lignes", format: "nb", fixe: true }, { cle: "total", nom: "Total", format: "eur", fixe: true }, { cle: "quoi", nom: "Détail", large: 4 }], lignes: d.solutions.slice(0, 20).map(function (y, i) { return { nom: "Combinaison " + (i + 1) + (i === d.choisie ? ", retenue" : ""), nb: y.lignes.length, total: Math.abs(y.somme), quoi: y.lignes.slice(0, 6).map(function (l) { return (l.piece || dt(l.date)) + " " + M().affiche(Math.abs(l.v)); }).join(" + ") + (y.lignes.length > 6 ? "…" : "") }; }) });
+    if (d.solutions.length > 1) x.tableau({ cle: "a", colonnes: [{ cle: "nom", nom: "Combinaison" }, { cle: "nb", nom: "Lignes", format: "nb", fixe: true }, { cle: "total", nom: "Total", format: "eur", fixe: true }, { cle: "quoi", nom: "Détail", large: 2 }, { cle: "indice", nom: "Indice", large: 2 }], lignes: d.solutions.slice(0, 20).map(function (y, i) { return { nom: "Combinaison " + (i + 1) + (i === d.choisie ? ", retenue" : ""), nb: y.lignes.length, total: Math.abs(y.somme), indice: d.indice(y), quoi: y.lignes.slice(0, 6).map(function (l) { return (l.piece || dt(l.date)) + " " + M().affiche(Math.abs(l.v)); }).join(" + ") + (y.lignes.length > 6 ? "…" : "") }; }) });
     return x.attention(c.alertes);
   };
 
@@ -722,7 +789,7 @@
     }
     x.etape("Que reste-t-il au dirigeant ?", vise ? "C'est ce que le dirigeant garde, tout payé. On le compare au revenu visé." : "C'est le seul montant qui compte pour comparer : ce que le dirigeant garde, tout payé.", "net");
     var N = [["", "Rémunération nette", s.remuneration]].concat(P.net.lignes.slice(1, -1)), f = "", ouvre = [];
-    N.forEach(function (l) { var k = t.cle(l[1]); if (!k) { k = "z" + ouvre.length; ouvre.push(1); x.donnee(k, l[1], l[2], "eur", "Montant du scénario retenu"); } f += (l[0] === "−" ? "-" : f ? "+" : "") + "{" + k + "}"; });
+    N.forEach(function (l) { var k = t.cle(l[1]); if (!k) { k = "z" + ouvre.length; ouvre.push(1); x.donnee(k, l[1], l[2], "eur", "Montant du scénario retenu"); t.retient(l[1], k, l[2]); } f += (l[0] === "−" ? "-" : f ? "+" : "") + "{" + k + "}"; });
     x.resultat("net", "Revenu disponible", f, s.net);
     if (!cherche || !s.dividende) x.calcul("mois", "Soit par mois", "ROUND({net}/12,2)", Math.round(s.net / 12));   // sinon, c'est le revenu visé, déjà donné par mois
     t.retient("Revenu disponible", "net", s.net);
@@ -731,13 +798,25 @@
       var moins = MR.repartition(s.forme, MR.decidee(s), p, s.reserve + 1).net;
       if (moins < p.cible) x.texte("Contre-épreuve de l'outil : un centime de plus laissé dans la société donnerait " + eu(moins) + ", sous le revenu visé.");
     }
+    var V = d.versements, kv = function (n) { return t.cle(n) ? "{" + t.cle(n) + "}" : "0"; }, perso = s.cotisationsPersonnelles, per = s.per.versement;
+    x.etape("Que reçoit le dirigeant, et quand ?", "La rémunération arrive chaque mois ; le dividende, en une fois, après l'assemblée. Un revenu moyen sur l'année n'est donc pas ce qui arrive chaque mois.", s.remuneration ? "vMois" : s.dividende ? "vApres" : "vTotal");
+    if (s.dividende) x.calcul("vAcompte", "Acompte de 12,8 % sur le dividende", "ROUND(" + kv("Dividende brut") + "*12.8%,2)", V.acompte);
+    if (!V.solde) x.calcul("vRetenue", "Impôt sur la rémunération", kv("Impôt sur le revenu") + (s.dividende ? "-{vAcompte}" : ""), V.retenue);
+    else x.donnee("vRetenue", "Impôt sur la rémunération", V.retenue, "eur", "Barème appliqué à la rémunération et aux autres revenus, sans le dividende");
+    x.calcul("vAn", "Rémunération reçue sur l'année", kv("Rémunération nette") + "-{vRetenue}", V.annee)
+      .calcul("vMois", "Net reçu chaque mois", "ROUND({vAn}/12,2)", V.mois, "eur", null, true);
+    if (s.dividende) x.calcul("vApres", "Dividende net, après l'assemblée", kv("Dividende brut") + "-" + kv("Prélèvements sociaux") + "-{vAcompte}", V.apres);
+    if (V.solde) x.calcul("vSolde", V.solde < 0 ? "Trop-prélevé remboursé" : "Solde d'impôt à payer", V.solde < 0 ? "{vRetenue}" + (s.dividende ? "+{vAcompte}" : "") + "-" + kv("Impôt sur le revenu") : kv("Impôt sur le revenu") + "-{vRetenue}" + (s.dividende ? "-{vAcompte}" : ""), Math.abs(V.solde), "eur", "Avec le solde de l'impôt de l'année");
+    x.calcul("vTotal", "Total sur l'année", "{vAn}" + (perso ? "-" + kv("Cotisations payées par le gérant") : "") + (per ? "-" + kv("Versement PER") : "") + (s.dividende ? "+{vApres}" : "") + (V.solde ? (V.solde < 0 ? "+" : "-") + "{vSolde}" : ""), s.net, "eur", "Le revenu disponible de l'étape précédente");
+    if (V.manque) x.calcul("vMoyenne", "Moyenne par mois sur l'année", "ROUND({net}/12,2)", V.moyenne).calcul("vManque", "Manque chaque mois, avant le dividende", "{vMoyenne}-{vMois}", V.manque);
+    if (V.texte) x.texte(V.texte);
     if (cherche) x.etape("Que reste-t-il dans la société ?", "Le revenu visé est atteint sans tout distribuer : le reste demeure disponible dans la société.", "reserve").resultat("reserve", "Laissé dans la société", "{apresIs}-{div}", s.reserve);
     else if (p.cible && P.reserve) etape("reserve", "Que reste-t-il dans la société ?", vise ? "Il faut tout distribuer pour atteindre le revenu visé." : "Tout est distribué, et le revenu visé n'est pas atteint.", "Laissé dans la société");
     var C = d.colonnes.map(function (y) { var z = y.s; return { nom: y.nom + (z === s ? ", retenu" : ""), cout: z.cout, rem: z.remuneration, div: z.dividende, pr: z.ps + z.ir + (z.cotisationsPersonnelles || 0) + (z.per.versement || 0), net: z.net, reserve: z.reserve || 0 }; });
     x.etape("Une autre répartition serait-elle meilleure ?", vise ? "L'outil refait le même calcul pour chaque scénario. Le revenu visé étant atteint, on compare ce qui reste dans la société." : "L'outil refait le même calcul pour chaque scénario. On compare le revenu disponible, à somme dépensée égale.", d.colonnes.length + " scénarios")
       .tableau({ cle: "sc", colonnes: [{ cle: "nom", nom: "Scénario" }, { cle: "cout", nom: "Rémunération chargée", format: "eur", fixe: true }, { cle: "rem", nom: "Rémunération nette", format: "eur", fixe: true }, { cle: "div", nom: "Dividende brut", format: "eur", fixe: true }, { cle: "pr", nom: "Prélevé au dirigeant", format: "eur", fixe: true }, { cle: "net", nom: "Revenu disponible", format: "eur", formule: "[rem]+[div]-[pr]" }, { cle: "reserve", nom: "Laissé en société", format: "eur", fixe: true }], lignes: C,
         comment: "revenu disponible = rémunération nette + dividende brut − prélevé au dirigeant (impôt, prélèvements sociaux, cotisations personnelles et versement d'épargne retraite). Les montants en noir sont calculés par l'outil, de la même façon pour chaque scénario." });
-    return x.attention(c.alertes).references(["CGI, art. 197 : barème de l'impôt sur le revenu ; art. 219 : impôt sur les sociétés ; art. 200 A : imposition des dividendes.", "CSS, art. L. 131-6 : cotisations des indépendants et part des dividendes au-delà de 10 %."]);
+    return x.attention(c.alertes).references(["CGI, art. 197 : barème de l'impôt sur le revenu ; art. 219 : impôt sur les sociétés ; art. 200 A : imposition des dividendes ; art. 117 quater : acompte de 12,8 % et dispense.", "Code de commerce, art. L. 232-13 : dividende payé neuf mois au plus après la clôture.", "CSS, art. L. 131-6 : cotisations des indépendants et part des dividendes au-delà de 10 %."]);
   };
 
   R["transmission"] = function (d, c) {
@@ -749,7 +828,7 @@
     x.donnee("dettes", "Dettes de la société transmise", h.dettes, "euros", "Bilan").donnee("decote", "Décote : " + d.decH.nom.charAt(0).toLowerCase() + d.decH.nom.slice(1), d.tauxDecote, "pctFin", "Choisie dans l'outil").donnee("part", "Part du capital donnée", d.part, "pctFin", "Projet de donation")
       .donnee("enfants", "Nombre d'enfants", d.enfants, "nb", "Projet de donation").donnee("tnp", "Valeur de la nue-propriété", d.np.fraction, "pctFin", "Selon l'âge du donateur" + (d.age === null ? "" : ", " + d.age + " ans") + " : CGI, art. 669")
       .donnee("anterieur", "Donations de moins de quinze ans, par enfant", d.anterieur, "euros", "Actes antérieurs");
-    if (d.dutreil) x.donnee("txD", "Taux d'exonération Dutreil", d.tauxDutreil, "pctFin", "CGI, art. 787 B");
+    if (d.dutreil) x.donnee("txD", "Taux d'exonération Dutreil", d.tauxDutreil, "pctFin", "CGI, art. 787 B").donnee("clause", "Statuts : vote de l'usufruitier limité à l'affectation des bénéfices, confirmé", d.clause ? "Oui" : "Non", "txt", "Statuts de la société dont les titres sont donnés ; condition du Dutreil en nue-propriété (CGI, art. 787 B)");
     if (d.remise) x.donnee("remise", "Remise du notaire au-delà de 100 000 €", d.remise, "pctFin", "Accord du notaire");
     x.tableau({ cle: "b", titre: "Barème des droits en ligne directe", colonnes: [{ cle: "nom", nom: "Tranche", large: 2 }, { cle: "taux", nom: "Taux", format: "pctFin" }], lignes: B.map(function (t, i) { return { nom: (i ? "De " + M().affiche(B[i - 1].jusqua * 100).replace(/,00$/, "") : "Jusqu'à ") + (isFinite(t.jusqua) ? (i ? " à " : "") + M().affiche(t.jusqua * 100).replace(/,00$/, "") + " €" : " € et plus"), taux: t.taux }; }) })
       .tableau({ cle: "e", titre: "Barème des émoluments du notaire", colonnes: [{ cle: "nom", nom: "Tranche", large: 2 }, { cle: "taux", nom: "Taux", format: "pctFin" }], lignes: d.bareme.map(function (t, i) { return { nom: (i ? "De " + M().affiche(d.bareme[i - 1].jusqua * 100).replace(/,00$/, "") : "Jusqu'à ") + (isFinite(t.jusqua) ? (i ? " à " : "") + M().affiche(t.jusqua * 100).replace(/,00$/, "") + " €" : " € et plus"), taux: t.taux }; }) });
@@ -760,7 +839,7 @@
       if (exp) {
         var E = p.ex.map(function (e, i) { return { nom: "Exercice " + (i + 1), poids: e.poids || 0, ca: e.ca, ebe: e.ebe, ae: r.ajoutsEbe[i], rex: e.rex, ar: r.ajoutsRex[i] }; });
         x.tableau({ cle: a + "e", colonnes: [{ cle: "nom", nom: "Exercice" }, { cle: "poids", nom: "Poids", format: "nb" }, { cle: "ca", nom: "Chiffre d'affaires", format: "euros" }, { cle: "ebe", nom: "EBE", format: "euros" }, { cle: "ae", nom: "Retraitements de l'EBE", format: "euros" }, { cle: "rex", nom: "Résultat d'exploitation", format: "euros" }, { cle: "ar", nom: "Retraitements du résultat", format: "euros" }], lignes: E,
-          comment: "l'EBE est l'excédent brut d'exploitation. Les retraitements ramènent la rémunération, le loyer et les éléments exceptionnels à un niveau normal ; leur détail est dans l'outil. Un exercice récent pèse plus lourd." });
+          comment: "l'EBE est l'excédent brut d'exploitation. Les retraitements ramènent la rémunération, le loyer et les éléments exceptionnels à un niveau normal ; leur détail est dans l'outil. Un exercice récent pèse plus lourd." + (p.source ? " " + p.source : "") });
         var moy = function (cle, nom2, col, aj, val2) { var l = E.map(function (e, i) { return typeof e[col] === "number" ? i + 1 : 0; }).filter(Boolean);
           x.calcul(a + cle, nom2, "(" + l.map(function (i) { return "({" + a + "e." + col + "." + i + "}" + (aj ? "+{" + a + "e." + aj + "." + i + "}" : "") + ")*{" + a + "e.poids." + i + "}"; }).join("+") + ")/(" + l.map(function (i) { return "{" + a + "e.poids." + i + "}"; }).join("+") + ")", val2, "euros", "Moyenne des exercices" + (aj ? ", retraitements compris" : "") + ", pondérée par leur poids"); };
         var m = s.methode, avecEbe = m === "ebe" || m === "moyenne", avecRex = m === "rex" || m === "moyenne", n = p.mult;
@@ -784,19 +863,19 @@
     x.etape("Que valent les titres transmis ?", "On additionne ce que possède la société, on retire ses dettes, puis la décote. On ne retient que la part donnée.", "quote")
       .tableau({ cle: "a", totaux: ["montant"], totalNom: "Total des actifs", colonnes: [{ cle: "nom", nom: "Actif", large: 3 }, { cle: "montant", nom: "Valeur", format: "euros", formule: function (l, i) { return i < S.length ? "{s" + i + "m}" : null; } }, { cle: "oui", nom: "Éligible au Dutreil" }], lignes: A })
       .calcul("avant", "Valeur avant décote", "{a.montant.total}-{dettes}", h.avantDecote, "euros").calcul("valeur", "Valeur des titres", "{avant}*(1-{decote})", h.valeur, "euros").calcul("quote", "Quote-part donnée", "{valeur}*{part}", fini(h.quotePart), "euros");
-    if (d.dutreil) x.etape("Quelle part échappe aux droits ?", "L'engagement Dutreil exonère les trois quarts de la valeur, mais seulement pour les actifs affectés à l'activité.", "exo")
-      .calcul("ratio", "Part éligible", "IF({a.montant.total}>0,MAX(0,MIN(1,SUMIF({a.oui},\"Oui\",{a.montant})/{a.montant.total})),0)", h.ratioDutreil, "pctFin", "Actifs éligibles ÷ {a.montant.total}").calcul("exo", "Part exonérée", "{ratio}*{txD}", d.np.abattementDutreil, "pctFin");
-    var ab = d.dutreil ? "{exo}" : "0", col = [{ cle: "np", nom: "Nue-propriété" }, { cle: "pp", nom: "Pleine propriété" }];
+    if (d.dutreil) x.etape("Quelle part échappe aux droits ?", "L'engagement Dutreil exonère les trois quarts de la valeur, mais seulement pour les actifs affectés à l'activité. En nue-propriété, il faut aussi que les statuts limitent le vote de l'usufruitier à l'affectation des bénéfices" + (d.clause ? " : c'est confirmé." : ". Ce n'est pas confirmé : la nue-propriété est chiffrée sans exonération."), "exo")
+      .calcul("ratio", "Part éligible", "IF({a.montant.total}>0,MAX(0,MIN(1,SUMIF({a.oui},\"Oui\",{a.montant})/{a.montant.total})),0)", h.ratioDutreil, "pctFin", "Actifs éligibles ÷ {a.montant.total}").calcul("exo", "Part exonérée", "{ratio}*{txD}", d.pp.abattementDutreil, "pctFin");
+    var ab = d.dutreil ? "{exo}" : "0", siClause = function (k, f) { return d.dutreil && k === "np" ? "IF({clause}=\"Oui\"," + f + ",0)" : f; }, col = [{ cle: "np", nom: "Nue-propriété" }, { cle: "pp", nom: "Pleine propriété" }];
     var l = function (cle, nom2, f, v, comment, fort) { return { cle: cle, nom: nom2, format: "euros", formule: function (k) { return typeof f === "function" ? f(k.cle) : f.replace(/@/g, k.cle + "."); }, valeur: function (k) { return fini(v(G[k.cle])); }, comment: comment, fort: fort }; };
     x.etape("Combien de droits à payer ?", "Donner la nue-propriété réduit la base ; donner la pleine propriété avant 70 ans, avec un engagement Dutreil, peut diviser les droits par deux. On compare les deux.", meilleur + ".droits")
       .calcul("dispo", "Abattement encore disponible, par enfant", "MAX(0,100000-{anterieur})", d.np.abattementDispo, "euros", "100 000 € − {anterieur}").calcul("deja", "Tranches déjà utilisées, par enfant", "MAX(0,{anterieur}-100000)", d.np.taxableAnterieur, "euros", "{anterieur} − 100 000 €, sans descendre sous zéro");
     var R790 = function (k) { return G[k].reduction790ParEnfant ? "0.5" : "0"; };
-    x.grille({ nom: "Donation", colonnes: col, lignes: [l("exo", "Exonération Dutreil", "{quote}*" + ab, function (g) { return g.exonereDutreil; }, "{quote} × part exonérée"),
+    x.grille({ nom: "Donation", colonnes: col, lignes: [l("exo", "Exonération Dutreil", function (k) { return siClause(k, "{quote}*" + ab); }, function (g) { return g.exonereDutreil; }, "{quote} × part exonérée" + (d.dutreil && !d.clause ? " ; zéro en nue-propriété, clause des statuts non confirmée" : "")),
       l("imposable", "Valeur imposable", function (k) { return "({quote}-{" + k + ".exo})" + (k === "np" ? "*{tnp}" : ""); }, function (g) { return g.imposable; }, "Valeur après exonération ; en nue-propriété, × {tnp}"),
       l("enfant", "Part de chaque enfant", "{@imposable}/{enfants}", function (g) { return g.parEnfant; }, "Valeur imposable ÷ {enfants}"),
       l("taxable", "Taxable par enfant", "MAX(0,{@enfant}-{dispo})", function (g) { return g.taxableParEnfant; }, "Part de l'enfant − {dispo}, sans descendre sous zéro"),
       l("bruts", "Droits par enfant, avant réduction", function (k) { return prog("({deja}+{" + k + ".taxable})", B, "b") + (d.anterieur > 100000 ? "-(" + prog("{deja}", B, "b") + ")" : ""); }, function (g) { return g.droitsBrutsParEnfant; }, "Barème des droits, tranche par tranche (partie 30)"),
-      l("elig", "Dont droits sur la fraction éligible", function (k) { return d.dutreil ? prog("({deja}+MAX(0,{quote}*{ratio}*(1-{txD})" + (k === "np" ? "*{tnp}" : "") + "/{enfants}-{dispo}))", B, "b") + (d.anterieur > 100000 ? "-(" + prog("{deja}", B, "b") + ")" : "") : "0"; }, function (g) { return g.droitsEligiblesParEnfant; }, "Même barème, sur la fraction éligible, taxée en premier"),
+      l("elig", "Dont droits sur la fraction éligible", function (k) { return d.dutreil ? siClause(k, prog("({deja}+MAX(0,{quote}*{ratio}*(1-{txD})" + (k === "np" ? "*{tnp}" : "") + "/{enfants}-{dispo}))", B, "b") + (d.anterieur > 100000 ? "-(" + prog("{deja}", B, "b") + ")" : "")) : "0"; }, function (g) { return g.droitsEligiblesParEnfant; }, "Même barème, sur la fraction éligible, taxée en premier"),
       l("red", "Réduction de 50 %", function (k) { return "{" + k + ".elig}*" + R790(k); }, function (g) { return g.reduction790ParEnfant; }, "Pleine propriété, engagement Dutreil et donateur de moins de 70 ans : 50 % des droits éligibles ; sinon zéro"),
       l("droits", "= Droits de donation, tous les enfants", "({@bruts}-{@red})*{enfants}", function (g) { return g.droits; }, "(Droits − réduction) × {enfants}", true)] });
     x.etape("Quel est le coût total ?", "Le notaire est payé selon un barème, sur la valeur en pleine propriété, dans les deux cas.", meilleur + ".total")
@@ -828,7 +907,12 @@
       .tableau({ cle: "as", totaux: ["parts", "dividende"], totalNom: "Total", colonnes: [{ cle: "nom", nom: "Associé", large: 2 }, { cle: "parts", nom: "Parts", format: "nb" }, { cle: "arrondi", nom: "Centimes d'arrondi", format: "eur", fixe: true }, { cle: "dividende", nom: "Dividende", format: "eur", formule: "ROUND({div}*[parts]/{as.parts.total},2)+[arrondi]" }], lignes: A.map(function (o) { return { nom: o.a.nom || "Associé", parts: o.parts, arrondi: o.arrondi, dividende: o.dividende }; }), comment: "dividende = dividendes × parts ÷ total des parts." });
     if (A.some(function (o) { return o.ouverture || o.apports || o.retraits || o.interets; })) x.etape("Où en sont les comptes courants ?", "Un compte courant est une dette de la société envers l'associé. Pour une personne physique, il ne doit jamais devenir débiteur.", "cc.cloture.total")
       .tableau({ cle: "cc", totaux: ["cloture"], totalNom: "Total", colonnes: [{ cle: "nom", nom: "Associé" }, { cle: "ouverture", nom: "Ouverture", format: "eur" }, { cle: "apports", nom: "Apports", format: "eur" }, { cle: "retraits", nom: "Retraits", format: "eur" }, { cle: "interets", nom: "Intérêts", format: "eur" }, { cle: "cloture", nom: "Clôture", format: "eur", formule: "[ouverture]+[apports]-[retraits]+[interets]" }], lignes: A.map(function (o) { return clone(o, { nom: o.a.nom || "Associé" }); }), comment: "clôture = ouverture + apports − retraits + intérêts." });
-    return x.references(["Code de commerce, art. L. 232-10 : réserve légale ; art. L. 232-11 : bénéfice distribuable ; art. L. 232-12 : dividendes."]);
+    // Une ligne d'écriture par destination ; celle qui réunit deux mouvements suit leur différence.
+    var ligne = function (nom) { return function (e) { return e.libelle.slice(-nom.length) === nom; }; }, credit = "Report à nouveau créditeur", debit = "Report à nouveau débiteur", ranLiens = [];
+    if ((r.ran < 0) === (r.nouveauRan < 0)) ranLiens.push([P.ran + "-{nouveau}", r.ran - r.nouveauRan, ligne(r.ran < 0 ? debit : credit)]);
+    else ranLiens.push([P.ran, r.ran, ligne(r.ran < 0 ? debit : credit)], ["{nouveau}", r.nouveauRan, ligne(r.nouveauRan < 0 ? debit : credit)]);
+    return finit(x, c, [[P.resultat, r.resultat, ligne(r.resultat < 0 ? "Perte affectée" : "Bénéfice affecté")], ["dot", r.dot, ligne("Réserve légale")], ["{autres}" + (r.prelev ? "-{prelev}" : ""), r.versAutres - r.prelev, ligne("Autres réserves")],
+      ["div", r.dividendes, ligne("Dividendes à payer")]].concat(ranLiens), ["Code de commerce, art. L. 232-10 : réserve légale ; art. L. 232-11 : bénéfice distribuable ; art. L. 232-12 : dividendes."]);
   };
 
   // ==================== Contrôles et analyses ====================
@@ -846,7 +930,11 @@
     K.forEach(function (k) { x.calcul("v" + k, "TVA à " + N[k].slice(5), "ROUND({b." + k + ".total}*" + T[k] / 100 + "%,0)", r.tva[k]); });
     x.calcul("th", "TVA théorique", K.map(function (k) { return "{v" + k + "}"; }).join("+") || "0", th, "eur", K.length ? null : "Aucune base taxée");
     x.etape("Y a-t-il un écart ?", "Quelques euros viennent des arrondis de chaque déclaration. Au-delà, un taux ou une base est à revoir.", "ecart").resultat("ecart", "TVA déclarée moins TVA théorique", "{declaree}-{th}", r.tvaDeclaree - th);
-    return x.attention(r.alertes).references(["CGI, art. 287 : déclaration de TVA ; art. 1724 : arrondi à l'euro."]);
+    var S = r.credits || { reports: [], reserves: [] }, per = racine.MoteurCA3 && racine.MoteurCA3.libellePeriode, oublis = S.reports.filter(function (y) { return !y.ok; }).length;
+    if (S.reports.length) x.etape("Chaque crédit de TVA a-t-il été repris ?", "Le crédit à reporter (ligne 27) se reprend en ligne 22 de la déclaration suivante. Oublié, il manque aux déductions.", !oublis ? "Oui" : oublis + (oublis > 1 ? " écarts à expliquer" : " écart à expliquer"))
+      .tableau({ cle: "cr", colonnes: [{ cle: "nom", nom: "Déclaration" }, { cle: "credit", nom: "Crédit à reporter (l. 27)", format: "eur" }, { cle: "sur", nom: "Déclaration suivante" }, { cle: "repris", nom: "Crédit repris (l. 22)", format: "eur" }, { cle: "ecart", nom: "Non repris", format: "eur", formule: "[credit]-[repris]" }, { cle: "suite", nom: "Conclusion" }],
+        lignes: S.reports.map(function (y) { return { nom: per(y.de.periode), credit: y.credit, sur: per(y.vers.periode), repris: y.repris, ecart: y.ecart, suite: y.ok ? "Repris" : y.repare ? (y.ecart > 0 ? "Repris en " + per(y.repare.periode) : "Crédit de " + (y.reprend || [y.repare]).map(function (z) { return per(z.periode); }).join(" et ")) : y.ecart > 0 ? "Non reporté" : "Repris en trop" }; }), comment: "non repris = crédit à reporter − crédit repris ; un écart d'un euro au plus vient des arrondis." });
+    return x.attention(r.alertes.concat(S.reserves)).references(["CGI, art. 287 : déclaration de TVA ; art. 1724 : arrondi à l'euro."].concat(S.reports.length ? ["Notice 3310-CA3, ligne 27 : crédit à reporter ligne 22 de la prochaine déclaration."] : []));
   };
 
   R["controle-coherence"] = function (d, c) {
@@ -865,6 +953,24 @@
     return x.attention(c.alertes);
   };
 
+  R["resultat-exceptionnel"] = function (E, c) {
+    var rang = E.niveaux.map(function (n) { return n.cle; }).indexOf("exceptionnel") + 1, lignes = E.lignes.length > 0;
+    var x = classeur(c, { titre: "Résultat exceptionnel", onglet: "Résultat exceptionnel", fichier: ["Resultat exceptionnel", E.fin.slice(6), E.dossier], dossier: E.dossier, infos: [["Exercice", "du " + E.debut + " au " + E.fin], ["Comptes relevés", String(E.comptes.length)]],
+      question: "Que reste-t-il en résultat exceptionnel avec le nouveau plan comptable ?", reponse: "exc", reponseNom: "résultat exceptionnel après reclassement", conclusion: E.nb.trancher ? "Trancher les lignes restantes avant de passer l'écriture." : "Passer l'écriture de reclassement, puis compléter l'annexe si des lignes restent en exceptionnel." });
+    x.etape("Quels comptes le plan ne prévoit-il plus, ou seulement sous condition ?", (E.exemple ? "Exemple fictif. " : "") + "Le résultat exceptionnel est réservé aux événements majeurs et inhabituels, aux écritures purement fiscales, à certains changements de méthode et aux corrections d'erreurs." + (E.anticipe ? " Application anticipée du nouveau plan : à vérifier dans l'annexe." : ""), E.comptes.length ? E.comptes.length + (E.comptes.length > 1 ? " comptes relevés" : " compte relevé") : "Aucun compte relevé");
+    if (E.comptes.length) x.tableau({ cle: "xc", colonnes: [{ cle: "nom", nom: "Intitulé" }, { cle: "compte", nom: "Compte" }, { cle: "solde", nom: "Solde", format: "eur", fixe: true }, { cle: "etat", nom: "Au plan 2026", large: 2 }, { cle: "ref", nom: "Référence", large: 2 }], lignes: E.comptes, comment: "solde = crédit - débit, son effet sur le résultat : une charge est négative." });
+    if (lignes) x.etape("Que devient chaque ligne ?", "La décision est prise ligne par ligne. Une ligne à trancher ne passe pas en écriture.", E.nb.trancher ? E.nb.trancher + (E.nb.trancher > 1 ? " lignes à trancher" : " ligne à trancher") : "Tout est tranché")
+      .tableau({ cle: "xl", abrege: true, totaux: ["montant"], totalNom: "Total des lignes", colonnes: [{ cle: "libelle", nom: "Date et libellé" }, { cle: "compte", nom: "Compte" }, { cle: "montant", nom: "Montant", format: "eur" }, { cle: "decision", nom: "Décision", large: 2 }, { cle: "sens", nom: "Niveau de résultat", large: 2 }], lignes: E.lignes.map(function (l) { return clone(l, { libelle: l.date + " " + l.libelle }); }) });
+    x.etape("Que reste-t-il à chaque niveau de résultat ?", "Un reclassement déplace un montant d'un niveau de résultat à un autre. Le résultat net ne bouge pas.", "exc")
+      .tableau({ cle: "xn", totaux: ["avant", "effet", "apres"], totalNom: "Résultat net", colonnes: [{ cle: "nom", nom: "Niveau de résultat" }, { cle: "avant", nom: "Avant", format: "eur", fixe: true }, { cle: "effet", nom: "Effet", format: "eur", formule: function (n) { return !lignes ? "0" : "SUMIF({xl.sens},\"* vers " + n.court + "\",{xl.montant})-SUMIF({xl.sens},\"" + n.court + " vers *\",{xl.montant})"; } }, { cle: "apres", nom: "Après", format: "eur", formule: "[avant]+[effet]" }], lignes: E.niveaux,
+        comment: "effet = montants qui rejoignent ce niveau, moins ceux qui le quittent." })
+      .calcul("xnet", "Résultat net après reclassement", "{xn.apres.total}", E.net.apres, "eur", "Égal au résultat net avant")
+      .resultat("exc", "Résultat exceptionnel après reclassement", "{xn.apres." + rang + "}", E.niveaux[rang - 1].apres, "eur", "Repris du tableau, ligne « Résultat exceptionnel »");
+    x.references(["PCG (règlement ANC n° 2014-03, version au 1er janvier 2026), art. 513-5, p. 42 et 43 : contenu du résultat exceptionnel", "PCG, art. 1121-1, p. 133 à 149 : plan de comptes", "PCG, art. 832-21, p. 116 : information à donner en annexe"]);
+    if (E.ecritures.length) x.ecritures(E.ecritures);
+    return x.attention((c.alertes || []).concat(E.comptes.filter(function (k) { return k.avis; }).map(function (k) { return "Compte " + k.compte + " : " + k.avis; })));
+  };
+
   R["analyse-achats"] = function (d, c) {
     var G = d.liste, L = [], b = d.benford, T = d.T, ventes = d.ventes, qui = ventes ? "Client" : "Fournisseur";
     G.forEach(function (g, i) { g.lignes.forEach(function (l) { L.push({ l: l, nom: g.nom, no: i + 1, date: l.date, libelle: l.libelle, montant: l.montant, premier: Math.abs(l.montant) >= 1000 ? Number(String(Math.abs(l.montant)).charAt(0)) : 0 }); }); });
@@ -881,6 +987,10 @@
     x.resultat("tot", "Total à vérifier", dessus.length ? "{o.montant.total}" : "0", d.totAuDessus, "eur", "Opérations ponctuelles de plus de : {seuil}");
     x.etape("Une facture est-elle passée deux fois ?", "Même tiers et même montant à quelques jours d'écart, ou même numéro de facture : le doublon est possible.", d.doublons.length ? d.doublons.length + (d.doublons.length > 1 ? " doublons possibles" : " doublon possible") : "Aucun doublon repéré");
     if (d.doublons.length) x.tableau({ cle: "dd", colonnes: [{ cle: "nom", nom: qui }, { cle: "d1", nom: "Première date", format: "date", fixe: true }, { cle: "d2", nom: "Seconde date", format: "date", fixe: true }, { cle: "montant", nom: "Montant", format: "eur", fixe: true }, { cle: "motif", nom: "Pourquoi", large: 3 }], lignes: d.doublons.map(function (y) { return { nom: y.g.nom, d1: y.a.date, d2: y.b.date, montant: y.b.montant, motif: y.motif }; }) });
+    if (d.sans) x.etape("Manque-t-il une facture ?", "Un " + qui.toLowerCase() + " habituel facture presque tous les mois. Un mois vide se vérifie : fermeture, ou facture oubliée. Habituel : au moins quatre mois avec facture, et deux mois sur trois depuis la première.", d.sans.length ? d.sans.length + " tiers à vérifier" : d.arrets.length ? "Contrat arrêté ?" : "Aucun mois vide repéré");
+    if (d.sans && d.sans.length) x.tableau({ cle: "ms", colonnes: [{ cle: "nom", nom: qui, large: 2 }, { cle: "pleins", nom: "Mois avec facture", format: "nb", fixe: true }, { cle: "mois", nom: "Mois sans facture, à vérifier", large: 3 }], lignes: d.sans.map(function (y) { return { nom: y.nom, pleins: y.pleins, mois: y.mois.join(", ") }; }) });
+    if (d.sans && d.arrets.length) x.tableau({ cle: "ma", titre: "Contrat arrêté ?", colonnes: [{ cle: "nom", nom: qui, large: 2 }, { cle: "pleins", nom: "Mois avec facture", format: "nb", fixe: true }, { cle: "depuis", nom: "Plus de facture depuis", large: 3 }], lignes: d.arrets });
+    if (d.sans) x.texte(d.periodeMois + ". Un mois absent du collage, celui de la clôture par exemple, n'est pas signalé.");
     if (b.n) x.etape("Les montants paraissent-ils naturels ?", "Dans une série réelle, beaucoup de montants commencent par 1, peu par 9 : c'est la loi de Benford. Un écart n'est pas une preuve, seulement un signal.", "mad")
       .tableau({ cle: "b", totaux: ["nb"], totalNom: "Total", colonnes: [{ cle: "chiffre", nom: "Premier chiffre", format: "nb", fixe: true }, { cle: "nb", nom: "Montants", format: "nb", formule: "COUNTIF({l.premier},[chiffre])" }, { cle: "obs", nom: "Part observée", format: "pctFin", formule: "[nb]/{b.nb.total}" }, { cle: "att", nom: "Part attendue", format: "pctFin", formule: "LOG10(1+1/[chiffre])" }, { cle: "ecart", nom: "Écart", format: "pctFin", formule: "[obs]-[att]" }], lignes: b.chiffres })
       .calcul("mad", "Écart moyen", "SUMPRODUCT(ABS({b.ecart}))/9", b.mad, "fin", "Moyenne des neuf écarts, sans leur signe. " + d.verdict + " Lecture : " + b.niveau + ".");
@@ -888,14 +998,15 @@
   };
 
   R["dates-week-end"] = function (d, c) {
-    var L = d.reperees, J = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"], V = L.map(function (l) { return clone(l, { nomJour: J[l.jour] }); });
-    var x = classeur(c, { titre: "Écritures datées du week-end", onglet: "Dates de week-end", fichier: ["Dates week-end", d.compte, d.dossier], dossier: d.dossier, infos: [["Compte", d.compte], ["Période", d.periode], ["Lignes lues", String(d.lues)]], question: "Quelles dépenses datées d'un " + d.joursVises + " faut-il justifier ?", reponse: "nb", reponseNom: "lignes à justifier" });
+    var L = d.reperees, J = ["dimanche", "lundi", "mardi", "mercredi", "jeudi", "vendredi", "samedi"], V = L.map(function (l) { return clone(l, { nomJour: J[l.jour] }); }), F = d.feries;
+    var x = classeur(c, { titre: F ? "Écritures des week-ends et jours fériés" : "Écritures datées du week-end", onglet: "Dates de week-end", fichier: ["Dates week-end", d.compte, d.dossier], dossier: d.dossier, infos: [["Compte", d.compte], ["Période", d.periode], ["Lignes lues", String(d.lues)]], question: "Quelles dépenses datées d'un " + d.joursVises + " faut-il justifier ?", reponse: "nb", reponseNom: "lignes à justifier" });
     x.tableau({ cle: "s", titre: "Répartition des lignes du compte", totaux: ["lignes", "debit", "credit"], totalNom: "Total", colonnes: [{ cle: "nom", nom: "Jour" }, { cle: "lignes", nom: "Lignes", format: "nb" }, { cle: "debit", nom: "Débit", format: "eur" }, { cle: "credit", nom: "Crédit", format: "eur" }], lignes: [1, 2, 3, 4, 5, 6, 0].map(function (k) { return clone(d.semaine[k], { nom: J[k].charAt(0).toUpperCase() + J[k].slice(1) }); }) });
-    x.etape("Pourquoi regarder le week-end ?", "Une société travaille le plus souvent en semaine. Un achat du week-end peut être professionnel, mais il se justifie : restaurant, carburant, magasin.", d.joursVises)
-      .etape("Quelles lignes sont concernées ?", "Le jour se calcule à partir de la date, sans se fier au libellé.", "nb");
-    if (V.length) x.tableau({ cle: "l", totaux: ["debit", "credit"], totalNom: "Total", colonnes: [{ cle: "libelle", nom: "Libellé", large: 2 }, { cle: "piece", nom: "Pièce" }, { cle: "date", nom: "Date", format: "date" }, { cle: "nomJour", nom: "Jour", formule: "IF(WEEKDAY([date],2)=6,\"samedi\",IF(WEEKDAY([date],2)=7,\"dimanche\",\"semaine\"))" }, { cle: "debit", nom: "Débit", format: "eur" }, { cle: "credit", nom: "Crédit", format: "eur" }], lignes: V, comment: "le jour est retrouvé par le tableur à partir de la date." })
-      .calcul("sam", "Lignes du samedi", "COUNTIF({l.nomJour},\"samedi\")", d.nbSam, "nb", "Nombre de lignes « samedi »").calcul("dim", "Lignes du dimanche", "COUNTIF({l.nomJour},\"dimanche\")", d.nbDim, "nb", "Nombre de lignes « dimanche »");
-    x.resultat("nb", "Lignes à justifier", V.length ? "{sam}+{dim}" : "0", V.length, "nb", V.length ? null : "Aucune ligne aux jours choisis");
+    x.etape(F ? "Pourquoi regarder ces jours ?" : "Pourquoi regarder le week-end ?", "Une société travaille le plus souvent en semaine. Un achat du week-end " + (F ? "ou d'un jour férié " : "") + "peut être professionnel, mais il se justifie : restaurant, carburant, magasin.", d.joursVises)
+      .etape("Quelles lignes sont concernées ?", "Le jour se calcule à partir de la date, sans se fier au libellé." + (F ? " Les jours fériés sont les onze fêtes légales" + (d.alsace ? ", plus le Vendredi saint et le 26 décembre d'Alsace-Moselle. Le Vendredi saint n'est férié que dans certaines communes : à vérifier." : ".") : ""), "nb");
+    if (V.length) x.tableau({ cle: "l", totaux: ["debit", "credit"], totalNom: "Total", colonnes: [{ cle: "libelle", nom: "Libellé", large: F ? 1 : 2 }, { cle: "piece", nom: "Pièce" }, { cle: "date", nom: "Date", format: "date" }, { cle: "nomJour", nom: "Jour", formule: "CHOOSE(WEEKDAY([date],2),\"lundi\",\"mardi\",\"mercredi\",\"jeudi\",\"vendredi\",\"samedi\",\"dimanche\")" }].concat(F ? [{ cle: "ferie", nom: "Jour férié" }] : [], [{ cle: "debit", nom: "Débit", format: "eur" }, { cle: "credit", nom: "Crédit", format: "eur" }]), lignes: V, comment: "le jour est retrouvé par le tableur à partir de la date." })
+      .calcul("sam", "Lignes du samedi", d.vise[6] ? "COUNTIF({l.nomJour},\"samedi\")" : "0", d.nbSam, "nb", "Nombre de lignes « samedi »").calcul("dim", "Lignes du dimanche", d.vise[0] ? "COUNTIF({l.nomJour},\"dimanche\")" : "0", d.nbDim, "nb", "Nombre de lignes « dimanche »");
+    if (V.length && F) x.calcul("fer", "Lignes d'un jour férié, hors jours déjà comptés", "ROWS({l.nomJour})-{sam}-{dim}", d.nbFer, "nb", "Nombre de lignes − samedis − dimanches");
+    x.resultat("nb", "Lignes à justifier", V.length ? "{sam}+{dim}" + (F ? "+{fer}" : "") : "0", V.length, "nb", V.length ? null : "Aucune ligne aux jours choisis");
     x.etape("Que demander au client ?", "L'objet professionnel de chaque dépense : lieu, personnes présentes, motif. Sans réponse, la dépense est personnelle.", V.length ? "Une explication par ligne" : "Rien à demander");
     return x.attention(c.alertes);
   };
@@ -937,7 +1048,9 @@
     var x = classeur(c, { titre: "Résultat fiscal LMNP", onglet: "LMNP", fichier: ["Resultat fiscal LMNP", d.cloture ? d.cloture.a : "", d.dossier], dossier: d.dossier, question: "Quel résultat déclarer, une fois l'amortissement ramené à ce que la loi permet de déduire ?", reponse: "fiscal", reponseNom: r.fiscal < 0 ? "déficit fiscal" : "résultat fiscal" });
     x.donnee("loyers", "Loyers", e.loyers, "eur", "Comptes 70 de la comptabilité").donnee("externes", "Charges externes liées au bien", e.externes, "eur", "Comptes 61 et 62, hors honoraires").donnee("taxes", "Impôts et taxes", e.taxes, "eur", "Comptes 63, hors CFE").donnee("interets", "Intérêts d'emprunt", e.interets, "eur", "Comptes 66")
       .donnee("dotation", "Dotations aux amortissements", e.dotation, "eur", "Comptes 68").donnee("comptable", "Résultat comptable", e.comptable, "eur", "Comptabilité de l'exercice").donnee("stock", "Amortissements antérieurs non déduits", e.stock, "eur", "Dossier de l'exercice précédent");
+    if (d.statut && d.statut.autres !== null) x.donnee("autres", "Autres revenus d'activité du foyer", d.statut.autres, "eur", "Montants nets : salaires, pensions, autres BIC, BA, BNC, gérants");
     if (choisie) x.donnee("choix", "Imputation choisie", e.imputation, "eur", "Saisie dans l'outil");
+    if (d.statut) x.etape("Le loueur est-il non professionnel ?", d.statut.texte, { nonverifie: "Non vérifié", nonpro: "Oui, à confirmer", pro: "Non, LMP probable" }[d.statut.etat]);
     x.etape("Combien d'amortissement peut-on déduire ?", "L'amortissement ne peut pas créer de déficit : il se déduit dans la limite des loyers, moins les autres charges du bien.", "limite")
       .calcul("solde", "Loyers moins charges", "{loyers}-{externes}-{taxes}-{interets}", r.solde).resultat("limite", "Amortissement déductible (limite)", "MAX(0,{solde})", r.limite)
       .etape("L'amortissement de l'exercice tient-il dans cette limite ?", "Ce qui dépasse n'est pas perdu : on le réintègre cette année, et on le reporte sans limite de durée.", "non")
@@ -1009,7 +1122,7 @@
       k.attentes.forEach(function (a) { if (!a.on || !a.r) return; var n = nat(k.compte, a.r.net); A.push({ nom: k.compte + " - " + a.libelle, produit: /^7/.test(k.compte), du: a.du, au: a.au, montant: a.montantRetenu, passe: n, effet: /^7/.test(k.compte) ? n : -n }); estimation(k, a, A[A.length - 1]); });
     });
     var et = somme(E, "effet"), es = somme(A, "effet");
-    var x = classeur(c, { titre: "Abonnement des charges et des produits", onglet: "Abonnement", fichier: ["Abonnement", dt(o.cloture).replace(/\//g, "-"), d.dossier], dossier: d.dossier, infos: [["Exercice", "du " + dt(o.ouverture) + " au " + dt(o.cloture)], ["Étalements retenus", String(E.length)]],
+    var x = classeur(c, { titre: "Abonnement sur FEC", onglet: "Abonnement sur FEC", fichier: ["Abonnement sur FEC", dt(o.cloture).replace(/\//g, "-"), d.dossier], dossier: d.dossier, infos: [["Exercice", "du " + dt(o.ouverture) + " au " + dt(o.cloture)], ["Étalements retenus", String(E.length)]],
       question: "Quelle part des charges et des produits appartient vraiment à l'exercice ?", reponse: "effet", reponseNom: "effet sur le résultat de l'exercice" });
     x.donnee("produits", "Produits de l'exercice, avant étalement", pr, "eur", "FEC, comptes 7").donnee("charges", "Charges de l'exercice, avant étalement", ch, "eur", "FEC, comptes 6")
       .etape("Quelles factures couvrent une période ?", "Une facture d'assurance ou de loyer paie plusieurs mois. La période se lit dans le libellé : chaque mois doit porter sa juste part.", E.length + (E.length > 1 ? " factures" : " facture"));
@@ -1021,6 +1134,10 @@
     x.etape("Quelles factures attendues manquent encore ?", "Une facture reçue chaque année finira par arriver. On passe une estimation d'après l'exercice précédent, jusqu'au " + dt(o.jusqua) + ".", A.length ? "a.effet.total" : "Aucune estimation");
     if (A.length) x.tableau({ cle: "a", totaux: ["effet"], totalNom: "Effet des estimations", colonnes: [{ cle: "nom", nom: "Facture attendue", large: 2 }, { cle: "du", nom: "Du", format: "date", fixe: true }, { cle: "au", nom: "Au", format: "date", fixe: true }, { cle: "montant", nom: "Montant attendu", format: "eur" }, { cle: "passe", nom: "Estimation nette", format: "eur", formule: function (l) { return l.f; } }, { cle: "effet", nom: "Effet sur le résultat", format: "eur", formule: function (l) { return l.produit ? "[passe]" : "-[passe]"; } }], lignes: A,
       comment: "estimation nette : parts des mois écoulés, moins ce qui a déjà été passé ou annulé. Une charge estimée diminue le résultat." });
+    var V = d.mois && d.mois.mois.length > 1 && d.mois.mois.length <= 36 ? d.mois.mois.concat(d.mois.avant || []) : [], NM = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+    if (V.length) x.etape("Quel est le résultat de chaque mois ?", "Avant étalement, une facture annuelle pèse sur le seul mois où elle arrive. Après, chaque mois porte sa part.", "m.apres.total")
+      .tableau({ cle: "m", totaux: ["produits", "charges", "fec", "effet", "apres"], totalNom: "Total de l'exercice", colonnes: [{ cle: "nom", nom: "Mois" }, { cle: "produits", nom: "Produits", format: "eur" }, { cle: "charges", nom: "Charges", format: "eur" }, { cle: "fec", nom: "Avant étalement", format: "eur", formule: "[produits]-[charges]" }, { cle: "effet", nom: "Écritures proposées", format: "eur" }, { cle: "apres", nom: "Après étalement", format: "eur", formule: "[fec]+[effet]" }],
+        lignes: V.map(function (y) { return { nom: y.n === null ? "Avant l'exercice" : NM[y.n % 12] + " " + Math.floor(y.n / 12), produits: y.produits, charges: y.charges, fec: y.fec, effet: y.effet, apres: y.apres }; }), comment: "les factures attendues ne sont estimées que jusqu'au " + dt(o.jusqua) + "." });
     x.etape("Que devient le résultat ?", "Les étalements ne créent ni charge ni produit : ils les placent dans la bonne année.", "apres")
       .calcul("avant", "Résultat avant étalement", "{produits}-{charges}", pr - ch).calcul("effet", "Effet sur le résultat", (E.length ? "{e.effet.total}" : "0") + (A.length ? "+{a.effet.total}" : ""), et + es, "eur", E.length || A.length ? null : "Aucun étalement et aucune estimation").resultat("apres", "Résultat après étalement", "{avant}+{effet}", pr - ch + et + es);
     x.derniere().contenu.forEach(function (y) { if (y.cle === "effet") y.fort = true; });
@@ -1088,6 +1205,20 @@
         return "ROUND({" + g[2] + "}*[parts]/{parts},2)" + (ecart ? (ecart > 0 ? "+" : "-") + Math.abs(ecart) / 100 : "");
       } }], lignes: g[5].map(function (y) { return { nom: y.nom || "Sans nom", parts: y.parts, taux: 1e4 * y.parts / d.totalParts, part: y.part }; }),
         comment: "part de l'associé = " + g[4].toLowerCase().replace("bic", "BIC") + " × ses parts ÷ total des parts de la SCI. Le centime d'arrondi va à l'associé dont la part est la plus proche du centime supérieur." });
+      if (g[0] !== "physique") return;
+      // Annexe 2 au centime, puis lignes 111 à 114 de la 2044 en euros entiers (tableau-2072-moteur.js, annexe2 et report2044).
+      var interets = sections.filter(function (s) { return s.cle === "interets"; })[0], prorata = function (base, montant, k) { return function (l, i) {
+        var ecart = l.q[k] - (montant < 0 ? -1 : 1) * Math.round(Math.abs(montant) * l.parts / d.totalParts);
+        return "ROUND(" + base + "*{physique.parts." + (i + 1) + "}/{parts},2)" + (ecart ? (ecart > 0 ? "+" : "-") + Math.abs(ecart) / 100 : "");
+      }; };
+      var A = avecLoyers ? loyers.totaux.total : 0, D = interets ? -interets.totaux.total : 0;
+      x.tableau({ cle: "annexe", titre: "Part de chaque associé, annexe 2 de la 2072", totaux: ["brut", "frais", "int", "res"], totalNom: "Total réparti", colonnes: [{ cle: "nom", nom: "Associé", large: 3 }, { cle: "brut", nom: "Revenus bruts", format: "eur", formule: prorata(avecLoyers ? "{loyers.total.total}" : "0", A, 0) },
+        { cle: "frais", nom: "Frais et charges", format: "eur", formule: function (l, i) { return "[brut]-[int]-{physique.part." + (i + 1) + "}"; } }, { cle: "int", nom: "Intérêts d'emprunt", format: "eur", formule: prorata(interets ? "(-{interets.total.total})" : "0", D, 2) }, { cle: "res", nom: "Résultat", format: "eur", formule: function (l, i) { return "{physique.part." + (i + 1) + "}"; } }],
+        lignes: g[5].map(function (y) { return { nom: y.nom || "Sans nom", parts: y.parts, q: y.annexe, brut: y.annexe[0], frais: y.annexe[1], int: y.annexe[2], res: y.part }; }), comment: "les frais et charges, forfait compris, sont le solde : revenus bruts − intérêts − résultat." });
+      x.tableau({ cle: "r44", titre: "À reporter par l'associé personne physique, déclaration 2044", totaux: [], colonnes: [{ cle: "nom", nom: "Associé", large: 3 }].concat([["l111", "Ligne 111, revenus bruts", "brut"], ["l112", "Ligne 112, frais et charges", "frais"], ["l113", "Ligne 113, intérêts", "int"]].map(function (y) {
+        return { cle: y[0], nom: y[1], format: "eur", formule: function (l, i) { return "ROUND({annexe." + y[2] + "." + (i + 1) + "},0)"; } };
+      }), [{ cle: "l114", nom: "Ligne 114, résultat", format: "eur", formule: "[l111]-[l112]-[l113]" }]),
+        lignes: g[5].map(function (y) { return { nom: y.nom || "Sans nom", l111: y.report.l111 * 100, l112: y.report.l112 * 100, l113: y.report.l113 * 100, l114: y.report.l114 * 100 }; }), comment: "chaque ligne s'arrondit à l'euro le plus proche ; la ligne 114 = 111 − 112 − 113, sur les montants arrondis, et peut s'écarter d'un ou deux euros de la part au centime. Numéros de lignes de la 2044 des revenus 2025, à vérifier sur celle de l'année, ainsi que la ligne 112 bis (rénovation énergétique), non calculée." });
     });
     return x.attention(d.alertes).references(d.references);
   };

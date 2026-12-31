@@ -41,7 +41,7 @@
   <div class="conteneur">
     <p class="eyebrow">Véhicule mis à disposition — évaluation forfaitaire</p>
     <h1>Avantage en nature <em>véhicule.</em></h1>
-    <p class="lead">Cet outil évalue au forfait l'avantage annuel d'un véhicule mis à disposition d'un salarié ou d'un dirigeant. Il tient compte de la date de mise à disposition (règles d'avant ou d'après le 1er février 2025), de la détention, de l'âge, du carburant et de l'abattement électrique, puis fournit la note de calcul et l'écriture.</p>
+    <p class="lead">Cet outil évalue au forfait l'avantage annuel d'un véhicule mis à disposition d'un salarié ou d'un dirigeant. Il tient compte de la date de mise à disposition (règles d'avant ou d'après le 1er février 2025), de la détention, de l'âge, du carburant et de l'abattement électrique, déduit la redevance payée par le salarié, puis fournit la note de calcul et l'écriture.</p>
     <p class="lead">Renseignez le véhicule et son coût. Le résultat est calculé aussitôt.</p>
 
     <div class="grille">
@@ -122,6 +122,10 @@
           <div class="champ location">
             <label for="prixLoueur">Prix d'achat TTC par le loueur<span class="aide">Facultatif : plafonne l'avantage à celui d'un achat (rabais limité à 30 % du prix conseillé)</span></label>
             <input id="prixLoueur" class="droite" type="text" inputmode="decimal" placeholder="Non renseigné">
+          </div>
+          <div class="champ">
+            <label for="redevance">Redevance payée par le salarié<span class="aide">Facultatif, par mois : retenue sur salaire ou versement, elle réduit l'avantage</span></label>
+            <input id="redevance" class="droite" type="text" inputmode="decimal" placeholder="Aucune">
           </div>
           <div class="champ">
             <label for="cptDebit">Compte débité</label>
@@ -218,7 +222,7 @@
   "use strict";
   var M = window.MiniOutils, $ = M.$;
   var ids = ["dossier", "annee", "mois", "beneficiaire", "vehicule", "immat", "regime", "mode", "age", "carburant", "electrique", "ecoscore",
-             "coutAchat", "coutAnnuel", "prixLoueur", "cptDebit", "cptCredit", "piece"];
+             "coutAchat", "coutAnnuel", "prixLoueur", "redevance", "cptDebit", "cptCredit", "piece"];
   var note = "";
   var dernier = null;   // dernier calcul valide, repris par le justificatif PDF
   // Abattement des véhicules 100 % électriques : 70 % de l'avantage, plafonné (en centimes).
@@ -290,6 +294,8 @@
     var prixInvalide = !achat && v.prixLoueur !== "" && (isNaN(prixLoueur) || prixLoueur < 0);
     $("prixLoueur").classList.toggle("erreur", prixInvalide);
     if (prixInvalide) prixLoueur = NaN;
+    var redevance = v.redevance ? M.centimes(v.redevance) : 0, redevanceFausse = isNaN(redevance) || redevance < 0;   // par mois
+    $("redevance").classList.toggle("erreur", redevanceFausse);
 
     // Taux du forfait, en pour cent, selon la date de mise à disposition (table TAUX).
     var t = TAUX[ancien ? "ancien" : "2025"][achat ? (recent ? "neuf" : "vieux") : "location"];
@@ -300,6 +306,7 @@
     else if (isNaN(mois)) blocage = "Le nombre de mois doit être un nombre entier, de 1 à 12.";
     else if (isNaN(base) || base < 0) blocage = "Le coût du véhicule n'est pas un nombre valide.";
     else if (base === 0) blocage = achat ? "Renseignez le coût d'acquisition du véhicule." : "Renseignez le coût annuel du véhicule.";
+    else if (redevanceFausse) blocage = "La redevance du salarié n'est pas un nombre positif valide.";
 
     var corps = $("detail");
     corps.textContent = "";
@@ -313,7 +320,19 @@
         if (plafond < forfait) brut = plafond; else plafond = null;
       }
       var abattement = abattu ? Math.min(Math.round(brut * abatTaux / 100), abatPlafond) : 0;
-      var annuel = brut - abattement, montant = Math.round(annuel * mois / 12);
+      var annuel = brut - abattement, avant = Math.round(annuel * mois / 12);
+      // Redevance : l'avantage est évalué par différence, sans descendre sous zéro (BOSS, Avantages en nature).
+      var redevanceDue = redevance * mois, deduite = Math.min(avant, redevanceDue), montant = avant - deduite, parMois = Math.round(montant / mois);
+      var autreOrdre = null;
+      if (redevance && abattement) {
+        // Ordre entre redevance et abattement non trouvé dans un texte : l'outil donne l'autre résultat, à titre de comparaison.
+        var resteBrut = Math.max(0, Math.round(brut * mois / 12) - redevanceDue);
+        autreOrdre = resteBrut - Math.min(Math.round(resteBrut * abatTaux / 100), Math.round(abatPlafond * mois / 12));
+        alertes.push("Ordre à confirmer : la redevance est déduite après l'abattement électrique. Aucun texte précisant cet ordre n'a été trouvé." +
+                     (autreOrdre !== montant ? " Déduite avant l'abattement, elle donnerait un avantage de " + M.affiche(autreOrdre) + " €." : ""));
+      }
+      if (redevanceDue) alertes.push("La redevance payée par le salarié peut être soumise à la TVA : à vérifier. L'outil ne la calcule pas.");
+      if (redevanceDue > avant) alertes.push("La redevance de l'année (" + M.affiche(redevanceDue) + " €) dépasse l'avantage : il n'y a plus d'avantage en nature.");
       if (mois < 12 && abattement && abattement === abatPlafond)
         alertes.push("Le plafond annuel de l'abattement est lui aussi ramené à " + mois + " mois sur 12 : règle non vérifiée dans un texte, à confirmer sur le site de l'Urssaf.");
       var lignes = [[nomBase, M.affiche(base)], ["Taux applicable", taux + " %"]];
@@ -324,7 +343,20 @@
         if (abattu) lignes.push(["Avantage annuel après abattement", M.affiche(annuel)]);
         lignes.push(["Prorata de mise à disposition", mois + " mois sur 12"]);
       }
-      lignes.push(["Total avantage " + annee, M.affiche(montant), true]);
+      var contexte = "Avantage en nature véhicule " + annee, nomAvant = mois < 12 ? "Avantage de l'année, avant redevance" : abattu ? "Avantage annuel après abattement" : "Avantage en nature annuel";
+      if (redevance) {
+        if (mois < 12 || abattu) lignes.push([nomAvant, M.affiche(avant), false,
+          { contexte: contexte, titre: nomAvant, cle: "avant", lignes: [["", "Avantage en nature annuel", brut]].concat(abattu ? [["−", "Abattement véhicule électrique", abattement]] : [],
+              abattu && mois < 12 ? [["=", "Avantage annuel après abattement", annuel]] : [], mois < 12 ? [["×", mois + " mois"], ["÷", "12"]] : [], [["=", nomAvant, avant]]) }]);
+        lignes.push(["Redevance du salarié : " + M.affiche(redevance) + " × " + mois + " mois" + (deduite < redevanceDue ? ", limitée à l'avantage" : ""), "- " + M.affiche(deduite), false,
+          { contexte: contexte, titre: "Redevance du salarié", cle: "redevance", sources: deduite < redevanceDue ? ["avant"] : [], lignes: [["", "Redevance par mois", redevance], ["×", mois + " mois"], ["=", "Redevance du salarié", redevanceDue]]
+              .concat(deduite < redevanceDue ? [["=", "Limitée à l'avantage", deduite]] : []) }]);
+      }
+      lignes.push(["Total avantage " + annee, M.affiche(montant), true, redevance ?
+        { contexte: contexte, titre: "Total avantage " + annee, cle: "montant", sources: ["avant", "redevance"],
+          lignes: [["", nomAvant, avant], ["−", "Redevance du salarié", deduite], ["=", "Total avantage " + annee, montant]] } : null]);
+      if (redevance) lignes.push(["Soit par mois", M.affiche(parMois), false,
+        { contexte: contexte, titre: "Soit par mois", cle: "parMois", sources: ["montant"], lignes: [["", "Total avantage " + annee, montant], ["÷", mois + " mois"], ["=", "Soit par mois", parMois]] }]);
       lignes.forEach(function (l) {
         var tr = document.createElement("tr");
         if (l[2]) tr.className = "debut";
@@ -334,8 +366,10 @@
           td.className = c[1];
           tr.appendChild(td);
         });
+        if (l[3]) M.pisteCalcul(tr.lastChild, l[3]);
         corps.appendChild(tr);
       });
+      if (redevance) M.navigationFleches(corps, ".a-piste");
       $("avantage").textContent = M.affiche(montant) + " €";
 
       var designation = [v.vehicule, v.immat].filter(Boolean).join(" ");
@@ -351,15 +385,17 @@
              (abattu ? ", moins l'abattement des véhicules électriques (" + (ancien ? "" : "éco-score atteint, ") + abatTaux + " % de l'avantage, plafonné à " +
                            M.affiche(abatPlafond) + " Euros) de " + M.affiche(abattement) + " Euros, soit un avantage en nature de " +
                            M.affiche(annuel) + " Euros" : "") +
-             (mois < 12 ? ", ramené à " + mois + " mois de mise à disposition sur 12, soit " + M.affiche(montant) + " Euros" : "") +
-             ", porté au débit du compte " + v.cptDebit + " par le crédit du compte " + v.cptCredit + ".";
+             (mois < 12 ? ", ramené à " + mois + " mois de mise à disposition sur 12, soit " + M.affiche(avant) + " Euros" : "") +
+             (redevance ? ", moins la redevance payée par le salarié (" + M.affiche(redevance) + " Euros x " + mois + " mois" + (deduite < redevanceDue ? ", limitée à l'avantage" : "") + ") de " +
+                          M.affiche(deduite) + " Euros, soit un avantage de " + M.affiche(montant) + " Euros" + (montant ? ", ou " + M.affiche(parMois) + " Euros par mois" : "") : "") +
+             (redevance && !montant ? "." : ", porté au débit du compte " + v.cptDebit + " par le crédit du compte " + v.cptCredit + ".");
 
       dernier = { ancien: ancien, abatTaux: abatTaux, abatPlafond: abatPlafond, dossier: v.dossier, beneficiaire: v.beneficiaire, vehicule: v.vehicule, immat: v.immat, mode: v.mode, achat: achat,
                   recent: recent, carburant: carburant, electrique: electrique, abattu: abattu, sansReponse: sansReponse, mois: mois, annuel: annuel, annee: annee, nomBase: nomBase, base: base, taux: taux,
-                  forfait: forfait, plafond: plafond, prixLoueur: prixLoueur, tauxAchat: tauxAchat, brut: brut, abattement: abattement, montant: montant, ecritures: ecritures };
+                  forfait: forfait, plafond: plafond, prixLoueur: prixLoueur, tauxAchat: tauxAchat, brut: brut, abattement: abattement, avant: avant, redevance: redevance, deduite: deduite, parMois: parMois, autreOrdre: autreOrdre, montant: montant, ecritures: ecritures };
       if (montant === 0) blocage = "L'avantage en nature est nul : aucune écriture à passer.";
       else {
-        var piece = v.piece || M.code6(["avn", annee, ancien ? "av2025" : "", v.mode, v.age, carburant, electrique, base].concat(sansScore ? ["sans-score"] : [], mois < 12 ? ["mois" + mois] : [], [v.prixLoueur, v.immat, v.cptDebit, v.cptCredit]).join("|"));
+        var piece = v.piece || M.code6(["avn", annee, ancien ? "av2025" : "", v.mode, v.age, carburant, electrique, base].concat(sansScore ? ["sans-score"] : [], mois < 12 ? ["mois" + mois] : [], redevance ? ["redevance" + redevance] : [], [v.prixLoueur, v.immat, v.cptDebit, v.cptCredit]).join("|"));
         var date = "31/12/" + annee;
         var libelle = "Avantage en nature véhicule " + annee + (v.immat ? " - " + v.immat : "");
         ecritures.push(
@@ -410,6 +446,7 @@
       if (d.abattu) f.ligne("Avantage annuel après abattement", M.affiche(d.annuel) + " €");
       f.ligne("Prorata de mise à disposition", d.mois + " mois sur 12");
     }
+    if (d.redevance) f.ligne("Redevance du salarié : " + M.affiche(d.redevance) + " € × " + d.mois + " mois", "- " + M.affiche(d.deduite) + " €");
     f.total("Avantage en nature " + d.annee, M.affiche(d.montant) + " €");
     var r = TAUX[d.ancien ? "ancien" : "2025"];
     f.texte("Évaluation forfaitaire, règles " + (d.ancien ? "maintenues pour un véhicule mis à disposition avant le 1er février 2025" :
@@ -419,7 +456,8 @@
             " % du coût annuel TTC (" + r.location[1] + " % si le carburant est pris en charge), plafonné à l'avantage qu'aurait donné l'achat du véhicule, sur son prix d'achat TTC par le loueur. Véhicule 100 % électrique : abattement de " +
             d.abatTaux + " % de l'avantage, plafonné à " + M.affiche(d.abatPlafond) + " €" +
             (d.ancien ? "" : ", si la version du véhicule est inscrite sur la liste des éco-scores") + " ; les frais d'électricité payés par l'employeur ne sont pas comptés." +
-            (d.mois < 12 ? " Véhicule mis à disposition une partie de l'année : avantage annuel × nombre de mois / 12." : ""));
+            (d.mois < 12 ? " Véhicule mis à disposition une partie de l'année : avantage annuel × nombre de mois / 12." : "") +
+            (d.redevance ? " La redevance payée par le salarié se déduit de l'avantage, sans descendre sous zéro." : ""));
     return f.ecritures(d.ecritures, M.affiche);
   }
 

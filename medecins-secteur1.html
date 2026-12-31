@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#1136DB">
-<meta name="description" content="Déductions forfaitaires des médecins conventionnés du secteur 1 : abattement de 2 %, déduction complémentaire de 3 % et barème du groupe III, avec les cases DF, DG et DH de la 2035 et l'écriture de reclassement des frais couverts. Gratuit, sans envoi de données.">
+<meta name="description" content="Déductions forfaitaires des médecins conventionnés du secteur 1 : abattement de 2 %, déduction complémentaire de 3 % et barème du groupe III, avec les cases DF, DG et DH de la 2035 et la note de calcul.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icones/icone-m-180.png">
 <title>Médecins du secteur 1 — Le Fil d’Ariane</title>
@@ -12,7 +12,7 @@
 <meta property="og:site_name" content="Le Fil d’Ariane">
 <meta property="og:locale" content="fr_FR">
 <meta property="og:title" content="Médecins du secteur 1 — Le Fil d’Ariane">
-<meta property="og:description" content="Déductions forfaitaires des médecins conventionnés du secteur 1 : abattement de 2 %, déduction complémentaire de 3 % et barème du groupe III, avec les cases DF, DG et DH de la 2035 et l'écriture de reclassement des frais couverts. Gratuit, sans envoi de données.">
+<meta property="og:description" content="Déductions forfaitaires des médecins conventionnés du secteur 1 : abattement de 2 %, déduction complémentaire de 3 % et barème du groupe III, avec les cases DF, DG et DH de la 2035 et la note de calcul.">
 <meta property="og:url" content="https://fildariane.fr/medecins-secteur1.html">
 <link rel="canonical" href="https://fildariane.fr/medecins-secteur1.html">
 <meta property="og:image" content="https://fildariane.fr/images/og/medecins-secteur1.jpg">
@@ -48,7 +48,7 @@
   <div class="conteneur">
     <p class="eyebrow">Médecins conventionnés — 2035 ligne 43, cases DF, DG, DH</p>
     <h1>Médecins <em>du secteur 1.</em></h1>
-    <p class="lead">Cet outil calcule les trois déductions forfaitaires d'un médecin du secteur 1 : abattement de 2 %, déduction de 3 % et forfait du groupe III. Il donne les cases DF, DG et DH de la 2035 et reclasse les frais réels couverts par les 2 %.</p>
+    <p class="lead">Cet outil calcule les trois déductions forfaitaires d'un médecin du secteur 1 : abattement de 2 %, déduction de 3 % et forfait du groupe III. Il donne les cases DF, DG et DH de la 2035 et compare les 2 % aux frais réels qu'ils remplacent.</p>
     <p class="lead">Renseignez la catégorie du médecin et ses recettes. Le résultat est calculé aussitôt.</p>
 
     <div class="grille">
@@ -113,8 +113,16 @@
             <label for="option2">Abattement de 2 % pour frais<span class="aide">Remplace les frais réels de même nature</span></label>
             <input id="option2" type="checkbox" class="bascule" role="switch" checked>
           </div>
+          <div class="champ pleine deux">
+            <label for="fraisOu">Frais couverts par les 2 %<span class="aide">Où sont-ils enregistrés en comptabilité ?</span></label>
+            <select id="fraisOu" class="segments">
+              <option value="preciser">À préciser</option>
+              <option value="charges">En charges</option>
+              <option value="exploitant">Compte de l'exploitant</option>
+            </select>
+          </div>
           <div class="frais deux">
-            <span class="tete">Compte</span><span class="tete">Frais couverts, déjà en charges</span><span class="tete">Montant</span>
+            <span class="tete">Compte</span><span class="tete">Frais réels couverts</span><span class="tete">Montant</span>
             <input id="cpt1" class="saisie-champ" type="text" inputmode="numeric" aria-label="Compte, frais 1" value="625700">
             <input id="nom1" class="saisie-champ" type="text" aria-label="Nature, frais 1" value="Réceptions">
             <input id="mt1" class="saisie-champ droite" type="text" inputmode="decimal" aria-label="Montant, frais 1" value="350,00">
@@ -124,14 +132,6 @@
             <input id="cpt3" class="saisie-champ" type="text" inputmode="numeric" aria-label="Compte, frais 3">
             <input id="nom3" class="saisie-champ" type="text" aria-label="Nature, frais 3">
             <input id="mt3" class="saisie-champ droite" type="text" inputmode="decimal" aria-label="Montant, frais 3">
-          </div>
-          <div class="champ deux">
-            <label for="cptExploitant">Compte de l'exploitant</label>
-            <input id="cptExploitant" type="text" inputmode="numeric" placeholder="108000" value="108000">
-          </div>
-          <div class="champ deux">
-            <label for="piece">Pièce<span class="aide">Vide : code automatique de 6 caractères</span></label>
-            <input id="piece" type="text">
           </div>
           <div class="champ total">
             <span class="etiquette">Total ligne 43</span>
@@ -143,10 +143,10 @@
         <section class="panel">
           <p class="eyebrow">02 — Vérification</p>
           <div class="champ"><span class="etiquette">Base du groupe III</span><span class="valeur droite" id="baseG3"></span></div>
-          <div class="champ"><span class="etiquette">Total débit</span><span class="valeur droite" id="totDebit"></span></div>
-          <div class="champ"><span class="etiquette">Total crédit</span><span class="valeur droite" id="totCredit"></span></div>
-          <div class="champ"><span class="etiquette">Équilibre</span><span class="valeur droite"><span id="equilibre"></span></span></div>
-          <div class="champ"><span class="etiquette">Lignes générées</span><span class="valeur droite" id="nbLignes"></span></div>
+          <div class="champ" hidden><span class="etiquette">Total débit</span><span class="valeur droite" id="totDebit"></span></div>
+          <div class="champ" hidden><span class="etiquette">Total crédit</span><span class="valeur droite" id="totCredit"></span></div>
+          <div class="champ" hidden><span class="etiquette">Équilibre</span><span class="valeur droite"><span id="equilibre"></span></span></div>
+          <div class="champ" hidden><span class="etiquette">Lignes générées</span><span class="valeur droite" id="nbLignes"></span></div>
         </section>
       </div>
 
@@ -159,6 +159,18 @@
                 <tr><th>Case</th><th>Déduction</th><th>Calcul</th><th class="droite">Montant</th><th class="droite">Sur la 2035</th></tr>
               </thead>
               <tbody id="deductions"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="panel" id="panneauChoix" hidden>
+          <p class="eyebrow">2 % ou frais réels</p>
+          <div class="cadre-table">
+            <table>
+              <thead>
+                <tr><th>Élément</th><th class="droite">Montant</th></tr>
+              </thead>
+              <tbody id="comparaison"></tbody>
             </table>
           </div>
         </section>
@@ -189,7 +201,7 @@
 
         <section class="panel">
           <div class="barre">
-            <p class="eyebrow">06 — Écriture de reclassement des frais couverts</p>
+            <p class="eyebrow">06 — Écriture</p>
             <div class="actions">
               <span class="etat" id="etat" role="status"></span>
               <button class="btn" id="copier" type="button">Copier pour ACDCompta</button>
@@ -230,7 +242,7 @@
   var M = window.MiniOutils, $ = M.$;
   var RANGS = [1, 2, 3];
   var ids = ["dossier", "annee", "categorie", "remplacant", "recettes", "conv", "permanence", "salaires", "debut", "fin",
-             "quotePart", "option3", "option2", "cptExploitant", "piece"];
+             "quotePart", "option3", "option2", "fraisOu"];
   RANGS.forEach(function (i) { ids.push("cpt" + i, "nom" + i, "mt" + i); });
   var note = "";
   var dernier = null;   // dernier calcul valide, repris par le justificatif PDF
@@ -262,7 +274,6 @@
   function calcule() {
     var v = {};
     ids.forEach(function (id) { v[id] = $(id).type === "checkbox" ? $(id).checked : $(id).value.trim(); });
-    v.cptExploitant = v.cptExploitant || "108000";
     var cat = BAREME[v.categorie] || BAREME.omni;
     Array.prototype.forEach.call(document.querySelectorAll(".deux"), function (c) { c.hidden = !v.option2; });
     var alertes = [], ecritures = [], blocage = "";
@@ -288,7 +299,6 @@
       var mt = M.centimes(v["mt" + i]);
       var faux = isNaN(mt) || mt < 0;
       $("mt" + i).classList.toggle("erreur", faux);
-      $("cpt" + i).classList.toggle("erreur", !!mt && !v["cpt" + i]);
       if (faux) { fraisFaux = true; return; }
       if (mt) frais.push({ compte: v["cpt" + i], nom: v["nom" + i] || "Frais couverts", montant: mt });
     });
@@ -305,7 +315,6 @@
     else if (!v.option2 && !v.option3) blocage = "Choisissez au moins une déduction.";
     else if (!recettes && !conv) blocage = "Renseignez les recettes du médecin.";
     else if (v.option2 && fraisFaux) blocage = "Un montant de frais couverts n'est pas un nombre positif valide.";
-    else if (v.option2 && frais.some(function (f) { return !f.compte; })) blocage = "Renseignez le compte de chaque frais couvert.";
 
     var corpsBareme = $("bareme");
     corpsBareme.textContent = "";
@@ -314,15 +323,19 @@
     $("titreBareme").textContent = "04 — Barème du groupe III : " + cat.nom.toLowerCase();
     note = "";
     dernier = null;
+    $("panneauChoix").hidden = true;
     var rangTranche = -1;
     if (!blocage) {
       // Société de personnes : la déduction se calcule sur la part des recettes qui revient à l'associé.
       var part = function (c) { return Math.round(c * qpNum / qpDiv); };
       var rec = part(recettes), base = part(conv - permanence);
-      var deductions = [];
+      var deductions = [], enCharges = v.option2 && v.fraisOu === "charges", aPreciser = v.option2 && v.fraisOu === "preciser", choix = null, df = v.option2 ? Math.round(rec * 2 / 100) : 0, nonRepris = "";
 
-      if (v.option2) {
-        var df = Math.round(rec * 2 / 100);
+      // Frais inscrits en charges : renoncement à l'abattement (BOI-BNC-SECT-40, § 130 et 140).
+      if (enCharges) {
+        nonRepris = "Abattement de 2 % : " + M.affiche(df).replace(/,00$/, "") + " €, non repris, frais en charges";
+        alertes.push(nonRepris + ". Cette inscription vaut renoncement à l'abattement (BOI-BNC-SECT-40, § 130 et 140) : il n'entre pas dans la ligne 43, et un reclassement en fin d'année n'est pas proposé.");
+      } else if (v.option2) {
         deductions.push({ cas: "DF", nom: "Abattement de 2 % pour frais", calcul: M.affiche(rec) + " x 2 %", montant: df });
       }
       var g3 = null;
@@ -354,9 +367,9 @@
                       "). Le BOFiP donne le barème, mais pas cette réduction : vérifiez-la dans le guide fiscal 2035 avant de déclarer." : "";
         if (reserve) alertes.push(reserve);
         g3 = { reserve: reserve, jours: jours, annuelle: annuelle, lecture: lecture, forfait: forfait, tranche: tranche(cat.seuils, rangTranche) };
-        alertes.push("La déduction de 3 % (case DG) est réintégrée dans le revenu brut social du cadre 8 de la 2035-B ; le groupe III et les 2 % ne réduisent que le résultat fiscal.");
+        alertes.push("La déduction de 3 % (case DG) et le groupe III (case DH) sont réintégrés dans le revenu brut social du cadre 8 de la 2035-B ; les 2 % ne le sont pas.");
       }
-      if (v.option2) {
+      if (v.option2 && !enCharges) {
         alertes.push("Avec l'abattement de 2 %, les frais réels qu'il couvre ne sont plus déductibles : représentation, réception, prospection, cadeaux, " +
                      "travaux de recherche, blanchissage et petits déplacements. Ne cumulez pas avec le forfait blanchisserie.");
       }
@@ -365,13 +378,18 @@
       var total = deductions.reduce(function (s, d) { return s + d.montant; }, 0);
       // La 2035 se remplit en euros entiers : la ligne 43 additionne les cases arrondies.
       var declare = deductions.reduce(function (s, d) { return s + Math.round(d.montant / 100) * 100; }, 0);
-      deductions.concat([{ cas: "", nom: "Total ligne 43 « divers à déduire »", calcul: "", montant: total, total: true }]).forEach(function (d) {
+      // À préciser : le total garde l'abattement, comme avant ce choix, et dit ce qu'il deviendrait.
+      if (aPreciser) alertes.unshift("À préciser : les frais couverts par les 2 % sont-ils en charges ou au compte de l'exploitant ? L'abattement est compté pour l'instant. En charges, il ne peut pas l'être (BOI-BNC-SECT-40, § 130 et 140) : le total serait de " + euros(declare - Math.round(df / 100) * 100) + ".");
+      (nonRepris ? [{ cas: "DF", nom: nonRepris, calcul: "", horsTotal: true }] : []).concat(deductions, [{ cas: "", nom: "Total ligne 43 « divers à déduire »", calcul: "", montant: total, total: true }]).forEach(function (d) {
         var tr = document.createElement("tr");
         if (d.total) tr.className = "debut";
-        [[d.cas, "compte"], [d.nom, "lib"], [d.calcul, "lib"], [M.affiche(d.montant), "droite"], [euros(d.total ? declare : d.montant), "droite"]].forEach(function (c) {
+        [[d.cas, "compte"], [d.nom, "lib"], [d.calcul, "lib"], [d.horsTotal ? "—" : M.affiche(d.montant), "droite"], [d.horsTotal ? "—" : euros(d.total ? declare : d.montant), "droite"]].forEach(function (c, i) {
           var td = document.createElement("td");
           td.textContent = c[0];
           td.className = c[1];
+          if (d.total && i === 4 && deductions.length) M.pisteCalcul(td, { contexte: "Ligne 43 de la 2035, " + annee, titre: d.nom, cle: "ligne43",
+            lignes: deductions.map(function (x, k) { return [k ? "+" : "", x.nom + " (case " + x.cas + ")", Math.round(x.montant / 100) * 100]; }).concat([["=", d.nom, declare]]),
+            note: nonRepris ? nonRepris + "." : "Chaque case est arrondie à l'euro." });
           tr.appendChild(td);
         });
         corps.appendChild(tr);
@@ -380,24 +398,46 @@
       $("baseG3").textContent = g3 ? M.affiche(g3.lecture) + " €" : "—";
 
       note = "Médecin conventionné du secteur 1 (" + cat.nom.toLowerCase() + "), année " + annee + " : " +
-             deductions.map(function (d) { return d.nom.toLowerCase() + " (case " + d.cas + ") " + (d.sansObjet ? M.affiche(d.montant) + " Euros, " + d.calcul : d.calcul + " = " + M.affiche(d.montant) + " Euros"); }).join(" ; ") +
+             (deductions.length ? "" : "aucune déduction retenue") + deductions.map(function (d) { return d.nom.toLowerCase() + " (case " + d.cas + ") " + (d.sansObjet ? M.affiche(d.montant) + " Euros, " + d.calcul : d.calcul + " = " + M.affiche(d.montant) + " Euros"); }).join(" ; ") +
              (g3 ? ". Groupe III : honoraires conventionnels " + (g3.jours < 360 ? "ramenés à l'année " : "") + (salaires ? "et salaires médicaux " : "") +
                    "de " + M.affiche(g3.lecture) + " Euros, tranche " + g3.tranche : "") +
              ". Total porté ligne 43 de la 2035 : " + euros(declare).replace(" €", " Euros") + (deductions.length > 1 ? ", somme des cases arrondies à l'euro" : "") + ".";
 
       if (v.option2 && frais.length) {
-        var totalFrais = frais.reduce(function (s, f) { return s + f.montant; }, 0);
-        var piece = v.piece || M.code6(["sect1", annee, v.cptExploitant].concat(frais.map(function (f) { return f.compte + ":" + f.montant; })).join("|"));
-        var date = "31/12/" + annee;
-        ecritures.push({ date: date, piece: piece, compte: v.cptExploitant, libelle: "Frais couverts par les 2 % " + annee, debit: totalFrais, credit: null, debut: true });
-        frais.forEach(function (f) {
-          ecritures.push({ date: date, piece: piece, compte: f.compte, libelle: f.nom + " - couverts par les 2 %", debit: null, credit: f.montant });
+        // Comparaison sur la même base que les 2 % : la part de l'associé, en société.
+        var totalFrais = frais.reduce(function (s, f) { return s + f.montant; }, 0), reel = part(totalFrais), ecart = Math.abs(df - reel);
+        choix = { frais: frais, totalFrais: totalFrais, reel: reel, ecart: ecart, mieux: df === reel ? "" : df > reel ? "forfait" : "reel" };
+        choix.nom = choix.mieux === "reel" ? "Écart en faveur des frais réels" : choix.mieux ? "Écart en faveur des 2 %" : "Écart";
+        var contexte = "2 % ou frais réels, " + annee, prop = reel === totalFrais ? [] : [["×", qpTexte + " %"], ["=", "Frais réels saisis", reel]];
+        var grand = [["", "Abattement de 2 %", df], ["", "Frais réels saisis", reel]];
+        if (choix.mieux === "reel") grand.reverse();
+        var corpsChoix = $("comparaison");
+        corpsChoix.textContent = "";
+        [["Abattement de 2 %", df, { contexte: contexte, titre: "Abattement de 2 %", cle: "forfait", lignes: [["", "Recettes retenues", rec], ["×", "2 %"], ["=", "Abattement de 2 %", df]], note: enCharges ? "Non repris ligne 43 : frais en charges." : "" }],
+         ["Frais réels saisis", reel, { contexte: contexte, titre: "Frais réels saisis", cle: "reel",
+           lignes: frais.map(function (f, i) { return [i ? "+" : "", f.nom, f.montant].concat(f.compte ? ["compte " + f.compte] : []); }).concat([["=", prop.length ? "Frais de la société" : "Frais réels saisis", totalFrais]], prop) }],
+         [choix.nom, ecart, { contexte: contexte, titre: choix.nom, cle: "ecart", sources: ["forfait", "reel"],
+           lignes: [grand[0], ["−", grand[1][1], grand[1][2]], ["=", choix.nom, ecart]] }]].forEach(function (l, i) {
+          var tr = document.createElement("tr"), nom = document.createElement("td"), mt = document.createElement("td");
+          if (i === 2) tr.className = "debut";
+          nom.className = "lib"; nom.textContent = l[0];
+          mt.className = "droite"; mt.textContent = M.affiche(l[1]);
+          tr.appendChild(nom); tr.appendChild(mt);
+          M.pisteCalcul(mt, l[2]);
+          corpsChoix.appendChild(tr);
         });
-        note += " Frais réels couverts par l'abattement de 2 % (" + M.affiche(totalFrais) + " Euros) reclassés au compte " + v.cptExploitant + ".";
+        M.navigationFleches(corpsChoix, ".a-piste");
+        $("panneauChoix").hidden = false;
+        note += " Frais réels saisis couverts par les 2 % : " + M.affiche(reel) + " Euros, contre un abattement de " + M.affiche(df) + " Euros" +
+                (choix.mieux ? ", soit un écart de " + M.affiche(ecart) + " Euros en faveur " + (choix.mieux === "reel" ? "des frais réels" : "des 2 %") : "") + ".";
+        if (choix.mieux === "reel" && !enCharges) alertes.push("Les frais réels saisis dépassent l'abattement de 2 % de " + M.affiche(ecart) + " €. L'option vaut pour l'année entière et pour tous les frais couverts.");
       }
+      if (v.option2) note += enCharges ? " Abattement de 2 % : " + M.affiche(df) + " Euros, non repris, frais en charges" + " : cette inscription vaut renoncement à l'abattement."
+                           : aPreciser ? " À préciser : frais couverts en charges ou au compte de l'exploitant ; en charges, l'abattement de 2 % ne peut pas être repris."
+                                       : " Les frais couverts sont enregistrés au compte de l'exploitant : ils ne réduisent pas le résultat.";
       dernier = { dossier: v.dossier, annee: annee, categorie: cat.nom, deductions: deductions, total: total, declare: declare, g3: g3, salaires: salaires,
                   quotePart: qpNum < qpDiv ? qpTexte : "", seuils: cat.seuils, rang: rangTranche, ecritures: ecritures,
-                  recettes: recettes, conv: conv, permanence: permanence, part: qpNum / qpDiv, rec: rec, base: base, forfaits: FORFAITS };
+                  recettes: recettes, conv: conv, permanence: permanence, part: qpNum / qpDiv, rec: rec, base: base, forfaits: FORFAITS, option2: v.option2, enCharges: enCharges, aPreciser: aPreciser, df: df, nonRepris: nonRepris, choix: choix };
     } else {
       $("resultat").textContent = "—";
       $("baseG3").textContent = "—";
@@ -416,7 +456,7 @@
     });
 
     if (!blocage && !ecritures.length) {
-      blocage = v.option2 ? "Pas d'écriture : renseignez les frais réels couverts par les 2 % déjà passés en charges pour les reclasser au compte de l'exploitant."
+      blocage = enCharges ? "Pas d'écriture : des frais inscrits en charges font renoncer à l'abattement de 2 %, un reclassement n'est pas proposé."
                           : "Pas d'écriture : les déductions se portent ligne 43 de la 2035, sans écriture comptable.";
     }
     note = M.aLaLigne(note);   // une phrase par ligne, à l'écran comme dans la copie
@@ -453,6 +493,9 @@
       if (d.g3.jours < 360) f.ligne("Prorata du temps d'activité", d.g3.jours + " / 360 jours");
       if (d.g3.reserve) f.texte(d.g3.reserve);
     }
+    if (d.option2) f.ligne("Frais couverts par les 2 %", d.enCharges ? "Enregistrés en charges" : d.aPreciser ? "À préciser : en charges ou au compte de l'exploitant" : "Au compte de l'exploitant");
+    if (d.nonRepris) f.texte(d.nonRepris + ".");
+    if (d.choix) f.ligne("Frais réels saisis", M.affiche(d.choix.reel) + " €").ligne(d.choix.nom, M.affiche(d.choix.ecart) + " €");
     f.texte("Abattement de 2 % sur les recettes brutes, dépassements compris ; déduction de 3 % et groupe III sur les seuls honoraires " +
             "conventionnels, hors permanence des soins exonérée (guide fiscal 2035, n° 390, 391 et 560 ; BOI-BAREME-000025).");
     f.ecritures(d.ecritures, M.affiche);

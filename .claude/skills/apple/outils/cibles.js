@@ -9,7 +9,7 @@ const commun = fs.readFileSync(path.join(RACINE, "commun.js"), "utf8"), decision
 const liste = (nom) => {
   const m = commun.match(new RegExp("var " + nom + " = \\[([^\\]]*)\\];"));
   const corps = m ? m[1].split("\n").filter((l) => !/^\s*\/\//.test(l)).join("\n") : "";
-  return [...corps.matchAll(/fichier:\s*"([^"]+)",\s*nom:\s*"([^"]+)"/g)].map((x) => ({ page: x[1], nom: x[2] }));
+  return [...corps.matchAll(/fichier:\s*"([^"]+)",[^}]*?\bnom:\s*"([^"]+)"/g)].filter((x) => !x[1].includes("#")).map((x) => ({ page: x[1], nom: x[2] }));
 };
 // Les catégories se lisent dans la définition d'OUTILS : elles changent de temps en temps.
 const def = commun.match(/var OUTILS = (\w+)\.concat\(([^)]*)\)/);

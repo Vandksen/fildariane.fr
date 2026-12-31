@@ -11,3 +11,57 @@ Une ligne par proposition montrée à Simon. Il sert à ne pas reproposer ce qui
 
 | Date | Page | N° | Proposition | Décision | Raison | État |
 |---|---|---|---|---|---|---|
+| 30/12/2026 | `resiliation-mission.html` | 11 | Savoir si le préavis est tenu avant d'envoyer le courrier | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `reprise-dossier.html` | 12 | La relance du confrère se rédige seule, avec ce qui manque | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `extournes.html` | 13 | Dotations et impôt écartés d'office, à la bonne date d'ouverture | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `abo-mensuel.html` | 14 | Choisir le taux de TVA : le montant se calcule tout seul | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `fnp.html` | 15 | Repérer une provision anormale avant de passer l'écriture | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `loyer-bureau.html` | 21 | Le bon montant à déclarer, année par année | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `rem-gerance.html` | 22 | À la clôture, provisionner seulement ce qui reste dû | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `indemnites-km.html` | 23 | Le relevé des trajets justifie le total des kilomètres | reporté | non précisée | — |
+| 30/12/2026 | `cotisations-urssaf.html` | 24 | Ne plus compter deux fois les prélèvements déjà passés | reporté | non précisée | — |
+| 30/12/2026 | `remuneration-dirigeant.html` | 25 | Ce que le dirigeant touche vraiment, et à quelle date | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `import-banque.html` | 31 | Coller l'export de la banque tel quel, sans le remettre en forme | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `releve-carte.html` | 32 | Voir quels paiements n'ont pas encore leur pièce d'achat | reporté | non précisée | — |
+| 30/12/2026 | `combinaisons.html` | 33 | Retenir d'office la combinaison la plus plausible, et dire pourquoi | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `dates-week-end.html` | 34 | Repérer aussi les dépenses des jours fériés | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `penalites-retard.html` | 35 | Calculer au bon taux quand le contrat ne prévoit rien | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `interets-courus.html` | 41 | Un seul collage, les intérêts de chaque associé | reporté | non précisée | — |
+| 30/12/2026 | `decomposition-immeuble.html` | 42 | Travaux avant location : des fiches justes dès l'import | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `subventions.html` | 43 | Bien vendu : le solde de la subvention repris d'office | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `revalorisation-loyer.html` | 44 | Révisions oubliées : tout le retard de l'année est provisionné | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `juridique-annuel.html` | 45 | L'écriture d'affectation, prête avec le procès-verbal | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `revue-tiers.html` | 51 | Les réponses du client reviennent toutes seules dans chaque fiche | reporté | non précisée | — |
+| 30/12/2026 | `points-suspens.html` | 52 | Pointer ce qui est reçu, relancer seulement sur le reste | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `reunion-synthese.html` | 53 | Chacun repart avec sa liste, aucune action sans responsable | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `note-synthese.html` | 54 | Chiffre d'affaires et EBE repris de la comptabilité ouverte | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `recommandations.html` | 55 | Le jeu ne montre que les cartes utiles à ce client | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `tva-annee.html` | 61 | Le montant exact à porter dans la liasse, sans les immobilisations | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `recap-ca3.html` | 62 | Un crédit de TVA oublié d'un mois à l'autre se voit tout de suite | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `tva-avantages-nature.html` | 63 | Saisir le nombre de repas : la base et la TVA suivent la règle | reporté | non précisée | — |
+| 30/12/2026 | `marchand-de-biens.html` | 64 | Le bon régime quand l'acquéreur récupère la TVA | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `regularisation-tva.html` | 65 | Tous les biens d'un dossier régularisés en une seule fois | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `avantage-nature.html` | 71 | La redevance payée par le salarié est déduite de l'avantage | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `plafond-vehicule.html` | 72 | Le même calcul sert aussi aux sociétés à l'IS | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `tvs.html` | 73 | Déposer toutes les cartes grises, le parc se remplit | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `cfe-plafonnement.html` | 74 | La valeur ajoutée se remplit depuis la comptabilité | refusé | outil retiré du site, gardé dans anciens-outils | — |
+| 30/12/2026 | `medecins-secteur1.html` | 75 | 2 % ou frais réels : le bon choix, et son risque | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `taxes-marque.html` | 81 | Voir le prix de chaque office et de chaque classe avant de choisir | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `plus-values-is.html` | 82 | Obtenir l'écriture de sortie complète d'une immobilisation amortie | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `lmnp.html` | 83 | Vérifier que le loueur est bien non professionnel avant de déclarer | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `tableau-2072.html` | 84 | Donner à chaque associé les lignes de sa déclaration 2044 | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `transmission.html` | 85 | Ne pas compter le Dutreil en nue-propriété sans la clause des statuts | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `navigateur-fec.html` | 91 | Voir le solde de chaque fournisseur et client, sans quitter le compte | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `analyse-achats.html` | 92 | Repérer la facture mensuelle qui manque | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `minotaure.html` | 93 | Un seul avis et un seul motif pour plusieurs points à la fois | accepté | — | bloqué : essai avec le vrai moteur nécessaire |
+| 30/12/2026 | `cutoff.html` | 94 | Voir le résultat de chaque mois, avant et après étalement | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `index.html` | 101 | Un menu plus court, chaque outil près de ses voisins | accepté | — | publié (1.249.0) |
+| 30/12/2026 | tout le site | 111 | Aligner « Empiler les écritures » sur 19 pages | accepté | — | publié (1.249.0) |
+| 30/12/2026 | tout le site | 112 | Ajouter des mots-clés à la recherche du menu | accepté | — | publié (1.249.0) |
+| 30/12/2026 | tout le site | 113 | Champ « Dossier » sur toute la largeur | accepté | — | publié (1.249.0) |
+| 30/12/2026 | tout le site | 114 | Mêmes noms d’outils à l’accueil et au menu | accepté | — | publié (1.249.0) |
+| 30/12/2026 | tout le site | 115 | Date de relance en JJ/MM/AAAA (Reprise de dossier) | accepté | — | publié (1.249.0) |
+| 30/12/2026 | tout le site | 116 | Pastille PRO sur « Bibliothèque de mails » | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `points-suspens.html` | 131 | Liste du compte d'attente (471 à 473) à envoyer au client | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `resultat-exceptionnel.html` | 132 | Résultat exceptionnel et comptes supprimés du plan comptable | accepté | — | publié (1.249.0) |
+| 30/12/2026 | `tableau-flux-tresorerie.html` | 133 | Où est passé l'argent : du résultat à la variation de banque | accepté | — | publié (1.243.0) |

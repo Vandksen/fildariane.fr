@@ -357,7 +357,22 @@
     return l;
   }
 
-  var api = { SECTIONS: SECTIONS, COLONNES: COLONNES, HORS: HORS, FORFAIT: FORFAIT, classe: classe, classementRevu: classementRevu, REGLES_VERSION: REGLES_VERSION, ligne2072: ligne2072, permis: permis, analyse: analyse, tableau: tableau, partsAffectees: partsAffectees, lotsProposes: lotsProposes, repartit: repartit, ouvertes: ouvertes };
+  // Annexe 2 de la 2072, au centime : [revenus bruts, frais et charges, intérêts d'emprunt] de chaque associé. Les frais donnent
+  // le solde : revenus − frais − intérêts = part du résultat foncier (parts, dans le même ordre), et les totaux restent exacts.
+  function annexe2(t, associes, total, parts) {
+    var A = t.sections[0].totaux.total, D = -t.sections.filter(function (s) { return s.cle === "interets"; })[0].totaux.total;
+    var pa = repartit(A, associes, total), pd = repartit(D, associes, total);
+    return associes.map(function (x, i) { return total > 0 ? [pa[i], pa[i] - pd[i] - parts[i], pd[i]] : null; });
+  }
+  // Déclaration 2044 de l'associé, « Parts de sociétés immobilières » : lignes 111, 112, 113 et 114, en euros entiers. Chaque montant
+  // s'arrondit à l'euro le plus proche ; la 114 se calcule sur les montants arrondis, comme sur le formulaire (111 − 112 − 113).
+  // Elle peut donc s'écarter de deux euros au plus de la part au centime.
+  function report2044(q) {
+    var e = q.map(function (c) { return c < 0 ? -Math.round(-c / 100) : Math.round(c / 100); });
+    return { l111: e[0], l112: e[1], l113: e[2], l114: e[0] - e[1] - e[2] };
+  }
+
+  var api = { annexe2: annexe2, report2044: report2044, SECTIONS: SECTIONS, COLONNES: COLONNES, HORS: HORS, FORFAIT: FORFAIT, classe: classe, classementRevu: classementRevu, REGLES_VERSION: REGLES_VERSION, ligne2072: ligne2072, permis: permis, analyse: analyse, tableau: tableau, partsAffectees: partsAffectees, lotsProposes: lotsProposes, repartit: repartit, ouvertes: ouvertes };
   if (NODE) module.exports = api;
   else racine.Moteur2072 = api;
 })(typeof window !== "undefined" ? window : this);

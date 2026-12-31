@@ -39,6 +39,17 @@ td.droite + td:not(.droite), th.droite + th:not(.droite) { padding-left: 18px; }
 #anomalies td { white-space: normal; vertical-align: top; }
 #anomalies td:first-child, #anomalies td:nth-child(2) { white-space: nowrap; }
 
+/* Tiers : une case par mois, avec le nombre de factures. */
+.cases-mois { display: grid; grid-template-columns: repeat(var(--mois), 15px); gap: 1px; }
+th .cases-mois span { text-align: center; }
+td .cases-mois i { display: grid; place-items: center; height: 22px; border-radius: 4px; background: var(--voile-bleu); color: var(--blue-texte); font: 600 12px/1 var(--mono); }
+td .cases-mois i.rien { background: none; color: var(--muted); font-weight: 400; }
+td .cases-mois i.sans { background: var(--voile-attention); color: var(--attention-texte); font-weight: 700; }
+#fournisseurs .dates { display: block; margin-top: 1px; color: var(--muted); font-size: 12px; font-weight: 400; }
+#messageMois { margin: 0 0 14px; }
+#messageMois.neutre { background: var(--chip); color: var(--ink); }
+#legendeMois { margin: 10px 0 0; }
+
 /* Loi de Benford : une barre par premier chiffre (part observée), un trait pour la part attendue. */
 .benford-legende { display: flex; gap: 18px; flex-wrap: wrap; margin: 4px 0 12px; font-size: 13px; color: var(--muted); }
 .benford-legende span { display: inline-flex; align-items: center; gap: 6px; }
@@ -174,6 +185,7 @@ details.explication .lecture { padding: 10px 12px; background: var(--paper); bor
           <div class="champ"><span class="etiquette"><span data-t="OpsPonct">Achats ponctuels</span> au-dessus du seuil</span><span class="valeur droite" id="nbAuDessus"></span></div>
           <div class="champ" data-ventes><span class="etiquette">Numérotation des factures</span><span class="valeur droite" id="numCourt"></span></div>
           <div class="champ"><span class="etiquette">Doublons possibles</span><span class="valeur droite" id="nbDoublons"></span></div>
+          <div class="champ"><span class="etiquette">Mois sans facture</span><span class="valeur droite" id="nbSansFacture"></span></div>
           <div class="champ"><span class="etiquette">Loi de Benford</span><span class="valeur droite" id="benfordCourt"></span></div>
           <div class="champ"><span class="etiquette">Total du compte</span><span class="valeur droite" id="total"></span></div>
           <div class="champ"><span class="etiquette">Lignes lues</span><span class="valeur droite" id="nbLues"></span></div>
@@ -203,14 +215,16 @@ details.explication .lecture { padding: 10px 12px; background: var(--paper); bor
         <section class="panel">
           <p class="eyebrow">05 — <span data-t="TiersP">Fournisseurs</span></p>
           <p class="aide-bloc">Tous les <span data-t="tiersP">fournisseurs</span> reconnus, du plus gros montant au plus petit. Les récurrents d'abord ; les ponctuels ensuite, en rouge quand une de leurs lignes dépasse le seuil.</p>
+          <p class="message" id="messageMois" role="status" hidden><span></span></p>
           <div class="cadre-table long">
             <table>
               <thead>
-                <tr><th data-t="Tiers">Fournisseur</th><th class="droite">Lignes</th><th class="droite">Total</th><th class="droite">Moyenne</th><th>Du</th><th>Au</th></tr>
+                <tr><th data-t="Tiers">Fournisseur</th><th class="droite">Lignes</th><th class="droite">Total</th><th class="droite">Moyenne</th><th id="titreDu">Du</th><th id="titreAu">Au</th></tr>
               </thead>
               <tbody id="fournisseurs"></tbody>
             </table>
           </div>
+          <p class="aide-bloc" id="legendeMois" hidden></p>
         </section>
 
         <section class="panel">
@@ -670,6 +684,42 @@ details.explication .lecture { padding: 10px 12px; background: var(--paper); bor
     return { series: liste, anomalies: anomalies, sansSuite: sansSuite, sansNumero: sansNumero, colonne: avecFacture ? "Facture" : "Pièce" };
   }
 
+  // Mois sans facture d'un tiers habituel. Habituel : au moins quatre mois avec facture, et deux mois sur trois depuis sa
+  // première. Rien avant cette première facture. La période du compte va de 6 mois (en dessous, trop court) à 36.
+  // Rend { premier, nb, groupes: [{ g, cases, pleins, sans, arret }] } ; mois comptés depuis l'an 0 ; avoirs exclus.
+  // sans : mois vides entre deux factures. arret : dernier mois avec facture quand les suivants sont tous vides, sinon -1.
+  // cases : factures du mois ; deux lignes du même numéro (facture, sinon pièce) comptent pour une.
+  function presence(liste, du, au) {
+    var rang = function (d) { return d.a * 12 + d.m - 1; }, premier = rang(du), nb = rang(au) - premier + 1;
+    if (nb < 6 || nb > 36) return null;
+    return { premier: premier, nb: nb, groupes: liste.map(function (g) {
+      var cases = [], debut = -1, fin = -1, pleins = 0, sans = [], arret = -1, vus = {}, k;
+      for (k = 0; k < nb; k++) cases.push(0);
+      g.lignes.forEach(function (l) {
+        if (!(l.montant > 0)) return;
+        var i = rang(l.date) - premier, no = simple(l.facture || l.piece || ""), cle = i + "|" + no;
+        if (no && vus[cle]) return;
+        vus[cle] = true; cases[i]++;
+      });
+      cases.forEach(function (c, i) { if (c) { pleins++; fin = i; if (debut < 0) debut = i; } });
+      if (pleins >= 4 && pleins * 3 >= (nb - debut) * 2) {
+        cases.forEach(function (c, i) { if (!c && i > debut && i < fin) sans.push(i); });
+        if (fin < nb - 1) arret = fin;
+      }
+      return { g: g, cases: cases, pleins: pleins, sans: sans, arret: arret };
+    }) };
+  }
+  var MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+  function nomMois(p, i, annee) { var r = p.premier + i; return MOIS[r % 12] + (annee ? " " + Math.floor(r / 12) : ""); }
+  // « CAVE DES VIGNERONS (août) » ; l'année n'est dite que si le compte en couvre deux.
+  function phraseSans(p, x) {
+    var deux = Math.floor(p.premier / 12) !== Math.floor((p.premier + p.nb - 1) / 12);
+    return x.g.nom + " (" + x.sans.map(function (i) { return nomMois(p, i, deux); }).join(", ") + ")";
+  }
+  function phraseArret(p, x) { return x.g.nom + " (plus de facture depuis " + nomMois(p, x.arret, true) + ")"; }
+  // La période vient des lignes collées : un mois absent du collage, celui de la clôture surtout, ne peut pas être vu.
+  function phrasePeriode(p) { var deux = Math.floor(p.premier / 12) !== Math.floor((p.premier + p.nb - 1) / 12); return "Période contrôlée : de " + nomMois(p, 0, deux) + " à " + nomMois(p, p.nb - 1, true) + ", de la première à la dernière ligne collée"; }
+
   window.donneesExcel = function () { return dernier ? Object.assign({ ventes: $("nature").value === "ventes" }, dernier) : null; };   // classeur Excel (excel-methodes.js)
   function calcule() {
     var T = termes(), ventes = $("nature").value === "ventes";
@@ -804,9 +854,36 @@ details.explication .lecture { padding: 10px 12px; background: var(--paper); bor
       cellule(tr, M.affiche(l.montant), "droite");
       corps.appendChild(tr);
     });
+    var pres = !blocage && premiere ? presence(liste, premiere.date, derniere.date) : null, sansFacture = pres ? pres.groupes.filter(function (x) { return x.sans.length; }) : [], arrets = pres ? pres.groupes.filter(function (x) { return x.arret >= 0; }) : [];
+    var enCases = !!pres && pres.nb <= 12;   // au-delà de douze mois, les dates restent et le message dit les mois
+    $("titreAu").hidden = enCases;
+    $("titreDu").textContent = enCases ? "" : "Du";
+    if (enCases) {
+      var tete = document.createElement("div");
+      tete.className = "cases-mois"; tete.style.setProperty("--mois", pres.nb);
+      for (var im = 0; im < pres.nb; im++) { var lettre = document.createElement("span"); lettre.textContent = nomMois(pres, im).charAt(0).toUpperCase(); lettre.title = nomMois(pres, im, true); tete.appendChild(lettre); }
+      $("titreDu").appendChild(tete);
+    }
+    var nbSans = sansFacture.reduce(function (n, x) { return n + x.sans.length; }, 0), zm = $("messageMois");
+    zm.hidden = !pres;
+    if (pres) {
+      var cite = function (l, phrase) { return l.slice(0, MAX_NOTE).map(function (x) { return phrase(pres, x); }).concat(l.length > MAX_NOTE ? ["et " + pluriel(l.length - MAX_NOTE, "autre")] : []).join(" ; "); };
+      var dits = [];
+      if (nbSans) dits.push("Mois sans facture, à vérifier : " + cite(sansFacture, phraseSans) + ". " +
+        (ventes ? "La vente a peut-être eu lieu sans être facturée, ou il n'y en a pas eu ce mois-là. Si elle est due : facture à établir."
+                : "Le fournisseur a pu fermer ou ne rien livrer. Sinon : facture à demander, ou facture non parvenue à passer."));
+      if (arrets.length) dits.push("Contrat arrêté ? " + cite(arrets, phraseArret) + ".");
+      if (!dits.length) dits.push("Aucun mois vide entre deux factures chez les " + T.tiersP + " habituels.");
+      dits.push(phrasePeriode(pres) + ". Vérifiez qu'elle va jusqu'à la clôture : un mois absent du collage, celui de la clôture par exemple, n'est pas signalé.");
+      zm.className = "message " + (nbSans || arrets.length ? "alerte" : "neutre");
+      zm.innerHTML = M.icone(nbSans || arrets.length ? "alerte" : "info", 18) + "<span></span>";
+      zm.lastChild.textContent = dits.join(" ");
+    }
+    $("legendeMois").hidden = !enCases;
+    $("legendeMois").textContent = "Nombre de factures par mois, avoirs exclus ; deux lignes du même numéro comptent pour une. « ? » : mois vide entre deux factures, chez un " + T.tiers + " présent au moins deux mois sur trois depuis sa première facture.";
     var cf = $("fournisseurs");
     cf.textContent = "";
-    liste.forEach(function (g) {
+    liste.forEach(function (g, rangG) {
       var tr = document.createElement("tr");
       if (g.excede) tr.className = "excede";
       var td = cellule(tr, g.nom, "lib");
@@ -817,8 +894,24 @@ details.explication .lecture { padding: 10px 12px; background: var(--paper); bor
       cellule(tr, String(g.lignes.length), "droite");
       cellule(tr, M.affiche(g.total), "droite");
       cellule(tr, M.affiche(moyenne(g)), "droite");
-      cellule(tr, M.dateFr(g.du));
-      cellule(tr, M.dateFr(g.au));
+      if (enCases) {
+        var dates = document.createElement("span"), x = pres.groupes[rangG], z = document.createElement("div");
+        dates.className = "dates"; dates.textContent = M.dateFr(g.du) + (g.lignes.length > 1 ? " au " + M.dateFr(g.au) : "");
+        td.appendChild(dates);
+        z.className = "cases-mois"; z.style.setProperty("--mois", pres.nb);
+        z.setAttribute("role", "img");
+        z.setAttribute("aria-label", x.pleins + " mois avec facture sur " + pres.nb + (x.sans.length ? ". Sans facture : " + x.sans.map(function (i) { return nomMois(pres, i, true); }).join(", ") : "") + (x.arret >= 0 ? ". Plus de facture depuis " + nomMois(pres, x.arret, true) : ""));
+        x.cases.forEach(function (c, i) {
+          var e = document.createElement("i"), vide = x.sans.indexOf(i) !== -1;
+          e.className = vide ? "sans" : c ? "" : "rien"; e.textContent = vide ? "?" : c || "·";
+          e.title = nomMois(pres, i, true) + " : " + (c ? pluriel(c, "facture") : "aucune facture");
+          z.appendChild(e);
+        });
+        cellule(tr, "").appendChild(z);
+      } else {
+        cellule(tr, M.dateFr(g.du));
+        cellule(tr, M.dateFr(g.au));
+      }
       cf.appendChild(tr);
     });
     var graph = $("benford"), tb = $("tableBenford");
@@ -937,19 +1030,25 @@ details.explication .lecture { padding: 10px 12px; background: var(--paper); bor
                      : M.affiche(d.a.montant) + " Euros le " + M.dateFr(d.a.date) + " et " + M.affiche(d.b.montant) + " Euros le " + M.dateFr(d.b.date)) + " (" + d.motif + ")";
                  }).concat(doublons.length > MAX_NOTE ? ["et " + (tropDeDoublons ? "plus de " + (MAX_DOUBLONS - MAX_NOTE) : doublons.length - MAX_NOTE) + " autres paires, listées sur la page"] : []).join(" ; ") + ". "
                : "Aucun doublon possible relevé. ") +
+             (nbSans ? "Mois sans facture chez un " + T.tiers + " habituel, à confirmer : " + sansFacture.slice(0, MAX_NOTE).map(function (x) { return phraseSans(pres, x); })
+                 .concat(sansFacture.length > MAX_NOTE ? ["et " + pluriel(sansFacture.length - MAX_NOTE, "autre")] : []).join(" ; ") + ". " : "") +
+             (arrets.length ? "Pour information, " + (arrets.length > 1 ? "contrats peut-être arrêtés : " : "contrat peut-être arrêté : ") + arrets.slice(0, MAX_NOTE).map(function (x) { return phraseArret(pres, x); })
+                 .concat(arrets.length > MAX_NOTE ? ["et " + pluriel(arrets.length - MAX_NOTE, "autre")] : []).join(" ; ") + ". " : "") +
              (num ? (num.anomalies.length
                 ? "Numérotation des factures (colonne " + num.colonne + ") : " + num.anomalies.slice(0, MAX_NOTE).map(function (a) { return a.type.toLowerCase() + " " + a.detail; })
                     .concat(num.anomalies.length > MAX_NOTE ? ["et " + (num.anomalies.length - MAX_NOTE) + " autres anomalies, listées sur la page"] : []).join(" ; ") + ". "
                 : num.sansSuite ? "Numérotation des factures non contrôlée : aucune série ne compte deux factures. "
                 : "Numérotation des factures continue et chronologique sur " + pluriel(num.series.length, "série") + ". ") : "") +
-             (auDessus.length || doublons.length || (num && num.anomalies.length) ? "Merci de nous transmettre les factures correspondantes" + (num && num.anomalies.length ? " et l'explication des anomalies de numérotation." : ".") : "");
+             (auDessus.length || doublons.length || nbSans || (num && num.anomalies.length) ? "Merci de nous transmettre les factures correspondantes" + (num && num.anomalies.length ? " et l'explication des anomalies de numérotation." : ".") : "");
       copie = [["Date", T.Tiers, "Journal", "Pièce", "Facture", "Libellé", "Montant"].join(TAB)].concat(auDessus.map(function (l) {
         return [M.dateFr(l.date), l.nom.toUpperCase(), l.journal, l.piece, l.facture, l.libelle.replace(/[\t\r\n]+/g, " "),
                 M.affiche(l.montant).replace(/\s/g, "")].join(TAB);
       })).join("\r\n");
       dernier = { dossier: dossier, compte: compte, lues: lignes.length, periode: periode, total: total, seuil: seuil, recurrence: recurrence, ecart: ecart,
                   liste: liste, recurrents: recurrents, ponctuels: ponctuels, auDessus: auDessus, totAuDessus: totAuDessus,
-                  totRecurrents: totRecurrents, benford: b, verdict: verdictTexte, doublons: doublons, T: T, num: num };
+                  totRecurrents: totRecurrents, benford: b, verdict: verdictTexte, doublons: doublons, T: T, num: num,
+                  sans: pres ? sansFacture.map(function (x) { return { nom: x.g.nom, pleins: x.pleins, mois: x.sans.map(function (i) { return nomMois(pres, i, true); }) }; }) : null,
+                  arrets: arrets.map(function (x) { return { nom: x.g.nom, pleins: x.pleins, depuis: nomMois(pres, x.arret, true) }; }), periodeMois: pres ? phrasePeriode(pres) : "" };
     }
     if (!auDessus.length) copie = "";
 
@@ -958,6 +1057,7 @@ details.explication .lecture { padding: 10px 12px; background: var(--paper); bor
     $("nbPonctuels").textContent = blocage ? "—" : String(ponctuels.length);
     $("nbAuDessus").textContent = blocage ? "—" : auDessus.length + (auDessus.length ? " — " + M.affiche(totAuDessus) + " €" : "");
     $("nbDoublons").textContent = blocage ? "—" : (tropDeDoublons ? "plus de " : "") + doublons.length;
+    $("nbSansFacture").textContent = !pres ? "—" : [nbSans ? nbSans + " à vérifier" : "", arrets.length ? pluriel(arrets.length, "arrêt possible").replace("arrêt possibles", "arrêts possibles") : ""].filter(Boolean).join(", ") || "aucun repéré";
     $("benfordCourt").textContent = blocage || !b.n ? "—" : b.niveau + (petit ? " (non significatif)" : indicatif ? " (indicatif)" : "");
     $("total").textContent = blocage ? "—" : M.affiche(total) + " €";
     $("nbLues").textContent = String(lues);
@@ -1024,6 +1124,17 @@ details.explication .lecture { padding: 10px 12px; background: var(--paper); bor
                  { nom: "Seconde", largeur: 58 }, { nom: "Motif", largeur: 139 }],
                 d.doublons.slice(0, MAX_PDF).map(function (x) { return [x.g.nom, montantsPaire(x), M.dateFr(x.a.date), M.dateFr(x.b.date), x.motif]; }));
     } else f.texte("Aucun doublon possible relevé : pas deux lignes d'un même " + T.tiers + " au même montant à " + pluriel(d.ecart, "jour") + " près, ni de numéro de facture répété.");
+    if (d.sans) {
+      f.section("Mois sans facture");
+      if (d.sans.length) {
+        f.tableau([{ nom: T.Tiers, largeur: 170 }, { nom: "Mois avec facture", largeur: 90, droite: true }, { nom: "Mois sans facture, à vérifier", largeur: 239 }],
+                  d.sans.slice(0, MAX_PDF).map(function (x) { return [x.nom, String(x.pleins), x.mois.join(", ")]; }));
+        if (d.sans.length > MAX_PDF) f.texte("Et " + (d.sans.length - MAX_PDF) + " autres " + T.tiersP + ", listés sur la page.");
+      } else f.texte("Aucun mois vide entre deux factures chez les " + T.tiersP + " habituels.");
+      if (d.arrets.length) f.texte("Contrat arrêté ? " + d.arrets.slice(0, MAX_PDF).map(function (x) { return x.nom + " (plus de facture depuis " + x.depuis + ")"; }).join(" ; ") + (d.arrets.length > MAX_PDF ? " ; et " + (d.arrets.length - MAX_PDF) + " autres, listés sur la page" : "") + ".");
+      f.texte(d.periodeMois + ". Un mois absent du collage, celui de la clôture par exemple, n'est pas signalé.");
+      f.texte("Habituel : au moins quatre mois avec facture, et deux mois sur trois depuis la première. Un mois vide peut s'expliquer, par une fermeture par exemple.");
+    }
     if (d.num) {
       f.section("Numérotation des factures (colonne " + d.num.colonne + ")");
       f.tableau([{ nom: "Série", largeur: 90 }, { nom: "Factures", largeur: 60, droite: true }, { nom: "Du n°", largeur: 85 }, { nom: "Au n°", largeur: 85 },

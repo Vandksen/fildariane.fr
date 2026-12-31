@@ -34,15 +34,27 @@
     };
   }
 
+  // ---------- Statut du loueur ----------
+  // CGI, art. 155, IV-2 ; BOI-BIC-CHAMP-40-10 (15/04/2026), n° 110 à 160 : professionnel si les recettes annuelles dépassent
+  // 23 000 € et dépassent les autres revenus d'activité du foyer. Autres revenus inconnus (null) : statut non vérifié,
+  // quel que soit le montant des loyers. Les loyers de l'outil ne couvrent que cette activité.
+  var SEUIL_LMP = 2300000;
+  function statut(loyers, autres) {
+    var seuil = loyers > SEUIL_LMP, inconnu = autres === null || autres === undefined, plus = !inconnu && loyers > autres;
+    return { etat: inconnu ? "nonverifie" : seuil && plus ? "pro" : "nonpro", seuil: seuil, plus: plus };
+  }
+
   // ---------- Déficits reportables ----------
   // ouverture : [{ a: année du déficit, montant }] au début du premier exercice ; exercices : [{ a: année, fiscal }],
   // du plus ancien au plus récent. Rend, par exercice : le détail par année de déficit et les totaux.
   var DUREE_DEFICIT = 10;
+  // pro : exercice d'un loueur professionnel probable ; son déficit (horsReport) n'entre pas dans le report sur dix ans.
   function deficits(ouverture, exercices) {
     var stock = ouverture.filter(function (d) { return d.montant > 0; }).map(function (d) { return { a: d.a, montant: d.montant }; });
     return exercices.map(function (x) {
       stock.sort(function (d1, d2) { return d1.a - d2.a; });
-      var reste = Math.max(0, x.fiscal), t = { a: x.a, fiscal: x.fiscal, debut: 0, impute: 0, perdu: 0, cree: Math.max(0, -x.fiscal), fin: 0 };
+      // Les déficits de la location non professionnelle ne s'imputent jamais sur un bénéfice professionnel : ils restent en report.
+      var reste = x.pro ? 0 : Math.max(0, x.fiscal), t = { a: x.a, fiscal: x.fiscal, debut: 0, impute: 0, perdu: 0, cree: x.pro ? 0 : Math.max(0, -x.fiscal), horsReport: x.pro ? Math.max(0, -x.fiscal) : 0, fin: 0 };
       t.detail = stock.map(function (d) {
         var ouvert = x.a <= d.a + DUREE_DEFICIT, impute = ouvert ? Math.min(d.montant, reste) : 0;
         reste -= impute;
@@ -123,7 +135,7 @@
   }
   function concerne(d) { return !!d && d.a >= REFORME.depuis.a; }
 
-  var api = { calcule: calcule, projette: projette, concerne: concerne, classe: classe, permis: permis, reprend: reprend, deficits: deficits, DUREE_DEFICIT: DUREE_DEFICIT, REFORME: REFORME };
+  var api = { calcule: calcule, statut: statut, SEUIL_LMP: SEUIL_LMP, projette: projette, concerne: concerne, classe: classe, permis: permis, reprend: reprend, deficits: deficits, DUREE_DEFICIT: DUREE_DEFICIT, REFORME: REFORME };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else racine.MoteurLmnp = api;
 })(typeof window !== "undefined" ? window : this);

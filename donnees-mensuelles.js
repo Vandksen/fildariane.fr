@@ -91,6 +91,48 @@ window.DONNEES_MENSUELLES = {
     ]
   },
 
+  // Taux des opérations principales de refinancement de la Banque centrale européenne en vigueur le
+  // 1er janvier (premier semestre) et le 1er juillet (second semestre), repris par penalites-retard.html :
+  // majoré de 10 points, il fait le taux des pénalités entre professionnels quand rien n'est prévu
+  // (code de commerce, art. L. 441-10).
+  // Chaque ligne : [année, semestre (1 ou 2), taux en %, date d'effet de ce taux], du plus ancien au
+  // plus récent. Ajouter une ligne début janvier et début juillet, d'après le tableau de la BCE. Un
+  // semestre absent bloque le calcul : ne jamais l'ajouter avant que le taux de cette date soit connu.
+  tauxRefinancementBCE: {
+    source: "https://www.ecb.europa.eu/stats/policy_and_exchange_rates/key_ecb_interest_rates/html/index.fr.html",
+    // releveLe : taux lus dans des extraits de recherche des sites de la BCE et de la Banque de France, pages non ouvertes.
+    // Après lecture du tableau de la BCE, porter la date du jour dans verifieLe (AAAA-MM-JJ) : la page dira « vérifié ».
+    verifieLe: "",
+    releveLe: "2026-12-30",
+    lignes: [
+      [2015, 1, 0.05, "2014-09-10"],
+      [2015, 2, 0.05, "2014-09-10"],
+      [2016, 1, 0.05, "2014-09-10"],
+      [2016, 2, 0.00, "2016-03-16"],
+      [2017, 1, 0.00, "2016-03-16"],
+      [2017, 2, 0.00, "2016-03-16"],
+      [2018, 1, 0.00, "2016-03-16"],
+      [2018, 2, 0.00, "2016-03-16"],
+      [2019, 1, 0.00, "2016-03-16"],
+      [2019, 2, 0.00, "2016-03-16"],
+      [2020, 1, 0.00, "2016-03-16"],
+      [2020, 2, 0.00, "2016-03-16"],
+      [2021, 1, 0.00, "2016-03-16"],
+      [2021, 2, 0.00, "2016-03-16"],
+      [2022, 1, 0.00, "2016-03-16"],
+      [2022, 2, 0.00, "2016-03-16"],
+      [2023, 1, 2.50, "2022-12-21"],
+      [2023, 2, 4.00, "2023-06-21"],
+      [2024, 1, 4.50, "2023-09-20"],
+      [2024, 2, 4.25, "2024-06-12"],
+      [2025, 1, 3.15, "2024-12-18"],
+      [2025, 2, 2.15, "2025-06-11"],
+      [2026, 1, 2.15, "2025-06-11"],
+      [2026, 2, 2.40, "2026-06-17"],
+      [2027, 1, 2.90, "2026-12-23"]
+    ]
+  },
+
   // Droits de mutation à titre onéreux : taux du droit départemental voté par chaque département
   // (CGI, art. 1594 D ; loi de finances pour 2025, art. 116, jusqu'à 5 % du 1er avril 2025 au
   // 31 mars 2028). Taux global = taux départemental × 1,0237 (frais d'assiette) + 1,20 % (taxe

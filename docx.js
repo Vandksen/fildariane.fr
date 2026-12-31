@@ -173,6 +173,21 @@
         para(run(avant) + '<w:hyperlink r:id="rIdLien' + liens.length + '"><w:r>' + p + '<w:t xml:space="preserve">' + x(texte) + '</w:t></w:r></w:hyperlink>', espace(0, 120));
         return d;
       },
+      // Tableau : largeurs en parts de la largeur utile, première ligne répétée en tête de page. o.droite : rangs des colonnes calées à droite.
+      tableau: function (entetes, lignes, largeurs, o) {
+        o = o || {};
+        var l = largeurs.map(function (p) { return Math.round(p * largeurUtile); }), t = o.taille || 8.5, droite = o.droite || [];
+        var filet = ["top", "left", "bottom", "right", "insideH", "insideV"].map(function (b) { return "<w:" + b + ' w:val="single" w:sz="4" w:space="0" w:color="' + TRAIT + '"/>'; }).join("");
+        var rang = function (cases, tete) {
+          return "<w:tr><w:trPr><w:cantSplit/>" + (tete ? "" : '<w:trHeight w:val="520" w:hRule="atLeast"/>') + (tete ? "<w:tblHeader/>" : "") + "</w:trPr>" + cases.map(function (v, k) {
+            return '<w:tc><w:tcPr><w:tcW w:w="' + l[k] + '" w:type="dxa"/><w:vAlign w:val="center"/></w:tcPr><w:p><w:pPr><w:spacing w:before="40" w:after="40" w:line="240" w:lineRule="auto"/><w:jc w:val="' + (droite.indexOf(k) !== -1 ? "right" : "left") + '"/></w:pPr>' + run(v, { taille: t, gras: tete, couleur: tete ? SEC : undefined }) + "</w:p></w:tc>";
+          }).join("") + "</w:tr>";
+        };
+        corps.push('<w:tbl><w:tblPr><w:tblW w:w="' + largeurUtile + '" w:type="dxa"/><w:tblBorders>' + filet + '</w:tblBorders><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="70" w:type="dxa"/><w:right w:w="70" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>' +
+          l.map(function (w) { return '<w:gridCol w:w="' + w + '"/>'; }).join("") + "</w:tblGrid>" + rang(entetes, true) + lignes.map(function (c) { return rang(c, false); }).join("") + "</w:tbl>");
+        para("", espace(0, 0));
+        return d;
+      },
       saut: function () { para('<w:r><w:br w:type="page"/></w:r>'); return d; },
       // Libellé à gauche, montant calé à droite (tabulation droite en fin de ligne).
       montant: function (libelle, valeur, o) {

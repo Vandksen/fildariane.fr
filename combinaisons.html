@@ -31,6 +31,9 @@ tbody tr.combinaison td { padding: 14px 0 4px; border-top: 1px solid var(--line)
 tbody tr.combinaison:first-child td { border-top: 0; padding-top: 4px; }
 /* Le libellé est long : sur un écran étroit, il passe à la ligne dans le bouton. */
 tr.combinaison .btn { height: auto; min-height: 32px; padding-top: 4px; padding-bottom: 4px; text-align: left; }
+/* Indice de vraisemblance, sous le titre de la combinaison. */
+tr.combinaison .pastille-etat { display: flex; width: fit-content; margin-top: 8px; font-family: inherit; font-size: 13px; font-weight: 600; letter-spacing: 0; text-transform: none; white-space: normal; }
+tr.combinaison .pastille-etat.doute { background: var(--voile-attention); color: var(--attention-texte); }
 </style>
 </head>
 <body>
@@ -49,14 +52,14 @@ tr.combinaison .btn { height: auto; min-height: 32px; padding-top: 4px; padding-
     <p class="eyebrow">Contenu d'un compte — aide au lettrage</p>
     <h1>Chercheur de <em>combinaisons.</em></h1>
     <p class="lead">Cet outil retrouve les factures et avoirs qui composent un règlement, pour les lettrer ensemble.</p>
-    <p class="lead">Collez le contenu du compte et saisissez le montant. Les combinaisons sont cherchées aussitôt, des plus courtes aux plus longues.</p>
+    <p class="lead">Collez le contenu du compte et saisissez le montant. Les combinaisons sont cherchées aussitôt, les plus vraisemblables d'abord : factures citées dans le libellé du règlement, puis factures antérieures au règlement.</p>
 
     <div class="grille">
 
       <div class="colonne">
         <section class="panel">
           <p class="eyebrow">01 — Configuration</p>
-          <div class="champ">
+          <div class="champ pleine">
             <label for="tiers">Compte ou tiers<span class="aide">Facultatif, pour la note</span></label>
             <input id="tiers" type="text" value="411 MIRABELLE ENTREPRISE">
           </div>
@@ -149,10 +152,12 @@ tr.combinaison .btn { height: auto; min-height: 32px; padding-top: 4px; padding-
   var MAX_SOLUTIONS = 20;        // combinaisons affichées au plus
   var MAX_ESSAIS = 20000000;      // essais au plus par recherche : au-delà, la recherche s'arrête et le dit
   var note = "", solutions = [], choisie = 0, contexte = null;
-  // Enregistrement dans un dossier : la combinaison retenue fait partie de la fiche.
+  // Enregistrement dans un dossier : la combinaison retenue fait partie de la fiche. « ordre: 2 » : rang dans l'ordre de
+  // vraisemblance ; sans lui, rang dans l'ancien ordre (longueur seule), pour rouvrir un ancien dossier sur le même choix.
+  var aRouvrir = null, choixFait = false, cleChoisie = "";
   M.etatDossier({
-    lit: function () { return { choisie: choisie }; },
-    ecrit: function (e) { choisie = e && typeof e.choisie === "number" && e.choisie >= 0 ? e.choisie : 0; }
+    lit: function () { return { choisie: choisie, ordre: 2 }; },
+    ecrit: function (e) { aRouvrir = e && typeof e.choisie === "number" && e.choisie >= 0 ? { rang: e.choisie, ancien: e.ordre !== 2 } : null; }
   });
 
   // Exemple fictif de départ : une consultation de compte ACD, ligne de titres comprise.
@@ -195,11 +200,38 @@ tr.combinaison .btn { height: auto; min-height: 32px; padding-top: 4px; padding-
   var FACTURES = /^(VT|VE|VEN|VTE|VENTE|VENTES|FC|CLI|AC|ACH|HA|ACHAT|ACHATS|AA|FF|FRS)\d*$/;
   function estFacture(l) { return FACTURES.test(l.journal.replace(/[^A-Z0-9]/g, "")) || /^(facture|fact|fac|avoir)\b/i.test(l.libelle); }
 
+  // Numéros d'un texte, d'au moins trois chiffres, sans les dates ni les années. « F-2026-071 » donne aussi 2026071.
+  function numeros(texte) {
+    var t = String(texte || "").replace(/\b\d{1,2}[\/.-]\d{1,2}([\/.-]\d{2,4})?\b/g, " ");
+    var l = (t.match(/\d{3,}/g) || []).concat((t.match(/[A-Za-z]*[-\/]?\d+(?:[-\/]\d+)+/g) || []).map(function (x) { return x.replace(/\D/g, ""); }));
+    return l.filter(function (n) { return n.length >= 3 && !/^(19|20)\d\d$/.test(n); }).map(function (n) { return n.replace(/^0+/, "") || "0"; });
+  }
+  // Libellé du règlement sans les montants : le sien (« 1500 EUR », « 1 500,00 ») et ceux écrits avec des centimes ou en euros.
+  // Un nombre égal au montant reste un numéro de facture quand le mot « facture » le précède.
+  function sansMontants(texte, centimes) {
+    var e = String(Math.floor(centimes / 100)).replace(/\B(?=(\d{3})+$)/g, "[\\s.]?"), c = M.deux(centimes % 100), monnaie = "(\\s*(?:EUROS?|EUR|€))?";
+    return String(texte || "")
+      .replace(new RegExp("(^|[\\s:(=])" + e + (c === "00" ? "([,.]00)?" : "([,.]" + c + ")") + monnaie + "(?![\\d/-]|[.,]\\d)", "gi"), function (t, avant, cts, eur, ou, tout) {
+        return !cts && !eur && /(fact(ures?)?|fac|fc|fa|n°|no|num(ero|éro)?)[\s.:]*$/i.test(tout.slice(0, ou)) ? t : avant + " ";
+      })
+      .replace(/(^|[\s:(=])\d+[,.]\d{2}(?![\d.,\/-])/g, "$1 ").replace(/(^|[\s:(=])\d+\s*(EUROS?|EUR|€)(?![A-Za-z])/gi, "$1 ");
+  }
+  function numerosLigne(l) { return numeros(l.libelle).concat(numeros(l.piece), numeros(l.facture)); }
+  // Lignes dont un numéro est cité dans le libellé du règlement. Un numéro porté par plus de la moitié des lignes
+  // (compte, client) ne désigne aucune facture.
+  function lignesCitees(reglement, lignes) {
+    var dits = numeros(sansMontants(reglement.libelle, Math.abs(reglement.v))), par = lignes.map(numerosLigne);
+    var utiles = dits.filter(function (n) { var nb = par.filter(function (p) { return p.indexOf(n) !== -1; }).length; return nb && (nb <= 2 || nb * 2 <= lignes.length); });
+    return lignes.filter(function (l, k) { return par[k].some(function (n) { return utiles.indexOf(n) !== -1; }); });
+  }
+  function posterieure(l, reglement) { return l.v * reglement.v < 0 && rang(l.date) > rang(reglement.date); }
+  function cleDe(s) { return s.lignes.map(function (l) { return [rang(l.date), l.piece, l.libelle, l.v].join("|"); }).sort().join("\n"); }
+
   function cherche(lignes, cibles, tolerance, maxK) {
     return L.cherche(lignes, cibles, tolerance, maxK, { maxSolutions: MAX_SOLUTIONS, maxEssais: MAX_ESSAIS });
   }
 
-  window.donneesExcel = function () { return contexte && solutions.length ? { contexte: contexte, solutions: solutions, choisie: choisie, tiers: tiers() } : null; };   // classeur Excel (excel-methodes.js)
+  window.donneesExcel = function () { return contexte && solutions.length ? { contexte: contexte, solutions: solutions, choisie: choisie, tiers: tiers(), indice: indice } : null; };   // classeur Excel (excel-methodes.js)
   function calcule() {
     var tiers = $("tiers").value.trim();
     var cible = M.centimes($("cible").value.trim());
@@ -247,7 +279,7 @@ tr.combinaison .btn { height: auto; min-height: 32px; padding-top: 4px; padding-
       var lettre = p.lettrage === -1 ? "" : (c[p.lettrage] || "");
       if (lettre && sansLettrees) { lettrees++; return; }
       lignes.push({ date: date, journal: p.journal === -1 ? "" : (c[p.journal] || "").toUpperCase(), piece: p.piece === -1 ? "" : (c[p.piece] || ""),
-                    libelle: p.libelle === -1 ? "" : (c[p.libelle] || ""), debit: debit, credit: credit, v: debit - credit, ordre: lignes.length });
+                    facture: p.facture === -1 || p.facture === undefined ? "" : (c[p.facture] || ""), libelle: p.libelle === -1 ? "" : (c[p.libelle] || ""), debit: debit, credit: credit, v: debit - credit, ordre: lignes.length });
     });
     if (ignorees > 5) alertes.push((ignorees - 5) + " autres lignes ignorées.");
 
@@ -313,21 +345,40 @@ tr.combinaison .btn { height: auto; min-height: 32px; padding-top: 4px; padding-
         recherche = cherche(candidates, cibles, tolerance, maxK);
         if (recherche.trouvees.length) alertes.push("Aucune combinaison dans le sens du solde (" + (solde > 0 ? "débiteur" : "créditeur") + ") : les combinaisons affichées donnent un total " + (solde > 0 ? "créditeur" : "débiteur") + ".");
       }
-      solutions = recherche.trouvees.map(function (s) {
+      // Recherche arrêtée avant la fin : les lignes citées dans le règlement, puis celles qui le précèdent, sont cherchées à part.
+      var citees = reglement ? lignesCitees(reglement, candidates) : [], trouvees = recherche.trouvees.slice();
+      if (reglement && recherche.arret) {
+        var deja = {}, signe = function (s) { return s.lignes.map(function (l) { return l.ordre; }).sort(function (a, b) { return a - b; }).join(); };
+        trouvees.forEach(function (s) { deja[signe(s)] = true; });
+        [citees, candidates.filter(function (l) { return !posterieure(l, reglement); })].forEach(function (t) {
+          if (t.length === candidates.length) return;
+          cherche(t, cibles, tolerance, maxK).trouvees.forEach(function (s) { var k = signe(s); if (!deja[k]) { deja[k] = true; s.ajoutee = true; trouvees.push(s); } });
+        });
+      }
+      solutions = trouvees.map(function (s) {
         var proche = cibles.reduce(function (a, b) { return Math.abs(s.somme - a) <= Math.abs(s.somme - b) ? a : b; });
         // Lignes de sens contraire au total (avoirs, ou autre règlement mêlé à la combinaison).
         var contraires = s.lignes.filter(function (l) { return l.v * s.somme < 0; });
-        return { lignes: s.lignes.slice().sort(function (a, b) { return rang(a.date) - rang(b.date) || a.ordre - b.ordre; }), somme: s.somme, ecart: s.somme - proche,
+        return { ajoutee: !!s.ajoutee, posterieures: reglement ? s.lignes.filter(function (l) { return posterieure(l, reglement); }).length : 0,
+                 citees: s.lignes.filter(function (l) { return citees.indexOf(l) !== -1; }).length,
+                 lignes: s.lignes.slice().sort(function (a, b) { return rang(a.date) - rang(b.date) || a.ordre - b.ordre; }), somme: s.somme, ecart: s.somme - proche,
                  contraires: contraires.length, montantContraire: contraires.reduce(function (t, l) { return t + Math.abs(l.v); }, 0) };
       });
       // Les plus courtes d'abord ; à longueur égale, celles d'un seul sens, puis les plus exactes.
       solutions.sort(function (a, b) { return a.lignes.length - b.lignes.length || a.contraires - b.contraires || a.montantContraire - b.montantContraire || Math.abs(a.ecart) - Math.abs(b.ecart); });
+      var rangAncien = 0;
+      solutions.forEach(function (s) { s.rangAncien = s.ajoutee ? -1 : rangAncien++; s.toutCite = s.citees === s.lignes.length; });
+      // Puis la vraisemblance : factures toutes citées dans le libellé du règlement, puis aucune facture postérieure au règlement.
+      solutions.forEach(function (s, k) { s.ordre = k; });
+      solutions.sort(function (a, b) {
+        return (b.toutCite - a.toutCite) || (!!a.posterieures - !!b.posterieures) || (b.citees - a.citees) || (a.ordre - b.ordre);
+      });
       // Combinaison d'une seule ligne qui pourrait être le règlement : l'outil ne peut pas trancher, il le dit.
       if (!reglement) solutions.forEach(function (s) {
         if (s.lignes.length === 1 && douteuses.indexOf(s.lignes[0]) !== -1)
           alertes.push("La ligne " + designe(s.lignes[0]) + " est peut-être le règlement lui-même, et non ce qu'il règle : à vérifier avant de lettrer.");
       });
-      if (recherche.arret === "solutions") alertes.push("Seules les " + MAX_SOLUTIONS + " premières combinaisons sont affichées : réduisez l'écart toléré ou le nombre de lignes par combinaison.");
+      if (recherche.arret === "solutions") alertes.push("Seules " + solutions.length + " combinaisons sont affichées, d'autres existent : réduisez l'écart toléré ou le nombre de lignes par combinaison.");
       if (recherche.arret === "essais") alertes.push("Recherche interrompue : le compte compte trop de lignes pour tout essayer. Les combinaisons affichées sont justes, mais d'autres peuvent exister. Réduisez le nombre de lignes par combinaison ou ne collez que la période utile.");
       if (reglement && memeMontant.length > 1)
         alertes.push("Plusieurs lignes du compte portent ce montant : la plus récente est prise pour le règlement.");
@@ -335,7 +386,9 @@ tr.combinaison .btn { height: auto; min-height: 32px; padding-top: 4px; padding-
                                        (tolerance ? " à " + M.affiche(tolerance) + " près" : "") + ". Augmentez le nombre de lignes par combinaison ou l'écart toléré.";
       contexte = { cible: cible, reglement: reglement, nbCandidates: candidates.length, solde: solde, partielle: recherche.arret === "essais" };
     }
-    if (choisie >= solutions.length) choisie = 0;
+    // Choix rouvert d'un dossier, ou même combinaison qu'avant la dernière saisie ; sinon, la plus vraisemblable.
+    choisie = Math.max(0, solutions.findIndex(aRouvrir ? function (s, k) { return (aRouvrir.ancien ? s.rangAncien : k) === aRouvrir.rang; } : function (s) { return choixFait && cleDe(s) === cleChoisie; }));
+    if (aRouvrir) { choixFait = !!solutions.length && (choisie > 0 || aRouvrir.ancien); if (choixFait) cleChoisie = cleDe(solutions[choisie]); aRouvrir = null; }
 
     affiche(blocage);
     $("resultat").textContent = solutions.length ? pluriel(solutions.length, "combinaison") : "—";
@@ -350,6 +403,16 @@ tr.combinaison .btn { height: auto; min-height: 32px; padding-top: 4px; padding-
       li.textContent = a;
       ul.appendChild(li);
     });
+  }
+
+  // Pourquoi une combinaison est placée en tête ou en fin de liste.
+  function indice(s) {
+    var n = s.lignes.length, r = contexte && contexte.reglement, t = [];
+    if (!r) return "";
+    if (s.toutCite) t.push((n > 1 ? "Lignes citées" : "Ligne citée") + " dans le libellé du règlement");
+    else if (s.citees) t.push(s.citees + " ligne" + (s.citees > 1 ? "s" : "") + " sur " + n + (s.citees > 1 ? " citées" : " citée") + " dans le libellé du règlement");
+    if (s.posterieures) t.push((s.posterieures > 1 ? s.posterieures + " factures postérieures" : "Facture postérieure") + " au règlement du " + M.dateFr(r.date));
+    return t.join(" ; ");
   }
 
   // Tableau des combinaisons et note de la combinaison retenue (la première par défaut).
@@ -369,8 +432,15 @@ tr.combinaison .btn { height: auto; min-height: 32px; padding-top: 4px; padding-
       bouton.textContent = "Combinaison " + (k + 1) + " — " + pluriel(s.lignes.length, "ligne") + " — total " + M.affiche(Math.abs(s.somme)) +
                            (s.ecart ? " — écart " + M.affiche(Math.abs(s.ecart)) : " — exacte") + (k === choisie ? " — retenue" : "");
       bouton.title = "Retenir cette combinaison pour la copie et la note";
-      bouton.addEventListener("click", function () { choisie = k; affiche(blocage); });
+      bouton.addEventListener("click", function () { choisie = k; choixFait = true; cleChoisie = cleDe(s); affiche(blocage); });
       td.appendChild(bouton);
+      var raison = indice(s);
+      if (raison) {
+        var pastille = document.createElement("span");
+        pastille.className = "pastille-etat " + (s.posterieures ? "doute" : "ok");
+        pastille.textContent = raison;
+        td.appendChild(pastille);
+      }
       corps.appendChild(tete);
       s.lignes.forEach(function (l) {
         var tr = document.createElement("tr");
@@ -395,6 +465,7 @@ tr.combinaison .btn { height: auto; min-height: 32px; padding-top: 4px; padding-
              (r ? " du " + M.dateFr(r.date) + (r.piece ? " (pièce " + r.piece + ")" : "") : "") + " correspond à " + pluriel(s.lignes.length, "ligne") + " : " +
              s.lignes.map(function (l) { return M.dateFr(l.date) + (l.piece ? " pièce " + l.piece : "") + (l.libelle ? " " + l.libelle : "") + " " + montant(l); }).join(" ; ") + ". " +
              "Total de ces lignes : " + M.affiche(Math.abs(s.somme)) + " Euros" + (s.ecart ? ", soit un écart de " + M.affiche(Math.abs(s.ecart)) + " Euros avec le règlement" : ", sans écart") + ". " +
+             (indice(s) ? indice(s) + (s.posterieures ? " : à vérifier avant de lettrer. " : ". ") : "") +
              (solutions.length > 1 ? (solutions.length > 2 ? (solutions.length - 1) + " autres combinaisons possibles" : "1 autre combinaison possible") + " : à confirmer avec le client ou l'avis de paiement. " : "") +
              (contexte.partielle ? "Recherche interrompue avant la fin : d'autres combinaisons peuvent exister, à confirmer avec le client ou l'avis de paiement. " : "") +
              (nbReste > 0 ? "Reste non lettré après ce rapprochement : " + pluriel(nbReste, "ligne") + ", solde " + M.affiche(Math.abs(reste)) + " Euros" + (reste < 0 ? " créditeur" : (reste > 0 ? " débiteur" : "")) + "."

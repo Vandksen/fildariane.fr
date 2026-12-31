@@ -174,5 +174,25 @@ verifie("Pièce étalée, déséquilibrée de 10,00 : signalée", sansNumero([["
 verifie("Même pièce reprise deux mois, écarts de sens contraire : signalés", sansNumero([["20260105", "607000", "100", "", "1"], ["20260105", "401000", "", "90", "1"], ["20260205", "607000", "100", "", "1"], ["20260205", "401000", "", "110", "1"]]), "2;4;1:05/01/2026:1000,1:05/02/2026:-1000");
 verifie("Pièce étalée, jours déjà équilibrés avec d'autres lignes : inchangé", sansNumero([["20260131", "607000", "100", "", "A"], ["20260131", "401000", "", "100", ""], ["20260201", "401000", "", "100", "A"], ["20260201", "607000", "100", "", ""]]), "2;4;");
 
+// Soldes par tiers du Navigateur (calculeTiers, navigateur-fec.html).
+var pageNav = require("fs").readFileSync(require("path").join(__dirname, "..", "navigateur-fec.html"), "utf8"), debutT = pageNav.indexOf("  function cleTiers("), finT = pageNav.indexOf("\n  }\n", pageNav.indexOf("  function calculeTiers(")) + 5;
+var calculeTiers = new Function(pageNav.slice(debutT, finT) + "return calculeTiers;")();
+var tiers = function (l, compte) { return calculeTiers(l.map(function (x) { return { aux: x[0], auxLib: x[1], debit: x[2], credit: x[3] }; }), compte || "401000").map(function (t) { return t.nom + ":" + t.nb + ":" + t.solde; }).join(","); };
+verifie("Tiers : débiteur, créditeur, soldé, le plus gros d'abord", tiers([["F1", "ALPHA", 0, 500], ["F1", "ALPHA", 500, 0], ["F2", "BETA", 0, 16400], ["F3", "GAMMA", 108000, 0]]), "GAMMA:1:108000,BETA:1:-16400,ALPHA:2:0");
+verifie("Tiers : même nom, deux codes, deux tiers", tiers([["F1", "ALPHA", 100, 0], ["F2", "ALPHA", 0, 200]]), "ALPHA:1:-200,ALPHA:1:100");
+verifie("Tiers : ligne sans tiers gardée à part", tiers([["F1", "ALPHA", 100, 0], ["", "", 0, 200]]), "Sans tiers:1:-200,ALPHA:1:100");
+verifie("Tiers : un seul, ou compte hors classe 4 : rien", tiers([["F1", "ALPHA", 100, 0]]) + "|" + tiers([["F1", "ALPHA", 1, 0], ["F2", "BETA", 1, 0]], "512000"), "|");
+
+// Au-delà de la limite : débiteurs, lignes sans tiers et tiers choisi restent montrés. Filtre : le tiers existe-t-il dans l'exercice ?
+var extraitNav = function (nom, retour) { var a = pageNav.indexOf("  function " + nom + "("), b = pageNav.indexOf("\n  }\n", a) + 5, l = pageNav.indexOf("\n", a); return new Function("cleTiers", pageNav.slice(a, /\}$/.test(pageNav.slice(a, l)) ? l : b) + "\nreturn " + nom + ";")(retour); };
+var tiersMontres = extraitNav("tiersMontres"), aLeTiers = extraitNav("aLeTiers", function (l) { return l.aux || l.auxLib || ""; });
+var nombreux = [["A", -900], ["B", -800], ["C", -700], ["D", 5], ["", -3], ["E", -2], ["F", 1]].map(function (x) { return { cle: x[0], solde: x[1] }; });
+var montres = function (compte, choisi) { return tiersMontres(nombreux, compte, 2, choisi).map(function (t) { return t.cle || "-"; }).join(""); };
+verifie("Tiers : fournisseurs au-delà de la limite", montres("401000", null), "ABD-F");
+verifie("Tiers : clients au-delà de la limite, les créditeurs", montres("411000", null), "ABC-E");
+verifie("Tiers : le tiers choisi reste montré", montres("401000", "E"), "ABD-EF");
+verifie("Tiers : filtre gardé ou retiré selon l'exercice", [aLeTiers([{ aux: "F1" }], "F1"), aLeTiers([{ aux: "F1" }], "F2"), aLeTiers([{ aux: "", auxLib: "" }], "")].join(), "true,false,true");
+verifie("Tiers : le filtre est contrôlé à chaque dessin du compte", /soldesTiers = calculeTiers\(toutesGl, ouvert\);\s*if \(filtreTiers\(\) && !aLeTiers\(toutesGl, filtre\.tiers\)\) filtre\.tiers = null;/.test(pageNav), true);
+
 console.log(echecs ? echecs + " échec(s)" : "Tous les contrôles sont bons.");
 process.exit(echecs ? 1 : 0);

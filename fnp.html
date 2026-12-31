@@ -25,6 +25,24 @@
 <link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  #controleUne { margin: 4px 0 14px; }
+  #controleUne[hidden], #aVerifier[hidden] { display: none; }
+  #controleUne .btn, .fnp-note .btn { flex: none; }
+  #controleUne span, .fnp-note span { flex: 1; min-width: 0; }
+  #aVerifier { margin: 0 0 12px; }
+  #aVerifier .pastille-etat { background: var(--voile-attention); color: var(--attention-texte); }
+  tr.fnp-note td { padding: 0 0 12px; white-space: normal; border: 0; }
+  .fnp-note .message { margin: 0; align-items: center; }
+  tr.fnp-ecartee td { color: var(--muted); }
+  tr.fnp-ecartee td:nth-child(5) { text-decoration: line-through; }
+  @media (max-width: 820px) {
+    #controleUne, .fnp-note .message { flex-wrap: wrap; }
+    /* Tableau plus large que l'écran : l'alerte garde la largeur visible. */
+    .fnp-note .message { position: sticky; left: 0; box-sizing: border-box; max-width: calc((100vw - 60px) / .855); }
+    #controleUne .btn, .fnp-note .btn { width: 100%; height: auto; min-height: 52px; }
+  }
+</style>
 </head>
 <body>
 <script src="avant.js"></script>
@@ -114,6 +132,7 @@
         <section class="panel" id="resultatUne">
           <p class="eyebrow">03 — Provision à constater</p>
           <p class="resultat" id="provision"></p>
+          <div class="message alerte" id="controleUne" role="status" hidden></div>
           <div class="champ"><span class="etiquette">Période facturée, dates comprises</span><span class="valeur droite" id="joursFacture"></span></div>
           <div class="champ"><span class="etiquette">Période à provisionner</span><span class="valeur droite" id="joursProvision"></span></div>
           <div class="champ"><span class="etiquette">Coût par jour</span><span class="valeur droite" id="parJour"></span></div>
@@ -123,6 +142,7 @@
         <section class="panel" id="resultatListe" hidden>
           <p class="eyebrow">03 — Provisions à constater</p>
           <p class="resultat" id="totalListe"></p>
+          <p id="aVerifier" role="status" hidden></p>
           <div class="cadre-table">
             <table>
               <thead>
@@ -164,6 +184,7 @@
             </table>
           </div>
           <div class="vide" id="vide" hidden></div>
+          <input type="hidden" id="retenues" value="">
         </section>
       </div>
 
@@ -184,7 +205,7 @@
 (function () {
   "use strict";
   var M = window.MiniOutils, $ = M.$;
-  var ids = ["mode", "cloture", "cptFnp", "cptTva", "piece", "debut", "fin", "montant", "tauxTva", "cptCharge", "libelle", "source"];
+  var ids = ["mode", "cloture", "cptFnp", "cptTva", "piece", "debut", "fin", "montant", "tauxTva", "cptCharge", "libelle", "source", "retenues"];
   var note = "";
 
   // Exemple fictif de départ pour la liste.
@@ -225,6 +246,51 @@
     return { jFacture: jFacture, jProvision: jProvision, exacte: sens * exacte || 0, ht: sens * ht || 0, tva: sens * Math.round(ht * f.taux / 10000) || 0 };
   }
 
+  // ---------- Provision anormale ----------
+  // Facture d'un seul jour : c'est le plus souvent la date de la facture, prise pour une période. Elle n'est retenue qu'avec l'accord
+  // de l'utilisateur. Plus de jours à provisionner que de jours facturés : des factures entières manquent sans doute.
+  function cle(f) { return [f.compte, f.libelle, M.dateFr(f.debut), M.dateFr(f.fin), f.montant].concat(f.rang > 1 ? f.rang : []).join("~"); }   // rang : lignes identiques
+  function retenues() { try { var r = JSON.parse($("retenues").value || "[]"); return Array.isArray(r) ? r : []; } catch (e) { return []; } }
+  function poseRetenues(l) { $("retenues").value = l.length ? JSON.stringify(l) : ""; $("retenues").dispatchEvent(new Event("input", { bubbles: true })); }
+  function unJour(r) { return r.jFacture === 1 && r.jProvision > 0 && r.ht !== 0; }
+  // Nombre de factures manquantes : en mois pour des mois entiers (un trimestre en vaut un autre), sinon d'après les jours.
+  // Une période égale à celle de la facture est la provision habituelle ; un avoir n'annonce pas de facture suivante.
+  function manquantes(f, r, cloture) {
+    if (r.jFacture === 1 || f.montant <= 0) return 0;
+    var entiers = f.debut.j === 1 && M.dateFr(lendemain(f.fin)).slice(0, 2) === "01" && M.dateFr(lendemain(cloture)).slice(0, 2) === "01";
+    var mois = function (a, b) { return (b.a - a.a) * 12 + b.m - a.m; };
+    var part = entiers ? mois(f.fin, cloture) / (mois(f.debut, f.fin) + 1) : r.jProvision / r.jFacture;
+    return part > 1 ? Math.round(part) : 0;
+  }
+  function ditManquantes(n) { return (n > 1 ? "Environ " + n + " factures semblent manquer" : "Une facture entière semble manquer") + " depuis celle-ci : cherchez avant de provisionner."; }
+  // Message ambre ; avec une facture d'un seul jour, le bouton qui la retient ou l'écarte.
+  function remplitControle(z, texte, f, retenue) {
+    z.innerHTML = M.icone("alerte", 16);
+    var t = document.createElement("span");
+    t.textContent = texte;
+    z.appendChild(t);
+    if (!f) return;
+    var b = document.createElement("button"), k = cle(f);
+    b.type = "button";
+    b.className = "btn ghost petit";
+    b.textContent = retenue ? "Ne pas retenir" : "Retenir quand même";
+    b.setAttribute("aria-label", b.textContent + (f.libelle ? " : " + f.libelle : ""));
+    b.setAttribute("data-cle", k);
+    b.addEventListener("click", function () {
+      poseRetenues(retenue ? retenues().filter(function (x) { return x !== k; }) : retenues().concat(k));
+      Array.prototype.some.call(document.querySelectorAll("[data-cle]"), function (x) { if (x.getAttribute("data-cle") !== k || !x.offsetParent) return false; x.focus(); return true; });
+    });
+    z.appendChild(b);
+  }
+  // Dossier enregistré avant ce contrôle : reconnu à l'absence de cet état, son résultat ne change pas à l'ouverture.
+  var ancien = false;
+  M.etatDossier({ lit: function () { return { controle: 1 }; }, ecrit: function () { ancien = false; } });
+  document.addEventListener("mini-outils-reinitialise", function () { ancien = true; });
+  document.addEventListener("mini-outils-dossier-ouvert", function () {
+    if (ancien && ecartees.length) poseRetenues(ecartees.map(function (x) { return cle(x.f); }));
+  });
+  document.addEventListener("mini-outils-vide", function () { poseRetenues([]); });
+
   function nbJours(n) { return entier(n) + (n > 1 ? " jours" : " jour"); }
   // Période à provisionner, en dates ; clôture à la fin de la facture : la seule date de clôture.
   function periode(f, cloture, liaison) {
@@ -251,7 +317,7 @@
     return factures;
   }
 
-  var dernier = null;
+  var dernier = null, ecartees = [], aVoir = [];
   window.donneesExcel = function () { return dernier; };   // classeur Excel (excel-methodes.js)
   function calcule() {
     var liste = $("mode").value === "liste";
@@ -265,7 +331,11 @@
     var piece = $("piece").value.trim() || "FNP";
     $("cloture").classList.toggle("erreur", !cloture);
     var alertes = [], ecritures = [], blocage = "", calculs = [];
+    var gardees = retenues();
     note = "";
+    ecartees = []; aVoir = [];
+    $("controleUne").hidden = true;
+    $("aVerifier").hidden = true;
 
     if (!cloture) {
       blocage = "Renseignez la date de clôture.";
@@ -281,35 +351,61 @@
       $("tauxTva").classList.toggle("erreur", isNaN(f.taux) || f.taux < 0);
       var r = provisionDe(f, cloture);
       if (r.erreur) alertes.push(r.erreur.charAt(0).toUpperCase() + r.erreur.slice(1) + ".");
+      else if (unJour(r) && gardees.indexOf(cle(f)) === -1) ecartees.push({ f: f, r: r });
       else calculs.push({ f: f, r: r });
+      var ecartee = ecartees.length > 0, manque = r.erreur ? 0 : manquantes(f, r, cloture);
+      if (!r.erreur && (unJour(r) || manque)) {
+        $("controleUne").hidden = false;
+        remplitControle($("controleUne"), manque ? ditManquantes(manque) : (ecartee ? "Non retenue : période d'un seul jour, sans doute la date de la facture. Elle donnerait " + entier(r.ht / 100) + " €. Corrigez la période."
+          : "Période d'un seul jour, retenue à votre demande."), manque ? null : f, !ecartee);
+        if (manque) aVoir.push((f.libelle ? f.libelle + " : " : "") + ditManquantes(manque));
+      }
       $("joursFacture").textContent = r.erreur ? "—" : nbJours(r.jFacture);
       $("joursProvision").textContent = r.erreur ? "—" : nbJours(r.jProvision);
-      $("provision").textContent = r.erreur ? "—" : entier(r.ht / 100) + " €";
-      $("provisionExacte").textContent = r.erreur ? "—" : M.affiche(r.exacte) + " €";
+      $("provision").textContent = r.erreur || ecartee ? "—" : entier(r.ht / 100) + " €";
+      $("provisionExacte").textContent = r.erreur || ecartee ? "—" : M.affiche(r.exacte) + " €";
       $("parJour").textContent = r.erreur ? "—" : (f.montant / 100 / r.jFacture).toFixed(4).replace(".", ",") + " €";
       if (!r.erreur && !f.compte) alertes.push("Renseignez le compte de charge : l'écriture n'est pas générée.");
+      if (ecartee) blocage = "Écriture en attente : corrigez la période de la facture, ou choisissez « Retenir quand même ».";
       if (r.erreur) blocage = "Complétez la facture pour générer l'écriture.";
     } else {
       var factures = lireListe($("source").value, alertes);
       var corps = $("detail");
       corps.textContent = "";
+      var vues = {};
       factures.forEach(function (f) {
         var r = provisionDe(f, cloture);
         if (r.erreur) { alertes.push("Ligne " + f.ligne + " ignorée : " + r.erreur + "."); return; }
-        calculs.push({ f: f, r: r });
+        var base = cle(f);
+        f.rang = vues[base] = (vues[base] || 0) + 1;
+        var hors = unJour(r) && gardees.indexOf(cle(f)) === -1, manque = manquantes(f, r, cloture);
+        (hors ? ecartees : calculs).push({ f: f, r: r });
         var tr = document.createElement("tr");
+        if (hors) tr.className = "fnp-ecartee";
         [[f.compte, "compte"], [f.libelle, "lib"], [entier(r.jFacture), "droite"], [entier(r.jProvision), "droite"],
-         [M.affiche(r.ht), "droite"], [r.tva ? M.affiche(r.tva) : "", "droite"]].forEach(function (c) {
+         [M.affiche(r.ht), "droite"], [r.tva && !hors ? M.affiche(r.tva) : "", "droite"]].forEach(function (c) {
           var td = document.createElement("td");
           td.textContent = c[0];
           td.className = c[1];
           tr.appendChild(td);
         });
         corps.appendChild(tr);
+        if (hors) M.pisteCalcul(tr.children[4], { contexte: f.libelle, titre: "Provision non retenue", lignes: [["", "Montant hors taxes", f.montant], ["÷", "Jours facturés", nbJours(r.jFacture)], ["×", "Jours à provisionner", nbJours(r.jProvision)], ["=", "Provision, à l'euro", r.ht]] });
+        if (!unJour(r) && !manque) return;
+        var suite = document.createElement("tr"), case6 = document.createElement("td"), z = document.createElement("div");
+        suite.className = "fnp-note"; case6.colSpan = 6; z.className = "message alerte";
+        remplitControle(z, manque ? ditManquantes(manque) : hors ? "Non retenue : période d'un seul jour, sans doute la date de la facture. Corrigez la période." : "Période d'un seul jour, retenue à votre demande.", manque ? null : f, !hors);
+        if (manque) aVoir.push((f.libelle || f.compte) + " : " + ditManquantes(manque));
+        case6.appendChild(z); suite.appendChild(case6); corps.appendChild(suite);
       });
+      M.navigationFleches(corps, ".a-piste");
+      var nbVoir = corps.querySelectorAll(".fnp-note").length;
+      $("aVerifier").hidden = !nbVoir;
+      $("aVerifier").innerHTML = '<span class="pastille-etat">' + M.icone("alerte", 12) + nbVoir + (nbVoir > 1 ? " lignes" : " ligne") + " à vérifier</span>";
       var totHt = calculs.reduce(function (t, x) { return t + x.r.ht; }, 0);
       $("totalListe").textContent = calculs.length ? entier(totHt / 100) + " € HT" : "—";
       if (!factures.length) blocage = "Collez la liste des factures dans le cadre « Dernières factures disponibles ».";
+      else if (!calculs.length && ecartees.length) blocage = "Aucune facture retenue : corrigez les périodes d'un seul jour, ou choisissez « Retenir quand même ».";
       else if (!calculs.length) blocage = "Aucune ligne exploitable : vérifiez le format collé.";
     }
 
@@ -347,7 +443,7 @@
     M.afficheNote($("note"), note || "La note s'affichera une fois la configuration complète.");
     $("copierNote").disabled = !note;
     $("etatNote").textContent = "";
-    dernier = calculs.length ? { calculs: calculs, cloture: cloture } : null;
+    dernier = calculs.length ? { calculs: calculs, cloture: cloture, ecartees: ecartees, aVoir: aVoir } : null;
     M.rendre(ecritures, blocage, alertes);
   }
 

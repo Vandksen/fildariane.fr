@@ -86,6 +86,7 @@ function page(nom) {
     });
     if (lignes) etat.ecrit(lignes);
     relance();
+    sortie.lignes = etat && etat.lit ? etat.lit() : null;
     sortie.$ = function (id) { return $(id).textContent.replace(/[\s\u00a0\u202f]/g, ""); };
     return sortie;
   };
@@ -96,7 +97,7 @@ function alerte(r, motif) { return r.alertes.some(function (a) { return motif.te
 var reg = page("regularisation-tva.html");
 var r = reg({ cas: "cession", nature: "immeuble", base: "1000000", taux: "1960", deduction: "partielle", coefInitial: "50", dateAcq: "2023-03-15", dateEvt: "2026-11-25", taxee: "oui" });
 verifie("15. Complément de l'exemple du BOFiP, écriture", r.ecritures.map(function (e) { return e.debit || e.credit; }), [7840000, 7840000]);
-verifie("15. Article 207 non lu : dit à l'écran et dans la note", alerte(r, /article 207.*pas été lu/) && /article 207.*pas été lu/.test(r.note), true);
+verifie("15. Article 207 cité à l'écran et dans la note", alerte(r, /article 207, III-2, 2°/) && /article 207, III-2, 2°/.test(r.note), true);
 // 23. 64 % à 54,4 %, admission de 80 % : 9,60 / 0,8 = 12 points ; 2 000 × 9,6 % / 5 = 38,40, déclarés 38 €.
 var an = { cas: "annuelle", nature: "meuble", base: "10000", taux: "2000", coefInitial: "64", coefNouveau: "54,4", dateAcq: "2024-03-15" };
 verifie("23. Admission de 100 % : écart de 9,60 points, rien", reg(an).ecritures.length, 0);
@@ -131,6 +132,25 @@ verifie("27. Prix vide : ni écriture ni impôt, alerte", [r.ecritures.length, r
 r = pv({}, [Object.assign({}, bien, { prix: "0" })]);
 verifie("27. Prix de 0 : sortie de 7 500 €, 1 875 € d'économie", [r.ecritures.length, r.ecritures[0].debit, r.$("montant")], [2, 750000, "1875€"]);
 
+// 82. Immobilisation amortie : 22 000 − 14 500 = 7 500 de valeur nette ; 28, 657 et 757 ; sans détail, la sortie nette d'avant.
+var ecr = function (r) { return r.ecritures.map(function (e) { return e.compte + (e.debit ? " D " + e.debit : " C " + e.credit); }); }, amorti = Object.assign({}, bien, { prix: "12000,00", vnc: "", brut: "22000,00", amort: "14500,00" });
+r = pv({}, [amorti]);
+verifie("82. Écritures ventilées", ecr(r), ["462000 D 1200000", "757000 C 1200000", "281800 D 1450000", "657000 D 750000", "218000 C 2200000"]);
+verifie("82. Impôt sur 4 500 € et alerte ACDCompta", [r.$("montant"), alerte(r, /peut déjà générer/)], ["1125€", true]);
+verifie("82. Entièrement amortie : ni 657 ni valeur nette", ecr(pv({}, [Object.assign({}, amorti, { amort: "22000" })])).slice(2), ["281800 D 2200000", "218000 C 2200000"]);
+r = pv({}, [Object.assign({}, amorti, { amort: "23000" })]);
+verifie("82. Amortissements supérieurs au brut : ligne non comptée, alerte", [r.ecritures.length, alerte(r, /dépassent la valeur brute/)], [0, true]);
+verifie("82. Brut seul : ligne non comptée, alerte", alerte(pv({}, [Object.assign({}, amorti, { amort: "" })]), /saisissez la valeur brute et les amortissements/), true);
+verifie("82. Compte d'amortissement choisi", ecr(pv({}, [Object.assign({}, amorti, { cptAmort: "281820" })]))[2], "281820 D 1450000");
+verifie("82. Sans détail : sortie nette, comme avant", ecr(pv({}, [Object.assign({}, bien, { prix: "12000,00" })])).slice(2), ["657000 D 750000", "218000 C 750000"]);
+verifie("82. Titres : détail ignoré", ecr(pv({}, [Object.assign({}, amorti, { nat: "tp", vnc: "7500" })])).slice(2), ["667100 D 750000", "261000 C 750000"]);
+// Valeur saisie de 80 000, détail 129 999,50 − 50 000 = 79 999,50 ; repassée en « Titres », la ligne retrouve 80 000.
+var repasse = pv({}, [Object.assign({}, amorti, { vnc: "80000", brut: "129999,50", amort: "50000" })]).lignes[0];
+verifie("82. Détail : valeur nette calculée", repasse.vnc, "79999,50");
+r = pv({}, [Object.assign({}, repasse, { nat: "tp" })]);
+verifie("82. Repassée en « Titres » : la valeur saisie revient", [r.lignes[0].vnc, "vncSaisie" in r.lignes[0], ecr(r)[2]], ["80000", false, "667100 D 8000000"]);
+verifie("82. Détail vidé : la valeur saisie revient", pv({}, [Object.assign({}, repasse, { brut: "", amort: "" })]).lignes[0].vnc, "80000");
+
 // 16. Terrain acquis non à bâtir, revendu à bâtir : prix total, 425 000 / 6 = 70 833,33 €, quel que soit le vendeur.
 var mdb = page("marchand-de-biens.html");
 function tva(x) { return x.ecritures.length ? x.ecritures[x.ecritures.length - 1].credit : x.blocage; }
@@ -143,6 +163,12 @@ r = mdb({ nature: "tab", identique: true, prix1: "300000", lot2: "B", prix2: "12
 verifie("24. Répartition selon les prix de vente : alerte sur les surfaces", alerte(r, /règle générale les surfaces/), true);
 verifie("24. Clé « surfaces », % encore proposés : alerte", alerte(mdb({ cle: "surfaces" }), /encore proposés/), true);
 verifie("24. Un seul lot : aucune alerte", alerte(mdb({ cle: "valeurs", lot2: "", prix2: "" }), /surfaces/), false);
+// Acquéreur qui récupère la TVA : prix de 425 000 € lu hors taxe. Prix total : 425 000 × 20 % = 85 000, payé 510 000.
+var simple = { nature: "ancien", vendeur: "assujetti", identique: true, redevenu: "non", cle: "valeurs", prix1: "425000", lot2: "", prix2: "", qp1: "100", regimeEcriture: "total" };
+r = mdb(Object.assign({}, simple, { acqRecupere: "non" }));
+verifie("Acquéreur : « Non », prix TTC", /au même prix payé par l'acquéreur/.test(r.note), true);
+r = mdb({ acqRecupere: "oui" });
+verifie("Acquéreur : « Oui », prix hors taxe", [/prix hors taxe/.test(r.note), r.ecritures.reduce(function (t, e) { return t + (e.debit || 0) - (e.credit || 0); }, 0), r.ecritures.filter(function (e) { return e.compte === "707000"; })[0].credit], [true, 0, 42500000]);
 
 console.log(echecs ? "\n" + echecs + " contrôle(s) en échec." : "\nTous les contrôles sont bons.");
 process.exitCode = echecs ? 1 : 0;

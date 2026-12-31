@@ -159,4 +159,23 @@ var rembourse = [{ a: { nom: "Paul MARCHAL", civ: "Monsieur", taux: "" }, parts:
 });
 assert.ok(AUCUNE.test(sansCompte(SARL, { parts: 400 }, [Object.assign({}, rembourse[0], { ouverture: 0, apports: 0, retraits: 0 })])), "compte jamais mouvementé");
 
+// 60. Écriture d'affectation : équilibrée au centime, une ligne par compte.
+function affecte(m, comptes) {
+  var r = Object.assign({ resultat: 0, ran: 0, prelev: 0, dot: 0, versAutres: 0, dividendes: 0 }, m);
+  r.nouveauRan = r.resultat + r.ran + r.prelev - r.dot - r.versAutres - r.dividendes;
+  var l = J.ecritureAffectation(r, Object.assign({}, J.COMPTES_AFFECTATION, comptes));
+  assert.strictEqual(l.reduce(function (t, e) { return t + (e.debit || 0) - (e.credit || 0); }, 0), 0, "affectation équilibrée : " + JSON.stringify(m));
+  l.forEach(function (e) { assert.strictEqual(e.parts.reduce(function (t, p) { return t + p[1]; }, 0), (e.debit || 0) - (e.credit || 0), "détail du compte " + e.compte); });
+  return l.map(function (e) { return e.compte + (e.debit ? " D " + e.debit : " C " + e.credit); }).join(" ; ");
+}
+assert.strictEqual(affecte({ resultat: 3842055, ran: -150000, dot: 35000, versAutres: 500000, dividendes: 2000000 }),
+  "120000 D 3842055 ; 119000 C 150000 ; 106110 C 35000 ; 106800 C 500000 ; 457000 C 2000000 ; 110000 C 1157055", "bénéfice, report débiteur soldé");
+assert.strictEqual(affecte({ resultat: -800000, ran: -150000 }), "119000 D 800000 ; 129000 C 800000", "perte au report débiteur");
+assert.strictEqual(affecte({ resultat: 50000, ran: -150000 }), "120000 D 50000 ; 119000 C 50000", "bénéfice inférieur au report débiteur");
+assert.strictEqual(affecte({ resultat: -800000, ran: 300000 }), "110000 D 300000 ; 119000 D 500000 ; 129000 C 800000", "perte supérieure au report créditeur");
+assert.strictEqual(affecte({ resultat: 100000, ran: 200000, dividendes: 250000 }), "120000 D 100000 ; 110000 D 150000 ; 457000 C 250000", "report créditeur entamé");
+assert.strictEqual(affecte({ resultat: 100000, prelev: 300000, dividendes: 400000 }), "120000 D 100000 ; 106800 D 300000 ; 457000 C 400000", "prélèvement sur les réserves");
+assert.strictEqual(affecte({ resultat: 100000, ran: -40000 }, { ranDebiteur: "110000" }), "120000 D 100000 ; 110000 C 100000", "un seul compte de report à nouveau");
+assert.strictEqual(affecte({}), "", "rien à affecter");
+
 console.log("Juridique annuel : contrôles réussis.");

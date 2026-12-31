@@ -45,11 +45,30 @@ table.modes thead th { white-space: normal; vertical-align: bottom; overflow-wra
 .aide-piste { margin: 0 0 10px; font-size: 12px; color: var(--muted); }
 /* Montant qui porte une piste de calcul (M.pisteCalcul) : un vrai bouton dans la cellule, sans
    habillage de bouton ; le soulignement pointillé vient de .a-piste (commun.css). */
-#tModes button.montant { padding: 2px 4px; margin: -2px -4px; border: 0; background: none; color: inherit; font: inherit; }
-#tModes button.montant:focus { outline: none; }
-#tModes button.montant:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: -2px; border-radius: var(--rayon-s); }
+:is(#tModes, #tRecu) button.montant { padding: 2px 4px; margin: -2px -4px; border: 0; background: none; color: inherit; font: inherit; }
+:is(#tModes, #tRecu) button.montant:focus { outline: none; }
+:is(#tModes, #tRecu) button.montant:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: -2px; border-radius: var(--rayon-s); }
 /* Cartes des trois scénarios, côte à côte : montant net, coût total, écart au scénario recommandé. */
 .titre-cartes { margin: 22px 0 10px; font-family: var(--mono); font-size: 11px; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+/* Ce que le dirigeant reçoit, et quand. */
+#recu { margin: 18px 0 4px; padding: 16px 18px; border-radius: var(--rayon-m); background: var(--cream); }
+#recu .titre-cartes { margin-top: 0; }
+#recu table { width: 100%; }
+#recu td { vertical-align: middle; }
+#recu td:nth-child(2) { white-space: normal; min-width: 200px; }
+#recu td small { display: block; color: var(--muted); font-size: 12.5px; white-space: normal; }
+#recu .droite { white-space: nowrap; }
+#recu tfoot td { font-weight: 700; }
+#recu th { background: transparent; }
+#recu .aide-bloc { margin: 12px 0 0; }
+/* Téléphone : une ligne par versement, le montant à droite du titre, le détail dessous ; le total seul garde l'année. */
+@media (max-width: 820px) {
+  #recu thead, #recu tbody td:nth-child(4), #recu tfoot td:nth-child(3) { display: none; }
+  #recu tr { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  #recu td { padding: 0; border: 0; }
+  #recu td:nth-child(2) { grid-column: 1 / -1; grid-row: 2; }
+  #recu tfoot tr { border-bottom: 0; }
+}
 .cartes-scenarios { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
 .carte-scenario { position: relative; display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 14px 16px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-elevee); }
 .carte-scenario.retenu { border: 2px solid var(--blue); padding: 13px 15px; background: var(--voile-bleu); }
@@ -258,6 +277,18 @@ body.sans-defilement { overflow: hidden; }
           <div class="champ"><span class="etiquette">Revenu disponible</span><span class="valeur droite" id="vNet"></span></div>
           <div class="champ" id="chReserve"><span class="etiquette">Laissé dans la société</span><span class="valeur droite" id="vReserve"></span></div>
           <div class="champ"><span class="etiquette">Droits acquis sur l'année</span><span class="valeur droite" id="vDroits"></span></div>
+          <div id="recu" hidden>
+            <h3 class="titre-cartes">Ce que le dirigeant reçoit, et quand</h3>
+            <div class="cadre-table" data-suivie>
+              <table>
+                <thead><tr><th>Quand</th><th>Versement</th><th class="droite">Net reçu</th><th class="droite">Sur l'année</th></tr></thead>
+                <tbody id="tRecu"></tbody>
+                <tfoot><tr><td>Total</td><td>Revenu disponible</td><td></td><td class="droite" id="recuTotal"></td></tr></tfoot>
+              </table>
+            </div>
+            <p class="message alerte" id="recuManque" role="status" hidden></p>
+            <p class="aide-bloc" id="recuTexte"></p>
+          </div>
           <h3 class="titre-cartes" id="titreCartes">Les trois scénarios</h3>
           <div class="cartes-scenarios" id="cartesScenarios" role="list" aria-labelledby="titreCartes"></div>
           <p class="lien-detail"><button class="btn ghost" id="voirTableau" type="button">Voir le tableau complet et le détail de chaque calcul</button></p>
@@ -1056,6 +1087,72 @@ body.sans-defilement { overflow: hidden; }
     });
   }
 
+  // ---------- Ce que le dirigeant reçoit, et quand ----------
+  // Chaque mois, la rémunération moins son impôt ; dans l'année, les cotisations que le gérant paie lui-même et le
+  // versement d'épargne retraite, chacun sur sa ligne ; après l'assemblée, le dividende moins les prélèvements sociaux et
+  // l'acompte de 12,8 % (CGI, art. 117 quater). solde : impôt de l'année moins ce qui est déjà payé ; négatif, il est
+  // remboursé (dividende au barème) ; positif, il reste à payer (contributions sur les hauts revenus).
+  function versements(s, p) {
+    var v = { acompte: R.taux(s.dividende, BA.dividendes.pfu) };
+    var sansDividende = R.impotDetail(Math.max(0, s.imposable - s.dividendeImposable), p.parts, p.couple).impot;
+    v.retenue = s.cout ? Math.max(0, sansDividende - s.irAutres) : 0;
+    v.annee = s.remuneration - v.retenue;
+    v.mois = Math.round(v.annee / 12);
+    v.apres = s.dividende - s.ps - v.acompte;
+    v.solde = s.ir - v.retenue - v.acompte;
+    v.moyenne = Math.round(s.net / 12);        // moyenne réelle : le revenu visé n'est pas toujours atteint
+    v.manque = p.cible && s.dividende ? Math.max(0, v.moyenne - v.mois) : 0;
+    v.texte = !s.dividende ? "" : "La date du dividende dépend de l'assemblée qui l'approuve : il est payé neuf mois au plus après la clôture de l'exercice. " +
+      "Dispense d'acompte : si le revenu fiscal de référence du foyer, l'avant-dernière année, est inférieur à " + (p.couple ? "75 000 € (imposition commune)" : "50 000 €") +
+      ", le dirigeant peut demander à ne pas payer les 12,8 % au versement. Il remet une attestation sur l'honneur à la société au plus tard le 30 novembre de l'année précédente. " +
+      "L'impôt reste dû : il est payé plus tard.";
+    return v;
+  }
+  function phraseManque(v, monnaie) {
+    return M.affiche(v.moyenne) + monnaie + " par mois est une moyenne sur l'année. Avant le dividende, il manque " + M.affiche(v.manque) + monnaie + " chaque mois.";
+  }
+  function afficheRecu(s, p, v) {
+    var corps = $("tRecu"), per = s.per.versement, perso = s.cotisationsPersonnelles;
+    corps.textContent = "";
+    var pose = function (quand, precision, titre, detail, net, an, piste, pisteAn) {
+      var tr = corps.insertRow();
+      [quand, titre].forEach(function (t, k) {
+        var td = tr.insertCell(), plus = k ? detail : precision;
+        td.textContent = t;
+        if (plus) { var sm = document.createElement("small"); sm.textContent = plus; td.appendChild(sm); }
+      });
+      [[net, piste], [an, pisteAn || piste]].forEach(function (x) {
+        var td = tr.insertCell(), b = document.createElement("button");
+        td.className = "droite";
+        b.type = "button"; b.className = "montant"; b.textContent = euro(x[0]);
+        td.appendChild(b);
+        x[1].contexte = quand;
+        M.pisteCalcul(b, x[1]);
+      });
+    };
+    if (s.remuneration) {
+      var lignesAn = [["", "Rémunération nette", s.remuneration], ["−", "Impôt sur la rémunération", v.retenue], ["=", "Rémunération reçue sur l'année", v.annee]];
+      pose("Chaque mois", "", M.affiche(Math.round(s.remuneration / 12)) + " de " + nomRem(s) + " net" + (s.forme === "sarl" ? "te" : ""), "− " + M.affiche(Math.round(v.retenue / 12)) + " d'impôt", v.mois, v.annee,
+           { titre: "Net reçu chaque mois", lignes: lignesAn.concat([["÷", "12 mois"], ["=", "Net reçu chaque mois", v.mois]]) }, { titre: "Rémunération reçue sur l'année", lignes: lignesAn });
+    }
+    if (perso) pose("Dans l'année", "", "Cotisations payées par le gérant", "Ce que la rémunération décidée ne couvre pas", -perso, -perso,
+      { titre: "Cotisations payées par le gérant", lignes: [["", "Rémunération, cotisations comprises", s.cout], ["−", "Cotisations sociales", s.cotisations], ["=", "Cotisations payées par le gérant", -perso]] });
+    if (per) pose("Dans l'année", "", "Versement PER", "", -per, -per, { titre: "Versement PER", texte: "Montant saisi dans la configuration, retiré du revenu disponible." });
+    if (s.dividende) pose("Après l'assemblée", "9 mois au plus après la clôture", M.affiche(s.dividende) + " de dividende", "− " + M.affiche(s.ps) + " de prélèvements sociaux − " + M.affiche(v.acompte) + " d'acompte (12,8 %)", v.apres, v.apres,
+      { titre: "Dividende net", note: "Acompte : " + M.affiche(s.dividende) + " × 12,8 %.", lignes: [["", "Dividende brut", s.dividende], ["−", "Prélèvements sociaux", s.ps], ["−", "Acompte d'impôt de 12,8 %", v.acompte], ["=", "Dividende net", v.apres]] });
+    if (v.solde) {
+      var rendu = v.solde < 0;
+      pose("Avec le solde de l'impôt", "", rendu ? "Trop-prélevé remboursé" : "Solde d'impôt à payer", "", -v.solde, -v.solde,
+        { titre: rendu ? "Trop-prélevé remboursé" : "Solde d'impôt à payer", lignes: [["", "Impôt sur la rémunération", v.retenue], ["+", "Acompte de 12,8 %", v.acompte], ["−", "Impôt sur le revenu de l'année", s.ir], ["=", rendu ? "Trop-prélevé remboursé" : "Solde d'impôt à payer", -v.solde]] });
+    }
+    $("recuTotal").textContent = euro(s.net);
+    $("recuManque").hidden = !v.manque;
+    $("recuManque").textContent = v.manque ? phraseManque(v, "\u00a0€") : "";
+    $("recuTexte").hidden = !v.texte;
+    $("recuTexte").textContent = v.texte;
+    M.navigationFleches(corps, ".a-piste");
+  }
+
   // Part patronale du bulletin : centimes ajoutés pour atteindre le coût exact, le salaire brut étant retrouvé à partir du coût.
   var ECART_PATRONAL = "Écart au coût retenu";
   function ecartPatronal(b) { return b.patronales - b.lignes.reduce(function (t, x) { return t + x.patronale; }, 0); }
@@ -1325,6 +1422,8 @@ body.sans-defilement { overflow: hidden; }
       $("vReserve").textContent = euro(retenu.reserve) + " — " + euro(retenu.reserveNette) + " nets une fois distribués";
       $("vDroits").textContent = pluriel(retenu.droits.trimestres, "trimestre") + " — pension " + euro(retenu.droits.pension) + " par an";
       phrases = conclusion(e, p, formes, retenu);
+      var recu = versements(retenu, p);
+      afficheRecu(retenu, p, recu);
       cartes(colonnes, p, retenu);
 
       var tete = document.createElement("tr");
@@ -1388,9 +1487,15 @@ body.sans-defilement { overflow: hidden; }
              ", cotisations au barème " + BA.annee + " (" + formes.map(function (f) {
                return f === "sarl" ? "artisan ou commerçant pour le gérant de SARL" : "cadre sans assurance chômage pour le président de SAS, accidents du travail à " + pct(p.tauxAccidents);
              }).join(", ") + "). " +
-             "Scénario retenu : " + detail(retenu) + " Autres scénarios : " + autres.join(" ") + " " +
+             "Scénario retenu : " + detail(retenu) + " " +
+             "Versements : " + (retenu.remuneration ? M.affiche(recu.mois) + " Euros nets d'impôt chaque mois" : "aucune rémunération mensuelle") +
+             (retenu.cotisationsPersonnelles ? ", moins " + M.affiche(retenu.cotisationsPersonnelles) + " Euros de cotisations payées par le gérant dans l'année" : "") +
+             (retenu.per.versement ? ", moins " + M.affiche(retenu.per.versement) + " Euros de versement PER dans l'année" : "") +
+             (retenu.dividende ? ", puis " + M.affiche(recu.apres) + " Euros de dividende net après l'assemblée" : "") +
+             (recu.solde ? ", et " + M.affiche(Math.abs(recu.solde)) + " Euros d'impôt " + (recu.solde < 0 ? "remboursés" : "à payer") + " avec le solde de l'année" : "") + ". " +
+             (recu.manque ? phraseManque(recu, " Euros") + " " : "") + (recu.texte ? recu.texte.replace(/ €/g, " Euros") + " " : "") + "Autres scénarios : " + autres.join(" ") + " " +
              "Estimation : la pension est estimée aux valeurs de l'année, pour une carrière complète au taux plein ; elle sert à comparer les scénarios.";
-      dernier = { dossier: v.dossier, p: p, e: e, colonnes: colonnes, nbParts: nbParts, formes: formes, retenu: retenu, phrases: phrases };
+      dernier = { dossier: v.dossier, p: p, e: e, colonnes: colonnes, nbParts: nbParts, formes: formes, retenu: retenu, phrases: phrases, versements: recu };
 
       // Détail du gérant majoritaire, tout en rémunération.
       var g = e.modes[2].s, d = g.detail, part = function (m) { return g.assiette ? pct(m * 10000 / g.assiette) : "—"; };
@@ -1438,6 +1543,7 @@ body.sans-defilement { overflow: hidden; }
       videRepartition();
       $("lResultat").textContent = "";
     }
+    $("recu").hidden = !!blocage;
     $("vide").hidden = !blocage;
     $("vide").textContent = blocage;
     M.afficheNote($("conclusion"), phrases.join("\n") || "La recommandation s'affichera une fois la configuration complète.");

@@ -1218,7 +1218,57 @@
       COLONNES.slice(0, 5).forEach(function (c) { c[d.formulaire || "ca3"].forEach(function (k) { if (d.v[k] && d.v[k].taxe) declaree += d.v[k].taxe; }); });
     });
     lignes.forEach(function (l) { if (l.intracom && l.intracom.colonne) declaree -= l.intracom.taxe; });
-    return { lignes: lignes, total: total, tva: tva, tvaDeclaree: declaree, alertes: alertes, cadre: cadre };
+    return { lignes: lignes, total: total, tva: tva, tvaDeclaree: declaree, alertes: alertes, cadre: cadre, credits: suiviCredits(tri) };
+  }
+
+  // ---------- Suivi des crédits de TVA ----------
+  // Crédit à reporter (ligne 27) d'une CA3, comparé au crédit repris (ligne 22) sur la suivante. Notice 3310-CA3, ligne 27 :
+  // crédit « reporté ligne 22 de la prochaine déclaration ». On ne conclut que sur deux déclarations qui se suivent sans
+  // trou, seules sur leur période et bien lues ; sinon, une réserve dit pourquoi.
+  // Rend { reports: [{ de, vers (déclarations), credit, repris, ecart, ok, repare, reprend }], reserves: [textes] }.
+  function suiviCredits(decls) {
+    var reports = [], reserves = [], groupes = {};
+    if (decls.length < 2) return { reports: reports, reserves: reserves };
+    if (decls.some(function (d) { return !d.periode; })) return { reports: reports, reserves: ["Report des crédits non contrôlé : la période d'une déclaration n'est pas lue."] };
+    decls.forEach(function (d) { (groupes[d.siret || ""] = groupes[d.siret || ""] || []).push(d); });
+    if (Object.keys(groupes).length === 2 && groupes[""]) return { reports: reports, reserves: ["Report des crédits non contrôlé : le SIRET manque sur une partie des déclarations."] };
+    function jour(d) { return Date.UTC(d.a, d.m - 1, d.j) / 864e5; }
+    function du(d) { var t = libellePeriode(d.periode); return (/^[ao]/.test(t) ? "d'" : /^\d/.test(t) ? "du " : "de ") + t; }
+    function lue(d) { return d.neant || !rienLu(d) && analyser(d).controles.every(function (c) { return c.ok; }); }
+    Object.keys(groupes).forEach(function (g) {
+      var tri = groupes[g].slice().sort(function (x, y) { return jour(x.periode.du) - jour(y.periode.du) || jour(x.periode.au) - jour(y.periode.au); }), ici = [];
+      function double(d) { return tri.some(function (x) { return x !== d && jour(x.periode.du) <= jour(d.periode.au) && jour(x.periode.au) >= jour(d.periode.du); }); }
+      for (var k = 0; k + 1 < tri.length; k++) {
+        var a = tri[k], b = tri[k + 1], credit = analyser(a).valeurs["27"] || 0, repris = (b.v["22"] || {}).m || 0, motif = "";
+        if (!credit && !repris && lue(a) && lue(b)) continue;
+        if (double(a) || double(b)) motif = "plusieurs déclarations couvrent la même période (déclaration rectificative ?)";
+        else if (jour(b.periode.du) !== jour(a.periode.au) + 1) motif = "il manque une déclaration entre les deux";
+        else if (a.formulaire === "ca12" || b.formulaire === "ca12") motif = "une CA12 et une CA3 se suivent";
+        else if (!lue(a) || !lue(b)) motif = "une des deux déclarations est à vérifier d'abord (03)";
+        if (motif) { reserves.push("Report du crédit " + du(a) + " sur la déclaration " + du(b) + " non contrôlé : " + motif + "."); continue; }
+        ici.push({ de: a, vers: b, credit: credit, repris: repris, ecart: credit - repris, ok: Math.abs(credit - repris) <= 100, repare: null, reprend: [] });
+      }
+      // Crédit oublié puis repris sur une déclaration suivante, seul ou avec d'autres : repare est la déclaration qui
+      // le reprend ; reprend, sur celle-ci, la liste des déclarations dont elle reprend le crédit.
+      function relie(oublies, y) { oublies.forEach(function (x) { x.repare = y.vers; }); y.repare = oublies[0].de; y.reprend = oublies.map(function (x) { return x.de; }); }
+      function libre(x) { return !x.ok && !x.repare; }
+      ici.forEach(function (x, i) {
+        if (!libre(x) || x.ecart < 0) return;
+        var y = ici.slice(i + 1).filter(function (z) { return libre(z) && Math.abs(z.ecart + x.ecart) <= 100; })[0];
+        if (y) relie([x], y);
+      });
+      ici.forEach(function (y, i) {
+        if (!libre(y) || y.ecart > 0) return;
+        var ouverts = ici.slice(0, i).filter(function (x) { return libre(x) && x.ecart > 0; }).slice(-12), choix = null;
+        for (var m = 1; m < 1 << ouverts.length; m++) {
+          var l = ouverts.filter(function (x, n) { return m >> n & 1; }), s = l.reduce(function (t, x) { return t + x.ecart; }, 0);
+          if (Math.abs(s + y.ecart) <= 100 && (!choix || l.length < choix.length)) choix = l;
+        }
+        if (choix) relie(choix, y);
+      });
+      reports = reports.concat(ici);
+    });
+    return { reports: reports, reserves: reserves };
   }
 
   // ---------- Détail : une colonne par ligne de déclaration ----------
@@ -1264,7 +1314,7 @@
 
   var api = { FORMULAIRES: FORMULAIRES, COLONNES: COLONNES, MOIS: MOIS,
               cellules: cellules, montantsCellule: montantsCellule, centimes: centimes, lire: lire, lirePeriode: lirePeriode,
-              analyser: analyser, rienLu: rienLu, recapitulatif: recapitulatif, detail: detail, libellePeriode: libellePeriode,
+              analyser: analyser, rienLu: rienLu, recapitulatif: recapitulatif, suiviCredits: suiviCredits, detail: detail, libellePeriode: libellePeriode,
               dateFin: dateFin, nbMois: nbMois, mois: mois };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else racine.MoteurCA3 = api;

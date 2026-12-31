@@ -53,6 +53,10 @@
   .rm-ligne .rm-fin[hidden] { display: none; }
   .rm-ligne .rm-fin .champ { grid-template-columns: minmax(0, 1fr) 140px; gap: 10px; }
   @media (max-width: 560px) { .rm-ligne { grid-template-columns: 1fr; gap: 6px; } }
+  .rm-verdict { margin: 12px auto 0; max-width: 800px; box-sizing: border-box; }
+  .rm-verdict[hidden], #champDelai[hidden] { display: none; }
+  .rm-verdict .btn { display: block; margin-top: 10px; }
+  @media (max-width: 820px) { .rm-verdict .btn { height: auto; min-height: 52px; } }
   .rm-periode { display: flex; gap: 8px; }
   .rm-periode select { flex: 1 1 0; min-width: 0; }
 </style>
@@ -141,6 +145,10 @@
           <div class="champ">
             <label for="preavis">Rappeler le préavis<span class="aide">Prévu par la lettre de mission</span></label>
             <input id="preavis" type="checkbox" class="bascule" role="switch" checked>
+          </div>
+          <div class="champ" id="champDelai">
+            <label for="delai">Délai de préavis<span class="aide">En mois avant la fin des missions ; vide : pas de contrôle</span></label>
+            <input id="delai" type="number" min="0" max="12" step="1" value="3">
           </div>
           <div class="champ">
             <label for="successeur">Nouvel expert-comptable<span class="aide">Facultatif : il reprendra contact (art. 163)</span></label>
@@ -270,6 +278,7 @@
         </div>
         <p class="resultat" id="resume"></p>
         <p class="aide-bloc" id="sousResume"></p>
+        <div class="message rm-verdict" id="verdict" role="status" hidden></div>
         <div class="rm-objet">
           <span class="rm-objet-lib">Objet</span>
           <span class="rm-objet-texte" id="objet"></span>
@@ -367,6 +376,8 @@
   }
   function sirenAffiche() { var s = chiffresSiren(); return /^\d{9}$/.test(s) ? s.replace(/(\d{3})(\d{3})(\d{3})/, "$1 $2 $3") : val("siren"); }
 
+  function deMois(m) { return (/^[ao]/.test(MOIS[m - 1]) ? "d'" : "de ") + MOIS[m - 1]; }
+
   // ---------- Missions : libellé et date de fin, une ligne du courrier par mission ----------
   var MISSIONS = [
     { id: "mCompta", fin: "finCompta" }, { id: "mTva", fin: "finTva" }, { id: "mPaie", fin: "finPaie" },
@@ -385,7 +396,7 @@
       if (!a) e.push("TVA : l'année de la dernière déclaration doit compter quatre chiffres.");
       else if (r === "mois") {
         var m = +$("tvaMois").value, d = moisSuivant(m, a);
-        l.push("Déclarations de TVA : la dernière établie par votre cabinet sera la déclaration CA3 du mois de " + MOIS[m - 1] + " " + a + ", déposée en " + MOIS[d.m - 1] + " " + d.a + ".");
+        l.push("Déclarations de TVA : la dernière établie par votre cabinet sera la déclaration CA3 du mois " + deMois(m) + " " + a + ", déposée en " + MOIS[d.m - 1] + " " + d.a + ".");
       } else if (r === "trimestre") {
         var t = +$("tvaTrim").value, dt = moisSuivant(t * 3, a);
         l.push("Déclarations de TVA : la dernière établie par votre cabinet sera la déclaration CA3 du " + TRIMESTRES[t] + " " + a + " (" + MOIS_TRIM[t] + "), déposée en " + MOIS[dt.m - 1] + " " + dt.a + ".");
@@ -401,7 +412,7 @@
       if (!ap) e.push("Paie : l'année de la dernière paie doit compter quatre chiffres.");
       else {
         var mp = +$("paieMois").value, dp = moisSuivant(mp, ap);
-        l.push("Bulletins de paie et déclarations sociales : les derniers établis par votre cabinet seront les bulletins de paie du mois de " + MOIS[mp - 1] + " " + ap + " et la DSN correspondante, déposée en " + MOIS[dp.m - 1] + " " + dp.a + ".");
+        l.push("Bulletins de paie et déclarations sociales : les derniers établis par votre cabinet seront les bulletins de paie du mois " + deMois(mp) + " " + ap + " et la DSN correspondante, déposée en " + MOIS[dp.m - 1] + " " + dp.a + ".");
       }
     }
     if ($("mJuridique").checked) {
@@ -423,6 +434,107 @@
     return { lignes: l, erreurs: e };
   }
 
+  // ---------- Préavis : le courrier doit être reçu tant de mois avant la fin de chaque mission ----------
+  // Même jour décalé de k mois ; une fin de mois reste une fin de mois (31 décembre moins 3 mois : 30 septembre).
+  function decaleFin(d, k) {
+    var x = M.decale(d, k);
+    if (d.j === new Date(d.a, d.m, 0).getDate()) x.j = new Date(x.a, x.m, 0).getDate();
+    return x;
+  }
+  function jour(d) { return Date.UTC(d.a, d.m - 1, d.j) / 86400000; }
+  function delaiValide() { var v = val("delai"); return /^\d+$/.test(v) && +v <= 12; }
+  function enumere(l) { return l.length > 1 ? l.slice(0, -1).join(", ") + " et " + l.slice(-1) : l[0] || ""; }
+  function finMois(m, a) { return { a: a, m: m, j: new Date(a, m, 0).getDate() }; }
+  // Fin de chaque mission cochée : dernier jour de la dernière période traitée. fin null : date à renseigner.
+  function fins() {
+    var l = [], r = $("tvaRegime").value, a = annee("tvaAnnee"), ap = annee("paieAnnee"), ai = annee("irAnnee"), autre = val("autreNom");
+    var pose = function (coche, champ, nom, dans, fin) { if ($(coche).checked) l.push({ champ: champ, nom: nom, dans: dans, fin: fin }); };
+    pose("mCompta", "comptaCloture", "comptes annuels", "les comptes annuels", M.lireDate(val("comptaCloture")));
+    pose("mTva", "tvaAnnee", "TVA", "les déclarations de TVA", a && finMois(r === "trimestre" ? +$("tvaTrim").value * 3 : +$("tvaMois").value, a));
+    pose("mPaie", "paieAnnee", "paie", "la paie", ap && finMois(+$("paieMois").value, ap));
+    pose("mJuridique", "juridiqueCloture", "secrétariat juridique", "le secrétariat juridique", M.lireDate(val("juridiqueCloture")));
+    pose("mIr", "irAnnee", "déclaration de revenus", "la déclaration de revenus", ai && finMois(12, ai));
+    pose("mAutre", "autreFin", autre || "autre mission", autre ? "la mission « " + autre + " »" : "l'autre mission", M.lireDate(val("autreFin")));
+    return l;
+  }
+  // null sans contrôle possible. tard : missions dont la date limite est passée à la date du courrier ;
+  // respecte : toutes les missions cochées ont une date de fin, et aucune n'est en retard.
+  function preavis() {
+    var envoi = M.lireDate(val("date")), l = fins(), datees = l.filter(function (x) { return x.fin; });
+    if (!$("preavis").checked || !envoi || !datees.length || !delaiValide()) return null;
+    var mois = +val("delai");
+    datees.forEach(function (x) { x.limite = decaleFin(x.fin, -mois); x.retard = jour(envoi) - jour(x.limite); });
+    var tard = datees.filter(function (x) { return x.retard > 0; });
+    return { mois: mois, envoi: envoi, toutes: l, datees: datees, tard: tard, respecte: !tard.length && datees.length === l.length,
+             pire: datees.reduce(function (m, x) { return x.retard > m.retard ? x : m; }) };
+  }
+  // Report d'un an, ou plus si un an ne suffit pas. Comptes annuels en retard : toutes les missions avancent ensemble ;
+  // sinon, seulement celles qui sont en retard.
+  function report(p) {
+    var compta = p.tard.some(function (x) { return x.champ === "comptaCloture"; }), l = compta ? p.datees : p.tard, k = 1;
+    while (k < 20 && l.some(function (x) { return jour(p.envoi) > jour(decaleFin(decaleFin(x.fin, 12 * k), -p.mois)); })) k++;
+    return { missions: l, compta: compta, ans: k, duree: k > 1 ? "de " + k + " ans" : "d'un an" };
+  }
+  function reporte(r) {
+    var ids = ["comptaCloture", "juridiqueCloture", "autreFin", "tvaAnnee", "paieAnnee", "irAnnee", "reprise"], avant = ids.map(function (id) { return $(id).value; });
+    var ecris = function (id, v) {
+      $(id).value = v;
+      $(id).dispatchEvent(new Event("input", { bubbles: true }));
+      $(id).dispatchEvent(new Event("change", { bubbles: true }));
+    };
+    var faits = [], restes = [], rep = M.lireDate(val("reprise")), manuelle = repriseManuelle;
+    r.missions.forEach(function (x) {
+      var f = decaleFin(x.fin, 12 * r.ans), v = $(x.champ).tagName === "SELECT" ? String(f.a) : M.dateFr(f);
+      // Année absente de la liste : la mission garde sa date, et le message le dit.
+      if ($(x.champ).tagName === "SELECT" && !Array.prototype.some.call($(x.champ).options, function (o) { return o.value === v; })) { restes.push(x.nom); return; }
+      ecris(x.champ, v);
+      faits.push(x.nom);
+    });
+    // Date de reprise : elle suit la clôture d'elle-même ; saisie à la main, elle est décalée d'autant.
+    if (r.compta && manuelle && rep) { ecris("reprise", M.dateFr(decaleFin(rep, 12 * r.ans))); faits.push("date de reprise"); }
+    M.annulable("Reporté " + r.duree + " : " + enumere(faits) + "." + (restes.length ? " À reporter à la main : " + enumere(restes) + "." : ""),
+      function () { ids.forEach(function (id, k) { ecris(id, avant[k]); }); }, "Dates d'origine rétablies.");
+  }
+  function dessineVerdict() {
+    var z = $("verdict"), p = preavis();
+    z.hidden = !p || !p.tard.length && !p.respecte;
+    z.textContent = "";
+    if (z.hidden) return;
+    var tard = p.tard.length > 0, dit = document.createElement("div"), fort = document.createElement("strong"), n = p.pire.retard, reste = -n;
+    var toutes = p.tard.length === p.toutes.length, noms = function (l) { return enumere(l.map(function (x) { return x.nom; })); };
+    z.className = "message rm-verdict " + (tard ? "alerte" : "succes");
+    z.innerHTML = M.icone(tard ? "alerte" : "valide", 16);
+    fort.textContent = tard ? "Préavis dépassé " + (toutes ? "" : "pour " + enumere(p.tard.map(function (x) { return x.dans; })) + ", ") + "de " + n + " jour" + (n > 1 ? "s" : "") + (p.tard.some(function (x) { return x.retard !== n; }) ? " au plus" : "") + "."
+      : "Préavis respecté à la date du courrier.";
+    dit.appendChild(fort);
+    if (tard) {
+      // Une phrase par date de fin.
+      var parFin = {};
+      p.tard.forEach(function (x) { var c = M.dateFr(x.fin); (parFin[c] = parFin[c] || []).push(x); });
+      dit.appendChild(document.createTextNode(Object.keys(parFin).map(function (c) {
+        var t = noms(parFin[c]);
+        return " " + t.charAt(0).toUpperCase() + t.slice(1) + " : pour une fin au " + c + ", le cabinet devait recevoir le courrier au plus tard le " + M.dateFr(parFin[c][0].limite) + ".";
+      }).join("") + " Le courrier demande une dispense."));
+      var r = report(p), b = document.createElement("button");
+      b.type = "button";
+      b.className = "btn ghost";
+      b.textContent = r.compta ? "Reporter plutôt au " + M.dateFr(decaleFin(M.lireDate(val("comptaCloture")), 12 * r.ans)) : "Reporter " + r.duree + " : " + noms(r.missions);
+      b.addEventListener("click", function () { reporte(r); $(r.missions[0].champ).focus(); });
+      dit.appendChild(b);
+    } else dit.appendChild(document.createTextNode(" Le cabinet doit le recevoir au plus tard le " + M.dateFr(p.pire.limite) + (reste ? ", soit dans " + reste + " jour" + (reste > 1 ? "s" : "") : ", le jour même") + "."));
+    z.appendChild(dit);
+  }
+  // Phrase du courrier. Le préavis n'est dit respecté qu'après contrôle de toutes les missions ; délai laissé vide :
+  // pas de contrôle, la phrase cochée par l'utilisateur reste telle quelle.
+  function phrasePreavis() {
+    var p = preavis();
+    if (!val("delai") || p && p.respecte) return "Ces dates tiennent compte du délai de préavis prévu par la lettre de mission. ";
+    if (!p || !p.tard.length) return "";
+    return "Le délai de préavis" + (p.mois ? " de " + p.mois + " mois" : "") + " prévu par la lettre de mission étant dépassé" +
+      (p.tard.length === p.toutes.length ? "" : " pour " + enumere(p.tard.map(function (x) { return x.dans; }))) +
+      ", je vous remercie de bien vouloir m'en accorder la dispense et de me confirmer par écrit votre accord sur ces dates. ";
+  }
+
   // ---------- Courrier ----------
   function objet() {
     var d = M.lireDate(val("dateLettre"));
@@ -437,7 +549,7 @@
                (d ? " du " + dateLongue(d) : "") + " qui nous lie à votre cabinet, pour les missions citées ci-dessous" +
                ". Chaque mission prendra fin à la date indiquée :" });
     b.push({ liste: mi.lignes.length ? mi.lignes : ["(aucune mission sélectionnée)"] });
-    if ($("preavis").checked) b.push({ t: "Ces dates tiennent compte du délai de préavis prévu par la lettre de mission. Jusqu'à ces dates, je continuerai à vous transmettre les pièces nécessaires à vos travaux." });
+    if ($("preavis").checked) b.push({ t: phrasePreavis() + "Jusqu'à ces dates, je continuerai à vous transmettre les pièces nécessaires à vos travaux." });
     var succ = val("successeur"), rep = M.lireDate(val("reprise")), aCompter = rep ? " à compter de l'exercice ouvert le " + dateLongue(rep) : "";
     if (succ) b.push({ t: "La suite du dossier sera assurée par " + succ + aCompter + ". Ce cabinet prendra contact avec vous conformément à l'article 163 du code de déontologie des experts-comptables. Je vous remercie de lui transmettre les éléments nécessaires à la reprise du dossier." });
     else if (rep) b.push({ t: "Le dossier sera repris par un nouvel expert-comptable" + aCompter + "." });
@@ -565,7 +677,12 @@
     $("siren").classList.toggle("erreur", !!s && !sirenValide(s));
     if (!val("gerant")) alertes.push("Renseignez le nom du gérant, signataire du courrier.");
     if (!val("cabinet")) alertes.push("Renseignez le nom du cabinet destinataire.");
-    alertes.push("Vérifiez dans la lettre de mission le délai de préavis et la forme de la résiliation : le plus souvent, lettre recommandée avec accusé de réception, trois mois avant la clôture de l'exercice.");
+    $("champDelai").hidden = !$("preavis").checked;
+    var delaiFaux = $("preavis").checked && !!val("delai") && !delaiValide();
+    $("delai").classList.toggle("erreur", delaiFaux);
+    if (delaiFaux) alertes.push("Le délai de préavis se compte en mois entiers, de 0 à 12.");
+    alertes.push(preavis() ? "Vérifiez dans la lettre de mission le délai de préavis, son point de départ et la forme de la résiliation, le plus souvent une lettre recommandée avec accusé de réception."
+      : "Vérifiez dans la lettre de mission le délai de préavis et la forme de la résiliation : le plus souvent, lettre recommandée avec accusé de réception, trois mois avant la clôture de l'exercice.");
     var ul = $("alertes");
     ul.textContent = "";
     alertes.forEach(function (a) { var li = document.createElement("li"); li.textContent = a; ul.appendChild(li); });
@@ -574,6 +691,7 @@
     $("resume").textContent = n ? n + " mission" + (n > 1 ? "s" : "") + " résiliée" + (n > 1 ? "s" : "") : "Aucune mission";
     $("sousResume").textContent = "Courrier de " + societe() + (val("cabinet") ? " à " + val("cabinet") : "") + ", signé par " + gerant() + ".";
     $("objet").textContent = objet();
+    dessineVerdict();
     dessine();
     var pret = n > 0 && !mi.erreurs.length;
     $("pdf").disabled = !pret;
@@ -586,6 +704,11 @@
     c.addEventListener("change", maj);
   });
   document.addEventListener("mini-outils-reinitialise", function () { setTimeout(maj, 0); });
+  // Dossier enregistré avant ce contrôle : reconnu à l'absence de cet état, son résultat ne change pas à l'ouverture.
+  var ancien = false;
+  M.etatDossier({ lit: function () { return { controle: 1 }; }, ecrit: function () { ancien = false; } });
+  document.addEventListener("mini-outils-reinitialise", function () { ancien = true; });
+  document.addEventListener("mini-outils-dossier-ouvert", function () { if (ancien) { $("delai").value = ""; maj(); } });
 
   // ---------- Annuaire des entreprises (« Remplir depuis le SIREN », commun.js) ----------
   // Reprend la dénomination, l'adresse du siège, le dirigeant signataire et la ville du siège (lieu de signature).

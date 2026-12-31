@@ -75,4 +75,31 @@ assert.ok(iR > 0 && /^Réponse/.test(F3[0].lignes[iR - 1][0].t), "réserve sous 
 assert.strictEqual(F3[0].lignes.length, F[0].lignes.length + 1);
 var total = function (F) { var c = montant(F, "Produits"), no = F[0].lignes.findIndex(function (l) { return l[2] === c; }) + 1; return [c.f.match(/C(\d+):/)[1] - no, c.n]; };
 assert.deepStrictEqual(total(F3), total(F));
+// Statut du loueur : non vérifié sans les autres revenus, même sous 23 000 € ; professionnel si les loyers dépassent les deux montants.
+var statut = function (l, a) { return L.statut(l, a).etat; };
+assert.deepStrictEqual([statut(1440000, null), statut(3120000, null), statut(3120000, undefined)], ["nonverifie", "nonverifie", "nonverifie"]);
+assert.deepStrictEqual([statut(3120000, 2400000), statut(3120000, 3120000), statut(3120000, 5000000), statut(2300000, 0), statut(2300001, 0)], ["pro", "nonpro", "nonpro", "nonpro", "pro"]);
+var ST = { etat: "pro", titre: "Loueur professionnel (LMP) probable", bref: "Professionnel (LMP) probable", texte: "Essai." }, F4 = X.feuilles({ dossier: "A", cloture: "31/12/2026", etabli: "01/01/2027", reserve: "", statut: ST, soldes: [], postes: POSTES, e: base, r: R0, repris: {}, refs: ["r"] });
+assert.strictEqual(F4[0].lignes.filter(function (l) { return l[0] && /^Statut du loueur/.test(l[0].t); }).length, 2, "statut dans l'en-tête et sous la réponse");
+// Loueur professionnel probable : le déficit de l'exercice n'entre pas dans le report ; les déficits antérieurs restent suivis.
+var dp = function (pro, fiscal2) { return L.deficits([{ a: 2024, montant: 100000 }], [{ a: 2026, fiscal: -628000, pro: pro }, { a: 2027, fiscal: fiscal2 }]); };
+assert.deepStrictEqual(dp(false, 0).map(function (t) { return [t.fin, t.horsReport, t.detail.length]; }), [[728000, 0, 2], [728000, 0, 2]]);
+assert.deepStrictEqual(dp(true, 0).map(function (t) { return [t.fin, t.horsReport, t.detail.length]; }), [[100000, 628000, 1], [100000, 0, 1]]);
+assert.deepStrictEqual([dp(true, 700000)[1].impute, dp(true, 700000)[1].imposable], [100000, 600000], "seul le déficit antérieur s'impute");
+// Bénéfice professionnel : les déficits antérieurs de la location non professionnelle ne s'y imputent pas et restent en report.
+assert.deepStrictEqual(L.deficits([{ a: 2024, montant: 100000 }], [{ a: 2026, fiscal: 500000, pro: true }]).map(function (t) { return [t.impute, t.imposable, t.fin]; }), [[0, 500000, 100000]]);
+// Page : textes et bandeau, fonctions de lmnp.html exécutées telles quelles.
+var html = require("fs").readFileSync(require("path").join(__dirname, "../lmnp.html"), "utf8");
+var bloc = html.slice(html.indexOf("  var DEFICIT_PRO ="), html.indexOf("  function clotureFr("));
+var champ = { classList: { toggle: function () {} } }, M = { centimes: function (t) { return Math.round(parseFloat(t) * 100); } };
+var P = new Function("L", "M", "$", "euros", bloc + "return { statut: statutLoueur, pro: estPro };")(L, M, function () { return champ; }, function (c) { return c / 100 + ",00 €"; });
+var st = function (autres) { return P.statut({ loyers: "31200", autresRevenus: autres }, { loyers: 3120000 }, []); };
+assert.deepStrictEqual(["24000", "50000", "", "-5"].map(function (a) { return [st(a).etat, P.pro({ autresRevenus: a }, { loyers: 3120000 })]; }), [["pro", true], ["nonpro", false], ["nonverifie", false], ["nonverifie", false]]);
+assert.ok(/s'impute en principe sur le revenu global/.test(st("24000").texte) && !/dix ans/.test(st("24000").texte));
+["24000", "50000", ""].forEach(function (a) { assert.ok(/ne vérifie ni le début ou la fin d'activité, ni une cession, ni un exercice décalé/.test(st(a).texte), "réserve visible"); });
+assert.ok(/à confirmer/.test(st("50000").titre) && /à confirmer/.test(st("50000").bref));
+var bandeau = /boite\.className = [^;]+;/.exec(html)[0];
+assert.ok(!/succes/.test(bandeau) && /"alerte"|" alerte"/.test(bandeau), "bandeau neutre, jamais vert");
+// Report affiché : lignes et note excluent le déficit d'un loueur professionnel, à l'écran comme dans le PDF.
+["if (!D.pro || D.debut) phrases.push(", "if (!D.pro || D.debut) l(", "if (!d.D.pro || d.D.debut) f.ligne("].forEach(function (t) { assert.ok(html.indexOf(t) > 0, t); });
 console.log("Contrôle LMNP : tout est juste.");

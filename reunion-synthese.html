@@ -84,6 +84,27 @@
 #versions { display: inline-flex; margin: 4px 0 10px; }
 #versions button { white-space: nowrap; padding: 4px 14px; }
 #internes:empty { display: none; }
+/* Vue « Par personne » : d'abord les actions à attribuer, puis la liste de chacun. */
+.par-personne { display: grid; gap: 12px; }
+.par-personne[hidden] { display: none; }
+.lot { border: 1px solid var(--line); border-radius: var(--rayon-l); background: var(--surface-elevee); padding: 12px 16px; }
+.lot.a-attribuer { border-color: var(--trait-attention); background: var(--voile-attention); }
+.lot header { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; }
+.lot h3 { margin: 0; font-size: 16px; }
+.lot header span { font-size: 13px; color: var(--muted); }
+.lot header .attention { color: var(--attention-texte); font-weight: 600; }
+.lot header .btn { margin-left: auto; }
+.lot ul { list-style: none; margin: 8px 0 0; padding: 0; }
+.lot li { display: flex; align-items: center; justify-content: space-between; gap: 6px 14px; flex-wrap: wrap; padding: 7px 0; border-top: 1px solid var(--line); font-size: 14.5px; }
+.lot li > span:first-child { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.lot em { font-style: normal; font-weight: 700; color: var(--rouge-etiquette); }
+.lot .quand { font: 13px var(--mono); color: var(--muted); }
+.lot .quand.manque { color: var(--attention-texte); font-weight: 700; }
+.lot .attribuer { display: flex; gap: 6px; flex-wrap: wrap; }
+.lot .attribuer button { min-height: 32px; padding: 3px 12px; border: 1px solid var(--trait-attention); border-radius: var(--rayon-pilule); background: var(--surface-elevee);
+  color: var(--ink); font: 600 13px var(--sans); cursor: pointer; }
+.lot .attribuer button:hover { border-color: var(--blue-texte); background: var(--voile-bleu); }
+@media (max-width: 820px) { .lot .attribuer button { min-height: 44px; padding: 3px 16px; } #versions { display: flex; flex-wrap: wrap; } }
 #etat:empty { display: none; }   /* sinon l'état vide décale la première ligne de boutons */
 .avertissement-long { color: var(--attention-texte); font-size: 13px; }
 
@@ -212,12 +233,14 @@
         <div class="segments" id="versions" role="group" aria-label="Version du récapitulatif">
           <button type="button" data-version="client">Version client</button>
           <button type="button" data-version="interne">Version interne</button>
+          <button type="button" data-version="personne">Par personne</button>
         </div>
         <p class="aide-bloc" id="destinataires"></p>
         <p class="aide-bloc" id="internes" role="status"></p>
-        <p class="aide-bloc">La version choisie vaut pour l'aperçu, la copie, le mail et l'impression. <strong>PDF client</strong> : compte rendu à joindre au mail du client, sans les points internes ni pièce jointe. <strong>PDF interne</strong> : tous les points, marqué « document interne », avec la réunion jointe au fichier pour la rouvrir avec « Importer » ; à garder au dossier, à ne pas transmettre au client.</p>
+        <p class="aide-bloc">La version choisie vaut pour l'aperçu, la copie, le mail et l'impression. <strong>Par personne</strong> : les actions encore à faire, à attribuer d'abord, puis la liste de chacun, à copier. <strong>PDF client</strong> : compte rendu à joindre au mail du client, sans les points internes ni pièce jointe. <strong>PDF interne</strong> : tous les points, marqué « document interne », avec la réunion jointe au fichier pour la rouvrir avec « Importer » ; à garder au dossier, à ne pas transmettre au client.</p>
         <p class="avertissement-long" id="avertissementLong" hidden>Récapitulatif long : certaines messageries coupent le lien d'ouverture. Copiez-le plutôt et collez-le dans le mail.</p>
         <div class="apercu" id="apercu"></div>
+        <div class="par-personne" id="parPersonne" hidden></div>
       </section>
 
     </div>
@@ -270,7 +293,7 @@
     var a = {};
     RUBRIQUES.forEach(function (r) { a[r[0]] = []; });
     // Le client figure d'office parmi les participants : son adresse se saisit sur sa ligne, et il peut être responsable d'une action.
-    return { participants: [participantClient()], actions: a, recos: [], decisions: [], classees: [] };
+    return { participants: [participantClient()], actions: a, recos: [], decisions: [], classees: [], anciensClients: [] };
   }
   etat = etatVide();
 
@@ -379,6 +402,7 @@
           ini.value = p.initiales; return;
         }
         var ancien = p.initiales; p.initiales = v;
+        etat.anciensClients = etat.anciensClients.map(function (i) { return i === ancien ? v : i; });
         // Les actions suivent le changement d'initiales.
         RUBRIQUES.forEach(function (r) { etat.actions[r[0]].forEach(function (a) { if (a.resp === ancien) a.resp = v; }); });
         retiens(p); rendTout();
@@ -391,9 +415,9 @@
         p.email = v; retiens(p); majRecap();
       });
       var role = el("select"); ROLES.forEach(function (r) { option(role, r[0], r[1]); }); role.value = p.role || ""; role.setAttribute("aria-label", "Rôle de " + p.initiales);
-      role.addEventListener("change", function () { p.role = role.value; majRecap(); });
+      role.addEventListener("change", function () { noteClient(p); p.role = role.value; majRecap(); });
       l.appendChild(ini); l.appendChild(mail); l.appendChild(role);
-      l.appendChild(boutonRetirer("Retirer " + p.initiales, function () { retireDe(etat.participants, k, p.initiales + " retiré des participants.", rendTout); }));
+      l.appendChild(boutonRetirer("Retirer " + p.initiales, function () { noteClient(p); retireDe(etat.participants, k, p.initiales + " retiré des participants.", rendTout); }));
       zone.appendChild(l);
     });
   }
@@ -596,14 +620,102 @@
 
   // ---------- Récapitulatif ----------
   // Deux versions : « client » (points marqués Client, recommandations) et « interne » (tout).
+  // « personne » : version interne aussi, mais les actions à faire y sont rangées par responsable.
   var version = "client";
+  function estInterne() { return version !== "client"; }
+  // Client : le participant qui a ce rôle, ou celui qui l'a eu dans cette réunion et n'est plus dans la liste.
+  function participantDe(i) { return etat.participants.filter(function (p) { return p.initiales === i; })[0]; }
+  function initialesClient(i) { var p = participantDe(i); return p ? estClient(p) : i === "CLIENT" || etat.anciensClients.indexOf(i) !== -1; }
+  // Doute : initiales absentes des participants, ou ancien client resté dans la liste sans autre rôle.
+  function initialesDouteuses(i) { var p = participantDe(i); return !!i && !initialesClient(i) && (!p || (!p.role && (i === "CLIENT" || etat.anciensClients.indexOf(i) !== -1))); }
+  function noteClient(p) { if (estClient(p) && etat.anciensClients.indexOf(p.initiales) === -1) etat.anciensClients.push(p.initiales); }
+  // Actions à faire par responsable : sans responsable d'abord, puis l'équipe dans l'ordre des participants, le client à la fin.
+  // Dans chaque liste : urgences, puis échéances de la plus proche à la plus lointaine, puis sans échéance.
+  function parPersonne() {
+    var lots = {}, rangs = etat.participants.map(function (p) { return p.initiales; });
+    RUBRIQUES.forEach(function (r) {
+      etat.actions[r[0]].forEach(function (a) {
+        if (!a.libelle.trim() || a.fait) return;
+        (lots[a.resp] = lots[a.resp] || []).push(a);
+      });
+    });
+    var rang = function (i) { var k = rangs.indexOf(i); return !i ? -1 : initialesClient(i) ? 1e6 : k === -1 ? 1e5 : k; };
+    return Object.keys(lots).sort(function (x, y) { return rang(x) - rang(y); }).map(function (i) {
+      var l = lots[i].map(function (a, k) { return { a: a, k: k, t: triable(a.echeance) || 99999999 }; });
+      l.sort(function (x, y) { return !!y.a.urgent - !!x.a.urgent || x.t - y.t || x.k - y.k; });
+      return { resp: i, client: initialesClient(i), doute: initialesDouteuses(i), nom: !i ? "À attribuer" : i === "CLIENT" ? "Client" : i, actions: l.map(function (x) { return x.a; }) };
+    });
+  }
+  function nbActions(n) { return n + " action" + (n > 1 ? "s" : ""); }
+  function texteTache(a) { return (a.urgent ? "URGENT — " : "") + a.libelle.trim() + (a.echeance ? " — avant le " + dateFr(a.echeance) : a.refusee ? " — échéance à corriger" : ""); }
+  // Liste à envoyer à une personne. Celle du client ne reprend que les actions marquées « Client ».
+  function texteListe(lot) {
+    var l = lot.client ? lot.actions.filter(function (a) { return a.pourClient; }) : lot.actions, date = dateFr($("dateReunion").value);
+    return [($("dossier").value.trim() || "Dossier") + " — réunion de synthèse" + (date ? " du " + date : ""), lot.client ? "Ce que nous attendons de vous :" : "Actions de " + lot.nom + " :"]
+      .concat(l.map(function (a) { return "- " + texteTache(a); })).join("\n");
+  }
+  function rendPersonnes() {
+    var zone = $("parPersonne"), lots = parPersonne();
+    zone.textContent = "";
+    if (!lots.length) { zone.appendChild(el("p", "vide", "Aucune action à faire.")); return; }
+    var equipe = etat.participants.filter(function (p) { return !estClient(p); });
+    lots.forEach(function (lot) {
+      var s = el("section", "lot" + (lot.resp ? "" : " a-attribuer")), h = el("header"), n = lot.actions.length;
+      h.appendChild(el("h3", "", lot.nom)); h.appendChild(el("span", "", nbActions(n)));
+      var visibles = lot.actions.filter(function (a) { return a.pourClient; }).length;
+      if (lot.client && visibles < n) h.appendChild(el("span", "", (visibles ? n - visibles : "toutes") + " interne" + (n - visibles > 1 ? "s" : "") + (visibles ? ", non copiée" + (n - visibles > 1 ? "s" : "") : ", rien à copier")));
+      if (lot.resp && (!lot.client || visibles)) {
+        var c = el("button", "btn ghost", lot.client ? "Copier la liste du client" : "Copier sa liste"); c.type = "button";
+        c.setAttribute("aria-label", "Copier la liste de " + lot.nom);
+        var internes = n - visibles, copie = function () {
+          M.pressePapiers(texteListe(lot), function () { $("etat").textContent = "Liste de " + lot.nom + " copiée"; M.fete(c); }, function () { $("etat").textContent = "Copie impossible dans ce navigateur"; });
+        };
+        c.addEventListener("click", function () {
+          if (!lot.doute || !internes) { copie(); return; }
+          M.confirmer(lot.nom + (participantDe(lot.resp) ? " a eu le rôle « Client »" : " n'est pas dans les participants"),
+            "Sa liste contient " + internes + " action" + (internes > 1 ? "s internes" : " interne") + " au cabinet. Ne la copiez que si " + lot.nom + " fait partie du cabinet.", "Copier quand même", copie);
+        });
+        h.appendChild(c);
+      }
+      s.appendChild(h);
+      if (lot.doute) h.insertBefore(el("span", "attention", participantDe(lot.resp) ? "ancien client : précisez son rôle (01 — Réunion)" : "absent des participants"), h.querySelector(".btn"));
+      if (!lot.resp && !equipe.length) s.appendChild(el("p", "aide-bloc", "Ajoutez les participants (01 — Réunion) pour attribuer ces actions."));
+      var ul = el("ul");
+      lot.actions.forEach(function (a) {
+        var li = el("li"), t = el("span");
+        if (a.urgent) t.appendChild(el("em", "", "Urgent "));
+        t.appendChild(document.createTextNode(a.libelle.trim()));
+        if ((lot.client || lot.doute) && !a.pourClient) t.appendChild(document.createTextNode(" (interne)"));
+        li.appendChild(t);
+        li.appendChild(el("span", "quand" + (a.echeance ? "" : " manque"), a.echeance ? "avant le " + dateFr(a.echeance) : a.refusee ? "échéance à corriger" : "sans échéance"));
+        if (!lot.resp && equipe.length) {
+          var g = el("span", "attribuer"); g.setAttribute("role", "group"); g.setAttribute("aria-label", "Attribuer à");
+          equipe.forEach(function (p) {
+            var b = el("button", "", p.initiales); b.type = "button"; b.setAttribute("aria-label", "Attribuer « " + court(a.libelle) + " » à " + p.initiales);
+            b.addEventListener("click", function () { attribue(a, p.initiales); });
+            g.appendChild(b);
+          });
+          li.appendChild(g);
+        }
+        ul.appendChild(li);
+      });
+      s.appendChild(ul); zone.appendChild(s);
+    });
+  }
+  function attribue(a, i) {
+    a.resp = i; rendRubriques(); majRecap();
+    M.annulable("« " + court(a.libelle) + " » attribuée à " + i + ".", function () { a.resp = ""; rendRubriques(); majRecap(); }, "Rétabli.");
+    // Le clavier passe à l'action suivante à attribuer, sinon au choix de la vue.
+    var suite = $("parPersonne").querySelector(".attribuer button") || $("versions").querySelector('[aria-pressed="true"]');
+    if (suite) suite.focus({ preventScroll: true });
+  }
   function retenues(l, interne) { return l.filter(function (a) { return a.libelle.trim() && (interne || a.pourClient); }); }
   function decisionsRetenues(interne) { return etat.decisions.filter(function (d) { return d.texte.trim() && (interne || d.pourClient); }).map(function (d) { return d.texte.trim(); }); }
   // Urgentes non faites d'abord, puis les autres dans l'ordre de saisie.
   function ordre(l) { return l.filter(function (a) { return a.urgent && !a.fait; }).concat(l.filter(function (a) { return !(a.urgent && !a.fait); })); }
   function objet() {
     var nom = $("dossier").value.trim() || "Dossier", d = dateFr($("dateReunion").value);
-    return "Réunion de synthèse" + (version === "interne" ? " (interne)" : "") + " — " + nom + (d ? " — " + d : "");
+    return "Réunion de synthèse" + (estInterne() ? " (interne)" : "") + " — " + nom + (d ? " — " + d : "");
   }
   function libelleParticipant(p) {
     if (estClient(p) && p.initiales === "CLIENT") return "Client";
@@ -619,22 +731,23 @@
   }
   // Blocs du récapitulatif : { titre, lignes[] }, communs au texte et au HTML copiés.
   function blocs() {
-    var b = [], n = 10, interne = version === "interne";
+    var b = [], n = 10, interne = estInterne();
     var tete = ["Dossier : " + ($("dossier").value.trim() || "—"), "Date de la réunion : " + (dateFr($("dateReunion").value) || "—")];
     if ($("cloture").value) tete.push("Clôture : " + dateFr($("cloture").value));
     if (etat.participants.length) tete.push("Participants : " + etat.participants.map(libelleParticipant).join(", "));
     if (interne) tete.push("Document interne au cabinet, à ne pas transmettre au client.");
     b.push({ titre: "", lignes: tete });
     var sous = [];
-    RUBRIQUES.forEach(function (r) {
+    if (version === "personne") parPersonne().forEach(function (lot) { sous.push({ titre: lot.nom + " — " + nbActions(lot.actions.length) + " à faire", lignes: lot.actions.map(texteTache) }); });
+    else RUBRIQUES.forEach(function (r) {
       var l = ordre(retenues(etat.actions[r[0]], interne));
       if (!l.length) return;
       var faites = l.filter(function (a) { return a.fait; }).length;
       sous.push({ titre: r[1] + " — " + l.length + " action" + (l.length > 1 ? "s" : "") + " dont " + faites + " réalisée" + (faites > 1 ? "s" : ""), lignes: l.map(texteAction) });
     });
     if (sous.length) {
-      b.push({ titre: n + ". Actions", lignes: [] });
-      sous.forEach(function (s, i) { b.push({ titre: (n + i + 1) + ". " + s.titre, lignes: s.lignes, sous: true }); });
+      b.push({ titre: n + (version === "personne" ? ". Actions par personne" : ". Actions"), lignes: [] });
+      sous.forEach(function (s, i) { b.push({ titre: (sous.length > 9 ? "" : (n + i + 1) + ". ") + s.titre, lignes: s.lignes, sous: true }); });
       n += 10;
     }
     var recos = etat.recos.map(function (r) { return r.texte.trim(); }).filter(Boolean);
@@ -687,7 +800,9 @@
     var tus = [na ? na + " action" + (na > 1 ? "s" : "") : "", nd ? nd + " décision" + (nd > 1 ? "s" : "") : ""].filter(Boolean);
     $("internes").textContent = !tus.length ? "" : client ? "Points internes absents de cette version : " + tus.join(" et ") + "." : "Cette version contient des points internes : " + tus.join(" et ") + ". À ne pas transmettre au client.";
     Array.prototype.forEach.call($("versions").children, function (b) { b.setAttribute("aria-pressed", String(b.dataset.version === version)); });
-    $("copier").textContent = client ? "Copier la version client" : "Copier la version interne";
+    $("copier").textContent = client ? "Copier la version client" : version === "personne" ? "Copier toutes les listes" : "Copier la version interne";
+    $("apercu").hidden = version === "personne"; $("parPersonne").hidden = version !== "personne";
+    if (version === "personne") rendPersonnes();
     $("avertissementLong").hidden = lienMail().length < 1900;
     $("etat").textContent = "";
   }
@@ -851,7 +966,7 @@
 
   $("copier").addEventListener("click", function () {
     var bouton = $("copier"), texte = texteRecap();
-    var ok = function () { $("etat").textContent = version === "client" ? "Version client copiée" : "Version interne copiée"; M.fete(bouton); };
+    var ok = function () { $("etat").textContent = version === "client" ? "Version client copiée" : version === "personne" ? "Listes copiées" : "Version interne copiée"; M.fete(bouton); };
     var echec = function () { $("etat").textContent = "Copie impossible dans ce navigateur"; };
     if (window.ClipboardItem && navigator.clipboard && navigator.clipboard.write) {
       navigator.clipboard.write([new ClipboardItem({
@@ -877,7 +992,7 @@
   // PDF client : compte rendu sans pièce jointe (aucun document destiné au client n'en porte).
   // PDF client : points marqués « Client » seulement. PDF interne : tout, marqué interne, avec le contenu de l'outil joint pour « Importer ».
   // « creer » : MiniPdf.fiche pour un fichier, M.ficheImpression pour le papier, avec les mêmes lignes.
-  function remplisFiche(creer, interne) {
+  function remplisFiche(creer, interne, personnes) {
     var nom = $("dossier").value.trim(), date = dateFr($("dateReunion").value);
     var f = creer("Réunion de synthèse" + (date ? " du " + date : ""), interne ?
       { etiquette: "Document interne", pied: "Document interne — à ne pas transmettre au client", joindre: true } :
@@ -887,7 +1002,11 @@
     f.ligne("Dossier", nom || "—").ligne("Date de la réunion", date || "—").ligne("Clôture", dateFr($("cloture").value));
     if (etat.participants.length) f.ligne("Participants", etat.participants.map(libelleParticipant).join(", "));
     var toutes = 0, faites = 0;
-    RUBRIQUES.forEach(function (r) {
+    if (personnes) parPersonne().forEach(function (lot) {
+      f.section(lot.nom + " — " + nbActions(lot.actions.length) + " à faire");
+      lot.actions.forEach(function (a, i) { f.paragraphe("- " + texteTache(a), { avant: i ? 16 : 14 }); });
+    });
+    else RUBRIQUES.forEach(function (r) {
       var l = ordre(retenues(etat.actions[r[0]], interne));
       if (!l.length) return;
       var n = l.filter(function (a) { return a.fait; }).length; toutes += l.length; faites += n;
@@ -898,12 +1017,12 @@
     if (recos.length) { f.section("Recommandations au client"); recos.forEach(function (t, i) { f.paragraphe("- " + t, { avant: i ? 16 : 14 }); }); }
     var decisions = decisionsRetenues(interne);
     if (decisions.length) { f.section("Décisions prises"); decisions.forEach(function (t, i) { f.paragraphe("- " + t, { avant: i ? 16 : 14 }); }); }
-    if (toutes || interne) f.total("Actions", toutes ? toutes + " dont " + faites + " réalisée" + (faites > 1 ? "s" : "") : "aucune");
+    if ((toutes || interne) && !personnes) f.total("Actions", toutes ? toutes + " dont " + faites + " réalisée" + (faites > 1 ? "s" : "") : "aucune");
     return f;
   }
   function sauvegardePdf(interne) { return remplisFiche(window.MiniPdf.fiche, interne); }
   // Impression (bouton ou Ctrl+P) : la version choisie, mise en page comme le PDF.
-  M.feuilleImpression(function () { return remplisFiche(M.ficheImpression, version === "interne"); });
+  M.feuilleImpression(function () { return remplisFiche(M.ficheImpression, estInterne(), version === "personne"); });
   [["pdf", false], ["pdfInterne", true]].forEach(function (b) {
     $(b[0]).insertAdjacentHTML("afterbegin", M.icone("telecharger", 16));
     $(b[0]).addEventListener("click", function () {
@@ -930,6 +1049,7 @@
       n.recos = (Array.isArray(e.recos) ? e.recos : []).map(function (r) { return { id: nouvelId(), texte: String(r.texte || "") }; });
       n.decisions = (Array.isArray(e.decisions) ? e.decisions : []).map(function (d) { return { id: nouvelId(), texte: String(d.texte || ""), pourClient: !!d.pourClient }; });
       n.classees = chaines(e.classees);
+      n.anciensClients = chaines(e.anciensClients);
     }
     etat = n;
     rendTout();

@@ -154,6 +154,7 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
 #cadreGl thead th { height: 34px; box-sizing: border-box; padding-top: 0; padding-bottom: 0; }
 .filtre-gl[hidden], #cadreGl th .filtre-gl[hidden] { display: none; }
 :is(#cadreGl, #cadreBalance) thead th.filtrable { min-width: 200px; box-sizing: border-box; }
+#cadreGl thead th.filtrable:has(#tiersActif:not([hidden])) { min-width: 234px; }
 :is(#cadreGl, #cadreBalance) th.filtrable .mot-libelle { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .filtre-gl input { box-sizing: border-box; flex: 1 1 60px; width: 60px; max-width: 260px; min-width: 0; text-overflow: ellipsis; height: 26px; padding: 0 8px; font: inherit; font-size: 12px; color: var(--ink); background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: 7px; }
 .filtre-gl button { flex: none; height: 26px; padding: 0 9px; border: 1px solid var(--trait-champ); border-radius: 7px; background: var(--paper); color: var(--ink); font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer; }
@@ -198,8 +199,45 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
   .exercices > .btn { padding: 0 10px; }
   .exercices .an-exo { display: none; }
   .grille-fec tbody tr.ligne { scroll-margin: 40px 0; }
+  /* écriture ouverte : les soldes par tiers lui laissent la place */
+  #vueCompte:has(.ecriture:not([hidden])) .cadre-tiers { max-height: 96px; }
+  #vueCompte:has(.ecriture:not([hidden])) .pied-tiers { display: none; }
 }
 #grandLivre tr.tc td { position: sticky; bottom: 0; }   /* total toujours visible */
+/* ---------- Soldes par tiers d'un compte collectif ---------- */
+.tiers-gl { flex: none; margin: 0 0 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper); font-size: 13px; }
+.tiers-gl[hidden] { display: none; }
+.tiers-gl summary { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; padding: 10px 14px; border-radius: 12px; cursor: pointer; list-style: none; }
+.tiers-gl summary::-webkit-details-marker { display: none; }
+.tiers-gl summary::before { content: ""; flex: none; align-self: center; width: 14px; height: 14px; background: var(--blue-texte); transform: rotate(-90deg); -webkit-mask: var(--chevron) center / contain no-repeat; mask: var(--chevron) center / contain no-repeat; }
+.tiers-gl[open] summary::before { transform: none; }
+.tiers-gl summary:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: -2px; }
+.tiers-gl summary strong { font-size: 14px; }
+.tiers-gl summary span { color: var(--muted); }
+.tiers-gl .cadre-tiers { max-height: min(200px, 24vh); overflow: auto; border-top: 1px solid var(--line); }
+.tiers-gl table { width: 100%; border-collapse: collapse; }
+.tiers-gl th { position: sticky; top: 0; z-index: 1; padding: 6px 14px; background: var(--chip); font-family: var(--mono); font-size: 11px; font-weight: 500; letter-spacing: .04em; text-transform: uppercase; text-align: left; }
+.tiers-gl td { padding: 6px 14px; border-top: 1px solid var(--line); }
+.tiers-gl tbody tr:first-child td { border-top: 0; }
+.tiers-gl .droite { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.tiers-gl tr.actif td { background: var(--voile-bleu); font-weight: 700; }
+.tiers-gl .nom-tiers { padding: 0; border: 0; background: none; color: var(--blue-texte); font: inherit; text-align: left; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.tiers-gl .nom-tiers:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 2px; border-radius: 3px; }
+.tiers-gl .inverse { display: inline-block; margin-left: 10px; padding: 1px 8px; border-radius: 999px; background: var(--voile-attention); color: var(--attention-texte); font-size: 12px; font-weight: 600; white-space: nowrap; }
+.tiers-gl .pied-tiers { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; padding: 8px 14px; border-top: 1px solid var(--line); }
+.tiers-gl .pied-tiers:empty { display: none; }
+.tiers-gl .pied-tiers p { flex: 1 1 320px; margin: 0; line-height: 1.45; }
+@media (max-width: 820px) {
+  .tiers-gl { font-size: 14px; }
+  .tiers-gl .hors-tel { display: none; }
+  .tiers-gl summary { align-items: center; min-height: 52px; box-sizing: border-box; }
+  .tiers-gl .cadre-tiers { max-height: 340px; }
+  .tiers-gl :is(td, th) { padding: 2px 12px; }
+  .tiers-gl th { padding-block: 8px; }
+  .tiers-gl .nom-tiers { min-height: 52px; }
+  .tiers-gl .inverse { display: block; width: max-content; margin: -6px 0 8px; }
+  .tiers-gl .pied-tiers .btn { min-height: 52px; }
+}
 /* Tête sur une rangée, soldes par exercice dessous */
 #vueCompte .vue-tete { flex-wrap: nowrap; gap: 8px; margin: 0 0 6px; }
 .tete-gauche { display: flex; align-items: center; gap: 6px; min-width: 0; flex: 1 1 auto; }
@@ -384,6 +422,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
       </section>
       <section><h2>30. Réviser un compte</h2>
         <p>Dans le grand livre, le filtre cherche un libellé, une pièce, un montant ou un lettrage. « Non lettrées » ne garde que les lignes à justifier. Cliquez sur une ligne pour voir l'écriture complète, puis sur un compte de contrepartie pour l'ouvrir.</p>
+        <p>Pour un compte de tiers, « Soldes par tiers » donne le solde de chaque fournisseur ou client, les non soldés d'abord. Cliquez sur un nom pour ne garder que ses lignes.</p>
         <p>« Actions » copie le grand livre, l'exporte en Excel ou l'ouvre dans un autre outil.</p>
       </section>
       <section><h2>40. Lancer les contrôles</h2>
@@ -513,10 +552,21 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
               <span id="evolutionCompte"></span>
             </div>
           </div>
+          <details class="tiers-gl" id="tiersGl" open hidden>
+            <summary><strong>Soldes par tiers</strong><span id="etatTiers"></span></summary>
+            <div class="cadre-tiers">
+              <table>
+                <thead><tr><th>Tiers</th><th class="droite hors-tel">Lignes</th><th class="droite hors-tel">Débit</th><th class="droite hors-tel">Crédit</th><th class="droite">Solde</th></tr></thead>
+                <tbody id="listeTiers"></tbody>
+              </table>
+            </div>
+            <div class="pied-tiers" id="piedTiers"></div>
+          </details>
           <div class="filtre-gl" id="filtre">
             <input id="filtreGl" type="search" autocomplete="off" placeholder="Filtrer : libellé, pièce, montant" title="Libellé, pièce, montant, date ou lettrage" aria-label="Filtrer ce grand livre : libellé, pièce, montant ou lettrage">
             <button id="nonLettrees" type="button" aria-pressed="false">Non lettrées</button>
             <button id="lettreActive" class="lettre-active" type="button" title="Retirer ce filtre" hidden></button>
+            <button id="tiersActif" class="lettre-active" type="button" hidden>Tiers ×</button>
             <span class="annonce" id="etatFiltre" role="status"></span>
           </div>
 
@@ -561,7 +611,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
 (function () {
   "use strict";
   var M = window.MiniOutils, $ = M.$, F = window.MoteurFec;
-  var MAX_LIGNES = 3000;     // lignes de grand livre affichées ; le total, la copie et Excel les prennent toutes
+  var MAX_TIERS = 200, MAX_LIGNES = 3000;     // lignes de grand livre affichées ; le total, la copie et Excel les prennent toutes
   var DOSSIER_EXEMPLE = "SAS EXEMPLE FICTIF";
 
   // ---------- Cycles de révision ----------
@@ -602,6 +652,9 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   var ligneChoisie = null;   // ligne du grand livre dont l'écriture est montrée
   var toutesGl = [];         // lignes du compte ouvert dans l'exercice affiché
   var trouvees = [];         // celles que garde le filtre ; toutes sans filtre
+  var soldesTiers = [];      // compte de tiers : [{ cle, nom, nb, debit, credit, solde }], les non soldés d'abord
+  var tousTiers = false;     // tiers soldés montrés aussi
+  var tiersSansLimite = false; // « Afficher tout » : au-delà de MAX_TIERS, le temps du compte ouvert
   var texteGl = "";          // ce que prennent la copie et l'envoi aux autres outils
   var filtre = filtreVide(), avantFiltre = null;   // avantFiltre : ligne choisie avant de filtrer
   var exemple = null;        // l'exemple fictif affiché (tous === exemple) : rien à perdre, pas de confirmation
@@ -1211,7 +1264,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   }
   function poseCompte(compte) {
     var deja = !$("vueCompte").hidden;
-    if (compte !== ouvert) { filtre = filtreVide(); avantFiltre = null; }
+    if (compte !== ouvert) { filtre = filtreVide(); avantFiltre = null; tiersSansLimite = false; }
     ouvert = compte; choisi = compte; ligneChoisie = null;
     if (surControles) { quitteControles(); dessineCycles(); dessineBalance(); }
     $("vueBalance").hidden = true;
@@ -1236,6 +1289,8 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     $("precedent").disabled = !listeVisible[rangVoisin(-1)];
     $("suivant").disabled = !listeVisible[rangVoisin(1)];
     toutesGl = x ? lignesCompte(x, ouvert) : [];
+    soldesTiers = calculeTiers(toutesGl, ouvert);
+    if (filtreTiers() && !aLeTiers(toutesGl, filtre.tiers)) filtre.tiers = null;   // tiers absent de cet exercice : le filtre ne laisserait rien
     dessineSoldes();
     dessineEvolution();
     $("etatCompte").textContent = "";
@@ -1284,6 +1339,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     }
     texteGl = trouvees.length ? F.texteGrandLivre(trouvees) : "";
     dessineFiltre(actif);
+    dessineTiers();
     $("legendeGl").textContent = (actif ? "Lignes filtrées ; le solde cumulé reste celui du compte entier. " : "") +
       (trouvees.length > MAX_LIGNES ? "Les " + nombre(MAX_LIGNES) + " premières lignes" + (actif ? " trouvées" : "") + " sont affichées ; le total, la copie et l'export les reprennent toutes. " : "") +
       (x && x.cloture ? "Écritures de clôture écartées. " : "") + "↑ ↓ : ligne et écriture. Entrée : contrepartie. ← → : exercice. F7 F8 : compte. Échap : ferme l'écriture, puis revient à la balance. F : grand écran.";
@@ -1291,6 +1347,68 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   function libelleLigne(l) { return l.libelle + (l.auxLib && l.libelle.indexOf(l.auxLib) === -1 ? " - " + l.auxLib : ""); }
   function cumulsGl() { var m = new Map(), s = 0; toutesGl.forEach(function (x) { s += x.debit - x.credit; m.set(x, s); }); return m; }
   function motTotal() { return filtreActif() ? "Total filtré (" + pluriel(trouvees.length) + " sur " + nombre(toutesGl.length) + ")" : "Total (" + pluriel(trouvees.length) + ")"; }
+
+  // ---------- Soldes par tiers : seulement pour un compte de tiers qui en réunit plusieurs ----------
+  function cleTiers(l) { return l.aux || l.auxLib || ""; }
+  function calculeTiers(lignes, compte) {
+    var par = new Map();
+    if (!/^4/.test(compte)) return [];
+    lignes.forEach(function (l) {
+      var k = cleTiers(l), t = par.get(k);
+      if (!t) par.set(k, t = { cle: k, nom: "", nb: 0, debit: 0, credit: 0 });
+      t.nom = t.nom || l.auxLib; t.nb++; t.debit += l.debit; t.credit += l.credit;
+    });
+    if (par.size < 2) return [];
+    return Array.from(par.values()).map(function (t) { t.nom = t.nom || t.cle || "Sans tiers"; t.solde = t.debit - t.credit; return t; })
+      .sort(function (a, b) { return Math.abs(b.solde) - Math.abs(a.solde) || (a.nom < b.nom ? -1 : 1); });
+  }
+  // Au-delà de max tiers, seuls les plus gros soldes sont dessinés ; débiteurs (créditeurs chez les clients), lignes
+  // sans tiers et tiers choisi restent toujours montrés.
+  function tiersMontres(liste, compte, max, choisi) {
+    var clients = /^41/.test(compte);
+    return liste.filter(function (t, i) { return i < max || t.cle === choisi || !t.cle || (clients ? t.solde < 0 : t.solde > 0); });
+  }
+  // 409 et 419 : le solde inverse y est normal.
+  function sensInverse(t) { return /^40(?!9)/.test(ouvert) && t.solde > 0 ? "Fournisseur débiteur" : /^41(?!9)/.test(ouvert) && t.solde < 0 ? "Client créditeur" : ""; }
+  function dessineTiers() {
+    var z = $("listeTiers"), pied = $("piedTiers"), nonSoldes = soldesTiers.filter(function (t) { return t.solde; }), soldes = soldesTiers.length - nonSoldes.length;
+    $("tiersGl").hidden = !soldesTiers.length;
+    z.textContent = pied.textContent = "";
+    if (!soldesTiers.length) return;
+    $("etatTiers").textContent = nombre(nonSoldes.length) + (nonSoldes.length > 1 ? " non soldés sur " : " non soldé sur ") + nombre(soldesTiers.length);
+    var liste = soldesTiers.filter(function (t) { return t.solde || tousTiers || t.cle === filtre.tiers; });
+    var montres = tiersSansLimite ? liste : tiersMontres(liste, ouvert, MAX_TIERS, filtre.tiers), caches = liste.length - montres.length;
+    montres.forEach(function (t) {
+      var tr = cree("tr", { className: t.cle === filtre.tiers ? "actif" : "" }, z), c = td(tr, ""), ctx = "Compte " + ouvert + ", " + t.nom, inverse = sensInverse(t);
+      var b = cree("button", { type: "button", className: "nom-tiers", textContent: t.nom, title: t.cle === filtre.tiers ? "Revoir toutes les lignes du compte" : "Voir les lignes de " + t.nom }, c);
+      b.setAttribute("aria-pressed", String(t.cle === filtre.tiers)); b.setAttribute("data-cle", t.cle);
+      b.addEventListener("click", function () { choisitTiers(t.cle); });
+      if (inverse) cree("span", { className: "inverse", textContent: inverse }, c);
+      td(tr, nombre(t.nb), "droite hors-tel");
+      M.pisteCalcul(td(tr, mt(t.debit), "droite hors-tel"), { contexte: ctx, titre: "Débit", texte: "Somme des débits de " + pluriel(t.nb) + "." });
+      M.pisteCalcul(td(tr, mt(t.credit), "droite hors-tel"), { contexte: ctx, titre: "Crédit", texte: "Somme des crédits de " + pluriel(t.nb) + "." });
+      M.pisteCalcul(td(tr, mt(t.solde), "droite"), { contexte: ctx, titre: "Solde", lignes: [["", "Débit", t.debit], ["−", "Crédit", t.credit], ["=", "Solde", t.solde]], note: t.solde > 0 ? "Positif : solde débiteur." : t.solde < 0 ? "Négatif : solde créditeur." : "" });
+    });
+    if (!liste.length) td(cree("tr", {}, z), "Tous les tiers sont soldés.", "muet").colSpan = 5;
+    M.navigationFleches(z, ".a-piste");
+    var deb = 0, cre = 0;
+    nonSoldes.forEach(function (t) { if (t.solde > 0) deb += t.solde; else cre -= t.solde; });
+    var mots = [];
+    if (deb && cre && /^4[01]/.test(ouvert)) mots.push("Le solde du compte (" + mt(deb - cre) + ") réunit " + mt(deb) + " de soldes débiteurs et " + mt(cre) + " de soldes créditeurs. Au bilan, l'actif et le passif ne se compensent pas (code de commerce, art. L. 123-19).");
+    if (caches) mots.push(nombre(caches) + (caches > 1 ? " petits soldes ne sont pas affichés." : " petit solde n'est pas affiché."));
+    if (mots.length) cree("p", { textContent: mots.join(" ") }, pied);
+    if (caches) cree("button", { type: "button", className: "btn ghost petit", textContent: "Afficher tout (" + nombre(liste.length) + " tiers)", onclick: function () { tiersSansLimite = true; dessineTiers(); var n = z.querySelectorAll(".nom-tiers")[montres.length]; if (n) n.focus(); } }, pied);
+    if (soldes) cree("button", { type: "button", className: "btn ghost petit", textContent: tousTiers ? "Masquer les tiers soldés" : soldes > 1 ? "Afficher les " + nombre(soldes) + " tiers soldés" : "Afficher le tiers soldé", onclick: function () { tousTiers = !tousTiers; dessineTiers(); var l = pied.querySelectorAll("button"), b = l[l.length - 1]; if (b) b.focus({ preventScroll: true }); } }, pied);
+  }
+  function aLeTiers(lignes, cle) { return lignes.some(function (l) { return cleTiers(l) === cle; }); }
+  function nomTiers(cle) { var l = toutesGl.filter(function (x) { return cleTiers(x) === cle && x.auxLib; })[0]; return l ? l.auxLib : cle || "Sans tiers"; }
+  function filtreTiers() { return typeof filtre.tiers === "string"; }
+  function choisitTiers(cle) {
+    filtre.tiers = filtre.tiers === cle ? null : cle;
+    if (filtre.lettre && filtre.aux !== cle) filtre.lettre = "";   // lettrage d'un autre tiers : il ne resterait rien
+    refiltre();
+    Array.prototype.some.call($("listeTiers").querySelectorAll(".nom-tiers"), function (b) { if (b.getAttribute("data-cle") !== cle) return false; b.focus({ preventScroll: true }); return true; });
+  }
 
   // Solde du compte dans chaque exercice lu : un clic l'ouvre.
   function dessineSoldes() {
@@ -1337,13 +1455,14 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   }
 
   // ---------- Filtre du grand livre : sur les lignes du compte, pas sur celles affichées ----------
-  function filtreVide() { return { texte: "", nonLettrees: false, lettre: "", aux: "" }; }
-  function filtreActif() { return !!(filtre.texte.trim() || filtre.nonLettrees || filtre.lettre); }
-  function mentionFiltre() { return filtreActif() ? " (filtre : " + [filtre.texte.trim(), filtre.nonLettrees ? "non lettrées" : "", filtre.lettre ? "lettrage " + filtre.lettre : ""].filter(Boolean).join(", ") + ")" : ""; }
+  function filtreVide() { return { texte: "", nonLettrees: false, lettre: "", aux: "", tiers: null }; }
+  function filtreActif() { return !!(filtre.texte.trim() || filtre.nonLettrees || filtre.lettre || filtreTiers()); }
+  function mentionFiltre() { return filtreActif() ? " (filtre : " + [filtreTiers() ? nomTiers(filtre.tiers) : "", filtre.texte.trim(), filtre.nonLettrees ? "non lettrées" : "", filtre.lettre ? "lettrage " + filtre.lettre : ""].filter(Boolean).join(", ") + ")" : ""; }
   function filtreLignes(l) {
     var q = simple(filtre.texte).trim(), mots = q.split(/\s+/), nb = q.replace(/[\s\u00a0\u202f]/g, "").replace(".", ","), montant = /^\d+(,\d{0,2})?$/.test(nb);
     var brut = function (v) { return v ? (Math.abs(v) / 100).toFixed(2).replace(".", ",") : ""; };
     return l.filter(function (x) {
+      if (filtreTiers() && cleTiers(x) !== filtre.tiers) return false;
       if (filtre.nonLettrees && x.lettrage) return false;
       if (filtre.lettre && (x.lettrage !== filtre.lettre || (x.aux || "") !== filtre.aux)) return false;   // même lettre chez un autre tiers : autre lettrage
       if (!q) return true;
@@ -1363,6 +1482,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     nl.title = nl.disabled ? "Aucune ligne lettrée dans ce compte" : "";
     nl.hidden = !!filtre.lettre;
     $("lettreActive").hidden = !filtre.lettre; $("lettreActive").textContent = "Lettrage " + filtre.lettre + " ×";
+    $("tiersActif").hidden = !filtreTiers(); $("tiersActif").title = filtreTiers() ? "Retirer le filtre sur " + nomTiers(filtre.tiers) : ""; $("tiersActif").setAttribute("aria-label", $("tiersActif").title);
     $("etatFiltre").textContent = actif && toutesGl.length ? pluriel(n) + " sur " + nombre(toutesGl.length) + ". Le solde cumulé reste celui du compte entier." : "";
     $("cumulEntier").hidden = !actif;
     var mot = n > 1 ? "les " + pluriel(n) + " filtrées" : "la ligne filtrée", part = actif && n;
@@ -1395,6 +1515,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   });
   $("nonLettrees").addEventListener("click", function () { filtre.nonLettrees = !filtre.nonLettrees; refiltre(); });
   $("lettreActive").addEventListener("click", function () { filtre.lettre = ""; refiltre(); revientAuxLignes(); });
+  $("tiersActif").addEventListener("click", function () { filtre.tiers = null; refiltre(); revientAuxLignes(); });
   function suisLettrage(l) {
     if (filtre.lettre) filtre.lettre = "";
     else { filtre = filtreVide(); filtre.lettre = l.lettrage; filtre.aux = l.aux || ""; $("filtreGl").value = ""; }

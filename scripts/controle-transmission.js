@@ -305,6 +305,12 @@ verifie("Balance : résultat net avec 755 et 655", a9.resultat, 77000);
 // --- 8. Non-régression : article 790 sans titre éligible, cases vides et colonnes d'une liasse ---
 var d790 = { quotePart: 800000, dutreil: true, ratio: 0, age: 62, enfants: 2, mode: "pp" };
 // 400 000 € par enfant, 300 000 € taxables : 58 194,35 € de droits chacun.
+// Nue-propriété : sans la clause des statuts sur le vote de l'usufruitier, pas de Dutreil (CGI, art. 787 B). 1 000 000 × 60 % (65 ans) = 600 000, soit 300 000 par enfant.
+var clause = { quotePart: 1000000, dutreil: true, ratio: 1, tauxDutreil: 0.75, age: 65, enfants: 2, mode: "np" };
+verifie("Clause des statuts : confirmée, 250 000 × 60 %", T.donation(clause).imposable, 150000);
+verifie("Clause des statuts : non confirmée, 1 000 000 × 60 %", T.donation(Object.assign({}, clause, { clauseUsufruit: false })).imposable, 600000);
+verifie("Clause des statuts : non confirmée, égale à une donation sans Dutreil", T.donation(Object.assign({}, clause, { clauseUsufruit: false })).total, T.donation(Object.assign({}, clause, { dutreil: false })).total);
+verifie("Clause des statuts : sans effet en pleine propriété", T.donation(Object.assign({}, clause, { mode: "pp", clauseUsufruit: false })).total, T.donation(Object.assign({}, clause, { mode: "pp" })).total);
 verifie("Article 790 : aucun titre éligible, pas de réduction", T.donation(d790).droits, 116388.70, 0.01);
 verifie("Article 790 : taux d'exonération nul, pas de réduction", T.donation(Object.assign({}, d790, { ratio: 1, tauxDutreil: 0 })).reduction790ParEnfant, 0);
 // Réduction limitée aux droits de la fraction éligible, liquidée en premier (BOI-ENR-DMTG-20-30-20-50, § 40 et 45).
@@ -640,6 +646,82 @@ verifie("Liasse 2052 et 2053, « -  - 4 500 » : signalé", (function () { var l
   var l = T.lireLiasse(["N° 2033-A-SD 2026", "Disponibilités  084  60 000  086  10 000  50 000  + 45 000", "Total II  096  135 000  098  15 000  120 000  110 000"].map(function (x) { return x.replace(/ {2}/g, sep); }));
   verifie("Liasse, actif, signe devant le net N-1" + (sep === "\t" ? ", tabulée" : ""), [l.n.treso, l.p.treso, l.p.ac, l.perdues.join()].join("/"), "50000//110000/084");
 });
+
+// Comptabilité ouverte dans le menu : FEC fictifs de trois exercices, avec provisions, comptes 45, à-nouveaux et écritures de clôture.
+var X = require("./exemple-fec-transmission.js"), F = require("../fec-moteur.js");
+function balanceDe(f) { var r = F.lire(f.texte, f.nom); return F.balance(F.sansCloture(r.lignes)); }
+function agregatsDe(f) { return T.agregats(balanceDe(f).filter(function (c) { return c.solde; }).map(function (c) { return { compte: c.compte, intitule: c.libelle, n: c.solde / 100, p: null }; }), "n"); }
+[2024, 2025, 2026].forEach(function (a) {
+  var ag = agregatsDe(X.fec(a)), sans = agregatsDe(X.fec(a, { sansCloture: true }));
+  Object.keys(X.ATTENDUS[a]).forEach(function (k) { verifie("FEC " + a + ", " + k, ag[k], X.ATTENDUS[a][k], 0.005); });
+  verifie("FEC " + a + ", mêmes rubriques sans l'écriture de clôture", JSON.stringify(sans), JSON.stringify(ag));
+});
+verifie("FEC déséquilibré de 100 €", balanceDe(X.fec(2025, { ecart: 100 })).reduce(function (t, c) { return t + c.solde; }, 0), 10000);
+var agHolding = agregatsDe(X.holding());
+verifie("Holding : compte courant débiteur, trésorerie, dettes, provisions, titres exclus", [agHolding.comptesCourants[0].montant, agHolding.tresoActif, agHolding.dettes, agHolding.provisions, agHolding.autresImmo].join("/"), "40000/15000/80000/5000/0");
+// Changement d'exercice : fonctions de transmission.html exécutées telles quelles.
+var html = require("fs").readFileSync(require("path").join(__dirname, "../transmission.html"), "utf8");
+function bloc(debut, fin) { var i = html.indexOf(debut), j = html.indexOf(fin, i); if (i < 0 || j < 0) throw new Error("transmission.html : « " + debut + " » introuvable"); return html.slice(i, j); }
+var P = new Function("T", "cloturesValides", bloc("  var NB_EX = 4;", "  // Retraitements repliables") + bloc("  function montantLu(", "  // ") + bloc("  function clotureDecalee(", "  // La dernière clôture") +
+  bloc("  function derniereCloture(", "  // Clôture décalée") + bloc("  function exercicesVides(", "  function normalise(") + bloc("  var NATURES = {", "\n") + "\nvar etat = { societes: [], actifs: [], passifs: [] };" + bloc("  var CLES = [];", "  var encart = null") + bloc("  function memeSociete(", "  function contenuHolding(") + bloc("  function versDate(", "  function entier(") + bloc("  function datesImport(", "  // Raison de refuser") +
+  bloc("  function liste(", "  function ciblesPossibles(") + bloc("  // « remplace « A »", "  function effet(") + bloc("  function placesReprises(", "  var peint = ") +
+  "return { etat: etat, exemple: exemple, neuve: nouvelleSociete, autre: autreSociete, remplacement: remplacement, places: placesReprises, dates: datesImport, doublons: doublons, colonnes: colonnesImport, projette: projette, reprend: reprendSociete, modifie: modifie, meme: memeSociete, aJour: aJour };")(T, new WeakMap());
+function lue(annees) { return { id: "x", siren: "900000001", nom: "MIRABELLE ENTREPRISE", total: annees.length, exercices: annees.map(function (a) { var v = {}; Object.keys(X.ATTENDUS[a]).forEach(function (k) { v[k] = String(X.ATTENDUS[a][k]); }); return { date: a + "-12-31", ecart: 0, v: v }; }) }; }
+function societe() { return { type: "exploitation", nom: "Société d'exploitation", exercices: [2023, 2024, 2025, 2026].map(function (a, i) { return { date: a + "-12-31", poids: String(i + 1), v: {} }; }) }; }
+function cas(s) { return s.exercices.map(function (x) { return x.date.slice(0, 4) + ":" + (x.v.ca || ""); }).join(" "); }
+var s1 = societe(); P.reprend(s1, lue([2026, 2025, 2024]), true);
+verifie("Reprise : trois exercices, nom de la société", cas(s1) + " " + s1.nom, "2023: 2024:300000 2025:360000 2026:330000 MIRABELLE ENTREPRISE");
+s1.exercices[2].v.ca = "365 000";
+verifie("Écriture différente du même montant : pas une modification", (s1.exercices[3].v.ca = "330 000", P.modifie(s1, s1.exercices[3], "ca")), false);
+var p1 = P.projette(s1, lue([2025, 2024]), false);
+verifie("Exercice 2025 choisi : montant modifié gardé, à sa date", cas(p1) + " " + p1.gardes + "/" + p1.pertes, "2022: 2023: 2024:300000 2025:365 000 1/0");
+verifie("Avec accord : montant modifié remplacé", (function () { var p = P.projette(s1, lue([2025, 2024]), true); return cas(p) + " " + p.remplaces; })(), "2022: 2023: 2024:300000 2025:360000 1");
+s1.exercices[3].v.remReel = "70000";
+verifie("Retraitement de 2026 : signalé comme perte, l'exercice ne suit pas de lui-même", P.projette(s1, lue([2025, 2024]), false).pertes, 1);
+verifie("Même exercice, fichier corrigé : retraitement gardé", P.projette(s1, lue([2026, 2025, 2024]), true).exercices[3].v.remReel, "70000");
+verifie("Société reconnue par son SIREN, à jour par son fichier", [P.meme(s1.repris, { id: "y", siren: "900000001" }), P.meme(s1.repris, { id: "y", siren: "900000019" }), P.aJour(s1.repris, lue([2026]))].join(), "true,false,true");
+
+// Une autre société est remplacée en entier : ni exercice, ni retraitement, ni réglage de l'ancienne sous le nouveau nom.
+function autreLue(annees) { var r = lue(annees); r.id = "z"; r.siren = "900000027"; r.nom = "MARCHAL"; return r; }
+var a4 = lue([2026, 2025, 2024]); a4.exercices.push({ date: "2023-12-31", ecart: 0, v: Object.assign({}, a4.exercices[2].v) });
+var sA = societe(); P.reprend(sA, a4, true); sA.exercices[1].v.remReel = "70000"; sA.detention = "40";
+verifie("Autre société : annoncée avant le clic", P.remplacement(sA, autreLue([2026, 2025, 2024])).split(". ")[0], "« MIRABELLE ENTREPRISE » en entier : 57 montants sur 4 exercices, dont 1 retraitement");
+P.reprend(sA, autreLue([2026, 2025, 2024]), true);
+verifie("Autre société : 2023 vide, retraitement et détention de l'ancienne partis, trois exercices de provenance", [cas(sA), sA.nom, sA.exercices[1].v.remReel, sA.detention, Object.keys(sA.repris.ex).length].join("|"), "2023: 2024:300000 2025:360000 2026:330000|MARCHAL||100|3");
+var sP = P.exemple().societes[0]; sP.exercices[0].v.ca = "621000";
+verifie("Exemple retouché : une autre société, même face à un FEC sans nom", P.autre(sP, Object.assign(autreLue([2026]), { nom: "SIREN 900 000 027" })), true);
+P.reprend(sP, autreLue([2026, 2025, 2024]), true);
+verifie("Exemple retouché repris : rien de l'exemple", [cas(sP), sP.nom, sP.exercices.some(function (x) { return x.v.remNorm; }), sP.mCa].join("|"), "2023: 2024:300000 2025:360000 2026:330000|MARCHAL|false|1");
+var sM = societe(); sM.nom = "SAS Mirabelle Entreprise"; sM.exercices[3].v.remReel = "70000";
+verifie("Société saisie à la main : même nom, autre nom, comptabilité sans nom", [P.autre(sM, lue([2026])), P.autre(sM, autreLue([2026])), P.autre(sM, Object.assign(lue([2026]), { nom: "SIREN 900 000 001" }))].join(), "false,true,false");
+verifie("Société nommée par son SIREN, sans provenance : autre numéro, même numéro", [P.autre({ nom: "SIREN 900 000 035", exercices: [], retraitements: {} }, { nom: "SIREN 900 000 001", siren: "900000001", exercices: [] }), P.autre({ nom: "SIREN 900 000 001", exercices: [], retraitements: {} }, { nom: "MARCHAL", siren: "900000001", exercices: [] })].join(), "true,false");
+verifie("Même société : le retraitement gardé est compté", P.projette(sM, lue([2026]), true).restent, 1);
+// Restes de l'exemple : tout champ de la page rempli au départ est soit effacé, soit un réglage proposé à tout dossier.
+var REGLAGES = ["decoteHolding", "tauxDutreil", "emol1", "emol2", "emol3", "emol4"], aVider = JSON.parse(/var A_VIDER = (\[[^\]]*\])/.exec(html)[1]);
+var remplis = (html.slice(0, html.indexOf('id="importSource"')).match(/<input id="[^>]*>/g) || []).filter(function (c) { return /value="[^"]+"/.test(c); }).map(function (c) { return /id="([^"]+)"/.exec(c)[1]; })
+  .concat((html.match(/<textarea id="[^>]*>[^<]+/g) || []).map(function (c) { return /id="([^"]+)"/.exec(c)[1]; }));
+verifie("Champs de l'exemple : tous effacés, justification comprise", remplis.filter(function (id) { return aVider.indexOf(id) < 0 && REGLAGES.indexOf(id) < 0; }).join() + "|" + (remplis.indexOf("justification") >= 0), "|true");
+// Annuler remet aussi le repère de la page remplie d'office : un second passage vers la holding vide encore la société.
+verifie("Annuler rend le repère « remplie d'office »", (function () {
+  var o = new Function("ids", "$", "poseChamp", "dessine", "var etat = { a: 1 }, signatureAuto = 'S';" + bloc("  function photo()", "  function signature()") + "var p = photo(); signatureAuto = ''; etat = {}; remet(p); return signatureAuto + JSON.stringify(etat);");
+  return o([], null, null, function () {});
+})(), 'S{"a":1}');
+// Encart : seuls comptent les exercices qui viennent encore de la comptabilité.
+var sB = societe(), R3 = lue([2026, 2025, 2024]); P.reprend(sB, R3, true); P.etat.societes = [sB];
+var compte = function () { return P.places(R3).map(function (g) { return g.ex.length + " " + g.ou.join("+"); }).join(" ; "); };
+verifie("Encart : trois exercices", compte(), "3 « MIRABELLE ENTREPRISE »");
+delete sB.repris.ex["2026-12-31"]; delete sB.repris.ex["2025-12-31"];
+verifie("Encart, balance collée sur 2025 et 2026 : un exercice", compte(), "1 « MIRABELLE ENTREPRISE »");
+P.etat.repriseHolding = { id: "x", fin: "2026-12-31" };
+verifie("Encart : la holding ne compte que le dernier exercice", compte(), "1 « MIRABELLE ENTREPRISE » ; 1 la holding");
+// Import : la même clôture dans deux colonnes est refusée ; une colonne sans montant est redatée.
+function doublon(s, lu, col) { var d = P.doublons(s.exercices, P.dates(lu, col), P.colonnes(lu, col)); return d.double + "|" + d.libres.join(); }
+var lu26 = { n: {}, p: {}, anciens: [{}], dates: ["31/12/2026", "31/12/2025", "31/12/2024"], codes: null }, sC = societe(); P.reprend(sC, R3, true);
+verifie("Import de 2026 en exercice 3, 2026 déjà en exercice 4 : refusé", doublon(sC, lu26, 2), "31/12/2026, exercices 3 et 4|");
+verifie("Import de 2026 en exercice 4 : accepté", doublon(sC, lu26, 3), "|");
+verifie("Import de 2026 en exercice 3 d'une société vide : exercice 4 à redater", doublon(societe(), lu26, 2), "|3");
+verifie("Balance sans date : rien à refuser", doublon(sC, { n: {}, p: {}, dates: [], codes: null }, 2), "|");
+verifie("Liasse 2025 en exercice 4, 2024 rempli en exercice 2 : refusé", doublon(sC, { n: {}, p: {}, dates: ["31/12/2025"], codes: {} }, 3), "31/12/2024, exercices 2 et 3|");
 
 console.log(echecs ? "\n" + echecs + " contrôle(s) en échec." : "\nTous les contrôles passent.");
 process.exit(echecs ? 1 : 0);

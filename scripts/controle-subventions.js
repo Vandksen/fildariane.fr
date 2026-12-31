@@ -73,6 +73,35 @@ verifie("Attribution après la fin du plan : erreur", !!trop.erreur, true);
 verifie("Clôture précédente du 28/02/2029 : 29/02/2028", S.compare(S.clotureAnnee(2028, d(2029, 2, 28)), d(2028, 2, 29)), 0);
 verifie("Clôture précédente du 29/02/2028 : 28/02/2027", S.compare(S.clotureAnnee(2027, d(2028, 2, 29)), d(2027, 2, 28)), 0);
 
+// --- Sortie du bien avant la fin du plan (BOI-BIC-PDSTK-10-30-10-20, § 130) ---
+function fourSorti(plus) {
+  return S.calcule(Object.assign({ subvention: 2400000, type: "amortissable", cout: 6000000, duree: 10, debut: d(2026, 4, 1),
+                                   cloture: d(2029, 12, 31), attribution: d(2026, 3, 15) }, plus));
+}
+var vendu = fourSorti({ sortie: d(2029, 6, 30) }), fin = vendu.lignes[3];
+verifie("Sortie 30/06/2029 : plan arrêté à 4 exercices", vendu.nbExercices, 4);
+verifie("Sortie : dotation de 180 jours 3 000 €", fin.dotation, 300000);
+verifie("Sortie : reprise jusqu'à la sortie 1 200 €", vendu.sortie.reprise, 120000);
+verifie("Sortie : solde 16 200 €", vendu.sortie.solde, 1620000);
+verifie("Sortie : reprise de l'exercice 17 400 €", fin.reprise, 1740000);
+verifie("Sortie : nette à zéro et dernière ligne", fin.nette === 0 && fin.derniere, true);
+verifie("Sortie : somme des reprises = subvention", somme(vendu, "reprise"), 2400000);
+verifie("Sortie le jour de la clôture : même total de 17 400 €", fourSorti({ sortie: d(2029, 12, 31) }).lignes[3].reprise, 1740000);
+verifie("Sortie le jour de la clôture : dotation entière", fourSorti({ sortie: d(2029, 12, 31) }).lignes[3].dotation, 600000);
+var vite = fourSorti({ sortie: d(2026, 6, 30) });
+verifie("Sortie le premier exercice : 90 jours, 600 € puis 23 400 €", vite.nbExercices + " " + vite.sortie.reprise + " " + vite.sortie.solde, "1 60000 2340000");
+verifie("Sortie après la fin du plan : sans effet", fourSorti({ sortie: d(2040, 1, 1) }).sortieApres && reprises(fourSorti({ sortie: d(2040, 1, 1) })) === reprises(four), true);
+verifie("Sortie avant la mise en service : erreur", !!fourSorti({ sortie: d(2026, 3, 20) }).erreur, true);
+verifie("Sortie avant l'attribution : erreur", !!fourSorti({ sortie: d(2026, 6, 1), attribution: d(2026, 9, 1) }).erreur, true);
+var tardSorti = fourSorti({ sortie: d(2027, 6, 30), attribution: d(2027, 5, 2) });
+verifie("Sortie l'année de l'attribution : 24 000 € en une fois", reprises(tardSorti), "0 2400000");
+verifie("Sortie l'année de l'attribution : 3 000 € avec rattrapage, puis 21 000 €", tardSorti.sortie.reprise + " " + tardSorti.sortie.solde, "300000 2100000");
+var terrainVendu = S.calcule({ subvention: 1000000, type: "non", inalienabilite: 5, debut: d(2026, 6, 10), cloture: d(2026, 12, 31), sortie: d(2027, 3, 1) });
+verifie("Terrain vendu la 2e année : 2 000 € puis 8 000 €", reprises(terrainVendu) + " " + terrainVendu.sortie.solde, "200000 800000 600000");
+var fevrier = S.calcule({ subvention: 1000000, type: "amortissable", cout: 1000000, duree: 5, debut: d(2026, 3, 1), cloture: d(2027, 2, 28), sortie: d(2027, 8, 31) });
+verifie("Clôture fin février : 180 jours de mars à août", fevrier.sortie.jours, 180);
+verifie("Champ vide : plan inchangé", four.sortie === null && !four.sortieApres, true);
+
 // --- Saisies incomplètes ---
 verifie("Sans montant : erreur", !!S.calcule({ type: "non", debut: d(2026, 1, 1), cloture: d(2026, 12, 31) }).erreur, true);
 verifie("Sans durée : erreur", !!S.calcule({ subvention: 1, type: "amortissable", cout: 1, debut: d(2026, 1, 1), cloture: d(2026, 12, 31) }).erreur, true);

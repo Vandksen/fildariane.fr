@@ -806,5 +806,31 @@ var coupee = C.analyser(cc);
 verifie("Totaux absents du document : cités, pas cohérents", [coupee.controles.length, coupee.controles[0].ok, coupee.controles[0].absents, coupee.valeurs["32"], C.recapitulatif([cc]).lignes.filter(function (x) { return x.decl; })[0].obs], [1, false, ["23", "TD", "28", "32"], 1336600, "À vérifier"]);
 verifie("Totaux nuls absents : rien à signaler", C.analyser(lit3(["08 Taux normal 20 % 100 000 20 000", "16 Total 20 000", "20 Autres biens et services 20 000", "23 Total TVA déductible 20 000"])).controles, [{ ok: true, texte: "Totaux lus et cohérents : lignes 16 et 23." }]);
 
+// Report des crédits : ligne 27 d'une déclaration, ligne 22 de la suivante.
+function ca3(periode, abs, report, plus) {   // 10 000 € de TVA brute
+  var ded = abs + report, s = 10000 - ded, l = ["N° 3310-CA3", "Taxe sur la valeur ajoutée et taxes assimilées  Régime du réel normal", "Période d'imposition : " + periode, "Base hors taxe  Taxe due",
+    "08  Taux normal 20 %  50 000  10 000", "16  Total de la TVA brute due (lignes 08 à 5B)  10 000", "20  Autres biens et services  " + abs];
+  if (report) l.push("22  Report du crédit apparaissant ligne 27 de la précédente déclaration  " + report);
+  l.push("23  Total TVA déductible (lignes 19 à 2C)  " + ded);
+  if (s < 0) l.push("25  Crédit de TVA (ligne 23 - ligne 16)  " + -s, "27  Crédit de TVA à reporter  " + -s);
+  else if (s) l.push("TD  TVA due (ligne 16 - ligne 23)  " + s, "28  TVA nette due (ligne TD - ligne X5)  " + s, "32  Total à payer  " + s);
+  return C.lire(l.concat(plus || []), "x.pdf")[0];
+}
+function suivi(l) { var s = C.suiviCredits(l); return s.reports.map(function (x) { return [x.credit / 100, x.repris / 100, x.ok, !!x.repare]; }).concat(s.reserves.map(function (t) { return t.replace(/^.*contrôlé : /, ""); })); }
+verifie("Crédit repris le mois suivant", suivi([ca3("Mars 2026", 16850, 0), ca3("Avril 2026", 2000, 6850)]), [[6850, 6850, true, false]]);
+verifie("Crédit non repris", suivi([ca3("Avril 2026", 2000, 0), ca3("Mars 2026", 16850, 0)]), [[6850, 0, false, false]]);
+verifie("Écart d'un euro : repris", suivi([ca3("Mars 2026", 16850, 0), ca3("Avril 2026", 2000, 6849)]), [[6850, 6849, true, false]]);
+verifie("Crédit repris deux mois plus tard", suivi([ca3("Mars 2026", 16850, 0), ca3("Avril 2026", 2000, 0), ca3("Mai 2026", 1000, 6850)]), [[6850, 0, false, true], [0, 6850, false, true]]);
+verifie("Deux crédits oubliés, repris ensemble", suivi([ca3("Mars 2026", 16850, 0), ca3("Avril 2026", 12000, 0), ca3("Mai 2026", 1000, 8850)]), [[6850, 0, false, true], [2000, 8850, false, true]]);
+verifie("Deux crédits oubliés, repris ensemble plus tard", suivi([ca3("Mars 2026", 16850, 0), ca3("Avril 2026", 12000, 0), ca3("Mai 2026", 1000, 0), ca3("Juin 2026", 1000, 8850)]), [[6850, 0, false, true], [2000, 0, false, true], [0, 8850, false, true]]);
+verifie("Crédits oubliés, reprise d'un autre montant : en trop", suivi([ca3("Mars 2026", 16850, 0), ca3("Avril 2026", 12000, 0), ca3("Mai 2026", 1000, 0), ca3("Juin 2026", 1000, 9500)]).map(function (x) { return x[3]; }), [false, false, false]);
+verifie("Mois manquant : on ne conclut pas", suivi([ca3("Mars 2026", 16850, 0), ca3("Mai 2026", 2000, 0)]), ["il manque une déclaration entre les deux."]);
+verifie("Déclaration rectificative : on ne conclut pas", suivi([ca3("Mars 2026", 16850, 0), ca3("Avril 2026", 2000, 0), ca3("Avril 2026", 2000, 6850)]).map(function (x) { return /même période/.test(x); }), [true, true]);
+verifie("Décembre et janvier se suivent", suivi([ca3("Décembre 2025", 16850, 0), ca3("Janvier 2026", 2000, 6850)]), [[6850, 6850, true, false]]);
+var sansPeriode = ca3("Avril 2026", 2000, 0); sansPeriode.periode = null;
+verifie("Période non lue : on ne conclut pas", suivi([ca3("Mars 2026", 16850, 0), sansPeriode]), ["la période d'une déclaration n'est pas lue."]);
+verifie("Déclaration à vérifier : on ne conclut pas", suivi([ca3("Mars 2026", 16850, 0), C.lire(["N° 3310-CA3", "Période d'imposition : Avril 2026", "08  Taux normal 20 %  50 000  10 000", "16  Total  10 000", "19  Biens constituant des immobilisations  6 634"], "x.pdf")[0]]).map(function (x) { return /à vérifier/.test(x); }), [true]);
+verifie("Aucun crédit : rien à dire", suivi([ca3("Mars 2026", 2000, 0), ca3("Avril 2026", 2000, 0)]), []);
+
 console.log(echecs ? "\n" + echecs + " échec(s)" : "\nTous les contrôles passent.");
 process.exit(echecs ? 1 : 0);

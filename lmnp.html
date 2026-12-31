@@ -127,6 +127,10 @@
   .lm-anterieurs .champ label { display: block; margin-bottom: 4px; }
   .lm-detail { min-width: 520px; }
   .lm-detail td.droite { white-space: nowrap; }
+  .lm-statut { margin: 0 0 18px; }
+  .lm-statut[hidden] { display: none; }
+  .lm-statut:not(.alerte) { background: var(--cream); color: var(--ink); }
+  .lm-statut strong { display: block; font-size: 15px; }
   .lm-suivi { min-width: 860px; }
   .lm-suivi td.droite { white-space: nowrap; }
   .lm-suivi tr.encours td { font-weight: 700; }
@@ -213,6 +217,10 @@
             <label for="cloture">Date de clôture de l'exercice</label>
             <input id="cloture" type="date" value="2026-12-31">
           </div>
+          <div class="champ">
+            <label for="autresRevenus">Autres revenus d'activité du foyer<span class="aide">Facultatif, pour vérifier le statut de l'exercice. Montants nets : salaires, pensions, autres BIC, BA, BNC, gérants. 0 s'il n'y en a pas</span></label>
+            <input id="autresRevenus" class="droite" type="text" inputmode="decimal" placeholder="0,00" value="">
+          </div>
         </section>
 
         <section class="panel">
@@ -281,6 +289,7 @@
       <div class="colonne">
         <section class="panel">
           <p class="eyebrow">05 — Résultat fiscal</p>
+          <div class="message lm-statut" id="statut" role="status" hidden></div>
           <p class="sous-titre" id="sens" tabindex="-1">Résultat fiscal</p>
           <p class="montant-principal" id="montant" data-barre-resultat>—</p>
           <p class="note" id="sousTitre"></p>
@@ -427,7 +436,7 @@
               <tbody id="millesimes"></tbody>
             </table>
           </div>
-          <p class="note">Le déficit LMNP s'impute sur les seuls bénéfices de location meublée non professionnelle du foyer fiscal, pendant les dix années suivantes. L'outil impute d'abord le plus ancien. Il suit une seule activité : si le foyer en a d'autres, compensez d'abord leurs résultats de l'année. Déclaration 2042-C-PRO : bénéfice en 5NA, déficit de l'année en 5NY, déficits antérieurs en 5GA à 5GJ, à comparer avec les montants préremplis.</p>
+          <p class="note" id="noteDeficits">Le déficit LMNP s'impute sur les seuls bénéfices de location meublée non professionnelle du foyer fiscal, pendant les dix années suivantes. L'outil impute d'abord le plus ancien. Il suit une seule activité : si le foyer en a d'autres, compensez d'abord leurs résultats de l'année. Déclaration 2042-C-PRO : bénéfice en 5NA, déficit de l'année en 5NY, déficits antérieurs en 5GA à 5GJ, à comparer avec les montants préremplis.</p>
         </div>
       </div>
     </section>
@@ -559,7 +568,7 @@
   var M = window.MiniOutils, L = window.MoteurLmnp, $ = M.$;
   var MONTANTS = ["loyers", "externes", "taxes", "interets", "dotation", "comptable", "stock", "imputation"];
   var BALANCE = ["balance", "balanceFormat", "balanceAnnee"], CHOIX_VIDE = { balanceFormat: "auto", balanceAnnee: "n" };
-  var EXERCICE = ["cloture"].concat(MONTANTS, BALANCE), REFORME = ["rNature", "rValeur", "rDotation"];
+  var EXERCICE = ["cloture", "autresRevenus"].concat(MONTANTS, BALANCE), REFORME = ["rNature", "rValeur", "rDotation"];
   var ANTERIEURS = [10, 9, 8, 7, 6, 5, 4, 3, 2, 1];   // champs def10 à def1 : années avant le premier exercice du suivi
   var AUTRES = ["dossier"].concat(ANTERIEURS.map(function (k) { return "def" + k; }));
   var OBLIGATOIRES = { loyers: "les loyers", dotation: "la dotation (0 si le bien est entièrement amorti)", comptable: "le résultat comptable" };
@@ -601,6 +610,29 @@
   }
   function saisies() { var v = {}; EXERCICE.forEach(function (k) { v[k] = $(k).value.trim(); }); return v; }
   function pose(v) { EXERCICE.forEach(function (k) { $(k).value = v[k] || CHOIX_VIDE[k] || ""; }); texteLu = $("balance").value; }
+  // Loueur professionnel probable : le déficit de l'exercice sort du report sur dix ans, sans autre calcul.
+  var DEFICIT_PRO = "Le déficit d'un loueur professionnel s'impute en principe sur le revenu global ; l'excédent se reporte jusqu'à la sixième année. À confirmer avant la déclaration.";
+  function nomImposable(D) { return D.pro ? "Bénéfice professionnel imposable" : "Bénéfice LMNP imposable"; }
+  var ANTERIEURS_PRO = "Les déficits antérieurs de la location non professionnelle ne s'imputent pas sur un bénéfice professionnel : ils restent en report, dans la limite de dix ans.";
+  function estPro(v, e) {
+    var a = v.autresRevenus ? M.centimes(v.autresRevenus) : NaN;
+    return a >= 0 && L.statut(e.loyers, a).etat === "pro";
+  }
+  // Statut du loueur, d'après les loyers et les autres revenus du foyer : { etat, titre, texte, autres }, ou null sans loyers lisibles.
+  function statutLoueur(v, e, erreurs) {
+    var t = v.autresRevenus, autres = t ? M.centimes(t) : null, mal = autres !== null && (isNaN(autres) || autres < 0);
+    $("autresRevenus").classList.toggle("erreur", mal);
+    if (!v.loyers || erreurs.indexOf("loyers") >= 0) return null;
+    if (mal) autres = null;
+    var q = L.statut(e.loyers, autres), seuil = euros(L.SEUIL_LMP).replace(",00", ""), entier = function (c) { return euros(c).replace(",00", ""); };
+    var loyers = "Loyers de " + entier(e.loyers) + (q.seuil ? ", au-dessus de " + seuil : ", sans dépasser " + seuil);
+    var perimetre = " À apprécier sur l'année civile, avec toutes les locations meublées du foyer, taxes comprises ; recettes ramenées à douze mois au début de la location, immeuble par immeuble, ou à la fin si toute l'activité cesse. L'outil ne vérifie ni le début ou la fin d'activité, ni une cession, ni un exercice décalé.";
+    return { etat: q.etat, autres: autres,
+      titre: { nonverifie: "Statut non vérifié", nonpro: "Non professionnel selon ces montants, à confirmer", pro: "Loueur professionnel (LMP) probable" }[q.etat],
+      bref: { nonverifie: "Non vérifié", nonpro: "Non professionnel selon ces montants, à confirmer", pro: "Professionnel (LMP) probable" }[q.etat],
+      texte: loyers + (q.etat === "nonverifie" ? ". " + (mal ? "Les autres revenus d'activité du foyer ne sont pas un montant positif" : "Autres revenus d'activité du foyer à renseigner") + " (cadre 01)" + (q.seuil ? " : le loueur est professionnel si les loyers les dépassent aussi." : ".") + " Le calcul suppose un loueur non professionnel."
+        : (q.plus ? " ; ils dépassent les " : " ; ils ne dépassent pas les ") + entier(autres) + " d'autres revenus d'activité du foyer." + (q.etat === "pro" ? " " + DEFICIT_PRO : " Il faut dépasser les deux pour être professionnel.")) + perimetre };
+  }
   function clotureFr(t) { var d = M.lireDate(t); return d ? M.dateFr(d) : ""; }
 
   function ligne(corps, libelle, montant, piste, fort) {
@@ -652,6 +684,14 @@
     var v = saisies(), s = lit(v), e = s.e, cl = M.lireDate(v.cloture), alertes = [];
     MONTANTS.forEach(function (k) { $(k).classList.toggle("erreur", s.erreurs.indexOf(k) >= 0); });
     var complet = !s.manque.length && !s.erreurs.length, r = complet ? L.calcule(e) : null, P = r ? pistes(e, r) : null;
+    var st = statutLoueur(v, e, s.erreurs), boite = $("statut");
+    boite.hidden = !st; boite.className = "message lm-statut" + (st && st.etat === "pro" ? " alerte" : "");
+    boite.textContent = "";
+    if (st) {
+      var dit = document.createElement("span"), fort = document.createElement("strong");
+      fort.textContent = st.titre; dit.append(fort, st.texte);
+      boite.innerHTML = M.icone({ pro: "alerte", nonpro: "info", nonverifie: "info" }[st.etat], 16); boite.appendChild(dit);
+    }
     var corps = $("calcul"); corps.textContent = "";
     note = ""; dernier = null;
     // Le cadre 05 porte une réserve : le rappel du résultat et la barre du téléphone le disent aussi.
@@ -685,11 +725,13 @@
       if (r.solde < 0) alertes.push("Les charges dépassent les loyers : la limite est nulle et toute la dotation est réintégrée, sans aller au-delà.");
       if (e.imputation !== null && e.imputation > r.maximum) alertes.push("Imputation ramenée au maximum possible : " + euros(r.maximum) + ".");
       else if (r.impute < r.maximum) alertes.push("Imputation inférieure au maximum : " + euros(r.maximum - r.impute) + " de plus pourraient être déduits cette année.");
-      if (r.impute && r.fiscal < 0) alertes.push("L'imputation des amortissements antérieurs crée ou augmente un déficit, à cause des charges sans effet sur l'amortissement déductible (honoraires, CFE). À arbitrer : les amortissements se reportent sans durée, le déficit LMNP pendant dix ans.");
+      if (r.impute && r.fiscal < 0) alertes.push("L'imputation des amortissements antérieurs crée ou augmente un déficit, à cause des charges sans effet sur l'amortissement déductible (honoraires, CFE). À arbitrer : les amortissements se reportent sans durée" + (st && st.etat === "pro" ? ". " + DEFICIT_PRO : ", le déficit LMNP pendant dix ans."));
     }
     var D = r ? calculeDeficits(v) : null;
     if (D) {
-      if (D.perdu) alertes.push("Déficits perdus à la fin de l'exercice, faute de bénéfice dans les dix ans : " + euros(D.perdu) + "." + (r.impute ? " Les amortissements antérieurs, eux, se reportent sans durée : en imputer moins cette année permet d'utiliser ces déficits." : ""));
+      if (D.pro && D.debut) alertes.push(ANTERIEURS_PRO);
+      D.horsAvant.forEach(function (x) { alertes.push("Déficit de " + x.a + ", " + euros(x.horsReport) + " : non compris dans le report, le loueur étant probablement professionnel cette année-là. " + DEFICIT_PRO); });
+      if (D.perdu) alertes.push("Déficits perdus à la fin de l'exercice, faute de bénéfice " + (D.pro ? "non professionnel " : "") + "dans les dix ans : " + euros(D.perdu) + "." + (r.impute && !D.pro ? " Les amortissements antérieurs, eux, se reportent sans durée : en imputer moins cette année permet d'utiliser ces déficits." : ""));
       if (D.illisibles) alertes.push("Déficits antérieurs : un montant n'est pas lisible, il n'est pas compté.");
     }
     var res = r ? reserve(v, r) : null;
@@ -709,11 +751,13 @@
         "Amortissements à reporter sur l'exercice suivant : " + texteEuros(r.stockFin) + "."];
       if (D) {
         if (D.impute || D.debut) phrases.push("Déficits antérieurs : " + texteEuros(D.debut) + " au début de l'exercice, " + texteEuros(D.impute) + " imputés" + (D.perdu ? ", " + texteEuros(D.perdu) + " perdus" : "") + ".");
-        if (r.fiscal > 0) phrases.push("Bénéfice LMNP imposable après déficits : " + texteEuros(D.imposable) + ".");
-        phrases.push("Déficits à reporter : " + texteEuros(D.fin) + ".");
+        if (r.fiscal > 0) phrases.push(nomImposable(D) + (D.pro ? " : " : " après déficits : ") + texteEuros(D.imposable) + ".");
+        if (D.horsReport) phrases.push("Déficit de l'exercice, " + texteEuros(D.horsReport) + " : non compris dans un report. " + DEFICIT_PRO);
+        if (!D.pro || D.debut) phrases.push((D.pro ? "Déficits antérieurs à reporter : " : "Déficits à reporter : ") + texteEuros(D.fin) + "." + (D.pro ? " " + ANTERIEURS_PRO : ""));
       }
+      phrases.push("Statut du loueur : " + st.bref.charAt(0).toLowerCase() + st.bref.slice(1) + ". " + st.texte.replace(/\u00a0€/g, " Euros"));
       note = M.aLaLigne(phrases.join(" "));
-      dernier = { D: D, dossier: $("dossier").value.trim(), cloture: cl, e: e, r: r, alertes: alertes, reserve: res ? res.texte : "" };
+      dernier = { D: D, dossier: $("dossier").value.trim(), cloture: cl, e: e, r: r, alertes: alertes, reserve: res ? res.texte : "", statut: st };
     }
     M.afficheNote($("note"), note || "La note s'affichera une fois les montants renseignés.");
     $("copierNote").disabled = !note;
@@ -801,16 +845,19 @@
       if (mal) illisibles++;
       return { a: a0 - k, montant: mal ? 0 : c };
     });
-    var L1 = passes.concat([v]).map(function (x) { var d = M.lireDate(x.cloture); return d ? { a: d.a, fiscal: L.calcule(lit(x).e).fiscal } : null; });
+    var L1 = passes.concat([v]).map(function (x) { var d = M.lireDate(x.cloture); var e = lit(x).e; return d ? { a: d.a, fiscal: L.calcule(e).fiscal, pro: estPro(x, e) } : null; });
     if (!a0 || L1.indexOf(null) >= 0) return null;
-    var t = L.deficits(ouverture, L1).pop();
+    var suivi = L.deficits(ouverture, L1), t = suivi.pop();
+    t.horsAvant = suivi.filter(function (x) { return x.horsReport; });
     t.illisibles = illisibles;
+    t.pro = L1[L1.length - 1].pro;
     return t;
   }
   function dessineDeficits(D, r) {
     var a0 = premiereAnnee(), corps = $("deficit"), det = $("millesimes");
     $("titreDeficits").textContent = "Déficits antérieurs non imputés" + (a0 ? ", au début de " + a0 : "");
     ANTERIEURS.forEach(function (k) { $("lDef" + k).textContent = a0 ? "Déficit de " + (a0 - k) : "Déficit N-" + k; });
+    $("noteDeficits").hidden = !!(D && D.pro);
     corps.textContent = ""; det.textContent = "";
     det.closest(".cadre-table").hidden = !(D && D.detail.length);
     if (!D) { titre(corps, r ? "Renseignez la date de clôture (cadre 01)." : "Renseignez d'abord l'exercice (cadres 03 et 04)."); return; }
@@ -819,10 +866,12 @@
     l(D.fiscal < 0 ? "Déficit fiscal de l'exercice" : "Bénéfice fiscal de l'exercice", D.fiscal);
     if (D.fiscal >= 0) {
       var suite = D.detail.filter(function (d) { return d.impute; }).map(function (d, i) { return [i ? "+" : "", "Déficit de " + d.a, d.impute]; });
-      l("− Déficits antérieurs imputés", D.impute, suite.length ? { lignes: suite.concat([["=", "Déficits antérieurs imputés", D.impute]]) } : { texte: "Aucun déficit à imputer sur cet exercice." });
-      l("Bénéfice LMNP imposable", D.imposable, { lignes: [["", "Bénéfice fiscal de l'exercice", benefice], ["−", "Déficits antérieurs imputés", D.impute], ["=", "Bénéfice LMNP imposable", D.imposable]] }, true);
+      l("− Déficits antérieurs imputés", D.impute, suite.length ? { lignes: suite.concat([["=", "Déficits antérieurs imputés", D.impute]]) } : { texte: D.pro && D.debut ? ANTERIEURS_PRO : "Aucun déficit à imputer sur cet exercice." });
+      l(nomImposable(D), D.imposable, { lignes: [["", "Bénéfice fiscal de l'exercice", benefice], ["−", "Déficits antérieurs imputés", D.impute], ["=", nomImposable(D), D.imposable]] }, true);
     }
-    l("Déficits à reporter sur l'exercice suivant", D.fin, { lignes: [["", "Déficits au début de l'exercice", D.debut], ["−", "Déficits antérieurs imputés", D.impute], ["−", "Déficits perdus", D.perdu], ["+", "Déficit de l'exercice", D.cree], ["=", "Déficits à reporter", D.fin]] }, D.fiscal < 0);
+    if (D.horsReport) titre(corps, "Pas de report sur dix ans. " + DEFICIT_PRO);
+    if (!D.pro || D.debut) l(D.pro ? "Déficits antérieurs à reporter sur l'exercice suivant" : "Déficits à reporter sur l'exercice suivant", D.fin, { lignes: [["", "Déficits au début de l'exercice", D.debut], ["−", "Déficits antérieurs imputés", D.impute], ["−", "Déficits perdus", D.perdu]].concat(D.pro ? [] : [["+", "Déficit de l'exercice", D.cree]], [["=", "Déficits à reporter", D.fin]]) }, D.fiscal < 0);
+    if (D.pro && D.debut) titre(corps, ANTERIEURS_PRO);
     M.navigationFleches(corps, ".a-piste");
     D.detail.forEach(function (d) {
       var tr = document.createElement("tr");
@@ -848,7 +897,7 @@
   function jour(t) { var d = M.lireDate(t); return d ? d.a * 10000 + d.m * 100 + d.j : 0; }
   function avant(t1, t2) { return jour(t1) < jour(t2); }
   // Exercice où quelque chose a été saisi, en plus de la date et du report calculé.
-  function rempli(v) { return !!v.balance || MONTANTS.some(function (k) { return k !== "stock" && v[k]; }); }
+  function rempli(v) { return !!v.balance || !!v.autresRevenus || MONTANTS.some(function (k) { return k !== "stock" && v[k]; }); }
   $("suivant").addEventListener("click", function () {
     var v = saisies(), s = lit(v), d = M.lireDate(v.cloture);
     if (!d || s.manque.length || s.erreurs.length) return;
@@ -1187,7 +1236,7 @@
   function justificatif(d) {
     var f = window.MiniPdf.fiche("Résultat fiscal LMNP", { sans: [/^Limite de déduction/, /^Du résultat comptable/, "Points d'attention", "Références"] }), e = d.e, r = d.r, mt = function (c) { return M.affiche(c) + " €"; };
     f.section("Identification");
-    f.ligne("Dossier", d.dossier).ligne("Clôture de l'exercice", d.cloture ? M.dateFr(d.cloture) : "").ligne("Règles appliquées", "Avant la loi de finances pour 2027");
+    f.ligne("Dossier", d.dossier).ligne("Clôture de l'exercice", d.cloture ? M.dateFr(d.cloture) : "").ligne("Règles appliquées", "Avant la loi de finances pour 2027").ligne("Statut du loueur", d.statut.bref);
     f.section("Limite de déduction des amortissements (CGI, art. 39 C)");
     f.ligne("Loyers", mt(e.loyers)).ligne("− Charges externes liées au bien, hors honoraires", mt(e.externes)).ligne("− Impôts et taxes, hors CET", mt(e.taxes)).ligne("− Intérêts d'emprunt", mt(e.interets));
     f.ligne("= Amortissement déductible (limite)" + (r.solde < 0 ? " (charges supérieures aux loyers)" : ""), mt(r.limite), { gras: true });
@@ -1202,11 +1251,13 @@
     f.tableau([{ nom: "Clôture", largeur: 74 }, { nom: "Début", largeur: 85, droite: true }, { nom: "Dotation", largeur: 85, droite: true }, { nom: "Non déductible", largeur: 85, droite: true },
                { nom: "Imputé", largeur: 85, droite: true }, { nom: "À reporter", largeur: 85, droite: true }], rangs);
     if (d.D) {
-      f.section("Déficits reportables (CGI, art. 156, I-1° ter)");
-      if (d.D.fiscal >= 0) f.ligne("Bénéfice fiscal de l'exercice", mt(d.D.fiscal)).ligne("− Déficits antérieurs imputés", mt(d.D.impute)).ligne("= Bénéfice LMNP imposable", mt(d.D.imposable), { gras: true });
+      f.section(d.D.pro ? "Déficits" : "Déficits reportables (CGI, art. 156, I-1° ter)");
+      if (d.D.fiscal >= 0) f.ligne("Bénéfice fiscal de l'exercice", mt(d.D.fiscal)).ligne("− Déficits antérieurs imputés", mt(d.D.impute)).ligne("= " + nomImposable(d.D), mt(d.D.imposable), { gras: true });
       if (d.D.detail.length) f.tableau([{ nom: "Déficit de", largeur: 74 }, { nom: "Début", largeur: 85, droite: true }, { nom: "Imputé", largeur: 85, droite: true }, { nom: "Perdu", largeur: 85, droite: true },
         { nom: "À reporter", largeur: 85, droite: true }, { nom: "Jusqu'en", largeur: 85, droite: true }], d.D.detail.map(function (x) { return [String(x.a), M.affiche(x.debut), M.affiche(x.impute), M.affiche(x.perdu), M.affiche(x.fin), String(x.limite)]; }));
-      f.ligne("Déficits à reporter sur l'exercice suivant", mt(d.D.fin), { gras: true });
+      if (d.D.horsReport) f.ligne("Déficit fiscal de l'exercice", mt(-d.D.horsReport)).texte("Pas de report sur dix ans. " + DEFICIT_PRO);
+      if (!d.D.pro || d.D.debut) f.ligne(d.D.pro ? "Déficits antérieurs à reporter sur l'exercice suivant" : "Déficits à reporter sur l'exercice suivant", mt(d.D.fin), { gras: true });
+      if (d.D.pro && d.D.debut) f.texte(ANTERIEURS_PRO);
     }
     if (d.alertes.length) { f.section("Points d'attention"); d.alertes.forEach(function (t) { f.texte(t); }); }
     f.section("Références");
@@ -1241,13 +1292,13 @@
     if (!dernier) return;
     var j = new Date(), soldes = lue ? lue.soldes.map(function (l) { return { compte: l.compte, libelle: l.libelle, n: l.n, poste: lue.retenu[l.compte], doute: !!lue.doutes[l.compte] }; }) : [];
     var octets = window.LmnpExcel.classeur({ dossier: dernier.dossier, cloture: dernier.cloture ? M.dateFr(dernier.cloture) : "", etabli: M.deux(j.getDate()) + "/" + M.deux(j.getMonth() + 1) + "/" + j.getFullYear(),
-      reserve: dernier.reserve.replace("(cadre 04)", "(cadre 04 de l'outil)"), soldes: soldes, postes: POSTES, e: dernier.e, r: dernier.r, repris: L.reprend(soldes, lue ? lue.retenu : {}), refs: REFS.slice(0, 3) }, L.permis, window.MiniPdf.logoCabinet());
+      reserve: dernier.reserve.replace("(cadre 04)", "(cadre 04 de l'outil)"), soldes: soldes, statut: dernier.statut, postes: POSTES, e: dernier.e, r: dernier.r, repris: L.reprend(soldes, lue ? lue.retenu : {}), refs: REFS.slice(0, 3) }, L.permis, window.MiniPdf.logoCabinet());
     var url = URL.createObjectURL(new Blob([octets], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" })), a = document.createElement("a");
     a.href = url; a.download = window.MiniPdf.nomFichier(["Calcul LMNP", dernier.cloture ? dernier.cloture.a : "", dernier.dossier].filter(Boolean).join(" ")) + ".xlsx";
     document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
     $("etatNote").textContent = "Classeur Excel téléchargé";
   });
-  window.donneesRaisonnement = function () { return dernier ? { dossier: dernier.dossier, e: dernier.e, r: dernier.r, alertes: dernier.alertes, refs: REFS } : null; };   // raisonnement du PDF (excel-methodes.js)
+  window.donneesRaisonnement = function () { return dernier ? { dossier: dernier.dossier, statut: dernier.statut, e: dernier.e, r: dernier.r, alertes: dernier.alertes, refs: REFS } : null; };   // raisonnement du PDF (excel-methodes.js)
   window.justificatifPdf = function () { return dernier ? justificatif(dernier) : null; };
 
   liste($("refs"), REFS);
@@ -1256,7 +1307,7 @@
     x.slice(0, 3).forEach(function (t) { var td = document.createElement("td"); td.textContent = t; tr.appendChild(td); });
     f.textContent = x[3]; tr.lastChild.appendChild(f); $("postes").appendChild(tr);
   });
-  ["dossier", "cloture"].concat(MONTANTS, REFORME, ANTERIEURS.map(function (k) { return "def" + k; })).forEach(function (id) { $(id).addEventListener("input", calcule); $(id).addEventListener("change", calcule); });
+  ["dossier", "cloture", "autresRevenus"].concat(MONTANTS, REFORME, ANTERIEURS.map(function (k) { return "def" + k; })).forEach(function (id) { $(id).addEventListener("input", calcule); $(id).addEventListener("change", calcule); });
   $("balance").value = texteLu = EXEMPLE;
   dessineBalance();
   calcule();

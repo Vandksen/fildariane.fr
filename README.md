@@ -61,11 +61,11 @@ Chaque script porte sa documentation dans son en-tête. Tous se lancent depuis l
 |---|---|
 | `controle-affacturage.js` | Relevé du factor (`affacturage-moteur.js`). |
 | `controle-ca3.js` | Récapitulatif des déclarations CA3. |
-| `controle-cfe.js` | Plafonnement de la CET en fonction de la valeur ajoutée. |
 | `controle-cutoff.js` | Abonnement (`cutoff.html`) : périodes lues, répartition, écritures et reconnaissance (`cutoff-moteur.js`). |
 | `controle-fec.js` | Lecteur de FEC. |
 | `controle-marques.js` | Taxes de dépôt de marque (grille INPI du 02.07.2026, barème EUIPO). |
 | `controle-remuneration.js` | Rémunération du dirigeant. |
+| `controle-resultat-exceptionnel.js` | Résultat exceptionnel : comptes 67, 77, 79 et comptes supprimés, propositions, effet et écriture (`resultat-exceptionnel-moteur.js`). |
 | `controle-revue-tiers.js` | Revue assistée des tiers et lettrage partagé (`lettrage.js`). |
 | `controle-supervision-tenue.js` | Supervision de la tenue, sur le FEC de démonstration. |
 | `controle-subventions.js` | Reprise des subventions d'investissement (PCG, art. 312-1). |

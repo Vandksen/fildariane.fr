@@ -25,6 +25,15 @@
 <link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* Colonnes reconnues dans l'export collé. */
+.colonnes-lues { margin: 12px 0; padding: 12px 14px; border-radius: 8px; background: var(--voile-succes); font-size: 14px; }
+.colonnes-lues ~ details { margin: 12px 0; }
+.colonnes-lues b { display: block; margin-bottom: 4px; color: var(--succes); }
+.colonnes-lues dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; }
+.colonnes-lues dt { color: var(--muted); }
+.colonnes-lues dd { margin: 0; min-width: 0; text-align: right; font-weight: 600; overflow-wrap: anywhere; }
+</style>
 </head>
 <body>
 <script src="avant.js"></script>
@@ -42,7 +51,7 @@
     <p class="eyebrow">Générateur d'écritures — relevé de banque ou de caisse</p>
     <h1>Import <em>banque.</em></h1>
     <p class="lead">Cet outil transforme un relevé de banque ou de caisse en écritures comptables. Chaque opération donne une ligne de banque et une ligne de contrepartie, avec un numéro de pièce tiré de la date.</p>
-    <p class="lead">Renseignez les paramètres, puis collez le relevé. Les écritures sont générées aussitôt, prêtes à être copiées puis collées dans ACDCompta ou Sage Génération Experts.</p>
+    <p class="lead">Renseignez les paramètres, puis collez l'export de votre banque. Les écritures sont générées aussitôt, prêtes à être copiées puis collées dans ACDCompta ou Sage Génération Experts.</p>
 
     <div class="grille">
 
@@ -73,7 +82,12 @@
 
         <section class="panel">
           <p class="eyebrow">02 — Relevé</p>
-          <p class="aide-bloc">Une ligne par opération, sur 4 colonnes séparées par des tabulations : date, libellé, débit, crédit. La contrepartie par défaut est utilisée ; une 5e colonne facultative peut porter un autre compte de contrepartie pour l'opération. Une ligne datée sans montant (« Solde au 31/12 ») donne une écriture à 0,00 : retirez-la du relevé.</p>
+          <p class="aide-bloc">Collez l'export de la banque tel quel, ligne de titres comprise. Les colonnes sont repérées par leur nom, quel que soit leur ordre, séparées par des tabulations ou des points-virgules.</p>
+          <div class="colonnes-lues" id="colonnesLues" role="status" hidden></div>
+          <details>
+            <summary>Relevé sans ligne de titres</summary>
+            <p class="aide-bloc">Une ligne par opération, sur 4 colonnes : date, libellé, débit, crédit. Une 5e colonne facultative (« Contrepartie ») peut porter un autre compte que la contrepartie par défaut. Une ligne datée sans montant (« Solde au 31/12 ») donne une écriture à 0,00 : retirez-la du relevé.</p>
+          </details>
           <textarea id="source" class="saisie" spellcheck="false" wrap="off" aria-label="Relevé à coller"></textarea>
         </section>
 
@@ -138,6 +152,143 @@
     ["05/09/2026", "Retrait espèces", "200,00", ""].join(TAB)
   ].join(SAUT);
 
+  // ---------- Lecture du collage ----------
+  // Cellules de chaque ligne, avec le rang de la ligne dans la zone collée. Un export en points-virgules ou une cellule
+  // de tableur peut porter des guillemets, avec un séparateur ou un retour à la ligne dans le libellé.
+  function rangees(texte, sep) {
+    var r = [], c = [""], ligne = 1, debut = 1, ouvert = false;
+    var finit = function () { r.push({ no: debut, c: c.map(function (x) { return x.replace(/\s+/g, " ").trim(); }) }); c = [""]; };
+    for (var i = 0; i < texte.length; i++) {
+      var x = texte.charAt(i);
+      if (x === SAUT) ligne++;
+      if (ouvert) {
+        if (x !== '"') c[c.length - 1] += x;
+        else if (texte.charAt(i + 1) === '"') { c[c.length - 1] += x; i++; }
+        else ouvert = false;
+      } else if (x === '"' && !c[c.length - 1].trim() && fermeCellule(texte, i, sep)) { c[c.length - 1] = ""; ouvert = true; }
+      else if (x === sep) c.push("");
+      else if (x === SAUT) { finit(); debut = ligne; }
+      else c[c.length - 1] += x;
+    }
+    finit();
+    return r;
+  }
+  // Un guillemet n'ouvre une cellule que s'il s'en trouve un autre pour la fermer, devant un séparateur ou une fin de ligne.
+  function fermeCellule(texte, i, sep) {
+    for (var k = i + 1; k < texte.length; k++) if (texte.charAt(k) === '"') {
+      if (texte.charAt(k + 1) === '"') { k++; continue; }
+      return k + 1 === texte.length || [sep, SAUT, "\r"].indexOf(texte.charAt(k + 1)) !== -1;
+    }
+    return false;
+  }
+  // Place de chaque colonne d'après la ligne de titres, ou null si la date, le libellé ou les montants manquent.
+  function titresReleve(c) {
+    if (c.some(function (x) { return M.lireDate(x); })) return null;
+    // À titres comparables, le plus précis l'emporte (rang le plus bas), puis le premier rencontré.
+    var p = {}, rangs = {}, prend = function (nom, k, rang) { if (p[nom] === undefined || (rang || 0) < rangs[nom]) { p[nom] = k; rangs[nom] = rang || 0; } };
+    c.forEach(function (t, k) {
+      var n = t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z ]/g, " ").replace(/ +/g, " ").trim();
+      // Montants dans une autre monnaie, frais : retenus seulement s'il n'y a rien d'autre.
+      var annexe = /\b(devise(?! du compte)|origine|frais|commission|tva)\b/.test(n) ? 2 : /\b(eur|euros?)\b/.test(n) ? 0 : 1;
+      if (/^date\b/.test(n)) prend(/valeur/.test(n) ? "valeur" : "date", k);
+      else if (/^(libelle|designation|description|intitule|nature|operation)\b/.test(n)) prend("libelle", k, /^libelle/.test(n) ? 0 : /^(nature|operation)/.test(n) ? 2 : 1);
+      else if (/^sens\b/.test(n)) prend("sens", k);
+      else if (/^(debit (ou )?credit|credit (ou )?debit|d (ou )?c|c (ou )?d)$/.test(n)) prend("sens", k, 1);
+      else if (/^montant\b.*(debit.*credit|credit.*debit)/.test(n)) prend("montant", k, annexe);
+      else if (/^(montant )?(au )?debit\b/.test(n)) prend("debit", k, annexe);
+      else if (/^(montant )?(au )?credit\b/.test(n)) prend("credit", k, annexe);
+      else if (/^montant\b/.test(n)) prend("montant", k, annexe);
+      else if (/^(compte (de )?)?contrepartie\b/.test(n)) prend("contrepartie", k);
+      else if (/^compte( comptable)?$/.test(n)) prend("compte", k);
+    });
+    // Colonne « Débit/Crédit » sans colonne « Montant » : elle porte le montant signé.
+    if (p.montant === undefined && rangs.sens === 1) { p.montant = p.sens; delete p.sens; }
+    if (p.date === undefined && p.valeur !== undefined) { p.date = p.valeur; delete p.valeur; }
+    if (p.debit !== undefined && p.credit !== undefined) { delete p.montant; delete p.sens; }
+    else if (p.montant !== undefined) { delete p.debit; delete p.credit; }
+    else return null;
+    return p.date === undefined || p.libelle === undefined ? null : p;
+  }
+  // Ordre historique : date, libellé, débit, crédit, contrepartie facultative. Un tel collage se lit colonne par colonne, comme avant.
+  // La 5e colonne est la contrepartie quel que soit son titre, sauf un titre d'export de banque (solde, devise, date).
+  function ordreSimple(p, c) {
+    if (p.date !== 0 || p.libelle !== 1 || p.debit !== 2 || p.credit !== 3) return false;
+    var reste = c.slice(5).some(function (x) { return x; });
+    return c.length < 5 || p.contrepartie === 4 || p.compte === 4 || !c[4] || (!reste && !/\b(solde|balance|devise|date|valeur)\b/i.test(c[4]));
+  }
+  // Date d'un export : heure à la suite et année sur deux chiffres comprises.
+  function dateReleve(t) {
+    var s = String(t || "").trim().replace(/[ T]\d{1,2}[:h]\d{2}.*$/, ""), d = /^(\d{1,2}[\/.\-]\d{1,2}[\/.\-])(\d{2})$/.exec(s);
+    return M.lireDate(d ? d[1] + "20" + d[2] : s);
+  }
+  // Ligne de solde ou de total, qui n'est pas une opération. « Solde facture 12 », « Solde de tout compte » ou « Total Energies » en sont.
+  function estSolde(t) {
+    var n = String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
+    return /^((ancien|nouveau) )?solde( (initial|final|precedent|anterieur|crediteur|debiteur|comptable|disponible|reporte|nouveau|ancien|(de |en )?(debut|fin)|(de |d )?(ouverture|cloture)|au \d|en euros?|en eur)\b.*)?$/.test(n) ||
+           /^(sous )?(total|totaux)( (general|periode|du mois|du releve|debits?|credits?|(des )?(mouvements|operations|debits|credits|ecritures))\b.*)?$/.test(n) || /^report( (a nouveau|precedent|solde))?$/.test(n);
+  }
+  function estMontant(t) { return /^[-+]?\d[\d\s.]*[,.]\d{1,2}(\s*(€|EUR))?$/i.test(t); }
+  // Montant d'un export de banque : signe plus, moins typographique ou placé après, et mention EUR.
+  function montantReleve(t) {
+    var s = String(t || "").replace(/\u2212/g, "-").replace(/\s*(EUR|€)\s*$/i, "").trim();
+    s = s.replace(/^\((.+)\)$/, "-$1");   // (1 200,00) : montant négatif
+    return /^[^-]+-$/.test(s) ? "-" + s.slice(0, -1).trim() : s.replace(/^\+\s*/, "");
+  }
+  // Rend les lignes sous la forme historique [date, libellé, débit, crédit, contrepartie], et les colonnes reconnues.
+  function lisReleve(texte, creditSortie) {
+    var sep = texte.indexOf(TAB) === -1 && texte.indexOf(";") !== -1 ? ";" : TAB;
+    var simple = function () { return { neuf: sep === ";", lignes: sep === ";" ? rangees(texte, sep) : texte.split(/\r?\n/).map(function (l, i) { return { no: i + 1, c: l.split(sep).map(function (x) { return x.trim(); }) }; }) }; };
+    var r = rangees(texte, sep), k = -1, p = null;
+    // Les titres précèdent la première opération.
+    r.some(function (x, i) { if (dateReleve(x.c[0])) return true; p = titresReleve(x.c); if (p) k = i; return !!p; });
+    if (!p || (sep === TAB && ordreSimple(p, r[k].c))) return simple();
+    var suite = r.slice(k + 1), valeurs = function (n) { return suite.map(function (x) { return x.c[n] || ""; }).filter(Boolean); };
+    // « Compte » : la contrepartie s'il porte des comptes du plan comptable, sinon le numéro du compte bancaire.
+    if (p.compte !== undefined && p.contrepartie === undefined && valeurs(p.compte).length && valeurs(p.compte).every(function (v) { return /^[1-7][0-9A-Z]{2,9}$/i.test(v); })) p.contrepartie = p.compte;
+    delete p.compte;
+    // Débits du sens « D » sans signe : un moins y est une annulation, pas une répétition du sens.
+    var sensDe = function (c) { var s = (c[p.sens] || "").replace(/\u2212/g, "-").toUpperCase(); return /^(D|DB|D[EÉ]BIT|-)$/.test(s) ? "D" : /^(C|CR|CR[EÉ]DIT|\+)$/.test(s) ? "C" : ""; };
+    var debitsNus = p.sens !== undefined && suite.some(function (x) { return sensDe(x.c) === "D" && /^\d/.test(montantReleve(x.c[p.montant])); });
+    // Colonne « Débit » écrite en négatif d'un bout à l'autre : le signe répète la colonne, il est retiré.
+    var debits = p.debit === undefined ? [] : r.slice(k + 1).map(function (x) { return montantReleve(x.c[p.debit]); }).filter(function (v) { return v && M.centimes(v) !== 0; });
+    var negatif = debits.length && debits.every(function (v) { return v.charAt(0) === "-"; });
+    return { p: p, neuf: true, titres: r[k].c, lignes: suite.map(function (x) {
+      var c = x.c, sortie, entree, v;
+      if (!c.join("")) return { no: x.no, c: [""] };
+      if (p.montant !== undefined) {
+        v = montantReleve(c[p.montant]);
+        var sens = p.sens === undefined ? "" : sensDe(c), moins = v.charAt(0) === "-", refus = "";
+        if (v && p.sens !== undefined && !sens) refus = "le sens « " + (c[p.sens] || "") + " » n'est ni D, ni C, ni −, ni +";
+        else if (sens && moins && (sens === "C" || debitsNus)) refus = "le montant " + v + " porte un signe moins, à l'inverse de son sens « " + c[p.sens] + " »";
+        var sort = sens ? sens === "D" : moins;
+        v = v.replace(/^-\s*/, "");
+        sortie = sort ? v : ""; entree = sort ? "" : v;
+        return { no: x.no, refus: refus, montant: sens ? "" : sort ? "-" : "+", c: [c[p.date], c[p.libelle] || "", creditSortie ? entree : sortie, creditSortie ? sortie : entree, c[p.contrepartie] || ""] };
+      }
+      return { no: x.no, c: [c[p.date], c[p.libelle] || "", negatif ? montantReleve(c[p.debit]).replace(/^-\s*/, "") : montantReleve(c[p.debit]), montantReleve(c[p.credit]), c[p.contrepartie] || ""] };
+    }) };
+  }
+  // Cadre « Colonnes reconnues » : ce que l'outil a compris de la ligne de titres, à contrôler d'un coup d'œil.
+  function montreColonnes(r) {
+    var bloc = $("colonnesLues"), p = r.p;
+    bloc.hidden = !p;
+    if (!p) { bloc.textContent = ""; return; }
+    var lignes = [["Date", p.date], ["Libellé", p.libelle], ["Débit", p.debit], ["Crédit", p.credit], ["Montant", p.montant], ["Sens", p.sens], ["Contrepartie", p.contrepartie]].filter(function (l) { return l[1] !== undefined; })
+      .map(function (l) { return [l[0], "« " + r.titres[l[1]] + " »" + (l[0] === "Montant" && p.sens === undefined ? " : − sortie, + entrée" : "")]; });
+    var lues = Object.keys(p).filter(function (n) { return n !== "valeur"; }).map(function (n) { return p[n]; });
+    var reste = r.titres.filter(function (t, k) { return t && lues.indexOf(k) === -1; });
+    if (reste.length) lignes.push(["Non reprises", reste.join(", ")]);
+    var signature = JSON.stringify(lignes);
+    if (bloc.dataset.lu === signature && bloc.firstChild) return;   // pas d'annonce répétée à chaque frappe
+    bloc.dataset.lu = signature;
+    bloc.innerHTML = "<b>Colonnes reconnues</b><dl></dl>";
+    lignes.forEach(function (l) {
+      var a = document.createElement("dt"), b = document.createElement("dd");
+      a.textContent = l[0]; b.textContent = l[1];
+      bloc.lastChild.appendChild(a); bloc.lastChild.appendChild(b);
+    });
+  }
+
   var dernier = null;
   window.donneesExcel = function () { return dernier; };   // classeur Excel (excel-methodes.js)
   function calcule() {
@@ -147,18 +298,29 @@
     var creditSortie = $("sens").value === "credit";
     $("banque").classList.toggle("erreur", !banque);
 
-    var alertes = [], ops = [], parDate = {}, ignorees = 0, nbDefaut = 0, signes = [], positives = 0;
-    $("source").value.split(/\r?\n/).forEach(function (ligne, i) {
-      if (!ligne.trim()) return;
-      var c = ligne.split(TAB).map(function (x) { return x.trim(); });
-      var d = M.lireDate(c[0]);
+    var alertes = [], ops = [], parDate = {}, ignorees = [], soldes = [], doubles = [], refusees = [], nbDefaut = 0, signes = [], positives = 0;
+    var releve = lisReleve($("source").value, creditSortie), sansMontant = 0, signesVus = "";
+    montreColonnes(releve);
+    releve.lignes.forEach(function (x) {
+      var c = x.c, i = x.no - 1;
+      if (!c.join("")) return;
+      var d = releve.neuf ? dateReleve(c[0]) : M.lireDate(c[0]);
       // Comme dans le classeur, une ligne sans date valide (titres, totaux) est ignorée.
-      if (!d) { if (!/^date$/i.test(c[0])) ignorees++; return; }
+      if (!d) { if (!/^date$/i.test(c[0])) ignorees.push(i + 1); return; }
+      // Export reconnu : une ligne datée sans montant (solde, message de la banque) n'est pas une opération.
+      if (releve.p && !c[2] && !c[3]) { sansMontant++; return; }
+      if (x.refus) { alertes.push("Ligne " + (i + 1) + " ignorée : " + x.refus + "."); return; }
+      // Solde, total : écarté d'un export reconnu ; un ancien collage garde son résultat, avec une alerte.
+      if (estSolde(c[1]) && (c[2] || c[3])) { soldes.push(i + 1); if (releve.neuf) return; }
+      if (x.montant && signesVus.indexOf(x.montant) === -1) signesVus += x.montant;
       var deb = M.centimes(c[2] || ""), cre = M.centimes(c[3] || "");
       if (isNaN(deb) || isNaN(cre)) {
         alertes.push("Ligne " + (i + 1) + " ignorée : " + M.refusMontants(c[2], c[3]) + ".");
         return;
       }
+      if (deb && cre) { doubles.push(i + 1); if (releve.neuf) return; }
+      var contrepartie = c[4] || "";
+      if (estMontant(contrepartie)) { refusees.push(i + 1); contrepartie = ""; }
       // Certaines banques mettent un signe moins devant les sorties : le montant est pris sans son signe. Un moins dans la colonne
       // des entrées peut être une sortie ou une correction : la ligne est laissée de côté.
       var sortie = creditSortie ? cre : deb, entree = creditSortie ? deb : cre;
@@ -172,14 +334,23 @@
       var cle = d.a * 10000 + d.m * 100 + d.j;
       parDate[cle] = (parDate[cle] || 0) + 1;
       var piece = prefixe + String(d.a).slice(-2) + M.deux(d.m) + M.deux(d.j) + "-" + M.deux(parDate[cle]);
-      if (!c[4]) nbDefaut++;
+      if (!contrepartie) nbDefaut++;
       ops.push({
-        cle: cle, rang: parDate[cle], date: M.dateFr(d), piece: piece, libelle: c[1] || "", contrepartie: c[4] || defaut,
+        cle: cle, rang: parDate[cle], date: M.dateFr(d), piece: piece, libelle: c[1] || "", contrepartie: contrepartie || defaut,
         // Par défaut, le débit du relevé est une sortie d'argent ; sinon c'est le crédit.
         entree: entree, sortie: sortie
       });
     });
-    if (ignorees) alertes.push(ignorees + " ligne" + (ignorees > 1 ? "s" : "") + " sans date valide ignorée" + (ignorees > 1 ? "s" : "") + ".");
+    // « ligne 4 », « lignes 4, 7 »
+    var nomme = function (l) { return "ligne" + (l.length > 1 ? "s " : " ") + l.slice(0, 10).join(", ") + (l.length > 10 ? "…" : ""); };
+    var suiteDe = releve.neuf ? " : aucune écriture créée." : " : écriture créée quand même. Retirez-la du relevé si ce n'est pas une opération.";
+    if (ignorees.length) alertes.push(ignorees.length + " ligne" + (ignorees.length > 1 ? "s" : "") + " sans date valide ignorée" + (ignorees.length > 1 ? "s" : "") + " (" + nomme(ignorees) + ").");
+    if (soldes.length) alertes.push("Solde ou total, pas une opération (" + nomme(soldes) + ")" + suiteDe);
+    if (doubles.length) alertes.push("Débit et crédit remplis à la fois (" + nomme(doubles) + ")" + suiteDe);
+    if (refusees.length) alertes.push("Contrepartie refusée, c'est un montant et non un compte (" + nomme(refusees) + ") : le compte " + defaut + " est utilisé.");
+
+    if (sansMontant) alertes.push(sansMontant + " ligne" + (sansMontant > 1 ? "s datées" : " datée") + " sans montant laissée" + (sansMontant > 1 ? "s" : "") + " de côté.");
+    if (signesVus.length === 1 && ops.length > 1) alertes.push("Tous les montants ont le même signe : chaque opération est lue comme une " + (signesVus === "+" ? "entrée" : "sortie") + " d'argent. Vérifiez avec le solde du relevé.");
 
     if (signes.length) {
       var col = creditSortie ? "crédit" : "débit", pl = signes.length > 1;
@@ -198,7 +369,9 @@
 
     var blocage = "";
     if (!banque) { blocage = "Renseignez le compte de banque."; ecritures = []; }
-    else if (!ops.length) blocage = "Collez le relevé dans le cadre « Relevé ».";
+    else if (!ops.length) blocage = !$("source").value.trim() ? "Collez le relevé dans le cadre « Relevé »."
+      : releve.p ? "Aucune opération lue : vérifiez les dates (JJ/MM/AAAA) et les montants sous la ligne de titres."
+      : "Aucune opération lue dans le collage. Ajoutez une ligne de titres qui nomme les colonnes, par exemple « Date », « Libellé » et « Montant », ou « Débit » et « Crédit ».";
 
     $("nbLues").textContent = ops.length;
     $("nbDefaut").textContent = nbDefaut;

@@ -338,7 +338,8 @@ html.theme-sombre #contenu { --consomme: color-mix(in srgb, var(--attention) 80%
   function euros(c) { return M.affiche(c).replace("-", "−") + " €"; }
   function signe(c) { return (c > 0 ? "+" : "") + euros(c); }
   function pluriel(n, un, des) { return n.toLocaleString("fr-FR") + " " + (n > 1 ? des : un); }
-  function op(m, lib, premier, dont) { var l = premier ? ["", lib, m] : [m < 0 ? "−" : "+", lib, Math.abs(m)]; if (dont) l.push(dont); return l; }
+  // Le signe est toujours dans la colonne de gauche, première ligne comprise : l'addition se lit d'un seul coup d'œil.
+  function op(m, lib, premier, dont) { var l = [m < 0 ? "−" : premier ? "" : "+", lib, Math.abs(m)]; if (dont) l.push(dont); return l; }
   function nomCompte(l) { return l.c + (l.lib ? " " + l.lib : ""); }
 
   // ---------- Rendu ----------
@@ -431,7 +432,7 @@ html.theme-sombre #contenu { --consomme: color-mix(in srgb, var(--attention) 80%
     });
     pose({ icone: S, nom: r.sansAN ? "Variation de la trésorerie" : "Trésorerie à l'arrivée", montant: r.sansAN ? T0.variation : T0.cloture, solde: !r.sansAN, piste: {
       titre: r.sansAN ? "Variation de la trésorerie" : "Trésorerie à l'arrivée", sources: (r.sansAN ? [] : ["e.depart"]).concat(r.etapes.map(function (e) { return "e." + e.cle; })),
-      lignes: (r.sansAN ? [] : [["", "Trésorerie au départ", T0.ouverture]]).concat(r.etapes.map(function (e, i) { return op(e.montant, e.nom, r.sansAN && !i); })).concat([["=", r.sansAN ? "Variation de la trésorerie" : "Trésorerie à l'arrivée", r.sansAN ? T0.variation : T0.cloture]]) } });
+      lignes: (r.sansAN ? [] : [op(T0.ouverture, "Trésorerie au départ", true)]).concat(r.etapes.map(function (e, i) { return op(e.montant, e.nom, r.sansAN && !i); })).concat([["=", r.sansAN ? "Variation de la trésorerie" : "Trésorerie à l'arrivée", r.sansAN ? T0.variation : T0.cloture]]) } });
     M.navigationFleches(ul, ".a-piste");
   }
   // ---------- Tableau pour la plaquette ----------
@@ -523,7 +524,7 @@ html.theme-sombre #contenu { --consomme: color-mix(in srgb, var(--attention) 80%
     r.etapes.forEach(function (e, i) {
       var avant = cumul; cumul += e.montant;
       ligne(e.numero + ". " + e.nom, e.cle === "resultat" ? "7 moins 6" : e.seul ? e.postes[0].comptes : "", e.montant, Object.assign(pisteEtape(e, ""), { cle: "t." + e.cle }), cumul,
-        i ? { titre: "Cumul après « " + e.nom + " »", cle: "c." + e.cle, sources: [i > 1 ? "c." + avantE : "t.resultat", "t." + e.cle], lignes: [["", i > 1 ? "Cumul précédent" : "Résultat", avant], op(e.montant, e.nom), ["=", "Cumul", cumul]] } : null,
+        i ? { titre: "Cumul après « " + e.nom + " »", cle: "c." + e.cle, sources: [i > 1 ? "c." + avantE : "t.resultat", "t." + e.cle], lignes: [op(avant, i > 1 ? "Cumul précédent" : "Résultat", true), op(e.montant, e.nom), ["=", "Cumul", cumul]] } : null,
         (i ? "etape" : "fort") + (e.cle === "aclasser" ? " doute" : ""));
       if (!e.seul) e.postes.forEach(function (p) { ligne(p.nom, p.comptes, p.montant, { titre: p.nom, cle: "p." + p.cle, lignes: pistePoste(p) }, null, null, "poste"); });
       avantE = e.cle;
@@ -531,7 +532,7 @@ html.theme-sombre #contenu { --consomme: color-mix(in srgb, var(--attention) 80%
     ligne("Variation de la trésorerie", "51, 53, 54" + (r.vmp ? ", 50" : ""), T0.variation, { titre: "Variation de la trésorerie, lue dans ses comptes", cle: "variation", lignes: T0.comptes.map(function (x, i) { return op(x.m, nomCompte(x), !i); }).concat([["=", "Variation de la trésorerie", T0.variation]]) }, null, null, "fort");
     if (!r.sansAN) {
       ligne("Trésorerie au départ", "à-nouveaux", T0.ouverture, Object.assign(pisteDepart(), { cle: "t0" }), null, null, "");
-      ligne("Trésorerie à l'arrivée", "soldes", T0.cloture, { titre: "Trésorerie à l'arrivée", cle: "t1", sources: ["t0", "variation"], lignes: [["", "Trésorerie au départ", T0.ouverture], op(T0.variation, "Variation de la trésorerie"), ["=", "Trésorerie à l'arrivée", T0.cloture]] }, null, null, "fort");
+      ligne("Trésorerie à l'arrivée", "soldes", T0.cloture, { titre: "Trésorerie à l'arrivée", cle: "t1", sources: ["t0", "variation"], lignes: [op(T0.ouverture, "Trésorerie au départ", true), op(T0.variation, "Variation de la trésorerie"), ["=", "Trésorerie à l'arrivée", T0.cloture]] }, null, null, "fort");
       Array.prototype.slice.call(corps.rows, -2).forEach(function (tr) { tr.cells[3].textContent = tr.cells[3].textContent.replace(/^\+/, ""); });
     }
     M.navigationFleches(corps, ".a-piste");
@@ -565,7 +566,7 @@ html.theme-sombre #contenu { --consomme: color-mix(in srgb, var(--attention) 80%
   function pisteCompte(p, x) {
     if (p.cle === "tresorerie") return { titre: "Mouvement de la période", lignes: [["", "Débits de la période", x.d], ["−", "Crédits de la période", x.k], ["=", "Effet", x.m]] };
     if (x.charge) return { titre: "À retirer du résultat", lignes: [["", "Débits", x.d], ["−", "Crédits", x.k], ["=", "Effet", x.m]], note: x.contre ? "Contrepartie d'une dotation ou d'une reprise. Le compte est compté dans la trésorerie : elle n'est plus à retirer du résultat." : x.m > 0 ? "Cette charge a baissé le résultat sans sortir d'argent : elle est rajoutée." : "Ce produit a augmenté le résultat sans entrée d'argent, ou il est compté dans un autre poste : il est retiré." };
-    if (x.nature) return { titre: "Part du compte " + x.c, lignes: [["", x.lib, x.m], ["=", "Effet", x.m]], note: "Montant relevé écriture par écriture. Le reste du compte est dans un autre poste." };
+    if (x.nature) return { titre: "Part du compte " + x.c, lignes: [op(x.m, x.lib, true), ["=", "Effet", x.m]], note: "Montant relevé écriture par écriture. Le reste du compte est dans un autre poste." };
     var l = [["", "Crédits de la période", x.k], ["−", "Débits de la période", x.d]], autre = x.m - (x.k - x.d) - x.neutre;
     if (x.neutre) l.push(op(x.neutre, "Part comptée dans un autre poste"));
     if (autre) l.push(op(autre, x.part === "r" ? "Remboursements, comptés à part" : "Sommes reçues, comptées à part"));
@@ -623,7 +624,7 @@ html.theme-sombre #contenu { --consomme: color-mix(in srgb, var(--attention) 80%
       [nom, a, b, e, etat].forEach(function (td, i) { if (i) td.setAttribute("data-nom", ["Recalculé", "Lu dans les comptes", "Écart", "Résultat"][i - 1]); tr.appendChild(td); }); corps.appendChild(tr);
       if (x.etat === "sans") { a.textContent = b.textContent = e.textContent = "—"; return; }
       M.pisteCalcul(a, { contexte: "Recoupement", titre: x.nom, lignes: x.lignes.map(function (l, i) { return op(l[1], l[0], !i); }).concat([["=", x.nomRecalcul, x.total]]) });
-      M.pisteCalcul(e, { contexte: "Recoupement", titre: "Écart, " + x.nom.toLowerCase(), lignes: [["", x.nomRecalcul, x.total], op(-x.attendu, x.nomTotal), ["=", "Écart", x.ecart]] });
+      M.pisteCalcul(e, { contexte: "Recoupement", titre: "Écart, " + x.nom.toLowerCase(), lignes: [op(x.total, x.nomRecalcul, true), op(-x.attendu, x.nomTotal), ["=", "Écart", x.ecart]] });
     });
     M.navigationFleches(corps, ".a-piste");
   }

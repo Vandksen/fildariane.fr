@@ -29,6 +29,7 @@
 /* Ligne de l'exercice choisi dans le plan de reprise. */
 #plan tr.courant td { color: var(--blue-texte); font-weight: 700; }
 #plan tr.avant td { color: var(--muted); }
+#plan td small { display: block; margin-top: 2px; font-weight: 400; color: var(--muted); }
 </style>
 </head>
 <body>
@@ -112,6 +113,10 @@
           <div class="champ non" hidden>
             <label for="inalien">Durée d'inaliénabilité<span class="aide">En années ; vide : pas de clause</span></label>
             <input id="inalien" type="text" inputmode="numeric">
+          </div>
+          <div class="champ">
+            <label for="sortie">Date de sortie du bien<span class="aide">Facultatif : vente ou mise au rebut</span></label>
+            <input id="sortie" type="date">
           </div>
         </section>
 
@@ -221,7 +226,7 @@
   "use strict";
   var M = window.MiniOutils, $ = M.$, S = window.MoteurSubventions;
   var ids = ["dossier", "organisme", "montant", "attribution", "statut", "cptTiers", "type", "bien", "debut",
-             "cout", "duree", "inalien", "cloture", "piece", "cpt131", "cpt139", "cpt747"];
+             "cout", "duree", "inalien", "sortie", "cloture", "piece", "cpt131", "cpt139", "cpt747"];
   var note = "";
   var dernier = null;   // dernier calcul valide, repris par le justificatif PDF
 
@@ -242,19 +247,22 @@
 
     var montant = M.centimes(v.montant), cout = non ? 0 : M.centimes(v.cout);
     var duree = entier(v.duree), inalien = entier(v.inalien);
-    var dAttr = M.lireDate(v.attribution), dDebut = M.lireDate(v.debut), dClot = M.lireDate(v.cloture);
+    var dAttr = M.lireDate(v.attribution), dDebut = M.lireDate(v.debut), dClot = M.lireDate(v.cloture), dSortie = M.lireDate(v.sortie);
+    var sortieFausse = !dSortie && (!!v.sortie || $("sortie").validity.badInput);
     $("montant").classList.toggle("erreur", isNaN(montant) || montant < 0);
     $("cout").classList.toggle("erreur", isNaN(cout) || cout < 0);
     $("duree").classList.toggle("erreur", isNaN(duree));
     $("inalien").classList.toggle("erreur", isNaN(inalien));
     $("debut").classList.toggle("erreur", !dDebut);
     $("cloture").classList.toggle("erreur", !dClot);
+    $("sortie").classList.toggle("erreur", sortieFausse || !!dSortie && (dDebut && S.compare(dSortie, dDebut) < 0 || dAttr && S.compare(dSortie, dAttr) < 0));
 
     var r = null;
     if (isNaN(montant) || isNaN(cout) || isNaN(duree) || isNaN(inalien)) blocage = "Un montant ou une durée n'est pas un nombre valide.";
+    else if (sortieFausse) blocage = "La date de sortie du bien n'est pas une date valide.";
     else {
       r = S.calcule({ subvention: montant, type: non ? "non" : "amortissable", cout: cout, duree: duree,
-                      inalienabilite: inalien, debut: dDebut, cloture: dClot, attribution: dAttr });
+                      inalienabilite: inalien, debut: dDebut, cloture: dClot, attribution: dAttr, sortie: dSortie });
       if (r.erreur) { blocage = r.erreur; r = null; }
     }
 
@@ -267,18 +275,28 @@
 
     if (r) {
       if (!non && montant > cout) alertes.push("La subvention dépasse le coût du bien : vérifiez les montants, ou la part de la subvention qui finance ce bien.");
-      if (non && !inalien) alertes.push("Pas de clause d'inaliénabilité : la subvention est reprise par dixièmes, un dixième par exercice, sans prorata la première année (PCG, art. 312-1, 2°).");
+      if (non && !inalien) alertes.push("Pas de clause d'inaliénabilité : la subvention est reprise par dixièmes, un dixième par exercice, sans prorata la première année (PCG, art. 312-1, 2°). Pour l'impôt, l'étalement porte sur les dix années qui suivent celle de l'attribution : un retraitement peut être nécessaire.");
       if (r.rattrapage) alertes.push("Subvention attribuée après la mise en service : les reprises de " + r.rattrapage.nb +
         (r.rattrapage.nb > 1 ? " exercices passés" : " exercice passé") + ", soit " + euros(r.rattrapage.montant) +
         ", sont reprises sur l'exercice d'attribution. Le PCG ne tranche pas ce cas : à vérifier.");
+      if (r.sortie && r.sortie.solde) {
+        alertes.push("Bien sorti le " + M.dateFr(r.sortie.date) + " : le reste de la subvention, soit " + euros(r.sortie.solde) + ", est repris sur l'exercice clos le " + M.dateFr(r.sortie.cloture) +
+          ". En cas de cession, il est compris dans le bénéfice imposable de l'exercice, sauf régime spécial d'apport ou de fusion (BOI-BIC-PDSTK-10-30-10-20, § 130). Le PCG n'a pas de règle expresse pour la sortie du bien : à valider pour les comptes, surtout pour une mise au rebut.");
+      }
+      if (r.sortie) {
+        alertes.push("Vérifiez dans la convention si la sortie du bien oblige à rembourser une part de la subvention.");
+      }
+      if (r.sortieApres) alertes.push("La subvention est entièrement reprise avant la sortie du bien : la date de sortie ne change rien au plan.");
       if (!dAttr) alertes.push("Renseignez la date d'attribution pour placer l'écriture de constatation de la subvention.");
 
       // Ligne de l'exercice choisi.
       var courant = null;
       r.lignes.forEach(function (l) { if (S.compare(l.cloture, dClot) === 0) courant = l; });
-      var somme = 0;
+      var somme = 0, dotations = 0;
       r.lignes.forEach(function (l) {
         somme += l.reprise;
+        dotations += l.dotation || 0;
+        if (l.sortie) { lignesSortie(corps, l, l === courant, { montant: montant, cout: cout, duree: duree, non: non, r: r }); return; }
         var tr = document.createElement("tr");
         tr.className = (l === courant ? "courant" : "") + (l.avant ? " avant" : "");
         [[M.dateFr(l.cloture), ""], [l.dotation === null ? "—" : M.affiche(l.dotation), "droite"],
@@ -294,13 +312,14 @@
       });
       var tot = document.createElement("tr");
       tot.className = "debut";
-      [["Total", ""], [non ? "—" : M.affiche(cout), "droite"], [M.affiche(somme), "droite"], ["", ""], ["", ""]].forEach(function (c) {
+      [["Total", ""], [non ? "—" : M.affiche(dotations), "droite"], [M.affiche(somme), "droite"], ["", ""], ["", ""]].forEach(function (c) {
         var td = document.createElement("td");
         td.textContent = c[0];
         td.className = c[1];
         tot.appendChild(td);
       });
       corps.appendChild(tot);
+      M.navigationFleches(corps, ".a-piste");
       $("sommeReprises").textContent = euros(somme);
       $("repriseExo").textContent = courant ? euros(courant.reprise) : "—";
 
@@ -308,7 +327,7 @@
       var debutExo = S.clotureAnnee(dClot.a - 1, dClot);   // clôture précédente (29/02 compris)
       var attribueDansExo = dAttr && S.compare(dAttr, dClot) <= 0 && S.compare(dAttr, debutExo) > 0;
       var date = M.dateFr(dClot), organisme = v.organisme ? " " + v.organisme : "";
-      var piece = v.piece || M.code6(["subvention", v.montant, v.attribution, v.debut, v.cout, v.duree, v.inalien, v.cloture].join("|"));
+      var piece = v.piece || M.code6(["subvention", v.montant, v.attribution, v.debut, v.cout, v.duree, v.inalien, v.cloture].concat(v.sortie || []).join("|"));
       var exo = dClot.a;
       if (recevoir && attribueDansExo) {
         if (!v.cptTiers) alertes.push("Renseignez le compte de l'organisme : la subvention à recevoir n'est pas constatée.");
@@ -318,7 +337,7 @@
         }
       }
       if (courant && courant.reprise) {
-        var lib = "Reprise subvention" + organisme + " " + exo + (courant.rattrapage ? " (dont rattrapage)" : "");
+        var lib = (courant.sortie && courant.sortie.solde ? "Reprise et solde subvention" : "Reprise subvention") + organisme + " " + exo + (courant.rattrapage ? " (dont rattrapage)" : "");
         ecritures.push({ date: date, piece: piece, compte: v.cpt139, libelle: lib, debit: courant.reprise, credit: null, debut: !ecritures.length });
         ecritures.push({ date: date, piece: piece, compte: v.cpt747, libelle: lib, debit: null, credit: courant.reprise });
       }
@@ -346,16 +365,19 @@
                : "Bien amortissable d'un coût d'entrée de " + M.affiche(cout) + " Euros HT, mis en service le " + M.dateFr(dDebut) +
                  ", amorti en linéaire sur " + duree + " ans. La subvention est reprise au même rythme que l'amortissement (PCG, art. 312-1, 1°) : " +
                  "reprise de l'exercice = " + M.affiche(montant) + " × dotation de l'exercice / " + M.affiche(cout) + ". " +
-                 "Premier exercice clos le " + M.dateFr(p0.cloture) + " : " + r.joursPremier + " jours sur 360, dotation " + M.affiche(p0.dotation) +
-                 " Euros, reprise " + M.affiche(p0.reprise) + " Euros" + (r.joursPremier < 360 ? " ; le plan compte un exercice de plus que la durée, pour le reliquat" : "") + ". ") +
+                 "Premier exercice clos le " + M.dateFr(p0.cloture) + " : " + (p0.sortie ? p0.sortie.jours : r.joursPremier) + " jours sur 360, dotation " + M.affiche(p0.dotation) +
+                 " Euros, reprise " + M.affiche(p0.sortie ? p0.sortie.reprise : p0.reprise) + " Euros" + (r.joursPremier < 360 && !r.sortie ? " ; le plan compte un exercice de plus que la durée, pour le reliquat" : "") + ". ") +
              "Plan sur " + r.nbExercices + " exercices, jusqu'à la clôture du " + M.dateFr(r.lignes[r.lignes.length - 1].cloture) + ". " +
+             (r.sortie ? "Bien sorti le " + M.dateFr(r.sortie.date) + " : reprise de " + M.affiche(r.sortie.reprise) + " Euros jusqu'à la sortie" +
+                         (non ? "" : " (" + r.sortie.jours + " jours sur 360)") + (!r.sortie.solde ? ", sans solde à reprendre. " : ", puis solde de " + M.affiche(r.sortie.solde) + " Euros repris sur l'exercice clos le " + M.dateFr(r.sortie.cloture) + ". " +
+                         "En cas de cession, ce solde est compris dans le bénéfice imposable (BOI-BIC-PDSTK-10-30-10-20, § 130). ") : "") +
              (courant ? "Exercice clos le " + date + " : reprise de " + M.affiche(courant.reprise) + " Euros au crédit du compte " + v.cpt747 +
                         " par le débit du compte " + v.cpt139 + (courant.avant ? "" : ", subvention nette restant en capitaux propres " + M.affiche(courant.nette) + " Euros") + ". " : "") +
              (courant && courant.derniere ? "Dernier exercice du plan : les comptes " + v.cpt131 + " et " + v.cpt139 + " sont soldés l'un par l'autre. " : "") +
              "La subvention ne réduit pas le coût du bien (PCG, art. 213-6).";
 
       dernier = { dossier: v.dossier, organisme: v.organisme, bien: v.bien, montant: montant, cout: cout, non: non, duree: duree,
-                  inalien: inalien, attribution: dAttr, debut: dDebut, cloture: dClot, r: r, courant: courant, somme: somme, ecritures: ecritures };
+                  inalien: inalien, attribution: dAttr, debut: dDebut, cloture: dClot, r: r, courant: courant, somme: somme, dotations: dotations, ecritures: ecritures };
     }
 
     note = M.aLaLigne(note);
@@ -364,6 +386,45 @@
     $("pdf").disabled = !dernier;
     $("etatNote").textContent = "";
     M.rendre(ecritures, blocage, alertes);
+  }
+
+  // Exercice de la sortie, sur deux lignes : la reprise jusqu'à la sortie, puis le solde.
+  function lignesSortie(corps, l, courante, d) {
+    var s = l.sortie, k = d.r.lignes.indexOf(l), avant = s.cumul - s.reprise;
+    var quand = M.dateFr(s.date), contexte = "Exercice clos le " + M.dateFr(l.cloture);
+    function ligne(nom, detail, cellules) {
+      var tr = document.createElement("tr"), td = document.createElement("td"), petit = document.createElement("small");
+      if (courante) tr.className = "courant";
+      td.textContent = nom;
+      petit.textContent = detail;
+      td.appendChild(petit);
+      tr.appendChild(td);
+      cellules.forEach(function (c) {
+        var t = document.createElement("td"), m = document.createElement("span");
+        t.className = "droite";
+        if (!c) t.textContent = "—";
+        else {
+          m.textContent = M.affiche(c[1]);
+          t.appendChild(m);
+          M.pisteCalcul(m, { contexte: contexte, titre: c[0], lignes: c[2].concat([["=", c[0], c[1]]]), note: c[3] });
+        }
+        tr.appendChild(t);
+      });
+      corps.appendChild(tr);
+    }
+    var cumDot = l.cumulDotation, dejaDot = cumDot - (l.dotation || 0);
+    ligne(M.dateFr(l.cloture), "jusqu'au " + quand, [
+      d.non ? null : ["Dotation du bien", l.dotation, [["", "Amortissements cumulés à la sortie", cumDot], ["−", "Amortissements déjà passés", dejaDot]],
+        "Cumul à la sortie : " + M.affiche(d.cout) + " ÷ " + d.duree + " ans × " + s.joursTotal + " jours ÷ 360, dont " + s.jours + " jours sur cet exercice."],
+      ["Reprise", s.reprise, [["", "Reprises cumulées à la sortie", s.cumul], ["−", "Reprises des exercices précédents", avant]],
+        d.non ? "Cumul : " + M.affiche(d.montant) + " × " + (k + 1) + " ÷ " + d.r.base + " exercices, sans prorata."
+              : "Cumul à la sortie : " + M.affiche(d.montant) + " × " + M.affiche(cumDot) + " ÷ " + M.affiche(d.cout) + "."],
+      ["Cumul en 139", s.cumul, [["", "Reprises des exercices précédents", avant], ["+", "Reprise jusqu'à la sortie", s.reprise]]],
+      ["Subvention nette", s.solde, [["", "Subvention", d.montant], ["−", "Cumul en 139", s.cumul]]]]);
+    if (s.solde) ligne("Solde", "sortie du " + quand, [null,
+      ["Solde à la sortie", s.solde, [["", "Subvention", d.montant], ["−", "Reprises cumulées à la sortie", s.cumul]]],
+      ["Cumul en 139", d.montant, [["", "Reprises cumulées à la sortie", s.cumul], ["+", "Solde à la sortie", s.solde]]],
+      ["Subvention nette", 0, [["", "Subvention", d.montant], ["−", "Cumul en 139", d.montant]]]]);
   }
 
   $("copierNote").addEventListener("click", function () {
@@ -387,21 +448,28 @@
       f.ligne("Type de bien", "Amortissable, linéaire").ligne("Date de mise en service", M.dateFr(d.debut));
       f.ligne("Coût d'entrée HT", euros(d.cout)).ligne("Durée d'amortissement", d.duree + " ans");
     }
+    if (d.r.sortie) f.ligne("Date de sortie du bien", M.dateFr(d.r.sortie.date));
     f.total("Subvention", euros(d.montant));
     f.section("Plan de reprise");
     f.tableau([{ nom: "Clôture", largeur: 80 }, { nom: "Dotation du bien", largeur: 105, droite: true }, { nom: "Reprise", largeur: 100, droite: true },
                { nom: "Cumul en 139", largeur: 105, droite: true }, { nom: "Subvention nette", largeur: 109, droite: true }],
-              d.r.lignes.map(function (l) {
-                var c = [M.dateFr(l.cloture), l.dotation === null ? "—" : M.affiche(l.dotation), M.affiche(l.reprise),
+              d.r.lignes.reduce(function (t, l) {
+                // Exercice de la sortie : reprise jusqu'à la sortie, puis solde.
+                var s = l.sortie;
+                return t.concat(s ? [{ cloture: l.cloture, dotation: l.dotation, reprise: s.reprise, cumul: s.cumul, nette: s.solde, gras: l === d.courant }].concat(!s.solde ? [] : { nom: "Solde, sortie", dotation: null, reprise: s.solde, cumul: d.montant, nette: 0, gras: l === d.courant }) : [l]);
+              }, []).map(function (l) {
+                var c = [l.nom || M.dateFr(l.cloture), l.dotation === null ? "—" : M.affiche(l.dotation), M.affiche(l.reprise),
                          l.avant ? "—" : M.affiche(l.cumul), l.nette === null ? "—" : M.affiche(l.nette)];
-                c.gras = l === d.courant;
+                c.gras = l.gras || l === d.courant;
                 return c;
-              }).concat([(function () { var c = ["Total", d.non ? "—" : M.affiche(d.cout), M.affiche(d.somme), "", ""]; c.gras = true; return c; })()]));
+              }).concat([(function () { var c = ["Total", d.non ? "—" : M.affiche(d.dotations), M.affiche(d.somme), "", ""]; c.gras = true; return c; })()]));
     f.texte(d.non
       ? "Bien non amortissable : la subvention est reprise sur la durée d'inaliénabilité prévue au contrat ; à défaut de clause, un dixième de la subvention par exercice (PCG, art. 312-1, 2°)."
       : "Bien amortissable : la subvention est reprise sur la même durée et au même rythme que l'amortissement du bien (PCG, art. 312-1, 1°). " +
         "Reprise de l'exercice = subvention × dotation de l'exercice / coût d'entrée. Amortissement linéaire, premier exercice au prorata des jours sur une année de 360 jours. " +
         "Les arrondis portent sur les cumuls, pour que la somme des reprises égale la subvention au centime.");
+    if (d.r.sortie) f.texte("Bien sorti le " + M.dateFr(d.r.sortie.date) + " : la subvention est reprise jusqu'à la sortie" + (d.non ? "" : ", au prorata de " + d.r.sortie.jours + " jours sur 360") +
+      (!d.r.sortie.solde ? ". Il ne reste pas de solde à reprendre." : ", puis le solde de " + euros(d.r.sortie.solde) + " est repris sur le même exercice. En cas de cession, ce solde est compris dans le bénéfice imposable (BOI-BIC-PDSTK-10-30-10-20, § 130). Le PCG n'a pas de règle expresse pour la sortie du bien."));
     f.texte("Comptes : la subvention est créditée au compte 131 ; chaque reprise débite le compte 139 par le crédit du compte 747 ; en fin de plan, les comptes 131 et 139 sont soldés l'un par l'autre. " +
             "La subvention ne réduit pas le coût du bien (PCG, art. 213-6). Ligne en gras : exercice clos le " + M.dateFr(d.cloture) + ".");
     if (d.ecritures.length) f.ecritures(d.ecritures, M.affiche);

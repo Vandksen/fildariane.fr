@@ -94,5 +94,14 @@ verifie("achat de terrain : hors de l'alerte sur les travaux", T.analyse(fec([["
 verifie("trois parts égales : le total est conservé", T.repartit(10000, [{ parts: 1 }, { parts: 1 }, { parts: 1 }], 3).reduce(function (s, x) { return s + x; }, 0), 10000);
 verifie("déficit réparti", T.repartit(-10000, [{ parts: 75 }, { parts: 25 }], 100), [-7500, -2500]);
 
+// 60. Annexe 2 et lignes 111 à 114 de la 2044
+verifie("2044 : bénéfice, arrondi à l'euro", T.report2044([891000, 235540, 108060]), { l111: 8910, l112: 2355, l113: 1081, l114: 5474 });
+verifie("2044 : déficit", T.report2044([500050, 1200049, 100000]), { l111: 5001, l112: 12000, l113: 1000, l114: -7999 });
+verifie("2044 : montant négatif, arrondi symétrique", T.report2044([-150, 0, 0]).l111, -2);
+var faux = { sections: [{ cle: "loyers", totaux: { total: 1000001 } }, { cle: "interets", totaux: { total: -200000 } }] }, trois = [{ parts: 1 }, { parts: 1 }, { parts: 1 }];
+var an2 = T.annexe2(faux, trois, 3, T.repartit(-300001, trois, 3)), sommeDe = function (k) { return an2.reduce(function (s, x) { return s + x[k]; }, 0); };
+verifie("Annexe 2 : les totaux sont conservés", [sommeDe(0), sommeDe(1), sommeDe(2)], [1000001, 1100002, 200000]);
+verifie("Annexe 2 : sans parts", T.annexe2(faux, trois, 0, [null, null, null]), [null, null, null]);
+
 console.log(echecs ? "\n" + echecs + " échec(s)" : "\nTout est juste.");
 process.exit(echecs ? 1 : 0);

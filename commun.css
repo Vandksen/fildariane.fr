@@ -829,7 +829,6 @@ button.entree { border: 0; background: none; font: inherit; font-size: 14px; tex
 }
 /* Fenêtre de moins de 1 240 px : titres et recherche resserrés, et texte des titres à sa taille d'origine,
    pour que toutes les catégories tiennent. */
-.debut-titre { white-space: pre; }
 @media screen and (min-width: 821px) and (max-width: 1240px) {
   body.menu-replie #menu .rubrique { padding: 0 6px; }
   body.menu-replie #menu h2 { font-size: 14px; }
@@ -840,7 +839,6 @@ button.entree { border: 0; background: none; font: inherit; font-size: 14px; tex
 @media screen and (min-width: 821px) and (max-width: 1060px) {
   body.menu-replie #menu .defile { gap: 0; }
   body.menu-replie #menu .rubrique { padding: 0 5px; }
-  body.menu-replie #menu .debut-titre { display: none; }
   body.menu-replie #menu { --icone-pcg: 38px; }   /* place de l'icône du plan de comptes, avant le champ */
   body.menu-replie #menu .recherche-menu { min-width: calc(38px + var(--icone-pcg)); }
   body.menu-replie #menu .recherche-menu .loupe { left: calc(11px + var(--icone-pcg)); }
@@ -852,7 +850,6 @@ button.entree { border: 0; background: none; font: inherit; font-size: 14px; tex
 @media screen and (min-width: 821px) and (max-width: 850px) { body.menu-replie #menu .rubrique { padding: 0 3px; } }   /* place du bouton de la pile */
 /* Écritures empilées, bandeau étroit : « Contrôles du FEC » devient « FEC » un peu plus tôt, puis le bouton de la pile se réduit
    à son icône et à son nombre (son nom reste dans la bulle). */
-@media screen and (min-width: 821px) and (max-width: 1100px) { body.menu-replie #menu:has(#pile-bandeau:not([hidden])) .debut-titre { display: none; } }
 @media screen and (min-width: 821px) and (max-width: 949px) { body.menu-replie #menu .pile-bandeau .pile-libelle { display: none; } }
 /* Écritures empilées et moins de 900 px : plus de place pour l'icône du plan de comptes, qui reste dans « Plus ». */
 @media screen and (min-width: 821px) and (max-width: 899px) {
@@ -1056,6 +1053,8 @@ h1 em { font-family: var(--serif); font-style: italic; font-weight: 400; letter-
 /* Sélecteur à segments : deux choix nommés (ou plus) côte à côte, le choix actif en bleu.
    Construit par commun.js à partir d'une liste déroulante de classe « segments ». */
 .champ.pleine { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+/* Nom d'une société ou d'un client, dans une colonne étroite : sous son libellé, sur toute la largeur, pour ne pas être coupé. */
+.colonne .champ:has(> :is(label[for="dossier"], label[for="debiteur"], label[for="client"], label[for="cabinet"], label[for="societe"], label[for="denomination"])) { grid-template-columns: minmax(0, 1fr); gap: 6px; }
 /* Ligne de résultat au libellé long (aide détaillée) : le libellé prend la largeur, le montant reste à droite. */
 .champ.libelle-large { grid-template-columns: minmax(0, 1fr) auto; }
 div.segments { display: flex; gap: 2px; padding: 3px; border-radius: var(--rayon-bouton); background: var(--cream); border: 1px solid var(--line); }
@@ -1119,6 +1118,16 @@ div.segments button:focus-visible { outline: 2px solid var(--blue-texte); outlin
 #contenu :not(.final, .bandeau-bleu, .tete-tempete, .final *, .bandeau-bleu *, .tete-tempete *):focus-visible { outline: none; box-shadow: var(--anneau); }
 .btn:disabled { background: transparent; color: var(--muted); border-color: var(--line); cursor: not-allowed; }
 .etat { font-family: var(--mono); font-size: 12px; color: var(--muted); }
+/* Vide, il reste là pour les lecteurs d'écran, sans ajouter son espacement devant les boutons. */
+.barre .actions > .etat:empty { margin-right: -14px; }
+/* Écritures : le format à droite du titre, puis « Empiler » et « Copier » ensemble, sur la même ligne s'il y a la place. */
+.barre:has(.paire-ecritures) { justify-content: flex-end; }
+.barre:has(.paire-ecritures) > .eyebrow { margin-right: auto; }
+.barre .actions:has(> .paire-ecritures) { display: contents; }
+.barre .actions:has(> .paire-ecritures) > .etat { order: 1; }
+.barre .actions:has(> .paire-ecritures) > .etat:empty { margin-right: -16px; }
+.paire-ecritures { order: 2; display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
+@media (max-width: 820px) { .barre:has(.paire-ecritures) { justify-content: flex-start; } .barre:has(.paire-ecritures) > .eyebrow { flex-basis: 100%; } }
 /* Choix du logiciel de destination, à gauche du bouton de copie (commun.js, choixLogiciel). */
 .choix-logiciel { display: inline-flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .choix-logiciel .segments { display: inline-flex; }

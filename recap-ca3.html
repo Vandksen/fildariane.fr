@@ -53,6 +53,12 @@
 #cadreRecap.grand-ecran #recap thead th { font-size: 12px; }
 #cadreRecap:fullscreen { background: var(--paper); }
 body.grand-ecran-ouvert { overflow: hidden; }
+/* Crédit de TVA : reporté (vert) ou non (rouge) sur la déclaration suivante. */
+#recap tbody td.repris { background: var(--voile-succes); color: var(--succes); font-weight: 700; }
+#recap tbody td .reste { display: block; font-size: 11px; font-weight: 400; white-space: nowrap; }
+#recap tbody td.saut { background: var(--voile-rouge); color: var(--rouge); font-weight: 700; }
+.credits { margin: 0 0 16px; }
+.credits .message { margin: 8px 0 0; }
 #recap thead th { padding-right: 7px; white-space: nowrap; }
 #recap thead tr.groupes th { border-bottom: 0; padding-bottom: 0; color: var(--ink); }
 #recap thead th .lignes { display: block; margin-top: 2px; font-size: 10px; color: var(--blue-texte); text-transform: none; letter-spacing: 0; }
@@ -203,6 +209,7 @@ body.grand-ecran-ouvert { overflow: hidden; }
         </div>
       </div>
       <p class="aide-bloc">« Copier pour le tableau de contrôle » copie les lignes des périodes (une seule ligne pour une CA12, déclaration annuelle), colonnes A à R, sans les titres : dans l'onglet CTRL, cliquez la cellule A7 (« janvier ») puis collez. Les montants collés remplacent les formules des colonnes J, K, O, P et R par les montants déclarés.</p>
+      <div class="credits" id="creditsRecap" role="status" hidden></div>
       <div class="cadre-table">
         <table id="recap">
           <thead id="teteRecap"></thead>
@@ -561,6 +568,8 @@ body.grand-ecran-ouvert { overflow: hidden; }
     });
     th.appendChild(g); th.appendChild(t);
 
+    var rangs = [];   // déclaration de chaque ligne du tableau
+
     // Pas de colonne « Observations » : une déclaration à vérifier a son libellé en rouge (le
     // détail est dans les contrôles, 03).
     function ligne(libelle, cols, classe, aide, aVerifier) {
@@ -578,6 +587,7 @@ body.grand-ecran-ouvert { overflow: hidden; }
       tb.appendChild(tr);
     }
     r.lignes.forEach(function (l) {
+      rangs.push(l.decl);
       if (l.vide) { ligne(l.libelle, {}, "vide", ""); return; }
       var aVoir = l.obs === "À vérifier" || pointsLecture(l.decl) > 0;
       ligne(l.libelle, l.cols, "", aVoir ? "Déclaration à vérifier : voir les contrôles (03)" : "", aVoir);
@@ -590,6 +600,7 @@ body.grand-ecran-ouvert { overflow: hidden; }
     // Lignes TOTAL et TVA toujours affichées, comme dans le modèle (à zéro tant que rien n'est lu).
     ligne("TOTAL", r.total, "total", "");
     ligne("TVA", r.tva, "tva", "TVA théorique sur les assiettes");
+    dessineCredits(r, rangs);
     var al = $("alertesRecap");
     al.textContent = "";
     r.alertes.forEach(function (a) { al.appendChild(el("li", "", a)); });
@@ -601,6 +612,46 @@ body.grand-ecran-ouvert { overflow: hidden; }
     }
     $("titreRecap").textContent = "05 — Récapitulatif déclarations CA3 / CA12" + (r.cadre ? " — " + r.cadre.annee + (r.cadre.pas === 3 ? ", trimestrielles" : ", mensuelles") : "");
     $("copier").disabled = !decls.length;
+  }
+
+  // Crédit à reporter (ligne 27) comparé au crédit repris (ligne 22) sur la déclaration suivante : un message par
+  // crédit, et les deux cases du tableau en couleur.
+  function dessineCredits(r, rangs) {
+    var zone = $("creditsRecap"), S = r.credits, tb = $("corpsRecap");
+    zone.textContent = "";
+    function per(d) { return C.libellePeriode(d.periode); }
+    function de(d) { var t = per(d); return (/^[ao]/.test(t) ? "d'" : /^\d/.test(t) ? "du " : "de ") + t; }
+    function message(classe, fort, texte) {
+      var p = el("p", "message " + classe), s = el("span");
+      p.innerHTML = M.icone(classe === "succes" ? "valide" : classe, 18);
+      if (fort) s.appendChild(el("strong", "", fort));
+      s.appendChild(document.createTextNode(texte));
+      p.appendChild(s);
+      zone.appendChild(p);
+    }
+    function marque(d, col, classe, aide, reste) {
+      var tr = tb.rows[rangs.indexOf(d)], td = tr && tr.cells[C.COLONNES.map(function (c) { return c.col; }).indexOf(col) + 1];
+      if (!td) return;
+      if (classe === "saut" && !td.textContent) td.textContent = "vide";
+      // Un crédit bien repris n'efface pas l'écart relevé sur la même case.
+      if (!td.classList.contains("saut")) td.classList.add(classe);
+      td.title = aide;
+      if (reste) td.appendChild(el("span", "reste", reste));
+    }
+    S.reports.forEach(function (x) {
+      var lignes = "Ligne 27 " + de(x.de) + " : " + (x.credit ? eu(x.credit) + "\u00a0€" : "vide") + ". Ligne 22 " + de(x.vers) + " : " + (x.repris ? eu(x.repris) + "\u00a0€" : "vide") + ".";
+      // Remboursement demandé (ligne 26) : la colonne P montre tout le crédit (ligne 25), seul le reste se reporte.
+      var total = C.analyser(x.de).valeurs["25"] || 0, partiel = x.credit && total - x.credit > 100;
+      if (x.ok) message("succes", "", "Crédit " + de(x.de) + " repris sur la déclaration " + de(x.vers) + " : " + eu(x.credit) + "\u00a0€" + (partiel ? ", sur " + eu(total) + "\u00a0€ de crédit, le reste étant demandé en remboursement" : "") + ".");
+      else if (x.repare && x.ecart > 0) message("alerte", "Crédit repris en retard : " + eu(x.ecart) + "\u00a0€.", " " + lignes + " Repris ensuite sur la déclaration " + de(x.repare) + ".");
+      else if (x.ecart > 0) message("erreur", "Crédit non reporté : " + eu(x.ecart) + "\u00a0€.", " " + lignes + " S'il n'a pas été repris depuis, à reprendre sur la prochaine déclaration.");
+      else if (!x.repare) message("erreur", "Crédit repris en trop : " + eu(-x.ecart) + "\u00a0€.", " " + lignes + " Vérifiez l'origine de ce crédit.");
+      var classe = x.ok ? "repris" : "saut";
+      if (x.credit) marque(x.de, "P", classe, "Crédit à reporter (ligne 27) : " + eu(x.credit) + " €", partiel ? "dont " + eu(x.credit) + " à reporter" : "");
+      marque(x.vers, "Q", classe, "Attendu : " + eu(x.credit) + " €");
+    });
+    S.reserves.forEach(function (t) { message("alerte", "", t); });
+    zone.hidden = !zone.childNodes.length;
   }
 
   function texteRecap() {

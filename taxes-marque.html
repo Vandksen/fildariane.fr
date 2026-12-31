@@ -72,6 +72,12 @@ td.montant, th.montant { text-align: right; font-family: var(--mono); white-spac
 .menu-classes li.groupe { display: block; }
 .sous-titre .actions { display: flex; align-items: center; gap: 10px; }
 .sous-titre .aide { text-transform: none; letter-spacing: 0; color: var(--muted); font-size: 11px; }
+  /* 03 : prix de chaque office pour les classes retenues, et total des offices cochés. */
+  .mq-prix { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 8px; margin-top: 6px; }
+  .mq-prix strong { font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ink); }
+  .mq-prix span { font-size: 13px; color: var(--muted); }
+  .mq-total { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 14px 0 0; padding: 12px 14px; border-radius: var(--rayon-m); background: var(--cream); font-size: 14px; }
+  .mq-total strong { font-size: 18px; white-space: nowrap; font-variant-numeric: tabular-nums; color: var(--blue-texte); }
 </style>
 </head>
 <body>
@@ -122,13 +128,14 @@ td.montant, th.montant { text-align: right; font-family: var(--mono); white-spac
         <section class="panel">
           <p class="eyebrow">03 — Offices</p>
           <div class="champ">
-            <label for="inpi">Marque française<span class="aide">INPI, dépôt en ligne</span></label>
+            <label for="inpi">Marque française<span class="aide">INPI, dépôt en ligne</span><span class="mq-prix" id="prixInpi"></span></label>
             <input id="inpi" type="checkbox" class="bascule" role="switch" checked>
           </div>
           <div class="champ">
-            <label for="euipo">Marque de l'Union européenne<span class="aide">EUIPO, dépôt en ligne</span></label>
+            <label for="euipo">Marque de l'Union européenne<span class="aide">EUIPO, dépôt en ligne</span><span class="mq-prix" id="prixEuipo"></span></label>
             <input id="euipo" type="checkbox" class="bascule" role="switch">
           </div>
+          <p class="mq-total" role="status"><span id="nomTotalOffices"></span><strong id="totalOffices"></strong></p>
         </section>
 
         <section class="panel">
@@ -360,16 +367,31 @@ td.montant, th.montant { text-align: right; font-family: var(--mono); white-spac
   function vide(ul, texte) { var li = el("li", "ligne-vide"); li.appendChild(el("span", "vide", texte)); ul.appendChild(li); }
 
   var propositions = [];
+  // Taxes d'un office pour n classes (0 sans classe), et coût d'une classe de plus.
+  function rond(c) { return euros(c).replace(/,00(?=\D|$)/, ""); }
+  function taxes(o, n) { return n ? T.depot(o, n).total : 0; }
+  function classeDePlus(o, n) { return taxes(o, n + 1) - taxes(o, n); }
+  function classeDePlusPartout(n) { return choisis().reduce(function (s, o) { return s + classeDePlus(o, n); }, 0); }   // offices cochés
+  function affichePrix(n) {
+    var l = choisis();
+    [["inpi", "prixInpi"], ["euipo", "prixEuipo"]].forEach(function (x) {
+      var p = $(x[1]); p.textContent = "";
+      p.append(el("strong", "", rond(taxes(x[0], n))), el("span", "", n ? n + " classe" + (n > 1 ? "s" : "") + ", puis " + rond(classeDePlus(x[0], n)) + " la suivante" : "aucune classe, puis " + rond(classeDePlus(x[0], 0)) + " la première"));
+    });
+    $("nomTotalOffices").textContent = l.length ? "Taxes à payer, " + l.map(function (o) { return T.BAREMES[o].office; }).join(" et ") : "Aucun office choisi";
+    $("totalOffices").textContent = rond(l.reduce(function (s, o) { return s + taxes(o, n); }, 0));
+  }
   function afficheClasses() {
     var l = retenues(), choisis = libelles();
     // Proposées, d'après la description de l'activité, avec les indications les plus proches.
     propositions = T.suggere($("activite").value, NICE, 6, LISTE);
-    var ul = $("proposees");
+    var ul = $("proposees"), plus = classeDePlusPartout(l.length);
+    affichePrix(l.length);
     ul.textContent = "";
     propositions.forEach(function (s) {
       var deja = l.indexOf(s.numero) >= 0;
       var b = deja ? bouton("Retenue", "Classe " + s.numero + " déjà retenue", function () {}, "valide")
-                   : bouton("Ajouter", "Ajouter la classe " + s.numero, function () { ajoute(s.numero); });
+                   : bouton("Ajouter" + (plus ? " + " + rond(plus) : ""), "Ajouter la classe " + s.numero + (plus ? ", + " + rond(plus) + " de taxes" : ""), function () { ajoute(s.numero); });
       if (deja) b.disabled = true;
       ul.appendChild(ligneClasse(PAR_NUMERO[s.numero], "proposee", "Mots reconnus : " + s.mots.join(", "), b,
                                  (s.indications || []).map(function (x) { return pastille(x); })));

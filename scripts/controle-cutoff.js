@@ -1,4 +1,4 @@
-// Contrôles du moteur de l'outil Abonnement (cutoff-moteur.js).
+// Contrôles du moteur de l'outil Abonnement sur FEC (cutoff-moteur.js).
 // À lancer depuis la racine du dépôt : node scripts/controle-cutoff.js
 "use strict";
 var fs = require("fs"), path = require("path"), vm = require("vm");
@@ -667,6 +667,21 @@ verifie("une estimation, une seule ligne", [C.porteurs([P1, P2, PB]), C.porteurs
   var A = ["05/01/2025", "01.01.24 au 31.12.24", 240000], B = ["05/01/2025", "01.01.25 au 31.12.25", 240000];
   verifie("deux années facturées ensemble en N-1 : échéance remplacée signalée", vu([], K([A, B]))[1], [["01/01/2026", true]]);
   verifie("deux années facturées à un an d'écart : rien à signaler", vu([], K([["05/01/2024", A[1], A[2]], B]))[1], []);
+})();
+
+// Résultat de chaque mois : exercice décalé, exercice long, dates hors de l'exercice.
+(function () {
+  var J = function (t) { var c = t.split("/"); return { j: +c[0], m: +c[1], a: +c[2] }; };
+  var L = function (d, c, de, cr) { return { date: J(d), compte: c, debit: de, credit: cr }; }, W = function (d, c, de, cr) { return { jour: J(d), compte: c, debit: de, credit: cr }; };
+  var dit = function (r) { return r.mois.map(function (m) { return m.fec + ">" + m.apres; }).join(" ") + (r.avant ? " | " + r.avant.apres : ""); };
+  var fact = L("10/07/2025", "616000", 1200, 0), ecr = [W("10/07/2025", "616000", 0, 1200), W("10/07/2025", "488601", 1200, 0)];
+  for (var i = 0; i < 12; i++) ecr.push(W("01/" + ((i + 6) % 12 + 1) + "/" + (2025 + (i > 5)), "616000", 100, 0));
+  var r = C.parMois([fact, L("05/09/2025", "706000", 0, 5000)], ecr, J("01/07/2025"), J("30/06/2026"));
+  verifie("mois : exercice de juillet à juin", dit(r), "-1200>-100 0>-100 5000>4900 0>-100 0>-100 0>-100 0>-100 0>-100 0>-100 0>-100 0>-100 0>-100");
+  verifie("mois : la somme égale l'exercice", r.mois.reduce(function (t, m) { return t + m.apres; }, 0), 3800);
+  r = C.parMois([fact, L("31/12/2026", "706000", 0, 70)], ecr, J("15/06/2025"), J("31/12/2026"));
+  verifie("mois : exercice de 19 mois, ouvert en cours de mois", [r.mois.length, r.mois[0].fec, r.mois[1].apres, r.mois[18].apres], [19, 0, -100, 70]);
+  verifie("mois : avant l'ouverture à part, après la clôture écarté", dit(C.parMois([L("31/12/2025", "606100", 10, 0), L("05/01/2026", "606100", 20, 0), L("01/03/2026", "606100", 40, 0), L("05/01/2026", "512000", 0, 20)], [], J("01/01/2026"), J("28/02/2026"))), "-20>-20 0>0 | -10");
 })();
 
 console.log(echecs ? echecs + " échec(s)" : "Tous les contrôles passent.");

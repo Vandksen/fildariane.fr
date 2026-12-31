@@ -2,7 +2,7 @@
 // À lancer depuis la racine du dépôt : node scripts/routine/controle-outils.js [--json sortie.json]
 //
 // Ce que le script vérifie, sans navigateur :
-//   10. chaque page des listes de commun.js (menu, analyse, données, hors menu) existe, charge
+//   10. chaque page des listes de commun.js (menu, wiki, référentiel, hors menu) existe, charge
 //       commun.js, a un <title> et une description, et ses scripts et styles locaux existent ;
 //   20. le numéro de version est le même dans commun.js, version.json et en tête de versions.html ;
 //   30. chaque fichier mis en cache par sw.js existe, et chaque page d'outil y figure ;
@@ -26,17 +26,25 @@ var commun = lit("commun.js");
 function liste(nom) {
   // Les listes ne contiennent pas de crochet : on s'arrête au premier « ] » (liste vide comprise).
   var m = commun.match(new RegExp("var " + nom + " = \\[([^\\]]*)\\];"));
-  if (!m) return [];
-  var r = [], re = /\{\s*fichier:\s*"([^"]+)",\s*nom:\s*"([^"]+)"([^}]*)\}/g, x;
+  if (!m) { signale("erreur", "commun.js", "liste " + nom + " introuvable"); return []; }
+  var r = [], re = /\{\s*fichier:\s*"([^"]+)"[^}]*\}/g, x;
   // Les lignes commentées (outils retirés) ne comptent pas.
   var corps = m[1].split("\n").filter(function (l) { return !/^\s*\/\//.test(l); }).join("\n");
-  while ((x = re.exec(corps))) r.push({ fichier: x[1], nom: x[2], pro: /pro:\s*true/.test(x[3]), liste: nom });
+  while ((x = re.exec(corps))) {
+    var n = /\bnom:\s*"([^"]+)"/.exec(x[0]);
+    // « minotaure.html#controles » : une vue d'une page déjà dans la liste.
+    if (n && x[1].indexOf("#") === -1) r.push({ fichier: x[1], nom: n[1], pro: /pro:\s*true/.test(x[0]), liste: nom });
+  }
+  if (!r.length) signale("erreur", "commun.js", "liste " + nom + " vide ou illisible");
   return r;
 }
-var outils = [].concat(liste("ONBOARDING"), liste("PRODUCTION"), liste("REVISION"), liste("TAXES"), liste("ANALYSE"), liste("HORS_MENU"));
-var donnees = [].concat(liste("DASHBOARD"), liste("REFERENTIEL"));
+// Les catégories d'outils se lisent dans la définition d'OUTILS : elles changent de temps en temps.
+var def = commun.match(/var OUTILS = (\w+)\.concat\(([^)]*)\)/);
+var categories = (def ? [def[1]].concat(def[2].split(",").map(function (n) { return n.trim(); })) : []).concat("CONTROLES_FEC", "ANALYSE", "HORS_MENU");
+var outils = [].concat.apply([], categories.map(liste));
+var donnees = [].concat(liste("WIKI"), liste("REFERENTIEL"));
 var pages = outils.concat(donnees);
-if (outils.length < 10) signale("erreur", "commun.js", "listes des outils introuvables ou presque vides (" + outils.length + " outils lus) : le format de commun.js a peut-être changé");
+if (!def || outils.length < 40) signale("erreur", "commun.js", "listes des outils introuvables ou presque vides (" + outils.length + " outils lus) : le format de commun.js a peut-être changé");
 
 pages.forEach(function (o) {
   if (!existe(o.fichier)) { signale("erreur", o.fichier, "page au menu introuvable"); return; }
@@ -66,7 +74,8 @@ pages.forEach(function (o) { if (cache.indexOf(o.fichier) === -1) signale("alert
 
 // ---------- 40. Plan du site ----------
 var sitemap = lit("sitemap.xml");
-pages.filter(function (o) { return o.liste !== "HORS_MENU"; }).forEach(function (o) {
+// Une page « noindex » (Minotaure, wiki…) n'a pas à y figurer.
+pages.filter(function (o) { return o.liste !== "HORS_MENU" && existe(o.fichier) && !/<meta name="robots" content="noindex/.test(lit(o.fichier)); }).forEach(function (o) {
   if (sitemap.indexOf("/" + o.fichier + "<") === -1) signale("alerte", "sitemap.xml", o.fichier + " absent du plan du site");
 });
 
@@ -105,7 +114,7 @@ var bilan = {
 var i = process.argv.indexOf("--json");
 if (i !== -1 && process.argv[i + 1]) fs.writeFileSync(process.argv[i + 1], JSON.stringify(bilan, null, 2));
 
-console.log("Version " + vCommun + " — " + outils.length + " outils, " + donnees.length + " pages du référentiel");
+console.log("Version " + vCommun + " — " + outils.length + " outils, " + donnees.length + " pages du wiki et du référentiel");
 resultats.forEach(function (r) { console.log((r.echecs || r.code ? "ÉCHEC " : "ok    ") + r.script + " : " + r.ok + " contrôles réussis" + (r.echecs ? ", " + r.echecs + " en échec" : "")); });
 blocs.forEach(function (b) { console.log((b.jours > 40 ? "VIEUX " : "ok    ") + "donnée " + b.bloc + " vérifiée le " + b.verifieLe); });
 var err = anomalies.filter(function (a) { return a.gravite === "erreur"; }).length;

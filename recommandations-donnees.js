@@ -9,6 +9,8 @@
      icone     nom d'une icône de commun.js (TRACES), ou « trace » : tracé SVG Phosphor (grille 256) ;
      accroche  phrase du recto ;
      mots      mots-clés de la recherche, sans accents (en plus des textes de la carte) ;
+     pour      facultatif : seule situation où la carte peut servir, « ei » (entreprise individuelle à l'impôt sur le revenu)
+               ou « is » (société à l'impôt sur les sociétés). Au moindre doute, ne rien mettre : la carte reste visible pour tous ;
      mail      { titre : titre du bloc dans le mail,
                  accroche : première phrase du bloc,
                  conclusion : phrase de fin du bloc (facultative) } ;
@@ -357,6 +359,7 @@ window.RECO_PAQUETS = [
     cartes: [
       {
         cle: "frais-de-repas",
+        pour: "ei",
         titre: "Frais de repas",
         sous: "Entrepreneur individuel",
         icone: "commerce",
@@ -458,6 +461,7 @@ window.RECO_PAQUETS = [
       },
       {
         cle: "holding-mere-fille",
+        pour: "is",
         titre: "Holding",
         sous: "Régime mère-fille",
         icone: "lien",
@@ -883,6 +887,7 @@ window.RECO_PAQUETS = [
       },
       {
         cle: "rc-dirigeant",
+        pour: "is",
         titre: "RC du dirigeant",
         sous: "Mandataires sociaux",
         // Balance, dessinée sur la grille de 256 des icônes Phosphor.
@@ -1031,6 +1036,7 @@ window.RECO_PAQUETS = [
     cartes: [
       {
         cle: "remuneration-dividendes",
+        pour: "is",
         titre: "Rémunération ou dividendes",
         sous: "Arbitrage annuel",
         // Balance, dessinée sur la grille de 256 des icônes Phosphor.

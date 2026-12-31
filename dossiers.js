@@ -53,7 +53,14 @@ window.MiniDossiers = (function () {
   }
   function parDate(a, b) { return a.modifieLe < b.modifieLe ? 1 : (a.modifieLe > b.modifieLe ? -1 : 0); }
 
-  function toutes() { return magasin("readonly", function (m) { return m.getAll(); }).then(function (l) { return (l || []).sort(parDate); }); }
+  // Outils renommés : un ancien enregistrement s'affiche sous le nom actuel ; son contenu ne change pas.
+  var RENOMMES = { "cutoff.html": "Abonnement sur FEC" };
+  function toutes() {
+    return magasin("readonly", function (m) { return m.getAll(); }).then(function (l) {
+      (l || []).forEach(function (f) { if (RENOMMES[f.outil]) f.nomOutil = RENOMMES[f.outil]; });
+      return (l || []).sort(parDate);
+    });
+  }
   // filtre : { outil, dossier }, l'un, l'autre ou aucun. Les plus récentes d'abord.
   function liste(filtre) {
     filtre = filtre || {};

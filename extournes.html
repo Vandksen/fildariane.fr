@@ -25,6 +25,18 @@
 <link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+  .ex-cote { margin-top: 18px; padding: 14px 16px; border-radius: var(--rayon-m); background: var(--voile-attention); color: var(--ink); }
+  .ex-cote[hidden] { display: none; }
+  .ex-cote p { display: flex; gap: 8px; margin: 0 0 6px; font-size: 14px; line-height: 1.5; color: var(--attention-texte); }
+  .ex-cote p svg.icone { flex: none; margin-top: 2px; }
+  .ex-ligne { display: flex; align-items: center; gap: 12px; padding: 8px 0; font-size: 14px; border-top: 1px solid var(--trait-attention); }
+  .ex-nom { flex: 1; min-width: 0; }
+  .ex-nom strong, .ex-nom span { display: block; }
+  .ex-nom span { font: 13px/1.5 var(--mono); color: var(--muted); overflow-wrap: anywhere; }
+  .ex-mt { white-space: nowrap; font-variant-numeric: tabular-nums; }
+  @media (max-width: 820px) { .ex-ligne { flex-wrap: wrap; } .ex-ligne .btn { width: 100%; height: auto; min-height: 52px; } }
+</style>
 </head>
 <body>
 <script src="avant.js"></script>
@@ -50,7 +62,7 @@
         <section class="panel">
           <p class="eyebrow">01 — Configuration</p>
           <div class="champ">
-            <label for="date">Date de l'extourne</label>
+            <label for="date">Date de l'extourne<span class="aide" id="dateAide"></span></label>
             <input id="date" type="date" value="2026-01-01">
           </div>
           <div class="champ">
@@ -66,13 +78,14 @@
 
         <section class="panel">
           <p class="eyebrow">02 — Écritures d'origine</p>
-          <p class="aide-bloc">Une ligne par écriture, colonnes séparées par des tabulations : date, pièce, compte, libellé, deux colonnes ignorées, débit, crédit. Le format à 6 colonnes, sans les deux colonnes ignorées, est aussi accepté. Les dépréciations de titres (59) et les provisions réglementées (14) ne sont pas signalées : retirez-en l'écriture entière si elle ne s'extourne pas.</p>
+          <p class="aide-bloc">Une ligne par écriture, colonnes séparées par des tabulations : date, pièce, compte, libellé, deux colonnes ignorées, débit, crédit. Le format à 6 colonnes, sans les deux colonnes ignorées, est aussi accepté. Une écriture entière de dotation, de reprise, de provision, d'impôt sur les bénéfices ou de résultat est laissée de côté. Si les lignes sont triées par compte, rien n'est écarté : une alerte signale ces comptes. Les dépréciations de titres (59) et les provisions réglementées (14) seules ne sont pas signalées.</p>
           <textarea id="source" class="saisie" spellcheck="false" wrap="off" aria-label="Écritures d'origine à coller"></textarea>
         </section>
 
         <section class="panel">
           <p class="eyebrow">03 — Vérification</p>
           <div class="champ"><span class="etiquette">Lignes lues</span><span class="valeur droite" id="nbLues"></span></div>
+          <div class="champ"><span class="etiquette">Lignes laissées de côté</span><span class="valeur droite" id="nbCote"></span></div>
           <div class="champ"><span class="etiquette">Total débit</span><span class="valeur droite" id="totDebit"></span></div>
           <div class="champ"><span class="etiquette">Total crédit</span><span class="valeur droite" id="totCredit"></span></div>
           <div class="champ"><span class="etiquette">Équilibre</span><span class="valeur droite"><span id="equilibre"></span></span></div>
@@ -100,6 +113,8 @@
           </table>
         </div>
         <div class="vide" id="vide" hidden></div>
+        <input type="hidden" id="retenues" value="">
+        <div class="ex-cote" id="cote" role="group" aria-label="Écritures laissées de côté" hidden></div>
       </section>
 
     </div>
@@ -119,7 +134,7 @@
 (function () {
   "use strict";
   var M = window.MiniOutils, $ = M.$;
-  var ids = ["date", "prefixe", "piece", "source"];
+  var ids = ["date", "prefixe", "piece", "source", "retenues"];
 
   // Exemple fictif de départ : deux lignes de stock au format ACDCompta à 8 colonnes.
   var TAB = String.fromCharCode(9), SAUT = String.fromCharCode(10);
@@ -128,15 +143,98 @@
     ["31/12/2025", "", "603720", "Stocks 31.12.2025", "", "Faux", "0,00", "1000,00"].join(TAB)
   ].join(SAUT);
 
+  // Comptes qui ne se contre-passent pas à l'ouverture : dotations et reprises (68, 78), amortissements et
+  // dépréciations (28, 29, 39, 49), provisions (15), impôt sur les bénéfices (695, 699) et résultat (12).
+  var HORS = /^(68|78|28|29|39|49|15|695|699|12)/;
+  // Contreparties admises dans ces mêmes écritures. Avec tout autre compte, l'écriture n'est pas écartée.
+  var CONTREPARTIE = /^(444|59|14|481|169|10|11|457)/;
+  // Écritures à laisser de côté : lignes qui se suivent jusqu'à l'équilibre, toutes sur ces comptes. Dans un collage
+  // trié par compte, l'équilibre peut tomber juste par hasard : dès qu'un de ces comptes reste hors des groupes, rien
+  // n'est écarté, tout est signalé.
+  function groupesHors(lignes) {
+    var r = [], g = [], solde = 0, mt = 0, vus = {}, prises = [];
+    lignes.forEach(function (l) {
+      if (g.length && l.origine !== g[g.length - 1].origine) { g = []; solde = mt = 0; }
+      g.push(l);
+      solde += (l.debit || 0) - (l.credit || 0);
+      mt += Math.abs(l.debit || 0) + Math.abs(l.credit || 0);
+      if (solde || !mt) return;
+      if (g.some(function (x) { return HORS.test(x.compte); }) && g.every(function (x) { return HORS.test(x.compte) || CONTREPARTIE.test(x.compte); })) {
+        var cle = g.map(function (x) { return [x.origine, x.compte, x.libelle, x.debit, x.credit].join("~"); }).join("|");
+        vus[cle] = (vus[cle] || 0) + 1;   // deux écritures identiques : chacune son bouton
+        r.push({ lignes: g, cle: cle + (vus[cle] > 1 ? "#" + vus[cle] : "") });
+        prises = prises.concat(g);
+      }
+      g = []; solde = mt = 0;
+    });
+    return lignes.some(function (l) { return HORS.test(l.compte) && prises.indexOf(l) === -1; }) ? [] : r;
+  }
+  function retenues() { try { var r = JSON.parse($("retenues").value || "[]"); return Array.isArray(r) ? r : []; } catch (e) { return []; } }
+  function poseRetenues(l) { $("retenues").value = l.length ? JSON.stringify(l) : ""; $("retenues").dispatchEvent(new Event("input", { bubbles: true })); }
+  function dessineCote(groupes, gardees) {
+    var z = $("cote"), cote = groupes.filter(function (g) { return gardees.indexOf(g.cle) === -1; }).length;
+    z.hidden = !groupes.length;
+    z.textContent = "";
+    if (!groupes.length) return;
+    var p = document.createElement("p"), t = document.createElement("span");
+    p.innerHTML = M.icone("info", 16);
+    t.textContent = (cote ? cote + (cote > 1 ? " écritures laissées" : " écriture laissée") + " de côté" : "Écritures extournées à votre demande") +
+      " : dotations, reprises, provisions, impôt sur les bénéfices et résultat ne s'extournent pas d'habitude.";
+    p.appendChild(t);
+    z.appendChild(p);
+    groupes.forEach(function (g, k) {
+      var garde = gardees.indexOf(g.cle) !== -1, ligne = document.createElement("div"), nom = document.createElement("div"), fort = document.createElement("strong"), comptes = document.createElement("span"), mt = document.createElement("span"), b = document.createElement("button");
+      ligne.className = "ex-ligne"; nom.className = "ex-nom"; mt.className = "ex-mt";
+      fort.textContent = g.lignes[0].libelle || "Sans libellé";
+      comptes.textContent = g.lignes.map(function (x) { return x.compte; }).filter(function (c, i, l) { return l.indexOf(c) === i; }).join(" / ");
+      mt.textContent = M.affiche(g.lignes.reduce(function (s, x) { return s + (x.debit || 0); }, 0)) + " €";
+      b.type = "button"; b.className = "btn ghost petit";
+      b.textContent = garde ? "Laisser de côté" : "Extourner quand même";
+      b.setAttribute("aria-label", b.textContent + " : " + fort.textContent);
+      b.addEventListener("click", function () {
+        poseRetenues(garde ? retenues().filter(function (c) { return c !== g.cle; }) : retenues().concat(g.cle));
+        var suite = $("cote").querySelectorAll("button")[k];   // la liste est redessinée : le focus y revient
+        if (suite) suite.focus();
+      });
+      nom.append(fort, comptes);
+      ligne.append(nom, mt, b);
+      z.appendChild(ligne);
+    });
+  }
+
+  // Date proposée : le lendemain de la clôture collée (dernière date des écritures). Une date qui n'est pas une fin
+  // de mois n'est pas une clôture : 1er du mois suivant. Une date saisie à la main n'est jamais remplacée.
+  var dateManuelle = false;
+  function datesCollees() { return $("source").value.split(/\r?\n/).map(function (l) { return M.lireDate(l.split("\t")[0]); }).filter(Boolean); }
+  function finDeMois(d) { return d.j === new Date(d.a, d.m, 0).getDate(); }
+  function derniereDate() {
+    return datesCollees().reduce(function (m, d) { return !m || rang(d) > rang(m) ? d : m; }, null);
+  }
+  function rang(d) { return d.a * 10000 + d.m * 100 + d.j; }
+  function dateProposee(c) { return c ? M.dateFr(c.m === 12 ? { a: c.a + 1, m: 1, j: 1 } : { a: c.a, m: c.m + 1, j: 1 }) : ""; }
+  function suitCloture() { var d = dateProposee(derniereDate()); if (d && !dateManuelle) $("date").value = d; }
+  $("date").addEventListener("input", function () { var v = M.lireDate(this.value); dateManuelle = !!this.value.trim() && !(v && M.dateFr(v) === dateProposee(derniereDate())); });
+  $("source").addEventListener("input", suitCloture);
+  document.addEventListener("mini-outils-reinitialise", function () { dateManuelle = false; });
+  document.addEventListener("mini-outils-vide", function () { dateManuelle = false; $("retenues").value = ""; calcule(); });
+
+  // Dossier enregistré avant ce contrôle : reconnu à l'absence de cet état, son résultat ne change pas à l'ouverture.
+  var ancien = false;
+  M.etatDossier({ lit: function () { return { controle: 1 }; }, ecrit: function () { ancien = false; } });
+  document.addEventListener("mini-outils-reinitialise", function () { ancien = true; });
+  document.addEventListener("mini-outils-dossier-ouvert", function () {
+    if (ancien && dernier) poseRetenues(dernier.groupes.map(function (g) { return g.cle; }));
+  });
+
   var dernier = null;
-  window.donneesExcel = function () { return dernier; };   // classeur Excel (excel-methodes.js)
+  window.donneesExcel = function () { return dernier && dernier.lignes.length ? dernier : null; };   // classeur Excel (excel-methodes.js)
   function calcule() {
     var d = M.lireDate($("date").value);
     // Le préfixe n'est pas rogné : l'espace final de « Extourne - » compte.
     var prefixe = $("prefixe").value || "Extourne - ", piece = $("piece").value.trim();
     $("date").classList.toggle("erreur", !d);
 
-    var alertes = [], ecritures = [], lues = 0, aNePasExtourner = [], colonneEnTrop = [];
+    var alertes = [], ecritures = [], origine = [], lues = 0, aNePasExtourner = [], colonneEnTrop = [];
     var lignes = $("source").value.split(/\r?\n/);
     lignes.forEach(function (ligne, i) {
       if (!ligne.trim()) return;
@@ -170,10 +268,7 @@
         alertes.push("Ligne " + (i + 1) + " ignorée : le compte (3e colonne) est vide.");
         return;
       }
-      // Écritures qui ne se contre-passent pas à l'ouverture : dotations et reprises (68, 78),
-      // amortissements et dépréciations (28, 29, 39, 49), provisions (15), impôt sur les bénéfices
-      // (695, 699) et résultat (12). Elles sont générées quand même, mais signalées.
-      if (/^(68|78|28|29|39|49|15|695|699|12)/.test(c[2]) && aNePasExtourner.indexOf(c[2]) === -1) aNePasExtourner.push(c[2]);
+      origine.push({ compte: c[2], libelle: c[3], debit: debit, credit: credit, origine: c[0] + "~" + c[1] });
       // Inversion : le crédit d'origine passe au débit, et inversement.
       // Une case vide à l'origine reste vide, un 0,00 reste 0,00, comme dans le classeur.
       ecritures.push({
@@ -187,11 +282,28 @@
       });
     });
 
+    // Écritures entières laissées de côté ; ce qui reste de ces comptes, mêlé à d'autres, est généré et signalé.
+    var groupes = colonneEnTrop.length ? [] : groupesHors(origine), gardees = retenues(), cote = [], connues = [];
+    groupes.forEach(function (g) {
+      connues = connues.concat(g.lignes);
+      if (gardees.indexOf(g.cle) === -1) cote = cote.concat(g.lignes);
+    });
+    origine.forEach(function (l) { if (HORS.test(l.compte) && connues.indexOf(l) === -1 && aNePasExtourner.indexOf(l.compte) === -1) aNePasExtourner.push(l.compte); });
+    ecritures = ecritures.filter(function (e, i) { return cote.indexOf(origine[i]) === -1; });
+    dessineCote(groupes, gardees);
+    $("nbCote").textContent = cote.length;
+    var cloture = derniereDate();
+    $("dateAide").textContent = d && cloture && M.dateFr(d) === dateProposee(cloture) ? (finDeMois(cloture) ? "Lendemain de la clôture du " : "1er du mois qui suit le ") + M.dateFr(cloture) : "";
+    // Plusieurs fins de mois : plusieurs clôtures, alors qu'une extourne n'a qu'une date.
+    var clotures = datesCollees().filter(finDeMois).sort(function (a, b) { return rang(a) - rang(b); }).map(M.dateFr).filter(function (x, i, l) { return l.indexOf(x) === i; });
+    if (clotures.length > 1) alertes.push("Plusieurs clôtures collées ensemble (" + clotures.slice(0, -1).join(", ") + " et " + clotures.slice(-1) + ") : toutes les lignes seraient extournées à la même date. Collez une seule clôture à la fois.");
+    if (d && cloture && rang(d) <= rang(cloture)) alertes.push("La date de l'extourne (" + M.dateFr(d) + ") n'est pas après les écritures d'origine (" + M.dateFr(cloture) + ") : l'extourne se passe à l'ouverture de l'exercice suivant.");
+
     if (aNePasExtourner.length) {
       alertes.push((aNePasExtourner.length > 1 ? "Les comptes " + aNePasExtourner.slice(0, -1).join(", ") + " et " + aNePasExtourner.slice(-1)
                                                : "Le compte " + aNePasExtourner[0]) +
                    " ne s'extournent pas d'habitude : dotations, reprises, amortissements, dépréciations, provisions, impôt sur les bénéfices et résultat restent acquis. " +
-                   "Retirez ces lignes si elles ont été copiées par erreur.");
+                   "Retirez l'écriture entière, contrepartie comprise, si elle a été copiée par erreur.");
     }
 
     if (colonneEnTrop.length) {
@@ -204,10 +316,11 @@
     if (!d) { blocage = "Renseignez la date de l'extourne."; ecritures = []; }
     else if (!lues) blocage = "Collez les écritures à extourner dans le cadre « Écritures d'origine ».";
     else if (colonneEnTrop.length) blocage = "Aucune écriture générée : une colonne est en trop, voir l'alerte.";
+    else if (!ecritures.length && cote.length) blocage = "Rien à extourner : toutes les écritures collées sont laissées de côté, voir ci-dessous.";
     else if (!ecritures.length) blocage = "Aucune ligne exploitable : vérifiez le format collé.";
 
     $("nbLues").textContent = lues;
-    dernier = ecritures.length ? { lignes: ecritures, prefixe: prefixe, date: d } : null;
+    dernier = ecritures.length || groupes.length ? { lignes: ecritures, prefixe: prefixe, date: d, groupes: groupes, cote: groupes.filter(function (g) { return gardees.indexOf(g.cle) === -1; }) } : null;
     M.rendre(ecritures, blocage, alertes);
   }
 

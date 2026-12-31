@@ -25,6 +25,7 @@
 <link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>.ta-liasse { margin: 0 0 14px; background: var(--voile-bleu); }</style>
 </head>
 <body>
 <script src="avant.js"></script>
@@ -74,6 +75,8 @@
         <section class="panel">
           <p class="eyebrow" id="titreResultat">03 — TVA de l'année</p>
           <p class="resultat" id="resultat"></p>
+          <p class="message ta-liasse" id="liasse" hidden></p>
+          <div class="champ" id="champImmo" hidden><span class="etiquette">TVA sur immobilisations, mise à part</span><span class="valeur droite" id="immo"></span></div>
           <div class="champ"><span class="etiquette">Sens du solde</span><span class="valeur droite" id="sens"></span></div>
           <div class="champ"><span class="etiquette">Total débit retenu</span><span class="valeur droite" id="totDebit"></span></div>
           <div class="champ"><span class="etiquette">Total crédit retenu</span><span class="valeur droite" id="totCredit"></span></div>
@@ -97,11 +100,12 @@
         </section>
 
         <section class="panel" id="panneauComptes" hidden>
-          <p class="eyebrow">Détail par compte, journaux retenus</p>
+          <p class="eyebrow">Comptes à retenir</p>
+          <p class="aide-bloc">Les comptes lus dans les journaux retenus. Pour la TVA déductible, les comptes d'immobilisations (44562) sont décochés d'office : ils se suivent à part des biens et services.</p>
           <div class="cadre-table">
-            <table>
+            <table class="choix">
               <thead>
-                <tr><th>Compte</th><th class="droite">Lignes</th><th class="droite">Débit</th><th class="droite">Crédit</th><th class="droite sens-solde">Débit − crédit</th></tr>
+                <tr><th>Retenu</th><th>Compte</th><th class="droite">Lignes</th><th class="droite">Débit</th><th class="droite">Crédit</th><th class="droite sens-solde">Débit − crédit</th></tr>
               </thead>
               <tbody id="comptes"></tbody>
             </table>
@@ -127,7 +131,7 @@
 
 <footer class="site-footer">
   <div class="conteneur">
-    <span>TVA déductible = débits − crédits ; TVA collectée = crédits − débits ; journaux cochés</span>
+    <span>TVA déductible = débits − crédits ; TVA collectée = crédits − débits ; journaux et comptes cochés</span>
     <span>Calcul effectué dans votre navigateur : vos saisies ne sont jamais envoyées.</span>
   </div>
 </footer>
@@ -143,6 +147,8 @@
   // Journal coché d'office : AC pour la TVA déductible, VE pour la TVA collectée.
   function dOffice() { return $("nature").value === "collectee" ? ["VE"] : ["AC"]; }
   var choix = {};                      // journal -> true / false, dès que l'utilisateur a coché ou décoché
+  var choixComptes = {};               // compte -> true / false, de même
+  var immoComprise = false;            // dossier enregistré avant la mise à part des 44562 : ils restent comptés, avec une alerte
   var note = "";
   var dernier = null;                  // dernier calcul valide, repris par le justificatif PDF
 
@@ -176,6 +182,9 @@
   }
   var SANS_COMPTE = "(sans compte)";
 
+  // « 445620 », « 445 620 » ou « TVA 445620 » : le numéro se lit où qu'il soit dans la case.
+  function estImmo(compte) { return /(^|\D)4[\s.]*4[\s.]*5[\s.]*6[\s.]*2/.test(compte); }
+  function sansNumero(compte) { return compte !== SANS_COMPTE && !/(^|\D)4[\s.]*4[\s.]*5/.test(compte); }
   function retenu(journal) {
     return journal in choix ? choix[journal] : dOffice().indexOf(journal) !== -1;
   }
@@ -269,17 +278,21 @@
 
     // Totaux sur les journaux cochés.
     var totD = 0, totC = 0, nb = 0, premiere = null, derniere = null, comptes = {}, ordreComptes = [], sansDate = 0;
+    // Les 44562 ne sont écartés d'office que s'il reste un autre compte à retenir.
+    var autreCompte = lignes.some(function (l) { return retenu(l.journal) && !estImmo(l.compte); });
+    var compteRetenu = function (k) { return k in choixComptes ? choixComptes[k] : collectee || immoComprise || !autreCompte || !estImmo(k); };
     lignes.forEach(function (l) {
       if (!retenu(l.journal)) return;
+      var k = l.compte || SANS_COMPTE;
+      if (!comptes[k]) { comptes[k] = { nom: k, lignes: 0, debit: 0, credit: 0, retenu: compteRetenu(k) }; ordreComptes.push(k); }
+      comptes[k].lignes++; comptes[k].debit += l.debit; comptes[k].credit += l.credit;
+      if (!comptes[k].retenu) return;
       nb++; totD += l.debit; totC += l.credit;
       if (!l.date) sansDate++;
       else {
         if (!premiere || rang(l.date) < rang(premiere)) premiere = l.date;
         if (!derniere || rang(l.date) > rang(derniere)) derniere = l.date;
       }
-      var k = l.compte || SANS_COMPTE;
-      if (!comptes[k]) { comptes[k] = { nom: k, lignes: 0, debit: 0, credit: 0 }; ordreComptes.push(k); }
-      comptes[k].lignes++; comptes[k].debit += l.debit; comptes[k].credit += l.credit;
     });
     ordreComptes.sort();
     if (sansDate) alertes.push(sansDate + " ligne" + (sansDate > 1 ? "s retenues ont" : " retenue a") + " une date illisible : " +
@@ -287,18 +300,34 @@
     if (premiere && derniere && premiere.a !== derniere.a) alertes.push("Les lignes retenues couvrent plusieurs années, de " + premiere.a + " à " + derniere.a + ".");
 
     var retenus = ordre.filter(retenu), ecartes = ordre.filter(function (j) { return !retenu(j); });
+    var comptesRetenus = ordreComptes.filter(function (k) { return comptes[k].retenu; }), aPart = ordreComptes.filter(function (k) { return !comptes[k].retenu; });
+    var immoAPart = aPart.filter(estImmo), soldeDe = function (l) { return l.reduce(function (t, k) { return t + montant(comptes[k].debit, comptes[k].credit); }, 0); };
+    // Immobilisations gardées dans le total avec d'autres comptes : il ne faut plus dire « sans les immobilisations ».
+    var immoRetenue = collectee ? [] : comptesRetenus.filter(estImmo), mixte = immoRetenue.length > 0 && immoRetenue.length < comptesRetenus.length;
+    var nomsImmo = "compte" + (immoRetenue.length > 1 ? "s " : " ") + immoRetenue.join(", ");
+    if (immoComprise && mixte)
+      alertes.push("Dossier enregistré avant la mise à part des immobilisations : le total comprend toujours " + solde(soldeDe(immoRetenue)) + " € de TVA sur immobilisations (" + nomsImmo + "). Décochez pour ne garder que les biens et services.");
+    var inconnus = collectee ? [] : comptesRetenus.filter(sansNumero);
+    if (inconnus.length && ordreComptes.length > 1) alertes.push("Compte sans numéro 445 reconnu, compté dans le total : " + inconnus.map(function (k) { return "« " + k + " »"; }).join(", ") + ". Décochez-le s'il s'agit d'immobilisations.");
     var blocage = "";
     if (sansTitres) blocage = sansTitres;
     else if (!lues) blocage = "Collez le contenu du compte dans le cadre « Contenu du compte ».";
     else if (!lignes.length) blocage = "Aucune ligne exploitable : vérifiez le format collé.";
     else if (!retenus.length) blocage = "Cochez au moins un journal.";
+    else if (!comptesRetenus.length) blocage = "Cochez au moins un compte.";
 
-    // Détail par compte : utile seulement si plusieurs comptes ont été collés.
+    // Un compte par ligne, avec sa case à cocher : utile seulement si plusieurs comptes ont été collés.
     var corpsComptes = $("comptes");
     corpsComptes.textContent = "";
-    $("panneauComptes").hidden = blocage !== "" || ordreComptes.length < 2;
+    $("panneauComptes").hidden = ordreComptes.length < 2;
     ordreComptes.forEach(function (k) {
-      var x = comptes[k], tr = document.createElement("tr");
+      var x = comptes[k], tr = document.createElement("tr"), coche = document.createElement("input");
+      if (!x.retenu) tr.className = "exclu";
+      coche.type = "checkbox";
+      coche.checked = x.retenu;
+      coche.setAttribute("data-compte", k);
+      coche.setAttribute("aria-label", "Retenir le compte " + k);
+      cellule(tr, "").appendChild(coche);
       cellule(tr, k, "compte");
       cellule(tr, String(x.lignes), "droite");
       cellule(tr, M.affiche(x.debit), "droite");
@@ -315,18 +344,36 @@
       var sens = totD > totC ? "solde débiteur" : (totD < totC ? "solde créditeur" : "solde nul");
       if (total < 0) alertes.push("Le compte a un " + sens + ", inhabituel pour de la " + nomTva +
                                   " : vérifiez la nature choisie et les journaux retenus.");
-      note = nomTva + " de l'année" + (ordreComptes.length === 1 && ordreComptes[0] !== SANS_COMPTE ? " - compte " + ordreComptes[0] : "") + (dossier ? " - " + dossier : "") + " : " +
+      note = nomTva + " de l'année" + (ordreComptes.length === 1 && ordreComptes[0] !== SANS_COMPTE ? " - compte " + ordreComptes[0] : aPart.length ? " - compte" + (comptesRetenus.length > 1 ? "s " : " ") + comptesRetenus.join(", ") : "") + (dossier ? " - " + dossier : "") + " : " +
              nb + " ligne" + (nb > 1 ? "s" : "") + (periode ? " " + periode : "") + ", journa" + (retenus.length > 1 ? "ux " : "l ") + retenus.join(", ") +
              (ecartes.length ? " (non retenu" + (ecartes.length > 1 ? "s" : "") + " : " + ecartes.join(", ") + ")" : "") +
              (collectee ? ". Somme des crédits " + M.affiche(totC) + " Euros - somme des débits " + M.affiche(totD)
                         : ". Somme des débits " + M.affiche(totD) + " Euros - somme des crédits " + M.affiche(totC)) +
-             " Euros = " + solde(total) + " Euros, soit " + euros(total) + " Euros arrondi à l'euro le plus proche (" + sens + ").";
+             " Euros = " + solde(total) + " Euros, soit " + euros(total) + " Euros arrondi à l'euro le plus proche (" + sens + ")." +
+             (mixte ? " Dont " + solde(soldeDe(immoRetenue)) + " Euros de TVA sur immobilisations (" + nomsImmo + ")." : "") +
+             (aPart.length ? " Mis à part : " + aPart.map(function (k) { return "compte " + k + (estImmo(k) ? " (immobilisations)" : "") + ", " + solde(soldeDe([k])) + " Euros"; }).join(" ; ") + "." : "");
+      // Un total par journal et par compte, pour le classeur Excel et le justificatif.
+      var detail = [], paires = {};
+      lignes.forEach(function (l) {
+        var k = l.compte || SANS_COMPTE, c = l.journal + "|" + k;
+        if (!paires[c]) detail.push(paires[c] = { nom: l.journal, compte: k, retenu: retenu(l.journal) && compteRetenu(k), lignes: 0, debit: 0, credit: 0 });
+        paires[c].lignes++; paires[c].debit += l.debit; paires[c].credit += l.credit;
+      });
+      detail.sort(function (a, b) { return ordre.indexOf(a.nom) - ordre.indexOf(b.nom) || (a.compte < b.compte ? -1 : 1); });
       dernier = { dossier: dossier, journaux: ordre.map(function (j) { return journaux[j]; }), retenus: retenus, ecartes: ecartes,
-                  comptes: ordreComptes.map(function (k) { return comptes[k]; }), totD: totD, totC: totC, total: total, nb: nb,
+                  comptes: ordreComptes.map(function (k) { return comptes[k]; }), comptesRetenus: comptesRetenus, immoRetenue: mixte ? { texte: "Ce total comprend " + solde(soldeDe(immoRetenue)) + " € de TVA sur immobilisations (" + nomsImmo + ")." } : null, detail: detail, totD: totD, totC: totC, total: total, nb: nb,
                   periode: periode, sens: sens, collectee: collectee, nomTva: nomTva, formule: formule.replace("−", "-") };
     }
 
     $("resultat").textContent = blocage ? "—" : euros(total) + " €";
+    $("liasse").hidden = !!blocage || (mixte ? immoComprise : !immoAPart.length || immoRetenue.length > 0);
+    if (!$("liasse").hidden) {
+      $("liasse").innerHTML = M.icone(mixte ? "alerte" : "valide", 18) + "<span></span>";
+      $("liasse").lastChild.textContent = mixte ? "Ce total comprend " + solde(soldeDe(immoRetenue)) + " € de TVA sur immobilisations (" + nomsImmo + "). Décochez " + (immoRetenue.length > 1 ? "ces comptes" : "ce compte") + " pour ne garder que les biens et services."
+        : "TVA sur biens et services, sans les immobilisations : à rapprocher de la TVA déductible demandée dans la liasse.";
+    }
+    $("champImmo").hidden = !!blocage || !immoAPart.length;
+    $("immo").textContent = solde(soldeDe(immoAPart));
     $("sens").textContent = blocage ? "—" : (totD > totC ? "Débiteur" : (totD < totC ? "Créditeur" : "Nul"));
     $("totDebit").textContent = blocage ? "—" : M.affiche(totD);
     $("totCredit").textContent = blocage ? "—" : M.affiche(totC);
@@ -360,17 +407,18 @@
     var corps = d.journaux.map(function (j) {
       return [j.nom, d.retenus.indexOf(j.nom) !== -1 ? "Oui" : "Non", String(j.lignes), M.affiche(j.debit), M.affiche(j.credit), m(j)];
     });
-    var total = ["Journaux retenus", "", String(d.nb), M.affiche(d.totD), M.affiche(d.totC), solde(d.total)];
+    var total = [d.comptes.length > d.comptesRetenus.length ? "Journaux et comptes retenus" : "Journaux retenus", "", String(d.nb), M.affiche(d.totD), M.affiche(d.totC), solde(d.total)];
     total.gras = true;
     f.tableau([{ nom: "Journal", largeur: 129 }, { nom: "Retenu", largeur: 60 }, { nom: "Lignes", largeur: 60, droite: true },
                { nom: "Débit", largeur: 85, droite: true }, { nom: "Crédit", largeur: 85, droite: true },
                { nom: d.formule, largeur: 80, droite: true }], corps.concat([total]));
     if (d.comptes.length > 1) {
       f.section("Détail par compte, journaux retenus");
-      f.tableau([{ nom: "Compte", largeur: 189 }, { nom: "Lignes", largeur: 60, droite: true }, { nom: "Débit", largeur: 85, droite: true },
+      f.tableau([{ nom: "Compte", largeur: 129 }, { nom: "Retenu", largeur: 60 }, { nom: "Lignes", largeur: 60, droite: true }, { nom: "Débit", largeur: 85, droite: true },
                  { nom: "Crédit", largeur: 85, droite: true }, { nom: d.formule, largeur: 80, droite: true }],
-                d.comptes.map(function (c) { return [c.nom, String(c.lignes), M.affiche(c.debit), M.affiche(c.credit), m(c)]; }));
+                d.comptes.map(function (c) { return [c.nom, c.retenu ? "Oui" : "Non", String(c.lignes), M.affiche(c.debit), M.affiche(c.credit), m(c)]; }));
     }
+    if (d.immoRetenue) f.texte(d.immoRetenue.texte);
     f.total(d.nomTva + " de l'année, arrondie à l'euro (" + d.sens + ")", euros(d.total) + " €");
     f.texte((d.collectee ? "Somme des crédits moins somme des débits" : "Somme des débits moins somme des crédits") +
             " des lignes du compte, pour les seuls journaux retenus.");
@@ -386,6 +434,14 @@
     var coche = $("journaux").querySelector('input[data-journal="' + j + '"]');
     if (coche) coche.focus();
   });
+  $("comptes").addEventListener("change", function (e) {
+    var k = e.target.getAttribute && e.target.getAttribute("data-compte");
+    if (!k) return;
+    choixComptes[k] = e.target.checked;
+    calcule();
+    var coche = Array.prototype.filter.call($("comptes").querySelectorAll("input"), function (c) { return c.getAttribute("data-compte") === k; })[0];
+    if (coche) coche.focus();
+  });
   $("pdf").insertAdjacentHTML("afterbegin", M.icone("telecharger", 16));
   $("pdf").addEventListener("click", function () {
     if (!dernier) return;
@@ -395,15 +451,18 @@
   window.justificatifPdf = function () { return dernier ? justificatif(dernier) : null; };   // pour les contrôles
   window.donneesExcel = function () { return dernier; };   // classeur Excel (excel-methodes.js)
   // Changer de nature remet les cases à leur état d'office (AC ou VE).
-  $("nature").addEventListener("change", function () { choix = {}; });
-  // « Réinitialiser » : les journaux retenus redeviennent ceux retenus d'office.
-  document.addEventListener("mini-outils-reinitialise", function () { choix = {}; });
-  // Enregistrement dans un dossier : les journaux cochés ou décochés à la main font partie de la fiche.
+  function remetDOffice() { choix = {}; choixComptes = {}; immoComprise = false; }
+  $("nature").addEventListener("change", remetDOffice);
+  // « Réinitialiser » : les journaux et les comptes retenus redeviennent ceux retenus d'office.
+  document.addEventListener("mini-outils-reinitialise", remetDOffice);
+  // Enregistrement dans un dossier : les journaux et les comptes cochés ou décochés à la main font partie de la fiche.
   M.etatDossier({
-    lit: function () { return { choix: choix }; },
+    lit: function () { return { choix: choix, comptes: choixComptes, immoComprise: immoComprise }; },
     ecrit: function (e) {
-      choix = {};
+      remetDOffice();
       Object.keys((e && e.choix) || {}).forEach(function (j) { choix[j] = !!e.choix[j]; });
+      Object.keys((e && e.comptes) || {}).forEach(function (k) { choixComptes[k] = !!e.comptes[k]; });
+      immoComprise = !!e && (!e.comptes || !!e.immoComprise);   // ancien dossier : son résultat ne change pas en silence
     }
   });
   ["nature", "dossier", "source"].forEach(function (id) {

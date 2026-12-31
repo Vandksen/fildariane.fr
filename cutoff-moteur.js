@@ -1,4 +1,4 @@
-// Moteur de l'outil Abonnement (ex-Cutoff, cutoff.html) : périodes lues dans les libellés d'un FEC, répartition des
+// Moteur de l'outil Abonnement sur FEC (ex-Cutoff, cutoff.html) : périodes lues dans les libellés d'un FEC, répartition des
 // charges et des produits mois par mois par un compte 4886 propre à chaque cycle, et reconnaissance
 // des étalements déjà comptabilisés. Reprend les règles de « Cutter » (anciens-outils/etalement.html) :
 // comptes 4886 par cycle, libellés « Transfert - … - CODE » et « … - AAAA/MM - CODE », code en pièce.
@@ -1011,9 +1011,27 @@
     return r;
   }
 
+  // ---------- Résultat de chaque mois ----------
+  // lignes : { date, compte, debit, credit } du FEC ; ecritures : celles proposées, datées par « jour ». Rend un rang par
+  // mois de l'exercice, même entamé : { n, produits, charges, fec, effet, apres }. Une ligne datée avant l'ouverture est
+  // comptée à part (avant), comme le fait le solde des comptes ; après la clôture, elle ne compte pas.
+  function parMois(lignes, ecritures, ouverture, cloture) {
+    var n0 = mois(ouverture), fin = rang(cloture), r = [], vide = function (n) { return { n: n, produits: 0, charges: 0, fec: 0, effet: 0, apres: 0 }; }, avant = vide(null);
+    for (var n = n0; n <= mois(cloture); n++) r.push(vide(n));
+    var place = function (d) { return rang(d) > fin ? null : rang(d) < rang(ouverture) ? avant : r[mois(d) - n0]; };
+    lignes.forEach(function (l) {
+      var m = /^[67]/.test(l.compte) ? place(l.date) : null;
+      if (!m) return;
+      if (l.compte.charAt(0) === "7") m.produits += l.credit - l.debit; else m.charges += l.debit - l.credit;
+    });
+    ecritures.forEach(function (e) { var m = /^[67]/.test(e.compte) ? place(e.jour) : null; if (m) m.effet += (e.credit || 0) - (e.debit || 0); });
+    r.concat([avant]).forEach(function (m) { m.fec = m.produits - m.charges; m.apres = m.fec + m.effet; });
+    return { mois: r, avant: avant.produits || avant.charges || avant.effet ? avant : null };
+  }
+
   var api = { CYCLES: CYCLES, cycle: cycle, nomCycle: nomCycle, intitule: intitule, contrepartie: contrepartie, dates: dates, periode: periode,
               poids: poids, duree: duree, moisEntiers: moisEntiers, finApres: finApres, repartit: repartit, code6: code6, libelleBase: libelleBase,
-              reconnait: reconnait, analyse: analyse, etale: etale, poseTiers: poseTiers, ressemble: ressemble, attendues: attendues, porteurs: porteurs, utileN1: utileN1, montantFacture: montantFacture, visee: visee, estime: estime, effet: effet, rang: rang, mois: mois, finDeMois: finDeMois, lendemain: lendemain, dateFr: dateFr };
+              reconnait: reconnait, analyse: analyse, etale: etale, poseTiers: poseTiers, ressemble: ressemble, attendues: attendues, porteurs: porteurs, utileN1: utileN1, montantFacture: montantFacture, visee: visee, estime: estime, effet: effet, parMois: parMois, rang: rang, mois: mois, finDeMois: finDeMois, lendemain: lendemain, dateFr: dateFr };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else racine.MoteurCutoff = api;
 })(typeof window !== "undefined" ? window : this);

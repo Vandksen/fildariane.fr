@@ -32,6 +32,8 @@
 .declaration { font-size: 15px; line-height: 1.6; }
 .declaration ul { margin: 6px 0 0; padding-left: 20px; }
 .declaration li { margin: 4px 0; }
+.decl-annees { width: 100%; }
+.declaration .cadre-table { margin: 12px 0 14px; }
 .declaration .case { font-family: var(--mono); font-weight: 700; color: var(--blue-texte); }
 </style>
 </head>
@@ -369,7 +371,20 @@
     }
 
     var loyerPeriode = loyer * (blocage ? 0 : nb), chargesPeriode = charges * (blocage ? 0 : nb);
-    var annuel = loyer * 12;
+    // Un revenu foncier se déclare pour l'année civile où il est perçu : un tour par année touchée par la période.
+    var annees = [];
+    for (var j = 0; !blocage && j < nb; j++) {
+      var an = M.decale(d, j).a, derniere = annees[annees.length - 1];
+      if (derniere && derniere.an === an) derniere.mois++; else annees.push({ an: an, mois: 1 });
+    }
+    annees.forEach(function (y) {
+      y.loyer = loyer * y.mois; y.charges = charges * y.mois;
+      y.micro = y.loyer <= MICRO_FONCIER;      // limite de l'année entière, sans prorata (BOI-RFPI-DECLA-10)
+      y.imposable = Math.round(y.loyer * 0.7);
+    });
+    // Douze mois de ce loyer dépassent la limite, mais une année incomplète ici reste dessous.
+    if (loyer * 12 > MICRO_FONCIER && annees.some(function (y) { return y.micro; }))
+      alertes.push("Sur douze mois, ce loyer dépasse 15 000 € : si le bail couvre toute une année civile, le régime réel s'impose pour cette année.");
     $("mensuel").textContent = blocage ? "—" : M.affiche(loyer + charges) + " €";
     $("resultat").textContent = blocage ? "—" : M.affiche(loyer) + " €";
     $("m2Commune").textContent = m2Commune ? nombre(m2Commune) + " €/m2" + (prudenceCommune ? " (prudence)" : "") : "—";
@@ -394,18 +409,24 @@
 
     // ---------- Aide à la déclaration du dirigeant ----------
     var decl = $("declaration");
+    M.cacheBulleInfo();
     decl.textContent = "";
     note = ""; dernier = null;
     if (!blocage) {
-      var micro = annuel <= MICRO_FONCIER;
-      var imposable = Math.round(annuel * 0.7);
+      var micro = annees.some(function (y) { return y.micro; }), reel = annees.some(function (y) { return !y.micro; });
       var html = [];
-      html.push("<p>Le loyer d'un local loué vide est un <strong>revenu foncier</strong> pour " + echappe(v.dirigeant || "le dirigeant") + ". Sur une année pleine, il perçoit <strong>" + M.affiche(annuel) + " €</strong> de loyers (charges non comprises).</p>");
-      html.push(micro
-        ? "<ul><li><strong>Régime micro-foncier</strong> si l'ensemble de ses loyers fonciers ne dépasse pas 15 000 € par an : il porte <strong>" + M.affiche(annuel) + " €</strong> en case <span class=\"case\">4BE</span> de la déclaration de revenus 2042.</li>" +
-          "<li>L'administration applique d'office un abattement de 30 % pour frais : le revenu imposable de ce loyer est d'environ <strong>" + M.affiche(imposable) + " €</strong>, soumis à l'impôt sur le revenu et aux prélèvements sociaux.</li>"
-        : "<ul><li>Les loyers dépassent 15 000 € par an : le <strong>régime réel</strong> s'impose, avec la déclaration 2044 ; le revenu net se reporte case <span class=\"case\">4BA</span> de la 2042.</li>");
-      html.push("<li>Les <strong>charges</strong> remboursées (" + M.affiche(charges * 12) + " € par an) ne s'ajoutent pas au montant déclaré quand elles couvrent les frais réels du bureau : la déclaration se fait « charges non comprises ».</li>");
+      html.push("<p>Le loyer d'un local loué vide est un <strong>revenu foncier</strong> pour " + echappe(v.dirigeant || "le dirigeant") + ". Il se déclare pour l'<strong>année civile</strong> où il est porté au compte du dirigeant, charges non comprises.</p>");
+      html.push('<div class="cadre-table" data-suivie><table class="decl-annees"><thead><tr><th>Loyers de</th><th>Mois</th><th>À déclarer</th><th>Où</th><th class="droite">Loyers</th><th class="droite">Après abattement</th></tr></thead><tbody id="declAnnees">' +
+        annees.map(function (y) {
+          return "<tr><td><strong>" + y.an + "</strong></td><td>" + y.mois + "</td><td>printemps " + (y.an + 1) + '</td><td><span class="case">' + (y.micro ? "4BE" : "2044") + '</span></td><td class="droite"><strong>' + M.affiche(y.loyer) +
+                 ' €</strong></td><td class="droite">' + (y.micro ? "<span>" + M.affiche(y.imposable) + " €</span>" : "—") + "</td></tr>";
+        }).join("") + "</tbody></table></div>");
+      html.push("<ul>" + (micro
+        ? "<li><strong>Régime micro-foncier</strong> si l'ensemble de ses loyers fonciers de l'année ne dépasse pas 15 000 € : le montant va en case <span class=\"case\">4BE</span> de la déclaration de revenus 2042. La limite reste de 15 000 € même si la location ne dure que quelques mois.</li>" +
+          "<li>L'administration applique d'office un abattement de 30 % pour frais. Le reste supporte l'impôt sur le revenu et les prélèvements sociaux.</li>" : "") +
+        (reel ? "<li>Quand les loyers de l'année dépassent 15 000 €, le <strong>régime réel</strong> s'impose, avec la déclaration 2044 ; le revenu net se reporte case <span class=\"case\">4BA</span> de la 2042.</li>" : "") +
+        "<li>Seuls les " + nb + " mois comptabilisés ici sont comptés : ajoutez les loyers de la même année enregistrés à part.</li>");
+      html.push("<li>Les <strong>charges</strong> remboursées (" + M.affiche(charges) + " € par mois) ne s'ajoutent pas au montant déclaré quand elles couvrent les frais réels du bureau : la déclaration se fait « charges non comprises ».</li>");
       html.push("<li>S'il perçoit d'autres loyers, c'est le total de ses revenus fonciers qui se compare au seuil de 15 000 € et qui se déclare.</li></ul>");
       html.push("<p><strong>À vérifier avant de passer les écritures :</strong></p><ul>" +
         "<li>un <strong>bail écrit</strong> entre la société et le dirigeant, qui décrit la pièce et sa surface ;</li>" +
@@ -413,7 +434,13 @@
         "<li>une <strong>convention réglementée</strong> : approbation par les associés (SARL) ou selon les statuts (SAS) ;</li>" +
         "<li>un loyer <strong>au prix du marché</strong> : au-delà, l'excédent n'est pas déductible pour la société ;</li>" +
         "<li>à la revente du logement, la part louée peut perdre l'exonération de plus-value de la résidence principale.</li></ul>");
-      decl.innerHTML = html.join("");
+      decl.innerHTML = html.join("").replace(/15 000 €/g, "15\u00a0000\u00a0€");
+      annees.forEach(function (y, i) {
+        var tds = $("declAnnees").rows[i].cells;
+        M.pisteCalcul(tds[4].firstChild, { titre: "Loyers de " + y.an, lignes: [["", "Loyer mensuel hors charges", loyer], ["×", y.mois + " mois de " + y.an], ["=", "Loyers de " + y.an, y.loyer]] });
+        if (y.micro) M.pisteCalcul(tds[5].firstChild, { titre: "Après abattement", contexte: String(y.an), lignes: [["", "Loyers de " + y.an, y.loyer], ["×", "70 % (100 % − 30 % d'abattement)"], ["=", "Après abattement", y.imposable]] });
+      });
+      M.navigationFleches($("declAnnees"), ".a-piste");
 
       var objet = (v.dossier ? v.dossier + " : " : "") + "loyer du bureau de " + (v.dirigeant || "du dirigeant") + (commune ? " à " + commune.nom : "");
       note = objet + ", " + (maison ? "maison" : "appartement") + ". " +
@@ -423,11 +450,12 @@
              "Charges mensuelles = " + M.affiche(loyer) + " x " + M.affiche(taux).replace(/,00$/, "") + " % = " + M.affiche(charges) + " Euros. " +
              "Sur " + nb + " mois : " + M.affiche(loyerPeriode) + " Euros au compte " + v.cptLoyer + " et " + M.affiche(chargesPeriode) + " Euros au compte " + v.cptCharges +
              ", au crédit du compte " + v.cptDirigeant + ". " +
-             (micro ? "Déclaration du dirigeant : " + M.affiche(annuel) + " Euros de loyers annuels en case 4BE (micro-foncier, abattement de 30 %)."
-                    : "Déclaration du dirigeant : régime réel (2044), loyers annuels supérieurs à 15 000 Euros.");
+             "Déclaration du dirigeant, par année civile : " + annees.map(function (y) {
+               return M.affiche(y.loyer) + " Euros pour " + y.an + (y.micro ? " en case 4BE" : " au régime réel (2044, loyers supérieurs à 15 000 Euros)");
+             }).join(" ; ") + (micro ? " (micro-foncier, abattement de 30 %)" : "") + ".";
       dernier = { dossier: v.dossier, dirigeant: v.dirigeant, commune: commune, maison: maison, surface: surface, m2: m2, m2Force: !!m2Force,
                   m2Commune: m2Commune, prudence: prudenceCommune, taux: taux, diviseur: diviseur, loyerCC: loyerCC, loyer: loyer, charges: charges, nb: nb, loyerPeriode: loyerPeriode,
-                  chargesPeriode: chargesPeriode, annuel: annuel, micro: micro, imposable: imposable, ecritures: ecritures,
+                  chargesPeriode: chargesPeriode, annees: annees, moisDebut: d.m, ecritures: ecritures,
                   comptes: { loyer: v.cptLoyer, charges: v.cptCharges, dirigeant: v.cptDirigeant } };
     }
     note = M.aLaLigne(note);
@@ -458,9 +486,10 @@
     f.texte("Source du loyer au m2 : " + (L.titre || "carte des loyers") + ", " + (L.producteur || "") + " (" + (L.source || "") +
             "). Loyer d'annonce estimé, charges comprises, pour un bien loué vide. Il est ramené hors charges avec le pourcentage de charges retenu : c'est une hypothèse, la part de charges des annonces n'est pas publiée.");
     f.section("Déclaration du dirigeant");
-    f.ligne("Loyers annuels (charges non comprises)", M.affiche(d.annuel) + " €")
-     .ligne("Régime", d.micro ? "Micro-foncier, case 4BE de la 2042" : "Réel, déclaration 2044, case 4BA");
-    if (d.micro) f.ligne("Revenu imposable après abattement de 30 %", M.affiche(d.imposable) + " €");
+    d.annees.forEach(function (y) {
+      f.ligne("Loyers de " + y.an + ", " + y.mois + " mois, " + (y.micro ? "micro-foncier, case 4BE de la 2042" : "régime réel, déclaration 2044"), M.affiche(y.loyer) + " €");
+      if (y.micro) f.ligne("Revenu imposable de " + y.an + " après abattement de 30 %", M.affiche(y.imposable) + " €");
+    });
     f.ecritures(d.ecritures, M.affiche);
     return f;
   }

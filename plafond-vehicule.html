@@ -39,9 +39,9 @@
 
 <main>
   <div class="conteneur">
-    <p class="eyebrow">Véhicule de tourisme — 2035 ligne 36</p>
+    <p class="eyebrow">Véhicule de tourisme — 2035 ligne 36, ou société à l'IS</p>
     <h1>Plafond d'amortissement <em>du véhicule.</em></h1>
-    <p class="lead">Cet outil calcule la part non déductible de l'amortissement ou des loyers d'une voiture de tourisme, selon son taux de CO₂ et son année d'acquisition. Il isole l'usage privé, donne le montant à réintégrer ligne 36 de la 2035 et, en cas de vente, la plus-value.</p>
+    <p class="lead">Cet outil calcule la part non déductible de l'amortissement ou des loyers d'une voiture de tourisme, selon son taux de CO₂ et son année d'acquisition. Il donne le montant à réintégrer, sur la 2035 d'un libéral ou dans le résultat fiscal d'une société à l'IS, et, en cas de vente, la plus-value.</p>
     <p class="lead">Renseignez le véhicule, sa date de mise en service et l'exercice étudié. Le résultat est calculé aussitôt.</p>
 
     <div class="grille">
@@ -56,6 +56,13 @@
           <div class="champ">
             <label for="vehicule">Véhicule<span class="aide">Facultatif — immatriculation ou désignation</span></label>
             <input id="vehicule" type="text" value="AB-123-CD">
+          </div>
+          <div class="champ pleine">
+            <label for="declaration">Déclaration<span class="aide">Règle la ligne à remplir et l'usage privé</span></label>
+            <select id="declaration" class="segments">
+              <option value="bnc">Libéral (2035)</option>
+              <option value="is">Société à l'IS</option>
+            </select>
           </div>
           <div class="champ pleine">
             <label for="mode">Détention</label>
@@ -77,7 +84,7 @@
             <input id="dateBailleur" type="date">
           </div>
           <div class="champ location">
-            <label for="dateFin">Fin de location<span class="aide">Vide : toujours en cours au 31 décembre</span></label>
+            <label for="dateFin">Fin de location<span class="aide">Vide : toujours en cours à la clôture</span></label>
             <input id="dateFin" type="date">
           </div>
           <div class="champ">
@@ -99,13 +106,21 @@
             <label for="duree">Durée d'amortissement (ans)<span class="aide" id="aideDuree"></span></label>
             <input id="duree" class="droite" type="text" inputmode="numeric" value="5">
           </div>
-          <div class="champ">
+          <div class="champ liberal">
             <label for="pro">Usage professionnel (%)</label>
             <input id="pro" class="droite" type="text" inputmode="decimal" value="75">
           </div>
+          <div class="champ societe" hidden>
+            <span class="etiquette">Usage privé du dirigeant<span class="aide">Pas de part privée ici : évaluez un avantage en nature</span></span>
+            <a class="btn ghost petit" style="justify-self: start" href="avantage-nature.html">Évaluer</a>
+          </div>
           <div class="champ">
-            <label for="exercice">Exercice étudié<span class="aide">Année civile de la 2035</span></label>
+            <label for="exercice">Exercice étudié<span class="aide" id="aideExercice">Année civile de la 2035</span></label>
             <input id="exercice" type="number" min="2000" max="2099" step="1" value="2026">
+          </div>
+          <div class="champ societe" hidden>
+            <label for="moisCloture">Mois de clôture<span class="aide">De 1 à 12 ; exercices de douze mois, clos en fin de mois</span></label>
+            <input id="moisCloture" class="droite" type="text" inputmode="numeric" placeholder="12" value="12">
           </div>
           <div class="champ location">
             <label for="loyers">Loyers TTC de l'exercice</label>
@@ -144,7 +159,7 @@
             <input id="piece" type="text">
           </div>
           <div class="champ total">
-            <span class="etiquette">À réintégrer ligne 36</span>
+            <span class="etiquette" id="titreResultat">À réintégrer ligne 36</span>
             <span class="valeur" id="resultat"></span>
           </div>
           <ul class="alertes" id="alertes"></ul>
@@ -222,7 +237,7 @@
 
 <footer class="site-footer">
   <div class="conteneur">
-    <span>Non déductible = annuité × (prix − plafond) / prix ; en location, part indiquée par le bailleur ou estimée sur son amortissement ; part privée sur le reste (guide fiscal 2035, n° 180)</span>
+    <span>Non déductible = annuité × (prix − plafond) / prix ; en location, part indiquée par le bailleur ou estimée sur son amortissement ; part privée sur le reste pour un libéral (guide fiscal 2035, n° 180)</span>
     <span>Calcul effectué dans votre navigateur : vos saisies ne sont jamais envoyées.</span>
   </div>
 </footer>
@@ -234,7 +249,7 @@
 (function () {
   "use strict";
   var M = window.MiniOutils, $ = M.$;
-  var ids = ["dossier", "vehicule", "mode", "prix", "dateAcq", "dateBailleur", "dateFin", "co2", "norme", "ancien", "duree", "pro", "exercice", "loyers",
+  var ids = ["dossier", "vehicule", "mode", "prix", "dateAcq", "dateBailleur", "dateFin", "co2", "norme", "ancien", "duree", "pro", "exercice", "declaration", "moisCloture", "loyers",
              "bailleur", "cede", "dateCession", "prixCession", "dotation", "cptDot", "cptAmort", "piece"];
   var note = "";
   var dernier = null;   // dernier calcul valide, repris par le justificatif PDF
@@ -272,12 +287,18 @@
     ids.forEach(function (id) { v[id] = $(id).type === "checkbox" ? $(id).checked : $(id).value.trim(); });
     v.cptDot = v.cptDot || "681120";
     v.cptAmort = v.cptAmort || "281820";
-    var achat = v.mode === "achat";
+    var achat = v.mode === "achat", is = v.declaration === "is";
     var montre = function (classe, oui) { Array.prototype.forEach.call(document.querySelectorAll(classe), function (c) { c.hidden = !oui; }); };
     montre(".champ.achat", achat);
     montre(".champ.location", !achat);
     montre(".champ.cession", achat && v.cede);
     montre(".champ.ecriture", achat && v.dotation);
+    montre(".champ.liberal", !is);
+    montre(".champ.societe", is);
+    // Société à l'IS : pas de part privée, l'usage privé relève de l'avantage en nature. La ligne est donnée par son nom.
+    var lieu = is ? "au tableau 2058-A (2033-B au régime simplifié)" : "ligne 36 de la 2035";
+    $("titreResultat").innerHTML = is ? 'À réintégrer<span class="aide">Tableau 2058-A, ou 2033-B au régime simplifié</span>' : "À réintégrer ligne 36";
+    $("aideExercice").textContent = is ? "Année de clôture" : "Année civile de la 2035";
     $("aideDuree").textContent = achat ? "" : "Celle du bailleur ; 5 ans si elle n'est pas connue";
     $("panneauCession").hidden = !(achat && v.cede);
 
@@ -286,7 +307,12 @@
     var acq = M.lireDate(v.dateAcq), duree = /^\d+$/.test(v.duree) ? parseInt(v.duree, 10) : NaN;
     var achatBailleur = achat || !v.dateBailleur ? null : M.lireDate(v.dateBailleur), finLoc = achat || !v.dateFin ? null : M.lireDate(v.dateFin);
     var rangAbsolu = function (d) { return d.a * 360 + rang360(d); };
-    var pro = M.taux(v.pro), exercice = /^\d{4}$/.test(v.exercice) ? parseInt(v.exercice, 10) : NaN;
+    // Exercice de douze mois désigné par son année de clôture : clos en juin 2027, il va de juillet 2026 à juin 2027.
+    var cloture = !is || v.moisCloture === "" ? 12 : /^\d{1,2}$/.test(v.moisCloture) ? parseInt(v.moisCloture, 10) : NaN;
+    if (!(cloture >= 1 && cloture <= 12)) cloture = NaN;
+    var exerciceDe = function (d) { return d.m > cloture ? d.a + 1 : d.a; };
+    var rangEx = function (d) { return rangAbsolu(d) - (exerciceDe(d) * 360 - 360 + cloture * 30); };   // jour dans l'exercice, de 1 à 360
+    var pro = is ? 10000 : M.taux(v.pro), exercice = /^\d{4}$/.test(v.exercice) ? parseInt(v.exercice, 10) : NaN;
     var loyers = M.centimes(v.loyers), bailleur = M.centimes(v.bailleur);
     var cession = achat && v.cede ? M.lireDate(v.dateCession) : null, prixCession = M.centimes(v.prixCession);
     var marque = function (id, faux) { $(id).classList.toggle("erreur", !!faux); return !!faux; };
@@ -298,6 +324,7 @@
     marque("duree", (achat || !v.bailleur) && !(duree >= 1 && duree <= 50));
     marque("pro", isNaN(pro) || pro < 0 || pro > 10000);
     marque("exercice", isNaN(exercice));
+    marque("moisCloture", isNaN(cloture));
     marque("loyers", !achat && (isNaN(loyers) || loyers < 0));
     marque("bailleur", !achat && (isNaN(bailleur) || bailleur < 0));
     marque("dateCession", achat && v.cede && !cession);
@@ -313,14 +340,15 @@
     else if ((achat || !v.bailleur) && !(duree >= 1 && duree <= 50)) blocage = "Renseignez la durée d'amortissement en années (entre 1 et 50).";
     else if (isNaN(pro) || pro < 0 || pro > 10000) blocage = "Le pourcentage d'usage professionnel doit être compris entre 0 et 100.";
     else if (isNaN(exercice)) blocage = "Renseignez l'exercice étudié sur quatre chiffres.";
-    else if (exercice < acq.a) blocage = achat ? "L'exercice étudié précède l'acquisition du véhicule." : "L'exercice étudié précède le début de la location.";
-    else if (finLoc && exercice > finLoc.a) blocage = "L'exercice étudié suit la fin de la location.";
+    else if (isNaN(cloture)) blocage = "Le mois de clôture doit être un nombre entier, de 1 à 12.";
+    else if (exercice < exerciceDe(acq)) blocage = achat ? "L'exercice étudié précède l'acquisition du véhicule." : "L'exercice étudié précède le début de la location.";
+    else if (finLoc && exercice > exerciceDe(finLoc)) blocage = "L'exercice étudié suit la fin de la location.";
     else if (!achat && (isNaN(loyers) || isNaN(bailleur) || loyers < 0 || bailleur < 0)) blocage = "Un montant de loyer n'est pas valide.";
     else if (!achat && bailleur > loyers) blocage = "La part non déductible indiquée par le bailleur dépasse les loyers de l'exercice.";
     else if (achat && v.cede && !cession) blocage = "Renseignez la date de cession au format JJ/MM/AAAA.";
     else if (cession && (cession.a < acq.a || rang360(cession) + cession.a * 360 < rang360(acq) + acq.a * 360)) blocage = "La date de cession précède l'acquisition.";
     else if (cession && (isNaN(prixCession) || prixCession < 0)) blocage = "Renseignez le prix de cession.";
-    else if (cession && exercice > cession.a) blocage = "L'exercice étudié suit la cession du véhicule.";
+    else if (cession && exercice > exerciceDe(cession)) blocage = "L'exercice étudié suit la cession du véhicule.";
 
     var lignesTableau = [], plafond = null, regle = "", ligneExercice = null, pv = null;
     note = "";
@@ -333,7 +361,7 @@
       plafond = v.ancien ? null : p.plafond;
       regle = v.ancien ? "non applicable (mis en circulation avant le 2 juin 2004)" : M.affiche(p.plafond).replace(/,00$/, "") + " € (" + p.regle + ", " + (achat ? "acquis" : achatBailleur ? "acheté par le bailleur" : "loué") + " en " + datePlafond.a + ")";
       if (!achat && !achatBailleur && !v.ancien) alertes.push("Date d'achat par le bailleur non renseignée : le plafond est lu à la date de début de location. Une année d'achat antérieure peut donner un autre plafond.");
-      if (v.ancien) alertes.push("Véhicule mis en circulation avant le 2 juin 2004 : le plafond ne s'applique pas, seule la part privée est réintégrée.");
+      if (v.ancien) alertes.push("Véhicule mis en circulation avant le 2 juin 2004 : le plafond ne s'applique pas, " + (is ? "rien n'est réintégré." : "seule la part privée est réintégrée."));
       if (datePlafond.a === 2020 && v.norme === "wltp") alertes.push("Véhicule acquis en 2020 : les seuils WLTP s'appliquent aux véhicules acquis à partir du 1er mars 2020.");
       var excedent = plafond !== null && prix > plafond ? prix - plafond : 0;
       var prive = 10000 - pro;
@@ -341,21 +369,21 @@
       if (achat) {
         // Tableau d'amortissement linéaire sur le prix total, du premier exercice à la fin de
         // l'amortissement ou à la cession.
-        var reste = prix, an = acq.a, debut = rang360(acq) - 1;
+        var reste = prix, premier = exerciceDe(acq), an = premier, debut = rangEx(acq) - 1, dernierEx = cession ? exerciceDe(cession) : null;
         while (reste > 0) {
-          var fin = cession && an === cession.a ? rang360(cession) : 360;
-          var jours = Math.max(0, fin - (an === acq.a ? debut : 0));
+          var fin = an === dernierEx ? rangEx(cession) : 360;
+          var jours = Math.max(0, fin - (an === premier ? debut : 0));
           var annuite = Math.min(reste, Math.round(prix * jours / (360 * duree)));
-          if (cession && an === cession.a) annuite = Math.min(annuite, reste);
+          if (an === dernierEx) annuite = Math.min(annuite, reste);
           else if (reste - annuite < 100) annuite = reste;   // le dernier centime ne reste pas en suspens
           var nonDed = excedent ? Math.round(annuite * excedent / prix) : 0;
           var partPrivee = Math.round((annuite - nonDed) * prive / 10000);
           lignesTableau.push({ annee: an, jours: jours, base: prix, annuite: annuite, nonDed: nonDed, prive: partPrivee,
                                reint: nonDed + partPrivee, deduit: annuite - nonDed - partPrivee });
           reste -= annuite;
-          if (cession && an === cession.a) break;
+          if (an === dernierEx) break;
           an++;
-          if (an > acq.a + 60) break;
+          if (an > premier + 60) break;
         }
         ligneExercice = lignesTableau.filter(function (l) { return l.annee === exercice; })[0] || null;
         if (!ligneExercice) alertes.push("Le véhicule est entièrement amorti avant " + exercice + " : rien à réintégrer pour cet exercice.");
@@ -369,13 +397,13 @@
           var deuxAns = cession.a * 10000 + cession.m * 100 + cession.j >= (acq.a + 2) * 10000 + acq.m * 100 + acq.j;
           var amortPro = Math.round(cumul * pro / 10000);
           var ct = imposable, lt = 0;
-          if (imposable > 0 && deuxAns) { ct = Math.min(imposable, amortPro); lt = imposable - ct; }
+          if (!is && imposable > 0 && deuxAns) { ct = Math.min(imposable, amortPro); lt = imposable - ct; }
           pv = { date: M.dateFr(cession), prix: prixCession, cumul: cumul, vnc: vnc, brute: brute, imposable: imposable, ct: ct, lt: lt, deuxAns: deuxAns };
         }
 
         if (v.dotation && ligneExercice && ligneExercice.annuite) {
-          var piece = v.piece || M.code6(["veh", v.vehicule, prix, v.dateAcq, duree, exercice, v.cptDot, v.cptAmort].join("|"));
-          var date = cession && exercice === cession.a ? M.dateFr(cession) : "31/12/" + exercice;
+          var piece = v.piece || M.code6(["veh", v.vehicule, prix, v.dateAcq, duree, exercice, v.cptDot, v.cptAmort].concat(is && cloture < 12 ? ["cloture" + cloture] : []).join("|"));
+          var date = cession && exercice === dernierEx ? M.dateFr(cession) : M.deux(new Date(exercice, cloture, 0).getDate()) + "/" + M.deux(cloture) + "/" + exercice;
           var libelle = "Dotation " + exercice + (v.vehicule ? " - " + v.vehicule : " - véhicule");
           ecritures.push({ date: date, piece: piece, compte: v.cptDot, libelle: libelle, debit: ligneExercice.annuite, credit: null, debut: true },
                          { date: date, piece: piece, compte: v.cptAmort, libelle: libelle, debit: null, credit: ligneExercice.annuite });
@@ -389,8 +417,9 @@
         var estime = !v.bailleur;
         var joursLoc = 0;
         if (estime) {
-          var de = Math.max(rangAbsolu(acq), exercice * 360 + 1);
-          var a = Math.min(finLoc ? rangAbsolu(finLoc) : Infinity, exercice * 360 + 360, rangAbsolu(datePlafond) - 1 + duree * 360);
+          var finEx = exercice * 360 + cloture * 30;
+          var de = Math.max(rangAbsolu(acq), finEx - 359);
+          var a = Math.min(finLoc ? rangAbsolu(finLoc) : Infinity, finEx, rangAbsolu(datePlafond) - 1 + duree * 360);
           joursLoc = Math.max(0, a - de + 1);
         }
         // Véhicule hors plafond (avant le 2 juin 2004) : pas de part non déductible, même indiquée par le bailleur.
@@ -403,6 +432,7 @@
                           reint: nonDedLoyer + priveLoyer, deduit: loyers - nonDedLoyer - priveLoyer, estime: estime, jours: joursLoc };
         lignesTableau = [ligneExercice];
         alertes.push("Le plafond vise les locations de plus de trois mois et le crédit-bail.");
+        if (is) alertes.push("Loyers d'une société à l'IS : la part non déductible relève de l'article 39-4 du CGI. Vérifiez sur le formulaire la ligne de réintégration qui la reçoit.");
       }
 
       $("plafond").textContent = plafond === null ? "Non applicable" : M.affiche(plafond) + " €";
@@ -411,20 +441,20 @@
 
       var e = ligneExercice;
       note = "Véhicule de tourisme" + (v.vehicule ? " " + v.vehicule : "") + ", " + (achat ? "acquis" : "loué") + " le " + M.dateFr(acq) +
-             " pour " + M.affiche(prix) + " Euros TTC, " + co2 + " g de CO2/km : plafond de déduction " + regle + ". " +
+             (is ? ", société à l'impôt sur les sociétés, exercice clos en " + M.deux(cloture) + "/" + exercice + "," : "") + " pour " + M.affiche(prix) + " Euros TTC, " + co2 + " g de CO2/km : plafond de déduction " + regle + ". " +
              (e ? (achat ? "Amortissement " + exercice + " sur le prix total : " : "Loyers " + exercice + " : ") + M.affiche(e.annuite) + " Euros, dont " +
                   M.affiche(e.nonDed) + " Euros non déductibles" + (achat && excedent ? " ((" + M.affiche(prix) + " - " + M.affiche(plafond) + ") / " + M.affiche(prix) + ")" : "") +
                   (!achat && e.estime && excedent ? " (estimation d'après l'amortissement du bailleur : (" + M.affiche(prix) + " - " + M.affiche(plafond) + ") / " + duree + " an" + (duree > 1 ? "s" : "") + " x " + e.jours + " / 360 jours" +
                      (e.nonDed === loyers ? ", dans la limite des loyers" : "") + ")" : "") +
                   (pro < 10000 ? " et " + M.affiche(e.prive) + " Euros de part privée (" + pourcent(prive) + " du solde)" : "") +
-                  ". Montant à réintégrer ligne 36 de la 2035 : " + M.affiche(e.reint) + " Euros ; charge finalement déduite : " + M.affiche(e.deduit) + " Euros."
+                  ". Montant à réintégrer " + lieu + " : " + M.affiche(e.reint) + " Euros ; charge finalement déduite : " + M.affiche(e.deduit) + " Euros."
                 : "Aucun amortissement en " + exercice + ".") +
              (pv ? " Cession le " + pv.date + " pour " + M.affiche(pv.prix) + " Euros : valeur nette " + M.affiche(pv.vnc) + " Euros (amortissements non plafonnés " +
                    M.affiche(pv.cumul) + " Euros), " + (pv.brute >= 0 ? "plus-value " : "moins-value ") + M.affiche(Math.abs(pv.imposable)) + " Euros" +
                    (pro < 10000 ? " après réduction à la part professionnelle" : "") +
-                   (pv.lt ? ", dont " + M.affiche(pv.ct) + " Euros à court terme et " + M.affiche(pv.lt) + " Euros à long terme" : ", à court terme") + "." : "");
+                   (is ? ", avant répartition entre court et long terme" : pv.lt ? ", dont " + M.affiche(pv.ct) + " Euros à court terme et " + M.affiche(pv.lt) + " Euros à long terme" : ", à court terme") + "." : "");
 
-      dernier = { dossier: v.dossier, vehicule: v.vehicule, achat: achat, prix: prix, acq: M.dateFr(acq), achatBailleur: achatBailleur ? M.dateFr(achatBailleur) : "", finLoc: finLoc ? M.dateFr(finLoc) : "", co2: co2, norme: v.norme,
+      dernier = { is: is, lieu: lieu, cloture: is ? M.deux(cloture) + "/" + exercice : "", dossier: v.dossier, vehicule: v.vehicule, achat: achat, prix: prix, acq: M.dateFr(acq), achatBailleur: achatBailleur ? M.dateFr(achatBailleur) : "", finLoc: finLoc ? M.dateFr(finLoc) : "", co2: co2, norme: v.norme,
                   regle: regle, plafond: plafond, excedent: excedent, duree: duree, pro: pro, exercice: exercice,
                   lignes: lignesTableau, ligne: ligneExercice, pv: pv, ecritures: ecritures };
     } else {
@@ -434,14 +464,15 @@
     }
 
     // Tableau : toutes les années pour un achat, l'exercice seul pour une location.
-    $("entete").innerHTML = "<tr><th>" + (achat ? "Année" : "Exercice") + "</th><th class=\"droite\">" + (achat ? "Annuité" : "Loyers") +
-      "</th><th class=\"droite\">Non déductible</th><th class=\"droite\">Part privée</th><th class=\"droite\">À réintégrer</th><th class=\"droite\">Déduit</th></tr>";
+    $("entete").innerHTML = "<tr><th>" + (achat && !is ? "Année" : "Exercice") + "</th><th class=\"droite\">" + (achat ? "Annuité" : "Loyers") +
+      "</th><th class=\"droite\">Non déductible</th>" + (is ? "" : "<th class=\"droite\">Part privée</th>") + "<th class=\"droite\">À réintégrer</th><th class=\"droite\">Déduit</th></tr>";
     var corps = $("tableau");
     corps.textContent = "";
     lignesTableau.forEach(function (l) {
       var tr = document.createElement("tr");
       if (l.annee === exercice) tr.className = "retenu";
       [String(l.annee), M.affiche(l.annuite), M.affiche(l.nonDed), M.affiche(l.prive), M.affiche(l.reint), M.affiche(l.deduit)].forEach(function (t, k) {
+        if (is && k === 3) return;
         var td = document.createElement("td");
         td.textContent = t;
         td.className = k ? "droite" : "lib";
@@ -456,7 +487,7 @@
        ["Valeur nette", M.affiche(pv.vnc)], ["Prix de cession", M.affiche(pv.prix)],
        [pv.brute >= 0 ? "Plus-value totale" : "Moins-value totale", M.affiche(pv.brute)]]
         .concat(pro < 10000 ? [["Réduite à l'usage professionnel (" + pourcent(pro) + ")", M.affiche(pv.imposable)]] : [])
-        .concat([["Dont court terme", M.affiche(pv.ct)], ["Dont long terme", M.affiche(pv.lt)]])
+        .concat(is ? [] : [["Dont court terme", M.affiche(pv.ct)], ["Dont long terme", M.affiche(pv.lt)]])
         .forEach(function (c, i) {
           var tr = document.createElement("tr");
           if (i === 4) tr.className = "debut";
@@ -468,12 +499,13 @@
           });
           cps.appendChild(tr);
         });
-      if (!pv.deuxAns) alertes.push("Véhicule détenu moins de deux ans : toute la plus-value est à court terme.");
+      if (is) alertes.push("Société à l'IS : le résultat de cession est donné en entier, sans répartition entre court et long terme.");
+      else if (!pv.deuxAns) alertes.push("Véhicule détenu moins de deux ans : toute la plus-value est à court terme.");
     }
 
     if (!blocage && !ecritures.length) {
-      blocage = achat ? "Pas d'écriture : la réintégration se porte ligne 36 de la 2035. Activez « Écriture de dotation » pour obtenir la dotation de l'exercice."
-                      : "Pas d'écriture : la part non déductible des loyers se réintègre ligne 36 de la 2035.";
+      blocage = achat ? "Pas d'écriture : la réintégration se porte " + lieu + ". Activez « Écriture de dotation » pour obtenir la dotation de l'exercice."
+                      : "Pas d'écriture : la part non déductible des loyers se réintègre " + lieu + ".";
     }
     note = M.aLaLigne(note);   // une phrase par ligne, à l'écran comme dans la copie
     M.afficheNote($("note"), note || "La note s'affichera une fois la configuration complète.");
@@ -488,13 +520,14 @@
     var f = window.MiniPdf.fiche("Plafond véhicule de tourisme " + d.exercice, { sans: true });
     f.section("Identification");
     f.ligne("Dossier", d.dossier).ligne("Véhicule", d.vehicule)
+     .ligne("Déclaration", d.is ? "Société à l'IS, exercice clos en " + d.cloture : "Libéral (2035)")
      .ligne("Détention", d.achat ? "Achat, amortissement sur " + d.duree + " ans" : "Location ou crédit-bail")
      .ligne(d.achat ? "Date d'acquisition" : "Début de location", d.acq)
      .ligne("Fin de location", d.finLoc)
      .ligne("Date d'achat par le bailleur", d.achatBailleur)
      .ligne("Prix TTC", M.affiche(d.prix) + " €")
      .ligne("Taux de CO2", d.co2 + " g/km" + (d.norme === "wltp" ? " (WLTP)" : ""))
-     .ligne("Usage professionnel", pourcent(d.pro));
+     .ligne("Usage professionnel", d.is ? "" : pourcent(d.pro));
     f.section("Plafond");
     f.ligne("Plafond de déduction", d.regle);
     f.ligne("Fraction du prix au-delà du plafond", M.affiche(d.excedent) + " €");
@@ -502,26 +535,26 @@
       f.ligne("Estimation, amortissement du bailleur", M.affiche(d.excedent) + " € / " + d.duree + " an" + (d.duree > 1 ? "s" : "") + " x " + d.ligne.jours + " / 360 jours");
     f.section(d.achat ? "Amortissement et réintégrations" : "Loyers et réintégrations");
     var corps = d.lignes.map(function (l) {
-      var r = [String(l.annee), M.affiche(l.annuite), M.affiche(l.nonDed), M.affiche(l.prive), M.affiche(l.reint), M.affiche(l.deduit)];
+      var r = [String(l.annee), M.affiche(l.annuite), M.affiche(l.nonDed)].concat(d.is ? [] : [M.affiche(l.prive)], [M.affiche(l.reint), M.affiche(l.deduit)]);
       r.gras = l.annee === d.exercice;
       return r;
     });
     f.tableau([{ nom: d.achat ? "Année" : "Exercice", largeur: 64 }, { nom: d.achat ? "Annuité" : "Loyers", largeur: 87, droite: true },
-               { nom: "Non déductible", largeur: 87, droite: true }, { nom: "Part privée", largeur: 87, droite: true },
-               { nom: "À réintégrer", largeur: 87, droite: true }, { nom: "Déduit", largeur: 87, droite: true }], corps);
-    f.total("À réintégrer ligne 36 en " + d.exercice, M.affiche(d.ligne ? d.ligne.reint : 0) + " €");
+               { nom: "Non déductible", largeur: 87, droite: true }].concat(d.is ? [] : [{ nom: "Part privée", largeur: 87, droite: true }],
+               [{ nom: "À réintégrer", largeur: 87, droite: true }, { nom: "Déduit", largeur: 87, droite: true }]), corps);
+    f.total("À réintégrer " + (d.is ? "" : "ligne 36 ") + "en " + d.exercice, M.affiche(d.ligne ? d.ligne.reint : 0) + " €");
     if (d.pv) {
       f.section("Plus-value de cession du " + d.pv.date);
       f.ligne("Amortissements sans plafond, jusqu'à la cession", M.affiche(d.pv.cumul) + " €")
        .ligne("Valeur nette", M.affiche(d.pv.vnc) + " €").ligne("Prix de cession", M.affiche(d.pv.prix) + " €")
        .ligne("Résultat de cession imposable", M.affiche(d.pv.imposable) + " €", { gras: true })
-       .ligne("Dont court terme / long terme", M.affiche(d.pv.ct) + " € / " + M.affiche(d.pv.lt) + " €");
+       .ligne(d.is ? "" : "Dont court terme / long terme", d.is ? "" : M.affiche(d.pv.ct) + " € / " + M.affiche(d.pv.lt) + " €");
     }
     f.texte((d.achat ? "Part non déductible = annuité x (prix - plafond) / prix"
                      : "Part non déductible des loyers = montant indiqué par le bailleur ou, à défaut, (prix - plafond) / durée d'amortissement du bailleur, " +
-                       "au prorata des jours de location sur 360 (BOI-BIC-AMT-20-40-50, n° 280 et 300)") + " ; la part privée est calculée sur le solde. " +
-            (!d.pv ? "(Guide fiscal 2035, n° 180.)" : "La plus-value est calculée avec les amortissements non plafonnés, puis réduite à la part professionnelle " +
-            "(guide fiscal 2035, n° 180, 201 et 202)."));
+                       "au prorata des jours de location sur 360 (BOI-BIC-AMT-20-40-50, n° 280 et 300)") + (d.is ? ". Société à l'IS : pas de part privée, l'usage privé du dirigeant s'évalue en avantage en nature. " + (d.pv ? "Le résultat de cession est calculé avec les amortissements non plafonnés, sans répartition entre court et long terme. " : "") + "(CGI, art. 39, 4 ; BOI-BIC-AMT-20-40-50.)"
+            : " ; la part privée est calculée sur le solde. " + (!d.pv ? "(Guide fiscal 2035, n° 180.)" : "La plus-value est calculée avec les amortissements non plafonnés, puis réduite à la part professionnelle " +
+            "(guide fiscal 2035, n° 180, 201 et 202).")));
     f.ecritures(d.ecritures, M.affiche);
     return f;
   }

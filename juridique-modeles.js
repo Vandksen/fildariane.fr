@@ -484,5 +484,31 @@ window.JuridiqueModeles = (function () {
     return Math.max(0, Math.min(credites - charge, extournes));
   }
 
-  return { interetsVires: interetsVires, partGroupe: partGroupe, interetsAnterieurs: interetsAnterieurs, documents: documents, memeNom: memeNom, titulaire: titulaire, estInteretsCourus: estInteretsCourus, rattacheInterets: rattacheInterets, anneeLettres: anneeLettres, dateLongue: dateLongue };
+  // Écriture d'affectation du résultat, datée de l'assemblée : [{ cle, compte, nom, debit, credit, parts }], une ligne par
+  // compte, sans ligne nulle. r : montants signés de la page, en centimes ; comptes : numéros par rôle (COMPTES_AFFECTATION).
+  // parts : [libellé, montant signé (débit positif)] des mouvements réunis sur la ligne.
+  var COMPTES_AFFECTATION = { benefice: "120000", perte: "129000", ranCrediteur: "110000", ranDebiteur: "119000", legale: "106110", autres: "106800", dividendes: "457000" };
+  var NOMS_AFFECTATION = { benefice: "Bénéfice affecté", perte: "Perte affectée", ranCrediteur: "Report à nouveau créditeur", ranDebiteur: "Report à nouveau débiteur",
+                           legale: "Réserve légale", autres: "Autres réserves", dividendes: "Dividendes à payer" };
+  function ecritureAffectation(r, comptes) {
+    var par = {}, ordre = [];
+    var ajoute = function (cle, libelle, montant) {
+      if (!montant) return;
+      var n = comptes[cle], l = par[n];
+      if (!l) { l = par[n] = { cle: cle, compte: n, nom: NOMS_AFFECTATION[cle], net: 0, parts: [] }; ordre.push(l); }
+      l.net += montant; l.parts.push([libelle, montant]);
+    };
+    ajoute(r.resultat < 0 ? "perte" : "benefice", "Résultat de l'exercice", r.resultat);
+    ajoute(r.ran < 0 ? "ranDebiteur" : "ranCrediteur", "Report à nouveau antérieur", r.ran);
+    ajoute("autres", "Prélèvement sur les autres réserves", r.prelev);
+    ajoute("legale", "À la réserve légale", -r.dot);
+    ajoute("autres", "Aux autres réserves", -r.versAutres);
+    ajoute("dividendes", "Dividendes", -r.dividendes);
+    ajoute(r.nouveauRan < 0 ? "ranDebiteur" : "ranCrediteur", "Au report à nouveau", -r.nouveauRan);
+    return ordre.filter(function (l) { return l.net; }).sort(function (a, b) { return (a.net < 0) - (b.net < 0); }).map(function (l) {
+      return { cle: l.cle, compte: l.compte, nom: l.nom, debit: l.net > 0 ? l.net : null, credit: l.net < 0 ? -l.net : null, parts: l.parts };
+    });
+  }
+
+  return { ecritureAffectation: ecritureAffectation, COMPTES_AFFECTATION: COMPTES_AFFECTATION, interetsVires: interetsVires, partGroupe: partGroupe, interetsAnterieurs: interetsAnterieurs, documents: documents, memeNom: memeNom, titulaire: titulaire, estInteretsCourus: estInteretsCourus, rattacheInterets: rattacheInterets, anneeLettres: anneeLettres, dateLongue: dateLongue };
 })();

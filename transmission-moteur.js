@@ -201,8 +201,11 @@
   // ---------- Donation ----------
   // d : { quotePart (valeur en pleine propriété transmise), dutreil (bool), ratio, tauxDutreil, age, enfants,
   //       anterieur (donations du même donateur depuis moins de 15 ans, par enfant), mode: "np"|"pp",
-  //       baremeEmoluments, remise (fraction, sur la part d'assiette au-delà de 100 000 €), tva }
+  //       baremeEmoluments, remise (fraction, sur la part d'assiette au-delà de 100 000 €), tva,
+  //       clauseUsufruit : false si les statuts ne limitent pas le vote de l'usufruitier à l'affectation des bénéfices ;
+  //       une donation en nue-propriété perd alors le Dutreil (CGI, art. 787 B). La pleine propriété n'est pas concernée. }
   function donation(d) {
+    if (d.mode === "np" && d.clauseUsufruit === false) d = Object.assign({}, d, { dutreil: false });
     var enfants = Math.max(1, Math.round(d.enfants || 1));
     var abattementDutreil = d.dutreil ? (nombre(d.ratio) ? d.ratio : 0) * (nombre(d.tauxDutreil) ? d.tauxDutreil : TAUX_DUTREIL) : 0;
     var apresDutreil = d.quotePart * (1 - abattementDutreil);

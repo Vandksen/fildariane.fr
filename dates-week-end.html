@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#1136DB">
-<meta name="description" content="Repère, dans le détail collé d'un compte du grand livre, les écritures datées d'un samedi ou d'un dimanche : liste à copier, répartition par jour de la semaine, note et justificatif PDF. Gratuit, sans envoi de données.">
+<meta name="description" content="Repère, dans le détail collé d'un compte du grand livre, les écritures datées d'un samedi, d'un dimanche ou d'un jour férié : liste à copier, répartition par jour de la semaine, note et justificatif PDF. Gratuit, sans envoi de données.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icones/icone-m-180.png">
 <title>Dates de week-end — Le Fil d’Ariane</title>
@@ -12,7 +12,7 @@
 <meta property="og:site_name" content="Le Fil d’Ariane">
 <meta property="og:locale" content="fr_FR">
 <meta property="og:title" content="Dates de week-end — Le Fil d’Ariane">
-<meta property="og:description" content="Repère, dans le détail collé d'un compte du grand livre, les écritures datées d'un samedi ou d'un dimanche : liste à copier, répartition par jour de la semaine, note et justificatif PDF. Gratuit, sans envoi de données.">
+<meta property="og:description" content="Repère, dans le détail collé d'un compte du grand livre, les écritures datées d'un samedi, d'un dimanche ou d'un jour férié : liste à copier, répartition par jour de la semaine, note et justificatif PDF. Gratuit, sans envoi de données.">
 <meta property="og:url" content="https://fildariane.fr/dates-week-end.html">
 <link rel="canonical" href="https://fildariane.fr/dates-week-end.html">
 <meta property="og:image" content="https://fildariane.fr/images/og/dates-week-end.jpg">
@@ -25,6 +25,11 @@
 <link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* Nom du jour férié, à côté du jour de la semaine. */
+.pastille-etat.ferie { margin-left: 6px; background: var(--voile-attention); color: var(--attention-texte); font-family: inherit; font-size: 12px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+@media (max-width: 820px) { .pastille-etat.ferie { display: flex; width: fit-content; margin: 4px 0 0; } }
+</style>
 </head>
 <body>
 <script src="avant.js"></script>
@@ -39,9 +44,9 @@
 
 <main>
   <div class="conteneur">
-    <p class="eyebrow">Contenu d'un compte — samedis et dimanches</p>
+    <p class="eyebrow">Contenu d'un compte — samedis, dimanches et jours fériés</p>
     <h1>Dates <em>de week-end.</em></h1>
-    <p class="lead">Cet outil repère dans un compte les écritures datées d'un samedi ou d'un dimanche, comme des notes de restaurant ou de carburant. Il les liste, les totalise et rédige la note au dossier ou la question au client.</p>
+    <p class="lead">Cet outil repère dans un compte les écritures datées d'un samedi, d'un dimanche ou d'un jour férié, comme des notes de restaurant ou de carburant. Il les liste, les totalise et rédige la note au dossier ou la question au client.</p>
     <p class="lead">Collez le contenu du compte. Le résultat est calculé aussitôt.</p>
 
     <div class="grille">
@@ -65,6 +70,14 @@
             <label for="dimanche">Dimanches</label>
             <input id="dimanche" type="checkbox" class="bascule" role="switch" checked>
           </div>
+          <div class="champ">
+            <label for="feries">Jours fériés<span class="aide">Les onze fêtes légales</span></label>
+            <input id="feries" type="checkbox" class="bascule" role="switch" checked>
+          </div>
+          <div class="champ">
+            <label for="alsace">Alsace-Moselle<span class="aide">Ajoute le 26 décembre et le Vendredi saint (selon la commune)</span></label>
+            <input id="alsace" type="checkbox" class="bascule" role="switch">
+          </div>
           <ul class="alertes" id="alertes"></ul>
         </section>
 
@@ -77,10 +90,11 @@
 
       <div class="colonne">
         <section class="panel">
-          <p class="eyebrow">03 — Écritures du week-end</p>
+          <p class="eyebrow">03 — Écritures à justifier</p>
           <p class="resultat" id="resultat"></p>
           <div class="champ"><span class="etiquette">Dont samedis</span><span class="valeur droite" id="nbSamedi"></span></div>
           <div class="champ"><span class="etiquette">Dont dimanches</span><span class="valeur droite" id="nbDimanche"></span></div>
+          <div class="champ"><span class="etiquette">Dont jours fériés, hors week-end coché</span><span class="valeur droite" id="nbFeries"></span></div>
           <div class="champ"><span class="etiquette">Débit de ces lignes</span><span class="valeur droite" id="totDebit"></span></div>
           <div class="champ"><span class="etiquette">Crédit de ces lignes</span><span class="valeur droite" id="totCredit"></span></div>
           <div class="champ"><span class="etiquette">Lignes lues</span><span class="valeur droite" id="nbLues"></span></div>
@@ -195,13 +209,45 @@
     if (classe) td.className = classe;
     tr.appendChild(td);
   }
+  // Fêtes légales (code du travail, art. L. 3133-1) ; Alsace-Moselle en plus : Vendredi saint, dans les communes qui ont un
+  // temple protestant ou une église mixte, et 26 décembre (art. L. 3134-13). Rend le nom du jour, ou "".
+  var FETES = { "1/1": "1er janvier", "1/5": "1er mai", "8/5": "8 mai", "14/7": "14 juillet", "15/8": "Assomption", "1/11": "Toussaint", "11/11": "11 novembre", "25/12": "Noël" };
+  function paques(an) {   // jour de Pâques, en jours depuis 1970 : algorithme de Meeus (calendrier grégorien)
+    var a = an % 19, b = Math.floor(an / 100), c = an % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25),
+        g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4,
+        l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), n = h + l - 7 * m + 114;
+    return Date.UTC(an, Math.floor(n / 31) - 1, n % 31 + 1) / 86400000;
+  }
+  function nomFerie(d, alsace) {
+    var fixe = FETES[d.j + "/" + d.m];
+    if (fixe) return fixe;
+    if (alsace && d.j === 26 && d.m === 12) return "26 décembre";
+    var ecart = Date.UTC(d.a, d.m - 1, d.j) / 86400000 - paques(d.a);
+    return { "1": "lundi de Pâques", "39": "Ascension", "50": "lundi de Pentecôte" }[ecart] || (alsace && ecart === -2 ? "Vendredi saint" : "");
+  }
+  function nomJour(l) { return JOURS[l.jour] + (l.ferie ? ", " + l.ferie : ""); }
+
+  // Dossier enregistré avant la recherche des jours fériés : il se rouvre sans eux, avec le même résultat, et la page le dit.
+  var etatLu = false, ancienDossier = false;
+  M.etatDossier({ lit: function () { return { feries: 1 }; }, ecrit: function () { etatLu = true; } });
+  document.addEventListener("mini-outils-reinitialise", function () { etatLu = false; ancienDossier = false; });
+  document.addEventListener("mini-outils-dossier-ouvert", function () {
+    if (etatLu) return;
+    ancienDossier = true;
+    $("feries").checked = false;
+    calcule();
+  });
+
   function pluriel(n, mot) { return n + " " + mot + (n > 1 ? "s" : ""); }
 
   window.donneesExcel = function () { return dernier; };   // classeur Excel (excel-methodes.js)
   function calcule() {
     var dossier = $("dossier").value.trim(), compte = $("compte").value.trim();
     var vise = { 6: $("samedi").checked, 0: $("dimanche").checked };
-    var alertes = [], lues = 0, ignorees = 0, lignes = [], titres = null, manque = "", collees = $("source").value.split(/\r?\n/);
+    var feries = $("feries").checked, alsace = feries && $("alsace").checked;
+    $("alsace").disabled = !feries;
+    if (feries) ancienDossier = false;
+    var alertes = ancienDossier ? ["Dossier enregistré avant la recherche des jours fériés : ils ne sont pas recherchés. Activez « Jours fériés » pour les ajouter."] : [], lues = 0, ignorees = 0, lignes = [], titres = null, manque = "", collees = $("source").value.split(/\r?\n/);
     var sansTitres = M.titresCollage($("source"), ["date", "journal", "piece", "facture", "libelle", "debit", "credit"]);
     collees.forEach(function (ligne, i) {
       if (!ligne.trim()) return;
@@ -232,7 +278,7 @@
       }
       var piece = p.piece === -1 ? "" : (c[p.piece] || "");
       var facture = p.facture === -1 ? "" : (c[p.facture] || "");
-      lignes.push({ date: date, jour: new Date(date.a, date.m - 1, date.j).getDay(), journal: (c[p.journal] || "").toUpperCase(),
+      lignes.push({ date: date, jour: new Date(date.a, date.m - 1, date.j).getDay(), ferie: feries ? nomFerie(date, alsace) : "", journal: (c[p.journal] || "").toUpperCase(),
                     piece: piece, facture: facture, libelle: p.libelle === -1 ? "" : (c[p.libelle] || ""), debit: debit, credit: credit });
     });
     if (ignorees > 5) alertes.push((ignorees - 5) + " autres lignes ignorées.");
@@ -246,17 +292,17 @@
       if (!premiere || rang(l.date) < rang(premiere)) premiere = l.date;
       if (!derniere || rang(l.date) > rang(derniere)) derniere = l.date;
     });
-    var reperees = lignes.filter(function (l) { return vise[l.jour]; })
+    var reperees = lignes.filter(function (l) { return vise[l.jour] || l.ferie; })
                          .sort(function (a, b) { return rang(a.date) - rang(b.date); });
-    var totD = 0, totC = 0, nbSam = 0, nbDim = 0;
-    reperees.forEach(function (l) { totD += l.debit; totC += l.credit; if (l.jour === 6) nbSam++; else nbDim++; });
+    var totD = 0, totC = 0, nbSam = 0, nbDim = 0, nbFer = 0;
+    reperees.forEach(function (l) { totD += l.debit; totC += l.credit; l.motif = vise[l.jour] ? JOURS[l.jour] : "jour férié"; if (l.motif === "samedi") nbSam++; else if (l.motif === "dimanche") nbDim++; else nbFer++; });
 
     var blocage = "";
     if (sansTitres) blocage = sansTitres;
     else if (!lues) blocage = "Collez le contenu du compte dans le cadre « Contenu du compte ».";
     else if (!lignes.length) blocage = manque ? "Aucune ligne lue : une colonne de montants n'est pas reconnue dans la ligne de titres." : "Aucune ligne exploitable : vérifiez le format collé.";
-    else if (!vise[6] && !vise[0]) blocage = "Choisissez les samedis, les dimanches ou les deux.";
-    var joursVises = [vise[6] ? "samedi" : "", vise[0] ? "dimanche" : ""].filter(Boolean).join(" ou ");
+    else if (!vise[6] && !vise[0] && !feries) blocage = "Choisissez les samedis, les dimanches ou les jours fériés.";
+    var joursVises = [vise[6] ? "samedi" : "", vise[0] ? "dimanche" : "", feries ? "jour férié" : ""].filter(Boolean).join(", ").replace(/, ([^,]*)$/, " ou $1");
     if (!blocage && !reperees.length) blocage = "Aucune écriture datée d'un " + joursVises + " parmi les " + pluriel(lignes.length, "ligne") + " lues.";
 
     // Tableau des lignes repérées.
@@ -266,6 +312,13 @@
       var tr = document.createElement("tr");
       cellule(tr, M.dateFr(l.date));
       cellule(tr, JOURS[l.jour]);
+      if (l.ferie) {
+        var f = document.createElement("span");
+        f.className = "pastille-etat ferie";
+        f.textContent = l.ferie;
+        tr.lastChild.appendChild(document.createTextNode(" "));
+        tr.lastChild.appendChild(f);
+      }
       cellule(tr, l.journal, "compte");
       cellule(tr, l.piece + (l.facture ? " — " + l.facture : ""));
       cellule(tr, l.libelle, "lib");
@@ -288,30 +341,32 @@
     var periode = premiere ? "du " + M.dateFr(premiere) + " au " + M.dateFr(derniere) : "";
     var montant = function (l) { return l.debit && l.credit ? M.affiche(l.debit) + " Euros au débit et " + M.affiche(l.credit) + " Euros au crédit"
                                                              : M.affiche(l.debit || l.credit) + " Euros" + (l.credit ? " au crédit" : ""); };
+    var joursWe = [vise[6] ? "samedi" : "", vise[0] ? "dimanche" : ""].filter(Boolean).join(" et ");
     note = ""; copie = ""; dernier = null;
     if (lignes.length) {
       var objet = "Compte" + (compte ? " " + compte : "") + (dossier ? " - " + dossier : "");
       note = objet + " : " + pluriel(lignes.length, "écriture") + " lue" + (lignes.length > 1 ? "s" : "") + (periode ? " " + periode : "") + ". " +
              (reperees.length
                ? pluriel(reperees.length, "écriture") + " datée" + (reperees.length > 1 ? "s" : "") + " d'un " + joursVises +
-                 (vise[6] && vise[0] ? " (" + nbSam + " le samedi, " + nbDim + " le dimanche)" : "") + ", pour " + M.affiche(totD) + " Euros au débit" +
+                 ((vise[6] ? 1 : 0) + (vise[0] ? 1 : 0) + (feries ? 1 : 0) > 1 ? " (" + [vise[6] ? nbSam + " le samedi" : "", vise[0] ? nbDim + " le dimanche" : "", feries ? nbFer + " un jour férié" + (vise[6] || vise[0] ? " hors " + joursWe : "") : ""].filter(Boolean).join(", ") + ")" : "") + ", pour " + M.affiche(totD) + " Euros au débit" +
                  (totC ? " et " + M.affiche(totC) + " Euros au crédit" : "") + " : " +
                  reperees.map(function (l) {
-                   return M.dateFr(l.date) + " (" + JOURS[l.jour] + ")" + (l.piece ? " pièce " + l.piece : "") + (l.libelle ? " " + l.libelle : "") + " " + montant(l);
+                   return M.dateFr(l.date) + " (" + nomJour(l) + ")" + (l.piece ? " pièce " + l.piece : "") + (l.libelle ? " " + l.libelle : "") + " " + montant(l);
                  }).join(" ; ") + ". Merci de nous préciser l'objet professionnel de ces dépenses."
                : "Aucune écriture datée d'un " + joursVises + ".");
       copie = [["Date", "Jour", "Journal", "Pièce", "Facture", "Libellé", "Débit", "Crédit"].join(TAB)].concat(reperees.map(function (l) {
-        return [M.dateFr(l.date), JOURS[l.jour], l.journal, l.piece, l.facture, l.libelle.replace(/[\t\r\n]+/g, " "),
+        return [M.dateFr(l.date), nomJour(l), l.journal, l.piece, l.facture, l.libelle.replace(/[\t\r\n]+/g, " "),
                 l.debit ? M.affiche(l.debit).replace(/\s/g, "") : "", l.credit ? M.affiche(l.credit).replace(/\s/g, "") : ""].join(TAB);
       })).join("\r\n");
       dernier = { dossier: dossier, compte: compte, lues: lignes.length, periode: periode, joursVises: joursVises, reperees: reperees,
-                  nbSam: nbSam, nbDim: nbDim, totD: totD, totC: totC, semaine: semaine, vise: vise };
+                  nbSam: nbSam, nbDim: nbDim, nbFer: nbFer, feries: feries, alsace: alsace, totD: totD, totC: totC, semaine: semaine, vise: vise };
     }
     if (!reperees.length) copie = "";
 
-    $("resultat").textContent = lignes.length && (vise[6] || vise[0]) ? pluriel(reperees.length, "ligne") : "—";
+    $("resultat").textContent = lignes.length && (vise[6] || vise[0] || feries) ? pluriel(reperees.length, "ligne") : "—";
     $("nbSamedi").textContent = vise[6] && lignes.length ? String(nbSam) : "—";
     $("nbDimanche").textContent = vise[0] && lignes.length ? String(nbDim) : "—";
+    $("nbFeries").textContent = feries && lignes.length ? String(nbFer) : "—";
     $("totDebit").textContent = reperees.length && manque !== "débit" ? M.affiche(totD) : "—";
     $("totCredit").textContent = reperees.length && manque !== "crédit" ? M.affiche(totC) : "—";
     $("nbLues").textContent = String(lues);
@@ -336,7 +391,7 @@
 
   // Justificatif PDF d'une page : identification, synthèse, répartition et lignes repérées.
   function justificatif(d) {
-    var f = window.MiniPdf.fiche("Écritures du week-end", { sans: true });
+    var f = window.MiniPdf.fiche(d.feries ? "Écritures des week-ends et jours fériés" : "Écritures du week-end", { sans: true });
     f.section("Identification");
     f.ligne("Dossier", d.dossier).ligne("Compte", d.compte).ligne("Période du compte", d.periode)
      .ligne("Écritures lues", String(d.lues)).ligne("Jours recherchés", d.joursVises);
@@ -348,14 +403,14 @@
                 r.gras = !!d.vise[k];
                 return r;
               }));
-    f.total("Écritures du week-end : " + d.reperees.length + ", au débit", M.affiche(d.totD) + " €");
-    if (d.totC) f.total("Écritures du week-end : " + d.reperees.length + ", au crédit", M.affiche(d.totC) + " €");
+    f.total("Écritures à justifier : " + d.reperees.length + ", au débit", M.affiche(d.totD) + " €");
+    if (d.totC) f.total("Écritures à justifier : " + d.reperees.length + ", au crédit", M.affiche(d.totC) + " €");
     if (d.reperees.length) {
       f.section("Lignes repérées");
       var l = d.reperees.slice(0, MAX_PDF).map(function (x) {
-        return [M.dateFr(x.date), JOURS[x.jour], x.piece, x.libelle, x.debit ? M.affiche(x.debit) : "", x.credit ? M.affiche(x.credit) : ""];
+        return [M.dateFr(x.date), nomJour(x), x.piece, x.libelle, x.debit ? M.affiche(x.debit) : "", x.credit ? M.affiche(x.credit) : ""];
       });
-      f.tableau([{ nom: "Date", largeur: 60 }, { nom: "Jour", largeur: 60 }, { nom: "Pièce", largeur: 60 }, { nom: "Libellé", largeur: 179 },
+      f.tableau([{ nom: "Date", largeur: 60 }, { nom: "Jour", largeur: 100 }, { nom: "Pièce", largeur: 60 }, { nom: "Libellé", largeur: 139 },
                  { nom: "Débit", largeur: 70, droite: true }, { nom: "Crédit", largeur: 70, droite: true }], l);
       if (d.reperees.length > MAX_PDF) f.texte("Et " + (d.reperees.length - MAX_PDF) + " autres lignes, à copier depuis la page.");
     }
@@ -379,7 +434,7 @@
     $("etatNote").textContent = "Justificatif téléchargé";
   });
   window.justificatifPdf = function () { return dernier ? justificatif(dernier) : null; };   // pour les contrôles
-  ["dossier", "compte", "samedi", "dimanche", "source"].forEach(function (id) {
+  ["dossier", "compte", "samedi", "dimanche", "feries", "alsace", "source"].forEach(function (id) {
     $(id).addEventListener("input", calcule);
     $(id).addEventListener("change", calcule);
   });

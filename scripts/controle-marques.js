@@ -116,5 +116,10 @@ verifie("ics : virgule échappée", ics.replace(/\r\n /g, "").indexOf("MIRABELLE
 verifie("ics : fin de validité INPI et EUIPO au jour anniversaire", (ics.match(/DTSTART;VALUE=DATE:20361202/g) || []).length, 2);
 verifie("ics : identifiants stables", M.calendrier([depot]) .match(/UID:.*/g), M.calendrier([depot]).match(/UID:.*/g));
 
+// 81. Prix d'une classe de plus, affiché au cadre 03 et sur « Ajouter »
+var enPlus = function (o, n) { return M.depot(o, n + 1).total - M.depot(o, n).total; };
+verifie("classe de plus : INPI, 40 € dès la deuxième", [1, 2, 3].map(function (n) { return enPlus("inpi", n); }), [4000, 4000, 4000]);
+verifie("classe de plus : EUIPO, 50 € puis 150 €", [1, 2, 3].map(function (n) { return enPlus("euipo", n); }), [5000, 15000, 15000]);
+
 console.log(echecs ? "\n" + echecs + " échec(s)" : "\nTous les contrôles sont bons.");
 process.exit(echecs ? 1 : 0);

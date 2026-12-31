@@ -41,7 +41,7 @@
   <div class="conteneur">
     <p class="eyebrow">Générateur d'écritures — comptes 64x</p>
     <h1>Rémunération <em>gérance.</em></h1>
-    <p class="lead">Cet outil comptabilise la rémunération mensuelle du gérant sur plusieurs mois, par le crédit de son compte. Il peut aussi provisionner les charges sociales, en pourcentage de la rémunération : un taux saisi, ou un taux calculé au barème des travailleurs non salariés de l'année, sur la nouvelle assiette sociale unique.</p>
+    <p class="lead">Cet outil comptabilise la rémunération mensuelle du gérant sur plusieurs mois, par le crédit de son compte. Il peut aussi provisionner les charges sociales, en pourcentage de la rémunération : un taux saisi, ou un taux calculé au barème des travailleurs non salariés de l'année, sur la nouvelle assiette sociale unique. La provision se passe chaque mois, ou en une fois à la clôture, après déduction des appels Urssaf déjà en charges.</p>
     <p class="lead">Renseignez la configuration. Les écritures sont générées aussitôt, prêtes à être copiées puis collées dans ACDCompta ou Sage Génération Experts.</p>
 
     <div class="grille">
@@ -82,6 +82,17 @@
             <input id="provision" type="checkbox" class="bascule" role="switch">
           </div>
           <div class="champ prov pleine">
+            <label for="quand">Provision passée</label>
+            <select id="quand" class="segments">
+              <option value="mois">Chaque mois</option>
+              <option value="cloture">Solde à la clôture</option>
+            </select>
+          </div>
+          <div class="champ prov cloture">
+            <label for="appels">Appels Urssaf déjà en charges<span class="aide">De l'exercice, hors régularisation de l'année précédente. Un appel à comptabiliser : <a href="cotisations-urssaf.html">Cotisations Urssaf</a></span></label>
+            <input id="appels" class="droite" type="text" inputmode="decimal" placeholder="0,00">
+          </div>
+          <div class="champ prov pleine">
             <label for="modeTaux">Taux de charges</label>
             <select id="modeTaux" class="segments">
               <option value="calcule">Calculé (gérant majoritaire)</option>
@@ -96,6 +107,10 @@
             <label for="cptDette">Compte de dette sociale</label>
             <input id="cptDette" type="text" inputmode="numeric" placeholder="438610" value="438610">
           </div>
+          <div class="champ prov cloture">
+            <label for="cptProduit">Compte du trop-appelé<span class="aide">Organismes sociaux, produits à recevoir</span></label>
+            <input id="cptProduit" type="text" inputmode="numeric" placeholder="439000" value="439000">
+          </div>
           <div class="champ prov">
             <label for="cptCotis">Compte de cotisations</label>
             <input id="cptCotis" type="text" inputmode="numeric" placeholder="646900" value="646900">
@@ -105,7 +120,7 @@
             <input id="pieceProv" type="text" placeholder="TDB" value="TDB">
           </div>
           <div class="champ total">
-            <span class="etiquette">Charges sociales par mois</span>
+            <span class="etiquette" id="lCharges">Charges sociales par mois</span>
             <span class="valeur" id="charges"></span>
           </div>
           <ul class="alertes" id="alertes"></ul>
@@ -120,9 +135,19 @@
         </section>
       </div>
 
+      <div class="colonne">
+      <section class="panel" id="solde" hidden>
+        <p class="eyebrow">03 — Provision à la clôture</p>
+        <p class="resultat" id="resteSolde"></p>
+        <div class="champ"><span class="etiquette">Cotisations d'un mois</span><span class="valeur droite" id="sMois"></span></div>
+        <div class="champ"><span class="etiquette" id="lPeriode"></span><span class="valeur droite" id="sPeriode"></span></div>
+        <div class="champ"><span class="etiquette">− Appels Urssaf déjà en charges</span><span class="valeur droite" id="sAppels"></span></div>
+        <div class="champ"><span class="etiquette"><strong id="lReste"></strong></span><span class="valeur droite"><strong id="sReste"></strong></span></div>
+        <p class="aide-bloc" id="sEcriture"></p>
+      </section>
       <section class="panel">
         <div class="barre">
-          <p class="eyebrow">03 — Écritures</p>
+          <p class="eyebrow" id="titreEcritures">03 — Écritures</p>
           <div class="actions">
             <span class="etat" id="etat" role="status"></span>
             <button class="btn" id="copier" type="button">Copier pour ACDCompta</button>
@@ -141,6 +166,7 @@
         </div>
         <div class="vide" id="vide" hidden></div>
       </section>
+      </div>
 
     </div>
   </div>
@@ -161,7 +187,7 @@
   "use strict";
   var M = window.MiniOutils, $ = M.$;
   var ids = ["date", "mois", "gerant", "cptGerant", "cptCharge", "montant", "piece",
-             "provision", "modeTaux", "taux", "cptDette", "cptCotis", "pieceProv"];
+             "provision", "quand", "appels", "modeTaux", "taux", "cptDette", "cptProduit", "cptCotis", "pieceProv"];
   var R = window.MoteurRemuneration;
 
   // Taux de cotisations d'un gérant majoritaire (travailleur non salarié) pour une rémunération
@@ -187,13 +213,18 @@
     // Cases laissées vides : valeurs fixées dans le classeur.
     v.mois = v.mois || "12";
     v.cptDette = v.cptDette || "438610";
+    v.cptProduit = v.cptProduit || "439000";
     v.cptCotis = v.cptCotis || "646900";
     v.pieceProv = v.pieceProv || "TDB";
     var provision = $("provision").checked;
     var alertes = [], ecritures = [];
 
     // Les réglages de provision ne servent que si la case est cochée.
-    Array.prototype.forEach.call(document.querySelectorAll(".champ.prov"), function (c) { c.hidden = !provision; });
+    // Solde à la clôture : une seule écriture, déduction faite des appels déjà passés en charges.
+    var cloture = provision && $("quand").value === "cloture";
+    Array.prototype.forEach.call(document.querySelectorAll(".champ.prov"), function (c) { c.hidden = !provision || (c.classList.contains("cloture") && !cloture); });
+    var appels = cloture && v.appels ? M.centimes(v.appels) : 0;
+    $("appels").classList.toggle("erreur", isNaN(appels) || appels < 0);
 
     var montant = M.centimes(v.montant);
     var tauxCalcule = provision && $("modeTaux").value === "calcule";
@@ -214,7 +245,6 @@
     // Charges = arrondi au centime de montant × taux, comme ROUND(montant*taux;2) : le demi-centime s'éloigne de zéro,
     // pour qu'un montant négatif annule exactement le montant positif.
     var charges = (!isNaN(montant) && !isNaN(taux)) ? (montant * taux < 0 ? -1 : 1) * Math.round(Math.abs(montant * taux) / 10000) : NaN;
-    $("charges").textContent = !provision ? "Non provisionnées" : (isNaN(charges) ? "—" : M.affiche(charges) + " €");
     $("charges").classList.toggle("sans-montant", !provision);   // un texte, pas un montant : plus petit
 
     var d = M.lireDate(v.date);
@@ -226,8 +256,33 @@
     var blocage = "";
     if (!d || !moisValide) blocage = "Renseignez la date et le nombre de mois (entre 1 et 36).";
     else if (isNaN(montant) || (provision && isNaN(charges))) blocage = "Le montant ou le pourcentage n'est pas un nombre valide.";
+    else if (isNaN(appels) || appels < 0) blocage = "Les appels Urssaf doivent être un montant positif, par exemple 6300,00.";
     else if (montant === 0) blocage = "Renseignez le montant mensuel.";
     if (!blocage && provision && charges === 0) alertes.push("Renseignez le % de charges sociales : la provision n'est pas générée.");
+
+    // Cotisations de la période, moins les appels : positif, reste à provisionner ; négatif, trop appelé.
+    var solde = cloture && !blocage && charges ? { periode: charges * nb, appels: appels, reste: charges * nb - appels } : null;
+    if (solde) {
+      var fin = M.decale(d, nb - 1);
+      solde.date = { a: fin.a, m: fin.m, j: new Date(fin.a, fin.m, 0).getDate() };
+      if (!v.appels) alertes.push("Aucun appel Urssaf saisi : toutes les cotisations de la période sont provisionnées. Si des appels sont déjà en charges, saisissez-les pour ne pas les compter deux fois.");
+      if (nb > 12) alertes.push("Le solde couvre " + nb + " mois : limitez-vous aux mois de l'exercice clôturé.");
+    }
+    $("lCharges").textContent = !cloture ? "Charges sociales par mois" : solde && solde.reste < 0 ? "Trop appelé, à retirer des charges" : "Reste à provisionner";
+    $("charges").textContent = !provision ? "Non provisionnées" : (isNaN(charges) || (cloture && !solde) ? "—" : M.affiche(cloture ? Math.abs(solde.reste) : charges) + " €");
+    $("solde").hidden = !solde;
+    $("titreEcritures").textContent = (solde ? "04" : "03") + " — Écritures";
+    if (solde) {
+      $("resteSolde").textContent = M.affiche(Math.abs(solde.reste)) + " €";
+      $("sMois").textContent = M.affiche(montant) + " × " + M.affiche(taux) + " % = " + M.affiche(charges) + " €";
+      $("lPeriode").textContent = "Cotisations de " + nb + " mois";
+      $("sPeriode").textContent = M.affiche(charges) + " × " + nb + " = " + M.affiche(solde.periode) + " €";
+      $("sAppels").textContent = M.affiche(appels) + " €";
+      $("lReste").textContent = "= " + (solde.reste < 0 ? "Trop appelé, à retirer des charges" : "Reste à provisionner");
+      $("sReste").textContent = M.affiche(Math.abs(solde.reste)) + " €";
+      $("sEcriture").textContent = (solde.reste ? "Écriture au " + M.dateFr(solde.date) + " : débit " + (solde.reste < 0 ? v.cptProduit : v.cptCotis) + ", crédit " + (solde.reste < 0 ? v.cptCotis : v.cptDette) + "."
+        : "Les appels couvrent exactement les cotisations : aucune écriture de provision.") + " Hors cotisations sur dividendes.";
+    }
 
     if (!blocage) {
       // Sans pièce saisie, un code de six caractères tiré de la configuration sert de pièce :
@@ -238,7 +293,7 @@
         { cpt: v.cptGerant, mnt: montant, debit: false, piece: piece, lib: "Rémunération gérance", nom: "le compte gérant" },
         { cpt: v.cptCharge, mnt: montant, debit: true, piece: piece, lib: "Rémunération gérance", nom: "le compte de charge" }
       ];
-      if (provision) {
+      if (provision && !cloture) {
         lignes.push(
           { cpt: v.cptDette, mnt: charges, debit: false, piece: v.pieceProv, lib: "Charges sociales gérance", nom: "le compte de dette sociale" },
           { cpt: v.cptCotis, mnt: charges, debit: true, piece: v.pieceProv, lib: "Charges sociales gérance", nom: "le compte de cotisations" }
@@ -263,10 +318,18 @@
           premier = false;
         });
       }
+      if (solde && solde.reste) {
+        var trop = solde.reste < 0, debut = true;
+        [{ cpt: trop ? v.cptProduit : v.cptDette, debit: trop }, { cpt: v.cptCotis, debit: !trop }].forEach(function (l) {
+          ecritures.push({ date: M.dateFr(solde.date), piece: v.pieceProv, compte: l.cpt, libelle: v.gerant + " - Solde charges sociales " + solde.date.a,
+                           debit: l.debit ? Math.abs(solde.reste) : null, credit: l.debit ? null : Math.abs(solde.reste), debut: debut });
+          debut = false;
+        });
+      }
       if (!ecritures.length) blocage = "Aucune ligne à générer : renseignez les comptes.";
     }
 
-    dernier = !blocage ? { montant: montant, taux: taux, charges: charges, nb: nb, provision: provision, tauxCalcule: tauxCalcule, annee: R.BAREMES.annee, gerant: v.gerant, date: d } : null;
+    dernier = !blocage ? { montant: montant, taux: taux, charges: charges, nb: nb, provision: provision, solde: solde, tauxCalcule: tauxCalcule, annee: R.BAREMES.annee, gerant: v.gerant, date: d } : null;
     M.rendre(ecritures, blocage, alertes);
   }
 

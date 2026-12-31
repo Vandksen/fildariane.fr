@@ -68,7 +68,7 @@
             <label for="piece">Pièce</label>
             <input id="piece" type="text" placeholder="Bail" value="Bail">
           </div>
-          <div class="champ">
+          <div class="champ pleine">
             <label for="tiers">Nom du tiers</label>
             <input id="tiers" type="text" value="MARCHAL GLOBAL">
           </div>
@@ -100,12 +100,22 @@
             <label for="mntSecondaire">Montant HT secondaire</label>
             <input id="mntSecondaire" class="droite" type="text" inputmode="decimal">
           </div>
+          <div class="champ pleine">
+            <label for="tauxTva">Taux de TVA</label>
+            <select id="tauxTva" class="segments">
+              <option value="2000">20 %</option>
+              <option value="1000">10 %</option>
+              <option value="550">5,5 %</option>
+              <option value="0">Sans</option>
+              <option value="libre">Libre</option>
+            </select>
+          </div>
           <div class="champ">
             <label for="cptTva">Compte de TVA<span class="aide">Facultatif</span></label>
             <input id="cptTva" type="text" inputmode="numeric" value="445600">
           </div>
           <div class="champ">
-            <label for="mntTva">Montant TVA</label>
+            <label for="mntTva">Montant TVA<span class="aide" id="tvaAide"></span></label>
             <input id="mntTva" class="droite" type="text" inputmode="decimal" value="20,00">
           </div>
           <div class="champ total">
@@ -164,12 +174,42 @@
   "use strict";
   var M = window.MiniOutils, $ = M.$;
   var ids = ["sens", "date", "mois", "piece", "tiers", "tiersForce", "libelle",
-             "cptPrincipal", "mntPrincipal", "cptSecondaire", "mntSecondaire", "cptTva", "mntTva"];
+             "cptPrincipal", "mntPrincipal", "cptSecondaire", "mntSecondaire", "cptTva", "tauxTva", "mntTva"];
 
   function compteAuto(sens, nom) {
     var n = nom.toUpperCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^A-Z0-9]/g, "");
     return n ? (sens === "produit" ? "C" : "F") + n : "";
   }
+
+  // TVA calculée au taux choisi, sur le HT principal et secondaire ; null en « Libre » ou sur un montant illisible.
+  function baseHt() { return M.centimes($("mntPrincipal").value.trim()) + M.centimes($("mntSecondaire").value.trim()); }
+  function tvaAuTaux(taux) { var ht = baseHt(); return taux === "libre" || isNaN(ht) ? null : (ht < 0 ? -1 : 1) * Math.round(Math.abs(ht) * Number(taux) / 10000) || 0; }
+  function brut(c) { return M.affiche(c).replace(/\s/g, ""); }
+  function choisitTaux(v) {
+    if ($("tauxTva").value === v) return;
+    $("tauxTva").value = v;
+    $("tauxTva").dispatchEvent(new Event("change", { bubbles: true }));   // segments affichés
+  }
+  // Taux qui redonne le montant de TVA présent, sinon « Libre » : un dossier enregistré avant le choix du taux garde sa TVA.
+  function deduitTaux() {
+    var tva = M.centimes($("mntTva").value.trim());
+    if (tvaAuTaux($("tauxTva").value) === tva) return;
+    choisitTaux(["2000", "1000", "550", "0"].filter(function (t) { return tvaAuTaux(t) === tva; })[0] || "libre");
+  }
+  document.addEventListener("mini-outils-reinitialise", deduitTaux);
+  function suitTaux() {
+    var tva = tvaAuTaux($("tauxTva").value);
+    if (tva !== null && M.centimes($("mntTva").value.trim()) !== tva) $("mntTva").value = brut(tva);
+  }
+  ["mntPrincipal", "mntSecondaire", "tauxTva"].forEach(function (id) {
+    $(id).addEventListener("input", suitTaux);
+    $(id).addEventListener("change", suitTaux);
+  });
+  // Une TVA tapée à la main passe en « Libre ».
+  $("mntTva").addEventListener("input", function () {
+    var tva = tvaAuTaux($("tauxTva").value);
+    if (tva !== null && M.centimes(this.value.trim()) !== tva) choisitTaux("libre");
+  });
 
   var dernier = null;
   window.donneesExcel = function () { return dernier; };   // classeur Excel (excel-methodes.js)
@@ -193,6 +233,8 @@
     });
     var montantsValides = !isNaN(mnt.principal) && !isNaN(mnt.secondaire) && !isNaN(mnt.tva);
     var ttc = montantsValides ? mnt.principal + mnt.secondaire + mnt.tva : NaN;
+    var tauxChoisi = v.tauxTva, ht = mnt.principal + mnt.secondaire;
+    $("tvaAide").textContent = tauxChoisi === "libre" ? "Montant saisi" : tauxChoisi === "0" ? "Pas de TVA" : isNaN(ht) ? "" : M.affiche(ht) + " € × " + String(tauxChoisi / 100).replace(".", ",") + " %";
     $("ttc").textContent = montantsValides ? M.affiche(ttc) + " €" : "—";
 
     var d = M.lireDate(v.date);
@@ -238,7 +280,7 @@
       if (!ecritures.length) blocage = "Aucune ligne à générer : renseignez au moins un compte et un montant.";
     }
 
-    dernier = !blocage ? { principal: mnt.principal, secondaire: mnt.secondaire, tva: mnt.tva, nb: nb, sens: v.sens, tiers: v.tiers, date: d } : null;
+    dernier = !blocage ? { principal: mnt.principal, secondaire: mnt.secondaire, tva: mnt.tva, taux: tauxChoisi === "libre" ? null : Number(tauxChoisi), nb: nb, sens: v.sens, tiers: v.tiers, date: d } : null;
     M.rendre(ecritures, blocage, alertes);
   }
 

@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.248.1";
+  var VERSION = "1.249.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -41,9 +41,11 @@ window.MiniOutils = (function () {
   var PRODUCTION = [
     { fichier: "extournes.html", nom: "Extournes", sous: "Écritures courantes", type: "detail", mots: "contre-passation ouverture inventaire reprise extourne 4081 4181 4686 4687" },
     { fichier: "abo-mensuel.html", nom: "Abonnement mensuel", sous: "Écritures courantes", type: "calcul", mots: "abonnement charges constatees avance cca 486 etalement loyer 613 pca 487" },
+    // Ex-Cutoff : étale les charges et produits lus dans un FEC (comptes 4886 et 4887) ; reprend « Cutter » (anciens-outils).
+    { fichier: "cutoff.html", nom: "Abonnement sur FEC", sous: "Écritures courantes", type: "detail", nouveau: "2026-12-24", mots: "abonnement cutoff cut-off cutter etalement etaler charges periodiques produits periode 4886 fec tableau de bord dashboard" },
     { fichier: "loyer-bureau.html", nom: "Loyer du bureau à domicile", sous: "Dirigeant", type: "calcul", mots: "domicile loyer quote-part bureau" },
-    { fichier: "rem-gerance.html", nom: "Rémunération gérance", sous: "Dirigeant", type: "calcul", mots: "gerant remuneration 644 108 compte courant 455" },
-    { fichier: "indemnites-km.html", nom: "Indemnités kilométriques", sous: "Dirigeant", type: "calcul", mots: "ik km kilometres kilometriques bareme frais vehicule deplacement 6251" },
+    { fichier: "rem-gerance.html", nom: "Rémunération gérance", sous: "Dirigeant", type: "calcul", mots: "gerant remuneration 644 108 compte courant 455 salaires dirigeant" },
+    { fichier: "indemnites-km.html", nom: "Indemnités kilométriques", sous: "Dirigeant", type: "calcul", mots: "ik km kilometres kilometriques bareme frais vehicule deplacement 6251 voiture dirigeant" },
     { fichier: "cotisations-urssaf.html", nom: "Cotisations Urssaf", sous: "Dirigeant", type: "document", nouveau: "2026-12-14", mots: "urssaf cotisations sociales regularisation provisionnelles definitives artiste auteur tns csg crds cfp 431 646 6378" },
     { fichier: "import-banque.html", nom: "Import banque", sous: "Banque", type: "detail", mots: "releve banque 512 csv import rapprochement bancaire" },
     { fichier: "releve-carte.html", nom: "Relevé de carte différée", sous: "Banque", type: "document", nouveau: "2026-12-15", mots: "releve carte bancaire cb debit differe 467 467cb 467relcb paiements carte regroupement banque" }
@@ -57,7 +59,8 @@ window.MiniOutils = (function () {
     { fichier: "revalorisation-loyer.html", nom: "Revalorisation de loyer", sous: "Écritures d'inventaire", type: "detail", mots: "irl ilc ilat indice loyer bail" },
     { fichier: "combinaisons.html", nom: "Chercheur de combinaisons", sous: "Révision", type: "detail", mots: "lettrage somme montants rapprochement pointage" },
     { fichier: "revue-tiers.html", nom: "Revue assistée des tiers", sous: "Révision", type: "detail", pro: true, mots: "401 411 lettrage fournisseurs clients balance agee" },
-    { fichier: "points-suspens.html", nom: "Points en suspens", sous: "Révision", type: "calcul", nouveau: "2026-12-13", mots: "lps points en suspens pieces manquantes liste client bilan tenue cycles relance pdf mail" },
+    { fichier: "points-suspens.html", nom: "Points en suspens", sous: "Révision", type: "calcul", nouveau: "2026-12-13", mots: "compte d'attente 471 lps points en suspens pieces manquantes liste client bilan tenue cycles relance pdf mail" },
+    { fichier: "resultat-exceptionnel.html", nom: "Résultat exceptionnel", sous: "Révision", type: "calcul", nouveau: "2026-12-30", mots: "67 77 79 exceptionnel transfert de charges nouveau pcg comptes supprimes 671 675 771 775 777 791 658 678 778 reclassement cession penalites degrevement subvention fec" },
     { fichier: "reunion-synthese.html", nom: "Réunion de synthèse", sous: "Révision", type: "calcul", pro: true, nouveau: "2026-12-18", mots: "reunion synthese revue dossier actions todo decisions client recap mail equipe bilan" },
     { fichier: "note-synthese.html", nom: "Note de synthèse", sous: "Révision", type: "calcul", nouveau: "2026-12-18", mots: "note synthese revue dossier bilan points saillants associe visa enjeux bibliotheque sujets" },
     { fichier: "juridique-annuel.html", nom: "Juridique annuel", sous: "Juridique", type: "calcul", nouveau: "2026-12-19", mots: "juridique annuel approbation des comptes ago assemblee generale pv proces verbal affectation resultat dividendes reserve legale capitaux propres comptes courants associes 455" }
@@ -69,18 +72,18 @@ window.MiniOutils = (function () {
     { fichier: "tva-avantages-nature.html", nom: "TVA avantages en nature", sous: "TVA", type: "calcul", mots: "aen tva collectee vehicule" },
     { fichier: "marchand-de-biens.html", nom: "Marchand de biens", sous: "TVA", type: "calcul", pro: true, nouveau: "2026-12-12", mots: "mdb tva sur marge immobilier achat revente 268 1115 droits mutation lots immeuble neuf" },
     { fichier: "regularisation-tva.html", nom: "Régularisation de TVA", sous: "TVA", type: "calcul", pro: true, nouveau: "2026-12-22", mots: "regularisation tva immobilisation cession reversement complement deduction cinquieme vingtieme 207 annexe ii cibs coefficient changement affectation utilisation cessation ca3 ligne 15 21" },
-    { fichier: "avantage-nature.html", nom: "Avantage en nature véhicule", sous: "Véhicules et avantages", type: "calcul", mots: "aen voiture vehicule logement" },
-    { fichier: "plafond-vehicule.html", horsCabinet: true, nom: "Plafond véhicule", sous: "Véhicules et avantages", type: "calcul", mots: "tvs amortissement non deductible vehicule voiture" },
-    { fichier: "tvs.html", nom: "Taxes véhicules (ex-TVS)", sous: "Véhicules et avantages", type: "document", mots: "tvs taxe vehicules societes co2" },
-    { fichier: "medecins-secteur1.html", nom: "Médecins secteur 1", sous: "Impôts et taxes", type: "calcul", mots: "medecin 2035 bnc csg" },
+    { fichier: "avantage-nature.html", nom: "Avantage en nature véhicule", sous: "Véhicules et avantages", type: "calcul", mots: "aen voiture vehicule logement dirigeant salaires paie" },
+    { fichier: "plafond-vehicule.html", horsCabinet: true, nom: "Plafond véhicule", sous: "Véhicules et avantages", type: "calcul", mots: "tvs amortissement non deductible vehicule voiture dirigeant liasse 2035" },
+    { fichier: "tvs.html", nom: "Taxes véhicules (ex-TVS)", sous: "Véhicules et avantages", type: "document", mots: "tvs taxe vehicules societes co2 taxes annuelles annuelle voiture" },
+    { fichier: "medecins-secteur1.html", nom: "Médecins secteur 1", sous: "Impôts et taxes", type: "calcul", mots: "medecin 2035 bnc csg liasse" },
     { fichier: "taxes-marque.html", nom: "Taxes de dépôt de marque", sous: "Impôts et taxes", type: "calcul", pro: true, mots: "inpi marque depot" },
-    { fichier: "plus-values-is.html", nom: "Plus-values à l'IS", sous: "Impôts et taxes", type: "calcul", pro: true, nouveau: "2026-12-22", mots: "plus-value moins-value cession impot societes is long terme court terme titres participation quote-part frais charges 12 % 219 a quinquies spi fcpr scr 15 19 238 quindecies branche complete exoneration" },
-    { fichier: "lmnp.html", nom: "LMNP", sous: "Location meublée", type: "calcul", nouveau: "2026-12-29", mots: "lmnp balance loueur meuble non professionnel location meublee resultat fiscal deficit reportable dix ans 156 2042 c pro 5ny 5na 5ga amortissement non deductible differe reporte 39 c 330 2033 bic reel plafonnement loyers loi de finances 2027" },
-    { fichier: "tableau-2072.html", nom: "Tableau de passage 2072", sous: "Location nue", type: "calcul", nouveau: "2026-12-29", mots: "2072 sci ir revenus fonciers resultat foncier tableau de passage engagement tresorerie loyers encaisses charges payees fec repartition associes bic 238 bis k i100 excel" }
+    { fichier: "plus-values-is.html", nom: "Plus-values à l'IS", sous: "Impôts et taxes", type: "calcul", pro: true, nouveau: "2026-12-22", mots: "plus-value moins-value cession impot societes is long terme court terme titres participation quote-part frais charges 12 % 219 a quinquies spi fcpr scr 15 19 238 quindecies branche complete exoneration liasse 2058" },
+    { fichier: "lmnp.html", nom: "LMNP", sous: "Location", type: "calcul", nouveau: "2026-12-29", mots: "lmnp balance loueur meuble non professionnel location meublee resultat fiscal deficit reportable dix ans 156 2042 c pro 5ny 5na 5ga amortissement non deductible differe reporte 39 c 330 2033 bic reel plafonnement loyers loi de finances 2027 liasse" },
+    { fichier: "tableau-2072.html", nom: "Tableau de passage 2072", sous: "Location", type: "calcul", nouveau: "2026-12-29", mots: "2072 sci ir location nue revenus fonciers resultat foncier tableau de passage engagement tresorerie loyers encaisses charges payees fec repartition associes bic 238 bis k i100 excel liasse" }
   ];
   // Catégorie « Conseil » : aide à la décision du dirigeant et recouvrement.
   var CONSEIL = [
-    { fichier: "remuneration-dirigeant.html", nom: "Rémunération du dirigeant", sous: "Dirigeant", type: "calcul", mots: "dividendes salaire tns sas sarl is ir", nouveau: "2026-12-09" },
+    { fichier: "remuneration-dirigeant.html", nom: "Rémunération du dirigeant", sous: "Dirigeant", type: "calcul", mots: "dividendes salaires tns sas sarl is ir", nouveau: "2026-12-09" },
     { fichier: "recommandations.html", nom: "Recommandations", sous: "Dirigeant", pro: true, mots: "recommandations conseil mail cartes cheques vacances cesu prefinance prevoyance dirigeant", nouveau: "2026-12-10" },
     { fichier: "transmission.html", nom: "Valorisation et transmission", sous: "Dirigeant", type: "calcul", pro: true, mots: "evaluation cession valorisation titres" },
     { fichier: "tableau-flux-tresorerie.html", nom: "Tableau de flux de trésorerie", sous: "Trésorerie", type: "calcul", nouveau: "2026-12-31", mots: "ou est passe l argent tft tresorerie resultat banque benefice variation passage cascade flux financement bfr besoin fonds de roulement clients stocks fournisseurs emprunts associes dividendes fec client explication" },
@@ -116,7 +119,7 @@ window.MiniOutils = (function () {
   function sansCompte() { return document.documentElement.classList.contains("sans-compte"); }
   function pagesReservees() {
     var p = { "dossiers.html": true };
-    OUTILS.concat(ANALYSE, CONTROLES_FEC, DASHBOARD, REFERENTIEL, WIKI).forEach(function (o) { if (o.pro) p[o.fichier] = true; });
+    OUTILS.concat(ANALYSE, CONTROLES_FEC, REFERENTIEL, WIKI).forEach(function (o) { if (o.pro) p[o.fichier] = true; });
     return p;
   }
   function marqueReserves(racine) {
@@ -148,27 +151,20 @@ window.MiniOutils = (function () {
   function ligneActive() { return ".ba-ligne:not(:disabled)" + (sansCompte() ? ":not(.reserve-compte)" : ""); }
   // Outil à ne pas proposer à ce visiteur.
   function outilMasque(o) { return !!(o.horsCabinet && estCabinet()) || !!(o.pro && sansCompte()); }
-  // Catégorie « Analyse » du menu : contrôles et revues à partir de données collées.
+  // Catégorie « Analyse et contrôles » du menu, avec CONTROLES_FEC : contrôles et revues à partir de données collées.
   // Pour y ajouter une page : une ligne ici, de la même forme que dans OUTILS.
   var ANALYSE = [
     { fichier: "dates-week-end.html", nom: "Dates de week-end", sous: "Contrôles", type: "detail", mots: "dimanche ferie dates" },
     { fichier: "navigateur-fec.html", nom: "Navigateur de comptabilité", sous: "Lecture des données", type: "detail", nouveau: "2026-12-26", mots: "fec cds acd sauvegarde exercice fichier ecritures lecteur navigateur balance grand livre ecriture cycles revision revue comptes" },
     { fichier: "analyse-achats.html", nom: "Analyse des achats et ventes", sous: "Lecture des données", type: "detail", mots: "achats ventes fournisseurs clients" }
   ];
-  // Catégorie « Contrôles du FEC » du menu : Minotaure et la liste expliquée de ses contrôles (une vue de la même page).
+  // En tête de la catégorie « Analyse et contrôles » : Minotaure et la liste expliquée de ses contrôles (une vue de la même page).
   // FEC_OUTIL : la seule entrée qui compte comme un outil (accès PRO, recherche, accueil), comme pour le wiki.
   var CONTROLES_FEC = [
-    { fichier: "minotaure.html", nom: "Minotaure", pro: true, nouveau: "2026-12-24", mots: "minotaure minotaur controles fec fichier ecritures comptables revision cloture anomalies tva lettrage caisse doublons numerotation" },
-    { fichier: "minotaure.html#controles", nom: "Liste des contrôles", mots: "minotaure liste controles fec fonctionnement regles explication" }
+    { fichier: "minotaure.html", nom: "Minotaure", sous: "Contrôles", pro: true, nouveau: "2026-12-24", mots: "minotaure minotaur controles du fec fichier ecritures comptables revision cloture anomalies tva lettrage caisse doublons numerotation" },
+    { fichier: "minotaure.html#controles", nom: "Liste des contrôles", sous: "Contrôles", mots: "minotaure liste controles du fec fonctionnement regles explication" }
   ];
   var FEC_OUTIL = [CONTROLES_FEC[0]];
-  // Catégorie « Tableau de bord » du menu : outils qui s'appuient sur les comptes 4886 et 4887
-  // tenus par cycle. Pour y ajouter une page :
-  // une ligne ici, de la même forme que dans OUTILS.
-  // « Abonnement » (cutoff.html, ex-Cutoff) reprend « Cutter » (rangé dans anciens-outils) à partir d'un FEC.
-  var DASHBOARD = [
-    { fichier: "cutoff.html", nom: "Abonnement", type: "detail", nouveau: "2026-12-24", mots: "abonnement cutoff cut-off cutter etalement etaler charges periodiques produits periode 4886 fec tableau de bord dashboard" }
-  ];
   // Catégorie « Référentiel » du menu : pages de consultation, lisibles aussi sur téléphone.
   // Pour y ajouter une page : une ligne ici, de la même forme que dans OUTILS.
   // pro: true (dans n'importe quelle catégorie) : outil PRO, réservé aux comptes qui y ont accès
@@ -948,6 +944,12 @@ window.MiniOutils = (function () {
     var pro = lien.querySelector(".pastille-pro");
     if (pro) pro.parentNode.insertBefore(p, pro); else lien.appendChild(p);
   }
+  // Mot cherché, dans un texte en minuscules sans accents. Sous trois lettres (« is », « ik »), il doit commencer un
+  // mot : cherché partout, « is » sortait trente outils.
+  function contientMot(texte, mot) {
+    for (var k = texte.indexOf(mot); k !== -1; k = texte.indexOf(mot, k + 1)) if (mot.length > 2 || !k || !/[a-z0-9]/.test(texte.charAt(k - 1))) return true;
+    return false;
+  }
   // Classement d'un résultat de recherche, du plus probable (0) au moins probable : nom qui commence par
   // ce qui est tapé, mot entier du nom, début d'un mot du nom, mot-clé entier, mot-clé partiel, puis le
   // reste (catégorie). « nom » et « cles » sont déjà en minuscules, sans accents.
@@ -957,15 +959,15 @@ window.MiniOutils = (function () {
     if (n.join(" ").indexOf(tape) === 0) return 0;
     if (tous(function (m) { return n.indexOf(m) !== -1; })) return 1;
     if (tous(function (m) { return n.some(function (x) { return x.indexOf(m) === 0; }); })) return 2;
-    if (tous(function (m) { return nom.indexOf(m) !== -1; })) return 3;
+    if (tous(function (m) { return contientMot(nom, m); })) return 3;
     if (tous(function (m) { return n.indexOf(m) !== -1 || c.indexOf(m) !== -1; })) return 4;
-    if (tous(function (m) { return nom.indexOf(m) !== -1 || cles.indexOf(m) !== -1; })) return 5;
+    if (tous(function (m) { return contientMot(nom, m) || contientMot(cles, m); })) return 5;
     return 6;
   }
   function rechercheAccueil() {
     if ($("outils")) { marqueHorsCabinet($("outils")); marqueReserves($("outils")); }
     var compte = function () {
-      var nombre = OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD).filter(function (o) { return !outilMasque(o); }).length;
+      var nombre = OUTILS.concat(ANALYSE, FEC_OUTIL).filter(function (o) { return !outilMasque(o); }).length;
       Array.prototype.forEach.call(document.querySelectorAll("[data-nombre-outils]"), function (n) { n.textContent = nombre; });
     };
     compte();
@@ -973,7 +975,7 @@ window.MiniOutils = (function () {
     var champ = $("recherche-accueil"), liste = $("resultats-accueil");
     if (!champ || !liste) return;
     var simple = function (t) { return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); };
-    var tous = OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD, REFERENTIEL, WIKI_OUTIL);
+    var tous = OUTILS.concat(ANALYSE, FEC_OUTIL, REFERENTIEL, WIKI_OUTIL);
     var trouves = [], active = 0;
     var dessine = function () {
       liste.textContent = "";
@@ -1008,7 +1010,7 @@ window.MiniOutils = (function () {
       trouves = !mots.length ? [] : tous.filter(function (o) {
         if (outilMasque(o)) return false;
         var t = simple(o.nom + " " + (o.mots || ""));
-        return mots.every(function (m) { return t.indexOf(m) !== -1; });
+        return mots.every(function (m) { return contientMot(t, m); });
       }).map(function (o, k) { return { o: o, rang: rangRecherche(mots, simple(o.nom), simple(o.mots || "")), k: k }; })
         .sort(function (x, y) { return x.rang - y.rang || x.k - y.k; }).map(function (x) { return x.o; }).slice(0, 8);
       // À la suite : les enregistrements de « Mes dossiers », avec un compte connecté.
@@ -1141,12 +1143,13 @@ window.MiniOutils = (function () {
     "tableau-2072.html": "CGI, art. 28, 31 et 238 bis K ; BOI-RFPI-BASE-10-10 et 20-10",
     "plus-values-is.html": "CGI, art. 219, I-a, a ter et a quinquies ; art. 238 quindecies",
     "regularisation-tva.html": "CGI, ann. II, art. 207 ; CIBS, art. L. 223-24, L. 231-31 et L. 224-7 à L. 224-9",
-    "medecins-secteur1.html": "Barème du groupe III, BOI-BAREME-000025",
+    "medecins-secteur1.html": "Barème du groupe III, BOI-BAREME-000025 ; BOI-BNC-SECT-40",
     "plafond-vehicule.html": "CGI, art. 39-4 ; BOI-BIC-AMT-20-40-50",
     "rem-gerance.html": "Barème des travailleurs non salariés de l'année",
     "remuneration-dirigeant.html": "Barème 2026",
     "recommandations.html": "Plafonds 2026",
     "revalorisation-loyer.html": "Indices publiés par l'Insee",
+    "resultat-exceptionnel.html": "PCG, art. 513-5, 832-21 et 1121-1",
     "penalites-retard.html": "Taux publiés sur service-public.gouv.fr",
     "taxes-marque.html": "Tarifs de l'INPI ; CGI, art. 267, II-2°",
     "tableau-flux-tresorerie.html": "PCG, art. 811-6, 911-1 et 1121-1",
@@ -1197,7 +1200,7 @@ window.MiniOutils = (function () {
     var page = location.pathname.split("/").pop() || "index.html", suite = SUITES[page];
     var main = document.querySelector("main > .conteneur");
     if (!suite || !main) return;
-    var cible = OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD, REFERENTIEL, WIKI_OUTIL).filter(function (o) { return o.fichier === suite[0]; })[0];
+    var cible = OUTILS.concat(ANALYSE, FEC_OUTIL, REFERENTIEL, WIKI_OUTIL).filter(function (o) { return o.fichier === suite[0]; })[0];
     if (!cible || (cible.horsCabinet && estCabinet())) return;
     var a = document.createElement("a");
     a.className = "etape-suivante" + (cible.horsCabinet ? " hors-cabinet" : "") + (cible.pro ? " reserve-compte" : "");
@@ -1337,12 +1340,7 @@ window.MiniOutils = (function () {
       rubrique("cloture", "Clôture", entreesOutils(CLOTURE), "outil") +
       rubrique("fiscalite", "Fiscalité", entreesOutils(FISCALITE), "outil") +
       rubrique("conseil", "Conseil", entreesOutils(CONSEIL), "outil") +
-      rubrique("analyse", "Analyse", entreesOutils(ANALYSE), "outil") +
-      rubrique("controles-fec", '<span class="debut-titre">Contrôles du </span>FEC', entreesOutils(CONTROLES_FEC), "outil") +
-      (!DASHBOARD.length ? "" : rubrique("dashboard", "Tableau de bord", DASHBOARD.map(function (o, i) {
-        return '<a class="entree outil" href="' + o.fichier + '"' + (o.fichier === page ? ' aria-current="page"' : '') +
-               ' title="' + o.nom + '"' + (o.mots ? ' data-mots="' + o.mots + '"' : '') + '><span class="lib">' + o.nom + '</span></a>';
-      }).join(""), "outil")) +
+      rubrique("analyse", "Analyse et contrôles", entreesOutils(CONTROLES_FEC.concat(ANALYSE)), "outil") +
       // Référentiel : entrées rangées par sous-catégorie (champ « sous »), comme les catégories d'outils.
       // Bandeau : Wiki, Référentiel et À propos se rangent sous « Plus », côte à côte dans une même liste.
       // Dans le menu de gauche et sur téléphone, l'enveloppe s'efface (commun.css) : rien n'y change.
@@ -1409,7 +1407,7 @@ window.MiniOutils = (function () {
       '<span><a class="compte-email" id="compte-email" href="connexion.html" hidden>Connecté</a>' +
       '<span id="pied-envoi">Saisies jamais envoyées</span> — <a class="version" href="versions.html" title="Version ' + VERSION + ' : nouveautés">v' + VERSION + '</a></span></div>';
     // Pastille PRO au bout de l'entrée de chaque outil PRO, et libellé de l'entrée du compte.
-    OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD, REFERENTIEL, WIKI_OUTIL).forEach(function (o) {
+    OUTILS.concat(ANALYSE, FEC_OUTIL, REFERENTIEL, WIKI).forEach(function (o) {
       var a = (o.pro || o.beta) && nav.querySelector('a.entree[href="' + o.fichier + '"]');
       var n = estNouveau(o) && nav.querySelector('a.entree[href="' + o.fichier + '"]');
       if (n) n.insertAdjacentHTML("beforeend", PASTILLE_NOUVEAU);
@@ -1429,14 +1427,13 @@ window.MiniOutils = (function () {
     var CYCLE = [
       ["c-mission", "Mission", [["", ["resiliation-mission.html", "reprise-dossier.html"]]]],
       ["c-tenue", "Tenue", [["Banque", ["import-banque.html", "releve-carte.html", "dates-week-end.html"]],
-        ["Écritures courantes", ["extournes.html", "abo-mensuel.html"]],
+        ["Écritures courantes", ["extournes.html", "abo-mensuel.html", "cutoff.html"]],
         ["Dirigeant", ["loyer-bureau.html", "rem-gerance.html", "indemnites-km.html", "cotisations-urssaf.html"]],
-        ["TVA", ["recap-ca3.html", "tva-avantages-nature.html", "marchand-de-biens.html", "regularisation-tva.html"]],
-        ["Tableau de bord", ["cutoff.html"]]]],
+        ["TVA", ["recap-ca3.html", "tva-avantages-nature.html", "marchand-de-biens.html", "regularisation-tva.html"]]]],
       ["c-cloture", "Clôture", [["Écritures d'inventaire", ["fnp.html", "interets-courus.html", "decomposition-immeuble.html", "subventions.html", "revalorisation-loyer.html", "avantage-nature.html", "plafond-vehicule.html"]],
-        ["Révision", ["navigateur-fec.html", "analyse-achats.html", "combinaisons.html", "revue-tiers.html", "points-suspens.html"]]]],
+        ["Révision", ["navigateur-fec.html", "analyse-achats.html", "combinaisons.html", "revue-tiers.html", "points-suspens.html", "resultat-exceptionnel.html"]]]],
       ["c-minotaure", "Minotaure", [["", ["minotaure.html", "minotaure.html#controles"]]]],
-      ["c-liasse", "Liasse", [["Impôts et taxes", ["tva-annee.html", "tvs.html", "medecins-secteur1.html", "taxes-marque.html", "plus-values-is.html"]], ["Location meublée", ["lmnp.html"]], ["Location nue", ["tableau-2072.html"]]]],
+      ["c-liasse", "Liasse", [["Impôts et taxes", ["tva-annee.html", "tvs.html", "medecins-secteur1.html", "taxes-marque.html", "plus-values-is.html"]], ["Location", ["lmnp.html", "tableau-2072.html"]]]],
       ["c-restitution", "Restitution", [["", ["note-synthese.html", "reunion-synthese.html", "juridique-annuel.html"]]]],
       ["c-conseil", "Conseil", [["Dirigeant", ["remuneration-dirigeant.html", "recommandations.html", "transmission.html"]], ["Trésorerie", ["tableau-flux-tresorerie.html"]], ["Recouvrement", ["penalites-retard.html"]]]]
     ];
@@ -1741,7 +1738,7 @@ window.MiniOutils = (function () {
     // remet le menu comme il était. Entrée ouvre le premier résultat, Échap vide le champ.
     var champ = $("recherche-menu"), noteEntree = $("menu-entree");
     var simple = function (t) { return t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); };
-    var correspond = function (mots, texte) { return mots.every(function (m) { return texte.indexOf(m) !== -1; }); };
+    var correspond = function (mots, texte) { return mots.every(function (m) { return contientMot(texte, m); }); };
     // Outil masqué en mode cabinet ou sans compte : jamais dans les résultats.
     var cachee = function (a) { return estCabinet() && a.classList.contains("hors-cabinet") || sansCompte() && a.classList.contains("reserve-compte"); };
     // Bandeau : les catégories ne bougent pas, les entrées trouvées sont recopiées sous le champ.
@@ -2597,7 +2594,12 @@ window.MiniOutils = (function () {
     empiler.type = "button";
     empiler.title = "Garder ces écritures de côté pour les copier avec celles d'autres outils";
     empiler.innerHTML = ICONE_PILE + "Empiler les écritures";
-    $("copier").parentNode.insertBefore(empiler, choix);
+    // Les deux boutons restent côte à côte ; le format passe devant, à la hauteur du titre (commun.css).
+    var paire = document.createElement("span");
+    paire.className = "paire-ecritures";
+    $("copier").parentNode.insertBefore(paire, $("copier"));
+    paire.appendChild(empiler);
+    paire.appendChild($("copier"));
     empiler.addEventListener("click", empile);
     // Rappel court sous la barre de copie ; le texte complet est dans les conditions d'utilisation.
     var barre = $("copier").closest(".barre");
@@ -2638,7 +2640,7 @@ window.MiniOutils = (function () {
     if (!ecritures.length) return;
     var p = litPile();
     var page = pageCourante(), j = journal();
-    var outil = ONBOARDING.concat(PRODUCTION, CLOTURE, FISCALITE, CONSEIL, ANALYSE, FEC_OUTIL, DASHBOARD).filter(function (o) { return o.fichier === page; })[0];
+    var outil = ONBOARDING.concat(PRODUCTION, CLOTURE, FISCALITE, CONSEIL, ANALYSE, FEC_OUTIL).filter(function (o) { return o.fichier === page; })[0];
     p.lots.push({
       nom: outil ? outil.nom : document.title.split(" — ")[0],
       lignes: ecritures.map(function (e) {
@@ -2970,6 +2972,7 @@ window.MiniOutils = (function () {
     "lmnp.html": [["pdf", "Justificatif PDF", "Le calcul et le suivi, pour le dossier", "Interne"]],
     "tableau-2072.html": [["pdf", "Justificatif PDF", "Le calcul, étape par étape", "Interne"], ["pdfPassage", "PDF Tableau de passage", "Le tableau du cabinet et les répartitions", "Interne"], ["pdfI100", "PDF I100", "Détermination du résultat foncier", "Interne"]],
     "regularisation-tva.html": [["pdf", "Justificatif PDF", "Le calcul et ses références", "Interne"]],
+    "resultat-exceptionnel.html": [["pdf", "Justificatif PDF", "Les comptes, les décisions et l'écriture", "Interne"]],
     "plus-values-is.html": [["pdf", "Justificatif PDF", "Le calcul et ses références", "Interne"]],
     "revue-tiers.html": null, "note-synthese.html": null, "points-suspens.html": null
   };
@@ -3245,7 +3248,7 @@ window.MiniOutils = (function () {
 
   // Démos : outils qui ont un GIF de démonstration, rangé dans demos/<page>.gif (réalisé avec le
   // skill gif-outil). Pour en ajouter un : déposer le GIF et ajouter la page ici.
-  var DEMOS = ["abo-mensuel.html", "analyse-achats.html", "avantage-nature.html", "combinaisons.html", "controle-coherence.html", "cotisations-urssaf.html", "cutoff.html", "dates-week-end.html", "decomposition-immeuble.html", "extournes.html", "fnp.html", "import-banque.html", "indemnites-km.html", "interets-courus.html", "juridique-annuel.html", "lettrage-encaissements.html", "lmnp.html", "loyer-bureau.html", "marchand-de-biens.html", "medecins-secteur1.html", "mini-scanner.html", "navigateur-fec.html", "note-synthese.html", "penalites-retard.html", "plafond-vehicule.html", "plus-values-is.html", "points-suspens.html", "questions-clients.html", "recap-ca3.html", "recommandations.html", "regularisation-tva.html", "releve-carte.html", "releve-factor.html", "rem-gerance.html", "remuneration-dirigeant.html", "reprise-dossier.html", "resiliation-mission.html", "reunion-synthese.html", "revalorisation-loyer.html", "revue-tiers.html", "subventions.html", "supervision-tenue.html", "tableau-2072.html", "tableau-flux-tresorerie.html", "taxes-marque.html", "transmission.html", "tva-annee.html", "tva-avantages-nature.html", "tvs.html", "minotaure.html", "pcg.html", "reglement-pcg.html", "taux-interets.html", "taux-interet-legal.html", "veille.html", "ventes-immobilieres.html", "mail-to-action.html", "guide-bnc.html", "wiki.html"];
+  var DEMOS = ["abo-mensuel.html", "analyse-achats.html", "avantage-nature.html", "combinaisons.html", "controle-coherence.html", "cotisations-urssaf.html", "cutoff.html", "dates-week-end.html", "decomposition-immeuble.html", "extournes.html", "fnp.html", "import-banque.html", "indemnites-km.html", "interets-courus.html", "juridique-annuel.html", "lettrage-encaissements.html", "lmnp.html", "loyer-bureau.html", "marchand-de-biens.html", "mini-scanner.html", "navigateur-fec.html", "note-synthese.html", "penalites-retard.html", "plafond-vehicule.html", "plus-values-is.html", "points-suspens.html", "questions-clients.html", "recap-ca3.html", "recommandations.html", "regularisation-tva.html", "releve-carte.html", "releve-factor.html", "rem-gerance.html", "remuneration-dirigeant.html", "reprise-dossier.html", "resiliation-mission.html", "reunion-synthese.html", "revalorisation-loyer.html", "revue-tiers.html", "subventions.html", "supervision-tenue.html", "tableau-2072.html", "tableau-flux-tresorerie.html", "taxes-marque.html", "transmission.html", "tva-annee.html", "tva-avantages-nature.html", "tvs.html", "minotaure.html", "pcg.html", "reglement-pcg.html", "taux-interets.html", "taux-interet-legal.html", "veille.html", "ventes-immobilieres.html", "mail-to-action.html", "guide-bnc.html", "wiki.html"];
   // « Menu-up » (nom donné par Simon) : barre d'outils de la page (lot 3 des réglages façon application Mac, depuis 1.157.0) : collée en haut
   // au défilement, avec le titre court de la page à gauche, qui apparaît quand le grand titre sort de
   // l'écran, et les actions à droite (« Démo », « Copier le lien », puis Dossier, PDF et Sauvegarder,
@@ -3510,8 +3513,8 @@ window.MiniOutils = (function () {
   // Étiquette du type d'outil (Calcul, Balance, Détail d'un compte) : sur la page de l'outil, à la
   // suite du surtitre au-dessus du titre ; sur l'accueil, sur la carte de chaque outil.
   function etiquettesType() {
-    var tous = OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD);
-    var pro = OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD, REFERENTIEL, WIKI_OUTIL).filter(function (o) { return o.pro; });
+    var tous = OUTILS.concat(ANALYSE, FEC_OUTIL);
+    var pro = OUTILS.concat(ANALYSE, FEC_OUTIL, REFERENTIEL, WIKI_OUTIL).filter(function (o) { return o.pro; });
     var etiquette = function (outil) {
       var t = TYPES[outil.type];
       if (!t) return null;
@@ -3656,6 +3659,7 @@ window.MiniOutils = (function () {
         return c.id || Array.prototype.indexOf.call(champs, c) !== -1;
       });
     };
+    var sansExemple = false, retireExemple = function () { etiquette.hidden = true; if (pp) pp.hidden = true; };
     var depart = null;   // [{ c: champ, v: valeur de départ }]
     var releve = function () {
       valeursDepart = {};   // par identifiant, pour la réouverture d'un dossier (dossiers.js)
@@ -3663,29 +3667,27 @@ window.MiniOutils = (function () {
         if (c.id && c.type !== "file") valeursDepart[c.id] = valeur(c);
         return { c: c, v: valeur(c) };
       });
+      // Outil sans exemple (champs à taper, tous vides) : ni étiquette, ni message.
+      var aTaper = depart.filter(function (d) { return d.c.matches("textarea, input:not([type=checkbox], [type=radio], [type=file], [type=hidden], [type=search], [type=range])"); });
+      sansExemple = aTaper.length > 0 && !aTaper.some(function (d) { return d.v.trim(); });
+      if (sansExemple) retireExemple();
     };
     // Un fichier déposé remplace l'exemple, même si aucun champ n'a changé.
     var depot = false;
     var majEtiquette = function () {
       if (!depart) return;
-      etiquette.hidden = depot || depart.some(function (d) { return d.c.type !== "file" && valeur(d.c) !== d.v; });
-      if (pp && !etiquette.hidden) pp.hidden = false;   // exemple remis, ou collage annulé
+      etiquette.hidden = sansExemple || depot || depart.some(function (d) { return d.c.type !== "file" && valeur(d.c) !== d.v; });
+      // Le message part à la première modification et ne revient qu'avec « Remettre l'exemple » : pas de va-et-vient pendant la frappe.
+      if (pp && etiquette.hidden) pp.hidden = true;
     };
-    // Exemple remplacé d'un coup (liste ou balance collée, dossier rouvert, « Vider ») : le message des premiers pas
-    // n'est plus vrai. Il reste pendant une saisie champ par champ, où une partie de l'exemple est encore là.
-    var exempleRemplace = function () { majEtiquette(); if (pp && etiquette.hidden) pp.hidden = true; };
-    document.addEventListener("paste", function (e) {
-      var t = e.clipboardData && e.clipboardData.getData("text/plain");
-      if (t && /\n/.test(t.trim()) && e.target.closest && e.target.closest("#contenu")) setTimeout(exempleRemplace, 0);
-    });
-    document.addEventListener("mini-outils-dossier-ouvert", exempleRemplace);
+    document.addEventListener("mini-outils-dossier-ouvert", majEtiquette);
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", releve);
     else setTimeout(releve, 0);
     document.addEventListener("input", majEtiquette);
     document.addEventListener("change", majEtiquette);
     document.addEventListener("mini-outils-depot", function () {
-      depot = etiquette.hidden = true;
-      if (pp) pp.hidden = true;
+      depot = true;
+      retireExemple();
     });
     vider.addEventListener("click", function () {
       champsSuivis().forEach(function (c) {
@@ -3696,7 +3698,7 @@ window.MiniOutils = (function () {
         c.dispatchEvent(new Event("change", { bubbles: true }));
       });
       document.dispatchEvent(new Event("mini-outils-vide"));
-      exempleRemplace();
+      majEtiquette();
       var premier = Array.prototype.filter.call(champs, function (c) { return c.offsetParent && !c.readOnly && c.tagName !== "SELECT"; })[0];
       if (premier) premier.focus();
     });
@@ -3721,8 +3723,8 @@ window.MiniOutils = (function () {
         d.c.dispatchEvent(new Event("input", { bubbles: true }));
         if (d.c.tagName !== "SELECT" && !estCase(d.c)) d.c.dispatchEvent(new Event("change", { bubbles: true }));
       });
-      etiquette.hidden = false;
-      if (pp) pp.hidden = false;
+      etiquette.hidden = sansExemple;
+      if (pp) pp.hidden = sansExemple;
       champs[0].focus();
     });
   }
@@ -3913,7 +3915,7 @@ window.MiniOutils = (function () {
   // navigateur quitterait la page pour afficher le fichier. Les « .ariane » passent avant (dossiers.js).
   // Le fichier rejoint l'autre page par une base du navigateur, effacée dès la lecture : il ne quitte pas le poste.
   var DEPOTS_PDF = [["recap-ca3.html", "Déclarations de TVA"], ["cotisations-urssaf.html", "Courrier de cotisations"], ["releve-carte.html", "Relevé de carte bancaire"]];
-  var LIT_FEC = ["tableau-2072.html", "tableau-flux-tresorerie.html", "navigateur-fec.html", "controle-coherence.html", "supervision-tenue.html", "minotaure.html", "cutoff.html"];
+  var LIT_FEC = ["tableau-2072.html", "tableau-flux-tresorerie.html", "resultat-exceptionnel.html", "navigateur-fec.html", "controle-coherence.html", "supervision-tenue.html", "minotaure.html", "cutoff.html"];
   var CLE_DEPOT = "mini-outils-depot-attente", BASE_DEPOT = "mini-outils-depot";
   function pageCourante() { return location.pathname.split("/").pop() || "index.html"; }
   function entreeFichier() {
@@ -4047,9 +4049,9 @@ window.MiniOutils = (function () {
   // Outils du menu qui lisent un FEC entier. Pour en ajouter un : sa page ici ; sa zone de dépôt principale porte la
   // classe « lecteur-fichier », celle du FEC N-1 (facultative) l'identifiant « fichierN1 ».
   // OUVRE_AVANT : bouton à presser d'abord, quand la zone de dépôt est dans une fenêtre d'import.
-  var RECOIT_FEC = ["minotaure.html", "cutoff.html", "tableau-2072.html", "tableau-flux-tresorerie.html", "juridique-annuel.html", "lmnp.html"], OUVRE_AVANT = { "juridique-annuel.html": "#ouvrirImport" };
+  var RECOIT_FEC = ["minotaure.html", "cutoff.html", "tableau-2072.html", "tableau-flux-tresorerie.html", "resultat-exceptionnel.html", "juridique-annuel.html", "lmnp.html"], OUVRE_AVANT = { "juridique-annuel.html": "#ouvrirImport" };
   function outilsFec() {
-    var tous = OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD);
+    var tous = OUTILS.concat(ANALYSE, FEC_OUTIL);
     return RECOIT_FEC.map(function (p) { return tous.filter(function (o) { return o.fichier === p; })[0]; }).filter(Boolean);
   }
   // Ouvre l'outil dans une nouvelle fenêtre avec ces fichiers, du plus récent (N) au plus ancien, par la même base
@@ -4094,7 +4096,7 @@ window.MiniOutils = (function () {
   // l'exercice demandé s'il y en a plusieurs, puis remis à la zone de dépôt sous la forme d'un FEC (MoteurAcd.versFec),
   // avec celui de N-1 si l'outil le prend. L'outil n'a rien à prévoir, sauf « .cds » dans l'attribut accept de sa zone.
   // Tout nouvel outil qui lit un FEC : sa page dans LIT_CDS. Le Navigateur lit les sauvegardes lui-même.
-  var LIT_CDS = ["tableau-2072.html", "tableau-flux-tresorerie.html", "controle-coherence.html", "supervision-tenue.html", "minotaure.html", "cutoff.html", "juridique-annuel.html", "lmnp.html"];
+  var LIT_CDS = ["tableau-2072.html", "tableau-flux-tresorerie.html", "resultat-exceptionnel.html", "controle-coherence.html", "supervision-tenue.html", "minotaure.html", "cutoff.html", "juridique-annuel.html", "lmnp.html"];
   function chargeScript(src) {
     return new Promise(function (ok, ko) {
       var s = document.createElement("script");
@@ -4179,7 +4181,7 @@ window.MiniOutils = (function () {
   // - Outils à balance (1.234.0) : sans comptabilité ouverte, on y colle une balance ; dès qu'une comptabilité est ouverte,
   //   ce qui porte « data-sans-compta » disparaît et ce qui porte « data-avec-compta » apparaît (commun.css).
   var LIT_COMPTA = LIT_CDS.concat("navigateur-fec.html", "transmission.html");
-  var COMPTA_A_LA_DEMANDE = ["transmission.html"];   // plusieurs sociétés : l'utilisateur dit où la reprendre
+  var COMPTA_A_LA_DEMANDE = ["transmission.html"];   // plusieurs sociétés : page intacte, remplie d'office ; sinon l'utilisateur dit où la reprendre (suitComptabilite)
   var COMPTA_SUR_PLACE = ["lmnp.html"];              // l'exercice change sans recharger : les exercices gardés dans l'outil restent
   var comptaCharge = false;      // la comptabilité ouverte est en train d'être remise à l'outil
   var comptaPosee = null;        // celle que l'outil affiche : { id, exo }
@@ -4451,6 +4453,22 @@ window.MiniOutils = (function () {
       return { nom: c.nom, exercices: l.filter(Boolean).map(function (f, i) { return { fichier: f, fin: jourRang(c.exercices[rangs[i]].fin) }; }) };
     });
   }
+  // Outil à plusieurs sociétés (COMPTA_A_LA_DEMANDE). M.suitComptabilite(f) : f(encart, prêt, autre contenu attendu) est appelée quand la
+  // comptabilité ouverte ou son exercice change ; l'outil la lit (fichiersCompta) et écrit l'encart. M.comptaReprise(neuf) : l'outil l'affiche ;
+  // neuf : remplie d'office, sans saisie de l'utilisateur, l'état de départ est à relever de nouveau.
+  var suiteCompta = null, suitePrete = false, suiteAutre = false;
+  function suitComptabilite(f) { suiteCompta = f; }
+  function comptaReprise(neuf) {
+    var c = comptaOuverte();
+    if (!c) return;
+    comptaCharge = true;
+    document.dispatchEvent(new Event("mini-outils-depot"));   // l'exemple est remplacé
+    comptaCharge = false;
+    comptaPosee = { id: c.id, exo: c.exo, siren: c.siren, fin: c.exercices[c.exo].fin };
+    if (!neuf) return;
+    comptaTouche = false;
+    if (window.MiniDossiers && window.MiniDossiers.nouveauDepart) window.MiniDossiers.nouveauDepart();
+  }
   function perdCompta() {
     comptaCharge = false;
     noteCompta(null); tientCompta("");
@@ -4468,13 +4486,14 @@ window.MiniOutils = (function () {
       z.id = "compta-ici"; z.className = "compta-ici"; z.setAttribute("role", "status");
       repere.parentNode.insertBefore(z, repere);
     }
-    var demande = COMPTA_A_LA_DEMANDE.indexOf(pageCourante()) !== -1;
-    var posee = !!c && (demande || !!comptaPosee && comptaPosee.id === c.id && comptaPosee.exo === c.exo), exo = c ? c.nom + ", " + nomExercice(c, c.exo).toLowerCase() : "";
+    // Outil à plusieurs sociétés : c'est lui qui la reprend, et qui écrit cet encart.
+    if (c && !comptaOccupe && suiteCompta) { suiteCompta(z, suitePrete, suiteAutre); return; }
+    var posee = !!c && !!comptaPosee && comptaPosee.id === c.id && comptaPosee.exo === c.exo, exo = c ? c.nom + ", " + nomExercice(c, c.exo).toLowerCase() : "";
     z.className = "compta-ici" + (posee || comptaCharge ? " posee" : "");
     z.innerHTML = icone("dossier", 16) + "<p></p>";
     z.querySelector("p").textContent = comptaOccupe ? "Lecture de la comptabilité en cours…" :
       !c ? (comptaFermee ? "Comptabilité fermée : ce résultat reste affiché jusqu'à ce que vous quittiez la page." : "Aucune comptabilité ouverte. Un FEC ou une sauvegarde .cds ouvert ici suit d'un outil à l'autre.") :
-      (comptaCharge ? "Chargement de la comptabilité ouverte : " : demande ? "Comptabilité ouverte : " : posee ? "Depuis la comptabilité ouverte : " : "Comptabilité ouverte, non chargée ici : ") + exo + "." + (demande ? " Reprenez-la dans la société de votre choix avec « Importer les comptes »." : "");
+      (comptaCharge ? "Chargement de la comptabilité ouverte : " : posee ? "Depuis la comptabilité ouverte : " : "Comptabilité ouverte, non chargée ici : ") + exo + ".";
     if (comptaOccupe || comptaCharge || posee) return;
     var b = document.createElement("button");
     b.type = "button"; b.className = "btn ghost"; b.textContent = c ? "Charger la comptabilité ouverte" : "Ouvrir une comptabilité";
@@ -4582,12 +4601,14 @@ window.MiniOutils = (function () {
     var oublie = function () { if (!comptaCharge && comptaPosee) { comptaPosee = null; peintComptaIci(); } };
     ["mini-outils-depot", "mini-outils-reinitialise", "mini-outils-vide"].forEach(function (t) { document.addEventListener(t, oublie); });
     document.addEventListener("click", function (e) { if (e.target.closest && e.target.closest("#vider")) oublie(); });
-    if (autre || !comptaOuverte() || COMPTA_A_LA_DEMANDE.indexOf(pageCourante()) !== -1) { peintComptaIci(); return; }
+    var demande = COMPTA_A_LA_DEMANDE.indexOf(pageCourante()) !== -1, essais = 0;
+    suiteAutre = !!autre;
+    if (!demande && (autre || !comptaOuverte())) { peintComptaIci(); return; }
     // Une fois l'outil et ses dossiers installés : son état de départ est alors connu.
-    var essais = 0;
     (function attend() {
       var D = window.MiniDossiers;
       if ((!D || D.pret && !D.pret()) && $("reinit") && essais++ < 30) { setTimeout(attend, 100); return; }
+      if (demande) { suitePrete = true; peintComptaIci(); return; }
       if (D && D.dossierOuvert && D.dossierOuvert() || comptaTouche && !outilIntact()) peintComptaIci(); else poseCompta();
     })();
   }
@@ -5113,14 +5134,14 @@ window.MiniOutils = (function () {
   // s'utilise surtout sur ordinateur ; le bouton blanc la referme et laisse sur la page demandée. Affichée une seule fois
   // par appareil (localStorage : elle ne revient ni d'une page à l'autre ni aux visites suivantes).
   // C'est le CSS (écran de 820 px de large au plus) qui l'affiche : rien sur ordinateur.
-  // Téléphone : sur un outil où l'on colle ou dépose des données, un bandeau discret en haut de
+  // Téléphone : sur un outil où l'on colle (textarea.saisie) ou dépose des données, un bandeau discret en haut de
   // l'outil signale qu'il est plus confortable sur ordinateur. On le ferme d'un geste, une fois
   // pour toutes. Les autres pages s'utilisent sans avertissement.
   function avisMobile() {
     var CLE = "mini-outils-avis-mobile";
     try { if (localStorage.getItem(CLE)) return; } catch (e) { /* stockage indisponible : on affiche */ }
     var contenu = $("contenu"), h1 = document.querySelector("main > .conteneur > h1");
-    if (!outilPage() || !contenu || !h1 || !contenu.querySelector("textarea, input[type=file]")) return;
+    if (!outilPage() || !contenu || !h1 || !document.querySelector("#contenu textarea.saisie, #contenu input[type=file]:not([accept*=json]), dialog textarea.saisie, .import textarea.saisie")) return;
     var avis = document.createElement("div");
     avis.id = "avis-mobile";
     avis.setAttribute("role", "note");
@@ -5140,7 +5161,7 @@ window.MiniOutils = (function () {
     var section = $("outils"), titres = section ? section.querySelectorAll("h3.cartes-titre") : [];
     if (!titres.length) return;
     var premier = titres[0];
-    var tous = OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD, REFERENTIEL, WIKI_OUTIL);
+    var tous = OUTILS.concat(ANALYSE, FEC_OUTIL, REFERENTIEL, WIKI_OUTIL);
     var raccourcis = document.createElement("div");
     raccourcis.className = "plus-utilises";
     // Sur ce poste : les outils les plus copiés d'abord (au moins deux copies), complétés par la liste fixe.
@@ -5234,9 +5255,16 @@ window.MiniOutils = (function () {
   // elle n'afficherait que « Copier », déjà au bas de la page.
   function barreResultat() {
     if (!outilPage()) return;
-    var res = document.querySelector("#contenu .resultat, #contenu [data-barre-resultat]"), copier = $("copier");
-    if (!res) return;
-    var cadre = res.closest(".panel") || res;
+    var liste = Array.prototype.slice.call(document.querySelectorAll("#contenu .resultat, #contenu [data-barre-resultat]")), copier = $("copier");
+    if (!liste.length) return;
+    // Un outil à plusieurs vues (« Une facture », « Plusieurs factures ») a un résultat par vue : celui qui est affiché compte.
+    function resultat() { return liste.filter(function (r) { return r.offsetParent !== null; })[0] || liste[0]; }
+    function cadreDe(r) { return r.closest(".panel") || r; }
+    // De même pour la copie : si « Copier » est masqué, le bouton principal qui le remplace à côté.
+    function boutonCopie() {
+      if (!copier.hidden) return copier;
+      return Array.prototype.filter.call(copier.parentNode.children, function (b) { return b.matches("button.btn:not(.ghost)") && !b.hidden; })[0] || copier;
+    }
     var barre = document.createElement("div");
     barre.id = "barre-resultat";
     barre.innerHTML = '<a class="br-voir" href="#"><span class="br-lib"></span><strong class="br-val"></strong></a>' +
@@ -5245,23 +5273,27 @@ window.MiniOutils = (function () {
     var lib = barre.querySelector(".br-lib"), val = barre.querySelector(".br-val"), btn = barre.querySelector(".br-copier");
     barre.querySelector(".br-voir").addEventListener("click", function (e) {
       e.preventDefault();
-      cadre.scrollIntoView({ behavior: "smooth", block: "start" });
+      cadreDe(resultat()).scrollIntoView({ behavior: "smooth", block: "start" });
     });
-    if (btn) {
+    if (btn) btn.addEventListener("click", function () { boutonCopie().click(); });
+    function nommeBouton() {
       // Le libellé du bouton de la page s'il est court (« Copier le tableau »), sinon « Copier ».
-      var nom = copier.textContent.trim();
-      if (nom && nom.length <= 18) btn.textContent = nom;
-      btn.addEventListener("click", function () { copier.click(); });
+      var b = boutonCopie(), nom = b.textContent.trim();
+      btn.disabled = b.disabled;
+      if (b.classList.contains("copie-faite")) return;   // « Copié », le temps de la confirmation
+      nom = nom && nom.length <= 18 ? nom : "Copier";
+      if (btn.textContent !== nom) btn.textContent = nom;
     }
-    var visibleCadre = false;
+    var aLEcran = new Set();
     var maj = function () {
+      var res = resultat(), cadre = cadreDe(res), visibleCadre = aLEcran.has(cadre);
       // Libellé : celui posé juste au-dessus du montant s'il y en a un, sinon le titre du cadre.
       var avant = res.previousElementSibling, titre = cadre.querySelector(".eyebrow");
       lib.textContent = avant && avant.classList.contains("sous-titre") && avant.textContent.trim() ? avant.textContent.trim()
         : titre ? titre.textContent.replace(/^\s*\d+\s*—\s*/, "") : "Résultat";
       if (res.hasAttribute("data-a-confirmer")) lib.textContent += ", à confirmer";   // LMNP : le cadre porte une réserve
       val.textContent = res.textContent.trim();
-      if (btn) btn.disabled = copier.disabled;
+      if (btn) nommeBouton();
       var vide = !val.textContent || res.offsetParent === null;
       barre.classList.toggle("visible", !vide && !visibleCadre);
       document.body.classList.toggle("avec-barre-resultat", !vide && !visibleCadre);
@@ -5271,9 +5303,16 @@ window.MiniOutils = (function () {
     function mesure() { document.body.style.setProperty("--bas-resultat", (barre.classList.contains("visible") ? barre.offsetHeight : 0) + "px"); }
     window.addEventListener("resize", mesure);
     if ("IntersectionObserver" in window) {
-      new IntersectionObserver(function (l) { visibleCadre = l[0].isIntersecting; maj(); }, { threshold: 0.15 }).observe(cadre);
+      var vue = new IntersectionObserver(function (l) {
+        l.forEach(function (x) { if (x.isIntersecting) aLEcran.add(x.target); else aLEcran.delete(x.target); });
+        maj();
+      }, { threshold: 0.15 });
+      liste.map(cadreDe).forEach(function (c) { vue.observe(c); });
     }
-    new MutationObserver(maj).observe(cadre, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["disabled", "hidden"] });
+    var suivi = new MutationObserver(maj);
+    liste.map(cadreDe).concat(copier ? copier.parentNode : []).forEach(function (c) {
+      suivi.observe(c, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ["disabled", "hidden"] });
+    });
     maj();
   }
 
@@ -5736,7 +5775,7 @@ window.MiniOutils = (function () {
   function outilPage() {
     var page = location.pathname.split("/").pop() || "index.html";
     if (page === "mini-scanner.html") return null;   // un document déposé, aucun champ à garder
-    return OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD, HORS_MENU).filter(function (o) { return o.fichier === page; })[0] || null;
+    return OUTILS.concat(ANALYSE, FEC_OUTIL, HORS_MENU).filter(function (o) { return o.fichier === page; })[0] || null;
   }
   // Une page qui garde un choix hors de ses champs le déclare ici : { lit: function () → état,
   // ecrit: function (état) }. L'état est enregistré avec les champs et remis à l'ouverture.
@@ -5929,7 +5968,7 @@ window.MiniOutils = (function () {
   var CLE_DERNIER = "mini-outils-dernier-outil", repris = false;
   function noteDernierOutil(fiche) {
     var page = location.pathname.split("/").pop();
-    if (!enApplication() || !OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD, REFERENTIEL).some(function (o) { return o.fichier === page; })) return;
+    if (!enApplication() || !OUTILS.concat(ANALYSE, FEC_OUTIL, REFERENTIEL).some(function (o) { return o.fichier === page; })) return;
     try { localStorage.setItem(CLE_DERNIER, JSON.stringify({ page: page, fiche: fiche || "" })); } catch (e) {}
   }
   function repriseOutil() {
@@ -6218,10 +6257,10 @@ window.MiniOutils = (function () {
            decale: decale, dateFr: dateFr, copierTexte: copierTexte, pressePapiers: pressePapiers, fete: fete, tempsGagne: tempsGagne, verifieVersion: verifieVersion, rendre: rendre, texteACopier: texteACopier, texteLignes: texteLignes, brancher: brancher,
            annuaire: annuaire, entrepriseParSiren: entrepriseParSiren, sirenValide: sirenLuhn, sigleForme: sigleForme, avecForme: avecForme,
            envoieScanner: envoieScanner, outilsFec: outilsFec, ouvreAvecFec: ouvreAvecFec, fichierExercice: fichierExercice, fenetreLocal: fenetreLocal, brancheLocal: brancheLocal, aLaLigne: aLaLigne, afficheNote: afficheNote, calculs: calculs,
-           ligneNouveauCompte: ligneNouveauCompte, litNouveauxComptes: litNouveauxComptes, comptaAffichee: comptaAffichee, navigateurAPart: navigateurAPart, comptaOuverte: comptaOuverte, fichiersCompta: fichiersCompta, exerciceCompta: exerciceCompta, TRACE_COMPTE: TRACE_COMPTE, pastilleCompte: pastilleCompte, figureCompte: figureCompte, avatar: avatar, AVATARS: AVATARS, pastille: pastille, couleurCompte: couleurCompte, PALETTE: PALETTE, touches: touches, notifie: notifie, annulable: annulable, porteSaisies: porteSaisies, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, menuIci: menuIci, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, naviguerFec: naviguerFec, naviguerEcriture: naviguerEcriture, fichiersTransmis: fichiersTransmis, ficheImpression: ficheImpression, feuilleImpression: feuilleImpression, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
+           ligneNouveauCompte: ligneNouveauCompte, litNouveauxComptes: litNouveauxComptes, comptaAffichee: comptaAffichee, navigateurAPart: navigateurAPart, comptaOuverte: comptaOuverte, fichiersCompta: fichiersCompta, suitComptabilite: suitComptabilite, comptaReprise: comptaReprise, exerciceCompta: exerciceCompta, TRACE_COMPTE: TRACE_COMPTE, pastilleCompte: pastilleCompte, figureCompte: figureCompte, avatar: avatar, AVATARS: AVATARS, pastille: pastille, couleurCompte: couleurCompte, PALETTE: PALETTE, touches: touches, notifie: notifie, annulable: annulable, porteSaisies: porteSaisies, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, menuIci: menuIci, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, naviguerFec: naviguerFec, naviguerEcriture: naviguerEcriture, fichiersTransmis: fichiersTransmis, ficheImpression: ficheImpression, feuilleImpression: feuilleImpression, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
            // Outils PRO : { cle (nom de la page sans « .html », utilisé dans la table « acces »), nom, fichier }.
            // Le wiki et ses fiches comptent pour un seul accès ; ses autres pages PRO (Bibliothèque de mails) ont le leur.
-           outilsPro: OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD, REFERENTIEL, WIKI_OUTIL, WIKI.filter(function (o) { return o.fichier !== "wiki.html"; })).filter(function (o) { return o.pro; }).map(function (o) {
+           outilsPro: OUTILS.concat(ANALYSE, FEC_OUTIL, REFERENTIEL, WIKI_OUTIL, WIKI.filter(function (o) { return o.fichier !== "wiki.html"; })).filter(function (o) { return o.pro; }).map(function (o) {
              return { cle: o.fichier.replace(/\.html$/, ""), nom: o.nom, fichier: o.fichier };
            }) };
 })();

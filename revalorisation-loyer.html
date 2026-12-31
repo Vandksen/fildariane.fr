@@ -73,6 +73,15 @@
           <div class="champ pleine">
             <button class="btn ghost lien-indices" id="voirIndices" type="button" aria-haspopup="dialog" aria-controls="fenetreIndices">Voir les indices publiés</button>
           </div>
+          <div class="champ pleine">
+            <label for="retard">Dernier indice appliqué au loyer<span class="aide">Celui du loyer actuellement facturé ; plus ancien : les révisions oubliées sont rattrapées</span></label>
+            <select id="retard" class="segments">
+              <option value="1">Un an avant</option>
+              <option value="2">2 ans</option>
+              <option value="3">3 ans</option>
+              <option value="4">4 ans</option>
+            </select>
+          </div>
           <div class="champ">
             <label for="ancien">Indice de base<span class="aide" id="aideAncien">Vide : indice de l'année précédente</span></label>
             <input id="ancien" class="droite" type="text" inputmode="decimal">
@@ -136,7 +145,7 @@
       <div class="colonne">
         <section class="panel">
           <p class="eyebrow">04 — Lignes du compte</p>
-          <p class="aide-bloc">Cochez la ligne du premier loyer à réviser : sa date fixe la date de révision. Les lignes suivantes, jusqu'à la dernière, reçoivent le complément. Un avoir du loyer retire le sien ; une ligne qui n'est ni à l'ancien loyer, ni au nouveau, ni entre les deux (charges, prorata) est écartée et signalée. Une ligne entre les deux est prise pour une révision partielle et signalée : vérifiez qu'il ne s'agit pas d'un autre local. Le loyer est supposé mensuel et hors charges : l'indice s'applique à toute la ligne cochée. Un rappel d'indexation déjà comptabilisé est à déduire de la provision.</p>
+          <p class="aide-bloc">Cochez la ligne du premier loyer à réviser : sa date fixe la date de révision. Les lignes suivantes, jusqu'à la dernière, reçoivent le complément. Si le dernier indice appliqué a plus d'un an, les lignes d'avant le reçoivent aussi, chacune avec l'indice de sa période. Un avoir du loyer retire le sien ; une ligne qui n'est ni à l'ancien loyer, ni au nouveau, ni entre les deux (charges, prorata) est écartée et signalée. Une ligne entre les deux est prise pour une révision partielle et signalée : vérifiez qu'il ne s'agit pas d'un autre local. Le loyer est supposé mensuel et hors charges : l'indice s'applique à toute la ligne cochée. Un rappel d'indexation déjà comptabilisé est à déduire de la provision.</p>
           <div class="cadre-table">
             <table class="choix">
               <thead>
@@ -226,7 +235,7 @@
   "use strict";
   var M = window.MiniOutils, $ = M.$;
   var TAB = String.fromCharCode(9), SAUT = String.fromCharCode(10);
-  var ids = ["dossier", "indice", "trimestre", "ancien", "nouveau", "tva", "taux", "cptLoyer", "cptAttente", "cptTva", "piece", "source"];
+  var ids = ["dossier", "indice", "trimestre", "retard", "ancien", "nouveau", "tva", "taux", "cptLoyer", "cptAttente", "cptTva", "piece", "source"];
   var note = "";
   var dernier = null;   // dernier calcul valide, repris par le justificatif PDF
   var coche = null;     // rang de la ligne cochée dans le collage ; null tant que rien n'est coché
@@ -375,17 +384,19 @@
     $("taux").classList.toggle("erreur", v.tva && (isNaN(taux) || taux < 0));
 
     var revision = coche === null ? null : lignes[coche];
-    var base = null, nouveau = null;
+    var base = null, nouveau = null, retard = parseInt(v.retard, 10) || 1;
     if (revision) {
       nouveau = indicePublie(serie, t, revision.date);
-      base = nouveau ? { annee: nouveau.annee - 1, valeur: serie.valeurs[nouveau.annee - 1] && serie.valeurs[nouveau.annee - 1][t - 1] } : null;
+      var anneeBase = nouveau && nouveau.annee - retard;
+      base = nouveau ? { annee: anneeBase, valeur: serie.valeurs[anneeBase] && serie.valeurs[anneeBase][t - 1] } : null;
       if (base && !base.valeur) base = null;
     }
-    indicesRetenus = { indice: v.indice, t: t, base: base && base.annee, nouveau: nouveau && nouveau.annee };
+    indicesRetenus = { indice: v.indice, t: t, base: base && base.annee, nouveau: nouveau && nouveau.annee, retard: retard };
+    libelleRetard(nouveau, t);
     $("aideNouveau").textContent = nouveau ? "Vide : " + v.indice + " T" + t + " " + nouveau.annee + " = " + nombre(nouveau.valeur)
                                            : "Vide : dernier indice publié avant le mois de la révision";
     $("aideAncien").textContent = base ? "Vide : " + v.indice + " T" + t + " " + base.annee + " = " + nombre(base.valeur)
-                                       : "Vide : indice de l'année précédente";
+                                       : (retard > 1 ? "Vide : indice de " + retard + " ans avant" : "Vide : indice de l'année précédente");
     var iBase = ancienSaisi !== null ? ancienSaisi : (base && base.valeur);
     var iNouveau = nouveauSaisi !== null ? nouveauSaisi : (nouveau && nouveau.valeur);
 
@@ -395,43 +406,77 @@
     else if (!revision) blocage = "Cochez, dans « Lignes du compte », la ligne du premier loyer à réviser.";
     else if (isNaN(ancienSaisi) || isNaN(nouveauSaisi)) blocage = "Un indice saisi n'est pas un nombre valide.";
     else if (!iNouveau || !iBase) blocage = "L'indice " + v.indice + " T" + t + " n'est pas repris dans l'outil pour cette date : saisissez l'indice de base et le nouvel indice.";
+    else if (retard > 1 && !nouveau) blocage = "L'indice " + v.indice + " T" + t + " n'est pas repris dans l'outil pour cette date : les révisions oubliées ne peuvent pas être rattrapées.";
     else if (v.tva && (isNaN(taux) || taux < 0)) blocage = "Le taux de TVA n'est pas valide.";
     else if (revision.montant <= 0) blocage = "La ligne cochée n'a pas de montant de loyer positif.";
 
-    var ancienLoyer = 0, nouveauLoyer = 0, total = 0, concernees = [], ecartees = [], avoirs = 0, nbLoyers = 0, fin = null;
+    var ancienLoyer = 0, nouveauLoyer = 0, total = 0, concernees = [], ecartees = [], avoirs = 0, nbLoyers = 0, fin = null, paliers = [], debut = null;
     if (!blocage) {
       ancienLoyer = revision.montant;
       nouveauLoyer = loyerRevise(ancienLoyer, iBase, iNouveau);
       fin = finDeMois(lignes[lignes.length - 1].date);
+      // Révisions : la dernière part de la ligne cochée ; les révisions oubliées, d'année en année avant elle, jusqu'au
+      // dernier indice appliqué. Chaque loyer suit l'indice de la dernière révision qui le précède. Le loyer est mensuel :
+      // une révision oubliée part du 1er de son mois, quel que soit le jour de la ligne cochée.
+      for (var recul = 0; recul < retard; recul++) {
+        var iPalier = recul ? serie.valeurs[nouveau.annee - recul] && serie.valeurs[nouveau.annee - recul][t - 1] : iNouveau;
+        if (!iPalier) continue;
+        paliers.push({ depuis: recul ? { a: revision.date.a - recul, m: revision.date.m, j: 1 } : revision.date, annee: nouveau && nouveau.annee - recul,
+                       indice: iPalier, loyer: loyerRevise(ancienLoyer, iBase, iPalier),
+                       nom: recul || nouveauSaisi === null ? v.indice + " T" + t + " " + (nouveau.annee - recul) : "nouvel indice" });
+      }
       // Seule une ligne à l'ancien loyer, au nouveau ou entre les deux (au centime près) porte un complément ;
       // un avoir de ce montant annule un loyer, donc son complément. Le reste (charges, prorata) est écarté.
-      var mini = Math.min(ancienLoyer, nouveauLoyer) - 1, maxi = Math.max(ancienLoyer, nouveauLoyer) + 1;
       lignes.forEach(function (l, k) {
         var absolu = Math.abs(l.montant), signe = l.montant < 0 ? -1 : 1;
-        l.vise = k >= coche && absolu >= mini && absolu <= maxi;
-        l.revise = l.vise ? signe * nouveauLoyer : null;
-        l.complement = l.vise ? signe * Math.max(0, nouveauLoyer - absolu) : 0;
+        var rangPalier = k >= coche ? 0 : -1;
+        for (var q = 1; k < coche && q < paliers.length; q++) if (rang(l.date) >= rang(paliers[q].depuis)) { rangPalier = q; break; }
+        var palier = l.palier = paliers[rangPalier] || null, cible = palier ? palier.loyer : 0;
+        var mini = Math.min(ancienLoyer, cible) - 1, maxi = Math.max(ancienLoyer, cible) + 1;
+        l.rangPalier = rangPalier;
+        l.vise = !!palier && absolu >= mini && absolu <= maxi;
+        l.entre = l.vise && absolu > mini + 2 && absolu < maxi - 2;
+        l.revise = l.vise ? signe * cible : null;
+        l.complement = l.vise ? signe * Math.max(0, cible - absolu) : 0;
         if (l.vise) {
           concernees.push(l); total += l.complement; nbLoyers += signe;
           if (signe < 0) avoirs++;
-        } else if (k >= coche && l.montant) ecartees.push(l);
+                  if (!debut) debut = l.date;
+        } else if (palier && l.montant) ecartees.push(l);
       });
       if (avoirs) alertes.push(avoirs + " avoir" + (avoirs > 1 ? "s" : "") + " du montant du loyer : chacun annule un loyer et retire son complément. Si l'avoir porte sur un loyer antérieur à la révision, retirez sa ligne du collage.");
       if (ecartees.length) alertes.push(ecartees.length + " ligne" + (ecartees.length > 1 ? "s écartées" : " écartée") + ", ni à l'ancien loyer, ni au nouveau, ni entre les deux (" +
         ecartees.slice(0, 5).map(function (l) { return M.dateFr(l.date) + " : " + M.affiche(l.montant) + " €"; }).join(" ; ") + (ecartees.length > 5 ? " ; …" : "") +
         ") : pas de complément. S'il s'agit d'un loyer au prorata ou de plusieurs loyers, calculez son complément à part.");
       // Entre l'ancien et le nouveau loyer : une révision partielle, mais peut-être le loyer d'un autre local. La page ne peut pas trancher.
-      var intermediaires = concernees.filter(function (l) { return l.complement && Math.abs(l.montant) > mini + 2 && Math.abs(l.montant) < maxi - 2; });
+      var intermediaires = concernees.filter(function (l) { return l.complement && l.entre; });
       if (intermediaires.length) alertes.push(intermediaires.length + " ligne" + (intermediaires.length > 1 ? "s" : "") + " entre l'ancien et le nouveau loyer (" +
         intermediaires.slice(0, 5).map(function (l) { return M.dateFr(l.date) + " : " + M.affiche(l.montant) + " €"; }).join(" ; ") + (intermediaires.length > 5 ? " ; …" : "") +
-        ") : prise" + (intermediaires.length > 1 ? "s" : "") + " pour une révision partielle et complétée" + (intermediaires.length > 1 ? "s" : "") + " jusqu'au loyer révisé de " + M.affiche(nouveauLoyer) +
-        " €. S'il s'agit du loyer d'un autre local, retirez " + (intermediaires.length > 1 ? "ces lignes" : "cette ligne") + " du collage et calculez son complément à part.");
+        ") : prise" + (intermediaires.length > 1 ? "s" : "") + " pour une révision partielle et complétée" + (intermediaires.length > 1 ? "s" : "") + " jusqu'au loyer révisé" + (retard > 1 ? "" : " de " + M.affiche(nouveauLoyer) + " €") +
+        ". S'il s'agit du loyer d'un autre local, retirez " + (intermediaires.length > 1 ? "ces lignes" : "cette ligne") + " du collage et calculez son complément à part.");
       if (iNouveau < iBase) alertes.push("L'indice a baissé : le loyer révisé est inférieur. La page ne provisionne que les compléments positifs ; vérifiez la clause du bail.");
-      var dejaRevises = concernees.filter(function (l) { return Math.abs(l.montant) >= nouveauLoyer && l !== revision; }).length;
+      var dejaRevises = concernees.filter(function (l) { return Math.abs(l.montant) >= Math.abs(l.revise) && l !== revision; }).length;
       if (dejaRevises && iNouveau > iBase) alertes.push(dejaRevises + " ligne" + (dejaRevises > 1 ? "s sont" : " est") + " déjà au montant révisé : pas de complément.");
       // Plafond de 3,5 % de la variation annuelle de l'ILC pour les PME, du 2e trimestre 2022 au 1er trimestre 2024.
       var rangNouveau = nouveau ? nouveau.annee * 4 + t : 0, variation = (iNouveau / iBase - 1) * 100;
-      if (v.indice === "ILC" && rangNouveau >= 2022 * 4 + 2 && rangNouveau <= 2024 * 4 + 1 && variation > 3.5) alertes.push("Plafond de l'ILC : pour un locataire PME, la hausse annuelle de l'indice est limitée à 3,5 % du T2 2022 au T1 2024. Ici, elle est de " +
+      // Loyers à plus de douze mois de la fin de période : ils relèvent d'un exercice passé.
+      var passe = concernees.filter(function (l) { return (fin.a - l.date.a) * 12 + fin.m - l.date.m >= 12; }).reduce(function (s, l) { return s + l.complement; }, 0);
+      if (passe) alertes.push("Le collage couvre plus de douze mois : " + M.affiche(passe) + " € portent sur des loyers d'avant le " + M.dateFr(M.decale({ a: fin.a - 1, m: fin.m, j: 1 }, 1)) +
+        ", donc sur un exercice passé. Ils sont compris dans la provision : vérifiez qu'ils n'ont pas déjà été provisionnés.");
+      if (passe || retard > 1) alertes.push("Rappel ancien : la limite de cinq ans pour le réclamer est à vérifier. La page ne la contrôle pas.");
+      if (retard > 1) {
+        alertes.push(retard + " révisions en retard : chaque loyer du collage prend l'indice de sa période, à partir du dernier indice appliqué. La clause d'indexation du bail fixe l'indice et la périodicité : vérifiez qu'elle prévoit bien une révision chaque année.");
+        var premier = lignes[0].date, plusAncien = paliers[paliers.length - 1].depuis;
+        if (premier.a * 12 + premier.m > plusAncien.a * 12 + plusAncien.m) alertes.push("Le collage commence le " + M.dateFr(premier) + ". Les loyers du " + M.dateFr(plusAncien) + " à cette date ne sont pas dans la provision : collez aussi les années précédentes pour les chiffrer.");
+        if (v.indice === "ILC") {
+          var hautes = [];
+          for (var an = nouveau.annee; an > nouveau.annee - retard; an--) {
+            var ici = serie.valeurs[an] && serie.valeurs[an][t - 1], avant = serie.valeurs[an - 1] && serie.valeurs[an - 1][t - 1], r4 = an * 4 + t;
+            if (ici && avant && r4 >= 2022 * 4 + 2 && r4 <= 2024 * 4 + 1 && (ici / avant - 1) * 100 > 3.5) hautes.push("T" + t + " " + an + " : +" + nombre(((ici / avant - 1) * 100).toFixed(2)) + " %");
+          }
+          if (hautes.length) alertes.push("Plafond de l'ILC : pour un locataire PME, la hausse annuelle de l'indice est limitée à 3,5 % du T2 2022 au T1 2024. Le rattrapage la dépasse (" + hautes.join(" ; ") + ") et le calcul ne la plafonne pas. Vérifiez si le locataire est une PME.");
+        }
+      } else if (v.indice === "ILC" && rangNouveau >= 2022 * 4 + 2 && rangNouveau <= 2024 * 4 + 1 && variation > 3.5) alertes.push("Plafond de l'ILC : pour un locataire PME, la hausse annuelle de l'indice est limitée à 3,5 % du T2 2022 au T1 2024. Ici, elle est de " +
         nombre(Math.round(variation * 100) / 100) + " %, et le calcul ne la plafonne pas. Loyer révisé plafonné : " + M.affiche(Math.round(ancienLoyer * 1035 / 1000)) + " €. Vérifiez si le locataire est une PME.");
       if (ancienSaisi === null && nouveauSaisi === null) alertes.push("Indices pris dans le tableau de l'outil : vérifiez qu'ils correspondent à ceux que retient le bail.");
     }
@@ -454,16 +499,19 @@
       cellule(tr, l.piece);
       cellule(tr, l.libelle, "lib");
       cellule(tr, M.affiche(l.montant), "droite");
-      cellule(tr, l.revise === null || blocage ? "" : M.affiche(l.revise), "droite");
-      cellule(tr, l.vise && !blocage ? M.affiche(l.complement) : "", "droite");
+      var vu = l.vise && !blocage, suivi = vu && retard > 1;
+      var loyer = cellule(tr, vu && !suivi ? M.affiche(l.revise) : "", "droite"), reste = cellule(tr, vu && !suivi ? M.affiche(l.complement) : "", "droite");
+      if (suivi) pistesLigne(l, loyer, reste, { ancien: ancienLoyer, iBase: iBase, nomBase: ancienSaisi === null && base ? v.indice + " T" + t + " " + base.annee : "Indice de base" });
       corps.appendChild(tr);
     });
+    M.navigationFleches(corps, ".a-piste");
 
     var tva = v.tva && !blocage ? Math.round(total * taux / 10000) : 0;
     note = ""; dernier = null;
     if (!blocage) {
       var variation = (iNouveau / iBase - 1) * 100;
       var nomIndices = (ancienSaisi === null && base ? v.indice + " T" + t + " " + base.annee + " " : "indice de base ") + nombre(iBase) + " ; " +
+                       paliers.slice(1).reverse().map(function (p) { return p.nom + " " + nombre(p.indice) + " ; "; }).join("") +
                        (nouveauSaisi === null && nouveau ? v.indice + " T" + t + " " + nouveau.annee + " " : "nouvel indice ") + nombre(iNouveau);
       $("dateRevision").textContent = M.dateFr(revision.date);
       $("finPeriode").textContent = M.dateFr(fin);
@@ -476,9 +524,12 @@
       note = "Revalorisation du loyer " + (produit ? "perçu" : "versé") + " (" + serie.nom + ", trimestre de référence T" + t + ") : " + nomIndices +
              ", soit " + (variation >= 0 ? "+" : "") + nombre(variation.toFixed(2)) + " %. Loyer de " + M.affiche(ancienLoyer) + " Euros porté à " +
              M.affiche(ancienLoyer) + " x " + nombre(iNouveau) + " / " + nombre(iBase) + " = " + M.affiche(nouveauLoyer) + " Euros HT à compter du " +
-             M.dateFr(revision.date) + ". Du " + M.dateFr(revision.date) + " au " + M.dateFr(fin) + ", " + nbLoyers + " loyer" +
+             M.dateFr(revision.date) + ". " +
+             (retard > 1 ? "Révisions rattrapées : " + paliers.slice(1).reverse().map(function (p) {
+               return M.affiche(p.loyer) + " Euros à compter du " + M.dateFr(p.depuis) + " (" + p.nom + ")"; }).join(" ; ") + ". " : "") +
+             "Du " + M.dateFr(debut) + " au " + M.dateFr(fin) + ", " + nbLoyers + " loyer" +
              (nbLoyers > 1 ? "s" : "") + " comptabilisé" + (nbLoyers > 1 ? "s" : "") + (avoirs ? ", avoirs déduits," : "") + " pour " +
-             M.affiche(concernees.reduce(function (s, l) { return s + l.montant; }, 0)) + " Euros au lieu de " + M.affiche(nouveauLoyer * nbLoyers) +
+             M.affiche(concernees.reduce(function (s, l) { return s + l.montant; }, 0)) + " Euros au lieu de " + M.affiche(concernees.reduce(function (s, l) { return s + l.revise; }, 0)) +
              " Euros : complément de " + M.affiche(total) + " Euros HT" + (tva ? ", TVA " + M.affiche(tva) + " Euros" : "") + ", provisionné au " +
              M.dateFr(fin) + " au compte " + cptAttente + "." +
              (ecartees.length ? " Lignes écartées, ni à l'ancien loyer, ni au nouveau : " + ecartees.length + ", pour " +
@@ -486,7 +537,7 @@
 
       if (total > 0) {
         var piece = v.piece || M.code6(["reval", v.indice, t, iBase, iNouveau, M.dateFr(revision.date), M.dateFr(fin), total, v.cptLoyer, cptAttente, v.tva, taux].join("|"));
-        var date = M.dateFr(fin), libelle = "Revalorisation loyer " + v.indice + " " + M.dateFr(revision.date).slice(3) + " à " + M.dateFr(fin).slice(3);
+        var date = M.dateFr(fin), libelle = "Revalorisation loyer " + v.indice + " " + M.dateFr(debut).slice(3) + " à " + M.dateFr(fin).slice(3);
         if (produit) {
           ecritures.push({ date: date, piece: piece, compte: cptAttente, libelle: libelle, debit: total + tva, credit: null, debut: true },
                          { date: date, piece: piece, compte: v.cptLoyer, libelle: libelle, debit: null, credit: total });
@@ -498,7 +549,7 @@
         }
       } else blocage = "Pas d'écriture : aucun complément de loyer à provisionner.";
       dernier = { dossier: v.dossier, serie: serie, indice: v.indice, t: t, nomIndices: nomIndices, iBase: iBase, iNouveau: iNouveau, variation: variation,
-                  revision: M.dateFr(revision.date), fin: M.dateFr(fin), ancienLoyer: ancienLoyer, nouveauLoyer: nouveauLoyer, lignes: concernees, ecartees: ecartees,
+                  revision: M.dateFr(revision.date), debut: M.dateFr(debut), retard: retard, paliers: paliers, fin: M.dateFr(fin), ancienLoyer: ancienLoyer, nouveauLoyer: nouveauLoyer, lignes: concernees, ecartees: ecartees,
                   total: total, tva: tva, produit: produit, ecritures: ecritures };
     } else {
       ["dateRevision", "finPeriode", "indices", "variation", "loyerAncien", "loyerNouveau", "resultat"].forEach(function (id) { $(id).textContent = "—"; });
@@ -512,6 +563,30 @@
     M.rendre(ecritures, blocage, alertes);
   }
 
+  // Le choix affiche le trimestre et l'année de chaque indice, dès que la ligne de révision est connue.
+  function libelleRetard(nouveau, t) {
+    var liste = $("retard"), boutons = liste.nextElementSibling ? liste.nextElementSibling.querySelectorAll("button") : [];
+    Array.prototype.forEach.call(liste.options, function (o, i) {
+      var texte = nouveau ? "T" + t + " " + (nouveau.annee - i - 1) : i ? (i + 1) + " ans" : "Un an avant";
+      o.textContent = texte;
+      if (boutons[i]) boutons[i].textContent = texte;
+    });
+  }
+  // Rattrapage : le loyer révisé et le complément de chaque ligne montrent leur calcul.
+  function pistesLigne(l, loyer, reste, d) {
+    var p = l.palier, signe = l.montant < 0 ? -1 : 1, contexte = "Loyer du " + M.dateFr(l.date) + (signe < 0 ? ", avoir" : "");
+    var pose = function (td, valeur, piste) {
+      var m = document.createElement("span");
+      m.textContent = M.affiche(valeur);
+      td.appendChild(m);
+      M.pisteCalcul(m, piste);
+    };
+    pose(loyer, l.revise, { contexte: contexte, titre: "Loyer révisé", lignes: [["", "Loyer avant révision", signe * d.ancien], ["×", p.nom, Math.round(p.indice * 100)],
+      ["÷", d.nomBase, Math.round(d.iBase * 100)], ["=", "Loyer révisé", l.revise]], note: "Révision du " + M.dateFr(p.depuis) + "." });
+    var plein = l.complement === l.revise - l.montant;
+    pose(reste, l.complement, { contexte: contexte, titre: "Complément", lignes: [["", "Loyer révisé", l.revise], ["−", "Comptabilisé", l.montant]].concat(plein ? [] : [["", "Écart, déjà au-dessus du loyer révisé", l.revise - l.montant]], [["=", "Complément", l.complement]]) });
+  }
+
   // Justificatif PDF : identification, indices, loyers concernés, écriture.
   function justificatif(d) {
     var f = window.MiniPdf.fiche("Revalorisation de loyer", { sans: true });
@@ -523,7 +598,8 @@
      .ligne("Variation de l'indice", (d.variation >= 0 ? "+" : "") + nombre(d.variation.toFixed(2)) + " %")
      .ligne("Loyer avant révision", M.affiche(d.ancienLoyer) + " €")
      .ligne("Loyer révisé (HT)", M.affiche(d.nouveauLoyer) + " €", { gras: true })
-     .ligne("Période provisionnée", "du " + d.revision + " au " + d.fin);
+     .ligne("Révisions rattrapées", d.paliers.slice(1).reverse().map(function (p) { return "du " + M.dateFr(p.depuis) + " : " + M.affiche(p.loyer) + " €"; }).join(" ; "))
+     .ligne("Période provisionnée", "du " + d.debut + " au " + d.fin);
     f.section("Loyers comptabilisés à l'ancien montant");
     var corps = d.lignes.map(function (l) { return [M.dateFr(l.date), l.libelle, M.affiche(l.montant), M.affiche(l.revise), M.affiche(l.complement)]; });
     var total = ["Total", "", "", "", M.affiche(d.total)];
@@ -533,7 +609,8 @@
     if (d.ecartees.length) f.ligne("Lignes écartées, ni à l'ancien loyer, ni au nouveau", d.ecartees.length + ", pour " +
       M.affiche(d.ecartees.reduce(function (s, l) { return s + l.montant; }, 0)) + " €");
     f.total("Provision au " + d.fin + " (HT)", M.affiche(d.total) + " €");
-    f.texte("Loyer révisé = loyer x nouvel indice / indice de base, à compter de la date de révision. Indices publiés par l'Insee ; " +
+    f.texte("Loyer révisé = loyer x nouvel indice / indice de base, à compter de la date de révision. " +
+            (d.retard > 1 ? "Les révisions oubliées sont rattrapées : chaque loyer prend l'indice de la dernière révision qui le précède. " : "") + "Indices publiés par l'Insee ; " +
             "le complément de chaque loyer comptabilisé à l'ancien montant est provisionné à la fin du mois de la dernière ligne.");
     f.ecritures(d.ecritures, M.affiche);
     return f;
@@ -579,12 +656,12 @@
         var x = serie.valeurs[a][k];
         var td = cellule(tr, x === undefined ? "—" : (entiers ? String(x) : x.toFixed(2).replace(".", ",")), "droite");
         if (r && k === r.t - 1) td.classList.add("trimestre-ref");
-        if (r && k === r.t - 1 && (a === r.base || a === r.nouveau)) td.classList.add("retenu");
+        if (r && k === r.t - 1 && (a === r.nouveau || r.nouveau && a < r.nouveau && a >= r.nouveau - r.retard)) td.classList.add("retenu");
       }
       corps.appendChild(tr);
     });
     $("legendeIndices").textContent = serie.nom + "." + (r ? " En bleu : le trimestre de référence T" + r.t +
-      (r.base && r.nouveau ? ", et en gras les indices retenus par le calcul, " + r.base + " et " + r.nouveau : "") + "." : "");
+      (r.base && r.nouveau ? ", et en gras les indices retenus par le calcul, " + (r.retard > 1 ? "de " + r.base + " à " : r.base + " et ") + r.nouveau : "") + "." : "");
     $("sourceIndices").innerHTML = "";
     var lien = document.createElement("a");
     lien.href = "https://www.insee.fr/fr/statistiques/serie/" + serie.idBdm;

@@ -6,6 +6,7 @@
 //
 //   LmnpExcel.feuilles(d) -> [{ nom, largeurs, lignes, … }] ; LmnpExcel.classeur(d, logo) -> octets (MiniZip, docx.js)
 //   d : { dossier, cloture, etabli, reserve, soldes: [{ compte, libelle, n, poste, doute }], postes: [[clé, libellé]], e, r, repris, refs }
+//   statut : { etat, titre, bref, texte } du loueur (cadre 05), facultatif ; écrit dans l'en-tête et sous la réponse.
 //   reserve : réserve du cadre 05 au moment de l'export, ou "" ; écrite sous la réponse.
 //   e, r, repris (L.reprend) et n en centimes. Lisible par node, pour scripts/controle-lmnp.js.
 (function (racine) {
@@ -25,9 +26,9 @@
 
     // ---------- Données ----------
     var donnees = [[t("LMNP, du résultat comptable au résultat fiscal", S.titre)], []].concat([["Dossier", d.dossier || "Non renseigné"], ["Clôture de l'exercice", d.cloture || "Non renseignée"],
-      ["Règles appliquées", "Avant la loi de finances pour 2027"], ["Classeur établi le", d.etabli]].map(function (x) { return [t(x[0]), t(""), t(x[1]), t(""), t("")]; }), [[],
+      ["Règles appliquées", "Avant la loi de finances pour 2027"], ["Classeur établi le", d.etabli]].concat(d.statut ? [["Statut du loueur", d.statut.bref]] : []).map(function (x) { return [t(x[0]), t(""), t(x[1]), t(""), t("")]; }), [[],
       [t("10. La question posée", S.titre)], [], [t("Quel résultat déclarer, une fois l'amortissement ramené à ce que la loi permet de déduire ?", S.section)],
-      large([{ f: "IF(i7<0,\"Réponse : déficit fiscal\",\"Réponse : résultat fiscal\")", t: "Réponse : " + (r.fiscal < 0 ? "déficit" : "résultat") + " fiscal", s: S.totalTexte }, f("i7", r.fiscal, S.total), t("Le calcul est détaillé dans les parties 30 et 40", S.totalTexte)])], d.reserve ? [[t(d.reserve, S.reserve)]] : [], [[],
+      large([{ f: "IF(i7<0,\"Réponse : déficit fiscal\",\"Réponse : résultat fiscal\")", t: "Réponse : " + (r.fiscal < 0 ? "déficit" : "résultat") + " fiscal", s: S.totalTexte }, f("i7", r.fiscal, S.total), t("Le calcul est détaillé dans les parties 30 et 40", S.totalTexte)])], d.reserve ? [[t(d.reserve, S.reserve)]] : [], d.statut ? [[t("Statut du loueur : " + d.statut.bref.toLowerCase().replace("lmp", "LMP") + ". " + d.statut.texte, d.statut.etat === "pro" ? S.reserve : S.note)]] : [], [[],
       large([t("La question à se poser", S.entete), t("Réponse", S.entete), t("Pourquoi cette étape", S.entete)])],
       [["1. Combien d'amortissement peut-on déduire ?", "k9", r.limite, "L'amortissement ne peut pas créer de déficit : il se limite aux loyers, moins les autres charges du bien."],
        ["2. L'amortissement de l'exercice dépasse-t-il cette limite ?", "k14", r.nonDeduit, "Ce qui dépasse n'est pas perdu : on le réintègre cette année, et on le reporte sans limite de durée."],

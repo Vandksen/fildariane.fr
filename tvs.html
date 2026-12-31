@@ -36,7 +36,19 @@
 #detail td.lib { white-space: normal; }
 #detail tr.titre td { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .05em; color: var(--blue-texte); font-weight: 700; padding-top: 14px; }
 #tParc tr.courant td { background: color-mix(in srgb, var(--blue) 6%, transparent); }
-#tParc td.actions-ligne { white-space: nowrap; text-align: right; }
+#tParc td.actions-ligne { white-space: nowrap; text-align: right; padding-left: 16px; }
+#tParc td .averifier { color: var(--attention-texte); }
+/* Compte rendu d'un dépôt de plusieurs cartes grises : un fichier par ligne. */
+#fiche[inert], #parc[inert] { opacity: .55; }
+.lot { list-style: none; margin: 12px 0 0; padding: 0; font-size: 14px; line-height: 1.5; }
+.lot[hidden] { display: none; }
+.lot li { display: flex; gap: 8px; align-items: flex-start; padding: 8px 0; border-top: 1px solid var(--line); }
+.lot li:first-child { border-top: 0; }
+.lot li > span { min-width: 0; }
+.lot b { display: block; font-weight: 500; overflow-wrap: anywhere; }
+.lot svg.icone { flex: none; margin-top: 2px; color: var(--succes); }
+.lot .attention svg.icone { color: var(--attention-texte); }
+.lot .refus svg.icone { color: var(--rouge); }
 #tParc td.actions-ligne .btn + .btn { margin-left: 6px; }
 /* La carte grise (02) est en haut de la colonne de droite, à côté de la configuration ; sur une
    seule colonne, elle reste entre la configuration (01) et la fiche du véhicule (03). */
@@ -235,16 +247,17 @@
       <div class="colonne">
         <section class="panel" id="encartCarte">
           <p class="eyebrow">02 — Carte grise</p>
-          <p class="aide-bloc">Déposez le certificat d'immatriculation en PDF, scan ou photo : ses rubriques remplissent la fiche du véhicule ci-dessous. <strong>Les dates de location, le mode de détention et les exonérations n'y figurent pas</strong> : ils restent à saisir.</p>
+          <p class="aide-bloc">Déposez le certificat d'immatriculation en PDF, scan ou photo : ses rubriques remplissent la fiche du véhicule ci-dessous. Avec plusieurs fichiers, un par véhicule, chaque carte lue rejoint directement le parc. <strong>Les dates de location, le mode de détention et les exonérations n'y figurent pas</strong> : ils restent à saisir.</p>
           <label class="lecteur-depot" id="depot">
-            <input id="fichier" class="lecteur-fichier" type="file" accept="application/pdf,.pdf,image/jpeg,image/png,image/webp">
-            <span class="lecteur-titre">Glisser un PDF ou une photo ici</span>
-            <span class="lecteur-sous">ou cliquer pour choisir un fichier</span>
+            <input id="fichier" class="lecteur-fichier" type="file" multiple accept="application/pdf,.pdf,image/jpeg,image/png,image/webp">
+            <span class="lecteur-titre">Glisser une ou plusieurs cartes grises ici</span>
+            <span class="lecteur-sous">ou cliquer pour choisir les fichiers, PDF ou photos</span>
           </label>
           <div class="lecteur-suivi">
             <p class="lecteur-etat" id="etatLecture" role="status"></p>
             <button class="btn ghost" id="arreter" type="button" hidden>Arrêter la lecture</button>
           </div>
+          <ul class="lot" id="lot" aria-label="Fichiers lus" hidden></ul>
           <ul class="alertes" id="alertesLecture"></ul>
         </section>
 
@@ -565,6 +578,7 @@
   var lu = null;        // dernière carte grise lue
   var note = "", dernier = null;
 
+  var FICHE_EXEMPLE = litFiche();
   function litFiche() {
     var c = {};
     FICHE.forEach(function (id) { var x = $(id); c[id] = x.type === "checkbox" ? x.checked : x.value; });
@@ -578,6 +592,13 @@
       x.dispatchEvent(new Event("change", { bubbles: true }));
     });
     Array.prototype.forEach.call(document.querySelectorAll("#fiche .prerempli"), function (x) { x.classList.remove("prerempli"); });
+  }
+  // Fiche saisie ou modifiée, et pas encore dans le parc : l'exemple intact et la fiche vide n'en sont pas.
+  function ficheEnCours() {
+    var c = litFiche();
+    if (edition >= 0 && parc[edition]) return !memeFiche(c, parc[edition].champs);
+    if (!FICHE.some(function (id) { var x = $(id); return x.type !== "checkbox" && x.tagName !== "SELECT" && x.value.trim(); })) return false;   // rien de saisi
+    return ![VIDE, FICHE_EXEMPLE].concat(parc.map(function (p) { return p.champs; })).some(function (x) { return memeFiche(c, x); });
   }
   // Deux saisies de la fiche identiques, quelle que soit l'écriture des dates (1/7/26 ou 01/07/2026).
   function memeFiche(x, y) {
@@ -611,6 +632,7 @@
   }
   function nom(c) { return [c.immat, [c.marque, c.modele].filter(Boolean).join(" ")].filter(Boolean).join(" — ") || "Véhicule sans immatriculation"; }
   function euros(c) { return M.affiche(c) + "\u00a0€"; }
+  function plaque(immat) { return String(immat || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
   // Montant en centimes déjà arrondi à l'euro (taxe d'un véhicule, totaux du parc) : sans centimes.
   function eurosArrondis(c) { return eurosEntiers(c / 100); }
   function sansCentimes(c) { return M.affiche(c).replace(/,00$/, ""); }   // texte de la note et du PDF
@@ -703,6 +725,21 @@
     if (d.reception) pose("reception", d.reception.europeenne);
     if (d.energie && T.E85.codes.indexOf(d.energie.valeur) !== -1) pose("e85", true);
   }
+  // Ce qui reste à vérifier dans une carte lue : autres cartes du fichier, pages non lues, rubriques manquantes.
+  function reserves(doc, d) {
+    var messages = [], nonLues = doc.arretPage ? 0 : (doc.scanneesNonLues || 0) + (doc.reste || 0);
+    // Mêmes textes que le message bref de lecteur.js, qui s'efface : ici, ils restent.
+    if (d.autres && d.autres.length) messages.push("Ce document contient plusieurs cartes grises : seule la première est lue. Déposez séparément : " + d.autres.join(", ") + ".");
+    if (nonLues) messages.push(nonLues > 1 ? nonLues + " pages non lues : si elles contiennent d'autres cartes grises, déposez-les séparément." : "1 page non lue : si elle contient une autre carte grise, déposez-la séparément.");
+    if (!d.co2 && !d.cv) messages.push("Ni le CO₂ (V.7) ni la puissance fiscale (P.6) n'ont été trouvés : renseignez-les dans la fiche.");
+    if (!d.b) messages.push("Date de première immatriculation (B) non trouvée : elle choisit le barème, renseignez-la.");
+    if (!d.reception) messages.push("Numéro de réception (K) non lu : la réception européenne est supposée, vérifiez-la.");
+    // La fiche garde alors M1 ou VP, ses valeurs de départ. Genre VP lu sans catégorie : M1 en découle.
+    if (!d.genre || (!d.categorie && d.genre.valeur !== "VP"))
+      messages.push((!d.categorie && !d.genre ? "Catégorie (J) et genre (J.1) non lus : M1 et VP supposés, à vérifier" : !d.categorie ? "Catégorie (J) non lue : M1 supposée alors que le genre lu est " + d.genre.valeur + ", à vérifier" : "Genre (J.1) non lu : VP supposé, à vérifier") +
+        (d.categorie ? "." : ". Une camionnette (N1) n'est en principe pas taxée."));
+    return messages;
+  }
   function afficheLu() {
     var corps = $("lu"), liste = $("alertesLecture");
     corps.textContent = ""; liste.textContent = "";
@@ -711,17 +748,7 @@
     if (lu && lu.ocr) messages.push("Texte reconnu sur une image : relisez chaque valeur surlignée dans la fiche.");
     if (d && !d.reconnue) messages.push("Ce document ne ressemble pas à une carte grise : aucune rubrique utile n'a été trouvée.");
     if (d && d.reconnue) {
-      // Mêmes textes que le message bref de lecteur.js, qui s'efface : ici, ils restent.
-      var nonLues = lu.arretPage ? 0 : (lu.scanneesNonLues || 0) + (lu.reste || 0);
-      if (d.autres && d.autres.length) messages.push("Ce document contient plusieurs cartes grises : seule la première est lue. Déposez séparément : " + d.autres.join(", ") + ".");
-      if (nonLues) messages.push(nonLues > 1 ? nonLues + " pages non lues : si elles contiennent d'autres cartes grises, déposez-les séparément." : "1 page non lue : si elle contient une autre carte grise, déposez-la séparément.");
-      if (!d.co2 && !d.cv) messages.push("Ni le CO₂ (V.7) ni la puissance fiscale (P.6) n'ont été trouvés : renseignez-les dans la fiche.");
-      if (!d.b) messages.push("Date de première immatriculation (B) non trouvée : elle choisit le barème, renseignez-la.");
-      if (!d.reception) messages.push("Numéro de réception (K) non lu : la réception européenne est supposée, vérifiez-la.");
-      // La fiche garde alors M1 ou VP, ses valeurs de départ. Genre VP lu sans catégorie : M1 en découle.
-      if (!d.genre || (!d.categorie && d.genre.valeur !== "VP"))
-        messages.push((!d.categorie && !d.genre ? "Catégorie (J) et genre (J.1) non lus : M1 et VP supposés, à vérifier" : !d.categorie ? "Catégorie (J) non lue : M1 supposée alors que le genre lu est " + d.genre.valeur + ", à vérifier" : "Genre (J.1) non lu : VP supposé, à vérifier") +
-          (d.categorie ? "." : ". Une camionnette (N1) n'est en principe pas taxée."));
+      messages = messages.concat(reserves(lu, d));
       messages.push("Rubriques reportées dans la fiche du véhicule (champs surlignés). Complétez la détention et les périodes, puis « Ajouter au parc ».");
     }
     messages.forEach(function (m) { liste.appendChild(el("li", "", m)); });
@@ -742,50 +769,120 @@
     }
     $("titreLu").textContent = "04 — Données lues sur la carte grise" + (lu ? " « " + lu.nom + " »" : "");
   }
+  // Message en français d'une lecture en échec : les erreurs du lecteur PDF (pdf.js) sont en anglais.
+  function echecLecture(e, fichier) {
+    if (!fichier.size) return "Fichier vide.";
+    if (e && /Password/.test(e.name)) return "PDF protégé par un mot de passe.";
+    if (!e || !e.message || /Exception$/.test(e.name) || /\b(the|PDF (file|structure|header)|invalid|missing|failed)\b/i.test(e.message)) return "Fichier illisible.";
+    return e.message;
+  }
   var occupe = false, lecture = null;
   // Image de la carte grise chargée pour le véhicule de la fiche, jointe en dernière page du
   // justificatif. Elle suit le véhicule dans le parc, sans être enregistrée avec le dossier.
   var apercuFiche = null;
-  function traite(fichier) {
-    if (!fichier || occupe) return;
-    occupe = true;
-    apercuFiche = null;
-    L.apercu(fichier).then(function (a) { apercuFiche = a; calcule(); }, function () { apercuFiche = null; });
-    $("depot").classList.add("occupe");
+  // Lit un fichier et remplit la fiche. Rend la carte lue, ou rien si le document n'en est pas une.
+  function lisFichier(fichier, avant) {
+    var image = L.apercu(fichier).then(function (a) { return a; }, function () { return null; }), lue = null;
     lecture = L.lireDocument(fichier, {
-      etat: function (e) { $("etatLecture").textContent = e; },
+      etat: function (e) { $("etatLecture").textContent = (avant || "") + e; },
       assez: function (partiel) { var d = lisCarte(partiel); return d.reconnue && d.immat && d.b && (d.co2 || d.cv) && d.energie; }
     });
-    $("arreter").hidden = false;
     $("arreter").disabled = false;
-    lecture.then(function (d) {
+    return lecture.then(function (d) {
       lu = d;
       $("etatLecture").textContent = "« " + d.nom + " » lu.";
       var cg = lisCarte(d);
-      if (cg.reconnue) reporte(cg);
+      if (cg.reconnue && !arret) { reporte(cg); lue = { doc: d, carte: cg, image: image }; }
     }).catch(function (e) {
       lu = null;
-      $("etatLecture").textContent = e && e.message ? e.message : "Lecture impossible.";
+      $("etatLecture").textContent = echecLecture(e, fichier);
     }).then(function () {
-      occupe = false;
       lecture = null;
-      $("arreter").hidden = true;
-      $("depot").classList.remove("occupe");
+      if (!avant && edition < 0) { apercuFiche = null; image.then(function (a) { if (edition < 0) { apercuFiche = a; calcule(); } }); }
+      return lue;
+    });
+  }
+  function commence() {
+    occupe = true; arret = false;
+    $("lot").hidden = true;
+    $("depot").classList.add("occupe");
+    $("arreter").hidden = false;
+    $("fiche").inert = $("parc").inert = true;   // la lecture remplit la fiche : une saisie faite entre-temps serait perdue
+  }
+  function termine() {
+    occupe = false; arret = false;
+    $("fiche").inert = $("parc").inert = false;
+    $("arreter").hidden = true;
+    $("depot").classList.remove("occupe");
+    $("fichier").value = "";
+    afficheLu();
+    calcule();
+  }
+  var arret = false;   // arrêt demandé pendant la lecture de plusieurs fichiers
+  // Un fichier : il remplit la fiche. Plusieurs : chaque carte lue rejoint le parc, et chaque fichier a sa ligne de compte rendu.
+  function traite(fichiers) {
+    var liste = Array.prototype.slice.call(fichiers || []);
+    if (!liste.length || occupe) return;
+    if (ficheEnCours()) {
       $("fichier").value = "";
-      afficheLu();
-      calcule();
+      M.confirmer("Enregistrer la fiche en cours ?", nom(litFiche()) + (edition >= 0 ? " : vos modifications ne sont pas enregistrées. Elles le seront" : " n'est pas dans le parc. Ce véhicule y sera ajouté") +
+        " avant la lecture. « Annuler » ne lit rien et garde la fiche.", "Enregistrer et lire", function () { enregistreFiche(); traite(liste); }, true);
+      return;
+    }
+    commence();
+    if (liste.length === 1) { lisFichier(liste[0]).then(termine); return; }
+    var ajoutes = 0, zone = $("lot");
+    zone.textContent = "";
+    zone.hidden = false;
+    var rend = function (nomFichier, texte, icone, classe) {
+      var li = el("li", classe || ""), corps = el("span");
+      li.innerHTML = M.icone(icone, 18);
+      corps.appendChild(el("b", "", nomFichier));
+      corps.appendChild(el("span", "", texte));
+      li.appendChild(corps);
+      zone.appendChild(li);
+    };
+    var suivant = function (k) {
+      if (k === liste.length) return Promise.resolve();
+      if (arret) { rend(liste[k].name, "Non lu : lecture arrêtée.", "alerte", "attention"); return suivant(k + 1); }
+      return lisFichier(liste[k], (k + 1) + " sur " + liste.length + " : ").then(function (x) {
+        if (arret) rend(liste[k].name, "Lecture arrêtée : véhicule non ajouté.", "alerte", "attention");
+        else if (!x) rend(liste[k].name, (lu ? "Pas de carte grise reconnue dans ce document" : $("etatLecture").textContent.replace(/[.\s]+$/, "")) + " : aucun véhicule ajouté.", "erreur", "refus");
+        else {
+          var c = litFiche(), cle = plaque(c.immat), rang = cle ? parc.map(function (p) { return plaque(p.champs.immat); }).indexOf(cle) : -1;
+          if (rang >= 0) rend(liste[k].name, nom(c) + " : déjà au parc (n° " + (rang + 1) + "), non ajouté.", "alerte", "attention");
+          else {
+            var p = { champs: c, apercu: null, aVerifier: true }, notes = reserves(x.doc, x.carte);
+            if (!cle) notes.unshift("Immatriculation (A) non lue : renseignez-la.");
+            if (x.doc.ocr) notes.unshift("Texte reconnu sur une image : relisez chaque valeur.");
+            x.image.then(function (a) { p.apercu = a; });
+            parc.push(p); ajoutes++;
+            rend(liste[k].name, nom(c) + " : ajouté au parc." + (notes.length ? " " + notes.join(" ") : ""), notes.length ? "alerte" : "valide", notes.length ? "attention" : "");
+          }
+        }
+        return suivant(k + 1);
+      });
+    };
+    suivant(0).then(function () {
+      var refus = liste.length - ajoutes;
+      edition = -1; lu = null; apercuFiche = null;
+      poseFiche({});
+      termine();
+      $("etatLecture").textContent = liste.length + " fichiers : " + ajoutes + " véhicule" + (ajoutes > 1 ? "s ajoutés" : " ajouté") + " au parc" +
+        (refus ? ", " + refus + " fichier" + (refus > 1 ? "s" : "") + " sans ajout" : "") + ".";
     });
   }
   $("arreter").addEventListener("click", function () {
     if (!lecture) return;
+    arret = !$("lot").hidden;
     lecture.arreter();
     $("arreter").disabled = true;
     $("etatLecture").textContent = "Arrêt de la lecture…";
   });
-  $("fichier").addEventListener("change", function () { traite($("fichier").files[0]); });
+  $("fichier").addEventListener("change", function () { traite($("fichier").files); });
   ["dragenter", "dragover"].forEach(function (t) { $("depot").addEventListener(t, function (e) { e.preventDefault(); $("depot").classList.add("survol"); }); });
   ["dragleave", "drop"].forEach(function (t) { $("depot").addEventListener(t, function () { $("depot").classList.remove("survol"); }); });
-  $("depot").addEventListener("drop", function (e) { e.preventDefault(); traite(e.dataTransfer.files[0]); });
+  $("depot").addEventListener("drop", function (e) { e.preventDefault(); traite(e.dataTransfer.files); });
   window.addEventListener("dragover", function (e) { e.preventDefault(); });
   window.addEventListener("drop", function (e) { if (!$("depot").contains(e.target)) e.preventDefault(); });
 
@@ -905,7 +1002,7 @@
     $("ajouter").textContent = edition >= 0 ? "Enregistrer les modifications" : "Ajouter au parc";
 
     // Parc : les véhicules ajoutés, ou à défaut le véhicule de la fiche.
-    var liste = parc.length ? parc.map(function (p) { var x = vehicule(p.champs, annee); var rr = T.calcule(x.v); if (x.erreurs.length) rr.blocage = rr.blocage || "Date ou nombre non reconnu."; return { champs: p.champs, r: rr, apercu: p.apercu }; })
+    var liste = parc.length ? parc.map(function (p) { var x = vehicule(p.champs, annee); var rr = T.calcule(x.v); if (x.erreurs.length) rr.blocage = rr.blocage || "Date ou nombre non reconnu."; return { champs: p.champs, r: rr, aVerifier: p.aVerifier, apercu: p.apercu }; })
                             : [{ champs: c, r: r, fiche: true, apercu: apercuFiche }];
     if (!parc.length) alertes.push("Le parc est vide : la déclaration reprend le véhicule de la fiche. « Ajouter au parc » pour en déclarer plusieurs.");
     else if (edition >= 0 || c.immat || c.co2 || c.cv) {
@@ -925,6 +1022,7 @@
       var a = el("td", "", nom(p.champs));
       if (x.blocage) a.appendChild(el("span", "pourquoi", x.blocage));
       else if (x.exoneration) a.appendChild(el("span", "pourquoi", "Exonéré"));
+      if (p.aVerifier) a.appendChild(el("span", "pourquoi averifier", "Détention et dates à vérifier"));
       tr.appendChild(a);
       tr.appendChild(el("td", "", x.methode && x.methode.cle ? NOMS_METHODE[x.methode.cle] + (x.co2 && x.co2.retenu !== null ? " — " + x.co2.retenu + " " + x.co2.unite : "") : "—"));
       tr.appendChild(el("td", "droite", x.salarie ? "coef. " + x.coefficient + "\u00a0%" : x.jours + " j"));
@@ -952,12 +1050,15 @@
     var bloques = liste.filter(function (p) { return p.r.blocage; });
     if (bloques.length) alertes.push(bloques.length + " véhicule" + (bloques.length > 1 ? "s ne sont pas comptés" : " n'est pas compté") + " : calcul incomplet (" + bloques.map(function (p) { return nom(p.champs); }).join(", ") + ").");
     // Même immatriculation sur plusieurs lignes du parc, quels que soient les tirets et les espaces : chaque ligne est taxée.
-    var plaque = function (p) { return String(p.champs.immat || "").toUpperCase().replace(/[^A-Z0-9]/g, ""); }, rangs = {};
-    liste.forEach(function (p, k) { var x = plaque(p); if (x) (rangs[x] = rangs[x] || []).push(k); });
+    var rangs = {};
+    liste.forEach(function (p, k) { var x = plaque(p.champs.immat); if (x) (rangs[x] = rangs[x] || []).push(k); });
     Object.keys(rangs).filter(function (x) { return rangs[x].length > 1; }).forEach(function (x) {
       alertes.push("Le véhicule " + liste[rangs[x][0]].champs.immat.trim() + " figure " + rangs[x].length + " fois dans le parc (n° " + rangs[x].map(function (k) { return k + 1; }).join(", ") +
         ") : chaque ligne est taxée, mais le véhicule n'est compté qu'une fois dans les nombres à déclarer. Retirez la ligne en trop, sauf si elles portent sur des périodes d'affectation différentes.");
     });
+    var aVerifier = parc.filter(function (p) { return p.aVerifier; });
+    if (aVerifier.length) alertes.push("Détention et dates à vérifier : " + aVerifier.map(function (p) { return nom(p.champs); }).join(", ") +
+      ". La carte grise ne les donne pas : propriété et année entière sont retenues. « Modifier », puis « Enregistrer les modifications » sur chaque véhicule.");
     // Les alertes de la fiche ne se voient plus une fois le véhicule au parc : celles sur les dates sont rappelées.
     var dates = parc.length ? liste.filter(function (p) { return !p.r.blocage && p.r.datesAVerifier.length; }) : [];
     if (dates.length) alertes.push("Dates d'affectation à vérifier dans le parc : " + dates.map(function (p) { return nom(p.champs); }).join(", ") + ". « Modifier » sur la ligne du véhicule pour voir l'alerte.");
@@ -991,7 +1092,7 @@
     var compte = { wltp: 0, nedc: 0, pa: 0, electrique: 0, exoneres: 0, exoPol: 0 }, vus = {};
     // Une même immatriculation sur plusieurs lignes (location puis achat) reste un seul véhicule.
     var ajouteAu = function (cle, p) {
-      var x = plaque(p), k = cle + " " + x;
+      var x = plaque(p.champs.immat), k = cle + " " + x;
       if (x && vus[k]) return;
       vus[k] = true;
       compte[cle]++;
@@ -1020,7 +1121,7 @@
     note = "";
     dernier = null;
     if (valides.length) {
-      var nbVehicules = valides.filter(function (p, k) { var x = plaque(p); return !x || valides.findIndex(function (q) { return plaque(q) === x; }) === k; }).length;
+      var nbVehicules = valides.filter(function (p, k) { var x = plaque(p.champs.immat); return !x || valides.findIndex(function (q) { return plaque(q.champs.immat) === x; }) === k; }).length;
       var phrases = ["Taxes sur l'affectation des véhicules de tourisme " + annee + ($("dossier").value.trim() ? " - " + $("dossier").value.trim() : "") + " : " +
                      nbVehicules + " véhicule" + (nbVehicules > 1 ? "s" : "") + "."];
       valides.forEach(function (p) {
@@ -1064,19 +1165,20 @@
   }
 
   // ---------- Parc : ajout, modification, nouveau véhicule ----------
-  $("ajouter").addEventListener("click", function () {
+  function enregistreFiche() {
     var c = litFiche();
     if (edition >= 0 && parc[edition]) parc[edition] = { champs: c, apercu: apercuFiche };
     else { parc.push({ champs: c, apercu: apercuFiche }); edition = parc.length - 1; }
     calcule();
-  });
+  }
+  $("ajouter").addEventListener("click", enregistreFiche);
   $("nouveau").addEventListener("click", function () { edition = -1; apercuFiche = null; poseFiche({}); calcule(); $("immat").focus(); });
   // Le parc est gardé avec le dossier enregistré.
   M.etatDossier({
-    lit: function () { return { parc: parc.map(function (p) { return { champs: p.champs }; }) }; },
+    lit: function () { return { parc: parc.map(function (p) { return p.aVerifier ? { champs: p.champs, aVerifier: true } : { champs: p.champs }; }) }; },
     ecrit: function (e) { parc = e && e.parc ? e.parc : []; edition = -1; calcule(); }
   });
-  document.addEventListener("mini-outils-reinitialise", function () { parc = []; edition = -1; lu = null; apercuFiche = null; $("etatLecture").textContent = ""; afficheLu(); });
+  document.addEventListener("mini-outils-reinitialise", function () { parc = []; edition = -1; lu = null; apercuFiche = null; $("etatLecture").textContent = ""; $("lot").hidden = true; afficheLu(); });
 
   // ---------- Note et justificatif ----------
   $("copierNote").addEventListener("click", function () {

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#1136DB">
-<meta name="description" content="Calcul des pénalités de retard d'une facture impayée : 3 fois le taux d'intérêt légal entre professionnels ou taux légal simple, semestre par semestre, avec l'indemnité forfaitaire de 40 € et un justificatif PDF.">
+<meta name="description" content="Calcul des pénalités de retard d'une facture impayée : 3 fois le taux d'intérêt légal entre professionnels, taux de la BCE majoré de 10 points ou taux légal simple, semestre par semestre, avec l'indemnité forfaitaire de 40 € et un justificatif PDF.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icones/icone-m-180.png">
 <title>Pénalités de retard — Le Fil d’Ariane</title>
@@ -41,7 +41,7 @@
   <div class="conteneur">
     <p class="eyebrow">Créance impayée — taux d'intérêt légal</p>
     <h1>Pénalités <em>de retard.</em></h1>
-    <p class="lead">Cet outil chiffre les intérêts dus sur une somme impayée. Entre professionnels, il retient par défaut 3 fois le taux légal et ajoute l'indemnité de 40 € ; pour un particulier, il applique le taux légal simple.</p>
+    <p class="lead">Cet outil chiffre les intérêts dus sur une somme impayée. Entre professionnels, il applique le taux prévu au contrat ou, si rien n'est prévu, celui de la BCE majoré de 10 points, et ajoute l'indemnité de 40 € ; pour un particulier, il applique le taux légal simple.</p>
     <p class="lead">Renseignez le montant en litige et la date d'échéance. Les intérêts courent dès le lendemain et sont calculés semestre par semestre, au taux en vigueur.</p>
 
     <div class="grille">
@@ -88,7 +88,19 @@
               <option value="particulier">Particulier</option>
             </select>
           </div>
-          <div class="champ">
+          <div class="champ pleine" id="champBase">
+            <label for="base">Taux prévu au contrat ou aux conditions de vente<span class="aide">Rien de prévu : BCE + 10 points</span></label>
+            <select id="base" class="segments">
+              <option value="legal">× légal</option>
+              <option value="bce">BCE + 10</option>
+              <option value="fixe">Autre taux</option>
+            </select>
+          </div>
+          <div class="champ" id="champFixe" hidden>
+            <label for="tauxFixe">Taux annuel prévu<span class="aide">En %, au moins 3 fois le taux légal</span></label>
+            <input id="tauxFixe" class="droite" type="text" inputmode="decimal" value="" placeholder="12,00">
+          </div>
+          <div class="champ" id="champMultiple">
             <label for="multiple">Multiple du taux légal<span class="aide">3 entre professionnels (minimum légal), 1 sinon</span></label>
             <input id="multiple" class="droite" type="text" inputmode="decimal" value="3">
           </div>
@@ -103,12 +115,13 @@
         </section>
 
         <section class="panel">
-          <p class="eyebrow">Taux de l'intérêt légal</p>
-          <p class="aide-bloc">Fixé pour chaque semestre par arrêté ; il dépend du créancier, celui à qui la somme est due. Les semestres du calcul sont mis en avant. <span id="tauxSource"></span> Justificatif PDF de chaque semestre : <a href="taux-interet-legal.html">Taux de l'intérêt légal</a>.</p>
+          <p class="eyebrow" id="titreTaux">Taux de l'intérêt légal</p>
+          <p class="aide-bloc" id="aideBce" hidden>Taux des opérations principales de refinancement de la Banque centrale européenne : celui du 1er janvier vaut pour le premier semestre, celui du 1er juillet pour le second. Les semestres du calcul sont mis en avant. <span id="bceSource"></span></p>
+          <p class="aide-bloc" id="aideLegal">Fixé pour chaque semestre par arrêté ; il dépend du créancier, celui à qui la somme est due. Les semestres du calcul sont mis en avant. <span id="tauxSource"></span> Justificatif PDF de chaque semestre : <a href="taux-interet-legal.html">Taux de l'intérêt légal</a>.</p>
           <div class="cadre-table compact" data-suivie>
             <table>
               <thead>
-                <tr><th>Semestre</th><th class="droite">Créancier particulier</th><th class="droite">Créancier professionnel</th></tr>
+                <tr><th>Semestre</th><th class="droite" id="teteTaux1">Créancier particulier</th><th class="droite" id="teteTaux2">Créancier professionnel</th></tr>
               </thead>
               <tbody id="tauxLegaux"></tbody>
             </table>
@@ -138,7 +151,7 @@
           <div class="cadre-table">
             <table>
               <thead>
-                <tr><th>Période</th><th class="droite">Jours</th><th class="droite">Taux légal</th><th class="droite">Taux appliqué</th><th class="droite">Intérêts</th></tr>
+                <tr><th>Période</th><th class="droite">Jours</th><th class="droite" id="teteLegal">Taux légal</th><th class="droite">Taux appliqué</th><th class="droite">Intérêts</th></tr>
               </thead>
               <tbody id="lignesDetail"></tbody>
             </table>
@@ -165,7 +178,7 @@
 
 <footer class="site-footer">
   <div class="conteneur">
-    <span>Intérêts = montant × taux × jours / 365, au taux légal de chaque semestre</span>
+    <span>Intérêts = montant × taux × jours / 365, semestre par semestre</span>
     <span>Calcul effectué dans votre navigateur : vos saisies ne sont jamais envoyées.</span>
   </div>
 </footer>
@@ -179,7 +192,7 @@
   "use strict";
   var M = window.MiniOutils, $ = M.$;
   var TAB = String.fromCharCode(9);
-  var ids = ["dossier", "debiteur", "montant", "echeance", "fin", "client", "creancier", "multiple", "indemnite", "factures"];
+  var ids = ["dossier", "debiteur", "montant", "echeance", "fin", "client", "creancier", "base", "tauxFixe", "multiple", "indemnite", "factures"];
   var note = "", copie = "", dernier = null;
 
   // ---------- Taux d'intérêt légal (en centièmes de pour cent) ----------
@@ -188,7 +201,15 @@
   // [année, semestre, créancier particulier, autres créanciers (professionnels)].
   var DONNEES = (window.DONNEES_MENSUELLES && window.DONNEES_MENSUELLES.tauxInteretLegal) || { lignes: [] };
   var TAUX_LEGAL = DONNEES.lignes.map(function (l) { return [l[0], l[1], Math.round(l[2] * 100), Math.round(l[3] * 100)]; }).reverse();
-  var DERNIER = TAUX_LEGAL[0], PREMIER = TAUX_LEGAL[TAUX_LEGAL.length - 1];
+  // Taux de refinancement de la BCE au premier jour de chaque semestre (bloc tauxRefinancementBCE) :
+  // [année, semestre, taux], du plus récent au plus ancien.
+  var DONNEES_BCE = (window.DONNEES_MENSUELLES && window.DONNEES_MENSUELLES.tauxRefinancementBCE) || { lignes: [] };
+  var TAUX_BCE = DONNEES_BCE.lignes.map(function (l) { return [l[0], l[1], Math.round(l[2] * 100)]; }).reverse();
+  var MAJORATION = 1000;   // 10 points (code de commerce, art. L. 441-10)
+  // « vérifié » seulement si la page officielle a été lue ; sinon, ce qui a été fait est dit.
+  function verifie(d) {
+    return d.verifieLe ? "vérifié le " + M.dateFr(M.lireDate(d.verifieLe)) : d.releveLe ? "relevé le " + M.dateFr(M.lireDate(d.releveLe)) + " dans des extraits, à contrôler sur le site officiel" : "date de contrôle inconnue";
+  }
   // Indemnité forfaitaire pour frais de recouvrement entre professionnels : 40 € par facture
   // (code de commerce, art. L. 441-10 et D. 441-5).
   var INDEMNITE = 4000;
@@ -200,29 +221,31 @@
   function aujourdhui() { var t = new Date(); return { a: t.getFullYear(), m: t.getMonth() + 1, j: t.getDate() }; }
   function semestre(d) { return d.m <= 6 ? 1 : 2; }
   function nomSemestre(a, s) { return (s === 1 ? "1er" : "2e") + " semestre " + a; }
-  // Taux légal du semestre ; un semestre postérieur au dernier publié reprend le dernier taux connu (estime: true).
-  function tauxLegal(a, s, colonne) {
-    for (var k = 0; k < TAUX_LEGAL.length; k++) if (TAUX_LEGAL[k][0] === a && TAUX_LEGAL[k][1] === s) return { taux: TAUX_LEGAL[k][colonne], estime: false };
-    if (a > DERNIER[0] || (a === DERNIER[0] && s > DERNIER[1])) return { taux: DERNIER[colonne], estime: true };
+  // Taux du semestre, ou null : un semestre sans taux bloque le calcul, aucun taux n'est repris d'un autre.
+  function tauxDe(table, a, s, colonne) {
+    for (var k = 0; k < table.length; k++) if (table[k][0] === a && table[k][1] === s) return table[k][colonne];
     return null;
   }
 
   // Intérêts du lendemain de l'échéance à la date de fin comprise, découpés par semestre civil :
   // montant × taux légal du semestre × multiple × jours / 365 (365 même en année bissextile).
   // montant en centimes, multiple en centièmes (300 = 3 fois), colonne 2 (créancier particulier) ou 3.
-  function calculPenalites(montant, echeance, fin, multiple, colonne) {
+  // base : « legal » (multiple du taux légal), « bce » (taux de la BCE majoré de 10 points) ou « fixe » (tauxFixe, en centièmes de %).
+  // Un semestre sans taux connu : { manque: [année, semestre] }.
+  function calculPenalites(montant, echeance, fin, multiple, colonne, base, tauxFixe) {
     var debut = lendemain(echeance), tranches = [], total = 0, jours = 0;
     while (jour(debut) <= jour(fin)) {
       var s = semestre(debut);
       var borne = s === 1 ? { a: debut.a, m: 6, j: 30 } : { a: debut.a, m: 12, j: 31 };
       var arret = jour(borne) < jour(fin) ? borne : fin;
-      var t = tauxLegal(debut.a, s, colonne);
-      if (!t) return null;
+      var t = base === "bce" ? tauxDe(TAUX_BCE, debut.a, s, 2) : tauxDe(TAUX_LEGAL, debut.a, s, colonne);
+      if (t === null) return { manque: [debut.a, s] };
       var n = jour(arret) - jour(debut) + 1;
-      var applique = t.taux * multiple / 100;                       // centièmes de pour cent
+      // Taux appliqué, en dix-millièmes de pour cent pour garder des entiers.
+      var exact = base === "bce" ? (t + MAJORATION) * 100 : base === "fixe" ? tauxFixe * 100 : t * multiple;
       // Des entiers multipliés, puis une seule division : un demi-centime exact s'arrondit au centime supérieur.
-      var interets = Math.round(montant * t.taux * multiple * n / 365000000);
-      tranches.push({ debut: debut, fin: arret, jours: n, legal: t.taux, applique: applique, interets: interets, estime: t.estime });
+      var interets = Math.round(montant * exact * n / 365000000);
+      tranches.push({ debut: debut, fin: arret, jours: n, legal: t, applique: exact / 100, interets: interets });
       total += interets; jours += n;
       debut = lendemain(arret);
     }
@@ -236,22 +259,31 @@
     tr.appendChild(td);
   }
   function ligneTexte(t) {
-    return ["Du " + M.dateFr(t.debut) + " au " + M.dateFr(t.fin), String(t.jours), pct(t.legal) + (t.estime ? " *" : ""), pct(t.applique), M.affiche(t.interets)];
+    return ["Du " + M.dateFr(t.debut) + " au " + M.dateFr(t.fin), String(t.jours), pct(t.legal), pct(t.applique), M.affiche(t.interets)];
   }
 
   // Encart des taux publiés ; « retenus » : les semestres du calcul, sous la forme { "2026-2": true }.
-  function tableauTaux(retenus) {
+  function tableauTaux(retenus, bce) {
+    $("titreTaux").textContent = bce ? "Taux de refinancement de la BCE" : "Taux de l'intérêt légal";
+    $("aideBce").hidden = !bce; $("aideLegal").hidden = bce;
+    $("teteTaux1").textContent = bce ? "Taux BCE" : "Créancier particulier";
+    $("teteTaux2").textContent = bce ? "+ 10 points" : "Créancier professionnel";
     var corps = $("tauxLegaux");
     corps.textContent = "";
-    TAUX_LEGAL.forEach(function (l) {
+    (bce ? TAUX_BCE : TAUX_LEGAL).forEach(function (l) {
       var tr = document.createElement("tr");
       if (retenus[l[0] + "-" + l[1]]) tr.className = "retenu";
       cellule(tr, nomSemestre(l[0], l[1]));
       cellule(tr, pct(l[2]), "droite");
-      cellule(tr, pct(l[3]), "droite");
+      cellule(tr, pct(bce ? l[2] + MAJORATION : l[3]), "droite");
       corps.appendChild(tr);
     });
-    $("tauxSource").textContent = DONNEES.verifieLe ? "Source : service-public.gouv.fr, vérifié le " + M.dateFr(M.lireDate(DONNEES.verifieLe)) + "." : "";
+    $("tauxSource").textContent = TAUX_LEGAL.length ? "Source : arrêtés semestriels, repris de service-public.gouv.fr, " + verifie(DONNEES) + "." : "";
+    if (TAUX_BCE.length && !$("bceSource").firstChild) {
+      var lien = document.createElement("a");
+      lien.href = DONNEES_BCE.source; lien.target = "_blank"; lien.rel = "noopener"; lien.textContent = "Banque centrale européenne";
+      $("bceSource").append("Source : ", lien, ", " + verifie(DONNEES_BCE) + ".");
+    }
   }
 
   // Multiple proposé selon les parties : 3 entre professionnels, taux légal simple sinon.
@@ -261,6 +293,11 @@
     var v = {};
     ids.forEach(function (id) { v[id] = $(id).value.trim(); });
     var entrePros = v.client === "pro" && v.creancier === "pro";
+    var base = entrePros ? v.base : "legal", tauxFixe = M.taux(v.tauxFixe);
+    $("champBase").hidden = !entrePros;
+    $("champFixe").hidden = base !== "fixe";
+    $("champMultiple").hidden = base !== "legal";
+    $("teteLegal").textContent = base === "bce" ? "Taux BCE" : "Taux légal";
     var montant = M.centimes(v.montant), multiple = M.taux(v.multiple);
     var echeance = M.lireDate(v.echeance), fin = v.fin === "" ? aujourdhui() : M.lireDate(v.fin);
     var factures = v.factures === "" ? 1 : (/^\d+$/.test(v.factures) ? parseInt(v.factures, 10) : NaN);
@@ -270,9 +307,10 @@
 
     var bon = {
       montant: !isNaN(montant) && montant > 0, echeance: !!echeance, fin: !!fin,
-      multiple: v.multiple !== "" && !isNaN(multiple) && multiple > 0, factures: !avecIndemnite || (factures >= 1 && factures <= 9999)
+      multiple: base !== "legal" || (v.multiple !== "" && !isNaN(multiple) && multiple > 0),
+      tauxFixe: base !== "fixe" || (v.tauxFixe !== "" && !isNaN(tauxFixe) && tauxFixe > 0), factures: !avecIndemnite || (factures >= 1 && factures <= 9999)
     };
-    Object.keys(bon).forEach(function (id) { $(id).classList.toggle("erreur", !bon[id] && !(v[id] === "" && (id === "montant" || id === "echeance"))); });
+    Object.keys(bon).forEach(function (id) { $(id).classList.toggle("erreur", !bon[id] && !(v[id] === "" && (id === "montant" || id === "echeance" || id === "tauxFixe"))); });
 
     var alertes = [], blocage = "", r = null;
     if (v.montant === "") blocage = "Renseignez le montant en litige.";
@@ -280,11 +318,18 @@
     else if (v.echeance === "") blocage = "Renseignez la date d'échéance.";
     else if (!bon.echeance || !bon.fin) blocage = "Une date n'est pas valide.";
     else if (!bon.multiple) blocage = "Le multiple du taux légal doit être un nombre positif, par exemple 3.";
+    else if (!bon.tauxFixe) blocage = v.tauxFixe === "" ? "Renseignez le taux annuel prévu au contrat." : "Le taux annuel prévu doit être un nombre positif, par exemple 12,00.";
     else if (!bon.factures) blocage = "Le nombre de factures doit être un entier d'au moins 1.";
     else if (jour(fin) <= jour(echeance)) blocage = "Aucun retard : la date de paiement ou d'arrêté n'est pas postérieure à l'échéance.";
     else {
-      r = calculPenalites(montant, echeance, fin, multiple, v.creancier === "particulier" ? 2 : 3);
-      if (!r) blocage = "Les taux d'intérêt légal ne sont repris ici qu'à partir du " + nomSemestre(PREMIER[0], PREMIER[1]) + " : l'échéance est trop ancienne.";
+      r = calculPenalites(montant, echeance, fin, multiple, v.creancier === "particulier" ? 2 : 3, base, tauxFixe);
+      if (r.manque) {
+        var table = base === "bce" ? TAUX_BCE : TAUX_LEGAL, premier = table[table.length - 1], dernierTaux = table[0];
+        var nomTaux = base === "bce" ? "taux de la BCE" : "taux d'intérêt légal";
+        if (!table.length) blocage = "Les taux n'ont pas pu être chargés : rechargez la page.";
+        else if (r.manque[0] < premier[0]) blocage = "Aucun " + nomTaux + " n'est repris ici avant le " + nomSemestre(premier[0], premier[1]) + " : l'échéance est trop ancienne.";
+        else blocage = "Le " + nomTaux + " du " + nomSemestre(r.manque[0], r.manque[1]) + " n'est pas encore repris ici : le calcul est bloqué. Arrêtez-le au plus tard le " + (dernierTaux[1] === 1 ? "30/06/" : "31/12/") + dernierTaux[0] + ".";
+      }
     }
 
     note = ""; copie = ""; dernier = null;
@@ -292,7 +337,7 @@
     corps.textContent = "";
     if (!blocage) {
       var indemnite = avecIndemnite ? INDEMNITE * factures : 0, du = r.interets + indemnite;
-      var derniere = r.tranches[r.tranches.length - 1], estime = r.tranches.some(function (t) { return t.estime; });
+      var derniere = r.tranches[r.tranches.length - 1];
       var nomCreancier = v.creancier === "particulier" ? "créancier particulier" : "créancier professionnel";
       var nomMultiple = pct(multiple).replace(" %", "");
 
@@ -300,7 +345,7 @@
       $("vInterets").textContent = euro(r.interets);
       $("vIndemnite").textContent = avecIndemnite ? euro(indemnite) + (factures > 1 ? " — " + factures + " factures" : "") : "Sans objet";
       $("vJours").textContent = r.jours + " — du " + M.dateFr(r.tranches[0].debut) + " au " + M.dateFr(fin);
-      $("vTaux").textContent = pct(derniere.applique) + " — " + nomMultiple + " × " + pct(derniere.legal);
+      $("vTaux").textContent = pct(derniere.applique) + " — " + (base === "bce" ? "BCE " + pct(derniere.legal) + " + 10 points" : base === "fixe" ? "prévu au contrat" : nomMultiple + " × " + pct(derniere.legal));
       $("vTotal").textContent = euro(montant + du);
 
       r.tranches.forEach(function (t) {
@@ -313,35 +358,41 @@
       ["Total", String(r.jours), "", "", M.affiche(r.interets)].forEach(function (x, k) { cellule(tr, x, k ? "droite" : ""); });
       corps.appendChild(tr);
 
-      if (entrePros && multiple < 300) alertes.push("Entre professionnels, le taux des pénalités ne peut pas être inférieur à 3 fois le taux d'intérêt légal (code de commerce, art. L. 441-10).");
-      if (entrePros) alertes.push("Si les conditions de vente ou la facture prévoient un autre taux, c'est lui qui s'applique. Sans aucune mention, le taux est celui de la BCE majoré de 10 points, non calculé ici.");
+      if (base === "legal" && entrePros && multiple < 300) alertes.push("Entre professionnels, le taux des pénalités ne peut pas être inférieur à 3 fois le taux d'intérêt légal (code de commerce, art. L. 441-10).");
+      if (base === "legal" && entrePros) alertes.push("Ce calcul suppose que le contrat ou les conditions de vente prévoient un multiple du taux légal. Si aucun taux n'est prévu, choisissez « BCE + 10 » : c'est le taux que retient la loi.");
+      if (base === "bce") alertes.push("Taux retenu faute de mention. Si le contrat, les conditions de vente ou la facture prévoient un taux, c'est lui qui s'applique : choisissez « × légal » ou « Autre taux ».");
+      if (base === "fixe") {
+        var sous = r.tranches.filter(function (t) { return tauxFixe < t.legal * 3; });
+        if (sous.length) alertes.push("Le taux prévu (" + pct(tauxFixe) + ") est inférieur à 3 fois le taux d'intérêt légal sur " + (sous.length > 1 ? sous.length + " semestres" : "le " + nomSemestre(sous[0].debut.a, semestre(sous[0].debut))) + " : un taux plus bas ne peut pas être fixé (code de commerce, art. L. 441-10). À vérifier avant de réclamer.");
+      }
       if (v.client === "particulier") alertes.push("Client particulier : les intérêts au taux légal ne courent qu'à compter d'une mise en demeure (code civil, art. 1231-6). Saisissez la veille de sa date à la place de l'échéance. L'indemnité de 40 € n'est pas due.");
       if (v.creancier === "particulier") alertes.push("Créancier particulier : le taux légal retenu est celui des sommes dues à une personne physique n'agissant pas pour des besoins professionnels.");
-      if (estime) alertes.push("* Taux du " + nomSemestre(DERNIER[0], DERNIER[1]) + " repris pour les semestres suivants, dont le taux n'est pas encore connu ici : à contrôler.");
       alertes.push("Après une condamnation, le taux légal est majoré de 5 points au-delà de 2 mois sans paiement : cas non calculé ici.");
 
+      var nomBase = base === "bce" ? "taux de refinancement de la Banque centrale européenne majoré de 10 points, faute de taux prévu, révisé chaque semestre"
+        : base === "fixe" ? pct(tauxFixe) + " par an, prévu au contrat ou aux conditions de vente"
+        : (multiple === 100 ? "taux d'intérêt légal" : nomMultiple + " fois le taux d'intérêt légal") + " (" + nomCreancier + "), révisé chaque semestre";
       note = (v.dossier ? v.dossier + " - " : "") + "Pénalités de retard" + (v.debiteur ? " dues par " + v.debiteur : "") + " sur " + M.affiche(montant) + " Euros échus le " + M.dateFr(echeance) +
              ", arrêtées au " + M.dateFr(fin) + ", soit " + r.jours + " jours de retard. " +
-             "Taux retenu : " + (multiple === 100 ? "taux d'intérêt légal" : nomMultiple + " fois le taux d'intérêt légal") + " (" + nomCreancier + "), révisé chaque semestre. " +
+             "Taux retenu : " + nomBase + ". " +
              "Calcul par semestre : " + r.tranches.map(function (t) {
                return "du " + M.dateFr(t.debut) + " au " + M.dateFr(t.fin) + ", " + M.affiche(montant) + " x " + pct(t.applique) + " x " + t.jours + " / 365 = " + M.affiche(t.interets) + " Euros";
              }).join(" ; ") + ". " +
              "Intérêts de retard : " + M.affiche(r.interets) + " Euros. " +
              (avecIndemnite ? "Indemnité forfaitaire pour frais de recouvrement : " + M.affiche(indemnite) + " Euros (" + factures + " x 40 Euros). Total dû au titre du retard : " + M.affiche(du) + " Euros. " : "") +
-             (estime ? "Taux du " + nomSemestre(DERNIER[0], DERNIER[1]) + " repris pour les semestres suivants, à contrôler. " : "") +
              "Les pénalités de retard ne sont pas soumises à la TVA.";
-      copie = ["Période", "Jours", "Taux légal", "Taux appliqué", "Intérêts"].join(TAB) + "\r\n" +
+      copie = ["Période", "Jours", base === "bce" ? "Taux BCE" : "Taux légal", "Taux appliqué", "Intérêts"].join(TAB) + "\r\n" +
               r.tranches.map(function (t) { var l = ligneTexte(t); l[4] = l[4].replace(/\s/g, ""); return l.join(TAB); }).join("\r\n") +
               "\r\n" + ["Total", r.jours, "", "", M.affiche(r.interets).replace(/\s/g, "")].join(TAB) +
               (avecIndemnite ? "\r\n" + ["Indemnité forfaitaire de recouvrement", "", "", "", M.affiche(indemnite).replace(/\s/g, "")].join(TAB) : "");
       dernier = { dossier: v.dossier, debiteur: v.debiteur, montant: montant, echeance: echeance, fin: fin, multiple: multiple, nomMultiple: nomMultiple, client: v.client,
-                  nomCreancier: nomCreancier, r: r, avecIndemnite: avecIndemnite, indemnite: indemnite, factures: factures, du: du, estime: estime };
+                  nomCreancier: nomCreancier, r: r, avecIndemnite: avecIndemnite, indemnite: indemnite, factures: factures, du: du, base: base, tauxFixe: tauxFixe, nomBase: nomBase, verifieLe: verifie(base === "bce" ? DONNEES_BCE : DONNEES) };
     } else {
       ["resultat", "vInterets", "vIndemnite", "vJours", "vTaux", "vTotal"].forEach(function (id) { $(id).textContent = "—"; });
     }
     var retenus = {};
     if (!blocage) r.tranches.forEach(function (t) { retenus[t.debut.a + "-" + semestre(t.debut)] = true; });
-    tableauTaux(retenus);
+    tableauTaux(retenus, base === "bce");
     $("vide").hidden = !blocage;
     $("vide").textContent = blocage;
     note = M.aLaLigne(note);
@@ -367,21 +418,20 @@
     f.ligne("Dossier", d.dossier).ligne("Client débiteur", d.debiteur).ligne("Qualité du client", d.client === "pro" ? "Professionnel" : "Particulier")
      .ligne("Montant en litige", euro(d.montant)).ligne("Date d'échéance", M.dateFr(d.echeance)).ligne("Calcul arrêté au", M.dateFr(d.fin))
      .ligne("Jours de retard", String(d.r.jours))
-     .ligne("Taux retenu", (d.multiple === 100 ? "Taux d'intérêt légal" : d.nomMultiple + " fois le taux d'intérêt légal") + " (" + d.nomCreancier + ")");
+     .ligne("Taux retenu", d.nomBase.charAt(0).toUpperCase() + d.nomBase.slice(1));
     f.section("Intérêts par semestre");
     var lignes = d.r.tranches.map(ligneTexte);
     var total = ["Total", String(d.r.jours), "", "", M.affiche(d.r.interets)];
     total.gras = true;
-    f.tableau([{ nom: "Période", largeur: 199 }, { nom: "Jours", largeur: 50, droite: true }, { nom: "Taux légal", largeur: 80, droite: true },
+    f.tableau([{ nom: "Période", largeur: 199 }, { nom: "Jours", largeur: 50, droite: true }, { nom: d.base === "bce" ? "Taux BCE" : "Taux légal", largeur: 80, droite: true },
                { nom: "Taux appliqué", largeur: 80, droite: true }, { nom: "Intérêts", largeur: 90, droite: true }], lignes.concat([total]));
     f.section("Somme due au titre du retard");
     f.ligne("Intérêts de retard", euro(d.r.interets));
     if (d.avecIndemnite) f.ligne("Indemnité forfaitaire pour frais de recouvrement (" + d.factures + " x 40 €)", euro(d.indemnite));
     f.total("Total dû au titre du retard", euro(d.du));
-    f.texte("Intérêts calculés du lendemain de l'échéance à la date d'arrêté comprise : montant x taux x jours / 365, au taux d'intérêt légal de chaque semestre " +
-            "(service-public.gouv.fr, fiche F783" + (DONNEES.verifieLe ? ", vérifiée le " + M.dateFr(M.lireDate(DONNEES.verifieLe)) : "") + "). Entre professionnels, le taux des pénalités ne peut être inférieur à 3 fois le taux légal et l'indemnité forfaitaire " +
-            "de 40 € est due par facture (code de commerce, art. L. 441-10 et D. 441-5). Les pénalités de retard ne sont pas soumises à la TVA." +
-            (d.estime ? " * Taux du " + nomSemestre(DERNIER[0], DERNIER[1]) + " repris pour les semestres suivants, à contrôler." : ""));
+    f.texte("Intérêts calculés du lendemain de l'échéance à la date d'arrêté comprise : montant x taux x jours / 365, semestre par semestre. " +
+            (d.base === "bce" ? "Taux de refinancement : Banque centrale européenne, au 1er janvier et au 1er juillet, " : "Taux d'intérêt légal : arrêtés semestriels, repris de service-public.gouv.fr, ") + d.verifieLe + ". Entre professionnels, le taux des pénalités ne peut être inférieur à 3 fois le taux légal et l'indemnité forfaitaire " +
+            "de 40 € est due par facture (code de commerce, art. L. 441-10 et D. 441-5). Les pénalités de retard ne sont pas soumises à la TVA.");
     return f;
   }
 

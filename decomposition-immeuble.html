@@ -59,6 +59,7 @@ th.mode, td.mode { padding-left: 16px; }
 #etatImmo:empty { position: absolute; }
 .reglages-immo .apres { margin: 12px 0 0; }
 .reglages-immo td small { color: var(--muted); }
+#immoLignes td small { display: block; margin-top: 2px; color: var(--muted); }
 .reglages-immo { margin-top: 14px; font-size: 14px; }
 .reglages-immo summary { cursor: pointer; font-weight: 500; }
 .reglages-immo ol { margin: 10px 0 12px; padding-left: 22px; }
@@ -96,6 +97,10 @@ th.mode, td.mode { padding-left: 16px; }
           <div class="champ">
             <label for="date">Date d'acquisition</label>
             <input id="date" type="date" value="2026-04-24">
+          </div>
+          <div class="champ">
+            <label for="service">Date de mise en service<span class="aide">Vide : date d'acquisition</span></label>
+            <input id="service" type="date">
           </div>
           <div class="champ">
             <label for="rue">Rue du bien</label>
@@ -251,7 +256,7 @@ th.mode, td.mode { padding-left: 16px; }
           <p class="aide-bloc">Une fiche par ligne, pour le terrain et chaque composant. Le CSV s'importe dans ACDCompta avec le modèle d'import, à installer une seule fois. Il s'ouvre aussi dans Excel.</p>
           <div class="cadre-table">
             <table>
-              <thead><tr><th>Code</th><th>Désignation</th><th>Compte</th><th>Date</th><th class="droite">Valeur</th><th class="mode">Amortissement</th></tr></thead>
+              <thead><tr><th>Code</th><th>Désignation</th><th>Compte</th><th>Acquisition</th><th class="droite">Valeur</th><th class="mode">Amortissement</th></tr></thead>
               <tbody id="immoLignes"></tbody>
             </table>
           </div>
@@ -273,7 +278,7 @@ th.mode, td.mode { padding-left: 16px; }
               <li>Laissez « Suppression des immobilisations existantes » décochée : cette option efface toutes les fiches du dossier.</li>
               <li>Cliquez sur <strong>Importer</strong>, puis vérifiez le nombre de fiches et leur valeur totale.</li>
             </ol>
-            <p class="aide-bloc apres">L'amortissement part de la date d'acquisition : corrigez-la dans la fiche si le bien est mis en service plus tard. L'import crée les fiches, pas l'écriture d'acquisition, à coller à part (06). Sources : ACD, aide « Importation Immobilisations paramétrables » et fiche de synthèse « Import des Immobilisations paramétrables ».</p>
+            <p class="aide-bloc apres">L'amortissement part de la date de mise en service (01), ou de la date d'acquisition si elle est vide. L'import crée les fiches, pas l'écriture d'acquisition, à coller à part (06). Sources : ACD, aide « Importation Immobilisations paramétrables » et fiche de synthèse « Import des Immobilisations paramétrables ».</p>
           </details>
           <details class="reglages-immo" id="reglagesImmo">
             <summary>Sans le modèle : réglages à saisir à la main</summary>
@@ -313,7 +318,7 @@ th.mode, td.mode { padding-left: 16px; }
   "use strict";
   var M = window.MiniOutils, $ = M.$;
   var RANGS = [1, 2, 3, 4, 5];
-  var ids = ["typeBien", "dossier", "date", "rue", "ville", "valeur", "droits", "honoraires", "tauxTerrain", "cptTerrain", "tiersForce", "piece"];
+  var ids = ["typeBien", "dossier", "date", "service", "rue", "ville", "valeur", "droits", "honoraires", "tauxTerrain", "cptTerrain", "tiersForce", "piece"];
   RANGS.forEach(function (i) { ids.push("cpt" + i, "nom" + i, "pct" + i, "dur" + i); });
   var note = "";
   var dernier = null;   // dernier calcul valide, repris par le justificatif PDF
@@ -440,6 +445,13 @@ th.mode, td.mode { padding-left: 16px; }
     var taux = M.taux(v.tauxTerrain);   // en centièmes de pour cent : 10 % -> 1000
     var tauxValide = !isNaN(taux) && taux >= 0 && taux <= 10000;
     $("date").classList.toggle("erreur", !d);
+    // Mise en service facultative : jamais avant l'achat.
+    var service = M.lireDate(v.service), refusService = "";
+    if (!service && (v.service || $("service").validity.badInput)) refusService = "La date de mise en service n'est pas une date valide.";
+    else if (service && d && [service, d].map(function (x) { return x.a * 10000 + x.m * 100 + x.j; }).reduce(function (a, b) { return a - b; }) < 0) refusService = "La mise en service (" + M.dateFr(service) + ") ne peut pas précéder l'acquisition (" + M.dateFr(d) + ") : corrigez la date, ou videz le champ.";
+    $("service").classList.toggle("erreur", !!refusService);
+    $("service").setAttribute("aria-invalid", String(!!refusService));
+    if (refusService) alertes.push(refusService + " Les fiches d'immobilisation ne sont pas générées.");
     [["valeur", valeur], ["droits", droits], ["honoraires", honoraires]].forEach(function (p) {
       $(p[0]).classList.toggle("erreur", isNaN(p[1]) || p[1] < 0);
     });
@@ -543,9 +555,10 @@ th.mode, td.mode { padding-left: 16px; }
              }).join(" ; ") + "." +
              (reperes ? " Type de bien : " + reperes.nom.toLowerCase() + ". " +
                         (reperes.conforme ? "Pourcentages et durées repris de la décomposition moyenne du BOFiP (BOI-ANNX-000115-20141013), au milieu de chaque fourchette, quotes-parts ramenées à la part hors terrain."
-                                          : "Pourcentages et durées adaptés au bien, à partir de la décomposition moyenne du BOFiP (BOI-ANNX-000115-20141013).") : "");
+                                          : "Pourcentages et durées adaptés au bien, à partir de la décomposition moyenne du BOFiP (BOI-ANNX-000115-20141013).") : "") +
+             (service && !refusService ? " Bien mis en service le " + M.dateFr(service) + " : l'amortissement des composants part de cette date." : "");
 
-      dernier = { dossier: v.dossier, adresse: adresse, ville: v.ville, date: d, valeur: valeur, droits: droits, honoraires: honoraires,
+      dernier = { dossier: v.dossier, adresse: adresse, ville: v.ville, date: d, service: refusService ? null : service, refusService: refusService, valeur: valeur, droits: droits, honoraires: honoraires,
                   total: total, terrain: terrain, taux: taux, reste: reste, lignes: lignes, ecritures: ecritures, reperes: reperes,
                   cptTerrain: v.cptTerrain, composants: composants };
       if (!d) blocage = "Renseignez la date d'acquisition.";
@@ -595,12 +608,13 @@ th.mode, td.mode { padding-left: 16px; }
   }
   function montantCsv(c) { return (c / 100).toFixed(2).replace(".", ","); }
   function lignesImmo(d) {
-    var date = M.dateFr(d.date), lieu = d.ville ? " à " + d.ville : "";
+    var date = M.dateFr(d.date), debut = d.service ? M.dateFr(d.service) : date, lieu = d.ville ? " à " + d.ville : "";
     return [{ nom: "Terrain", cpt: d.cptTerrain, valeur: d.terrain, duree: 0 }].concat(d.composants)
       .filter(function (c) { return c.valeur; })
       .map(function (c, k) {
         // Mêmes plans économique et fiscal : pas d'amortissement dérogatoire.
-        var plan = [c.duree ? "L" : "N", date, String(c.duree), c.duree ? (100 / c.duree).toFixed(2).replace(".", ",") : "0", montantCsv(c.valeur)];
+        // Le terrain ne s'amortit pas : il garde la date d'acquisition.
+        var plan = [c.duree ? "L" : "N", c.duree ? debut : date, String(c.duree), c.duree ? (100 / c.duree).toFixed(2).replace(".", ",") : "0", montantCsv(c.valeur)];
         return [codeImmo(d, k + 1), (c.nom + lieu).replace(/[;"\s]+/g, " ").trim(), date, c.cpt, montantCsv(c.valeur)].concat(plan, plan);
       });
   }
@@ -609,6 +623,7 @@ th.mode, td.mode { padding-left: 16px; }
     // Le compte du vendeur ne sert qu'à l'écriture ; une durée manquante, elle, fausserait la fiche.
     var manque = !dernier ? blocage
       : !dernier.date ? "Renseignez la date d'acquisition."
+      : dernier.refusService ? dernier.refusService
       : dernier.composants.some(function (c) { return !c.cpt; }) ? "Renseignez le compte de chaque composant."
       : dernier.composants.some(function (c) { return !c.duree; }) ? "Renseignez la durée d'amortissement de chaque composant." : "";
     immo = manque ? [] : lignesImmo(dernier);
@@ -622,6 +637,11 @@ th.mode, td.mode { padding-left: 16px; }
         if (c[1]) td.className = c[1];
         tr.appendChild(td);
       });
+      if (l[5] === "L") {
+        var des = document.createElement("small");
+        des.textContent = "dès le " + l[6];
+        tr.lastChild.appendChild(des);
+      }
       $("immoLignes").appendChild(tr);
     });
     $("immoVide").hidden = !manque;
@@ -667,6 +687,7 @@ th.mode, td.mode { padding-left: 16px; }
     var f = window.MiniPdf.fiche("Décomposition d'un immeuble", { sans: true });
     f.section("Bien immobilier");
     f.ligne("Dossier", d.dossier).ligne("Adresse du bien", d.adresse).ligne("Date d'acquisition", d.date ? M.dateFr(d.date) : "");
+    f.ligne("Date de mise en service", d.service ? M.dateFr(d.service) + ", départ de l'amortissement" : "");
     f.ligne("Valeur d'origine", M.affiche(d.valeur) + " €");
     if (d.droits) f.ligne("Droits d'enregistrement", M.affiche(d.droits) + " €");
     if (d.honoraires) f.ligne("Honoraires de notaire ou d'agent immobilier", M.affiche(d.honoraires) + " €");
