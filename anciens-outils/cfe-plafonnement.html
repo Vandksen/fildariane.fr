@@ -2,6 +2,9 @@
 <html lang="fr">
 <head>
 <meta charset="utf-8">
+<!-- Outil retiré du site, gardé ici pour être repris plus tard : page, moteur (cfe-moteur.js), contrôle (controle-cfe.js), méthode Excel (cfe-excel-methode.js) et démonstration. -->
+<base href="../">
+<meta name="robots" content="noindex">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#1136DB">
 <meta name="description" content="Contrôle de l'avis de CFE et plafonnement de la contribution économique territoriale en fonction de la valeur ajoutée (CGI, art. 1647 B sexies) : lecture de l'avis déposé, calcul ligne par ligne du formulaire 1327-CET-SD, dégrèvement à demander et écriture. Gratuit, sans envoi de données.">
@@ -15,7 +18,7 @@
 <meta property="og:description" content="Déposez l'avis de CFE : l'outil le contrôle, calcule le plafonnement en fonction de la valeur ajoutée et le dégrèvement à demander sur le 1327-CET-SD.">
 <meta property="og:url" content="https://fildariane.fr/cfe-plafonnement.html">
 <link rel="canonical" href="https://fildariane.fr/cfe-plafonnement.html">
-<meta property="og:image" content="https://fildariane.fr/images/og/cfe-plafonnement.jpg">
+<meta property="og:image" content="https://fildariane.fr/anciens-outils/cfe-plafonnement.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="« Plafonnement de la CFE », un outil du Fil d’Ariane, sur un navire dans la tempête, avec le slogan « Quand la période fiscale se déchaîne, gardez le cap. »">
@@ -48,6 +51,14 @@
 #calcul td.num { font-family: var(--mono); color: var(--muted); width: 48px; }
 #calcul tr.cle td { color: var(--blue-texte); font-weight: 700; }
 #calcul tr.titre td { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; padding-top: 14px; }
+#reprise { margin: 0 0 12px; }
+#reprise .lecteur-etat { margin-top: 10px; }
+.gardes { list-style: none; margin: 10px 0 0; padding: 0; font-size: 14px; line-height: 1.5; }
+.gardes[hidden] { display: none; }
+.gardes li { display: flex; flex-wrap: wrap; gap: 4px 12px; align-items: center; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--line); }
+#comptesAVerifier td:first-child { white-space: normal; }
+#comptesAVerifier .aide { display: block; font-size: 12px; color: var(--muted); }
+.postes .comptes-repris { display: block; margin-top: 2px; font-size: 12px; color: var(--blue-texte); }
 .postes .champ label .num { font-family: var(--mono); color: var(--muted); margin-right: 6px; }
 </style>
 </head>
@@ -75,6 +86,8 @@
         <section class="panel">
           <p class="eyebrow">01 — Avis de CFE</p>
           <p class="aide-bloc">Déposez l'avis de chaque établissement, en PDF tel qu'il se télécharge de l'espace professionnel, ou en scan. Chaque avis remplit une ligne du tableau des établissements. L'avis de l'établissement principal donne aussi la cotisation minimum.</p>
+          <!-- Avant la zone des avis : la comptabilité ouverte va à la première zone de la page (commun.js). -->
+          <div class="lecteur-depot" id="depotFec" hidden><input type="file" id="fichierFec" class="lecteur-fichier" accept=".txt,.csv,.tsv,.cds,text/plain"></div>
           <label class="lecteur-depot" id="depot">
             <input id="fichier" class="lecteur-fichier" type="file" multiple accept="application/pdf,.pdf,image/jpeg,image/png,image/webp">
             <span class="lecteur-titre">Glisser un ou plusieurs avis de CFE ici</span>
@@ -151,6 +164,12 @@
             </select>
           </div>
           <p class="aide-bloc" id="aideRegime"></p>
+          <div id="reprise">
+            <p class="aide-bloc" data-sans-compta>Ouvrez le FEC ou la sauvegarde « .cds » dans le menu : les postes ci-dessous se remplissent avec les comptes de l'exercice. Vos saisies sont gardées.</p>
+            <p class="aide-bloc" data-avec-compta>Une comptabilité est ouverte dans le menu : seul l'exercice clos l'année de l'avis est repris. Vos saisies sont gardées.</p>
+            <p class="lecteur-etat" id="etatFec" role="status"></p>
+            <ul class="gardes" id="gardes" aria-label="Saisies gardées" hidden></ul>
+          </div>
           <div class="postes" id="postes"></div>
           <div class="champ directe" hidden>
             <label for="vaDirecte">Valeur ajoutée<span class="aide">Tableau 2059-E, 2033-E, 2035-E ou 2072-E d'un exercice de 12 mois</span></label>
@@ -235,6 +254,17 @@
           </details>
         </section>
 
+        <section class="panel" id="panneauComptes" hidden>
+          <p class="eyebrow">Comptes à vérifier</p>
+          <p class="aide-bloc">Ces comptes ne sont pas repris d'office. Activez ceux qui entrent dans la valeur ajoutée.</p>
+          <div class="cadre-table">
+            <table>
+              <thead><tr><th>Compte</th><th class="droite">Solde</th><th class="droite">Repris</th></tr></thead>
+              <tbody id="comptesAVerifier"></tbody>
+            </table>
+          </div>
+        </section>
+
         <section class="panel">
           <p class="eyebrow" id="titreCalcul">07 — Calcul du plafonnement</p>
           <div class="cadre-table">
@@ -296,7 +326,8 @@
 <script src="commun.js"></script>
 <script src="pdf.js"></script>
 <script src="lecteur.js"></script>
-<script src="cfe-moteur.js"></script>
+<script src="anciens-outils/cfe-moteur.js"></script>
+<script src="fec-moteur.js"></script>
 <script>
 (function () {
   "use strict";
@@ -348,14 +379,177 @@
     $("etatLecture").textContent = liste.length ? liste[liste.length - 1].etat : "";
   }
   M.etatDossier({
-    lit: function () { return { avis: avisLus.map(function (x) { return x.cle; }) }; },
-    ecrit: function (e) { if (e && Array.isArray(e.avis)) poseAvis(e.avis.map(function (k) { return avisParCle[k]; }).filter(Boolean)); }
+    lit: function () { var e = { avis: avisLus.map(function (x) { return x.cle; }) }; if (reprise) e.reprise = reprise; return e; },
+    ecrit: function (e) {
+      if (e && Array.isArray(e.avis)) poseAvis(e.avis.map(function (k) { return avisParCle[k]; }).filter(Boolean));
+      reprise = e && e.reprise && Array.isArray(e.reprise.comptes) ? { nom: String(e.reprise.nom || ""), cloture: e.reprise.cloture || null, mois: e.reprise.mois || 0, comptes: e.reprise.comptes, accords: e.reprise.accords || {}, poses: e.reprise.poses || {} } : null;
+    }
   });
+
+  // ---------- Reprise de la comptabilité (régime réel) ----------
+  // Balance du FEC répartie dans les postes par C.repriseComptes. Une saisie n'est jamais remplacée : seul un poste
+  // vide, à l'exemple jamais touché, ou encore égal à la dernière reprise reçoit un montant.
+  var reprise = null;   // { nom, cloture, comptes, accords: { compte: true }, poses: { poste: valeur écrite } }
+  var saisis = {};      // champs touchés depuis l'ouverture de la page (par identifiant) : leur valeur n'est plus celui de l'exemple
+  var pendantReprise = false;
+  $("contenu").addEventListener("input", function (e) { if (!pendantReprise && e.target.id) saisis[e.target.id] = true; });
+  function libre(id) {
+    var valeur = $("p_" + id).value.trim(), posee = reprise.poses[id];
+    if (posee !== undefined) return valeur === posee;
+    return !valeur || (!saisis["p_" + id] && EXEMPLE[id] !== undefined && M.centimes(valeur) === M.centimes(EXEMPLE[id]));
+  }
+  function ecritReprise(force) {
+    var r = C.repriseComptes(reprise.comptes, reprise.accords);
+    pendantReprise = true;
+    C.REEL.forEach(function (p) {
+      if (p.id !== force && !libre(p.id)) return;
+      var x = $("p_" + p.id), valeur = r.postes[p.id] ? String(r.postes[p.id].montant) : "";
+      reprise.poses[p.id] = valeur;
+      x.closest(".champ").classList.toggle("prerempli", !!valeur);
+      if (x.value === valeur) return;
+      x.value = valeur;
+      x.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    pendantReprise = false;
+    calcule();
+  }
+  // L'exercice repris est celui clos l'année de l'avis, et lui seul : sinon rien n'est écrit, et la raison s'affiche.
+  var refus = null, chargee = false;   // refus : { texte, annee, regime, compta } ; chargee : la reprise affichée vient de la comptabilité ouverte
+  function comptaChoisie() { var c = M.comptaOuverte(); return c ? c.id + "/" + c.exo : ""; }
+  function refuse(texte) { refus = { texte: texte, annee: $("annee").value, regime: $("regime").value, compta: comptaChoisie() }; $("etatFec").textContent = texte; }
+  // Le refus ne vaut que pour l'année, le régime et l'exercice qui l'ont motivé : un seul change, il s'efface.
+  function verifieRefus() {
+    if (!refus || refus.annee === $("annee").value && refus.regime === $("regime").value && refus.compta === comptaChoisie()) return;
+    refus = null;
+    if (!reprise) $("etatFec").textContent = "";
+  }
+  new MutationObserver(verifieRefus).observe($("contenu"), { childList: true, subtree: true });   // la ligne « Comptabilité ouverte » vient d'être redessinée (commun.js)
+  function autreExercice(clo, annee) {
+    return clo ? "Exercice clos le " + M.dateFr(clo) + " non repris : le calcul porte sur la CET " + annee + ". Choisissez dans le menu l'exercice clos en " + annee + ", ou changez l'année d'imposition."
+      : "Date de clôture absente du fichier : l'exercice ne peut pas être rapproché de la CET " + annee + ", rien n'est repris.";
+  }
+  function nonAffichee() { chargee = false; document.dispatchEvent(new Event("mini-outils-depot")); }   // commun.js la propose de nouveau
+  // Année d'imposition changée après la reprise : les montants repris et non modifiés sont retirés.
+  function verifieAnnee() {
+    var annee = parseInt($("annee").value, 10), avant = reprise;
+    if (!avant || avant.cloture && avant.cloture.a === annee) return;
+    reprise = null;
+    Object.keys(avant.poses).forEach(function (id) {
+      var x = $("p_" + id);
+      if (!avant.poses[id] || x.value.trim() !== avant.poses[id]) return;
+      x.value = "";
+      x.closest(".champ").classList.remove("prerempli");
+    });
+    refuse(autreExercice(avant.cloture, annee));
+    if (chargee) nonAffichee();
+  }
+  // Exemple encore intact à côté de la comptabilité d'un vrai dossier : établissement, cotisation minimum et nom sont retirés.
+  function quitteExemple(nom) {
+    var intact = function (id) { return !saisis[id] && $(id).value === $(id).defaultValue; }, vide = function (id) { $(id).value = ""; };
+    var cases = ids.filter(function (id) { return /^e\d/.test(id); });
+    if (cases.every(intact)) {
+      cases.forEach(vide);
+      if (intact("minimum")) vide("minimum");
+    }
+    if (intact("dossier")) $("dossier").value = nom || "";
+  }
+  function moisExercice(c) {
+    var e = c && c.exercices[c.exo], rang = function (n) { return Math.floor(n / 10000) * 12 + Math.floor(n / 100) % 100; };
+    return e && e.debut && e.fin ? rang(e.fin) - rang(e.debut) + 1 : 0;
+  }
+  // Fichier remis par la comptabilité ouverte (commun.js), un seul exercice.
+  function ouvreFec(fichier) {
+    var c = M.comptaOuverte();
+    if (!fichier) return;
+    $("depotFec").classList.add("occupe");
+    window.MoteurFec.balanceFichier(fichier).then(function (b) {
+      var comptes = b.erreur ? [] : b.comptes.filter(function (x) { return /^[67]/.test(x.compte) && x.solde; }), annee = parseInt($("annee").value, 10), clo = b.cloture || null;
+      refus = null;
+      if (b.erreur || !comptes.length) refuse(b.erreur || "Aucun compte de charge ou de produit dans cette comptabilité : rien n'est repris.");
+      else if ($("regime").value !== "reel") refuse("Comptabilité non reprise : la reprise ne sert que le régime réel BIC ou IS.");
+      else if (!clo || clo.a !== annee) refuse(autreExercice(clo, annee));
+      if (refus) { M.notifie(refus.texte, { duree: 9000 }); return; }
+      if (!reprise) quitteExemple(c && c.nom);
+      var meme = reprise && reprise.cloture && M.dateFr(reprise.cloture) === M.dateFr(clo);
+      reprise = { nom: fichier.name, cloture: clo, mois: moisExercice(c), comptes: comptes.map(function (x) { return { compte: x.compte, libelle: x.libelle, solde: x.solde }; }), accords: meme ? reprise.accords : {}, poses: reprise ? reprise.poses : {} };
+      ecritReprise();
+    }).catch(function () { refuse("La comptabilité ouverte n'a pas pu être lue : rien n'est repris."); }).then(function () {
+      $("depotFec").classList.remove("occupe");
+      $("fichierFec").value = "";
+    });
+  }
+  $("fichierFec").addEventListener("change", function () { ouvreFec($("fichierFec").files[0]); });
+  document.addEventListener("compta-chargee", function () {
+    chargee = !refus && !!reprise;
+    if (!chargee) nonAffichee();
+  });
+  // Un avis déposé ne retire pas la comptabilité reprise : la ligne « Depuis la comptabilité ouverte » reste.
+  window.addEventListener("mini-outils-depot", function (e) { if (chargee && reprise) e.stopImmediatePropagation(); }, true);
+  // Affiche la reprise et rend ce que la note, le PDF et le classeur en disent : { texte, comptes, gardes, aVerifier } ou null.
+  function afficheReprise(annee, regime, alertes) {
+    var actif = regime === "reel" && reprise, corps = $("comptesAVerifier"), gardes = $("gardes");
+    $("reprise").hidden = regime !== "reel";
+    $("panneauComptes").hidden = true;
+    corps.textContent = ""; gardes.textContent = ""; gardes.hidden = true;
+    Array.prototype.forEach.call(document.querySelectorAll(".comptes-repris"), function (x) { x.remove(); });
+    if (!actif) { if (!reprise) $("etatFec").textContent = refus ? refus.texte : ""; return null; }
+    var r = C.repriseComptes(reprise.comptes, reprise.accords), clo = reprise.cloture, fin = { comptes: [], gardes: [], aVerifier: [] };
+    fin.texte = "Valeur ajoutée reprise du fichier « " + reprise.nom + " »" + (clo ? ", exercice clos le " + M.dateFr(clo) : "");
+    $("etatFec").textContent = fin.texte + ". " + r.hors + (r.hors > 1 ? " comptes" : " compte") + " hors valeur ajoutée (personnel, financier, dotations, impôt sur les bénéfices).";
+    C.REEL.forEach(function (p) {
+      var x = r.postes[p.id], champ = $("p_" + p.id).closest(".champ");
+      if (x && !p.lignes[annee]) { alertes.push("« " + p.libelle + " » : poste absent du formulaire " + annee + ", montant de " + euros(x.montant) + " non compté."); return; }
+      if (!libre(p.id)) {
+        if (!x && !$("p_" + p.id).value.trim()) return;
+        var li = el("li"), b = el("button", "btn ghost petit", "Prendre la comptabilité");
+        fin.gardes.push(p.libelle);
+        b.type = "button";
+        b.setAttribute("aria-label", "Prendre la comptabilité pour : " + p.libelle);
+        b.addEventListener("click", function () { ecritReprise(p.id); $("p_" + p.id).focus(); });
+        li.appendChild(el("span", "", p.libelle + " : votre saisie est gardée. Comptabilité : " + euros(x ? x.montant : 0) + "."));
+        li.appendChild(b);
+        gardes.appendChild(li);
+      } else if (x) {
+        champ.querySelector("label").appendChild(el("span", "comptes-repris", x.comptes.length > 1 ? "Comptes " + x.comptes.join(", ") : "Compte " + x.comptes[0]));
+        fin.comptes.push({ libelle: p.libelle, comptes: x.comptes.join(", "), montant: x.montant });
+      }
+    });
+    gardes.hidden = !gardes.childNodes.length;
+    r.aVerifier.forEach(function (b) {
+      var tr = el("tr"), a = el("td", "", b.compte + (b.libelle ? " " + b.libelle : "")), c = el("td", "droite");
+      a.appendChild(el("span", "aide", b.texte));
+      tr.appendChild(a);
+      tr.appendChild(el("td", "droite", M.affiche(Math.abs(b.solde)) + (b.solde < 0 ? " C" : " D")));
+      if (b.poste) {
+        var s = el("input", "bascule");
+        s.type = "checkbox"; s.checked = b.retenu;
+        s.setAttribute("role", "switch");
+        s.setAttribute("aria-label", "Reprendre le compte " + b.compte);
+        s.setAttribute("data-compte", b.compte);
+        s.addEventListener("change", function () {
+          if (s.checked) reprise.accords[b.compte] = true; else delete reprise.accords[b.compte];
+          ecritReprise();
+          var n = corps.querySelector('[data-compte="' + b.compte + '"]');
+          if (n) n.focus();
+        });
+        c.appendChild(s);
+      } else c.textContent = "Non";
+      tr.appendChild(c);
+      corps.appendChild(tr);
+    });
+    fin.aVerifier = r.aVerifier.filter(function (b) { return !b.retenu; }).map(function (b) { return b.compte; });
+    $("panneauComptes").hidden = !r.aVerifier.length;
+    if (reprise.mois && reprise.mois !== Number($("mois").value || 12)) alertes.push("L'exercice repris porte sur " + reprise.mois + " mois : vérifiez la durée de la période de référence.");
+    if (fin.aVerifier.length) alertes.push("Comptes non repris, à vérifier : " + fin.aVerifier.join(", ") + ".");
+    if (fin.gardes.length) alertes.push("Saisies gardées, différentes de la comptabilité : " + fin.gardes.join(" ; ") + ".");
+    return fin;
+  }
   // Exemple remis, dossier rouvert ou « Vider » : les avis déposés partent avec les champs.
-  document.addEventListener("mini-outils-reinitialise", function () { poseAvis([]); });
+  document.addEventListener("mini-outils-reinitialise", function () { poseAvis([]); reprise = null; refus = null; chargee = false; saisis = {}; });
   document.addEventListener("click", function (e) {
+    if (e.target.closest && e.target.closest("#reinit")) setTimeout(function () { saisis = {}; }, 0);   // l'exemple remis n'est pas une saisie
     if (!e.target.closest || !e.target.closest("#vider")) return;
-    poseAvis([]); calcule();
+    poseAvis([]); reprise = null; refus = null; chargee = false; calcule();
   });
 
   function euros(n) { return M.affiche(Math.round(n) * 100) + " €"; }
@@ -378,7 +572,7 @@
   function champVa(id) { return $("p_" + id) || $(id); }
   // Postes qui portent encore le montant de l'exemple.
   function postesExemple() {
-    return Object.keys(EXEMPLE).filter(function (id) { return M.centimes(champVa(id).value) === M.centimes(EXEMPLE[id]); });
+    return Object.keys(EXEMPLE).filter(function (id) { return !(reprise && reprise.poses[id]) && M.centimes(champVa(id).value) === M.centimes(EXEMPLE[id]); });
   }
 
   // Une valeur ajoutée est-elle saisie, dans le régime choisi ?
@@ -474,6 +668,7 @@
 
   // ---------- Calcul ----------
   function calcule() {
+    verifieAnnee(); verifieRefus();
     var annee = parseInt($("annee").value, 10), regime = $("regime").value, micro = regime === "micro";
     var lignesAvis = C.LIGNES_AVIS[annee];
     $("thTotal").textContent = "Total CFE (ligne " + lignesAvis.total + ")";
@@ -529,6 +724,7 @@
     }
 
     afficheAvis(annee);
+    var repris = afficheReprise(annee, regime, alertes);
     var corps = $("calcul");
     corps.textContent = "";
     note = "";
@@ -630,6 +826,7 @@
                  (va.corrigee !== null ? ", limitée à " + va.pctCa + " % du chiffre d'affaires, soit " + eurosTxt(va.corrigee) : "") +
                  (va.anneePleine !== null ? ", ramenée à une année pleine (× 12 / " + va.mois + "), soit " + eurosTxt(va.anneePleine) : "") +
                  " ; valeur ajoutée retenue " + eurosTxt(va.retenue) + ". ") +
+        (repris ? repris.texte + (repris.gardes.length ? ", sauf les postes saisis à la main" : "") + ". " : "") +
         "Plafond : " + eurosTxt(va.retenue) + " × " + String(r.taux).replace(".", ",") + " % = " + eurosTxt(r.plafond) + ". " +
         "CET à plafonner " + eurosTxt(r.cet) + ", excédent " + eurosTxt(r.degrevement) + ". " +
         (r.assujettiMinimum ? "Entreprise assujettie à la cotisation minimum : la cotisation minimum est déjà hors du calcul. "
@@ -637,7 +834,7 @@
         (r.limiteCfe ? "Dégrèvement limité à la CFE laissée à la charge de l'entreprise. " : "") +
         "Dégrèvement à demander : " + eurosTxt(r.demande) + ", au plus tard le " + M.dateFr(r.delai) + ".";
 
-      dernier = { dossier: $("dossier").value.trim(), annee: annee, r: r, lignes: lignes, ecritures: ecritures,
+      dernier = { dossier: $("dossier").value.trim(), annee: annee, r: r, reprise: repris, lignes: lignes, ecritures: ecritures,
                   etabs: etabs.map(function (i) { return { libelle: $("e" + i + "lib").value.trim() || "Établissement " + i, montant: v["e" + i + "mt"], degrev: v["e" + i + "d6"] }; }) };
     }
 
@@ -663,6 +860,7 @@
     f.section("Dossier");
     f.ligne("Dossier", d.dossier).ligne("Année d'imposition", String(d.annee)).ligne("Formulaire", d.r.formulaire);
     f.ligne("Taux de plafonnement", String(d.r.taux).replace(".", ",") + " % de la valeur ajoutée");
+    if (d.reprise) f.ligne("Valeur ajoutée", d.reprise.texte);
     f.section("Établissements");
     f.tableau([{ nom: "Établissement", largeur: 290 }, { nom: "Total CFE", largeur: 105, droite: true }, { nom: "Dégrèvements", largeur: 104, droite: true }],
               d.etabs.map(function (e) { return [e.libelle, M.affiche(e.montant * 100), e.degrev ? M.affiche(e.degrev * 100) : "—"]; }));
@@ -720,6 +918,7 @@
     var annee = String(a.annee), avant = $("annee").value;
     if (annee !== avant && Array.prototype.some.call($("annee").options, function (o) { return o.value === annee; })) {
       $("annee").value = annee;
+      verifieAnnee();
       // Seulement ce que l'avis n'a pas remplacé : établissements d'avant lui, valeur ajoutée gardée.
       var garde = debut ? [] : ["les établissements"];
       if (vaSaisie()) garde.push("la valeur ajoutée");
@@ -756,7 +955,7 @@
           reporte(lu);
           $("etatLecture").textContent = lu.etat = lu.nonReporte ? "Trois établissements au plus : « " + doc.nom + " » n'est pas reporté." : "« " + doc.nom + " » " + (a.reconnu ? "lu." : "lu, mais ce n'est pas un avis de CFE reconnu.");
         }, function (e) {
-          $("etatLecture").textContent = "« " + fichier.name + " » : " + (e && e.message ? e.message : "lecture impossible.");
+          $("etatLecture").textContent = "« " + fichier.name + " » : " + (!fichier.size ? "fichier vide." : !e || !e.message || /Exception$/.test(e.name) || /\b(the|invalid|missing|failed)\b/i.test(e.message) ? "fichier illisible." : e.message);
         });
       });
     });

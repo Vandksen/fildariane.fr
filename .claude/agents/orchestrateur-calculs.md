@@ -12,7 +12,7 @@ Tu diriges la revue des calculs du Fil d'Ariane. Tu ne corriges rien toi-même e
 11. `remuneration` : remuneration-dirigeant.html, remuneration-moteur.js, rem-gerance.html.
 12. `vehicules` : tvs.html, tvs-moteur.js, plafond-vehicule.html, avantage-nature.html, tva-avantages-nature.html, indemnites-km.html.
 13. `tva` : recap-ca3.html, ca3-moteur.js, tva-annee.html, regularisation-tva.html, marchand-de-biens.html.
-14. `fiscalite` : plus-values-is.html, cfe-plafonnement.html, cfe-moteur.js, medecins-secteur1.html, taxes-marque.html, marques-moteur.js.
+14. `fiscalite` : plus-values-is.html, medecins-secteur1.html, taxes-marque.html, marques-moteur.js.
 15. `transmission` : transmission.html, transmission-moteur.js, decomposition-immeuble.html, ventes-immobilieres.html.
 16. `financier` : interets-courus.html, penalites-retard.html, taux-interets.html, taux-interet-legal.html, revalorisation-loyer.html, loyer-bureau.html, donnees-mensuelles.js.
 17. `ecritures` : cotisations-urssaf.html, urssaf-moteur.js, extournes.html, abo-mensuel.html, fnp.html, resiliation-mission.html.

@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.242.5";
+  var VERSION = "1.243.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -72,7 +72,6 @@ window.MiniOutils = (function () {
     { fichier: "avantage-nature.html", nom: "Avantage en nature véhicule", sous: "Véhicules et avantages", type: "calcul", mots: "aen voiture vehicule logement" },
     { fichier: "plafond-vehicule.html", horsCabinet: true, nom: "Plafond véhicule", sous: "Véhicules et avantages", type: "calcul", mots: "tvs amortissement non deductible vehicule voiture" },
     { fichier: "tvs.html", nom: "Taxes véhicules (ex-TVS)", sous: "Véhicules et avantages", type: "document", mots: "tvs taxe vehicules societes co2" },
-    { fichier: "cfe-plafonnement.html", horsCabinet: true, nom: "Plafonnement de la CFE", sous: "Impôts et taxes", type: "document", mots: "cfe 1327 valeur ajoutee 63511 cotisation fonciere" },
     { fichier: "medecins-secteur1.html", nom: "Médecins secteur 1", sous: "Impôts et taxes", type: "calcul", mots: "medecin 2035 bnc csg" },
     { fichier: "taxes-marque.html", nom: "Taxes de dépôt de marque", sous: "Impôts et taxes", type: "calcul", pro: true, mots: "inpi marque depot" },
     { fichier: "plus-values-is.html", nom: "Plus-values à l'IS", sous: "Impôts et taxes", type: "calcul", pro: true, nouveau: "2026-12-22", mots: "plus-value moins-value cession impot societes is long terme court terme titres participation quote-part frais charges 12 % 219 a quinquies spi fcpr scr 15 19 238 quindecies branche complete exoneration" },
@@ -84,6 +83,7 @@ window.MiniOutils = (function () {
     { fichier: "remuneration-dirigeant.html", nom: "Rémunération du dirigeant", sous: "Dirigeant", type: "calcul", mots: "dividendes salaire tns sas sarl is ir", nouveau: "2026-12-09" },
     { fichier: "recommandations.html", nom: "Recommandations", sous: "Dirigeant", pro: true, mots: "recommandations conseil mail cartes cheques vacances cesu prefinance prevoyance dirigeant", nouveau: "2026-12-10" },
     { fichier: "transmission.html", nom: "Valorisation et transmission", sous: "Dirigeant", type: "calcul", pro: true, mots: "evaluation cession valorisation titres" },
+    { fichier: "tableau-flux-tresorerie.html", nom: "Tableau de flux de trésorerie", sous: "Trésorerie", type: "calcul", nouveau: "2026-12-31", mots: "ou est passe l argent tft tresorerie resultat banque benefice variation passage cascade flux financement bfr besoin fonds de roulement clients stocks fournisseurs emprunts associes dividendes fec client explication" },
     { fichier: "penalites-retard.html", nom: "Pénalités de retard", sous: "Recouvrement", type: "calcul", mots: "interets moratoires retard paiement 40 indemnite forfaitaire recouvrement" }
   ];
   var OUTILS = ONBOARDING.concat(PRODUCTION, CLOTURE, FISCALITE, CONSEIL);
@@ -1122,7 +1122,6 @@ window.MiniOutils = (function () {
   // Ligne de confiance en bas de chaque outil : le texte de référence quand l'outil en applique un
   // (cité tel qu'il figure déjà sur la page), la version du site et un lien « Signaler une erreur ».
   var REFERENCES = {
-    "cfe-plafonnement.html": "CGI, art. 1647 B sexies ; BOI-IF-CFE-40-30-20-30",
     "decomposition-immeuble.html": "BOFiP, BOI-ANNX-000115-20141013",
     "indemnites-km.html": "Barème kilométrique fiscal de l'année",
     "interets-courus.html": "CGI, art. 39-1-3°",
@@ -1139,6 +1138,7 @@ window.MiniOutils = (function () {
     "revalorisation-loyer.html": "Indices publiés par l'Insee",
     "penalites-retard.html": "Taux publiés sur service-public.gouv.fr",
     "taxes-marque.html": "Tarifs de l'INPI ; CGI, art. 267, II-2°",
+    "tableau-flux-tresorerie.html": "PCG, art. 811-6, 911-1 et 1121-1",
     "transmission.html": "CGI, art. 787 B",
     "tvs.html": "BOFiP, BOI-AIS-MOB-10-30-20"
   };
@@ -1425,9 +1425,9 @@ window.MiniOutils = (function () {
       ["c-cloture", "Clôture", [["Écritures d'inventaire", ["fnp.html", "interets-courus.html", "decomposition-immeuble.html", "subventions.html", "revalorisation-loyer.html", "avantage-nature.html", "plafond-vehicule.html"]],
         ["Révision", ["navigateur-fec.html", "analyse-achats.html", "combinaisons.html", "revue-tiers.html", "points-suspens.html"]]]],
       ["c-minotaure", "Minotaure", [["", ["minotaure.html", "minotaure.html#controles"]]]],
-      ["c-liasse", "Liasse", [["Impôts et taxes", ["tva-annee.html", "tvs.html", "cfe-plafonnement.html", "medecins-secteur1.html", "taxes-marque.html", "plus-values-is.html"]], ["Location meublée", ["lmnp.html"]], ["Location nue", ["tableau-2072.html"]]]],
+      ["c-liasse", "Liasse", [["Impôts et taxes", ["tva-annee.html", "tvs.html", "medecins-secteur1.html", "taxes-marque.html", "plus-values-is.html"]], ["Location meublée", ["lmnp.html"]], ["Location nue", ["tableau-2072.html"]]]],
       ["c-restitution", "Restitution", [["", ["note-synthese.html", "reunion-synthese.html", "juridique-annuel.html"]]]],
-      ["c-conseil", "Conseil", [["Dirigeant", ["remuneration-dirigeant.html", "recommandations.html", "transmission.html"]], ["Recouvrement", ["penalites-retard.html"]]]]
+      ["c-conseil", "Conseil", [["Dirigeant", ["remuneration-dirigeant.html", "recommandations.html", "transmission.html"]], ["Trésorerie", ["tableau-flux-tresorerie.html"]], ["Recouvrement", ["penalites-retard.html"]]]]
     ];
     // Plan par catégorie, relevé sur le menu construit : titres et sous-menus tels quels.
     var CATEGORIES = Array.prototype.map.call(nav.querySelectorAll("h2.outil .rubrique"), function (b) {
@@ -2945,6 +2945,7 @@ window.MiniOutils = (function () {
   // suspens posent la leur eux-mêmes. Une ligne PDF : [id du bouton, titre, texte, étiquette].
   var BARRE_OUTILS = {
     "remuneration-dirigeant.html": [["pdf", "Justificatif PDF", "Le calcul détaillé, pour le dossier", "Interne"]],
+    "tableau-flux-tresorerie.html": [["pdfClient", "PDF client", "Une page, sans numéro de compte", "Client"], ["pdf", "Justificatif PDF", "Le calcul, compte par compte", "Interne"]],
     "transmission.html": [["pdf", "Dossier PDF", "La valorisation complète", "PDF"]],
     "juridique-annuel.html": [["pdfComplet", "PDF complet", "Tous les documents, de la convocation à la confidentialité", "Client"], ["pdf", "PDF justificatif", "Capitaux propres, affectation, comptes courants", "Interne"]],
     "resiliation-mission.html": [["pdf", "Courrier PDF", "La lettre de résiliation", "Client"]],
@@ -2955,7 +2956,6 @@ window.MiniOutils = (function () {
     "controle-coherence.html": [["pdf", "Justificatif PDF", "Le contrôle, pour le dossier", "Interne"]],
     "tvs.html": [["pdf", "Justificatif PDF", "Le calcul des taxes, pour le dossier", "Interne"]],
     "taxes-marque.html": [["pdf", "Justificatif PDF", "Le calcul des taxes, pour le dossier", "Interne"]],
-    "cfe-plafonnement.html": [["pdf", "Justificatif PDF", "Le calcul du plafonnement, pour le dossier", "Interne"]],
     "lmnp.html": [["pdf", "Justificatif PDF", "Le calcul et le suivi, pour le dossier", "Interne"]],
     "tableau-2072.html": [["pdf", "Justificatif PDF", "Le calcul, étape par étape", "Interne"], ["pdfPassage", "PDF Tableau de passage", "Le tableau du cabinet et les répartitions", "Interne"], ["pdfI100", "PDF I100", "Détermination du résultat foncier", "Interne"]],
     "regularisation-tva.html": [["pdf", "Justificatif PDF", "Le calcul et ses références", "Interne"]],
@@ -3234,7 +3234,7 @@ window.MiniOutils = (function () {
 
   // Démos : outils qui ont un GIF de démonstration, rangé dans demos/<page>.gif (réalisé avec le
   // skill gif-outil). Pour en ajouter un : déposer le GIF et ajouter la page ici.
-  var DEMOS = ["abo-mensuel.html", "analyse-achats.html", "avantage-nature.html", "cfe-plafonnement.html", "combinaisons.html", "controle-coherence.html", "cotisations-urssaf.html", "cutoff.html", "dates-week-end.html", "decomposition-immeuble.html", "extournes.html", "fnp.html", "import-banque.html", "indemnites-km.html", "interets-courus.html", "juridique-annuel.html", "lettrage-encaissements.html", "lmnp.html", "loyer-bureau.html", "marchand-de-biens.html", "medecins-secteur1.html", "mini-scanner.html", "navigateur-fec.html", "note-synthese.html", "penalites-retard.html", "plafond-vehicule.html", "plus-values-is.html", "points-suspens.html", "questions-clients.html", "recap-ca3.html", "recommandations.html", "regularisation-tva.html", "releve-carte.html", "releve-factor.html", "rem-gerance.html", "remuneration-dirigeant.html", "reprise-dossier.html", "resiliation-mission.html", "reunion-synthese.html", "revalorisation-loyer.html", "revue-tiers.html", "subventions.html", "supervision-tenue.html", "tableau-2072.html", "taxes-marque.html", "transmission.html", "tva-annee.html", "tva-avantages-nature.html", "tvs.html", "minotaure.html", "pcg.html", "reglement-pcg.html", "taux-interets.html", "taux-interet-legal.html", "veille.html", "ventes-immobilieres.html", "mail-to-action.html", "guide-bnc.html", "wiki.html"];
+  var DEMOS = ["abo-mensuel.html", "analyse-achats.html", "avantage-nature.html", "combinaisons.html", "controle-coherence.html", "cotisations-urssaf.html", "cutoff.html", "dates-week-end.html", "decomposition-immeuble.html", "extournes.html", "fnp.html", "import-banque.html", "indemnites-km.html", "interets-courus.html", "juridique-annuel.html", "lettrage-encaissements.html", "lmnp.html", "loyer-bureau.html", "marchand-de-biens.html", "medecins-secteur1.html", "mini-scanner.html", "navigateur-fec.html", "note-synthese.html", "penalites-retard.html", "plafond-vehicule.html", "plus-values-is.html", "points-suspens.html", "questions-clients.html", "recap-ca3.html", "recommandations.html", "regularisation-tva.html", "releve-carte.html", "releve-factor.html", "rem-gerance.html", "remuneration-dirigeant.html", "reprise-dossier.html", "resiliation-mission.html", "reunion-synthese.html", "revalorisation-loyer.html", "revue-tiers.html", "subventions.html", "supervision-tenue.html", "tableau-2072.html", "tableau-flux-tresorerie.html", "taxes-marque.html", "transmission.html", "tva-annee.html", "tva-avantages-nature.html", "tvs.html", "minotaure.html", "pcg.html", "reglement-pcg.html", "taux-interets.html", "taux-interet-legal.html", "veille.html", "ventes-immobilieres.html", "mail-to-action.html", "guide-bnc.html", "wiki.html"];
   // « Menu-up » (nom donné par Simon) : barre d'outils de la page (lot 3 des réglages façon application Mac, depuis 1.157.0) : collée en haut
   // au défilement, avec le titre court de la page à gauche, qui apparaît quand le grand titre sort de
   // l'écran, et les actions à droite (« Démo », « Copier le lien », puis Dossier, PDF et Sauvegarder,
@@ -3902,7 +3902,7 @@ window.MiniOutils = (function () {
   // navigateur quitterait la page pour afficher le fichier. Les « .ariane » passent avant (dossiers.js).
   // Le fichier rejoint l'autre page par une base du navigateur, effacée dès la lecture : il ne quitte pas le poste.
   var DEPOTS_PDF = [["recap-ca3.html", "Déclarations de TVA"], ["cotisations-urssaf.html", "Courrier de cotisations"], ["releve-carte.html", "Relevé de carte bancaire"]];
-  var LIT_FEC = ["tableau-2072.html", "navigateur-fec.html", "controle-coherence.html", "supervision-tenue.html", "minotaure.html", "cutoff.html"];
+  var LIT_FEC = ["tableau-2072.html", "tableau-flux-tresorerie.html", "navigateur-fec.html", "controle-coherence.html", "supervision-tenue.html", "minotaure.html", "cutoff.html"];
   var CLE_DEPOT = "mini-outils-depot-attente", BASE_DEPOT = "mini-outils-depot";
   function pageCourante() { return location.pathname.split("/").pop() || "index.html"; }
   function entreeFichier() {
@@ -4013,7 +4013,7 @@ window.MiniOutils = (function () {
   // Outils du menu qui lisent un FEC entier. Pour en ajouter un : sa page ici ; sa zone de dépôt principale porte la
   // classe « lecteur-fichier », celle du FEC N-1 (facultative) l'identifiant « fichierN1 ».
   // OUVRE_AVANT : bouton à presser d'abord, quand la zone de dépôt est dans une fenêtre d'import.
-  var RECOIT_FEC = ["minotaure.html", "cutoff.html", "tableau-2072.html", "juridique-annuel.html", "lmnp.html"], OUVRE_AVANT = { "juridique-annuel.html": "#ouvrirImport" };
+  var RECOIT_FEC = ["minotaure.html", "cutoff.html", "tableau-2072.html", "tableau-flux-tresorerie.html", "juridique-annuel.html", "lmnp.html"], OUVRE_AVANT = { "juridique-annuel.html": "#ouvrirImport" };
   function outilsFec() {
     var tous = OUTILS.concat(ANALYSE, FEC_OUTIL, DASHBOARD);
     return RECOIT_FEC.map(function (p) { return tous.filter(function (o) { return o.fichier === p; })[0]; }).filter(Boolean);
@@ -4060,7 +4060,7 @@ window.MiniOutils = (function () {
   // l'exercice demandé s'il y en a plusieurs, puis remis à la zone de dépôt sous la forme d'un FEC (MoteurAcd.versFec),
   // avec celui de N-1 si l'outil le prend. L'outil n'a rien à prévoir, sauf « .cds » dans l'attribut accept de sa zone.
   // Tout nouvel outil qui lit un FEC : sa page dans LIT_CDS. Le Navigateur lit les sauvegardes lui-même.
-  var LIT_CDS = ["tableau-2072.html", "controle-coherence.html", "supervision-tenue.html", "minotaure.html", "cutoff.html", "juridique-annuel.html", "lmnp.html"];
+  var LIT_CDS = ["tableau-2072.html", "tableau-flux-tresorerie.html", "controle-coherence.html", "supervision-tenue.html", "minotaure.html", "cutoff.html", "juridique-annuel.html", "lmnp.html"];
   function chargeScript(src) {
     return new Promise(function (ok, ko) {
       var s = document.createElement("script");

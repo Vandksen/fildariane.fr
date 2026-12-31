@@ -133,6 +133,48 @@
     return r;
   }
 
+  // Reprise d'une balance (régime réel) : chaque compte de gestion va à son poste, à la main du
+  // professionnel, ou hors de la valeur ajoutée (BOI-CVAE-BASE-20-20, comptes du plan comptable admis).
+  // Un compte au classement incertain n'est jamais repris d'office : il est rendu avec sa raison.
+  // Rend { poste } (repris), { poste, question } (à vérifier, non repris sans accord), { raison } (non repris) ou null (hors valeur ajoutée).
+  function posteDuCompte(compte, solde) {
+    var c = String(compte || "");
+    if (!/^[67]/.test(c)) return null;
+    if (/^649/.test(c)) return { raison: "Remboursement de charges de personnel : classement à faire à la main." };
+    if (/^(64|66|68|69|76|78)/.test(c)) return null;   // personnel, financier, dotations et reprises, impôt sur les bénéfices
+    if (/^70/.test(c)) return { poste: "ventes" };
+    if (/^751/.test(c)) return { poste: "redevances" };
+    if (/^75[2348]/.test(c)) return { poste: "autresProduits" };
+    if (/^72/.test(c)) return { poste: "prodImmo" };
+    if (/^74/.test(c) && !/^747/.test(c)) return { poste: "subExpl" };
+    if (/^(603|713)/.test(c)) return { poste: solde > 0 ? "stockMoins" : "stockPlus" };
+    if (/^60/.test(c)) return { poste: "achats" };
+    if (/^612/.test(c)) return { raison: "Crédit-bail : non déductible de la valeur ajoutée." };
+    if (/^613/.test(c)) return { poste: "loyers", question: "Déductible si la location ne dépasse pas 6 mois." };
+    if (/^6(11|1[4-9]|2)/.test(c)) return { poste: "services" };
+    if (/^6351/.test(c)) return { raison: "Impôt direct : non déductible de la valeur ajoutée." };
+    if (/^63/.test(c)) return { poste: "taxes", question: "Déductible si la taxe s'ajoute au prix de vente." };
+    if (/^65/.test(c) && !/^65[57]/.test(c)) return { poste: "autresCharges" };
+    return { raison: "Classement à faire à la main." };
+  }
+  // comptes : [{ compte, libelle, solde }], soldes en centimes, positifs au débit. accords : { compte: true } pour les comptes à vérifier retenus.
+  // Rend { postes: { id: { montant (euros), comptes } }, aVerifier: [{ compte, libelle, solde, poste, texte, retenu }], hors (nombre de comptes) }.
+  function repriseComptes(comptes, accords) {
+    var r = { postes: {}, aVerifier: [], hors: 0 }, sommes = {};
+    (comptes || []).forEach(function (b) {
+      if (!b.solde || !/^[67]/.test(b.compte)) return;
+      var x = posteDuCompte(b.compte, b.solde), retenu = !!(x && x.poste && (!x.question || (accords && accords[b.compte])));
+      if (!x) { r.hors++; return; }
+      if (!x.poste || x.question) r.aVerifier.push({ compte: b.compte, libelle: b.libelle || "", solde: b.solde, poste: x.poste || "", texte: x.question || x.raison, retenu: retenu });
+      if (!retenu) return;
+      var p = REEL.filter(function (y) { return y.id === x.poste; })[0];
+      sommes[x.poste] = (sommes[x.poste] || 0) - p.sens * b.solde;
+      (r.postes[x.poste] = r.postes[x.poste] || { montant: 0, comptes: [] }).comptes.push(b.compte);
+    });
+    Object.keys(sommes).forEach(function (id) { r.postes[id].montant = arrondi(sommes[id] / 100); });
+    return r;
+  }
+
   // Calcul du plafonnement, cadres B à G du 1327-CET-SD (ou B à F du 1327-S-CET-SD).
   // p : { annee, etablissements: [{ libelle, montant (col. 5), degrevBase (col. 6),
   //       degrevAutres (col. 7) }], assujettiMinimum (bool : établissement principal imposé sur
@@ -294,7 +336,7 @@
     return 0;
   }
 
-  var api = { calcule: calcule, vaManquante: vaManquante, valeurAjoutee: valeurAjoutee, lisAvis: lisAvis, tranche: tranche, placeTranche: placeTranche, lireNombre: lireNombre,
+  var api = { calcule: calcule, vaManquante: vaManquante, repriseComptes: repriseComptes, valeurAjoutee: valeurAjoutee, lisAvis: lisAvis, tranche: tranche, placeTranche: placeTranche, lireNombre: lireNombre,
               postesReel: postesReel, REEL: REEL, BNC: BNC, TAUX: TAUX, ANNEES: ANNEES, LIGNES_AVIS: LIGNES_AVIS, SEUIL_CA: SEUIL_CA };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else racine.MoteurCFE = api;

@@ -3,7 +3,7 @@
 // Exemples recalculés à la main d'après les formulaires 1327-CET-SD et 1327-S-CET-SD et le
 // BOFiP (BOI-IF-CFE-40-30-20-30).
 "use strict";
-var C = require("../cfe-moteur.js");
+var C = require("./cfe-moteur.js");
 var echecs = 0;
 function verifie(nom, obtenu, attendu) {
   var bon = obtenu === attendu;
@@ -249,6 +249,23 @@ verifie("Avis, total « 13540 » confirmé par l'addition : rien à vérifier",
 verifie("Avis, total « 612 183 » sans libellé : milliers", montantsAvis("612 183").totalCfe, 612183);
 verifie("Avis, total « 612 183 24 - … » : milliers", montantsAvis("612 183 24 - Autre rubrique 37").totalCfe, 612183);
 verifie("Avis sans la rubrique : base minimum non lue, et non « Non »", montantsAvis("612").baseMinimum, undefined);
+
+// --- Reprise de la comptabilité : BOI-CVAE-BASE-20-20, soldes en centimes, positifs au débit ---
+var balanceVA = [["607000", 13200000], ["606100", 800000], ["609000", -100000], ["603700", 500000], ["713500", -300000], ["612200", 600000], ["613200", 2400000], ["615000", 900000], ["622600", 1400000],
+  ["635110", 482000], ["637000", 30000], ["641000", 9200000], ["655000", 10000], ["658000", 200000], ["681100", 700000], ["707000", -38000000], ["709000", 50000], ["740000", -150000], ["747000", -90000], ["758000", -40000], ["775000", -20000], ["512000", 1]]
+  .map(function (x) { return { compte: x[0], libelle: "", solde: x[1] }; });
+var rep = C.repriseComptes(balanceVA, {});
+verifie("Reprise : ventes nettes des remises (70 et 709)", rep.postes.ventes.montant, 379500);
+verifie("Reprise : achats nets des remises, sans les stocks", rep.postes.achats.montant, 139000);
+verifie("Reprise : variations de stock selon le sens du solde", rep.postes.stockMoins.montant + "/" + rep.postes.stockPlus.montant, "5000/3000");
+verifie("Reprise : services sans crédit-bail ni location", rep.postes.services.montant, 23000);
+verifie("Reprise : subvention d'exploitation sans le compte 747", rep.postes.subExpl.montant, 1500);
+verifie("Reprise : comptes à vérifier", rep.aVerifier.map(function (x) { return x.compte; }).join(), "612200,613200,635110,637000,655000,747000,775000");
+verifie("Reprise : loyer et taxe non repris sans accord", !rep.postes.loyers && !rep.postes.taxes, true);
+verifie("Reprise : personnel et dotations hors valeur ajoutée", rep.hors, 2);
+rep = C.repriseComptes(balanceVA, { 613200: true, 612200: true });
+verifie("Reprise : loyer repris après accord, crédit-bail jamais", rep.postes.loyers.montant + "/" + rep.aVerifier[0].retenu, "24000/false");
+verifie("Reprise d'une balance vide", Object.keys(C.repriseComptes([], {}).postes).length, 0);
 
 console.log(echecs ? "\n" + echecs + " contrôle(s) en échec." : "\nTous les contrôles sont bons.");
 process.exit(echecs ? 1 : 0);

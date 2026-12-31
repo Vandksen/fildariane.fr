@@ -389,40 +389,6 @@
     return finit(x, c, [["total", d.t.total, auCredit], ["{t.taxeCO2.total}" + (surCO2 ? "-" + surCO2 : ""), d.t.co2Declare, debute("Taxe CO2")], ["{t.taxePol.total}" + (surCO2 ? "-({abat}-" + surCO2 + ")" : ""), d.t.polluantsDeclare, debute("Taxe polluants")]], ["CIBS, art. L. 421-93 et suivants : taxes sur l'affectation des véhicules de tourisme.", "BOI-AIS-MOB-10-30-20 : barèmes du CO₂, tarifs des polluants et abattement."]);
   };
 
-  R["cfe-plafonnement"] = function (d, c) {
-    var r = d.r, va = r.va, deg = r.l1.degrevBase + r.l1.degrevAutres, micro = r.micro;
-    var x = classeur(c, { titre: "Plafonnement de la CET selon la valeur ajoutée " + d.annee, onglet: "Plafonnement CET", fichier: ["Plafonnement CET", d.annee, d.dossier], dossier: d.dossier, infos: [["Année d'imposition", String(d.annee)], ["Formulaire", r.formulaire], ["Demande à déposer avant le", dt(r.delai)]],
-      question: "La cotisation foncière dépasse-t-elle ce que l'entreprise doit supporter, compte tenu de sa valeur ajoutée ?", reponse: "demande", reponseNom: "dégrèvement à demander", conclusion: r.demande ? "La demande vaut réclamation : elle se dépose au service des impôts de l'établissement principal, au plus tard le " + dt(r.delai) + "." : "Aucun dégrèvement à demander pour cette année." });
-    x.donnee("cfe", "Cotisations de CFE", r.l1.montant, "euros", "Avis de CFE, " + d.etabs.length + (d.etabs.length > 1 ? " établissements" : " établissement"));
-    if (deg) x.donnee("deg", "Dégrèvements déjà obtenus", deg, "euros", "Avis de CFE");
-    if (r.l2) x.donnee("mini2", "Cotisation minimum due", r.l2, "euros", "Avis : elle n'est pas plafonnée"); else x.donnee("mini", "Cotisation minimum de l'établissement principal", r.l62 || 0, "euros", "Avis de l'établissement principal");
-    if (!micro) x.donnee("cvae", "CVAE due", r.l4, "euros", "Déclaration de l'année");
-    x.donnee("taux", "Taux de plafonnement", Math.round(r.taux * 10000) / 100, "pct", "Fixé par la loi pour " + d.annee);
-    var det = (va.details || []).filter(function (y) { return y.montant; }).map(function (y) { return { libelle: y.libelle, ligne: String(y.ligne || ""), montant: y.montant * y.sens }; });
-    if (det.length) x.tableau({ cle: "va", titre: "Valeur ajoutée, poste par poste (les charges sont en négatif)", totaux: ["montant"], totalNom: "Total", colonnes: [{ cle: "libelle", nom: "Poste", large: 4 }, { cle: "ligne", nom: "Ligne" }, { cle: "montant", nom: "Montant", format: "euros" }], lignes: det });
-    else x.donnee("vaSaisie", micro ? "Recettes, moins achats et rétrocessions" : "Valeur ajoutée retenue", micro ? va.produite : va.retenue, "euros", micro ? "Comptabilité de la période" : "Liasse fiscale");
-    if (va.ca) x.donnee("ca", "Chiffre d'affaires de la période", va.ca, "euros", "Même période que la valeur ajoutée");
-    x.etape("Quelles cotisations peuvent être plafonnées ?", "On part de la CFE des avis. On retire ce qui a déjà été dégrevé, et la cotisation minimum quand elle est due.", "l3")
-      .calcul("l3", "Cotisations à plafonner", "MAX(0,{cfe}" + (deg ? "-{deg}" : "") + (r.l2 ? "-{mini2}" : "") + ")", r.l3, "euros", "{cfe}" + (deg ? " − {deg}" : "") + (r.l2 ? " − {mini2}" : ""))
-      .calcul("cet", micro ? "Contribution économique territoriale" : "Avec la CVAE", micro ? "{l3}" : "{l3}+{cvae}", r.cet, "euros");
-    x.etape("Quelle richesse l'entreprise a-t-elle créée ?", "La valeur ajoutée mesure ce que l'entreprise produit, moins ce qu'elle achète. Elle est limitée à une part du chiffre d'affaires.", "retenue");
-    if (micro) x.calcul("retenue", "Valeur ajoutée retenue", "MAX(0,ROUND({vaSaisie}*80%,0))", va.retenue, "euros", "80 % de : {vaSaisie}");
-    else if (!det.length) x.calcul("retenue", "Valeur ajoutée retenue", "{vaSaisie}", va.retenue, "euros");
-    else {
-      x.calcul("prod", "Valeur ajoutée produite", "{va.montant.total}", va.produite, "euros", "Total des postes")
-        .calcul("lim", "Limite : " + va.pctCa + " % du chiffre d'affaires", "ROUND({ca}*" + va.pctCa + "%,0)".replace("{ca}", va.ca ? "{ca}" : "0"), Math.round(va.ca * va.pctCa / 100), "euros", va.ca ? null : "Chiffre d'affaires nul")
-        .calcul("avant", "Le plus petit des deux", "MIN({prod},{lim})", va.corrigee !== null ? va.corrigee : va.produite, "euros");
-      if (va.anneePleine !== null) x.donnee("mois", "Mois de la période de référence", va.mois, "nb", "Exercice de l'entreprise").calcul("retenue", "Valeur ajoutée d'une année pleine", "MAX(0,ROUND({avant}*12/{mois},0))", va.retenue, "euros", "{avant} × 12 ÷ {mois}");
-      else x.calcul("retenue", "Valeur ajoutée retenue", "MAX(0,{avant})", va.retenue, "euros");
-    }
-    x.etape("Quel est le plafond ?", "La loi limite la contribution à un faible pourcentage de cette valeur ajoutée.", "plafond").calcul("plafond", "Plafond", "ROUND({retenue}*{taux},0)", r.plafond, "euros")
-      .etape("De combien dépasse-t-on ?", "Tout ce qui dépasse le plafond peut être rendu.", "exces").calcul("exces", "Part au-delà du plafond", "MAX(0,{cet}-{plafond})", r.degrevement, "euros")
-      .etape("Peut-on tout demander ?", "Le dégrèvement ne peut ni descendre sous la cotisation minimum, ni dépasser la CFE elle-même.", "demande");
-    if (r.l2) x.resultat("demande", "Dégrèvement à demander", "MIN({exces},{l3})", r.demande, "euros");
-    else x.calcul("max", "Dégrèvement maximum", "MAX(0,{cet}-{mini})", r.l63, "euros").resultat("demande", "Dégrèvement à demander", "MIN({exces},{max},{l3})", r.demande, "euros", "Le plus petit des trois : {exces} ; {max} ; {l3}");
-    return finit(x, c, [["demande", r.demande * 100]], ["CGI, art. 1647 B sexies : plafonnement selon la valeur ajoutée ; art. 1647 D : cotisation minimum.", "BOI-IF-CFE-40-30-20-30 : calcul de la valeur ajoutée et demande de dégrèvement."]);
-  };
-
   R["medecins-secteur1"] = function (d, c) {
     var D = {}, g = d.g3, S = d.seuils, F = d.forfaits;
     d.deductions.forEach(function (y) { D[y.cas] = y; });
@@ -1123,6 +1089,39 @@
       } }], lignes: g[5].map(function (y) { return { nom: y.nom || "Sans nom", parts: y.parts, taux: 1e4 * y.parts / d.totalParts, part: y.part }; }),
         comment: "part de l'associé = " + g[4].toLowerCase().replace("bic", "BIC") + " × ses parts ÷ total des parts de la SCI. Le centime d'arrondi va à l'associé dont la part est la plus proche du centime supérieur." });
     });
+    return x.attention(d.alertes).references(d.references);
+  };
+
+  // ==================== Tableau de flux de trésorerie ====================
+  // Le raisonnement suit la page : résultat, charges et produits sans mouvement d'argent, comptes de bilan classés par poste,
+  // passage, puis contrôle par les comptes de trésorerie et recoupements.
+  R["tableau-flux-tresorerie"] = function (d, c) {
+    var r = d.r, T0 = r.tresorerie, sans = r.presents.filter(function (p) { return p.cle === "sans"; })[0], autres = r.presents.filter(function (p) { return p.cle !== "sans"; });
+    var x = classeur(c, { titre: "Tableau de flux de trésorerie", onglet: "Résultat à trésorerie", fichier: ["Flux de tresorerie", Math.floor(r.fin / 10000), d.nom], dossier: d.nom, infos: [["Période", r.periode]],
+      question: "Comment passe-t-on du résultat à la variation de la trésorerie ?", reponse: "variation", reponseNom: "variation de la trésorerie",
+      conclusion: r.phrases.map(function (p) { return p.texte; }).join(" ") || "Aucun poste ne sépare le résultat de la trésorerie." });
+    x.donnee("produits", "Produits", d.produits, "eur", "FEC, comptes 7, crédits moins débits").donnee("charges", "Charges", d.charges, "eur", "FEC, comptes 6, débits moins crédits");
+    if (!r.sansAN) x.donnee("ouverture", "Trésorerie au départ", T0.ouverture, "eur", "FEC, à-nouveaux des comptes de trésorerie");
+    x.etape("Quel est le résultat de la période ?", "C'est le point de départ. Il compte ce qui est facturé et dû, pas ce qui est encaissé et payé.", "resultat").calcul("resultat", "Résultat", "{produits}-{charges}", r.resultat, "eur", null, true);
+    x.etape("Quelles charges et quels produits ne passent pas par la banque ?", "Une dotation ne sort pas d'argent. Un prix de cession est un encaissement d'investissement, compté à part. On les retire du résultat.", sans ? "s.effet.total" : "Aucun compte");
+    if (sans) x.tableau({ cle: "s", totaux: ["effet"], totalNom: sans.nom, colonnes: [{ cle: "nom", nom: "Compte", large: 3 }, { cle: "debit", nom: "Débits", format: "eur" }, { cle: "credit", nom: "Crédits", format: "eur" }, { cle: "effet", nom: "Effet", format: "eur", formule: "[debit]-[credit]" }],
+      lignes: sans.lignes.map(function (l) { return { nom: (l.c + " " + l.lib).trim(), debit: l.d, credit: l.k, effet: l.m }; }), comment: "effet = débits − crédits : une charge est rajoutée, un produit est retiré." });
+    var comptes = [];
+    autres.forEach(function (p) { p.lignes.forEach(function (l) { comptes.push({ compte: (l.c + " " + l.lib).trim(), poste: p.nom, net: l.k - l.d, part: l.m - (l.k - l.d), effet: l.m }); }); });
+    x.etape("Qu'est-ce qui a bougé dans les autres comptes ?", "Une dette qui augmente laisse de l'argent en banque. Une créance, un stock ou une immobilisation qui augmente en prend.", comptes.length ? "b.effet.total" : "Aucun mouvement");
+    if (comptes.length) x.tableau({ cle: "b", abrege: true, totaux: ["effet"], totalNom: "Total des comptes", colonnes: [{ cle: "compte", nom: "Compte", large: 2 }, { cle: "poste", nom: "Poste", large: 2 }, { cle: "net", nom: "Crédits moins débits", format: "eur" }, { cle: "part", nom: "Compté ailleurs", format: "eur" }, { cle: "effet", nom: "Effet", format: "eur", formule: "[net]+[part]" }], lignes: comptes,
+      comment: "effet = crédits − débits + part comptée ailleurs. Cette part annule la contrepartie des dotations, reprises et sorties de biens, déjà retirées à l'étape 2 ; elle passe aussi d'un poste à l'autre la fraction d'un compte que ses écritures y rattachent ; pour un emprunt, elle sépare les sommes reçues des remboursements." });
+    x.etape("Quel poste a pris ou laissé de l'argent ?", "On additionne les comptes de chaque poste. Le total des postes, ajouté au résultat, donne la variation de la trésorerie.", "variation");
+    if (r.presents.length) x.tableau({ cle: "p", totaux: ["effet"], totalNom: "Total des postes", colonnes: [{ cle: "poste", nom: "Poste", large: 3 }, { cle: "numeros", nom: "Comptes", large: 3 }, { cle: "effet", nom: "Effet", format: "eur", formule: function (l) { return l.sans ? "{s.effet.total}" : "SUMIFS({b.effet},{b.poste},\"" + l.poste + "\")"; } }],
+      lignes: r.presents.map(function (p) { return { poste: p.nom, numeros: p.comptes, sans: p.cle === "sans", effet: p.montant }; }), comment: "la première ligne vient de l'étape 2 ; les autres additionnent les comptes du poste à l'étape 3." });
+    x.resultat("variation", "Variation de la trésorerie", "{resultat}" + (r.presents.length ? "+{p.effet.total}" : ""), T0.variation, "eur", "{resultat}" + (r.presents.length ? " + total des postes" : ""));
+    if (!r.sansAN) x.calcul("cloture", "Trésorerie à l'arrivée", "{ouverture}+{variation}", T0.cloture);
+    x.etape("Retrouve-t-on cette variation dans les comptes de trésorerie ?", r.definition + " L'écart est toujours nul si les écritures sont équilibrées : il prouve l'addition, pas le classement.", "ecart");
+    if (T0.comptes.length) x.tableau({ cle: "t", totaux: ["effet"], totalNom: "Variation lue dans les comptes", colonnes: [{ cle: "nom", nom: "Compte", large: 3 }, { cle: "debit", nom: "Débits", format: "eur" }, { cle: "credit", nom: "Crédits", format: "eur" }, { cle: "effet", nom: "Variation", format: "eur", formule: "[debit]-[credit]" }], lignes: T0.comptes.map(function (l) { return { nom: (l.c + " " + l.lib).trim(), debit: l.d, credit: l.k, effet: l.m }; }), comment: "variation = débits − crédits, hors à-nouveaux." });
+    x.calcul("ecart", "Écart", "ROUND({variation}" + (T0.comptes.length ? "-{t.effet.total}" : "") + ",2)", 0, "eur", "Variation expliquée − variation lue dans les comptes. L'écart doit être nul", true);
+    var l = r.recoupements.filter(function (y) { return y.etat !== "sans" && y.cle !== "tresorerie"; });
+    x.etape("Le classement résiste-t-il à d'autres contrôles ?", "Ces recoupements passent par d'autres comptes que le tableau. Un écart désigne une écriture à relire.", l.length ? l.every(function (y) { return y.etat === "ok"; }) ? "Tous conformes" : "À regarder" : "Sans objet");
+    if (l.length) x.tableau({ cle: "k", titre: "Recoupements", totaux: [], colonnes: [{ cle: "nom", nom: "Contrôle", large: 2 }, { cle: "lu", nom: "Lu dans", large: 2 }, { cle: "calc", nom: "Recalculé", format: "eur" }, { cle: "attendu", nom: "Lu", format: "eur" }, { cle: "ecart", nom: "Écart", format: "eur", formule: "[calc]-[attendu]" }], lignes: l.map(function (y) { return { nom: y.nom, lu: y.nomTotal, calc: y.total, attendu: y.attendu, ecart: y.ecart }; }), comment: "écart = recalculé − lu dans les comptes." });
     return x.attention(d.alertes).references(d.references);
   };
 })(typeof window !== "undefined" ? window : globalThis);

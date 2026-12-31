@@ -22,7 +22,7 @@
    fichier du site demandé.
 
    Quand un outil est ajouté, ajouter sa page à FICHIERS et augmenter VERSION. */
-const VERSION = "mini-outils-v719";
+const VERSION = "mini-outils-v720";
 const FICHIERS = [
   "./",
   "index.html",
@@ -64,6 +64,8 @@ const FICHIERS = [
   "lmnp.html",
   "lmnp-moteur.js",
   "lmnp-excel.js",
+  "tableau-flux-tresorerie.html",
+  "tresorerie-moteur.js",
   "tableau-2072.html",
   "tableau-2072-moteur.js",
   "tableau-2072-exports.js",
@@ -83,8 +85,6 @@ const FICHIERS = [
   "urssaf-moteur.js",
   "tvs.html",
   "tvs-moteur.js",
-  "cfe-plafonnement.html",
-  "cfe-moteur.js",
   "recap-ca3.html",
   "ca3-moteur.js",
   "taxes-marque.html",
