@@ -254,6 +254,9 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
 #balance .detail-tiers:hover { border-color: var(--blue-texte); }
 #balance .detail-tiers:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 1px; }
 #balance tr.choisie .detail-tiers { background: transparent; border-color: currentColor; color: var(--on-blue); }
+/* Soldes : débiteur en bleu, créditeur en rouge (la ligne choisie garde sa couleur). Identifiants doublés : ils passent devant les gris. */
+:is(#balance#balance, #grandLivre#grandLivre) tr:not(.choisie) td.debiteur, .soldes-exo .m.debiteur { color: var(--blue-texte); }
+:is(#balance#balance, #grandLivre#grandLivre) tr:not(.choisie) td.crediteur, .soldes-exo .m.crediteur { color: var(--rouge-etiquette); }
 /* Téléphone */
 @media screen and (max-width: 820px) {
   [data-grand-ecran], [data-a-part], .btn kbd, #vueCompte .legende { display: none; }
@@ -289,7 +292,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   #balance td.lib { grid-area: 1 / 1 / 2 / 3; font-size: 15px; } #balance td.compte { grid-area: 2 / 1; font-size: 13px; }
   #balance tr:is(.st, .tc) td[colspan="2"] { grid-area: 1 / 1 / 3 / 3; align-self: center; white-space: normal; }
   #balance td:nth-last-child(4):not(.lib) { grid-area: 1 / 3 / 2 / 5; font-size: 15px; } #balance tr.ligne td:nth-last-child(4) { font-weight: 600; }
-  #balance tr:not(.choisie) td:nth-last-child(3) { color: var(--muted) !important; }
+  #balance tr:not(.choisie) td:nth-last-child(3):not(.debiteur, .crediteur) { color: var(--muted) !important; }
   #balance td:nth-last-child(3) { grid-area: 2 / 3; font-size: 13px; font-weight: 400; } #balance td:nth-last-child(3):not(:empty)::before { content: var(--annee-p, ""); }
   #balance td:nth-last-child(2):not([colspan]) { display: none; }
   #balance td:last-child:not([colspan]) { grid-area: 2 / 4; font-size: 13px; font-weight: 400; } #balance tr:not(.choisie) td:last-child { color: var(--muted); }
@@ -371,7 +374,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
         <p>Le menu placé au-dessus des cycles passe d'un exercice à l'autre.</p>
       </section>
       <section><h2>20. Lire la balance</h2>
-        <p>Les comptes sont rangés par cycle, avec le solde N, le solde N-1 et l'évolution. Un solde positif est débiteur, un solde négatif créditeur.</p>
+        <p>Les comptes sont rangés par cycle, avec le solde N, le solde N-1 et l'évolution. Un solde positif, en bleu, est débiteur ; un solde négatif, en rouge, est créditeur.</p>
         <p>Cliquez sur un compte pour ouvrir son grand livre.</p>
         <p>Le collectif fournisseur est détaillé : une ligne par fournisseur, avec son solde et son propre grand livre. Le bouton « … fournisseurs », sur la ligne du collectif, replie ce détail. Les totaux ne comptent que le collectif.</p>
         <p>« Fenêtre à part » ouvre le Navigateur dans une fenêtre séparée, à garder à côté d'un autre outil.</p>
@@ -455,7 +458,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
               <tbody id="balance"></tbody>
             </table>
           </div>
-          <p class="legende">Solde positif : débiteur ; négatif : créditeur. Évolution % : hausse ou baisse du montant, sans tenir compte du signe. Écritures de clôture écartées. Cliquez sur un compte, ou choisissez-le avec les flèches ou <kbd>K</kbd> / <kbd>J</kbd> puis <kbd>Entrée</kbd>, pour ouvrir son grand livre. <kbd>Ctrl K</kbd> (<kbd>⌘K</kbd> sur Mac) cherche un compte, <kbd>F</kbd> passe en grand écran.</p>
+          <p class="legende">Solde positif, en bleu : débiteur ; négatif, en rouge : créditeur. Évolution % : hausse ou baisse du montant, sans tenir compte du signe. Écritures de clôture écartées. Cliquez sur un compte, ou choisissez-le avec les flèches ou <kbd>K</kbd> / <kbd>J</kbd> puis <kbd>Entrée</kbd>, pour ouvrir son grand livre. <kbd>Ctrl K</kbd> (<kbd>⌘K</kbd> sur Mac) cherche un compte, <kbd>F</kbd> passe en grand écran.</p>
         </section>
 
         <!-- ---------- Contrôles de la sauvegarde ACDCompta ---------- -->
@@ -875,6 +878,8 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
 
   // ---------- Affichage ----------
   function td(tr, texte, classe) { var c = document.createElement("td"); c.textContent = texte; if (classe) c.className = classe; tr.appendChild(c); return c; }
+  // Couleur d'un solde, comme dans ACDCompta : débiteur en bleu, créditeur en rouge ; nul, sans couleur. Le signe moins reste.
+  function sensDe(c) { return c > 0 ? " debiteur" : c < 0 ? " crediteur" : ""; }
   function mt(c, vide) { return c ? M.affiche(c) : (vide ? "" : "0,00"); }
   // Évolution du montant, sans tenir compte du signe : des ventes qui montent donnent un pourcentage positif.
   // Solde passé du débit au crédit, ou l'inverse : « sens inversé », comme dans le Contrôle de cohérence.
@@ -945,7 +950,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     function ligneTotal(niveau, cle, t) {
       var tr = document.createElement("tr"); tr.className = niveau === "cl" ? "tc" : t.nb > 1 ? "st" : "st seul";   // « seul » : il répéterait la ligne du dessus
       td(tr, "-", "muet"); var c = td(tr, (niveau === "sc" ? "TOTAL SOUS-CLASSE " : "TOTAL CLASSE ") + cle); c.colSpan = 2;
-      td(tr, mt(t.n), "droite"); td(tr, aP ? mt(t.p) : "", "droite");
+      td(tr, mt(t.n), "droite" + sensDe(t.n)); td(tr, aP ? mt(t.p) : "", "droite" + sensDe(t.p));
       td(tr, aP ? mt(t.n - t.p) : "", "droite"); tdPct(tr, t.n, t.p, aP);
       corps.appendChild(tr);
     }
@@ -967,8 +972,8 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
       var lib = td(tr, x.libelle || "sans intitulé", "lib");
       if (detail[x.compte]) boutonDetail(lib, x, detail[x.compte]);
       var v = x.n - x.p;
-      td(tr, mt(x.n, true), "droite");
-      td(tr, aP ? mt(x.p, true) : "", "droite");
+      td(tr, mt(x.n, true), "droite" + sensDe(x.n));
+      td(tr, aP ? mt(x.p, true) : "", "droite" + sensDe(x.p));
       td(tr, aP && (x.n || x.p) ? mt(v) : "", "droite");
       tdPct(tr, x.n, x.p, aP);
       tr.addEventListener("click", function () { choisi = x.compte; ouvreCompte(x.compte); });
@@ -1169,13 +1174,13 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
         var let_ = td(tr, "", "mono");
         if (li.lettrage) cree("button", { type: "button", className: "lettre-lien", textContent: li.lettrage, title: "Voir les lignes lettrées " + li.lettrage, tabIndex: -1 }, let_);
         td(tr, mt(li.credit, true), "droite");
-        td(tr, mt(cumuls.get(li)), "droite");
+        td(tr, mt(cumuls.get(li)), "droite" + sensDe(cumuls.get(li)));
         corps.appendChild(tr);
       });
       var tot = document.createElement("tr"); tot.className = "tc";
       td(tot, motTotal()).colSpan = 4;
       td(tot, mt(d), "droite"); td(tot, ""); td(tot, mt(c), "droite");
-      M.pisteCalcul(td(tot, mt(d - c), "droite"), actif ? { contexte: "Compte " + ouvert, titre: motTotal(), lignes: [["", "Débits des lignes trouvées", d], ["−", "Crédits des lignes trouvées", c], ["=", "Total filtré", d - c]] } : pisteSolde());
+      M.pisteCalcul(td(tot, mt(d - c), "droite" + sensDe(d - c)), actif ? { contexte: "Compte " + ouvert, titre: motTotal(), lignes: [["", "Débits des lignes trouvées", d], ["−", "Crédits des lignes trouvées", c], ["=", "Total filtré", d - c]] } : pisteSolde());
       corps.appendChild(tot);
     } else {
       var v = td(cree("tr", {}, corps), !x ? "Ouvrez une comptabilité dans le menu." : actif && toutesGl.length ? "Aucune ligne ne correspond. " : "Aucune ligne pour ce compte dans l'exercice" + (anneeDe(x) ? " " + anneeDe(x) : "") + ".", "muet");
@@ -1204,7 +1209,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     tous.forEach(function (x, k) {
       var v = x.bal[ouvert], ici = k === rangExercice(), b = cree("button", { type: "button", title: "Exercice " + anneeDe(x) + ", " + periode(x) }, z);
       b.setAttribute("aria-pressed", String(ici));
-      cree("span", { className: "an", textContent: anneeDe(x) }, b); cree("span", { className: "m", textContent: v ? mt(v.solde) : "—" }, b);
+      cree("span", { className: "an", textContent: anneeDe(x) }, b); cree("span", { className: "m" + (v ? sensDe(v.solde) : ""), textContent: v ? mt(v.solde) : "—" }, b);
       b.addEventListener("click", function () { if (k !== rangExercice()) afficheExercice(k); });
       if (ici) courant = b;
     });
