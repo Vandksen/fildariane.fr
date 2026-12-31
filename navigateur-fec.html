@@ -149,11 +149,12 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
 .soldes-exo.serre button > span { padding: 3px 6px; }
 /* Filtre : dans l'en-tête du tableau, à côté de « Libellé ». Aucune rangée de plus. */
 .filtre-gl { display: flex; align-items: center; gap: 6px; text-transform: none; letter-spacing: 0; font-family: var(--sans); font-weight: 400; }
-#cadreGl th .filtre-gl { position: absolute; inset: 0 4px 0 4px; }   /* n'élargit jamais la colonne */
+#cadreGl th .filtre-gl, #cadreBalance th .filtre-gl { position: absolute; inset: 0 4px 0 4px; }   /* n'élargit jamais la colonne */
+#cadreBalance thead th { height: 34px; box-sizing: border-box; padding-top: 0; padding-bottom: 0; }
 #cadreGl thead th { height: 34px; box-sizing: border-box; padding-top: 0; padding-bottom: 0; }
 .filtre-gl[hidden], #cadreGl th .filtre-gl[hidden] { display: none; }
-#cadreGl thead th.filtrable { min-width: 200px; box-sizing: border-box; }
-#cadreGl th.filtrable .mot-libelle { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:is(#cadreGl, #cadreBalance) thead th.filtrable { min-width: 200px; box-sizing: border-box; }
+:is(#cadreGl, #cadreBalance) th.filtrable .mot-libelle { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .filtre-gl input { box-sizing: border-box; flex: 1 1 60px; width: 60px; max-width: 260px; min-width: 0; text-overflow: ellipsis; height: 26px; padding: 0 8px; font: inherit; font-size: 12px; color: var(--ink); background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: 7px; }
 .filtre-gl button { flex: none; height: 26px; padding: 0 9px; border: 1px solid var(--trait-champ); border-radius: 7px; background: var(--paper); color: var(--ink); font: inherit; font-size: 12px; white-space: nowrap; cursor: pointer; }
 .filtre-gl button[aria-pressed="true"], .filtre-gl .lettre-active { background: var(--blue); border-color: var(--blue); color: var(--on-blue); font-weight: 700; }
@@ -372,6 +373,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
       </section>
       <section><h2>20. Lire la balance</h2>
         <p>Les comptes sont rangés par cycle, avec le solde N, le solde N-1 et l'évolution. Un solde positif, en bleu, est débiteur ; un solde négatif, en rouge, est créditeur.</p>
+        <p>Le filtre, en tête de la colonne des intitulés, garde les comptes dont le numéro commence par ce que vous tapez, ou dont le libellé le contient. Il trouve aussi un client ou un fournisseur par son nom ou son code.</p>
         <p>Cliquez sur un compte pour ouvrir son grand livre.</p>
         <p>Les collectifs client et fournisseur sont détaillés : une ligne par client ou par fournisseur, avec son solde et son propre grand livre. Le bouton placé sur la ligne du collectif, par exemple « 12 fournisseurs », replie ce détail. Les totaux ne comptent que les collectifs.</p>
         <p>« Fenêtre à part » ouvre le Navigateur dans une fenêtre séparée, à garder à côté d'un autre outil.</p>
@@ -447,10 +449,14 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
               <button class="btn ghost petit" data-grand-ecran type="button" title="Grand écran (F)">Grand écran <kbd>F</kbd></button>
             </div>
           </div>
+          <div class="filtre-gl" id="filtreBal">
+            <input id="filtreBalance" type="search" autocomplete="off" spellcheck="false" placeholder="Filtrer : numéro ou libellé" title="Numéro de compte, libellé, client ou fournisseur" aria-label="Filtrer la balance : numéro de compte, libellé, client ou fournisseur">
+            <span class="annonce" id="etatFiltreBalance" role="status"></span>
+          </div>
           <div class="grille-fec" id="cadreBalance">
             <table>
               <thead>
-                <tr><th>Cyc</th><th>N° de compte</th><th>Intitulé</th><th class="droite" id="thSoldeN">Solde N</th><th class="droite" id="thSoldeP">Solde N-1</th><th class="droite">Variation N/N-1</th><th class="droite" title="Hausse ou baisse du montant, sans tenir compte du signe">Évolution %</th></tr>
+                <tr><th>Cyc</th><th>N° de compte</th><th id="thIntitule" class="filtrable" data-texte="Intitulé"><span class="mot-libelle">Intitulé</span></th><th class="droite" id="thSoldeN">Solde N</th><th class="droite" id="thSoldeP">Solde N-1</th><th class="droite">Variation N/N-1</th><th class="droite" title="Hausse ou baisse du montant, sans tenir compte du signe">Évolution %</th></tr>
               </thead>
               <tbody id="balance"></tbody>
             </table>
@@ -587,6 +593,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   var choisi = "";           // compte sélectionné dans la balance
   var ouvert = "";           // compte dont la fiche est ouverte
   var replies = {};          // collectifs dont le détail par tiers est replié
+  var quete = "";            // filtre de la balance : numéro de compte, libellé, client ou fournisseur
   var listeVisible = [];     // comptes de la balance affichée, pour Précédent / Suivant
   var ligneChoisie = null;   // ligne du grand livre dont l'écriture est montrée
   var toutesGl = [];         // lignes du compte ouvert dans l'exercice affiché
@@ -843,7 +850,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
 
   function demarre() {
     charge = Math.max(Date.now(), charge + 1); vues = {};
-    cycleChoisi = choisi = ouvert = ""; ligneChoisie = avantFiltre = null; filtre = filtreVide(); surControles = false;
+    cycleChoisi = choisi = ouvert = quete = ""; ligneChoisie = avantFiltre = null; filtre = filtreVide(); surControles = false;
     fixeExercice(0);
     deplieDepot(false); dessineBandeau();
     var alertes = $("alertes"), fl = $("fichiersLus");
@@ -932,8 +939,25 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     return comptes.filter(function (x) { return !cycleChoisi || x.cycle === cycleChoisi; });
   }
 
+  // Filtre de la balance : chaque mot est cherché au début du numéro de compte ou du code du tiers, et dans le libellé.
+  function motsQuete() { return simple(quete).trim().split(/\s+/).filter(Boolean); }
+  function repond(x, mots) {
+    var lib = simple(x.libelle), aux = simple(x.aux);
+    return mots.every(function (m) { return x.compte.indexOf(m) === 0 || lib.indexOf(m) !== -1 || !!aux && aux.indexOf(m) === 0; });
+  }
+  // Lignes affichées. Un tiers d'un collectif replié n'apparaît que si le filtre le désigne lui-même.
+  function lignesBalance(liste) {
+    var mots = motsQuete();
+    return liste.filter(function (x) {
+      if (!mots.length) return !replies[x.tiers];
+      return repond(x, mots) && (!replies[x.tiers] || !mots.every(function (m) { return x.tiers.indexOf(m) === 0; }));
+    });
+  }
+  // Sans compter deux fois : un tiers est laissé de côté quand son collectif est dans la liste.
+  function sansDoublon(l) { return l.filter(function (x) { return !x.tiers || !l.some(function (y) { return y.compte === x.tiers; }); }); }
+
   function dessineBalance() {
-    var corps = $("balance"), l = filtres().filter(function (x) { return !replies[x.tiers]; }), totaux = true, aP = !!exos[1], detail = {};
+    var corps = $("balance"), l = lignesBalance(filtres()), actif = motsQuete().length > 0, totaux = !actif, aP = !!exos[1], detail = {};
     comptes.forEach(function (x) { if (x.tiers) detail[x.tiers] = (detail[x.tiers] || 0) + 1; });
     listeVisible = l.map(function (x) { return x.compte; });
     corps.textContent = "";
@@ -978,8 +1002,19 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
       corps.appendChild(tr);
     });
     if (totaux) { ferme("sc"); ferme("cl"); }
+    if (actif && l.length) {
+      var s = sansDoublon(l).reduce(function (a, x) { return { n: a.n + x.n, p: a.p + x.p }; }, { n: 0, p: 0 }), tf = document.createElement("tr"); tf.className = "tc";
+      td(tf, "-", "muet"); td(tf, "TOTAL FILTRÉ (" + pluriel(l.length) + ")").colSpan = 2;
+      td(tf, mt(s.n), "droite" + sensDe(s.n)); td(tf, aP ? mt(s.p) : "", "droite" + sensDe(s.p)); td(tf, aP ? mt(s.n - s.p) : "", "droite"); tdPct(tf, s.n, s.p, aP);
+      corps.appendChild(tf);
+    }
+    if (document.activeElement !== $("filtreBalance")) $("filtreBalance").value = quete;
+    $("etatFiltreBalance").textContent = actif ? l.length ? pluriel(l.length) + " sur " + nombre(filtres().length) : "Aucun compte trouvé" : "";
     if (!l.length) {
       var tr = document.createElement("tr"), c = td(tr, exos.length ? "Aucun compte ne répond à ces critères." : "Ouvrez une comptabilité dans le menu pour afficher la balance.", "muet"); c.colSpan = 7; corps.appendChild(tr);
+      var ailleurs = actif && cycleChoisi ? lignesBalance(comptes).length : 0;
+      if (ailleurs) { c.appendChild(document.createTextNode(" ")); cree("button", { type: "button", className: "lien-exo", textContent: "Voir dans tous les cycles (" + pluriel(ailleurs) + ")", onclick: function () { cycleChoisi = ""; dessineCycles(); dessineBalance(); $("filtreBalance").focus(); } }, c); }
+      if (actif) { c.appendChild(document.createTextNode(" ")); cree("button", { type: "button", className: "lien-exo", textContent: "Effacer le filtre", onclick: function () { quete = ""; $("filtreBalance").value = ""; dessineBalance(); $("filtreBalance").focus(); } }, c); }
     }
     if (!corps.querySelector("tr.ligne[tabindex='0']")) { var p = corps.querySelector("tr.ligne"); if (p) p.tabIndex = 0; }
     $("copierBalance").disabled = !l.length;
@@ -1090,6 +1125,18 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     var t = ["Contrôle\tStatut\tPoint\tÉcart ou montant\tÀ faire"];
     controles(exos[0]).forEach(function (c) { c.points.forEach(function (p) { t.push([c.nom, c.statut === "ecart" ? "À corriger" : "À vérifier", p.titre, p.montant ? F.brut(p.montant) : "", p.texte].join("\t")); }); });
     copie(t.join("\n"), "etatControles", "Points copiés");
+  });
+
+  // Champ du filtre : flèche bas ou Entrée va à la première ligne, Échap efface puis revient aux comptes.
+  var tardeBal = 0;
+  function filtreBal() { clearTimeout(tardeBal); quete = $("filtreBalance").value; dessineBalance(); $("cadreBalance").scrollTop = 0; noteBientot(); }
+  $("filtreBalance").addEventListener("input", function () { clearTimeout(tardeBal); tardeBal = setTimeout(filtreBal, 120); });
+  $("filtreBalance").addEventListener("keydown", function (e) {
+    if (e.key !== "Escape" && e.key !== "ArrowDown" && e.key !== "Enter") return;
+    e.preventDefault(); e.stopPropagation();
+    if (e.key === "Escape" && $("filtreBalance").value) { $("filtreBalance").value = ""; filtreBal(); return; }
+    filtreBal();
+    var tr = $("balance").querySelector("tr.ligne"); if (tr) tr.focus();
   });
 
   // Flèches dans la balance : d'un compte à l'autre ; Entrée ouvre.
@@ -1291,7 +1338,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   function revientAuxLignes() { placeSur(ligneDe(ligneChoisie) || lignesGl()[0], false); }
   var tarde = 0, etroit = matchMedia("(max-width: 820px)");
   // Dans l'en-tête du tableau sur ordinateur, au-dessus du tableau sur téléphone.
-  function rangeFiltre() { if (etroit.matches) $("cadreGl").parentNode.insertBefore($("filtre"), $("cadreGl")); else $("thLibelle").appendChild($("filtre")); }
+  function rangeFiltre() { if (etroit.matches) { $("cadreGl").parentNode.insertBefore($("filtre"), $("cadreGl")); $("cadreBalance").parentNode.insertBefore($("filtreBal"), $("cadreBalance")); } else { $("thLibelle").appendChild($("filtre")); $("thIntitule").appendChild($("filtreBal")); } }
   rangeFiltre(); etroit.addEventListener("change", rangeFiltre);
   $("filtreGl").addEventListener("input", function () { filtre.texte = $("filtreGl").value; clearTimeout(tarde); tarde = setTimeout(refiltre, 120); });
   $("filtreGl").addEventListener("keydown", function (e) {
@@ -1430,7 +1477,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   }
 
   // ---------- Suivre une écriture et revenir : l'historique du navigateur garde chaque lieu ----------
-  function place(de) { return { fec: charge, compte: ouvert, exo: rangExercice(), ctl: surControles, defile: $("cadreControles").scrollTop, cycle: cycleChoisi, choisi: choisi, ligne: ligneChoisie ? ligneChoisie.ligne : null, filtre: filtre, haut: $("cadreGl").scrollTop, balance: $("cadreBalance").scrollTop, de: de || "" }; }
+  function place(de) { return { fec: charge, compte: ouvert, exo: rangExercice(), ctl: surControles, defile: $("cadreControles").scrollTop, cycle: cycleChoisi, choisi: choisi, ligne: ligneChoisie ? ligneChoisie.ligne : null, filtre: filtre, quete: quete, haut: $("cadreGl").scrollTop, balance: $("cadreBalance").scrollTop, de: de || "" }; }
   // Le navigateur limite le nombre d'écritures dans l'historique : regroupées, et sans erreur s'il refuse.
   function ecrit(mode, etat) { clearTimeout(attente); try { history[mode](etat, ""); } catch (e) {} }
   function venuDe() { var s = history.state; return s && s.fec === charge ? s.de : ""; }
@@ -1446,7 +1493,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   $("revenir").addEventListener("click", function () { history.back(); });
   function vaAu(s) {
     clearTimeout(attente); passage = true;
-    cycleChoisi = s.cycle; choisi = s.choisi;
+    cycleChoisi = s.cycle; choisi = s.choisi; quete = s.quete || "";
     fixeExercice(s.exo); dessineCycles();
     if (s.ctl) { poseControles(); $("cadreControles").scrollTop = s.defile; }
     else if (!s.compte) { poseBalance(true); $("cadreBalance").scrollTop = s.balance; }
@@ -1637,7 +1684,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   function nombreDe(t) { var v = String(t).replace(/[\s\u00a0\u202f€]/g, "").replace(",", "."); return /^-?\d+(\.\d+)?$/.test(v) ? v : null; }
   function exporte(table, titre, feuille) {
     if (!table || !window.MiniZip) return;
-    var entetes = Array.prototype.map.call(table.querySelectorAll("thead th"), function (x) { return x.textContent.trim(); });
+    var entetes = Array.prototype.map.call(table.querySelectorAll("thead th"), function (x) { return x.getAttribute("data-texte") || x.textContent.trim(); });
     var lignes = [];
     Array.prototype.forEach.call(table.querySelectorAll("tbody tr"), function (tr) {
       var l = [], gras = /\b(st|tc|ici)\b/.test(tr.className) && !/choisie/.test(tr.className) || tr.classList.contains("tc") || tr.classList.contains("st");
@@ -1751,7 +1798,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   $("copierGl").addEventListener("click", function () { var n = trouvees.length; copie(texteGl, "etatCompte", filtreActif() ? pluriel(n) + " copiée" + (n > 1 ? "s" : "") : "Grand livre copié"); });
   $("copierBalance").addEventListener("click", function () {
     var aP = !!exos[1];
-    var t = ["Cycle\tCompte\tIntitulé\tSolde N" + (aP ? "\tSolde N-1\tVariation\tÉvolution %" : "")].concat(filtres().filter(function (x) { return !x.tiers; }).map(function (x) {
+    var t = ["Cycle\tCompte\tIntitulé\tSolde N" + (aP ? "\tSolde N-1\tVariation\tÉvolution %" : "")].concat((motsQuete().length ? sansDoublon(lignesBalance(filtres())) : filtres().filter(function (x) { return !x.tiers; })).map(function (x) {
       return [x.cycle, x.compte, String(x.libelle || "").replace(/[\t\r\n]+/g, " "), F.brut(x.n)]
         .concat(aP ? [F.brut(x.p), F.brut(x.n - x.p), pct(x.n, x.p)] : []).join("\t");
     })).join("\n");
