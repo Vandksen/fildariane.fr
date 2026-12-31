@@ -380,5 +380,9 @@ for (var i170 = 0; i170 < 1500 && echecs === echecsAvant; i170++) {
 }
 verifie("170 tirage : assez de cas, tous justes", [tires > 1200, compositions - avantTirage >= 2 * tires, echecs - echecsAvant], [true, true, 0]);
 
+// Mot du cabinet proposé : le plus gros consommateur, jamais « Montants à préciser », et la trésorerie négative dite.
+var faux = function (e, o) { return T.motPropose(Object.assign({ resultat: 100, etapes: e.map(function (x) { return { cle: x[0], montant: x[1] }; }), tresorerie: { variation: 1, cloture: 1 } }, o), {}); };
+verifie("171 mot : le plus gros consommateur", [/: les échéances d'emprunt\./.test(faux([["clients", -5], ["emprunts", -9]])), /en perte/.test(faux([["clients", -5]], { resultat: -50 })), /préciser/.test(faux([["aclasser", -99], ["clients", -5]])), /^La trésorerie est négative/.test(faux([], { tresorerie: { variation: -1, cloture: -1 } })), /progressé/.test(faux([]))], [true, true, false, true, true]);
+
 console.log(echecs ? echecs + " échec(s) sur " + faits : "Tableau de flux de trésorerie : " + faits + " contrôles, tout est juste.");
 process.exit(echecs ? 1 : 0);

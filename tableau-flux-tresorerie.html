@@ -78,7 +78,7 @@ html.theme-sombre #contenu { --consomme: color-mix(in srgb, var(--attention) 80%
 .oa-mini i.moins, .oa-cle.moins { border: 1px solid var(--consomme); background: repeating-linear-gradient(90deg, color-mix(in srgb, var(--consomme) 70%, transparent) 0 1px, transparent 1px 4px); }
 .oa-mini i.coupee::after { content: "//"; position: absolute; top: -3px; bottom: -3px; left: calc(50% - 7px); padding: 0 1px; background: var(--paper); color: var(--ink); font: 700 12px/16px var(--sans); }
 @container (max-width: 520px) { .oa-ligne { grid-template-columns: 46px minmax(0, 1fr) auto; } .oa-mini, .oa-titres { display: none; } }
-.oa-mot { width: 100%; min-height: 64px; box-sizing: border-box; padding: 8px 10px; resize: vertical; font: 14px/1.45 var(--sans); color: var(--ink); background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: var(--rayon-m); margin-top: 8px; }
+.oa-mot { width: 100%; min-height: 106px; box-sizing: border-box; padding: 8px 10px; resize: vertical; font: 14px/1.45 var(--sans); color: var(--ink); background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: var(--rayon-m); margin-top: 8px; }
 .champ:has(> .oa-mot) { display: block; }
 #motEtat:empty { display: none; }
 .oa-vues { margin: 0 0 20px; }
@@ -185,7 +185,7 @@ html.theme-sombre #contenu { --consomme: color-mix(in srgb, var(--attention) 80%
     <p class="lead">« J'ai fait du bénéfice, pourquoi n'ai-je rien en banque ? » L'outil part du résultat et montre, poste par poste, ce qui a changé la trésorerie.</p>
     <details class="mode-emploi"><summary class="btn ghost">Comment ça marche</summary>
       <section><h2>Le principe</h2><p>Le bénéfice compte ce qui est facturé. La banque compte ce qui est payé. Entre les deux, il y a les clients qui n'ont pas encore réglé, le stock, les emprunts, les investissements et les associés.</p></section>
-      <section><h2>Les étapes</h2><ol><li>Ouvrez dans le menu la comptabilité de l'exercice, avec ses à-nouveaux et avant l'écriture de clôture. L'exercice précédent est facultatif : il ajoute une colonne au « Tableau pour la plaquette ».</li><li>Traitez le poste « À classer », dans le cadre 04 : choisissez le bon poste pour chaque compte.</li><li>Lisez les recoupements du cadre 05. Ils passent par d'autres comptes que le tableau.</li><li>Envoyez au client le « PDF client » : une page, sans numéro de compte. « Le mot de votre cabinet », facultatif, s'imprime en bas.</li><li>Pour les comptes annuels, choisissez « Tableau pour la plaquette » : les mêmes montants en trois flux, exploitation, investissement et financement.</li></ol></section>
+      <section><h2>Les étapes</h2><ol><li>Ouvrez dans le menu la comptabilité de l'exercice, avec ses à-nouveaux et avant l'écriture de clôture. L'exercice précédent est facultatif : il ajoute une colonne au « Tableau pour la plaquette ».</li><li>Traitez le poste « À classer », dans le cadre 04 : choisissez le bon poste pour chaque compte.</li><li>Lisez les recoupements du cadre 05. Ils passent par d'autres comptes que le tableau.</li><li>Envoyez au client le « PDF client » : une page, sans numéro de compte. « Le mot de votre cabinet » est proposé d'après les chiffres : relisez-le, modifiez-le ou effacez-le. Il s'imprime en bas.</li><li>Pour les comptes annuels, choisissez « Tableau pour la plaquette » : les mêmes montants en trois flux, exploitation, investissement et financement.</li></ol></section>
       <section><h2>Ce que le total prouve</h2><p>Chaque écriture est équilibrée : le total tombe donc toujours juste. Il prouve l'addition, pas le classement des comptes. D'où la liste des comptes et les recoupements.</p></section>
       <section><h2>Retrouver un calcul</h2><p>Survolez un montant souligné : la piste de calcul le détaille. Un clic la garde ouverte.</p></section>
     </details>
@@ -216,7 +216,7 @@ html.theme-sombre #contenu { --consomme: color-mix(in srgb, var(--attention) 80%
             <select id="vmp" class="segments"><option value="non">À part</option><option value="oui">En trésorerie</option></select>
           </div>
           <div class="champ">
-            <label for="mot">Le mot de votre cabinet<span class="aide">Facultatif, imprimé en bas du PDF client. Deux lignes au plus.</span></label>
+            <label for="mot">Le mot de votre cabinet<span class="aide">Proposé d'après les chiffres, à relire et à modifier. Imprimé en bas du PDF client. Deux lignes au plus.</span></label>
             <textarea id="mot" class="oa-mot" rows="2" maxlength="300" aria-describedby="motEtat"></textarea>
             <p class="legende" id="motEtat" role="status"></p>
           </div>
@@ -343,8 +343,16 @@ html.theme-sombre #contenu { --consomme: color-mix(in srgb, var(--attention) 80%
   function nomCompte(l) { return l.c + (l.lib ? " " + l.lib : ""); }
 
   // ---------- Rendu ----------
+  // Mot du cabinet : proposé d'après les chiffres, et suivi tant qu'il n'a pas été touché. Un mot modifié ou effacé est gardé tel quel.
+  var motPropose = "";
+  function proposeMot() {
+    var p = r ? T.motPropose(r, base) : "";
+    if ($("mot").value === motPropose) { $("mot").value = p; $("motEtat").textContent = ""; }
+    motPropose = p;
+  }
   function rend() {
     r = base ? T.compose(base, { choix: choix, vmp: $("vmp").value === "oui" }) : null;
+    proposeMot();
     var refuse = attente && attente.refus;
     $("reponse").hidden = !r; $("suite").hidden = !r; $("vide").hidden = !!r || !!refuse; $("refus").hidden = !refuse; $("exports").hidden = !r;
     if (refuse) rendRefus(); else $("refus").textContent = "";
@@ -685,18 +693,18 @@ html.theme-sombre #contenu { --consomme: color-mix(in srgb, var(--attention) 80%
   function charge(nom, texte) {
     var f = F.lire(texte, nom);
     if (f.manquantes.length || !f.lignes.length) { $("etatLecture").textContent = "« " + nom + " » n'est pas un FEC lisible" + (f.manquantes.length ? " : colonnes absentes (" + f.manquantes.join(", ") + ")." : " : aucune écriture.") + " Les données affichées n'ont pas changé."; return; }
-    var avant = attente, etait = source && !source.exemple ? { etat: lisEtat(), dossier: $("dossier").value, siren: $("siren").value, mot: $("mot").value } : null, meme = etait && f.siren && f.siren === source.siren;
+    var avant = attente, etait = source && !source.exemple ? { etat: lisEtat(), dossier: $("dossier").value, siren: $("siren").value, mot: $("mot").value, motLibre: !!$("mot").value && $("mot").value !== motPropose } : null, meme = etait && f.siren && f.siren === source.siren;
     lecture = f.rejets.length ? [pluriel(f.rejets.length, "ligne illisible écartée", "lignes illisibles écartées") + " à la lecture (la première : ligne " + f.rejets[0].ligne + ", " + f.rejets[0].motif + ")."] : [];
     attente = { nom: nom, lignes: f.lignes, siren: f.siren, cloture: f.cloture, format: f.format, saisie: meme && base && base.clotureSaisie ? { debut: base.debut, cloture: base.cloture } : null };
     oublieN1();   // le menu remet l'exercice précédent juste après, s'il est ouvert
     if (!meme) { choix = {}; ouverts = {}; vus = {}; }
     // Le mot du cabinet s'adresse à un seul client : gardé s'il a été écrit avant d'ouvrir la première comptabilité, effacé d'un dossier à l'autre.
-    if (!meme && (etait || avant && !(f.siren && f.siren === avant.siren))) poseChamp("mot", "");
+    if (!meme && (etait || !$("mot").value || avant && !(f.siren && f.siren === avant.siren))) { poseChamp("mot", ""); motPropose = ""; }
     poseChamp("siren", f.siren || "");
     if (!meme) poseChamp("dossier", (f.siren ? nom.slice(0, nom.indexOf(f.siren)).replace(/[\s_-]+$/, "").replace(/_/g, " ").trim() : "").toUpperCase());
     $("etatLecture").textContent = "Fichier lu : " + nom + ", " + pluriel(f.lignes.length, "ligne", "lignes") + ".";
     analyse({});
-    if (etait) M.annulable(meme && base ? "Comptabilité mise à jour : vos déplacements de comptes sont gardés." : "Nouvelle comptabilité : le passage précédent est remplacé" + (etait.mot && !meme ? ", le mot du cabinet est effacé." : "."), function () { ecritEtat(etait.etat); poseChamp("dossier", etait.dossier); poseChamp("siren", etait.siren); poseChamp("mot", etait.mot); }, "Passage précédent remis.");
+    if (etait) M.annulable(meme && base ? "Comptabilité mise à jour : vos déplacements de comptes sont gardés." : "Nouvelle comptabilité : le passage précédent est remplacé" + (etait.motLibre && !meme ? ", le mot du cabinet est effacé." : "."), function () { ecritEtat(etait.etat); poseChamp("dossier", etait.dossier); poseChamp("siren", etait.siren); poseChamp("mot", etait.mot); }, "Passage précédent remis.");
     if (f.siren && M.sirenValide(f.siren)) { var loupe = $("siren").parentNode.querySelector(".siren-loupe"); if (loupe) loupe.click(); }
   }
   // Clôture : celle du nom du fichier, ou celle que l'utilisateur écrit. Jamais déduite de la dernière écriture.

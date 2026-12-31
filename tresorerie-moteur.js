@@ -842,6 +842,20 @@
       (r.sansAN ? "." : ", de " + euros(r.tresorerie.ouverture) + " à " + euros(r.tresorerie.cloture) + ".");
   }
 
+  // Mot du cabinet proposé pour la page client : ce qui a le plus consommé, puis une invitation. Sans montant : la page les donne.
+  // L'utilisateur le relit et le modifie ; « Montants à préciser » n'y est jamais cité.
+  function motPropose(r, b) {
+    var SUIVRE = { clients: "les règlements des clients", "autre-moment": "les stocks, les dettes et les échéances de paiement", biens: "le financement des investissements", subventions: "le versement des subventions", emprunts: "les échéances d'emprunt", associes: b && b.exploitant ? "les apports et les prélèvements de l'exploitant" : "les mouvements des comptes d'associés" };
+    var l = r.etapes.filter(function (e) { return e.montant < 0 && SUIVRE[e.cle]; }).map(function (e) { return { m: e.montant, t: SUIVRE[e.cle] }; });
+    if (r.resultat < 0) l.push({ m: r.resultat, t: "le résultat, en perte sur la période" });
+    l.sort(function (x, y) { return x.m - y.m; });
+    var t = [];
+    if (!r.sansAN && r.tresorerie.cloture < 0) t.push("La trésorerie est négative à la fin de la période.");
+    t.push(l.length ? "Point à suivre en priorité\u00a0: " + l[0].t + "." : r.tresorerie.variation > 0 ? "La trésorerie a progressé sur la période." : "La trésorerie est restée stable sur la période.");
+    t.push("Nous vous proposons d'en parler ensemble et de préparer la trésorerie des prochains mois.");
+    return t.join(" ");
+  }
+
   // Barres de la cascade : [{ cle, nom, montant, de, a, genre: total | plus | moins }], du résultat à la variation.
   function cascade(r) {
     var l = [{ cle: "resultat", nom: r.resultat < 0 ? "Perte" : "Bénéfice", montant: r.resultat, de: 0, a: r.resultat, genre: "total" }], x = r.resultat;
@@ -921,7 +935,7 @@
     return t.join("\n");
   }
 
-  var api = { analyse: analyse, compose: compose, cascade: cascade, cibles: cibles, poste: poste, POSTES: POSTES, euros: euros, dateRang: dateRang, ouverture: ouverture, definition: definition, definitionClient: definitionClient, sens: sens, SENS: SENS, plaquette: plaquette, lignesPlaquette: lignesPlaquette, notesPlaquette: notesPlaquette, raccord: raccord, titreExercice: titreExercice, dateColonne: dateColonne, entier: entier, GROUPES: GROUPES, REFERENCES: REFERENCES, exemple: exemple, CLOTURE_EXEMPLE: CLOTURE_EXEMPLE };
+  var api = { analyse: analyse, compose: compose, cascade: cascade, cibles: cibles, poste: poste, POSTES: POSTES, euros: euros, dateRang: dateRang, ouverture: ouverture, motPropose: motPropose, definition: definition, definitionClient: definitionClient, sens: sens, SENS: SENS, plaquette: plaquette, lignesPlaquette: lignesPlaquette, notesPlaquette: notesPlaquette, raccord: raccord, titreExercice: titreExercice, dateColonne: dateColonne, entier: entier, GROUPES: GROUPES, REFERENCES: REFERENCES, exemple: exemple, CLOTURE_EXEMPLE: CLOTURE_EXEMPLE };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else racine.MoteurTresorerie = api;
 })(typeof window !== "undefined" ? window : this);
