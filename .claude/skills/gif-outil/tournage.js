@@ -36,8 +36,8 @@ const VERBE = /^(Ajoutez|Activez|Changez|Choisissez|Cherchez|Cliquez|Cochez|Coll
   });
   // Pas de sortie réseau pendant le tournage : comptes (Supabase) et mesure d'audience coupés.
   await ctx.route(/supabase\.co|google-analytics|googletagmanager/, r => r.abort());
-  // Fenêtre « Cet outil vous a fait gagner du temps ? » : déjà vue, elle ne s'ouvre pas pendant le tournage.
-  await ctx.addInitScript(page => { try { const a = {}; a[page] = { reponse: "", le: "2026-01-01" }; localStorage.setItem("mini-outils-avis", JSON.stringify(a)); } catch (e) {} }, scenario.page);
+  // Fenêtre « Cet outil vous a fait gagner du temps ? » : déjà vue ; écran de chargement et conseil Chrome : écartés aussi.
+  await ctx.addInitScript(page => { try { sessionStorage.setItem("fil-ariane-chargement-vu", "1"); localStorage.setItem("fil-ariane-chrome-jamais", "1"); const a = {}; a[page] = { reponse: "", le: "2026-01-01" }; localStorage.setItem("mini-outils-avis", JSON.stringify(a)); } catch (e) {} }, scenario.page);
   // La souris, immobile, peut se trouver sous la barre du haut après un défilement : son menu ne doit pas s'ouvrir.
   await ctx.addInitScript(() => document.addEventListener("mouseenter", e => {
     if (e.target.closest && e.target.closest("#barreActions")) e.stopImmediatePropagation();
@@ -152,7 +152,7 @@ const VERBE = /^(Ajoutez|Activez|Changez|Choisissez|Cherchez|Cliquez|Cochez|Coll
     if (e.cadre) {   // image fixe : extrait du document lu, préparé par cadre-document.py
       const q = await ctx.newPage();
       await q.setViewportSize({ width: 1280, height: 653 });
-      await q.goto("file://" + (process.argv[3] ? path.join(sortie, "cadre.html") : path.resolve(base, e.cadre))); await q.waitForTimeout(400);
+      await q.goto("file://" + (process.argv[3] && fs.existsSync(path.join(sortie, "cadre.html")) ? path.join(sortie, "cadre.html") : path.resolve(base, e.cadre))); await q.waitForTimeout(400);
       const f = path.join(sortie, "brut" + String(++nb).padStart(2, "0") + ".png");
       await q.screenshot({ path: f }); await q.close();
       plans.push({ ...plan, brut: f, trous: [], camera: { x: 0, y: 0, w: 1280 }, role: e.role || "Le document" });
