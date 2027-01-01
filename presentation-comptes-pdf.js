@@ -288,6 +288,19 @@
     return l;
   }
 
+  // Chaque mois à côté du même mois de l'année d'avant ; les trois montants sous les barres.
+  function moisCompares(x, z, s, m, q) {
+    var noms = listeMois(), n = m.length, tous = m.concat(q), mx = Math.max.apply(null, tous.concat(1)), mn = Math.min.apply(null, tous.concat(0)), nu = function (v) { return (v < 0 ? "–" + NB : "") + ent(v); }, gt = 62, pm = (z.w - gt) / n, g = 11, w = (pm - g) / 2, li = 14, hh = z.h - li * 4 - 30, e = hh / (mx - mn), yb = z.y + mx * e, y1 = z.y + hh + 7, xg = z.x + gt, i;
+    [["bleu", an(ANS[0]), true], ["gris2", an(ANS[1]), false], ["", "Écart", true]].forEach(function (t, j) { var y = y1 + li * (j + 1); if (t[0]) rect(z.x, y + 1.5, 8, 8, t[0]); ecrit(z.x + (t[0] ? 13 : 0), y, T(t[1]), { t: 10, g: t[2] }); });
+    for (i = 0; i < n; i++) {
+      var xx = xg + i * pm + g / 2, c = xg + i * pm + pm / 2, d = Math.round(m[i] / 100) - Math.round(q[i] / 100), l = [nu(m[i]), nu(q[i]), d ? (d > 0 ? "+" : "–") + NB + ent(Math.abs(d) * 100) : "0"], t = 9.5; while (t > 6.5 && Math.max(mes(l[0], t, true), mes(l[1], t), mes(l[2], t, true)) > pm - 3) t -= .25;
+      B(xx, yb - Math.max(q[i], 0) * e, w, Math.abs(q[i]) * e, "gris2"); B(xx + w, yb - Math.max(m[i], 0) * e, w, Math.abs(m[i]) * e, m[i] < 0 ? "ambre" : "bleu");
+      ecrit(c, y1, noms[i] || "", { t: 9.5, a: "c" }); ecrit(c, y1 + li, l[0], { t: t, g: true, a: "c" }); ecrit(c, y1 + li * 2, l[1], { t: t, a: "c", c: "gris" }); ecrit(c, y1 + li * 3, l[2], { t: t, g: true, a: "c" });
+    }
+    S.apres.push(function () { trait(xg - 5, yb, z.x + z.w, yb); });
+    if (serie(s).length > 1) anneesEnTexte(z.x, z.y + z.h - 12, /encaiss/.test(x.titre) ? "Encaissé dans l’année" : "Facturé dans l’année", s);
+  }
+
   /* 70. Les pages, une fonction par écran */
   var E = {
     paliers: function (x, z) {
@@ -336,6 +349,7 @@
         });
         return;
       }
+      if (x.parMoisAvant && ANS[1]) return moisCompares(x, z, s, m, x.parMoisAvant);
       // Un mois négatif (avoirs) ne se dessine pas vers le bas : il est écrit, sans barre.
       var noms = listeMois(), n = m.length, fort = Math.max.apply(null, m), pm = z.w / n, hh = z.h - 24, e2 = (hh - 34) / fort, yb = z.y + hh - 17, t = n > 12 ? 7.5 : 9;
       for (i = 0; i < n; i++) {

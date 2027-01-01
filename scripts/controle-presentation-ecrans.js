@@ -61,6 +61,7 @@ function attendus(D, x) {
   if (x.id === "effets") ["marge", "ventes"].forEach((id) => { const q = D.ecrans.find((e) => e.id === id); if (q) nombres([q.serie], s); if (q && q.surCent) q.surCent.forEach((v) => s.add(v)); });
   if (x.id === "frais") { const b = [tot("marge"), A.marge, A.marge && A.marge.montant, A.ventes, A.ventes && A.ventes.total].find((v) => typeof v === "number"); add(b, b - x.total); }
   if (x.dontDirigeantSaisi) x.calcul.forEach((l) => l[1] === "Équipe" && add(-l[2] - x.dontDirigeantSaisi[D.exercices[0]]));
+  if (x.parMoisAvant) x.parMois.forEach((v, i) => add((Math.round(v / 100) - Math.round(x.parMoisAvant[i] / 100)) * 100));   // écart du mois, en euros affichés
   if (x.id === "amortissement") { const am = A.dotations ? A.dotations.amortissements : A.amortissements; add(am, x.nouveauTotal + am, 180000, 60000); }
   if (x.avantImpot) add(x.avantImpot.total - x.total, x.total - x.calcul[0][2]); if (x.id === "immeuble") add(A.ventes - x.total); if (x.id === "emprunt") add(x.calcul[1][2] + x.calcul[2][2], x.calcul[0][2] - x.total, x.total - x.calcul[0][2]);
   if (x.id === "deux-resultats") add(x.calcul[0][2] + x.calcul[1][2]); if (x.id === "declare") add(x.total - x.calcul[0][2]); return s;

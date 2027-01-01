@@ -320,7 +320,7 @@ var X = {
       an.forEach(function (a, i) { var v = Math.max(s[a], 0), h = v * ech, xx = z.x + i * (w + g), fin = a === C0, q = fin ? c.montant * ech : 0; B(fin ? "H" : "a" + i, xx, z.y + z.h - h, w, h - q - (q ? 3 : 0), fin ? "bleu" : i ? "gris2" : "gris", lib(a), s[a] < 0 ? neg(s[a]) : s[a], { val: v - (fin ? c.montant : 0) }); if (q) B("cl", xx, z.y + z.h - q, w, q, "fonce", votre ? "dont " + (c.nom || "votre premier client") : tel ? "dont " + c.nom : "dont " + c.nom + ", votre premier client", c.montant); });
       trait(z.x - 8, z.y + z.h, z.x + an.length * (w + g) - g + 8, z.y + z.h); return;
     }
-    mois(z, m, format === "bnc" ? "Encaissé dans l’année" : "Facturé dans l’année", s);
+    (x.parMoisAvant && C1 ? moisCompares : mois)(z, m, format === "bnc" ? "Encaissé dans l’année" : "Facturé dans l’année", s);
   },
   marge: function () {
     var x = S.x, z = S.z, r = x.surCent[0], a = x.surCent[1], borne = function (v) { return Math.max(0, Math.min(100, v)); }, rb = borne(r), fr = function (n) { return (n < 0 ? "−" + NB : "") + (Math.round(Math.abs(n) * 10) / 10).toString().replace(".", ",") + NB + "€"; }, co = tel ? 10 : 20, li = 100 / co, s = px(20), n1 = px(34, 20), ht = s * 1.3 + n1 * 1.3 + 10, y = z.y + ht, h = z.h - ht - s * 1.5, cw = z.w / co, ch, i;
@@ -465,19 +465,37 @@ function exemple(x) { var n = String(x.phrase).replace(/\u00a0/g, " ").match(/(\
 // Mois de l'exercice présenté, dans l'ordre : il ne commence pas toujours en janvier.
 function nomsMois(n) { var d = String((D.debut || {})[C0] || ""), m0 = /^\d{8}$/.test(d) ? +d.slice(4, 6) - 1 : 0, l = [], i; for (i = 0; i < n; i++) l.push(MOIS[(m0 + i) % 12]); return l; }
 function mois(z, m, nom, serie) {
-  m = m.map(function (v) { return nul(v) ? 0 : v; }); var n = m.length, noms = S.x.mois || nomsMois(n), mx = plusGrand(m), mn = Math.min(0, plusPetit(m)), et = mx - mn, bas = plusPetit(m), ht = connus(serie).length > 1 ? px(17) * 1.5 : 0, i, zh = z.h - ht * (tel ? 4.2 : 1.6), teinte = function (v) { return v < 0 ? "ambre" : v === mx ? "fonce" : "bleu"; }, gras = function (v) { return v === mx ? "<b>" + f(v) + "</b>" : neg(v); };
+  m = m.map(function (v) { return nul(v) ? 0 : v; }); var n = m.length, noms = S.x.mois || nomsMois(n), mx = plusGrand(m), mn = Math.min(0, plusPetit(m)), et = mx - mn, fort = m.indexOf(mx), ht = connus(serie).length > 1 ? px(17) * 1.5 : 0, i, zh = z.h - ht * (tel ? 4.2 : 1.6), teinte = function (v) { return v < 0 ? "ambre" : v === mx ? "fonce" : "bleu"; }, gras = function (v) { return v === mx ? "<b>" + f(v) + "</b>" : neg(v); };
   if (tel) {
     var wv = plusGrand(m.map(function (v) { return larg(neg(v), 15, 700); })), p = zh / n, k = (z.w - 58 - wv) / et, x0 = z.x + 52 - mn * k;
-    if (bas > 0) { B("H", x0, z.y, bas * k, zh - 5, "bleu", "", null, { fond: 1 }); for (i = 1; i < n; i++) sv('<rect class="pc-joint" x="' + (x0 - 1) + '" y="' + (z.y + i * p - 5) + '" width="' + (bas * k + 2) + '" height="5"/>'); }
-    m.forEach(function (v, i) { var y = z.y + i * p; B("m" + i, x0 + Math.min(v, 0) * k, y, Math.abs(v) * k, p - 5, teinte(v)); tx(z.x, y + (p - 5) / 2 - 10, 50, noms[i], 15); tx(x0 + Math.max(v, 0) * k + 6, y + (p - 5) / 2 - 10, 0, gras(v), 15); });
+    m.forEach(function (v, i) { var y = z.y + i * p; B(i === fort ? "H" : "m" + i, x0 + Math.min(v, 0) * k, y, Math.abs(v) * k, p - 5, teinte(v)); tx(z.x, y + (p - 5) / 2 - 10, 50, noms[i], 15); tx(x0 + Math.max(v, 0) * k + 6, y + (p - 5) / 2 - 10, 0, gras(v), 15); });
   } else {
     var pm = z.w / n, g = Math.min(8 * u, pm * .15), sv1 = taille(m.map(neg), px(17), 11, 700, pm + g - 2), sm = taille(noms, px(17), 13, 400, pm), un = sv1 < 15, hh = zh - (mn < 0 ? 3 : 2) * px(17) * 1.5, ke = hh / et, yb = z.y + px(17) * 1.5 + mx * ke, pied = yb - mn * ke + (mn < 0 ? px(17) * 1.5 : 0) + 6;
-    if (bas > 0) { B("H", z.x, yb - bas * ke, z.w - g, bas * ke, "bleu", "", null, { fond: 1 }); for (i = 1; i < n; i++) sv('<rect class="pc-joint" x="' + (z.x + i * pm - g) + '" y="' + (yb - bas * ke) + '" width="' + g + '" height="' + bas * ke + '"/>'); }
     // Trop de mois pour écrire chaque montant : seul le plus fort est écrit, les autres restent dans « Voir le calcul ».
-    m.forEach(function (v, i) { var x = z.x + i * pm; B("m" + i, x, yb - Math.max(v, 0) * ke, pm - g, Math.abs(v) * ke, teinte(v)); if (!un) tx(x - 10, v < 0 ? yb - v * ke + 3 : yb - v * ke - sv1 * 1.4, pm - g + 20, gras(v), sv1, "c"); else if (i === m.indexOf(mx)) { var wx = larg(f(v), px(17), 700) + 8; tx(Math.max(z.x, Math.min(x + pm / 2 - wx / 2, z.x + z.w - wx)), yb - v * ke - px(17) * 1.4, wx, gras(v), px(17), "c"); } tx(x - 10, pied, pm - g + 20, noms[i], Math.max(15, sm), "c"); });
+    m.forEach(function (v, i) { var x = z.x + i * pm; B(i === fort ? "H" : "m" + i, x, yb - Math.max(v, 0) * ke, pm - g, Math.abs(v) * ke, teinte(v)); if (!un) tx(x - 10, v < 0 ? yb - v * ke + 3 : yb - v * ke - sv1 * 1.4, pm - g + 20, gras(v), sv1, "c"); else if (i === m.indexOf(mx)) { var wx = larg(f(v), px(17), 700) + 8; tx(Math.max(z.x, Math.min(x + pm / 2 - wx / 2, z.x + z.w - wx)), yb - v * ke - px(17) * 1.4, wx, gras(v), px(17), "c"); } tx(x - 10, pied, pm - g + 20, noms[i], Math.max(15, sm), "c"); });
     trait(z.x - 8, yb, z.x + z.w, yb);
   }
   if (ht) anneesEnTexte(z, z.y + zh + ht * .4, nom, serie);
+}
+// Chaque mois à côté du même mois de l'année d'avant. Les montants sont sous les barres : au-dessus, on ne saurait pas de quelle année ils parlent.
+function moisCompares(z, m, nom, serie) {
+  var q = S.x.parMoisAvant, n = m.length, noms = S.x.mois || nomsMois(n), tous = m.concat(q), mx = plusGrand(tous.concat(1)), mn = Math.min(0, plusPetit(tous)), et = mx - mn, fort = m.indexOf(plusGrand(m)), dif = m.map(function (v, i) { return Math.round(v / 100) * 100 - Math.round(q[i] / 100) * 100; }), sans = function (t) { return t.replace(/[\s\u00a0\u202f]*€$/, ""); }, signe = function (v) { return v ? (v > 0 ? "+" + NB : "−" + NB) + sans(f(Math.abs(v))) : "0"; }, nu = function (v) { return sans(neg(v)); };
+  var gris = '<i class="pc-cle pc-gris2"></i>', bleu = '<i class="pc-cle pc-bleu"></i>', i;
+  if (tel) {
+    var hl = 24, ha = connus(serie).length > 1 ? px(17) * 1.5 * 4.2 : 0, zh = z.h - hl - ha, p = zh / n, we = plusGrand(dif.map(function (v) { return larg(signe(v), 15, 700); }).concat(larg("Écart", 15, 400))), wv = plusGrand(m.map(function (v) { return larg(nu(v), 15, 700); })), k = (z.w - 50 - wv - we - 18) / et, x0 = z.x + 46 - mn * k, xe = z.x + z.w - we, hb = Math.max(4, (p - 7) / 2);
+    tx(z.x, z.y - 4, 0, bleu + X_(lib(C0)) + NB + NB + " " + gris + X_(lib(C1)), 15); tx(xe, z.y - 4, we, "Écart", 15, "m d");
+    for (i = 0; i < n; i++) { var y = z.y + hl + i * p, c = y + (p - 5) / 2 - 10; B("n" + i, x0 + Math.min(q[i], 0) * k, y, Math.abs(q[i]) * k, hb, "gris2"); B(i === fort ? "H" : "m" + i, x0 + Math.min(m[i], 0) * k, y + hb, Math.abs(m[i]) * k, hb, m[i] < 0 ? "ambre" : "bleu"); tx(z.x, c, 46, noms[i], 15); tx(xe - wv - 8, c, wv, "<b>" + nu(m[i]) + "</b>", 15, "d"); tx(xe, c, we, signe(dif[i]), 15, "m d"); }
+    if (ha) anneesEnTexte(z, z.y + hl + zh + 8, nom, serie); return;
+  }
+  var s = px(17), gt = plusGrand([lib(C0), lib(C1), "Écart"].map(function (t) { return larg(t, s, 700); })) + s * 1.5 + 14, pm = (z.w - gt) / n, g = Math.min(18 * u, pm * .22), sv1 = taille(tous.map(nu).concat(dif.map(signe)), s, 11, 700, pm - 4), sm = taille(noms, s, 13, 500, pm), li = s * 1.42, an = connus(serie).length > 1 ? s * 1.7 : 0, hh = z.h - li * 4 - an - 10, ke = hh / et, yb = z.y + mx * ke, y1 = z.y + hh + 8, w = (pm - g) / 2, xg = z.x + gt;
+  [[bleu + "<b>" + X_(lib(C0)) + "</b>", ""], [gris + X_(lib(C1)), "m"], ["<b>Écart</b>", ""]].forEach(function (t, j) { tx(z.x, y1 + li * (j + 1), gt, t[0], s, t[1]); });
+  for (i = 0; i < n; i++) {
+    var x = xg + i * pm + g / 2;
+    B("n" + i, x, yb - Math.max(q[i], 0) * ke, w, Math.abs(q[i]) * ke, "gris2"); B(i === fort ? "H" : "m" + i, x + w, yb - Math.max(m[i], 0) * ke, w, Math.abs(m[i]) * ke, m[i] < 0 ? "ambre" : "bleu");
+    tx(xg + i * pm, y1, pm, noms[i], Math.max(14, sm), "c"); tx(xg + i * pm, y1 + li, pm, "<b>" + nu(m[i]) + "</b>", sv1, "c"); tx(xg + i * pm, y1 + li * 2, pm, nu(q[i]), sv1, "m c"); tx(xg + i * pm, y1 + li * 3, pm, "<b>" + signe(dif[i]) + "</b>", sv1, "c");
+  }
+  trait(xg - 8, yb, z.x + z.w, yb);
+  if (an) anneesEnTexte(z, z.y + z.h - s * 1.35, nom, serie);
 }
 function equipe() {
   var x = S.x, z = S.z, t = x.total, dir = x.dontDirigeantSaisi ? pr(x.dontDirigeantSaisi[C0], 0) : 0, R1 = [], R2 = [], n = 0, sr = x.serie || {}, an = connus(sr), s = px(18);
@@ -623,7 +641,7 @@ function calcul() {
   else h = "";
   if (x.id === "marge") h += "<p>" + T("Sur 100 € vendus : marge ÷ ventes × 100, arrondi.") + "</p>";
   if (x.id === "effets" && x.calcul) h += "<p>Ventes en plus ou en moins" + NB + ": au même reste sur 100" + NB + "€ qu’en " + X_(lib(C1)) + ". Puis ce qui reste sur 100" + NB + "€ passe au niveau de " + X_(lib(C0)) + ".</p>";
-  if (x.id === "ventes" && x.parMois && !(A.ventes && A.ventes.premierClient)) { var no = x.mois || nomsMois(x.parMois.length); h += "<h3>Mois par mois</h3><table>" + x.parMois.map(function (v, i) { return nul(v) ? "" : rang("", no[i], neg(v)); }).join("") + "</table>"; }
+  if (x.id === "ventes" && x.parMois && !(A.ventes && A.ventes.premierClient)) { var no = x.mois || nomsMois(x.parMois.length); var q = C1 && x.parMoisAvant; h += "<h3>Mois par mois</h3>" + (q ? "<p>" + X_(lib(C0)) + ", avec l’année " + X_(lib(C1)) + " et l’écart.</p>" : "") + "<table>" + x.parMois.map(function (v, i) { var e = q ? Math.round(v / 100) * 100 - Math.round(q[i] / 100) * 100 : 0; return nul(v) ? "" : rang("", no[i] + (q ? "<br><small>" + X_(lib(C1)) + NB + ": " + neg(q[i]) + ", écart " + (e > 0 ? "+" + NB + f(e) : neg(e)) + "</small>" : ""), neg(v)); }).join("") + "</table>"; }
   else if (an.length > 1 && !/^(ventes|effets)$/.test(x.id)) h += "<h3>D’une année à l’autre</h3><table>" + an.map(function (a) { return rang("", X_(lib(a)), neg(x.serie[a])); }).join("") + "</table>";
   return h;
 }

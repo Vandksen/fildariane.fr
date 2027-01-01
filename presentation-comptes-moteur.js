@@ -450,7 +450,7 @@
     var tresorerie = C.tenue === "tresorerie", verbe = G ? "vendu" : tresorerie ? "encaissé" : "facturé";
     if (sci) loyers();
     else if (!(x.ventes > 0)) absent("ventes", "Aucune vente dans cet exercice.");
-    else pose("ventes", "Vous avez " + verbe + " " + f(x.ventes) + (compare ? ecart(x.ventes, a.ventes) : ""), phraseVentes(), { serie: serie(function (m) { return m.plat.ventes; }), calcul: compare ? [calc("", (G ? "Ventes " : maj(verbe) + " en ") + lN, x.ventes), calc("−", (G ? "Ventes " : maj(verbe) + " en ") + lP, -a.ventes)] : [calc("", G ? "Ventes " + lN : maj(verbe) + " en " + lN, x.ventes)], total: compare ? x.ventes - a.ventes : x.ventes, parMois: n.parMois });
+    else pose("ventes", "Vous avez " + verbe + " " + f(x.ventes) + (compare ? ecart(x.ventes, a.ventes) : ""), phraseVentes(), { serie: serie(function (m) { return m.plat.ventes; }), calcul: compare ? [calc("", (G ? "Ventes " : maj(verbe) + " en ") + lN, x.ventes), calc("−", (G ? "Ventes " : maj(verbe) + " en ") + lP, -a.ventes)] : [calc("", G ? "Ventes " + lN : maj(verbe) + " en " + lN, x.ventes)], total: compare ? x.ventes - a.ventes : x.ventes, parMois: n.parMois, parMoisAvant: moisAvant() });
 
     // Marge et effets
     if (G || format === "BIC") {
@@ -540,13 +540,20 @@
       return qui + " a " + (perte ? "perdu " : "gagné ") + f(r) + (sci && x.impot > 0 && !perte ? ", impôt déduit" : "");
     }
     function reverse(t, long) { return /^r[ée]trocession/i.test(t) ? (long ? "Honoraires reversés à des confrères" : "Reversé à des confrères") : t; }
+    // Les mêmes mois de l'année d'avant : seulement si les deux exercices commencent le même mois et en comptent autant.
+    function moisAvant() { return compare && n.civils === p.civils && n.civils <= 12 && Math.floor(n.debut / 100) % 100 === Math.floor(p.debut / 100) % 100 ? p.parMois : null; }
     function phraseVentes() {
       var c = n.clients, k = c.premier, part = function (m, t) { var z = Math.round(m / t * 100); return z < 1 ? "moins de 1 %" : z + " %"; }, t = durees;
       if (k && Math.round(k.montant / c.total * 100) >= 1 && Math.round(k.montant / c.total * 100) < 100) {
         var av = p && !p.clients.plus && !p.clients.moins && p.clients.total > 0 && p.clients.classement.filter(function (z) { return z.cle === k.cle && z.montant > 0; })[0];
         t = (c.anonyme ? "Votre premier client fait " : k.nom + ", votre premier client, fait ") + part(k.montant, c.total) + " de ces ventes" + (!av ? "" : part(av.montant, p.clients.total) === part(k.montant, c.total) ? ", comme en " + lP : ", contre " + part(av.montant, p.clients.total) + " en " + lP) + "." + (t ? " " + t : "");
       } else {
-        var o = n.parMois.map(function (v, i) { return { v: v, i: i }; }).sort(function (y, z) { return z.v - y.v; }), m0 = Math.floor(n.debut / 100) % 100 - 1;
+        var o = n.parMois.map(function (v, i) { return { v: v, i: i }; }).sort(function (y, z) { return z.v - y.v; }), m0 = Math.floor(n.debut / 100) % 100 - 1, av2 = moisAvant();
+        if (av2) {
+          var d = o.map(function (z) { return { v: Math.round(z.v / 100) - Math.round(av2[z.i] / 100), i: z.i }; }).sort(function (y, z) { return z.v - y.v || y.i - z.i; }), dit = function (nom, z, signe) { return z.v * signe > 0 ? nom + " : " + MOIS[(m0 + z.i) % 12] + ", " + (signe > 0 ? "+ " : "− ") + milliers(Math.abs(z.v)) + " €." : ""; };
+          d = [dit("Plus forte hausse", d[0], 1), dit("Plus forte baisse", d[d.length - 1], -1)]; if (x.ventes < a.ventes) d.reverse(); d = d.filter(Boolean).join(" ");
+          if (d) return d + (t ? " " + t : "");
+        }
         if (n.mois > 5 && n.civils <= 12 && o[2].v > 0 && o[2].v > o[3].v) t = "Les mois les plus forts : " + liste(o.slice(0, 3).sort(function (y, z) { return y.i - z.i; }).map(function (z) { return MOIS[(m0 + z.i) % 12]; })) + "." + (t ? " " + t : "");
       }
       return t || (M.length > 1 ? "Montants hors taxes." : n.civils === n.mois ? "Montant hors taxes, sur " + nombre(n.mois) + " mois." : "Montant hors taxes.");

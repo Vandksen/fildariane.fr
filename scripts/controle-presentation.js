@@ -156,7 +156,7 @@ passe("montants aux centimes", ajoute(GB, [["707000", -33333], ["411000", 33333,
 // Production stockée : base « vendus ou produits », un seul effet quand le taux ne bouge pas.
 var ps = passe("production stockée", mini([["701000", -100000], ["512000", 100000], ["713000", -20000], ["355000", 20000], ["601000", 60000], ["512000", -60000]]), { format: "GENERAL", tenue: "tresorerie" }); verifie("marge sur 100 € vendus ou produits", [ecran(ps, "marge").surCent, /vendus ou produits/.test(ecran(ps, "marge").titre)], [[50, null], true]);
 // Tiers sans compte auxiliaire : part non prouvée, mois les plus forts à la place.
-var sansAux = passe("tiers sans auxiliaire", change(GB, function () { return { aux: "", auxLib: "" }; }), rb); verifie("tiers sans auxiliaire", [ecran(sansAux, "ventes").phrase, sansAux.donnees.annees[2026].ventes.partRattachee, sansAux.donnees.annees[2026].ventes.premierClient], ["Les mois les plus forts : octobre, novembre et décembre.", 0, null]);
+var sansAux = passe("tiers sans auxiliaire", change(GB, function () { return { aux: "", auxLib: "" }; }), rb); verifie("tiers sans auxiliaire", [ecran(sansAux, "ventes").phrase, sansAux.donnees.annees[2026].ventes.partRattachee, sansAux.donnees.annees[2026].ventes.premierClient], ["Plus forte hausse : octobre, + 8 000 €.", 0, null]);
 var demi = P.calcule(ajoute(GB, [["707000", -20000000], ["411000", 20000000]]), rb); vrai("premier client incertain : non cité", !/premier client/.test(ecran(demi, "ventes").phrase) && demi.donnees.annees[2026].ventes.partRattachee < 1);
 // À-nouveaux absents : repris de la clôture précédente, sinon la banque n'est pas montrée.
 var sansAN = GB.map(function (e, i) { return i ? e : Object.assign({}, e, { lignes: e.lignes.filter(function (l) { return !F.estAN(l); }) }); }), rep = passe("à-nouveaux repris", sansAN, rb); verifie("à-nouveaux repris : mêmes montants", releve(rep.donnees.annees[2026]), ATTENDUS.GENERAL_benefice[2]);
@@ -253,6 +253,11 @@ verifie("SCI : payé à la banque", [eIn.echeance, eIn.total, eIn.phrase], [1350
   var qp = ["OD", "20261231", [["139100", 1200], [c, -1200]]], e = f === "BIC" ? "retraits-banque" : "banque", o = { format: f, tenue: "tresorerie" };
   verifie(f + " : quote-part " + c, [[bq("0401", "131000", 20000), qp], [qp]].map(function (l) { return marches(un("quote-part " + f + c + l.length, [OUV, VT].concat(l), o), e, /^(Subvention|Stocks|Payé)/); }), [[["Subvention reçue", 20000]], []]);
 }); });
+// Mois comparés à ceux de l'année d'avant : mars 3 000 contre 5 000, mai 4 000 contre 1 500, juin − 200 contre 300.
+var mv = function (an, l) { return l.map(function (x) { return ["BQ", an + x[0] + "15", [["706000", -x[1]], ["512000", x[1]]]]; }); }, m26 = pose("20260101", "20261231", [an26([["512000", 6800], ["101300", -6800]])].concat(mv("2026", [["03", 3000], ["05", 4000], ["06", -200]])));
+var m25 = function (d) { return pose(d || "20250101", "20251231", mv("2025", [["03", 5000], ["05", 1500], ["06", 300]])); }, vm = function (r) { var e = ecran(r, "ventes"); return [e.parMoisAvant && e.parMoisAvant.map(function (v) { return v / 100; }), e.phrase]; };
+verifie("mois comparés à l'année d'avant", vm(passe("mois comparés", [m26, m25()], { format: "BIC", tenue: "tresorerie" })), [[0, 0, 5000, 0, 1500, 300, 0, 0, 0, 0, 0, 0], "Plus forte hausse : mai, + 2 500 €. Plus forte baisse : mars, − 2 000 €."]);
+verifie("année d'avant commencée en février : mois non comparés", vm(passe("mois non comparés", [m26, m25("20250201")], { format: "BIC", tenue: "tresorerie" }))[0], null);
 var j20 = un("début le 20 janvier", [["BQ", "20260120", [["512000", 5000], ["101300", -5000]]]].concat([2, 11, 12].map(function (k) { return bq(("0" + k).slice(-2) + "15", "706000", k * 100); })), SO, "20260120");
 verifie("du 20 janvier au 31 décembre : douze mois civils", [ecran(j20, "ventes").parMois.map(function (x) { return x / 100; }), j20.donnees.moisCivils, ecran(j20, "couverture").phrase], [[0, 200, 0, 0, 0, 0, 0, 0, 0, 0, 1100, 1200], { 2026: 12 }, "Du 20 janvier au 31 décembre."]);
 var cap = [OUV, VT, bq("0401", "101300", 1000), bq("0401", "455100", 50000)];
