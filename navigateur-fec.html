@@ -279,7 +279,7 @@ body:is(.grand-ecran, .fenetre-nav) .exercices > .btn { padding: 0 7px; } body:i
 body.fichier-lu main .conteneur > .lead, body.fichier-lu:not(.fichier-ouvert) main .conteneur > .panel { display: none; }
 body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre-nav) .nav-fec ~ *, body:is(.grand-ecran, .fenetre-nav) main ~ :not(dialog, #message-bref) { display: none; }
 /* Balance : seules les classes ont un fond */
-#balance tr.st td { background: transparent; font-size: 12px; font-weight: 600; color: var(--muted); }
+#balance tr.st td { font-size: 12px; }   /* même fond que le total de classe, en plus petit */
 #balance tr.st.seul { display: none; }
 #balance tr.tc td { background: var(--chip); }
 #balance tr:is(.st, .tc) td:first-child { color: transparent; }
@@ -337,7 +337,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   #balance td:nth-last-child(2):not([colspan]) { display: none; }
   #balance td:last-child:not([colspan]) { grid-area: 2 / 4; font-size: 13px; font-weight: 400; } #balance tr:not(.choisie) td:last-child { color: var(--muted); }
   #balance td:last-child:not([colspan], :empty)::before { content: "· "; } #balance td.pourcent:last-child:not(:empty)::after { content: " %"; }
-  #balance tr.tc { background: var(--chip); } #balance tr.tc td { background: none; }
+  #balance tr:is(.st, .tc) { background: var(--chip); } #balance tr:is(.st, .tc) td { background: none; }
   /* écriture en panneau bas */
   #vueCompte .ecriture:not([hidden]) { position: fixed; z-index: 44; left: 0; right: 0; bottom: 0; margin: 0; max-height: calc(60vh / var(--zoom)); overflow-y: auto; padding: 14px 14px 24px; background: var(--paper); border: 0; border-top: 1px solid var(--line); border-radius: 16px 16px 0 0; box-shadow: var(--ombre-bulle); }
   #vueCompte .ecriture h3 { padding-top: 6px; }
@@ -505,7 +505,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
               <tbody id="balance"></tbody>
             </table>
           </div>
-          <p class="legende">Solde positif, en bleu : débiteur ; négatif, en rouge : créditeur. Évolution % : hausse ou baisse du montant, sans tenir compte du signe. Écritures de clôture écartées. Cliquez sur un compte, ou choisissez-le avec les flèches ou <kbd>F7</kbd> / <kbd>F8</kbd> puis <kbd>Entrée</kbd>, pour ouvrir son grand livre. <kbd>Ctrl K</kbd> (<kbd>⌘K</kbd> sur Mac) cherche un compte, <kbd>F</kbd> passe en grand écran.</p>
+          <p class="legende">Solde positif, en bleu : débiteur ; négatif, en rouge : créditeur. Variation : mêmes couleurs, selon son signe. Évolution % : hausse ou baisse du montant, sans tenir compte du signe. Écritures de clôture écartées. Cliquez sur un compte, ou choisissez-le avec les flèches ou <kbd>F7</kbd> / <kbd>F8</kbd> puis <kbd>Entrée</kbd>, pour ouvrir son grand livre. <kbd>Ctrl K</kbd> (<kbd>⌘K</kbd> sur Mac) cherche un compte, <kbd>F</kbd> passe en grand écran.</p>
         </section>
 
         <!-- ---------- Contrôles de la sauvegarde ACDCompta ---------- -->
@@ -1071,7 +1071,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
       var tr = document.createElement("tr"); tr.className = niveau === "cl" ? "tc" : t.nb > 1 ? "st" : "st seul";   // « seul » : il répéterait la ligne du dessus
       td(tr, "-", "muet"); var c = td(tr, (niveau === "sc" ? "TOTAL SOUS-CLASSE " : "TOTAL CLASSE ") + cle); c.colSpan = 2;
       td(tr, mt(t.n), "droite" + sensDe(t.n)); td(tr, aP ? mt(t.p) : "", "droite" + sensDe(t.p));
-      td(tr, aP ? mt(t.n - t.p) : "", "droite"); tdPct(tr, t.n, t.p, aP);
+      td(tr, aP ? mt(t.n - t.p) : "", "droite" + (aP ? sensDe(t.n - t.p) : "")); tdPct(tr, t.n, t.p, aP);
       corps.appendChild(tr);
     }
     function ferme(niveau) { if (acc[niveau]) { ligneTotal(niveau, acc[niveau].cle, acc[niveau]); acc[niveau] = null; } }
@@ -1096,7 +1096,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
       var v = x.n - x.p;
       td(tr, mt(x.n, true), "droite" + sensDe(x.n));
       td(tr, aP ? mt(x.p, true) : "", "droite" + sensDe(x.p));
-      td(tr, aP && (x.n || x.p) ? mt(v) : "", "droite");
+      td(tr, aP && (x.n || x.p) ? mt(v) : "", "droite" + (aP ? sensDe(v) : ""));
       tdPct(tr, x.n, x.p, aP);
       tr.addEventListener("click", function () { choisi = x.compte; ouvreCompte(x.compte); });
       corps.appendChild(tr);
@@ -1105,7 +1105,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     if (actif && l.length) {
       var s = sansDoublon(l).reduce(function (a, x) { return { n: a.n + x.n, p: a.p + x.p }; }, { n: 0, p: 0 }), tf = document.createElement("tr"); tf.className = "tc";
       td(tf, "-", "muet"); td(tf, "TOTAL FILTRÉ (" + pluriel(l.length) + motFamilles(motsQuete()) + ")").colSpan = 2;
-      td(tf, mt(s.n), "droite" + sensDe(s.n)); td(tf, aP ? mt(s.p) : "", "droite" + sensDe(s.p)); td(tf, aP ? mt(s.n - s.p) : "", "droite"); tdPct(tf, s.n, s.p, aP);
+      td(tf, mt(s.n), "droite" + sensDe(s.n)); td(tf, aP ? mt(s.p) : "", "droite" + sensDe(s.p)); td(tf, aP ? mt(s.n - s.p) : "", "droite" + (aP ? sensDe(s.n - s.p) : "")); tdPct(tf, s.n, s.p, aP);
       corps.appendChild(tf);
     }
     if (document.activeElement !== $("filtreBalance")) $("filtreBalance").value = quete;
