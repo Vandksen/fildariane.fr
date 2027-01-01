@@ -33,7 +33,7 @@ Le dépôt est publié tel quel sur fildariane.fr à chaque push sur `main`.
 
 ## 40. Documentation de référence
 
-41. Source : dossier Google Drive `documentation.klaudette` (ID `1W3ryj_8Av04pPX8GFrdT3jk3pF_7WFts`). L'index `CLAUDE.md` de ce dossier se retrouve par recherche, jamais par un ID mémorisé ; les chapitres sont dans le sous-dossier `chapitres` (ID `1Y5X0JHBVHHXkkAwGb_xDObtZNsae0ZNX`).
+41. Source : dossier Google Drive `doc.klaudette` (ID `1W3ryj_8Av04pPX8GFrdT3jk3pF_7WFts`). L'index `CLAUDE.md` de ce dossier se retrouve par recherche, jamais par un ID mémorisé ; les chapitres sont dans le sous-dossier `chapitres` (ID `1Y5X0JHBVHHXkkAwGb_xDObtZNsae0ZNX`).
 42. Copies locales : `documentation/reference/`, avec le registre `_registre.md`. Le dossier `documentation/` est exclu du dépôt (`.gitignore`) : il n'est jamais publié sur le site.
 43. Avant d'utiliser une copie, lancer le contrôle de fraîcheur de la skill documentation-klaudette (section 50).
 
