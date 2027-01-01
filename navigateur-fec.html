@@ -47,7 +47,7 @@
 /* ---------- Tableaux ---------- */
 .grille-fec { max-height: calc(100vh - 230px); min-height: 260px; overflow: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--paper); }
 /* Balance et grand livre : largeur plafonnée, même en grand écran, pour que les montants restent près des libellés. */
-#vueBalance { max-width: 1040px; }
+#vueBalance { max-width: 1196px; }
 #vueCompte { max-width: 1200px; }
 .grille-fec table { width: 100%; border-collapse: collapse; font-size: 13px; }
 .grille-fec thead th { position: sticky; top: 0; z-index: 1; background: var(--chip); font-family: var(--mono); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; text-align: left; padding: 8px 8px; white-space: nowrap; }
@@ -93,17 +93,6 @@
 .fichiers-lus { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 0; padding: 0; list-style: none; }
 .fichiers-lus li { font-family: var(--mono); font-size: 12px; padding: 4px 10px; border-radius: 999px; background: var(--chip); overflow-wrap: anywhere; }
 /* ---------- Recherche d'un compte (Cmd+K / Ctrl+K) ---------- */
-.palette { width: min(640px, calc(100vw - 32px)); max-height: 70vh; padding: 0; border: 1px solid var(--line); border-radius: 14px; background: var(--paper); color: var(--ink); box-shadow: var(--ombre-bulle); margin-top: 12vh; }
-.palette::backdrop { background: var(--voile-fenetre); }
-.palette input { width: 100%; box-sizing: border-box; height: 54px; padding: 0 18px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--ink); font: inherit; font-size: 17px; outline: none; }
-.palette ul { list-style: none; margin: 0; padding: 6px; max-height: calc(70vh - 90px); overflow-y: auto; }
-.palette li { display: grid; grid-template-columns: 90px minmax(0, 1fr) auto; gap: 12px; align-items: baseline; padding: 9px 12px; border-radius: 8px; cursor: pointer; font-size: 14px; }
-.palette li .compte { font-family: var(--mono); font-size: 13px; }
-.palette li .cyc { font-family: var(--mono); font-size: 11px; color: var(--muted); }
-.palette li[aria-selected="true"] { background: var(--blue); color: var(--on-blue); font-weight: 600; }
-.palette li[aria-selected="true"] .cyc { color: var(--on-blue); }
-.palette .vide-palette { padding: 14px 18px; color: var(--muted); font-size: 14px; }
-.palette .pied-palette { padding: 8px 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
 /* « Fenêtre à part » prend la place, « Grand écran » se réduit à son icône et à sa touche F. */
 .btn.ghost.petit[data-a-part] { padding: 0 20px; font-size: 13px; }
 .btn.ghost.petit[data-grand-ecran] { padding: 0 9px; }
@@ -289,6 +278,11 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
 #balance tr.st.seul { display: none; }
 #balance tr.tc td { background: var(--chip); }
 #balance tr:is(.st, .tc) td:first-child { color: transparent; }
+/* Variation et évolution : un voile posé sur le fond de la ligne, pour les distinguer des soldes. Rien sans exercice N-1. */
+@media screen and (min-width: 821px) {
+  .avec-n1 #balance tr:not(.choisie) td:nth-last-child(-n+2):not([colspan]), .avec-n1 thead th:nth-last-child(-n+2) { background-image: linear-gradient(var(--voile-variation), var(--voile-variation)); }
+  .avec-n1 { --voile-variation: color-mix(in srgb, var(--ink) 6%, transparent); }
+}
 #balance tr.ligne:not(.choisie) td.compte, #balance tr.ligne:not(.choisie) td.compte * { color: var(--ink); }
 /* Détail des collectifs : une ligne par client ou fournisseur, au format des lignes de compte, code aligné sur les numéros */
 #balance td.lib { width: 60%; max-width: 0; white-space: nowrap; }
@@ -373,14 +367,15 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
 #resultats .cpt .nom { margin-left: 8px; font-family: var(--sans); font-size: 13px; }
 #resultats tr.tc td { position: sticky; bottom: 0; }
 /* ---------- Contrôles d'une sauvegarde ACDCompta ---------- */
-#ouvreControles, #chercheCompte, #ouvreRecherche { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 10px 14px; border: 0; border-radius: 12px; background: var(--chip); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
-:is(#ouvreControles, #chercheCompte, #ouvreRecherche) > span:nth-child(2) { flex: 1 1 auto; min-width: 0; }
-:is(#ouvreControles, #chercheCompte, #ouvreRecherche) > [data-icone] { display: flex; flex: none; }
-#chercheCompte, #ouvreRecherche { white-space: nowrap; }
+#ouvreControles, #ouvreRecherche { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 10px; border: 0; border-radius: 12px; background: var(--chip); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
+:is(#ouvreControles, #ouvreRecherche) > span:nth-child(2) { flex: 1 1 auto; min-width: 0; }
+:is(#ouvreControles, #ouvreRecherche) > [data-icone] { display: flex; flex: none; }
+#ouvreRecherche { white-space: nowrap; }
 /* Même étiquette de touche que les boutons du grand livre (.btn kbd) : contour bleu, sans fond. */
-#chercheCompte kbd { flex: none; margin: 0; background: transparent; border-color: currentColor; color: var(--blue-texte); opacity: .8; }
+#ouvreRecherche kbd { flex: none; margin: 0; background: transparent; border-color: currentColor; color: var(--blue-texte); opacity: .8; }
 #ouvreControles[hidden] { display: none; }
 :is(#ouvreControles, #ouvreRecherche)[aria-pressed="true"] { background: var(--blue); color: var(--on-blue); }
+#ouvreRecherche[aria-pressed="true"] kbd { color: inherit; }
 #ouvreControles .nb { font-family: var(--mono); font-size: 12px; }
 #titreControles { outline: none; }
 #cadreControles { display: flex; flex-direction: column; gap: 10px; }
@@ -406,7 +401,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   #cadreControles > * { flex: none; }
 }
 @media screen and (max-width: 820px) {
-  :is(#chercheCompte, #ouvreRecherche) { min-height: 48px; } #chercheCompte kbd { display: none; }
+  #ouvreRecherche { min-height: 48px; } #ouvreRecherche kbd { display: none; }
   #ouvreControles { min-height: 48px; }
   .criteres { grid-template-columns: repeat(2, minmax(0, 1fr)); } .criteres .crit:nth-child(4) { grid-column: 1 / -1; }
   .criteres :is(input, select) { height: 52px; font-size: calc(16px / var(--zoom)); }
@@ -470,7 +465,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
         <p>« Ouvrir ce FEC dans » transmet l'exercice affiché aux outils qui lisent un FEC.</p>
       </section>
       <section><h2>50. Aller plus vite au clavier</h2>
-        <p><kbd>Ctrl K</kbd> cherche un compte, <kbd>F7</kbd> et <kbd>F8</kbd> passent au compte précédent ou suivant, <kbd>F</kbd> ouvre le grand écran, <kbd>Échap</kbd> revient à la balance.</p>
+        <p><kbd>Ctrl K</kbd> cherche une écriture, <kbd>F7</kbd> et <kbd>F8</kbd> passent au compte précédent ou suivant, <kbd>F</kbd> ouvre le grand écran, <kbd>Échap</kbd> revient à la balance.</p>
       </section>
       <section><h2>60. Terminer</h2>
         <p>Supprimez le fichier .cds de votre poste : il contient toute la comptabilité du client.</p>
@@ -514,8 +509,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
           <button class="btn ghost petit" id="exoSuivant" type="button" ></button>
         </div>
         <button id="ouvreControles" type="button" aria-pressed="false" title="Les écritures comparées aux déclarations de TVA, relevés, emprunts et immobilisations de la sauvegarde ACDCompta : ce qui ne concorde pas" hidden><span data-icone="alerte"></span><span>Écarts à vérifier</span><span class="nb" id="nbControles"></span></button>
-        <button id="chercheCompte" data-chercher type="button" title="Rechercher un compte (Cmd+K ou Ctrl+K)"><span data-icone="loupe"></span><span>Rechercher un compte</span><kbd class="touche-k">Ctrl K</kbd></button>
-        <button id="ouvreRecherche" type="button" aria-pressed="false"><span data-icone="loupe"></span><span>Rechercher une écriture</span></button>
+        <button id="ouvreRecherche" type="button" aria-pressed="false" title="Rechercher une écriture (Cmd+K ou Ctrl+K)"><span data-icone="loupe"></span><span>Rechercher une écriture</span><kbd class="touche-k">Ctrl K</kbd></button>
         <nav class="cycles" id="cycles" aria-label="Cycles de révision"></nav>
       </div>
 
@@ -545,7 +539,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
               <tbody id="balance"></tbody>
             </table>
           </div>
-          <p class="legende">Solde positif, en bleu : débiteur ; négatif, en rouge : créditeur. Variation : mêmes couleurs, selon son signe. Évolution % : hausse ou baisse du montant, sans tenir compte du signe. Écritures de clôture écartées. Cliquez sur un compte, ou choisissez-le avec les flèches ou <kbd>F7</kbd> / <kbd>F8</kbd> puis <kbd>Entrée</kbd>, pour ouvrir son grand livre. <kbd>Ctrl K</kbd> (<kbd>⌘K</kbd> sur Mac) cherche un compte, <kbd>F</kbd> passe en grand écran.</p>
+          <p class="legende">Solde positif, en bleu : débiteur ; négatif, en rouge : créditeur. Variation : mêmes couleurs, selon son signe. Évolution % : hausse ou baisse du montant, sans tenir compte du signe. Écritures de clôture écartées. Cliquez sur un compte, ou choisissez-le avec les flèches ou <kbd>F7</kbd> / <kbd>F8</kbd> puis <kbd>Entrée</kbd>, pour ouvrir son grand livre. <kbd>Ctrl K</kbd> (<kbd>⌘K</kbd> sur Mac) cherche une écriture, <kbd>F</kbd> passe en grand écran.</p>
         </section>
 
         <!-- ---------- Recherche dans toute la comptabilité ---------- -->
@@ -655,11 +649,6 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   </div>
 </main>
 
-<dialog class="palette" id="palette" aria-label="Rechercher un compte">
-  <input id="champPalette" type="search" autocomplete="off" spellcheck="false" placeholder="Numéro de compte, libellé, client ou fournisseur" aria-controls="listePalette" aria-autocomplete="list" aria-label="Numéro de compte ou libellé">
-  <ul id="listePalette" role="listbox" aria-label="Comptes trouvés"></ul>
-  <p class="pied-palette"><kbd>↑</kbd> <kbd>↓</kbd> pour choisir, <kbd>Entrée</kbd> pour ouvrir le grand livre, <kbd>Échap</kbd> pour fermer</p>
-</dialog>
 
 <footer class="site-footer">
   <div class="conteneur">
@@ -1068,6 +1057,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   }
 
   // Filtre de la balance : chaque mot est cherché au début du numéro de compte ou du code du tiers, et dans le libellé.
+  function simple(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
   function motsQuete() { return simple(quete).trim().split(/\s+/).filter(Boolean); }
   // Mots courants (1.246.0) : ils désignent une famille de comptes, au singulier comme au pluriel. « seul » : la famille et rien
   // d'autre, pour que le total soit celui des ventes ou des charges ; sinon, les libellés qui portent le mot s'y ajoutent.
@@ -1134,6 +1124,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     $("thSoldeN").textContent = "Solde " + (exos[0] ? anneeDe(exos[0]) || "N" : "N");
     $("thSoldeP").textContent = aP ? "Solde " + (anneeDe(exos[1]) || "N-1") : "Solde N-1";
     var reserves = reservesN1();
+    $("cadreBalance").classList.toggle("avec-n1", !!exos[1]);
     $("repereN1").textContent = reserves.join(" "); $("repereN1").hidden = !reserves.length;
     corps.style.setProperty("--annee-p", aP ? '"' + anneeDe(exos[1]) + ' : "' : '""');   // téléphone : l'année devant le solde N-1
     var acc = { sc: null, cl: null };
@@ -1941,7 +1932,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   $("precedent").addEventListener("click", function () { voisin(-1); });
   $("suivant").addEventListener("click", function () { voisin(1); });
   document.addEventListener("keydown", function (e) {
-    if ($("palette").open || $("vueCompte").hidden && !surControles && !surRecherche) return;
+    if ($("vueCompte").hidden && !surControles && !surRecherche) return;
     var saisie = e.target.closest && e.target.closest("input, textarea, select");
     if (e.key === "Escape" && !saisie) echap(e);
     else if (surControles || surRecherche) return;
@@ -1963,72 +1954,17 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     if (cible) cible.focus();
   });
 
-  // ---------- Recherche d'un compte : Cmd+K (Mac) ou Ctrl+K ----------
-  // Sur cette page, le raccourci ouvre la recherche des comptes plutôt que celle du menu (« / » reste
-  // pour le menu). Écouté sur window en capture, donc avant le raccourci général de commun.js.
-  var MAX_PALETTE = 50, trouves = [], rangPalette = 0;
-  function simple(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
-  function cherche(q) {
-    q = simple(q).trim();
-    if (!q) return comptes.filter(function (x) { return !x.tiers; }).slice(0, MAX_PALETTE);
-    var mots = q.split(/\s+/), debut = [], dedans = [], tiers = [];
-    comptes.forEach(function (x) {
-      var lib = simple(x.libelle);
-      if (x.tiers) { if (mots.every(function (m) { return lib.indexOf(m) !== -1 || simple(x.aux).indexOf(m) === 0; })) tiers.push(x); }
-      else if (x.compte.indexOf(q.replace(/\s/g, "")) === 0) debut.push(x);
-      else if (mots.every(function (m) { return lib.indexOf(m) !== -1 || x.compte.indexOf(m) === 0; })) dedans.push(x);
-    });
-    return debut.concat(dedans, tiers).slice(0, MAX_PALETTE);
-  }
-  function dessinePalette() {
-    var ul = $("listePalette");
-    trouves = cherche($("champPalette").value);
-    rangPalette = Math.min(rangPalette, Math.max(trouves.length - 1, 0));
-    ul.textContent = "";
-    if (!trouves.length) { var v = document.createElement("li"); v.className = "vide-palette"; v.textContent = exos.length ? "Aucun compte trouvé." : "Ouvrez une comptabilité dans le menu."; v.setAttribute("aria-disabled", "true"); ul.appendChild(v); return; }
-    trouves.forEach(function (x, k) {
-      var li = document.createElement("li");
-      li.id = "palette-" + k; li.setAttribute("role", "option"); li.setAttribute("aria-selected", String(k === rangPalette));
-      var a = document.createElement("span"); a.className = "compte"; a.textContent = x.tiers ? x.aux || x.tiers : x.compte; if (x.tiers) a.title = (motTiers(x.tiers) === "client" ? "Client" : "Fournisseur") + " du compte " + x.tiers;
-      var b = document.createElement("span"); b.textContent = x.libelle || "sans intitulé";
-      var c = document.createElement("span"); c.className = "cyc"; c.textContent = x.cycle;
-      li.appendChild(a); li.appendChild(b); li.appendChild(c);
-      li.addEventListener("mousemove", function () { if (rangPalette !== k) { rangPalette = k; marquePalette(); } });
-      li.addEventListener("click", function () { rangPalette = k; ouvreTrouve(); });
-      ul.appendChild(li);
-    });
-    marquePalette();
-  }
-  function marquePalette() {
-    Array.prototype.forEach.call($("listePalette").querySelectorAll("li[role=option]"), function (li, k) { li.setAttribute("aria-selected", String(k === rangPalette)); if (k === rangPalette) li.scrollIntoView({ block: "nearest" }); });
-    $("champPalette").setAttribute("aria-activedescendant", trouves.length ? "palette-" + rangPalette : "");
-  }
-  function ouvrePalette() {
-    var d = $("palette");
-    if (!d.open) d.showModal();
-    $("champPalette").value = ""; rangPalette = 0; dessinePalette();
-    $("champPalette").focus();
-  }
-  function ouvreTrouve() {
-    var x = trouves[rangPalette];
-    if (!x) return;
-    $("palette").close();
-    // Le cycle du compte devient le cycle choisi : Précédent et Suivant restent dans ce cycle.
-    ouvreCompte(x.compte, x.cycle);
-  }
-  $("champPalette").addEventListener("input", function () { rangPalette = 0; dessinePalette(); });
-  $("champPalette").addEventListener("keydown", function (e) {
-    if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); if (trouves.length) { rangPalette = (rangPalette + (e.key === "ArrowDown" ? 1 : -1) + trouves.length) % trouves.length; marquePalette(); } }
-    else if (e.key === "Enter") { e.preventDefault(); ouvreTrouve(); }
-  });
-  $("palette").addEventListener("click", function (e) { if (e.target === $("palette")) $("palette").close(); });
-  Array.prototype.forEach.call(document.querySelectorAll("[data-chercher]"), function (b) { b.addEventListener("click", ouvrePalette); });
+  // ---------- Rechercher une écriture : Cmd+K (Mac) ou Ctrl+K ----------
+  // Sur cette page, le raccourci ouvre la recherche des écritures plutôt que celle du menu (« / » reste
+  // pour le menu). Écouté sur window en capture, donc avant le raccourci général de commun.js. Un compte se cherche
+  // dans le filtre de la balance.
   if (/Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent)) Array.prototype.forEach.call(document.querySelectorAll(".touche-k"), function (k) { k.textContent = "⌘K"; });
   window.addEventListener("keydown", function (e) {
     var touche = (e.key || "").toLowerCase();
     if (!(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || (touche !== "k" && e.code !== "KeyK")) return;
     e.preventDefault(); e.stopImmediatePropagation(); e.stopPropagation();
-    if ($("palette").open) $("palette").close(); else ouvrePalette();
+    if (document.querySelector("dialog[open]")) return;
+    if (!surRecherche) $("ouvreRecherche").click(); else { $("rechLibelle").focus({ preventScroll: true }); $("rechLibelle").select(); }
   }, true);
 
   // ---------- Grand livre envoyé vers les autres outils (champ « source ») ----------
@@ -2189,7 +2125,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   Array.prototype.forEach.call(document.querySelectorAll("[data-grand-ecran]"), function (b) { b.insertAdjacentHTML("afterbegin", M.icone("pleinEcran", 16)); b.addEventListener("click", function () { grandEcran(); }); });
   document.addEventListener("fullscreenchange", function () { if (!document.fullscreenElement && document.body.classList.contains("grand-ecran")) grandEcran(false); });
   document.addEventListener("keydown", function (e) {
-    if ((e.key !== "f" && e.key !== "F") || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || $("palette").open) return;
+    if ((e.key !== "f" && e.key !== "F") || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented) return;
     var c = e.target;
     if (c && (c.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(c.tagName))) return;
     e.preventDefault(); grandEcran();
