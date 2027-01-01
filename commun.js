@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.253.6";
+  var VERSION = "1.254.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -28,25 +28,25 @@ window.MiniOutils = (function () {
     document: { nom: "Document", aide: "Il lit un document déposé : PDF, scan ou photo." }
   };
 
-  // Catégorie « Outils de production » du menu : écritures courantes de la tenue.
-  // Catégorie « Onboarding » : arrivée d'un nouveau client (courrier de résiliation de la mission du
+  // Catégorie « Tenue » du menu : écritures courantes de la tenue.
+  // Catégorie « Mission » (ancienne « Onboarding ») : arrivée d'un nouveau client (courrier de résiliation de la mission du
   // confrère, puis reprise du dossier auprès de lui), dans l'ordre où le cabinet les envoie.
   var ONBOARDING = [
-    { fichier: "resiliation-mission.html", nom: "Résiliation de mission", type: "calcul", nouveau: "2026-12-15", mots: "resiliation resilier mission lettre de mission expert comptable courrier recommande preavis fin tva paie dsn changement cabinet" },
-    { fichier: "reprise-dossier.html", nom: "Reprise de dossier", type: "calcul", nouveau: "2026-12-15", mots: "reprise dossier nouveau client confrere precedent expert comptable lettre de mission mail fec deontologie 163 relance ics" }
+    { fichier: "resiliation-mission.html", nom: "Résiliation de mission", type: "calcul", nouveau: "2026-12-15", mots: "onboarding resiliation resilier mission lettre de mission expert comptable courrier recommande preavis fin tva paie dsn changement cabinet" },
+    { fichier: "reprise-dossier.html", nom: "Reprise de dossier", type: "calcul", nouveau: "2026-12-15", mots: "onboarding reprise dossier nouveau client confrere precedent expert comptable lettre de mission mail fec deontologie 163 relance ics" }
   ];
   // Pour ajouter un outil : une ligne ici, à sa place dans l'ordre d'affichage.
   // « sous » : sous-menu de la catégorie (titre dans le menu et sur l'accueil), dans toutes les
-  // catégories sauf Onboarding ; les outils d'un même sous-menu se suivent.
+  // catégories sauf Mission ; les outils d'un même sous-menu se suivent.
   var PRODUCTION = [
     { fichier: "extournes.html", nom: "Extournes", sous: "Écritures courantes", type: "detail", mots: "contre-passation ouverture inventaire reprise extourne 4081 4181 4686 4687" },
     { fichier: "abo-mensuel.html", nom: "Abonnement mensuel", sous: "Écritures courantes", type: "calcul", mots: "abonnement charges constatees avance cca 486 etalement loyer 613 pca 487" },
     // Ex-Cutoff : étale les charges et produits lus dans un FEC (comptes 4886 et 4887) ; reprend « Cutter » (anciens-outils).
     { fichier: "cutoff.html", nom: "Abonnement sur FEC", sous: "Écritures courantes", type: "detail", nouveau: "2026-12-24", mots: "abonnement cutoff cut-off cutter etalement etaler charges periodiques produits periode 4886 fec tableau de bord dashboard" },
-    { fichier: "loyer-bureau.html", nom: "Loyer du bureau à domicile", sous: "Dirigeant", type: "calcul", mots: "domicile loyer quote-part bureau" },
-    { fichier: "rem-gerance.html", nom: "Rémunération gérance", sous: "Dirigeant", type: "calcul", mots: "gerant remuneration 644 108 compte courant 455 salaires dirigeant" },
-    { fichier: "indemnites-km.html", nom: "Indemnités kilométriques", sous: "Dirigeant", type: "calcul", mots: "ik km kilometres kilometriques bareme frais vehicule deplacement 6251 voiture dirigeant" },
-    { fichier: "cotisations-urssaf.html", nom: "Cotisations Urssaf", sous: "Dirigeant", type: "document", nouveau: "2026-12-14", mots: "urssaf cotisations sociales regularisation provisionnelles definitives artiste auteur tns csg crds cfp 431 646 6378" },
+    { fichier: "loyer-bureau.html", nom: "Loyer du bureau à domicile", sous: "Charges du dirigeant", type: "calcul", mots: "domicile loyer quote-part bureau" },
+    { fichier: "rem-gerance.html", nom: "Rémunération gérance", sous: "Charges du dirigeant", type: "calcul", mots: "gerant remuneration 644 108 compte courant 455 salaires dirigeant" },
+    { fichier: "indemnites-km.html", nom: "Indemnités kilométriques", sous: "Charges du dirigeant", type: "calcul", mots: "ik km kilometres kilometriques bareme frais vehicule deplacement 6251 voiture dirigeant" },
+    { fichier: "cotisations-urssaf.html", nom: "Cotisations Urssaf", sous: "Charges du dirigeant", type: "document", nouveau: "2026-12-14", mots: "urssaf cotisations sociales regularisation provisionnelles definitives artiste auteur tns csg crds cfp 431 646 6378" },
     { fichier: "import-banque.html", nom: "Import banque", sous: "Banque", type: "detail", mots: "releve banque 512 csv import rapprochement bancaire" },
     { fichier: "releve-carte.html", nom: "Relevé de carte différée", sous: "Banque", type: "document", nouveau: "2026-12-15", mots: "releve carte bancaire cb debit differe 467 467cb 467relcb paiements carte regroupement banque" }
   ];
@@ -61,9 +61,9 @@ window.MiniOutils = (function () {
     { fichier: "revue-tiers.html", nom: "Revue assistée des tiers", sous: "Révision", type: "detail", pro: true, mots: "401 411 lettrage fournisseurs clients balance agee" },
     { fichier: "points-suspens.html", nom: "Points en suspens", sous: "Révision", type: "calcul", nouveau: "2026-12-13", mots: "compte d'attente 471 lps points en suspens pieces manquantes liste client bilan tenue cycles relance pdf mail" },
     { fichier: "resultat-exceptionnel.html", nom: "Résultat exceptionnel", sous: "Révision", type: "calcul", nouveau: "2026-12-30", mots: "67 77 79 exceptionnel transfert de charges nouveau pcg comptes supprimes 671 675 771 775 777 791 658 678 778 reclassement cession penalites degrevement subvention fec" },
-    { fichier: "reunion-synthese.html", nom: "Réunion de synthèse", sous: "Révision", type: "calcul", pro: true, nouveau: "2026-12-18", mots: "reunion synthese revue dossier actions todo decisions client recap mail equipe bilan" },
-    { fichier: "note-synthese.html", nom: "Note de synthèse", sous: "Révision", type: "calcul", nouveau: "2026-12-18", mots: "note synthese revue dossier bilan points saillants associe visa enjeux bibliotheque sujets" },
-    { fichier: "juridique-annuel.html", nom: "Juridique annuel", sous: "Juridique", type: "calcul", nouveau: "2026-12-19", mots: "juridique annuel approbation des comptes ago assemblee generale pv proces verbal affectation resultat dividendes reserve legale capitaux propres comptes courants associes 455" }
+    { fichier: "reunion-synthese.html", nom: "Réunion de synthèse", sous: "Restitution", type: "calcul", pro: true, nouveau: "2026-12-18", mots: "reunion synthese revue dossier actions todo decisions client recap mail equipe bilan" },
+    { fichier: "note-synthese.html", nom: "Note de synthèse", sous: "Restitution", type: "calcul", nouveau: "2026-12-18", mots: "note synthese revue dossier bilan points saillants associe visa enjeux bibliotheque sujets" },
+    { fichier: "juridique-annuel.html", nom: "Juridique annuel", sous: "Restitution", type: "calcul", nouveau: "2026-12-19", mots: "juridique annuel approbation des comptes ago assemblee generale pv proces verbal affectation resultat dividendes reserve legale capitaux propres comptes courants associes 455" }
   ];
   // Catégorie « Fiscalité » : TVA, avantages, véhicules et taxes annuelles (ancienne catégorie « Taxes » comprise).
   var FISCALITE = [
@@ -87,7 +87,7 @@ window.MiniOutils = (function () {
     { fichier: "recommandations.html", nom: "Recommandations", sous: "Dirigeant", pro: true, mots: "recommandations conseil mail cartes cheques vacances cesu prefinance prevoyance dirigeant", nouveau: "2026-12-10" },
     { fichier: "transmission.html", nom: "Valorisation et transmission", sous: "Dirigeant", type: "calcul", pro: true, mots: "evaluation cession valorisation titres" },
     { fichier: "tableau-flux-tresorerie.html", nom: "Tableau de flux de trésorerie", sous: "Trésorerie", type: "calcul", nouveau: "2026-12-31", mots: "ou est passe l argent tft tresorerie resultat banque benefice variation passage cascade flux financement bfr besoin fonds de roulement clients stocks fournisseurs emprunts associes dividendes fec client explication" },
-    { fichier: "penalites-retard.html", nom: "Pénalités de retard", sous: "Recouvrement", type: "calcul", mots: "interets moratoires retard paiement 40 indemnite forfaitaire recouvrement" }
+    { fichier: "penalites-retard.html", nom: "Pénalités de retard", sous: "Trésorerie", type: "calcul", mots: "interets moratoires retard paiement 40 indemnite forfaitaire recouvrement" }
   ];
   var OUTILS = ONBOARDING.concat(PRODUCTION, CLOTURE, FISCALITE, CONSEIL);
   // Outils retirés du site mais gardés pour un usage en local : absents du menu et de l'accueil,
@@ -1356,8 +1356,8 @@ window.MiniOutils = (function () {
       '<a class="entree" href="dossiers.html"' + (page === "dossiers.html" ? ' aria-current="page"' : '') +
       ' title="Mes dossiers : enregistrements gardés sur ce poste"><span class="num">' + ICONE_DOSSIERS + '</span><span class="lib">Mes dossiers</span></a></div>' +
       '</div>' +
-      rubrique("onboarding", "Onboarding", entreesOutils(ONBOARDING), "outil") +
-      rubrique("production", '<span class="long">Outils de </span><span class="court">production</span>', entreesOutils(PRODUCTION), "outil") +
+      rubrique("onboarding", "Mission", entreesOutils(ONBOARDING), "outil") +
+      rubrique("production", "Tenue", entreesOutils(PRODUCTION), "outil") +
       rubrique("cloture", "Clôture", entreesOutils(CLOTURE), "outil") +
       rubrique("fiscalite", "Fiscalité", entreesOutils(FISCALITE), "outil") +
       rubrique("conseil", "Conseil", entreesOutils(CONSEIL), "outil") +
@@ -1384,9 +1384,9 @@ window.MiniOutils = (function () {
       ' title="Kit de communication"><span class="num">' + ICONE_GOODIES + '</span>' +
       '<span class="lib">Kit de communication</span></a>') + '</div>' +
       // Réglages (depuis 1.151.20) : dans le bandeau, un bouton à part, après « À propos », qui ouvre
-      // l'apparence et le rangement des outils ; dans le menu de gauche, un menu replié en fin de liste.
+      // l'apparence et l'écran de veille ; dans le menu de gauche, un menu replié en fin de liste.
       '<h2 class="titre-site titre-reglages"><button type="button" class="rubrique" data-cle="reglages" aria-expanded="false" aria-controls="rubrique-reglages" ' +
-      'aria-label="Réglages : apparence et rangement des outils" title="Réglages : apparence et rangement des outils">' + ICONE_REGLAGES + '</button></h2>' +
+      'aria-label="Réglages : apparence et écran de veille" title="Réglages : apparence et écran de veille">' + ICONE_REGLAGES + '</button></h2>' +
       '<div class="groupe libres" id="rubrique-reglages" hidden>' +
       // Réglages : toujours affiché, même sans le bouton d'installation (masqué dans l'application), pour l'apparence.
       '<div class="sous-menu pliable sous-menu-reglages" role="group" aria-label="Réglages">' + pli("Réglages") +
@@ -1398,10 +1398,6 @@ window.MiniOutils = (function () {
       '<button type="button" data-apparence="clair" aria-label="Clair" title="Clair">' + icone("soleil", 16) + '</button>' +
       '<button type="button" data-apparence="sombre" aria-label="Sombre" title="Sombre">' + icone("lune", 16) + '</button>' +
       '<button type="button" data-apparence="" aria-label="Auto : comme l\u2019ordinateur" title="Auto : comme l\u2019ordinateur"><span class="mot-auto">AUTO</span></button></span></div>' +
-      // Rangement des outils dans le menu : par catégorie (défaut) ou dans l'ordre du cycle comptable.
-      '<div class="choix-apparence choix-tri" role="group" aria-label="Ranger les outils"><span>Ranger les outils</span><span class="apparence-boutons">' +
-      '<button type="button" data-tri="" title="Par catégorie : Production, Clôture, Fiscalité…">Catégories</button>' +
-      '<button type="button" data-tri="cycle" title="Dans l’ordre du cycle comptable : de la mission à la restitution">Cycle</button></span></div>' +
       // Écran de veille (1.194.0) : l'animation de l'ouverture, en plein écran, sans barre et sans fin.
       '<button type="button" class="entree" id="entree-veille" title="Ariane et les tâches comptables, en plein écran, jusqu’à un clic ou une touche"><span class="num">' + icone("lune", 14) +
       '</span><span class="lib">Écran de veille</span></button></div>' +
@@ -1441,87 +1437,8 @@ window.MiniOutils = (function () {
     marqueHorsCabinet(nav);
     marqueReserves(nav);
     if (nav.querySelector("#rubrique-plus .rubrique.ici")) nav.querySelector('.rubrique[data-cle="plus"]').classList.add("ici");
-    // Rangement des outils : par catégorie (le menu tel que construit ci-dessus) ou dans l'ordre du
-    // cycle comptable d'un dossier. Les entrées existantes sont déplacées, pas recréées : pastilles,
-    // marques et écouteurs du menu restent valables, et l'outil ouvert ne perd rien de sa saisie.
-    var CLE_TRI = "mini-outils-tri-menu";
-    var CYCLE = [
-      ["c-mission", "Mission", [["", ["resiliation-mission.html", "reprise-dossier.html"]]]],
-      ["c-tenue", "Tenue", [["Banque", ["import-banque.html", "releve-carte.html", "dates-week-end.html"]],
-        ["Écritures courantes", ["extournes.html", "abo-mensuel.html", "cutoff.html"]],
-        ["Dirigeant", ["loyer-bureau.html", "rem-gerance.html", "indemnites-km.html", "cotisations-urssaf.html"]],
-        ["TVA", ["recap-ca3.html", "tva-avantages-nature.html", "marchand-de-biens.html", "regularisation-tva.html"]]]],
-      ["c-cloture", "Clôture", [["Écritures d'inventaire", ["fnp.html", "interets-courus.html", "decomposition-immeuble.html", "subventions.html", "revalorisation-loyer.html", "avantage-nature.html", "plafond-vehicule.html"]],
-        ["Révision", ["navigateur-fec.html", "analyse-achats.html", "combinaisons.html", "revue-tiers.html", "points-suspens.html", "resultat-exceptionnel.html"]]]],
-      ["c-minotaure", "Minotaure", [["", ["minotaure.html", "minotaure.html#controles"]]]],
-      ["c-liasse", "Liasse", [["Impôts et taxes", ["tva-annee.html", "tvs.html", "medecins-secteur1.html", "taxes-marque.html", "plus-values-is.html"]], ["Location", ["lmnp.html", "tableau-2072.html"]]]],
-      ["c-restitution", "Restitution", [["", ["note-synthese.html", "reunion-synthese.html", "juridique-annuel.html"]]]],
-      ["c-conseil", "Conseil", [["Dirigeant", ["remuneration-dirigeant.html", "recommandations.html", "transmission.html"]], ["Trésorerie", ["tableau-flux-tresorerie.html"]], ["Recouvrement", ["penalites-retard.html"]]]]
-    ];
-    // Plan par catégorie, relevé sur le menu construit : titres et sous-menus tels quels.
-    var CATEGORIES = Array.prototype.map.call(nav.querySelectorAll("h2.outil .rubrique"), function (b) {
-      var groupe = $("rubrique-" + b.getAttribute("data-cle")), plan = [];
-      Array.prototype.forEach.call(groupe.querySelectorAll("a.entree"), function (a) {
-        var sm = a.closest(".sous-menu"), titre = sm ? sm.getAttribute("aria-label") : "";
-        if (!plan.length || plan[plan.length - 1][0] !== titre) plan.push([titre, []]);
-        plan[plan.length - 1][1].push(a.getAttribute("href"));
-      });
-      return [b.getAttribute("data-cle"), b.firstElementChild.innerHTML, plan];
-    });
-    var range = function (plan) {
-      var entrees = {}, reste = [];
-      Array.prototype.forEach.call(nav.querySelectorAll("h2.outil + .groupe a.entree"), function (a) { entrees[a.getAttribute("href")] = a; });
-      var ancre = nav.querySelector("h2.outil");
-      var html = plan.map(function (r) {
-        return '<h2 class="outil"><button type="button" class="rubrique" data-cle="' + r[0] + '" aria-expanded="false" aria-controls="rubrique-' + r[0] +
-          '"><span>' + r[1] + '</span>' + CHEVRON + '</button></h2><div class="groupe outil" id="rubrique-' + r[0] + '" hidden></div>';
-      }).join("");
-      var anciens = Array.prototype.slice.call(nav.querySelectorAll("h2.outil, .groupe.outil"));
-      ancre.insertAdjacentHTML("beforebegin", html);
-      plan.forEach(function (r) {
-        var groupe = $("rubrique-" + r[0]);
-        r[2].forEach(function (g) {
-          var cible = groupe;
-          if (g[0]) {
-            cible = document.createElement("div");
-            cible.className = "sous-menu";
-            cible.setAttribute("role", "group");
-            cible.setAttribute("aria-label", g[0]);
-            cible.innerHTML = '<span class="sous-menu-titre" aria-hidden="true">' + g[0] + '</span>';
-            groupe.appendChild(cible);
-          }
-          g[1].forEach(function (f) { var a = entrees[f]; if (a) { a.classList.toggle("entree-sous", !!g[0]); cible.appendChild(a); delete entrees[f]; } });
-        });
-      });
-      // Outil absent du plan (ajouté plus tard au site) : il reste visible, en fin de la dernière catégorie.
-      for (var f in entrees) reste.push(entrees[f]);
-      if (reste.length) reste.forEach(function (a) { a.classList.remove("entree-sous"); $("rubrique-" + plan[plan.length - 1][0]).appendChild(a); });
-      anciens.forEach(function (n) { n.remove(); });
-      // La catégorie de la page affichée est marquée et dépliée, comme à la construction du menu.
-      var ici = nav.querySelector('.groupe.outil a[aria-current="page"]');
-      if (ici) {
-        var g = ici.closest(".groupe.outil"), b = nav.querySelector('.rubrique[data-cle="' + g.id.replace(/^rubrique-/, "") + '"]');
-        b.classList.add("ici");
-        b.setAttribute("aria-expanded", "true");
-        g.hidden = false;
-      }
-    };
-    var triChoisi = function () { try { return localStorage.getItem(CLE_TRI) === "cycle" ? "cycle" : ""; } catch (e) { return ""; } };
-    var majTri = function () {
-      Array.prototype.forEach.call(nav.querySelectorAll(".choix-tri button"), function (b) { b.setAttribute("aria-pressed", String(b.getAttribute("data-tri") === triChoisi())); });
-    };
-    nav.addEventListener("click", function (e) {
-      var b = e.target.closest && e.target.closest(".choix-tri button");
-      if (!b || b.getAttribute("data-tri") === triChoisi()) return;
-      try { if (b.getAttribute("data-tri")) localStorage.setItem(CLE_TRI, "cycle"); else localStorage.removeItem(CLE_TRI); } catch (er) {}
-      var r = $("recherche-menu");
-      if (r && r.value) { r.value = ""; r.dispatchEvent(new Event("input", { bubbles: true })); }
-      range(triChoisi() ? CYCLE : CATEGORIES);
-      marqueReserves(nav);
-      majTri();
-    });
-    if (triChoisi()) { range(CYCLE); marqueReserves(nav); }
-    majTri();
+    // Un seul rangement des outils, par catégorie (depuis 1.254.0) : l'ancien choix « Cycle » gardé sur le poste est effacé.
+    try { localStorage.removeItem("mini-outils-tri-menu"); } catch (e) {}
     var majCompte = function () {
       var c = compteConnecte(), a = $("entree-compte");
       a.querySelector(".lib").textContent = c ? "Mon compte" : "Connexion";

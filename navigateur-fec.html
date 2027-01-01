@@ -354,10 +354,22 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
 .procedure li.rappel { background: var(--voile-attention); border-radius: 6px; padding: 2px 8px; margin-left: -8px; }
 /* Réserve sur la comparaison avec l'exercice précédent */
 .repere-n1 { flex: none; margin: 0 0 10px; padding: 8px 12px; border-radius: 8px; background: var(--voile-attention); color: var(--attention-texte); font-size: 13px; line-height: 1.45; }
+/* ---------- Recherche d'une écriture, dans tous les exercices lus ---------- */
+#vueRecherche { max-width: 1200px; }
+.criteres { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; flex: none; }
+.criteres .large { grid-column: 1 / -1; }
+.criteres label { display: block; margin: 0 0 4px; font-size: 13px; color: var(--muted); }
+.criteres :is(input, select) { box-sizing: border-box; width: 100%; height: 38px; padding: 0 12px; font: inherit; font-size: 14px; color: var(--ink); background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: 7px; }
+.criteres .date-champ { display: block; width: 100%; } .criteres .date-champ input { padding-right: 34px; }
+.criteres input[aria-invalid="true"] { border-color: var(--rouge-etiquette); }
+.rech-etat { flex: none; margin: 10px 0 8px; min-height: 20px; font-size: 14px; }
+#resultats .cpt { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+#resultats .cpt .nom { margin-left: 8px; font-family: var(--sans); font-size: 13px; }
+#resultats tr.tc td { position: sticky; bottom: 0; }
 /* ---------- Contrôles d'une sauvegarde ACDCompta ---------- */
-#ouvreControles { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 10px 14px; border: 0; border-radius: 12px; background: var(--chip); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
+#ouvreControles, #ouvreRecherche { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 10px 14px; border: 0; border-radius: 12px; background: var(--chip); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
 #ouvreControles[hidden] { display: none; }
-#ouvreControles[aria-pressed="true"] { background: var(--blue); color: var(--on-blue); }
+:is(#ouvreControles, #ouvreRecherche)[aria-pressed="true"] { background: var(--blue); color: var(--on-blue); }
 #ouvreControles .nb { font-family: var(--mono); font-size: 12px; }
 #titreControles { outline: none; }
 #cadreControles { display: flex; flex-direction: column; gap: 10px; }
@@ -378,12 +390,27 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
 .non-controles summary:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 2px; border-radius: 4px; }
 .non-controles dl { margin: 4px 0 0; font-size: 14px; } .non-controles dt { margin-top: 8px; font-weight: 600; } .non-controles dd { margin: 0; color: var(--muted); }
 @media screen and (min-width: 821px) {
-  #vueControles:not([hidden]) { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  :is(#vueControles, #vueRecherche):not([hidden]) { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
   #cadreControles { flex: 0 1 auto; min-height: 0; overflow-y: auto; }
   #cadreControles > * { flex: none; }
 }
 @media screen and (max-width: 820px) {
+  #ouvreRecherche { min-height: 48px; }
   #ouvreControles { min-height: 48px; }
+  .criteres { grid-template-columns: repeat(2, minmax(0, 1fr)); } .criteres .crit:nth-child(4) { grid-column: 1 / -1; }
+  .criteres :is(input, select) { height: 52px; font-size: calc(16px / var(--zoom)); }
+  .criteres .cal-bouton { width: 44px; height: 44px; padding: 14px; } .criteres .date-champ input { padding-right: 46px; }
+  #cadreRecherche { overflow: visible; } #cadreRecherche :is(table, tbody) { display: block; } #cadreRecherche thead { display: none; }
+  #resultats tr.ligne { grid-template-columns: max-content max-content minmax(0, 1fr) max-content; scroll-margin: 90px 0; }
+  #resultats tr.ligne td:nth-child(5) { grid-area: 1 / 1 / 2 / 4; font-size: 15px; }
+  #resultats tr.ligne td:is(:nth-child(6), :nth-child(7)) { grid-area: 1 / 4; font-size: 15px; font-weight: 600; }
+  #resultats tr.ligne td:is(:nth-child(6), :nth-child(7)):empty { display: none; }
+  #resultats tr.ligne td:nth-child(6)::after { content: " D"; font-size: 12px; font-weight: 400; }
+  #resultats tr.ligne td:nth-child(7)::after { content: " C"; font-size: 12px; font-weight: 400; }
+  #resultats tr.ligne td:is(:nth-child(1), :nth-child(2), :nth-child(3)) { grid-row: 2; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+  #resultats tr.ligne td:nth-child(3) { grid-column: 3 / 5; }
+  #resultats tr.ligne td.cpt { grid-area: 3 / 1 / 4 / 5; max-width: none; font-size: 13px; }
+  #resultats tr.tc { grid-template-columns: 1fr auto auto; background: var(--chip); } #resultats tr.tc td { background: none; position: static; } #resultats tr.tc td[colspan="5"] { grid-column: 1 / -1; }
   .controle li :is(p, .btn) { grid-column: 1 / 3; } .controle li .btn { justify-self: start; min-height: 44px; margin-top: 4px; }
   .non-controles summary { min-height: 44px; display: list-item; line-height: 32px; }
   .aide-erreur { min-height: 44px; }
@@ -424,6 +451,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
       <section><h2>30. Réviser un compte</h2>
         <p>Dans le grand livre, le filtre cherche un libellé, une pièce, un montant ou un lettrage. « Non lettrées » ne garde que les lignes à justifier. Cliquez sur une ligne pour voir l'écriture complète, puis sur un compte de contrepartie pour l'ouvrir.</p>
         <p>Pour un compte de tiers, « Soldes par tiers » donne le solde de chaque fournisseur ou client, les non soldés d'abord. Cliquez sur un nom pour ne garder que ses lignes.</p>
+        <p>« Rechercher une écriture », au-dessus des cycles, cherche dans tous les exercices ouverts, pendant la saisie : par libellé, montant, date ou période. Un clic sur une ligne ouvre son compte et son écriture ; « ‹ Recherche » ramène aux résultats.</p>
         <p>« Actions » copie le grand livre, l'exporte en Excel ou l'ouvre dans un autre outil.</p>
       </section>
       <section><h2>40. Lancer les contrôles</h2>
@@ -475,6 +503,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
           <button class="btn ghost petit" id="exoSuivant" type="button" ></button>
         </div>
         <button id="ouvreControles" type="button" aria-pressed="false" hidden><span>Contrôles</span><span class="nb" id="nbControles"></span></button>
+        <button id="ouvreRecherche" type="button" aria-pressed="false"><span>Rechercher une écriture</span></button>
         <nav class="cycles" id="cycles" aria-label="Cycles de révision"></nav>
       </div>
 
@@ -506,6 +535,35 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
             </table>
           </div>
           <p class="legende">Solde positif, en bleu : débiteur ; négatif, en rouge : créditeur. Variation : mêmes couleurs, selon son signe. Évolution % : hausse ou baisse du montant, sans tenir compte du signe. Écritures de clôture écartées. Cliquez sur un compte, ou choisissez-le avec les flèches ou <kbd>F7</kbd> / <kbd>F8</kbd> puis <kbd>Entrée</kbd>, pour ouvrir son grand livre. <kbd>Ctrl K</kbd> (<kbd>⌘K</kbd> sur Mac) cherche un compte, <kbd>F</kbd> passe en grand écran.</p>
+        </section>
+
+        <!-- ---------- Recherche dans toute la comptabilité ---------- -->
+        <section id="vueRecherche" hidden>
+          <div class="vue-tete">
+            <h2>Rechercher une écriture</h2>
+            <div class="actions">
+              <button class="btn ghost petit" id="rechercheBalance" type="button" title="Retour à la balance (Échap)">‹ Balance</button>
+              <button class="btn ghost petit" id="effaceRecherche" type="button">Effacer</button>
+              <button class="btn ghost petit" id="excelRecherche" type="button">Exporter en Excel</button>
+              <button class="btn ghost petit" data-grand-ecran type="button" title="Grand écran (F)" aria-label="Grand écran" aria-keyshortcuts="F"><kbd>F</kbd></button>
+            </div>
+          </div>
+          <div class="criteres" id="criteres" role="search" aria-label="Rechercher une écriture">
+            <div class="crit large"><label for="rechLibelle">Libellé</label><input id="rechLibelle" type="search" autocomplete="off" spellcheck="false" placeholder="Libellé, pièce, compte, client, fournisseur…"></div>
+            <div class="crit"><label for="rechMontant">Montant</label><input id="rechMontant" type="text" inputmode="decimal" autocomplete="off" placeholder="1 200,00"></div>
+            <div class="crit"><label for="rechMontantMax">jusqu'à</label><input id="rechMontantMax" type="text" inputmode="decimal" autocomplete="off" placeholder="facultatif"></div>
+            <div class="crit"><label for="rechPeriode">Période</label><select id="rechPeriode"></select></div>
+            <div class="crit"><label for="rechDate">Date</label><input id="rechDate" type="date"></div>
+            <div class="crit"><label for="rechDateMax">jusqu'au</label><input id="rechDateMax" type="date"></div>
+          </div>
+          <p class="rech-etat" id="etatRecherche" role="status"></p>
+          <div class="grille-fec" id="cadreRecherche" hidden>
+            <table>
+              <thead><tr><th>Date</th><th>Jnl</th><th>Pièce</th><th>Compte</th><th>Libellé</th><th class="droite">Débit</th><th class="droite">Crédit</th></tr></thead>
+              <tbody id="resultats"></tbody>
+            </table>
+          </div>
+          <p class="legende">Un montant ou une date sans « jusqu'à » est cherché seul : 1200 trouve de 1 200,00 à 1 200,99 ; 03/2026 trouve tout le mois de mars. Écritures de clôture écartées. Cliquez sur une ligne pour ouvrir son compte et l'écriture complète.</p>
         </section>
 
         <!-- ---------- Contrôles de la sauvegarde ACDCompta ---------- -->
@@ -664,6 +722,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   // de chaque compte et exercice déjà vus.
   var charge = 0, vues = {}, passage = false, attente = 0;
   var CONTROLES = "contrôles", surControles = false;   // vue « Contrôles », pour une sauvegarde ACDCompta
+  var RECHERCHE = "recherche", surRecherche = false, rechTrouvees = [], rechChoisie = null;   // vue « Rechercher une écriture »
 
 
   function decode(tampon) {
@@ -859,6 +918,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   // Le compte ouvert le reste. Sa ligne choisie est gardée pour le retour ; sinon, même période de l'exercice.
   function afficheExercice(k) {
     if (!tous[k]) return;
+    if (surRecherche) { fixeExercice(k); dessineCycles(); dessineBalance(); note(); return; }   // la recherche couvre tous les exercices
     if (surControles) { fixeExercice(k); if (exos[0].sauvegarde) { poseControles(); note(); } else montreBalance(); return; }
     var bouton = document.activeElement, dansSoldes = $("soldesExo").contains(bouton);
     if (!ouvert) {
@@ -908,8 +968,8 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
 
   function demarre() {
     charge = Math.max(Date.now(), charge + 1); vues = {};
-    cycleChoisi = choisi = ouvert = quete = ""; ligneChoisie = avantFiltre = null; filtre = filtreVide(); surControles = false;
-    fixeExercice(0);
+    cycleChoisi = choisi = ouvert = quete = ""; ligneChoisie = avantFiltre = null; filtre = filtreVide(); surControles = false; rechTrouvees = []; rechChoisie = null;
+    fixeExercice(0); dessinePeriodes(); poseCriteres({});
     deplieDepot(false); dessineBandeau();
     var alertes = $("alertes"), fl = $("fichiersLus");
     alertes.textContent = ""; fl.textContent = "";
@@ -963,7 +1023,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
       var b = document.createElement("button");
       b.type = "button";
       b.setAttribute("data-cycle", c.code);
-      b.setAttribute("aria-pressed", String(c.code === cycleChoisi && !surControles));
+      b.setAttribute("aria-pressed", String(c.code === cycleChoisi && !surControles && !surRecherche));
       b.disabled = !l.length && c.code !== cycleChoisi;
       var s1 = document.createElement("span"); s1.className = "lettre"; s1.textContent = c.code || "·";
       var s2 = document.createElement("span"); s2.textContent = c.nom;
@@ -1138,7 +1198,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   }
 
   function montreBalance(garderFocus) {
-    var y = !!ouvert || surControles;
+    var y = !!ouvert || surControles || surRecherche;
     if (y) note();
     poseBalance(garderFocus);
     if (y) pousse(); else note();
@@ -1165,10 +1225,14 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     $("ouvreControles").setAttribute("aria-pressed", String(surControles));
     $("nbControles").textContent = n ? n + " point" + (n > 1 ? "s" : "") : "aucun point";
   }
-  function quitteControles() { surControles = false; $("vueControles").hidden = true; $("ouvreControles").setAttribute("aria-pressed", "false"); }
+  // Quitte la vue « Contrôles » ou « Rechercher une écriture ».
+  function quitteControles() {
+    surControles = surRecherche = false; $("vueControles").hidden = $("vueRecherche").hidden = true;
+    $("ouvreControles").setAttribute("aria-pressed", "false"); $("ouvreRecherche").setAttribute("aria-pressed", "false");
+  }
   function montreControles() { note(); poseControles(); pousse(); $("titreControles").focus({ preventScroll: true }); }
   function poseControles() {
-    ouvert = ""; ligneChoisie = null; surControles = true;
+    quitteControles(); ouvert = ""; ligneChoisie = null; surControles = true;
     $("vueCompte").hidden = $("vueBalance").hidden = true; $("vueControles").hidden = false;
     dessineCycles(); dessineBalance(); dessineBoutonControles(); dessineControles();
     if (petit()) window.scrollTo({ top: $("vueControles").getBoundingClientRect().top + window.scrollY - 90, behavior: "auto" });
@@ -1181,13 +1245,13 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     var c = p.compte && comptes.filter(function (y) { return y.compte.indexOf(p.compte) === 0; })[0];
     return c ? { compte: c.compte, exo: rangExercice() } : null;
   }
-  function suisPoint(b) {
+  function suisPoint(b, de) {
     note();
     if (cycleChoisi) cycleChoisi = "";
     if (b.exo !== rangExercice()) fixeExercice(b.exo);
     poseCompte(b.compte);
     if (b.ligne) { choisitLigne(b.ligne); var tr = ligneDe(b.ligne); if (tr) { placeSur(tr, false); garde(tr, true); } }
-    pousse(CONTROLES);
+    pousse(de || CONTROLES);
   }
   function dessineControles() {
     var z = $("cadreControles"), x = exos[0], l = controles(x), n = nbPoints(l);
@@ -1225,6 +1289,154 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     var t = ["Contrôle\tStatut\tPoint\tÉcart ou montant\tÀ faire"];
     controles(exos[0]).forEach(function (c) { c.points.forEach(function (p) { t.push([c.nom, c.statut === "ecart" ? "À corriger" : "À vérifier", p.titre, p.montant ? F.brut(p.montant) : "", p.texte].join("\t")); }); });
     copie(t.join("\n"), "etatControles", "Points copiés");
+  });
+
+  // ---------- Rechercher une écriture : libellé, montant, période, date ----------
+  // Dans tous les exercices lus, à chaque frappe. Les critères se cumulent ; un critère incomplet est signalé et laissé de côté.
+  var MAX_TROUVEES = 500, CRITERES = { libelle: "rechLibelle", montant: "rechMontant", montantMax: "rechMontantMax", date: "rechDate", dateMax: "rechDateMax" }, tardeRech = 0;
+  function litCriteres() { var c = {}; Object.keys(CRITERES).forEach(function (k) { c[k] = $(CRITERES[k]).value.trim(); }); return c; }
+  function poseCriteres(c) { Object.keys(CRITERES).forEach(function (k) { $(CRITERES[k]).value = c && c[k] || ""; }); choisitPeriode(); }
+  function deuxChiffres(n) { return (n < 10 ? "0" : "") + n; }
+  function finDeMois(a, m) { return new Date(a, m, 0).getDate(); }
+  // « 1200 » : de 1 200,00 à 1 200,99 ; « 1200,5 » : de 1 200,50 à 1 200,59. Rend [mini, maxi] en centimes, ou null.
+  function litMontant(t) {
+    var m = /^-?(\d+)(?:,(\d{0,2}))?$/.exec(t.replace(/[\s\u00a0\u202f€]/g, "").replace(".", ","));
+    if (!m) return null;
+    var d = m[2] || "", bas = Number(m[1]) * 100 + Number((d + "00").slice(0, 2));
+    return [bas, bas + [99, 9, 0][d.length]];
+  }
+  // « 15/03/2026 », « 03/2026 » ou « 2026 ». Rend [premier jour, dernier jour] au format AAAAMMJJ, ou null.
+  function litDates(t) {
+    var d = M.lireDate(t), m;
+    if (d) return [F.rang(d), F.rang(d)];
+    if ((m = /^(\d{1,2})[\/.\-](\d{4})$/.exec(t)) && +m[1] >= 1 && +m[1] <= 12) return [+m[2] * 10000 + +m[1] * 100 + 1, +m[2] * 10000 + +m[1] * 100 + finDeMois(+m[2], +m[1])];
+    return /^\d{4}$/.test(t) ? [+t * 10000 + 101, +t * 10000 + 1231] : null;
+  }
+  // Bornes de deux champs : le premier seul, sa valeur ; les deux, de l'un à l'autre ; le second seul, jusqu'à lui.
+  function bornes(a, b, lit, champA, champB, mauvais) {
+    var x = a ? lit(a) : null, y = b ? lit(b) : null;
+    [[champA, a && !x], [champB, b && !y]].forEach(function (c) { if (c[1]) { $(c[0]).setAttribute("aria-invalid", "true"); mauvais.push(c[0]); } else $(c[0]).removeAttribute("aria-invalid"); });
+    if (!x && !y) return null;
+    if (!y) return b ? null : x;
+    if (!x) return a ? null : [0, lit === litMontant ? y[0] : y[1]];
+    var bas = x[0], haut = lit === litMontant ? y[0] : y[1];
+    return bas <= haut ? [bas, haut] : [y[0], lit === litMontant ? x[0] : x[1]];
+  }
+  // Texte de chaque ligne, sans accents ni majuscules, préparé une fois par exercice.
+  function aChercher(x) {
+    return x.recherche = x.recherche || x.lignes.map(function (l) { return { l: l, d: F.rang(l.date), t: simple([l.libelle, l.piece, l.compte, l.compteLib, l.aux, l.auxLib].join(" ")) }; });
+  }
+  function rechercheLignes(c) {
+    var mauvais = [], mots = simple(c.libelle).split(/\s+/).filter(Boolean);
+    var m = bornes(c.montant, c.montantMax, litMontant, "rechMontant", "rechMontantMax", mauvais), d = bornes(c.date, c.dateMax, litDates, "rechDate", "rechDateMax", mauvais), l = [];
+    var actif = !!(mots.length || m || d);
+    if (actif) tous.forEach(function (x, k) {
+      aChercher(x).forEach(function (e) {
+        if (d && (e.d < d[0] || e.d > d[1])) return;
+        if (m) { var v = Math.abs(e.l.debit), w = Math.abs(e.l.credit); if (!(v && v >= m[0] && v <= m[1]) && !(w && w >= m[0] && w <= m[1])) return; }
+        if (!mots.every(function (q) { return e.t.indexOf(q) !== -1; })) return;
+        l.push({ l: e.l, d: e.d, k: k });
+      });
+    });
+    l.sort(function (a, b) { return b.d - a.d || a.k - b.k || a.l.ligne - b.l.ligne; });   // la plus récente d'abord
+    return { lignes: l, actif: actif, mauvais: mauvais };
+  }
+  function lignesRech() { return Array.prototype.slice.call($("resultats").querySelectorAll("tr.ligne")); }
+  function dessineRecherche() {
+    clearTimeout(tardeRech);
+    var corps = $("resultats"), q = rechercheLignes(litCriteres()), l = rechTrouvees = q.lignes, d = 0, c = 0;
+    corps.textContent = "";
+    l.forEach(function (e, n) {
+      d += e.l.debit; c += e.l.credit;
+      if (n >= MAX_TROUVEES) return;
+      var tr = cree("tr", { className: "ligne" + (e.l === rechChoisie ? " choisie" : ""), tabIndex: n ? -1 : 0, ligneFec: e.l, exoFec: e.k }, corps), nom = e.l.auxLib || e.l.compteLib || "";
+      td(tr, F.dateFr(e.l.date), "mono"); td(tr, e.l.journal, "mono"); td(tr, e.l.piece, "mono");
+      var cpt = td(tr, e.l.compte, "mono cpt"); cpt.title = e.l.compte + " " + nom; cree("span", { className: "nom", textContent: nom }, cpt);
+      td(tr, e.l.libelle, "lib"); td(tr, mt(e.l.debit, true), "droite"); td(tr, mt(e.l.credit, true), "droite");
+    });
+    if (l.length) {
+      var tot = cree("tr", { className: "tc" }, corps), piste = function (mot) { return { contexte: "Recherche", titre: "Total des " + mot, texte: "Somme des " + mot + " de " + (l.length > 1 ? "ces " : "cette ") + pluriel(l.length) + "." }; };
+      td(tot, "Total (" + pluriel(l.length) + ")").colSpan = 5;
+      M.pisteCalcul(td(tot, mt(d), "droite"), piste("débits")); M.pisteCalcul(td(tot, mt(c), "droite"), piste("crédits"));
+    }
+    $("cadreRecherche").hidden = !l.length;
+    $("excelRecherche").disabled = !l.length;
+    $("effaceRecherche").disabled = !Object.keys(CRITERES).some(function (k) { return $(CRITERES[k]).value; });
+    var total = tous.reduce(function (n, x) { return n + x.lignes.length; }, 0), faux = q.mauvais.map(function (id) { return /Montant/.test(id) ? "le montant" : "la date"; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(" et ");
+    $("etatRecherche").textContent = [
+      !tous.length ? "Ouvrez une comptabilité dans le menu." : !q.actif ? (faux ? "" : "Remplissez un ou plusieurs critères : les " + pluriel(total) + (tous.length > 1 ? " des " + tous.length + " exercices" : "") + " se filtrent pendant la saisie.")
+        : !l.length ? "Aucune écriture ne répond à ces critères." : pluriel(l.length) + (l.length > 1 ? " trouvées" : " trouvée") + " sur " + nombre(total) + (l.length > MAX_TROUVEES ? " ; les " + MAX_TROUVEES + " plus récentes sont affichées, le total et l'export les prennent toutes" : "") + ".",
+      faux ? "Pas encore pris en compte, à compléter : " + faux + "." : ""
+    ].filter(Boolean).join(" ");
+  }
+  // Périodes toutes prêtes : chaque exercice, ses trimestres et ses mois. Le choix remplit les deux dates.
+  function dessinePeriodes() {
+    var s = $("rechPeriode"), MOIS = ["Janvier", "Février", "Mars", "Avril", "Mai", "Juin", "Juillet", "Août", "Septembre", "Octobre", "Novembre", "Décembre"];
+    s.textContent = "";
+    cree("option", { value: "", textContent: "Toute la comptabilité" }, s);
+    tous.forEach(function (x) {
+      var fin = x.fin || F.rang(x.r.cloture) || x.derniere, debut = x.debut || x.premiere;
+      if (!fin || !debut) return;
+      var g = cree("optgroup", { label: "Exercice " + anneeDe(x) }, s), a = Math.floor(debut / 10000), m = Math.floor(debut / 100) % 100, mois = [];
+      var option = function (nom, de, au) { cree("option", { value: dateDeRang(de) + "-" + dateDeRang(au), textContent: nom }, g); };
+      for (; a * 100 + m <= Math.floor(fin / 100) && mois.length < 24; m === 12 ? (a++, m = 1) : m++) mois.push([a * 10000 + m * 100 + 1, a * 10000 + m * 100 + finDeMois(a, m), MOIS[m - 1] + " " + a]);
+      option("Exercice " + anneeDe(x) + " entier", debut, fin);
+      for (var i = 0; i + 2 < mois.length; i += 3) option((i / 3 + 1) + (i ? "e" : "er") + " trimestre (" + mois[i][2].split(" ")[0].toLowerCase() + " à " + mois[i + 2][2].toLowerCase() + ")", mois[i][0], mois[i + 2][1]);
+      mois.forEach(function (o) { option(o[2], o[0], o[1]); });
+    });
+    cree("option", { value: "libre", textContent: "Dates choisies", hidden: true }, s);
+  }
+  function choisitPeriode() {
+    var s = $("rechPeriode"), de = $("rechDate").value, au = $("rechDateMax").value, v = de || au ? de + "-" + au : "";
+    s.value = Array.prototype.some.call(s.options, function (o) { return o.value === v; }) ? v : "libre";
+  }
+  function relanceRecherche() { rechChoisie = null; dessineRecherche(); $("cadreRecherche").scrollTop = 0; noteBientot(); }
+  function poseRecherche() {
+    quitteControles(); ouvert = ""; ligneChoisie = null; surRecherche = true;
+    $("vueCompte").hidden = $("vueBalance").hidden = true; $("vueRecherche").hidden = false;
+    $("ouvreRecherche").setAttribute("aria-pressed", "true");
+    dessineCycles(); dessineBalance(); dessineRecherche();
+    if (petit()) window.scrollTo({ top: $("vueRecherche").getBoundingClientRect().top + window.scrollY - 90, behavior: "auto" });
+    else document.querySelector(".nav-fec").scrollIntoView({ behavior: "auto" });
+  }
+  function ouvreTrouvee(tr) { rechChoisie = tr.ligneFec; suisPoint({ ligne: tr.ligneFec, compte: tr.ligneFec.compte, exo: tr.exoFec }, RECHERCHE); }
+  $("ouvreRecherche").addEventListener("click", function () { if (surRecherche) { montreBalance(true); return; } note(); poseRecherche(); pousse(); $("rechLibelle").focus({ preventScroll: true }); });
+  $("rechercheBalance").addEventListener("click", function () { montreBalance(true); });
+  $("effaceRecherche").addEventListener("click", function () { poseCriteres({}); relanceRecherche(); $("rechLibelle").focus({ preventScroll: true }); });
+  $("excelRecherche").addEventListener("click", function () {
+    if (!rechTrouvees.length || !window.MiniZip) return;
+    var d = 0, c = 0, texte = function (t, gras) { return { t: String(t == null ? "" : t), gras: gras }; }, montant = function (v, gras) { return v || gras ? { t: mt(v), n: (v / 100).toFixed(2), gras: gras } : texte(""); };
+    var lignes = rechTrouvees.map(function (e) { var l = e.l; d += l.debit; c += l.credit; return [texte(F.dateFr(l.date)), texte(l.journal), texte(l.piece), texte(l.compte), texte(l.compteLib), texte(l.auxLib || l.aux), texte(l.libelle), montant(l.debit), montant(l.credit)]; });
+    lignes.push([texte("Total (" + pluriel(rechTrouvees.length) + ")", true), texte("", true), texte("", true), texte("", true), texte("", true), texte("", true), texte("", true), montant(d, true), montant(c, true)]);
+    ecritClasseur(["Date", "Jnl", "Pièce", "Compte", "Intitulé", "Tiers", "Libellé", "Débit", "Crédit"], lignes, "Recherche d'écritures", "Recherche");
+  });
+  $("rechPeriode").addEventListener("change", function () {
+    var v = $("rechPeriode").value.split("-");
+    $("rechDate").value = v[0] || ""; $("rechDateMax").value = v[1] || "";
+    relanceRecherche();
+  });
+  Object.keys(CRITERES).forEach(function (k) {
+    var ch = $(CRITERES[k]), suit = function () { if (/^date/.test(k)) choisitPeriode(); clearTimeout(tardeRech); tardeRech = setTimeout(relanceRecherche, 100); };
+    ch.addEventListener("input", suit);
+    if (/^date/.test(k)) ch.addEventListener("blur", function () { setTimeout(function () { if (surRecherche && ch.getAttribute("aria-invalid")) relanceRecherche(); }, 0); });   // année sur deux chiffres, complétée en quittant la case
+  });
+  $("criteres").addEventListener("keydown", function (e) {
+    if (e.target.tagName !== "INPUT" || e.defaultPrevented || document.querySelector(".cal") || ["Escape", "ArrowDown", "Enter"].indexOf(e.key) === -1) return;
+    e.preventDefault(); e.stopPropagation();
+    if (e.key !== "Escape") { dessineRecherche(); var tr = lignesRech()[0]; if (tr) tr.focus(); }
+    else if (e.target.value) { e.target.value = ""; choisitPeriode(); relanceRecherche(); }
+    else montreBalance(true);
+  });
+  $("resultats").addEventListener("click", function (e) { var tr = e.target.closest("tr.ligne"); if (tr) ouvreTrouvee(tr); });
+  $("resultats").addEventListener("keydown", function (e) {
+    var tr = e.target.closest("tr.ligne"); if (!tr || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key === "Enter") { e.preventDefault(); ouvreTrouvee(tr); return; }
+    var l = lignesRech(), i = l.indexOf(tr), n = { ArrowDown: i + 1, ArrowUp: i - 1, Home: 0, End: l.length - 1, PageDown: Math.min(i + 10, l.length - 1), PageUp: Math.max(i - 10, 0) }[e.key];
+    if (n === undefined) return;
+    e.preventDefault();
+    if (n < 0) { $("rechLibelle").focus(); return; }
+    if (!l[n]) return;
+    tr.tabIndex = -1; l[n].tabIndex = 0; l[n].focus({ preventScroll: true }); l[n].scrollIntoView({ block: "nearest" });
   });
 
   // Champ du filtre : flèche bas ou Entrée va à la première ligne, Échap efface puis revient aux comptes.
@@ -1267,7 +1479,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     var deja = !$("vueCompte").hidden;
     if (compte !== ouvert) { filtre = filtreVide(); avantFiltre = null; tiersSansLimite = false; }
     ouvert = compte; choisi = compte; ligneChoisie = null;
-    if (surControles) { quitteControles(); dessineCycles(); dessineBalance(); }
+    if (surControles || surRecherche) { quitteControles(); dessineCycles(); dessineBalance(); }
     $("vueBalance").hidden = true;
     $("vueCompte").hidden = false;
     dessineFiche();
@@ -1640,7 +1852,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   }
 
   // ---------- Suivre une écriture et revenir : l'historique du navigateur garde chaque lieu ----------
-  function place(de) { return { fec: charge, compte: ouvert, exo: rangExercice(), ctl: surControles, defile: $("cadreControles").scrollTop, cycle: cycleChoisi, choisi: choisi, ligne: ligneChoisie ? ligneChoisie.ligne : null, filtre: filtre, quete: quete, haut: $("cadreGl").scrollTop, balance: $("cadreBalance").scrollTop, de: de || "" }; }
+  function place(de) { return { fec: charge, compte: ouvert, exo: rangExercice(), ctl: surControles, rech: surRecherche, criteres: litCriteres(), defile: $(surRecherche ? "cadreRecherche" : "cadreControles").scrollTop, cycle: cycleChoisi, choisi: choisi, ligne: ligneChoisie ? ligneChoisie.ligne : null, filtre: filtre, quete: quete, haut: $("cadreGl").scrollTop, balance: $("cadreBalance").scrollTop, de: de || "" }; }
   // Le navigateur limite le nombre d'écritures dans l'historique : regroupées, et sans erreur s'il refuse.
   function ecrit(mode, etat) { clearTimeout(attente); try { history[mode](etat, ""); } catch (e) {} }
   function venuDe() { var s = history.state; return s && s.fec === charge ? s.de : ""; }
@@ -1651,14 +1863,15 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   function montreRevenir() {
     var de = ouvert ? venuDe() : "";
     $("revenir").hidden = !de; $("retour").hidden = !!de;
-    $("revenir").textContent = de === CONTROLES ? "‹ Contrôles" : "‹ Revenir au " + de;
+    $("revenir").textContent = de === CONTROLES ? "‹ Contrôles" : de === RECHERCHE ? "‹ Recherche" : "‹ Revenir au " + de;
   }
   $("revenir").addEventListener("click", function () { history.back(); });
   function vaAu(s) {
     clearTimeout(attente); passage = true;
     cycleChoisi = s.cycle; choisi = s.choisi; quete = s.quete || "";
     fixeExercice(s.exo); dessineCycles();
-    if (s.ctl) { poseControles(); $("cadreControles").scrollTop = s.defile; }
+    if (s.rech) { poseCriteres(s.criteres); poseRecherche(); $("cadreRecherche").scrollTop = s.defile; var t = lignesRech().filter(function (x) { return x.ligneFec === rechChoisie; })[0]; if (t) { t.focus({ preventScroll: true }); t.scrollIntoView({ block: "nearest" }); } else $("rechLibelle").focus({ preventScroll: true }); }
+    else if (s.ctl) { poseControles(); $("cadreControles").scrollTop = s.defile; }
     else if (!s.compte) { poseBalance(true); $("cadreBalance").scrollTop = s.balance; }
     else {
       dessineBalance();
@@ -1716,17 +1929,17 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   $("precedent").addEventListener("click", function () { voisin(-1); });
   $("suivant").addEventListener("click", function () { voisin(1); });
   document.addEventListener("keydown", function (e) {
-    if ($("palette").open || $("vueCompte").hidden && !surControles) return;
+    if ($("palette").open || $("vueCompte").hidden && !surControles && !surRecherche) return;
     var saisie = e.target.closest && e.target.closest("input, textarea, select");
     if (e.key === "Escape" && !saisie) echap(e);
-    else if (surControles) return;
+    else if (surControles || surRecherche) return;
     else if (e.altKey && e.key === "ArrowDown") { e.preventDefault(); voisin(1); }
     else if (e.altKey && e.key === "ArrowUp") { e.preventDefault(); voisin(-1); }
   });
   // F7 : compte précédent ; F8 : compte suivant (1.247.0), même depuis un filtre. Grand livre : le compte s'ouvre ;
   // balance : la ligne est choisie, Entrée l'ouvre.
   document.addEventListener("keydown", function (e) {
-    if (e.key !== "F7" && e.key !== "F8" || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || surControles || document.querySelector("dialog[open]")) return;
+    if (e.key !== "F7" && e.key !== "F8" || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey || surControles || surRecherche || document.querySelector("dialog[open]")) return;
     var pas = e.key === "F8" ? 1 : -1;
     e.preventDefault();
     if (!$("vueCompte").hidden) { voisin(pas); return; }
