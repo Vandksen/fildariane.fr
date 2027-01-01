@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.259.3";
+  var VERSION = "1.260.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -86,6 +86,7 @@ window.MiniOutils = (function () {
     { fichier: "remuneration-dirigeant.html", nom: "Rémunération du dirigeant", sous: "Dirigeant", type: "calcul", mots: "dividendes salaires tns sas sarl is ir", nouveau: "2026-12-09" },
     { fichier: "recommandations.html", nom: "Recommandations", sous: "Dirigeant", pro: true, mots: "recommandations conseil mail cartes cheques vacances cesu prefinance prevoyance dirigeant", nouveau: "2026-12-10" },
     { fichier: "transmission.html", nom: "Valorisation et transmission", sous: "Dirigeant", type: "calcul", pro: true, mots: "evaluation cession valorisation titres" },
+    { fichier: "presentation-comptes.html", nom: "Présentation des comptes", sous: "Dirigeant", type: "calcul", nouveau: "2027-01-01", mots: "rendez vous bilan client ecran projeter slides diaporama sig soldes intermediaires de gestion resultat benefice perte marge tresorerie annuel restitution bic bnc sci fec" },
     { fichier: "tableau-flux-tresorerie.html", nom: "Tableau de flux de trésorerie", sous: "Trésorerie", type: "calcul", nouveau: "2026-12-31", mots: "ou est passe l argent tft tresorerie resultat banque benefice variation passage cascade flux financement bfr besoin fonds de roulement clients stocks fournisseurs emprunts associes dividendes fec client explication" },
     { fichier: "penalites-retard.html", nom: "Pénalités de retard", sous: "Trésorerie", type: "calcul", mots: "interets moratoires retard paiement 40 indemnite forfaitaire recouvrement" }
   ];
@@ -1178,6 +1179,7 @@ window.MiniOutils = (function () {
     "resultat-exceptionnel.html": "PCG, art. 513-5, 832-21 et 1121-1",
     "penalites-retard.html": "Taux publiés sur service-public.gouv.fr",
     "taxes-marque.html": "Tarifs de l'INPI ; CGI, art. 267, II-2°",
+    "presentation-comptes.html": "PCG, art. 513-5, 811-6, 821-2 et 1121-1 ; C. com., art. L. 223-42, L. 225-248 et R. 123-187",
     "tableau-flux-tresorerie.html": "PCG, art. 811-6, 911-1 et 1121-1",
     "transmission.html": "CGI, art. 787 B",
     "tvs.html": "BOFiP, BOI-AIS-MOB-10-30-20"
@@ -2900,6 +2902,7 @@ window.MiniOutils = (function () {
   // suspens posent la leur eux-mêmes. Une ligne PDF : [id du bouton, titre, texte, étiquette].
   var BARRE_OUTILS = {
     "remuneration-dirigeant.html": [["pdf", "Justificatif PDF", "Le calcul détaillé, pour le dossier", "Interne"]],
+    "presentation-comptes.html": [["pdf", "PDF client", "La présentation imprimable, sans numéro de compte", "Client"]],
     "tableau-flux-tresorerie.html": [["pdfClient", "PDF client", "Une page, sans numéro de compte", "Client"], ["pdfPlaquette", "PDF pour la plaquette", "Tableau de flux des comptes annuels, une page", "Client"], ["pdf", "Justificatif PDF", "Le calcul, compte par compte", "Interne"]],
     "transmission.html": [["pdf", "Dossier PDF", "La valorisation complète", "PDF"]],
     "juridique-annuel.html": [["pdfComplet", "PDF complet", "Tous les documents, de la convocation à la confidentialité", "Client"], ["pdf", "PDF justificatif", "Capitaux propres, affectation, comptes courants", "Interne"]],
@@ -3190,7 +3193,7 @@ window.MiniOutils = (function () {
 
   // Démos : outils qui ont un GIF de démonstration, rangé dans demos/<page>.gif (réalisé avec le
   // skill gif-outil). Pour en ajouter un : déposer le GIF et ajouter la page ici.
-  var DEMOS = ["abo-mensuel.html", "analyse-achats.html", "avantage-nature.html", "combinaisons.html", "controle-coherence.html", "cotisations-urssaf.html", "cutoff.html", "dates-week-end.html", "decomposition-immeuble.html", "extournes.html", "fnp.html", "import-banque.html", "indemnites-km.html", "interets-courus.html", "juridique-annuel.html", "lettrage-encaissements.html", "lmnp.html", "loyer-bureau.html", "marchand-de-biens.html", "mini-scanner.html", "navigateur-fec.html", "note-synthese.html", "penalites-retard.html", "plafond-vehicule.html", "plus-values-is.html", "points-suspens.html", "questions-clients.html", "recap-ca3.html", "recommandations.html", "regularisation-tva.html", "releve-carte.html", "releve-factor.html", "rem-gerance.html", "remuneration-dirigeant.html", "reprise-dossier.html", "resiliation-mission.html", "reunion-synthese.html", "revalorisation-loyer.html", "revue-tiers.html", "subventions.html", "supervision-tenue.html", "tableau-2072.html", "tableau-flux-tresorerie.html", "taxes-marque.html", "transmission.html", "tva-annee.html", "tva-avantages-nature.html", "tvs.html", "minotaure.html", "pcg.html", "reglement-pcg.html", "taux-interets.html", "taux-interet-legal.html", "veille.html", "ventes-immobilieres.html", "mail-to-action.html", "guide-bnc.html", "wiki.html"];
+  var DEMOS = ["abo-mensuel.html", "analyse-achats.html", "avantage-nature.html", "combinaisons.html", "controle-coherence.html", "cotisations-urssaf.html", "cutoff.html", "dates-week-end.html", "decomposition-immeuble.html", "extournes.html", "fnp.html", "import-banque.html", "indemnites-km.html", "interets-courus.html", "juridique-annuel.html", "lettrage-encaissements.html", "lmnp.html", "loyer-bureau.html", "marchand-de-biens.html", "medecins-secteur1.html", "mini-scanner.html", "navigateur-fec.html", "note-synthese.html", "penalites-retard.html", "plafond-vehicule.html", "plus-values-is.html", "points-suspens.html", "questions-clients.html", "recap-ca3.html", "recommandations.html", "regularisation-tva.html", "releve-carte.html", "releve-factor.html", "rem-gerance.html", "remuneration-dirigeant.html", "reprise-dossier.html", "resiliation-mission.html", "resultat-exceptionnel.html", "reunion-synthese.html", "revalorisation-loyer.html", "revue-tiers.html", "subventions.html", "supervision-tenue.html", "tableau-2072.html", "tableau-flux-tresorerie.html", "taxes-marque.html", "transmission.html", "tva-annee.html", "tva-avantages-nature.html", "tvs.html", "minotaure.html", "pcg.html", "reglement-pcg.html", "taux-interets.html", "taux-interet-legal.html", "veille.html", "ventes-immobilieres.html", "mail-to-action.html", "guide-bnc.html", "wiki.html"];
   // « Menu-up » (nom donné par Simon) : barre d'outils de la page (lot 3 des réglages façon application Mac, depuis 1.157.0) : collée en haut
   // au défilement, avec le titre court de la page à gauche, qui apparaît quand le grand titre sort de
   // l'écran, et les actions à droite (« Démo », « Copier le lien », puis Dossier, PDF et Sauvegarder,
@@ -4134,8 +4137,8 @@ window.MiniOutils = (function () {
   var CLE_COMPTA = "fil-ariane-compta", CLE_COMPTA_VU = "fil-ariane-compta-vu", CLE_COMPTA_PASSAGE = "fil-ariane-compta-passage", VERROU_COMPTA = "fil-ariane-compta:";
   // - Outils à balance (1.234.0) : sans comptabilité ouverte, on y colle une balance ; dès qu'une comptabilité est ouverte,
   //   ce qui porte « data-sans-compta » disparaît et ce qui porte « data-avec-compta » apparaît (commun.css).
-  var LIT_COMPTA = LIT_CDS.concat("navigateur-fec.html", "transmission.html");
-  var COMPTA_A_LA_DEMANDE = ["transmission.html"];   // plusieurs sociétés : page intacte, remplie d'office ; sinon l'utilisateur dit où la reprendre (suitComptabilite)
+  var LIT_COMPTA = LIT_CDS.concat("navigateur-fec.html", "transmission.html", "presentation-comptes.html");
+  var COMPTA_A_LA_DEMANDE = ["transmission.html", "presentation-comptes.html"];   // plusieurs sociétés : page intacte, remplie d'office ; sinon l'utilisateur dit où la reprendre (suitComptabilite)
   var COMPTA_SUR_PLACE = ["lmnp.html"];              // l'exercice change sans recharger : les exercices gardés dans l'outil restent
   var comptaCharge = false;      // la comptabilité ouverte est en train d'être remise à l'outil
   var comptaPosee = null;        // celle que l'outil affiche : { id, exo }

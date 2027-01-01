@@ -72,3 +72,16 @@ Une ligne par proposition montrée à Simon. Il sert à ne pas reproposer ce qui
 | 01/01/2027 | menu (`commun.js`) | 22 | Logo du menu : ignorer les passages de souris | accepté | — | publié (1.253.0) |
 | 01/01/2027 | menu (`commun.js`) | 31 | Logo du menu : silhouette gardée quand le menu est replié | accepté | — | publié (1.253.0) |
 | 01/01/2027 | menu (`commun.js`) | 32 | Icône absente appelée par deux pages | accepté | — | publié (1.253.0) |
+| 31/12/2026 | nouvel outil | 141 | Présentation des comptes : SIG contrôlé sur trois ans, réglages 611 et 747 | accepté | — | publié (1.260.0, n° 41 des slides) |
+| 31/12/2026 | nouvel outil | 142 | Présentation des comptes : le récit en blocs, bénéfice et perte | accepté | — | publié (1.260.0, n° 42 des slides) |
+| 31/12/2026 | nouvel outil | 143 | Présentation des comptes : banque et bilan en blocs | accepté | — | publié (1.260.0, n° 43 des slides) |
+| 31/12/2026 | nouvel outil | 144 | Présentation des comptes : configuration avant le rendez-vous | accepté | — | publié (1.260.0, n° 44 des slides) |
+| 31/12/2026 | nouvel outil | 145 | Présentation des comptes : bouton permanent « Voir les comptes » | accepté | — | publié (1.260.0, n° 45 des slides) |
+| 31/12/2026 | nouvel outil | 146 | Présentation des comptes : recommandations choisies avant, montrées à la fin | accepté | — | publié (1.260.0, n° 46 des slides) |
+| 31/12/2026 | nouvel outil | 147 | Présentation des comptes : PDF paysage pour le client | accepté | — | publié (1.260.0, n° 47 des slides) |
+| 31/12/2026 | nouvel outil | 148 | Présentation des comptes : client et fournisseur nommés seulement si prouvés | accepté | — | publié (1.260.0, n° 48 des slides) |
+| 31/12/2026 | `fec-moteur.js` | 149 | Alerte quand la clôture, mêlée à l'impôt, n'est pas reconnue | accepté | — | publié (1.260.0, n° 49 des slides) |
+| 31/12/2026 | nouvel outil | 151 | Présentation des comptes : format BIC (cotisations, retraits, impôt du foyer) | accepté | — | publié (1.260.0, n° 51 des slides) |
+| 31/12/2026 | nouvel outil | 152 | Présentation des comptes : format BNC (recettes encaissées, déclaration) | accepté | — | publié (1.260.0, n° 52 des slides) |
+| 31/12/2026 | nouvel outil | 153 | Présentation des comptes : format SCI (loyers, emprunt, part de chaque associé) | accepté | — | publié (1.260.0, n° 53 des slides) |
+| 31/12/2026 | `tableau-flux-tresorerie.html` | 154 | Tableau de flux : immobilisation achetée et pas encore payée | accepté | — | publié (1.260.0, n° 54 des slides) |

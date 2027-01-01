@@ -134,6 +134,8 @@ main section.panel + section.panel { margin-top: 32px; }
 .ns-compta.repris { border-color: var(--trait-succes); background: var(--voile-succes); color: var(--succes-fonce); }
 .ns-compta p { flex: 1 1 200px; margin: 0; }
 .ns-compta .attention { color: var(--attention-texte); font-weight: 600; }
+.ns-eco .ns-747 input { flex: none; width: 44px; min-width: 44px; height: 26px; padding: 0; }
+.ns-747 { flex: 1 1 100%; display: flex; align-items: center; gap: 10px; cursor: pointer; }
 .ns-comptes { display: block; white-space: normal; margin-top: 1px; font-size: 11.5px; color: var(--muted); }
 @media (max-width: 820px) { .ns-eco th:nth-child(4), .ns-eco td:nth-child(4) { display: none; } }
 /* Point validé : replié, lu comme dans la note ; un clic le rouvre. */
@@ -654,14 +656,14 @@ main section.panel + section.panel { margin-top: 32px; }
   // Marge, CAF et emprunt restent à saisir : ils demandent un jugement (activité, cessions, échéancier).
   // etat.repris : { id de la comptabilité ouverte, nom, fins: [N, N-1], v: { ca_n: [[compte, centimes]…], … } }. Une case retouchée à la main en sort : elle n'est plus jamais remplacée.
   var REPRISE = { ca: { comptes: ["70"], rang: 3, texte: "Compte 70" },
-                  ebe: { comptes: ["70", "71", "72", "74", "60", "61", "62", "63", "64"], rang: 2, texte: "Comptes 70 à 74, moins 60 à 64" } };
+                  ebe: { comptes: ["70", "71", "72", "74", "60", "61", "62", "63", "64"], rang: 2, texte: "Comptes 70 à 74, moins 60 à 64", isole: "747" } };
   var CASES = ["ca_n", "ca_n1", "ebe_n", "ebe_n1"], lectureCompta = false, erreurCompta = "";
   function repris(k) { return (etat.repris && etat.repris.v[k]) || null; }
   function nomCase(k) { return (k.indexOf("ca") === 0 ? "chiffre d'affaires" : "EBE") + (/n1$/.test(k) ? " N-1" : " N"); }
   // Détail d'un indicateur, produits en plus et charges en moins : [[compte, centimes]…], ou null sans aucun de ses comptes.
   function detailCompta(comptes, regle) {
     var t = {};
-    comptes.forEach(function (c) { if (c.solde && regle.comptes.indexOf(c.compte.slice(0, 2)) !== -1) { var k = c.compte.slice(0, regle.rang); t[k] = (t[k] || 0) - c.solde; } });
+    comptes.forEach(function (c) { if (c.solde && regle.comptes.indexOf(c.compte.slice(0, 2)) !== -1) { var k = c.compte.slice(0, regle.rang); if (regle.isole && c.compte.indexOf(regle.isole) === 0) k = regle.isole; t[k] = (t[k] || 0) - c.solde; } });
     var l = Object.keys(t).map(function (k) { return [k, t[k]]; });
     l.sort(function (x, y) { return (y[0][0] === "7") - (x[0][0] === "7") || (x[0] < y[0] ? -1 : 1); });
     return l.length ? l : null;
@@ -681,15 +683,29 @@ main section.panel + section.panel { margin-top: 32px; }
       });
     }).catch(function (e) { erreurCompta = (e && e.message) || "La comptabilité ouverte n'a pas pu être lue."; }).then(function () { lectureCompta = false; majCompta(); });
   }
+  // Quote-part de subvention d'investissement (747) : produit sans encaissement, hors de l'EBE sauf choix du cabinet.
+  // etat.repris.q : { ebe_n: centimes, … } ; etat.repris.avec747 : l'option.
+  function sans747(l) { return l.filter(function (y) { return y[0] !== "747"; }); }
+  function avec747(l, q, oui) { l = sans747(l); if (oui) l.splice(l.filter(function (y) { return y[0][0] === "7"; }).length, 0, ["747", q]); return l; }
+  function change747(oui) {
+    var r = etat.repris;
+    r.avec747 = !!oui;
+    CASES.forEach(function (k) { if (!repris(k) || !r.q[k]) return; r.v[k] = avec747(r.v[k], r.q[k], oui); etat.eco[k] = ecritRepris(r.v[k]); });
+    rendDoc(); majTout();
+    var b = $("option747"); if (b) b.focus();
+  }
+  function ecritRepris(l) { return ecrit(totalDetail(l) / (enK() ? 100000 : 100), enK() ? 5 : 3); }
   function poseCompta(c, balances, id) {
-    var v = {};
+    var v = {}, q = {}, oui = !!(etat.repris && etat.repris.avec747);
     CASES.forEach(function (k) {
       if (String(etat.eco[k] || "").trim() && !repris(k)) return;   // montant saisi : gardé
       var b = balances[/n1$/.test(k) ? 1 : 0], l = b ? detailCompta(b.comptes, REPRISE[k.split("_")[0]]) : null;
-      if (l) { v[k] = l; etat.eco[k] = ecrit(totalDetail(l) / (enK() ? 100000 : 100), enK() ? 5 : 3); }
+      var s7 = l ? l.filter(function (y) { return y[0] === "747" && y[1]; })[0] : null;
+      if (s7) { q[k] = s7[1]; l = avec747(l, s7[1], oui); }
+      if (l) { v[k] = l; etat.eco[k] = ecritRepris(l); }
       else if (repris(k)) etat.eco[k] = "";   // repris d'un autre exercice, absent de celui-ci
     });
-    etat.repris = { id: id, nom: c.nom, fins: c.exercices.map(function (x) { return x.fin; }), v: v };
+    etat.repris = { id: id, nom: c.nom, fins: c.exercices.map(function (x) { return x.fin; }), v: v, q: q, avec747: oui };
     rendDoc(); majTout();
   }
   function videRepris() {
@@ -729,17 +745,25 @@ main section.panel + section.panel { margin-top: 32px; }
       b.addEventListener("click", videRepris);
     }
     if (b) { b.type = "button"; z.appendChild(b); }
+    if (!autre && pris.some(function (k) { return r.q && r.q[k]; })) {
+      var l7 = el("label", "ns-747"), c7 = el("input");
+      c7.type = "checkbox"; c7.className = "bascule"; c7.id = "option747"; c7.setAttribute("role", "switch"); c7.checked = !!r.avec747;
+      c7.addEventListener("change", function () { change747(c7.checked); });
+      l7.appendChild(c7); l7.appendChild(el("span", "", "Compter dans l'EBE la quote-part de subvention d'investissement (747), produit sans encaissement"));
+      z.appendChild(l7);
+    }
   }
   // Comptes et calcul d'un indicateur repris, sous son nom.
   function comptesRepris(x) {
     var regle = REPRISE[x[0]], l = ["n", "n1"].filter(function (c) { return repris(x[0] + "_" + c); });
     if (!regle || !l.length) return null;
-    var s = el("span", "ns-comptes", regle.texte + " · calcul ");
+    var q7 = etat.repris.q && l.some(function (c) { return etat.repris.q[x[0] + "_" + c]; }) && !etat.repris.avec747;
+    var s = el("span", "ns-comptes", regle.texte + (q7 ? ", hors 747" : "") + " · calcul ");
     l.forEach(function (cote, i) {
       var d = repris(x[0] + "_" + cote), nom = cote === "n" ? "N" : "N-1", b = el("span", "", nom);
       if (i) s.appendChild(document.createTextNode(", "));
       M.pisteCalcul(b, { contexte: "Encart économique", titre: x[1] + " " + nom,
-        lignes: d.map(function (y, k) { return [y[1] < 0 ? "−" : k ? "+" : "", (regle.rang > 2 ? "Compte " : "Comptes ") + y[0], Math.abs(y[1])]; }).concat([["=", x[1] + " " + nom, totalDetail(d)]]),
+        lignes: d.map(function (y, k) { return [y[1] < 0 ? "−" : k ? "+" : "", (regle.rang > 2 || y[0] === "747" ? "Compte " : "Comptes ") + y[0] + (y[0] === "74" && etat.repris.q && etat.repris.q[x[0] + "_" + cote] ? " (hors 747)" : ""), Math.abs(y[1])]; }).concat([["=", x[1] + " " + nom, totalDetail(d)]]),
         note: "Soldes de la comptabilité de " + etat.repris.nom + ", exercice clos le " + etat.repris.fins[cote === "n" ? 0 : 1] + ", avant les écritures de clôture." });
       s.appendChild(b);
     });
@@ -1212,7 +1236,8 @@ main section.panel + section.panel { margin-top: 32px; }
     if (e && e.eco && typeof e.eco === "object") Object.keys(e.eco).forEach(function (k) { if (k !== "commentaire") etat.eco[k] = String(e.eco[k] == null ? "" : e.eco[k]); });
     var r = e && e.repris;
     if (r && r.v && Array.isArray(r.fins)) {
-      etat.repris = { id: String(r.id || ""), nom: String(r.nom || ""), fins: r.fins.map(String), v: {} };
+      etat.repris = { id: String(r.id || ""), nom: String(r.nom || ""), fins: r.fins.map(String), v: {}, q: {}, avec747: !!r.avec747 };
+      if (r.q) CASES.forEach(function (k) { if (Number(r.q[k])) etat.repris.q[k] = Number(r.q[k]); });
       CASES.forEach(function (k) { if (Array.isArray(r.v[k]) && r.v[k].length) etat.repris.v[k] = r.v[k].map(function (x) { return [String(x[0]), Number(x[1]) || 0]; }); });
     }
     if (e && Array.isArray(e.points)) {

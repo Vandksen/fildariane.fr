@@ -142,6 +142,18 @@ verifie("Clôture sans numéros : comptes 6 et 7 soldés signalés", clotureNum(
 verifie("Clôture sans numéros, pièces distinctes", clotureNum(["", "", "", ""], ["V1", "P1", "OD1", "CLO"]), "60000;1;-120000;1;false");
 verifie("Clôture sans numéros ni pièces : signalée", clotureNum(["", "", "", ""], ["", "", "", ""]), "0;0;0;2;true");
 
+// Clôture mêlée à l'impôt : elle ne peut pas être écartée, donc elle est signalée. L'impôt soldé ou non dans l'écriture.
+var melee = function (reste) {
+  var l = function (num, compte, d, c) { return ligne(["OD", "OD", num, "20261231", compte, "x", "", "", "P" + num, "", "x", d, c, "", "", "20261231", "", ""]); };
+  return [TITRES, l("1", "411000", "1000", ""), l("1", "706000", "", "1000"), l("2", "607000", "600", ""), l("2", "401000", "", "600"), l("3", "706000", "1000", ""), l("3", "607000", "", "600"),
+    l("3", "695000", "100", ""), l("3", "444000", "", "100")].concat(reste ? [l("3", "120000", "", "400")] : [l("3", "695000", "", "100"), l("3", "120000", "", "300")]).join("\n");
+};
+var annulee = [["1", "411000", "1000", ""], ["1", "706000", "", "1000"], ["2", "706000", "1000", ""], ["2", "411000", "", "1000"]].map(function (x) { return ligne(["VE", "VE", x[0], "20260501", x[1], "x", "", "", "P" + x[0], "", "x", x[2], x[3], "", "", "20261231", "", ""]); });
+verifie("Facture annulée par son avoir : pas une clôture", F.controle(F.lire([TITRES].concat(annulee).join("\n"), "123456789FEC20261231.txt")).gestionSoldee, false);
+verifie("Clôture passée par le 108 ou le 110 : signalée", ["108000", "110000"].map(function (c) { return F.controle(F.lire(melee(false).split("120000").join(c), "123456789FEC20261231.txt")).gestionSoldee; }).join(";"), "true;true");
+verifie("Clôture mêlée à l'impôt : signalée", [false, true].map(function (x) { return F.controle(F.lire(melee(x), "123456789FEC20261231.txt")).gestionSoldee; }).join(";"), "true;true");
+var attente = F.balanceFichier({ name: "123456789FEC20261231.txt", arrayBuffer: function () { return Promise.resolve(new TextEncoder().encode(melee(false)).buffer); } }).then(function (r) { verifie("Clôture mêlée : balance refusée, jamais un chiffre d'affaires nul", !!r.erreur && !r.comptes, true); });
+
 // Numéro repris chaque mois : une écriture par mois ; une écriture étalée sur deux dates reste entière.
 var repris = function (lignes) {
   var r = F.lire([TITRES].concat(lignes.map(function (x) { return ligne(["OD", "OD", "1", x[0], x[1], "x", "", "", "P", "", "x", x[2], x[3], "", "", "20261231", "", ""]); })).join("\n"), "123456789FEC20261231.txt");
@@ -194,5 +206,7 @@ verifie("Tiers : le tiers choisi reste montré", montres("401000", "E"), "ABD-EF
 verifie("Tiers : filtre gardé ou retiré selon l'exercice", [aLeTiers([{ aux: "F1" }], "F1"), aLeTiers([{ aux: "F1" }], "F2"), aLeTiers([{ aux: "", auxLib: "" }], "")].join(), "true,false,true");
 verifie("Tiers : le filtre est contrôlé à chaque dessin du compte", /soldesTiers = calculeTiers\(toutesGl, ouvert\);\s*if \(filtreTiers\(\) && !aLeTiers\(toutesGl, filtre\.tiers\)\) filtre\.tiers = null;/.test(pageNav), true);
 
-console.log(echecs ? echecs + " échec(s)" : "Tous les contrôles sont bons.");
-process.exit(echecs ? 1 : 0);
+attente.then(function () {
+  console.log(echecs ? echecs + " échec(s)" : "Tous les contrôles sont bons.");
+  process.exit(echecs ? 1 : 0);
+});

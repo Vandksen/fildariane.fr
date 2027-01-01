@@ -461,7 +461,10 @@
     var r = {};
     r.ca = -S("70");
     r.personnel = S("64");
-    r.ebe = -S("70", "71", "72", "74") - S("60", "61", "62", "63", "64");
+    // Quote-part de subvention d'investissement (747) : produit sans encaissement, hors de l'EBE sauf choix du
+    // cabinet (option de l'outil, qui ajoute q747). Elle reste dans le résultat d'exploitation.
+    r.q747 = -S("747");
+    r.ebe = -S("70", "71", "72", "74") - S("60", "61", "62", "63", "64") - r.q747;
     // Quotes-parts de résultat sur opérations faites en commun (755, 655) : après le résultat
     // d'exploitation (cases GH et GI de la 2052), mais dans le résultat courant.
     var commun = -S("755", "655");

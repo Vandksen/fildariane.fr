@@ -223,6 +223,18 @@
     clo = clo || ecrituresCloture(lignes);
     return clo.ecritures ? lignes.filter(function (l) { return !clo.cles[clo.cle(l)]; }) : lignes;
   }
+  // Charges et produits tous à zéro alors qu'ils ont bougé : une écriture de clôture n'a pas pu être écartée (mêlée à l'impôt
+  // ou à un autre compte, sans numéro ni pièce…). Le chiffre d'affaires et le résultat lus seraient nuls à tort.
+  // L'impôt sur les bénéfices (69) n'est pas regardé : enregistré dans l'écriture de clôture, il peut rester seul.
+  function gestionSoldee(lignes, clo) {
+    var g = balance(sansCloture(lignes, clo)).filter(function (b) { return /^(6[0-8]|7)/.test(b.compte) && (b.debit || b.credit); });
+    if (!g.length || g.some(function (b) { return b.solde; })) return false;
+    // Sans compte de capitaux (10 à 12, 108 compris) ni 89 en face, ce n'est pas une clôture : une facture annulée par son avoir, par exemple.
+    var cle = clesDatees(lignes), e = {};
+    lignes.forEach(function (l) { if (estAN(l)) return; var k = cle(l); e[k] = (e[k] || 0) | (/^[67]/.test(l.compte) ? 1 : /^(1[0-2]|89)/.test(l.compte) ? 2 : 0); });
+    return Object.keys(e).some(function (k) { return e[k] === 3 && !(clo && clo.cles && clo.cles[k]); });
+  }
+  var ALERTE_SOLDEE = "tous les comptes de charges et de produits sont à zéro. L'écriture de clôture n'a pas pu être écartée, souvent parce qu'elle est mêlée à l'impôt ou à un autre compte. Exportez le FEC avant la clôture, ou passez l'impôt dans une écriture à part.";
 
   // Lignes d'un grand livre à copier ou à ouvrir dans un autre outil : sans les écritures de clôture
   // du fichier, qui solderaient les comptes. Les comptes 12 et 89, qu'elles alimentent, les gardent.
@@ -256,6 +268,7 @@
       try { texte = new TextDecoder("utf-8", { fatal: true }).decode(t); } catch (e) { texte = new TextDecoder("windows-1252").decode(t); }
       var r = lire(texte, fichier.name);
       if (r.manquantes.length) return { erreur: "FEC non lu : colonnes absentes (" + r.manquantes.join(", ") + ")." };
+      if (gestionSoldee(r.lignes)) return { erreur: "FEC non repris (" + fichier.name + ") : " + ALERTE_SOLDEE };
       return { comptes: balance(sansCloture(r.lignes)), cloture: r.cloture, siren: r.siren };
     });
   }
@@ -319,10 +332,7 @@
       e.debit += l.debit; e.credit += l.credit; e.nb++;
     });
     c.nbEcritures = ordre.length;
-    // Tous les comptes 6 et 7 mouvementés sont à zéro : une écriture de clôture n'a pas été reconnue
-    // (numéros d'écriture et de pièce absents, par exemple) et le résultat lu est nul à tort.
-    var gestion = balance(sansCloture(r.lignes, clo)).filter(function (b) { return /^[67]/.test(b.compte) && (b.debit || b.credit); });
-    c.gestionSoldee = gestion.length > 0 && gestion.every(function (b) { return !b.solde; });
+    c.gestionSoldee = gestionSoldee(r.lignes, clo);
     c.desequilibrees = ordre.filter(function (e) { return e.debit !== e.credit; });
     c.journaux.sort(function (a, b) { return a.code < b.code ? -1 : 1; });
     return c;
@@ -370,7 +380,7 @@
   var api = { lire: lire, lireNom: lireNom, lireDate: lireDate, centimes: centimes, balance: balance, balanceFichier: balanceFichier, controle: controle,
               lignesDe: lignesDe, texteGrandLivre: texteGrandLivre, texteBalanceComparative: texteBalanceComparative,
               dateFr: dateFr, rang: rang, brut: brut, estAN: estAN, cleEcriture: cleEcriture,
-              ecrituresCloture: ecrituresCloture, sansCloture: sansCloture, lignesAEnvoyer: lignesAEnvoyer };
+              ecrituresCloture: ecrituresCloture, sansCloture: sansCloture, gestionSoldee: gestionSoldee, ALERTE_SOLDEE: ALERTE_SOLDEE, lignesAEnvoyer: lignesAEnvoyer };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else racine.MoteurFec = api;
 })(typeof window !== "undefined" ? window : this);

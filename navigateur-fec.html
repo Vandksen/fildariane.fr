@@ -856,7 +856,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     ajouteTiers(bal, lignes);
     var derniereDate = null;
     toutes.forEach(function (l) { var k = F.rang(l.date); if (!premiere || k < premiere) premiere = k; if (k > derniere) { derniere = k; derniereDate = l.date; } });
-    return { nom: nom, r: r, toutes: toutes, lignes: lignes, bal: bal, premiere: premiere, derniere: derniere, index: null, cloture: toutes.length - lignes.length, derniereDate: derniereDate };
+    return { nom: nom, r: r, toutes: toutes, lignes: lignes, bal: bal, premiere: premiere, derniere: derniere, index: null, cloture: toutes.length - lignes.length, soldee: F.gestionSoldee(toutes), derniereDate: derniereDate };
   }
   // Collectifs fournisseur (comptes 40) et client (comptes 41) : un solde par tiers, rangé avec les comptes sous la clé « 401 FMARTIN ».
   // tiers : le compte collectif ; aux : le code du tiers, vide pour les lignes qui n'en portent pas.
@@ -1097,6 +1097,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
         li.textContent = x.nom + " (" + ex.length + " exercice" + (ex.length > 1 ? "s" : "") + ", du " + dateDeRang(ex[ex.length - 1].debut) + " au " + dateDeRang(x.fin) + ")";
       } else li.textContent = libelleExo(k) + " : " + x.nom + (x.premiere ? " (du " + dateDeRang(x.premiere) + " au " + dateDeRang(x.derniere) + ")" : "");
       fl.appendChild(li);
+      if (x.soldee) puce(alertes, x.nom + " : " + F.ALERTE_SOLDEE);
       if (x.r.rejets.length) puce(alertes, x.nom + " : " + x.r.rejets.length + " ligne(s) ignorée(s), par exemple ligne " + x.r.rejets[0].ligne + " (" + x.r.rejets[0].motif + ").");
     });
     poseBalance(); montreRevenir();
@@ -1797,7 +1798,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     dessineTiers();
     $("legendeGl").textContent = (actif ? "Lignes filtrées ; le solde cumulé reste celui du compte entier. " : "") +
       (trouvees.length > MAX_LIGNES ? "Les " + nombre(MAX_LIGNES) + " premières lignes" + (actif ? " trouvées" : "") + " sont affichées ; le total, la copie et l'export les reprennent toutes. " : "") +
-      (x && x.cloture ? "Écritures de clôture écartées. " : "") + "↑ ↓ : ligne et écriture. Entrée : contrepartie. ← → : exercice. F7 F8 : compte. Échap : ferme l'écriture, puis revient à la balance. F : grand écran.";
+      (x && x.soldee ? "À vérifier : " + F.ALERTE_SOLDEE + " " : x && x.cloture ? "Écritures de clôture écartées. " : "") + "↑ ↓ : ligne et écriture. Entrée : contrepartie. ← → : exercice. F7 F8 : compte. Échap : ferme l'écriture, puis revient à la balance. F : grand écran.";
   }
   function libelleLigne(l) { return l.libelle + (l.auxLib && l.libelle.indexOf(l.auxLib) === -1 ? " - " + l.auxLib : ""); }
   function cumulsGl() { var m = new Map(), s = 0; toutesGl.forEach(function (x) { s += x.debit - x.credit; m.set(x, s); }); return m; }

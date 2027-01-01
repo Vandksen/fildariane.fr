@@ -176,12 +176,12 @@ function cas(an, l, o, c) { var t = an.reduce(function (t, x) { return t + x[1] 
 function dit(r, cle) { var b = r.phrases.filter(function (p) { return p.cle === cle; })[0]; return b ? b.texte.replace(/\u00a0/g, " ") : ""; }
 function interdit(r) { return r.phrases.some(function (p) { return /entrée en banque|encore en banque|pas encore pay|payé d'avance|versés d'avance|amortissements\.$/.test(p.texte); }); }
 function L(tiers, let_, l) { return l.map(function (x) { var c = x.split("\t"); if (/^401/.test(c[4])) { c[6] = tiers; c[13] = let_; } return c.join("\t"); }); }
-var ACHAT = [[215000, 10000, 0], [445620, 2000, 0], [401000, 0, 12000]], REGLE = [[401000, 12000, 0], [512000, 0, 12000]], RIEN = { tva: -2000, invest: 2000 }, PAYE = { tva: -2000, invest: -10000 };
+var ACHAT = [[215000, 10000, 0], [445620, 2000, 0], [401000, 0, 12000]], REGLE = [[401000, 12000, 0], [512000, 0, 12000]], PAYE = { tva: -2000, invest: -10000 };
 var i1 = cas([], [e("AC", 3, "20260901", "Machine", ACHAT)]);
-verifie("101 immobilisation au 401, impayée", [postes(i1), interdit(i1), dit(i1, "invest")], [RIEN, false, "Les immobilisations nouvelles s'élèvent à 10 000,00 €. Elles n'entrent pas dans les charges au moment de l'achat. Les sommes dues à leurs fournisseurs, taxes comprises, ont augmenté de 12 000,00 €."]);
+verifie("101 immobilisation au 401, impayée", [postes(i1), interdit(i1), dit(i1, "invest")], [{}, false, ""]);
 verifie("101 réglée, même montant", postes(cas([], [e("AC", 3, "20260901", "Machine", ACHAT), e("BQ", 4, "20260930", "Règlement", REGLE)])), PAYE);
 verifie("101 réglée en deux fois, compte soldé", postes(cas([], [e("AC", 3, "20260901", "Machine", ACHAT), e("BQ", 4, "20260930", "Règlement", [[401000, 5000, 0], [512000, 0, 5000]]), e("BQ", 5, "20261030", "Règlement", [[401000, 7000, 0], [512000, 0, 7000]])])), PAYE);
-verifie("101 acompte lettré", postes(cas([], [L("A", "AA", e("AC", 3, "20260901", "Machine", ACHAT)), L("A", "AA", e("BQ", 4, "20260930", "Règlement", [[401000, 5000, 0], [512000, 0, 5000]])), e("AC", 6, "20260901", "Achat", [[607000, 300, 0], [401000, 0, 300]])])), { fournisseurs: 300, tva: -2000, invest: -3000 });
+verifie("101 acompte lettré", postes(cas([], [L("A", "AA", e("AC", 3, "20260901", "Machine", ACHAT)), L("A", "AA", e("BQ", 4, "20260930", "Règlement", [[401000, 5000, 0], [512000, 0, 5000]])), e("AC", 6, "20260901", "Achat", [[607000, 300, 0], [401000, 0, 300]])])), { fournisseurs: 300, tva: -833.33, invest: -4166.67 });
 var doute = cas([], [e("AC", 3, "20260901", "Machine", ACHAT), e("AC", 6, "20260901", "Achat", [[607000, 300, 0], [401000, 0, 300]]), e("BQ", 4, "20260930", "Règlement", [[401000, 700, 0], [512000, 0, 700]])]);
 verifie("101 règlement non prouvé", [postes(doute), interdit(doute), dit(doute, "invest"), doute.alertes.some(function (t) { return /sans que son règlement soit prouvé/.test(t); })], [{ fournisseurs: 11600, tva: -2000, invest: -10000 }, false, "Les immobilisations nouvelles s'élèvent à 10 000,00 €. Elles n'entrent pas dans les charges au moment de l'achat.", true]);
 var p654 = cas([[411000, 12000, 0]], [e("OD", 3, "20260901", "Perte", [[654000, 10000, 0], [445710, 2000, 0], [411000, 0, 12000]])]);
@@ -192,7 +192,7 @@ verifie("103 vente non encaissée", postes(cas(BIEN, [SORTIE, PRIX])), { sans: -
 var moitie = cas(BIEN, [SORTIE, PRIX, e("BQ", 5, "20260902", "Acompte", [[512000, 3000, 0], [462000, 0, 3000]])]);
 verifie("103 vente à moitié encaissée", [postes(moitie), dit(moitie, "cessions")], [{ sans: -1000, cessions: 3000 }, "Les ventes d'immobilisations ont rapporté 3 000,00 € en banque, TVA comprise."]);
 var dep = cas([[275000, 1000, 0]], [e("BQ", 3, "20260301", "Dépôts", [[512000, 2500, 0], [165000, 0, 1500], [275000, 0, 1000]]), e("BQ", 4, "20260301", "Titres et prêt", [[261000, 9000, 0], [274000, 1000, 0], [512000, 0, 10000]])]);
-verifie("104 dépôts, titres et prêts", [postes(dep), dit(dep, "depots"), dit(dep, "titres")], [{ depots: 2500, titres: -10000 }, "Les dépôts de garantie reçus ont augmenté de 1 500,00 €. Les dépôts de garantie versés ont diminué de 1 000,00 €.", "Les titres et les prêts accordés ont augmenté de 10 000,00 €."]);
+verifie("104 dépôts, titres et prêts", [postes(dep), dit(dep, "depotsRecus"), dit(dep, "depots"), dit(dep, "titres")], [{ depots: 2500, titres: -10000 }, "Les dépôts de garantie reçus ont augmenté de 1 500,00 €.", "Les dépôts de garantie versés ont diminué de 1 000,00 €.", "Les titres et les prêts accordés ont augmenté de 10 000,00 €."]);
 verifie("105 crédit d'impôt non encaissé", dit(cas([], [e("OD", 3, "20261231", "Crédit d'impôt", [[444000, 3000, 0], [699000, 0, 3000]])]), "is"), "L'impôt sur les bénéfices à récupérer a augmenté de 3 000,00 €.");
 verifie("105 remboursement reçu", dit(cas([[444000, 3000, 0]], [e("BQ", 3, "20260301", "Remboursement", [[512000, 3000, 0], [444000, 0, 3000]])]), "is"), "L'impôt sur les bénéfices à récupérer a diminué de 3 000,00 €.");
 verifie("105 solde qui change de sens", dit(cas([[444000, 0, 500]], [e("BQ", 3, "20260301", "Acompte", [[444000, 1200, 0], [512000, 0, 1200]])]), "is"), "Au départ, 500,00 € restaient à payer. À l'arrivée, 700,00 € sont à récupérer (impôt sur les bénéfices).");
@@ -208,7 +208,7 @@ verifie("108 échéance contre-passée", postes(cas([[164000, 0, 10000]], [e("BQ
 var VMP = [[[503000, 2000, 0]], [e("BQ", 3, "20260301", "Vente de titres", [[512000, 2600, 0], [503000, 0, 2000], [767000, 0, 600]])]], pl = cas(VMP[0], VMP[1]), plv = cas(VMP[0], VMP[1], {}, { vmp: true });
 verifie("109 placement vendu", [postes(pl), dit(pl, "placements"), postes(plv), plv.tresorerie.variation, plv.ecart], [{ sans: -600, placements: 2600 }, "Les ventes de placements, moins les achats, ont rapporté 2 600,00 €.", {}, 560000, 0]);
 var i404 = cas([], [e("AC", 3, "20260901", "Machine", [[215000, 10000, 0], [445620, 2000, 0], [404000, 0, 12000]])]);
-verifie("110 facture au 404, impayée", [postes(i404), dit(i404, "tva"), dit(i404, "invest")], [RIEN, "La TVA à récupérer, moins la TVA à payer, a augmenté de 2 000,00 €.", dit(i1, "invest")]);
+verifie("110 facture au 404, impayée", [postes(i404), dit(i404, "tva"), dit(i404, "invest")], [{}, "", ""]);
 var gie = cas(BIEN, [SORTIE, e("BQ", 4, "20260901", "Prix", [[512000, 5000, 0], [757000, 0, 5000]]), e("BQ", 5, "20260801", "GIE", [[512000, 800, 0], [757100, 0, 800, "Quote-part GIE"]])]);
 verifie("111 autre produit au 757", [postes(gie), gie.alertes.some(function (t) { return /aucune vente d'immobilisation : 800,00/.test(t); })], [{ sans: -1000, cessions: 5000 }, true]);
 verifie("112 total exact dans tous ces cas", [i1, doute, p654, moitie, dep, tvaImp, frais, pl, plv, i404, gie].map(function (x) { return x.ecart; }).join(""), "00000000000");
@@ -235,7 +235,7 @@ verifie("123 le lettrage prouve", [postes(c123b), dit120(c123b, flou)], [PAYE, f
 var AVOIR = function (ttc, ht, t) { return e("AC", 5, "20260315", "Avoir", [[401000, ttc, 0], [215000, 0, ht], [445620, 0, t]]); }, av = cas([], [MACH, AVOIR(12000, 10000, 2000)]);
 verifie("124 avoir total", [postes(av), dit120(av, flou)], [{}, false]);
 var av2 = cas([], [MACH, AVOIR(2400, 2000, 400), e("BQ", 6, "20260401", "Solde", [[401000, 9600, 0], [512000, 0, 9600]])]), av3 = cas([], [MACH, AVOIR(2400, 2000, 400)]);
-verifie("124 avoir partiel, payé puis impayé", [postes(av2), postes(av3), dit120(av2, flou) || dit120(av3, flou)], [{ tva: -1600, invest: -8000 }, { tva: -1600, invest: 1600 }, false]);
+verifie("124 avoir partiel, payé puis impayé", [postes(av2), postes(av3), dit120(av2, flou) || dit120(av3, flou)], [{ tva: -1600, invest: -8000 }, {}, false]);
 var ac = cas([], [e("BQ", 6, "20260201", "Acompte", [[409100, 4000, 0], [512000, 0, 4000]]), MACH, e("OD", 7, "20260302", "Acompte repris", [[401000, 4000, 0], [409100, 0, 4000]]), e("BQ", 8, "20260401", "Solde", [[401000, 8000, 0], [512000, 0, 8000]])]);
 verifie("124 facture soldée par un acompte", [postes(ac), dit120(ac, flou)], [PAYE, false]);
 var cc = cas(BIEN, [SORTIE, e("OD", 4, "20260901", "Prix en compte courant", [[455000, 6000, 0], [757000, 0, 5000], [445710, 0, 1000]])]);
@@ -244,9 +244,9 @@ verifie("126 liste des charges sans mouvement", /\(amortissements, provisions et
 verifie("127 total exact", [vrai, annule, rev, mixte, mele, c123, c123b, av, av2, av3, ac, cc].every(function (x) { return x.ecart === 0; }), true);
 
 // 130. Étapes : les postes réunis par thème, dans l'ordre du graphique.
-verifie("131 exemple", ex.etapes.map(function (e) { return [e.cle, e.montant]; }), [["resultat", 4375000], ["clients", -5280000], ["autre-moment", -672000], ["biens", -3050000], ["emprunts", 760000], ["associes", -3000000], ["aclasser", 84000]]);
+verifie("131 exemple", ex.etapes.map(function (e) { return [e.cle, e.montant]; }), [["resultat", 4375000], ["clients", -5280000], ["autre-moment", -588667], ["biens", -3133333], ["emprunts", 760000], ["associes", -3000000], ["aclasser", 84000]]);
 verifie("131 arrivée", [ex.etapes[0].de, ex.etapes[6].a], [7523000, 740000]);
-verifie("131 postes d'une étape, du plus lourd au plus léger", ex.etapes[2].postes.map(function (p) { return p.cle; }), ["stocks", "sans", "fournisseurs", "is", "social", "tva", "autres"]);
+verifie("131 postes d'une étape, du plus lourd au plus léger", ex.etapes[2].postes.map(function (p) { return p.cle; }), ["stocks", "sans", "fournisseurs", "is", "social", "autres", "tva"]);
 verifie("131 enchaînement du cas 10", etapes(r), { clients: -800, "autre-moment": 600, biens: -2500, emprunts: 1700, associes: -160 });
 // Subvention reçue 500, quote-part 50 : 500 à part, la quote-part reste avec les écarts sans paiement. Le poste « autres » ne change pas.
 var aide = passe(BASE.concat([e("BQ", 34, "20260401", "Subvention", [[512000, 500, 0], [131000, 0, 500]]), e("OD", 35, "20261231", "Quote-part", [[139000, 50, 0], [777000, 0, 50]]), e("BQ", 36, "20261230", "Avance", [[512000, 7, 0], [467000, 0, 7]])]));
@@ -383,6 +383,23 @@ verifie("170 tirage : assez de cas, tous justes", [tires > 1200, compositions - 
 // Mot du cabinet proposé : le plus gros consommateur, jamais « Montants à préciser », et la trésorerie négative dite.
 var faux = function (e, o) { return T.motPropose(Object.assign({ resultat: 100, etapes: e.map(function (x) { return { cle: x[0], montant: x[1] }; }), tresorerie: { variation: 1, cloture: 1 } }, o), {}); };
 verifie("171 mot : le plus gros consommateur", [/: les échéances d'emprunt\./.test(faux([["clients", -5], ["emprunts", -9]])), /en perte/.test(faux([["clients", -5]], { resultat: -50 })), /préciser/.test(faux([["aclasser", -99], ["clients", -5]])), /^La trésorerie est négative/.test(faux([], { tresorerie: { variation: -1, cloture: -1 } })), /progressé/.test(faux([]))], [true, true, false, true, true]);
+
+// 180. TVA d'un bien acheté et pas encore payé : 30 000 HT, 6 000 de TVA, 36 000 au 404. Ce qui n'est pas payé ne bouge pas la trésorerie.
+var M180 = e("AC", 3, "20261220", "Machine", [[215400, 30000, 0], [445620, 6000, 0], [404000, 0, 36000]]), R180 = function (m) { return e("BQ", 4, "20261228", "Règlement", [[404000, m, 0], [512000, 0, m]]); };
+verifie("181 impayée, moitié payée, payée", [postes(cas([], [M180])), postes(cas([], [M180, R180(18000)])), postes(cas([], [M180, R180(36000)]))], [{}, { tva: -3000, invest: -15000 }, { tva: -6000, invest: -30000 }]);
+var anc = cas([[404000, 0, 12000]], [M180, R180(12000)]);
+verifie("182 le règlement éteint d'abord la dette d'ouverture", [postes(anc), anc.alertes.some(function (t) { return /avant l'exercice ont été payés.*12 000,00/.test(t.replace(/\u00a0/g, " ")); })], [{ invest: -12000 }, true]);
+verifie("183 autoliquidation : la dette est hors taxes", postes(cas([], [e("AC", 3, "20261220", "Machine UE", [[215400, 30000, 0], [445662, 6000, 0], [445200, 0, 6000], [404000, 0, 30000]])])), {});
+verifie("184 facture à recevoir au 4084", postes(cas([], [e("OD", 3, "20261231", "Machine à recevoir", [[215400, 1000, 0], [445860, 200, 0], [408400, 0, 1200]])])), {});
+verifie("185 avoir non payé", postes(cas([], [M180, e("AC", 5, "20261222", "Avoir", [[404000, 7200, 0], [215400, 0, 6000], [445620, 0, 1200]])])), {});
+// 186. Exploitant qui tient son compte au 455 : la page le choisit, les mots et la plaquette suivent.
+var L186 = lignes([e("AN", 1, "20260101", "AN", [[512000, 1000, 0], [455000, 0, 1000]]), e("VE", 2, "20260215", "Vente", [[512000, 9000, 0], [707000, 0, 9000]]), e("BQ", 3, "20260301", "Prélèvement", [[455000, 4000, 0], [512000, 0, 4000]])]), b186 = T.analyse(L186, {});
+var s186 = T.compose(b186, { exploitant: false }), x186 = T.compose(b186, { exploitant: true }), p186 = T.plaquette(x186, b186);
+verifie("186 mots", [s186, x186].map(function (r) { return [r.etapes[r.etapes.length - 1].nom, dit(r, "associes").slice(0, 21)]; }), [["Associés", "Les associés ont reçu"], ["Exploitant", "L'exploitant a prélev"]]);
+verifie("186 plaquette", [p186.par.km.nom, p186.par.km.montant, p186.par.dm.montant, p186.par.clo.montant, p186.faux.length], ["Prélèvements de l'exploitant", -400000, 0, 600000, 0]);
+var d187 = cas([], [e("BQ", 3, "20260301", "Dépôt du locataire", [[512000, 800, 0], [165000, 0, 800]])]);
+verifie("187 dépôt reçu : du côté du financement", etapes(d187), { emprunts: 800 });
+verifie("187 nom", d187.etapes[1].nom, "Dépôts de garantie reçus");
 
 console.log(echecs ? echecs + " échec(s) sur " + faits : "Tableau de flux de trésorerie : " + faits + " contrôles, tout est juste.");
 process.exit(echecs ? 1 : 0);

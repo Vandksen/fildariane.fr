@@ -1,0 +1,158 @@
+/* Présentation des comptes : le calque plein écran montré au client (presentation-comptes-vue.js).
+   Tout est sous .presentation-comptes, avec des classes en « pc- » : rien ne déborde sur le reste du site.
+   Couleurs : variables du thème (commun.css) seulement, donc clair, sombre et mode cabinet suivent d'eux-mêmes. */
+html.pc-ouverte, html.pc-ouverte body { overflow: hidden; }
+
+/* 10. Le calque */
+.presentation-comptes { --bande: 72px; position: fixed; inset: 0; z-index: 9000; overflow: hidden; background: var(--cream); color: var(--ink); font-family: var(--sans); font-size: 16px; line-height: 1.4; text-align: left; outline: none; }
+.presentation-comptes :is(h1, h2, h3, p) { margin: 0; font-family: var(--sans); }
+.presentation-comptes button { margin: 0; font-family: var(--sans); box-shadow: none; }
+.presentation-comptes button:focus-visible, .presentation-comptes .pc-pdefile:focus-visible { outline: 3px solid var(--blue-texte); outline-offset: 3px; }
+.presentation-comptes .pc-pdefile:focus-visible { outline-offset: -3px; }
+.presentation-comptes .pc-cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.presentation-comptes .pc-regle { position: absolute; visibility: hidden; white-space: nowrap; font-family: var(--sans); font-variant-numeric: tabular-nums; }
+.presentation-comptes .pc-scene { position: absolute; inset: 0 0 var(--bande); overflow: hidden; background: var(--cream); font-variant-numeric: tabular-nums; }
+.presentation-comptes :is(.pc-blocs, .pc-t, .pc-dess) { position: absolute; inset: 0; }
+.presentation-comptes .pc-t { z-index: 3; pointer-events: none; }
+
+/* 20. Dessins au trait */
+.presentation-comptes .pc-dess { width: 100%; height: 100%; fill: none; stroke: var(--ink); stroke-width: 2; overflow: visible; }
+.presentation-comptes .pc-dess .pc-fil { stroke: var(--muted); stroke-width: 1.5; }
+.presentation-comptes .pc-dess .pc-fin { stroke: var(--line); stroke-width: 1; }
+.presentation-comptes .pc-dess .pc-tiret { stroke: var(--muted); stroke-dasharray: 6 6; }
+.presentation-comptes .pc-dess .pc-repere { stroke-width: 3; stroke-dasharray: 6 6; }
+.presentation-comptes .pc-dess .pc-papier { fill: none; stroke: var(--cream); stroke-width: 3; }
+.presentation-comptes .pc-dess .pc-surbleu { stroke: var(--on-blue); }
+.presentation-comptes .pc-dess .pc-plein { fill: var(--ink); stroke: none; }
+.presentation-comptes .pc-dess .pc-pleinclair { fill: var(--on-blue); stroke: none; }
+.presentation-comptes .pc-dess .pc-joint { fill: var(--cream); stroke: none; }
+.presentation-comptes .pc-dess .pc-eau { fill: var(--blue); stroke: none; }
+.presentation-comptes .pc-dess .pc-cuve { stroke-width: 4; }
+.presentation-comptes .pc-dess .pc-coque { fill: var(--paper); stroke-width: 3; }
+.presentation-comptes .pc-dess .pc-mur { stroke-width: 3; stroke-linejoin: round; }
+.presentation-comptes .pc-dess .pc-toit { fill: color-mix(in srgb, var(--blue) 64%, var(--bleu-nuit)); stroke: none; }
+.presentation-comptes .pc-dess .pc-pignon { fill: color-mix(in srgb, var(--chip) 82%, var(--ink)); stroke: none; }
+.presentation-comptes .pc-dess .pc-feuille { fill: var(--surface-elevee); }
+
+/* 30. Textes d'un écran */
+.presentation-comptes .pc-mots { position: absolute; }
+.presentation-comptes .pc-mots :is(h1, h2) { font-weight: 500; letter-spacing: -.028em; line-height: 1.1; text-transform: none; text-wrap: balance; color: var(--ink); }
+.presentation-comptes .pc-sous { display: block; margin-top: .5em; font-size: .5em; letter-spacing: -.02em; }
+.presentation-comptes .pc-p { margin-top: .55em; max-width: 62em; line-height: 1.38; color: var(--ink); text-wrap: pretty; }
+.presentation-comptes .pc-mot { position: absolute; line-height: 1.4; color: var(--muted); }
+.presentation-comptes .pc-mot b { color: var(--ink); font-weight: 700; }
+.presentation-comptes .pc-tx { position: absolute; line-height: 1.25; color: var(--ink); }
+.presentation-comptes .pc-tx b { font-weight: 700; }
+.presentation-comptes .pc-tx.pc-c { text-align: center; }
+.presentation-comptes .pc-tx.pc-d { text-align: right; }
+.presentation-comptes .pc-tx.pc-m { color: var(--muted); }
+.presentation-comptes .pc-tx .pc-n { display: block; font-weight: 500; letter-spacing: -.02em; white-space: nowrap; }
+.presentation-comptes .pc-legende { position: absolute; display: flex; flex-wrap: wrap; gap: 6px 26px; line-height: 1.3; }
+.presentation-comptes .pc-legende span { max-width: 100%; }
+.presentation-comptes .pc-legende b { font-weight: 700; white-space: nowrap; }
+.presentation-comptes .pc-legende i { display: inline-block; width: 16px; height: 16px; margin-right: 8px; vertical-align: -3px; border-radius: 2px; }
+.presentation-comptes .pc-clair :is(.pc-mots *, .pc-mot, .pc-mot b, .pc-tx, .pc-tx b, .pc-legende, .pc-legende b, .pc-cabinet) { color: var(--on-blue); }
+.presentation-comptes .pc-cabinet { position: absolute; font-weight: 500; }
+.presentation-comptes .pc-cabinet img { display: block; max-width: 220px; max-height: 64px; padding: 8px 12px; border-radius: var(--rayon-l); background: var(--on-blue); }
+.presentation-comptes .pc-legal { font-size: 13.5px; }
+
+/* 40. Blocs : une surface vaut un montant */
+.presentation-comptes .pc-b { position: absolute; overflow: hidden; border-radius: 2px; }
+.presentation-comptes .pc-b > span { position: absolute; line-height: 1.22; white-space: nowrap; }
+.presentation-comptes .pc-b .pc-n { display: block; font-weight: 500; letter-spacing: -.02em; }
+.presentation-comptes .pc-b .pc-une .pc-n { display: inline; font-weight: 700; letter-spacing: 0; }
+.presentation-comptes .pc-bleu { background-color: var(--blue); color: var(--on-blue); }
+.presentation-comptes .pc-fonce { background-color: color-mix(in srgb, var(--blue) 64%, var(--bleu-nuit)); color: var(--on-blue); }
+.presentation-comptes .pc-gris { background-color: var(--chip); color: var(--ink); }
+.presentation-comptes .pc-gris2 { background-color: color-mix(in srgb, var(--chip) 82%, var(--ink)); color: var(--ink); }
+.presentation-comptes .pc-encre { background-color: var(--ink); color: var(--cream); }
+.presentation-comptes .pc-creme { background-color: var(--on-blue); color: var(--bleu-nuit); }
+.presentation-comptes .pc-voile { background-color: color-mix(in srgb, var(--on-blue) 38%, var(--blue)); color: var(--on-blue); }
+.presentation-comptes .pc-ambre { background: repeating-linear-gradient(135deg, color-mix(in srgb, var(--attention) 62%, transparent) 0 3px, transparent 3px 11px), var(--voile-attention); box-shadow: inset 0 0 0 3px var(--attention); color: var(--ink); }
+.presentation-comptes .pc-b.pc-ambre > span { margin: -4px 0 0 -4px; padding: 4px 9px; border-radius: 5px; background: var(--cream); }
+.presentation-comptes .pc-creux { background: transparent; outline: 2px dashed var(--muted); outline-offset: -2px; color: var(--ink); }
+.presentation-comptes .pc-dot { box-shadow: inset 0 0 0 4px var(--cream); outline: 2px solid var(--ink); outline-offset: -2px; }
+.presentation-comptes .pc-b.pc-rg { border-radius: 60px 2px 2px 60px; }
+.presentation-comptes .pc-b.pc-rd { border-radius: 2px 60px 60px 2px; }
+.presentation-comptes .pc-b.pc-rg.pc-rd { border-radius: 60px; }
+.presentation-comptes .pc-b.pc-rg:not(.pc-ambre) > span { padding-left: 26px; }
+.presentation-comptes .pc-b.pc-ambre.pc-rg > span { margin-left: 22px; }
+.presentation-comptes .pc-b.pc-haut { border-radius: 14px 14px 0 0; }
+
+/* 50. Le tableau */
+.presentation-comptes .pc-tx.pc-surbleu, .presentation-comptes .pc-tx.pc-surbleu .pc-nomc { color: var(--on-blue); }
+.presentation-comptes .pc-tx.pc-perdu { color: var(--attention-texte); }
+.presentation-comptes .pc-nomc { margin-left: .5em; color: var(--muted); font-weight: 400; white-space: nowrap; }
+.presentation-comptes .pc-tab { position: absolute; margin: 0; border: 0; border-collapse: collapse; background: none; }
+.presentation-comptes .pc-tab :is(th, td) { padding: 0 var(--bord); border: 0; background: none; color: var(--ink); font: inherit; line-height: 1; letter-spacing: 0; text-align: right; text-transform: none; white-space: nowrap; }
+.presentation-comptes .pc-tab tr { background: none; }
+.presentation-comptes .pc-tab tr > :first-child { width: 44%; text-align: left; }
+.presentation-comptes .pc-tab thead th { color: var(--muted); font-weight: 500; line-height: 1.15; vertical-align: bottom; }
+.presentation-comptes .pc-tab .pc-s > * { font-weight: 700; }
+.presentation-comptes .pc-tab .pc-s:not(.pc-un) { background: var(--chip); }
+.presentation-comptes .pc-tab .pc-un > * { color: var(--on-blue); }
+.presentation-comptes .pc-tab .pc-perte td:nth-child(2) { color: var(--attention-texte); }
+.presentation-comptes .pc-tab .pc-pc { font-style: italic; }
+.presentation-comptes .pc-tab i { display: inline-block; width: 1.3em; font-style: normal; }
+.presentation-comptes .pc-tab small { margin-left: .8em; font-size: max(13.5px, .8em); font-weight: 400; }
+.presentation-comptes .pc-pdefile { position: absolute; overflow-y: auto; overscroll-behavior: contain; pointer-events: auto; }
+.presentation-comptes .pc-l { display: grid; grid-template-columns: repeat(var(--nc), 1fr); padding: 5px 6px; border-bottom: 1px solid var(--line); font-size: var(--fs); letter-spacing: -.02em; line-height: 1.3; text-align: right; white-space: nowrap; }
+.presentation-comptes .pc-l > :first-child { grid-column: 1 / -1; font-size: 15px; letter-spacing: 0; text-align: left; white-space: normal; }
+.presentation-comptes .pc-l small { display: block; font-size: 15px; font-weight: 400; line-height: 1.25; }
+.presentation-comptes .pc-l.pc-s { margin-bottom: 3px; border: 0; border-radius: 4px; background: var(--chip); font-weight: 700; }
+.presentation-comptes .pc-l.pc-un { background: none; color: var(--on-blue); }
+.presentation-comptes .pc-l.pc-te { position: sticky; z-index: 1; top: 0; background: var(--cream); color: var(--muted); font-size: 15px; font-weight: 500; }
+.presentation-comptes .pc-plus { position: absolute; height: 44px; border: 1px solid var(--trait-bleu); border-radius: var(--rayon-bouton); background: var(--surface-elevee); color: var(--blue-texte); font-size: 15px; font-weight: 500; cursor: pointer; pointer-events: auto; }
+
+/* 60. Cartes des décisions */
+.presentation-comptes .pc-carte { position: absolute; display: flex; flex-direction: column; overflow: hidden; border-radius: 14px; background: var(--surface-elevee); color: var(--ink); box-shadow: var(--ombre-cadre); }
+.presentation-comptes .pc-ac { flex: none; font-weight: 500; letter-spacing: -.02em; line-height: 1.15; }
+.presentation-comptes .pc-ap { display: -webkit-box; flex: none; overflow: hidden; -webkit-box-orient: vertical; margin-top: .55em; color: var(--muted); line-height: 1.35; }
+.presentation-comptes .pc-da { display: flex; align-items: center; gap: .5em; margin-top: auto; font-weight: 500; line-height: 1.25; }
+.presentation-comptes .pc-da svg { flex: none; width: 1.3em; fill: var(--blue-texte); }
+
+/* 70. Commandes */
+.presentation-comptes .pc-bande { position: absolute; z-index: 9; inset: auto 0 0; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; height: var(--bande); padding: 0 5vw; border-top: 1px solid var(--line); background: var(--cream); }
+.presentation-comptes .pc-bande > div { display: flex; align-items: center; gap: 18px; color: var(--muted); font-size: 15px; white-space: nowrap; }
+.presentation-comptes .pc-bande button { display: flex; align-items: center; justify-content: center; gap: 8px; min-width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--rayon-bouton); background: none; color: var(--blue-texte); font-size: 16px; font-weight: 500; white-space: nowrap; cursor: pointer; }
+.presentation-comptes .pc-bande svg { width: 19px; height: 19px; fill: currentColor; }
+.presentation-comptes .pc-bande .pc-fermer svg { width: 26px; height: 26px; }
+.presentation-comptes .pc-bande .pc-droite { justify-content: flex-end; gap: 10px; }
+.presentation-comptes .pc-bande .pc-comptes { padding: 0 16px; border: 1px solid var(--trait-bleu); background: var(--surface-elevee); }
+.presentation-comptes .pc-bande .pc-suite { position: relative; width: 50px; height: 50px; border-radius: 50%; background: var(--blue); color: var(--on-blue); }
+.presentation-comptes .pc-suite[aria-disabled="true"] { opacity: .4; cursor: default; }
+.presentation-comptes .pc-suite::before { content: ""; position: absolute; inset: -5px; padding: 3px; border-radius: 50%; background: conic-gradient(var(--blue-texte) calc(var(--m, 0) * 1%), var(--line) 0); -webkit-mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.presentation-comptes .pc-court { display: none; }
+.presentation-comptes .pc-calc { position: absolute; z-index: 10; left: 5vw; bottom: calc(var(--bande) + 12px); width: min(560px, 90vw); max-height: calc(100% - var(--bande) - 30px); overflow-y: auto; padding: 20px 24px; border-radius: 14px; background: var(--surface-elevee); color: var(--ink); box-shadow: var(--ombre-bulle); font-size: 18px; line-height: 1.5; font-variant-numeric: tabular-nums; outline: none; }
+.presentation-comptes .pc-calc h3 { margin-bottom: 8px; font-size: 18px; font-weight: 700; }
+.presentation-comptes .pc-calc table { width: 100%; border: 0; border-collapse: collapse; background: none; }
+.presentation-comptes .pc-calc td { padding: 4px 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; white-space: normal; vertical-align: top; }
+.presentation-comptes .pc-calc td:first-child { width: 1.4em; color: var(--muted); }
+.presentation-comptes .pc-calc td:last-child { padding-left: 14px; text-align: right; white-space: nowrap; }
+.presentation-comptes .pc-calc .pc-tot td { border-top: 2px solid var(--ink); color: var(--ink); font-weight: 700; }
+.presentation-comptes .pc-calc table + h3 { margin-top: 16px; }
+.presentation-comptes .pc-calc small { color: var(--muted); font-size: 15px; }
+.presentation-comptes .pc-f { height: 44px; margin-top: 12px; padding: 0 14px; border: 1px solid var(--trait-bleu); border-radius: var(--rayon-bouton); background: none; color: var(--blue-texte); font-size: 16px; font-weight: 500; cursor: pointer; }
+
+/* 80. Mouvement : il montre d'où vient chaque morceau. Aucun si « réduire les animations ». */
+@keyframes pc-vient { from { opacity: 0; } }
+@media (prefers-reduced-motion: no-preference) {
+  .presentation-comptes .pc-anime .pc-b { transition: left .62s cubic-bezier(.4, 0, .15, 1), top .62s cubic-bezier(.4, 0, .15, 1), width .62s cubic-bezier(.4, 0, .15, 1), height .62s cubic-bezier(.4, 0, .15, 1), background-color .5s .3s, opacity .35s, border-radius .4s; transition-delay: var(--d, 0s); }
+  .presentation-comptes .pc-anime .pc-b > span { animation: pc-vient .3s backwards; animation-delay: calc(.5s + var(--d, 0s)); }
+  .presentation-comptes .pc-anime .pc-t { animation: pc-vient .35s .3s backwards; }
+  .presentation-comptes .pc-anime .pc-t .pc-mots { animation: pc-vient .25s backwards; }
+  .presentation-comptes .pc-t.pc-part { opacity: 0; transition: opacity .12s; }
+}
+
+/* 90. Téléphone (820 px et moins : même seuil que presentation-comptes-vue.js, qui pose .pc-tel) */
+.presentation-comptes.pc-tel { --bande: 66px; }
+.pc-tel.presentation-comptes .pc-bande { padding: 0 12px; }
+.pc-tel.presentation-comptes .pc-bande > div { gap: 2px; }
+.pc-tel.presentation-comptes .pc-bande .pc-droite { gap: 2px; }
+.pc-tel.presentation-comptes :is(.pc-no, .pc-long) { display: none; }
+.pc-tel.presentation-comptes .pc-court { display: inline; }
+.pc-tel.presentation-comptes .pc-bande .pc-comptes { padding: 0 9px; }
+.pc-tel.presentation-comptes .pc-bande .pc-calcul { padding: 0 8px; }
+.pc-tel.presentation-comptes .pc-calc { padding: 16px 18px; font-size: 16px; }
+.pc-tel.presentation-comptes .pc-ap { margin-top: 4px; }
+@media print { .presentation-comptes { display: none; } }

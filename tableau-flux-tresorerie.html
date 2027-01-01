@@ -216,6 +216,10 @@ html.theme-sombre #contenu { --consomme: color-mix(in srgb, var(--attention) 80%
             <select id="vmp" class="segments"><option value="non">À part</option><option value="oui">En trésorerie</option></select>
           </div>
           <div class="champ">
+            <label for="formeCompte">Propriétaire<span class="aide">Nomme les apports et les prélèvements. « D'après les comptes » : exploitant si le 108 est utilisé sans compte 45.</span></label>
+            <select id="formeCompte"><option value="">D'après les comptes</option><option value="non">Associés</option><option value="oui">Exploitant</option></select>
+          </div>
+          <div class="champ">
             <label for="mot">Le mot de votre cabinet<span class="aide">Proposé d'après les chiffres, à relire et à modifier. Imprimé en bas du PDF client. Deux lignes au plus.</span></label>
             <textarea id="mot" class="oa-mot" rows="2" maxlength="300" aria-describedby="motEtat"></textarea>
             <p class="legende" id="motEtat" role="status"></p>
@@ -351,7 +355,7 @@ html.theme-sombre #contenu { --consomme: color-mix(in srgb, var(--attention) 80%
     motPropose = p;
   }
   function rend() {
-    r = base ? T.compose(base, { choix: choix, vmp: $("vmp").value === "oui" }) : null;
+    r = base ? T.compose(base, options()) : null;
     proposeMot();
     var refuse = attente && attente.refus;
     $("reponse").hidden = !r; $("suite").hidden = !r; $("vide").hidden = !!r || !!refuse; $("refus").hidden = !refuse; $("exports").hidden = !r;
@@ -443,9 +447,10 @@ html.theme-sombre #contenu { --consomme: color-mix(in srgb, var(--attention) 80%
       lignes: (r.sansAN ? [] : [op(T0.ouverture, "Trésorerie au départ", true)]).concat(r.etapes.map(function (e, i) { return op(e.montant, e.nom, r.sansAN && !i); })).concat([["=", r.sansAN ? "Variation de la trésorerie" : "Trésorerie à l'arrivée", r.sansAN ? T0.variation : T0.cloture]]) } });
     M.navigationFleches(ul, ".a-piste");
   }
+  function options() { var f = $("formeCompte").value; return { choix: choix, vmp: $("vmp").value === "oui", exploitant: f ? f === "oui" : undefined }; }
   // ---------- Tableau pour la plaquette ----------
   function composePlaquette() {
-    var o = { choix: choix, vmp: $("vmp").value === "oui" }, n = T.plaquette(r, base), a = n && precedent ? T.plaquette(T.compose(precedent.base, o), precedent.base) : null;
+    var o = options(), n = T.plaquette(r, base), a = n && precedent ? T.plaquette(T.compose(precedent.base, o), precedent.base) : null;
     return n ? { n: n, avant: a, masque: $("masquer").checked } : null;
   }
   function pistePlaquette(q, l, prefixe) {
@@ -759,7 +764,7 @@ html.theme-sombre #contenu { --consomme: color-mix(in srgb, var(--attention) 80%
   M.etatDossier({ lit: lisEtat, ecrit: ecritEtat });
   document.addEventListener("mini-outils-reinitialise", poseExemple);
   document.addEventListener("mini-outils-vide", function () { vide(); poseCloture(); rend(); });
-  ["vmp", "vue", "masquer"].forEach(function (id) { $(id).addEventListener("change", rend); });
+  ["vmp", "formeCompte", "vue", "masquer"].forEach(function (id) { $(id).addEventListener("change", rend); });
   // Le mot du cabinet : deux lignes de la page client au plus, le reste n'est pas gardé.
   $("mot").addEventListener("input", function () {
     var x = G.deuxLignes(this.value);

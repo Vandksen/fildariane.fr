@@ -976,6 +976,21 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
       champParam(p, s, "mEbe", "Multiple de l'EBE");
       champParam(p, s, "mRex", "Multiple du REX");
       champParam(p, s, "mCa", "Multiple du CA");
+      // Seulement si un exercice repris porte un 747 : sinon l'option ne changerait rien.
+      if (s.exercices.some(function (x) { return x.ebes; })) {
+        var d7 = el("div", "case-bascule"), b7 = el("input"), l7 = el("label", "", "747 dans l'EBE");
+        l7.appendChild(el("span", "aide", " subvention d'investissement"));
+        l7.lastChild.style.textTransform = "none";
+        b7.type = "checkbox"; b7.className = "bascule"; b7.setAttribute("role", "switch"); b7.checked = !!s.ebe747; b7.setAttribute("data-option", "ebe747");
+        b7.setAttribute("aria-label", "Compter dans l'EBE la quote-part de subvention d'investissement (compte 747)");
+        b7.addEventListener("change", function () {
+          change747(s, b7.checked); dessine();
+          var suivant = document.querySelectorAll("#societes [data-option=ebe747]")[etat.societes.filter(function (y) { return y.exercices.some(function (x) { return x.ebes; }) && y.type === "exploitation"; }).indexOf(s)];
+          if (suivant) suivant.focus();
+        });
+        l7.addEventListener("click", function () { b7.click(); });
+        d7.appendChild(l7); d7.appendChild(b7); p.appendChild(d7);
+      }
     } else {
       champParam(p, s, "loyer", "Loyer annuel net", "vide : dernier CA");
       champParam(p, s, "taux", "Taux de rendement (%)");
@@ -1550,6 +1565,7 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
         return l;
       });
       if (s.type === "exploitation") f.ligne("Multiples", "EBE " + (s.mEbe || "0") + " ; REX " + (s.mRex || "0") + " ; CA " + (s.mCa || "0"));
+      if (s.type === "exploitation" && s.exercices.some(function (x) { return x.ebes; })) f.ligne("Compte 747", "quote-part de subvention d'investissement " + (s.ebe747 ? "comptée dans l'EBE" : "hors de l'EBE"));
       else f.ligne("Paramètres", "loyer " + (s.loyer ? euros(montantLu(s.loyer, 0)) : "dernier CA") + " ; rendement " + (s.taux || "") + " % ; expertise " + (s.expertise ? euros(montantLu(s.expertise, 0)) : "non renseignée"));
       f.tableau([{ nom: "Méthode", largeur: 190, taille: 8 }, { nom: "Calcul", largeur: 219, taille: 7.5 }, { nom: "Valeur", largeur: 90, droite: true }], meth);
       decotePdf(f, s.typeDecote, valeur(s.decote, 0));
@@ -1813,6 +1829,9 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
           if (ag[r.cle] !== null && ag[r.cle] !== undefined) x.v[r.cle] = entier(ag[r.cle]);
           else if (nonLues && nonLues.indexOf(r.cle) !== -1) x.v[r.cle] = "";
         });
+        delete x.ebes;
+        var eb = ebes747(ag);
+        if (eb) { x.ebes = eb; x.v.ebe = s.ebe747 ? eb.avec : eb.hors; }
         if (date) x.date = date;
       };
       var dN = versDate(lu.dates[0]);
@@ -1869,7 +1888,7 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
             var comptes = b.comptes.filter(function (x) { return x.solde; }).map(function (x) { return { compte: x.compte, intitule: x.libelle, n: x.solde / 100, p: null }; });
             var ag = T.agregats(comptes, "n"), v = {};
             if (ag) CLES.forEach(function (k) { var m = entier(ag[k]); if (m !== null) v[k] = m; });
-            return { fin: f.exercices[i].fin, date: versDate(f.exercices[i].fin), comptes: comptes, ecart: b.comptes.reduce(function (t, x) { return t + x.solde; }, 0) / 100, ag: ag, v: v };
+            return { fin: f.exercices[i].fin, date: versDate(f.exercices[i].fin), comptes: comptes, ecart: b.comptes.reduce(function (t, x) { return t + x.solde; }, 0) / 100, ag: ag, v: v, ebes: ebes747(ag) };
           }) };
       });
     }).catch(function (e) {
@@ -1904,19 +1923,34 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
     if (String(a === undefined ? "" : a) === String(p.v[k] === undefined ? "" : p.v[k])) return false;
     return !plein(a) || montantLu(a) !== montantLu(p.v[k]);
   }
+  // Exercice avec une quote-part de subvention d'investissement (747) : { hors, avec }, les deux EBE possibles ; sinon rien.
+  function ebes747(ag) { var h = ag && entier(ag.ebe), a = ag && ag.q747 && h !== null ? entier(ag.ebe + ag.q747) : null; return a !== null && a !== h ? { hors: h, avec: a } : undefined; }
+  function montantsRepris(s, e) { var v = Object.assign({}, e.v); if (e.ebes) v.ebe = s.ebe747 ? e.ebes.avec : e.ebes.hors; return v; }
+  // Option « 747 compté dans l'EBE » : les EBE repris changent, ceux saisis à la main restent.
+  function change747(s, oui) {
+    s.ebe747 = !!oui;
+    s.exercices.forEach(function (x) {
+      if (!x.ebes) return;
+      var p = source(s, x), libre = modifie(s, x, "ebe") && String(x.v.ebe) !== x.ebes.hors && String(x.v.ebe) !== x.ebes.avec, m = oui ? x.ebes.avec : x.ebes.hors;
+      if (p) p.v.ebe = m;
+      if (!libre) x.v.ebe = m;
+    });
+  }
   function visible(s, k) { return RUBRIQUES[s.type].some(function (r) { return r.cle === k; }); }
   // Ce que deviendraient les exercices de la société : { exercices, gardes (montants à la main gardés), remplaces, pertes (saisies d'exercices qui sortent du tableau), restent (retraitements, et montants à la main d'exercices absents de la comptabilité) }.
   // Chaque saisie suit la date de clôture de son exercice, jamais sa place dans le tableau.
   function projette(s, R, force) {
     var neufs = [], r = { gardes: 0, remplaces: 0, pertes: 0, restent: 0 };
     for (var col = NB_EX - 1; col >= 0; col--) (function (e) {
-      var date = e ? e.date : clotureDecalee(neufs[col + 1].date, -1) || "", x = s.exercices.filter(function (y) { return date && y.date === date; })[0], v = e ? Object.assign({}, e.v) : {};
+      var date = e ? e.date : clotureDecalee(neufs[col + 1].date, -1) || "", x = s.exercices.filter(function (y) { return date && y.date === date; })[0], m = e ? montantsRepris(s, e) : {}, v = Object.assign({}, m);
       if (x) Object.keys(x.v).forEach(function (k) {
         if (!e || !comptable(k)) { if (plein(x.v[k])) { v[k] = x.v[k]; if (!comptable(k) || (visible(s, k) && modifie(s, x, k))) r.restent++; } return; }
-        if (!modifie(s, x, k) || montantLu(x.v[k]) === montantLu(e.v[k])) return;
+        if (!modifie(s, x, k) || montantLu(x.v[k]) === montantLu(m[k])) return;
         if (force) { if (visible(s, k)) r.remplaces++; } else { v[k] = x.v[k]; if (visible(s, k)) r.gardes++; }
       });
       neufs[col] = { date: date, poids: s.exercices[col].poids, v: v };
+      var eb = e ? e.ebes : x && x.ebes;
+      if (eb) neufs[col].ebes = eb;
     })(R.exercices[NB_EX - 1 - col]);
     s.exercices.forEach(function (x) {
       if (x.date && neufs.some(function (n) { return n.date === x.date; })) return;
@@ -1935,7 +1969,7 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
     }
     var p = projette(s, R, force), ex = {};
     p.exercices.forEach(function (x) { var a = source(s, x); if (a) ex[x.date] = a; });
-    R.exercices.forEach(function (e) { ex[e.date] = { v: Object.assign({}, e.v), ecart: e.ecart }; });
+    R.exercices.forEach(function (e) { ex[e.date] = { v: montantsRepris(s, e), ecart: e.ecart }; });
     if (nomParDefaut(s)) s.nom = R.nom;
     s.exercices = p.exercices;
     s.repris = { id: R.id, siren: R.siren, nom: R.nom, fin: R.exercices[0].date, ex: ex, anciens: Math.max(0, R.total - R.exercices.length) };

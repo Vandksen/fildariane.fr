@@ -659,6 +659,9 @@ function agregatsDe(f) { return T.agregats(balanceDe(f).filter(function (c) { re
 verifie("FEC déséquilibré de 100 €", balanceDe(X.fec(2025, { ecart: 100 })).reduce(function (t, c) { return t + c.solde; }, 0), 10000);
 var agHolding = agregatsDe(X.holding());
 verifie("Holding : compte courant débiteur, trésorerie, dettes, provisions, titres exclus", [agHolding.comptesCourants[0].montant, agHolding.tresoActif, agHolding.dettes, agHolding.provisions, agHolding.autresImmo].join("/"), "40000/15000/80000/5000/0");
+// Quote-part de subvention d'investissement (747) : hors de l'EBE, dans le résultat d'exploitation et le résultat.
+var ag747 = T.agregats([{ compte: "706000", n: -100000 }, { compte: "740000", n: -5000 }, { compte: "747000", n: -1200 }, { compte: "641000", n: 60000 }, { compte: "512000", n: 46200 }], "n");
+verifie("747 hors de l'EBE : EBE, quote-part, résultat d'exploitation, résultat", [ag747.ebe, ag747.q747, ag747.rex, ag747.resultat].join("/"), "45000/1200/46200/46200");
 // Changement d'exercice : fonctions de transmission.html exécutées telles quelles.
 var html = require("fs").readFileSync(require("path").join(__dirname, "../transmission.html"), "utf8");
 function bloc(debut, fin) { var i = html.indexOf(debut), j = html.indexOf(fin, i); if (i < 0 || j < 0) throw new Error("transmission.html : « " + debut + " » introuvable"); return html.slice(i, j); }

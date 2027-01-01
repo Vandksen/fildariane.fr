@@ -336,12 +336,12 @@
         nonRepris = "Abattement de 2 % : " + M.affiche(df).replace(/,00$/, "") + " €, non repris, frais en charges";
         alertes.push(nonRepris + ". Cette inscription vaut renoncement à l'abattement (BOI-BNC-SECT-40, § 130 et 140) : il n'entre pas dans la ligne 43, et un reclassement en fin d'année n'est pas proposé.");
       } else if (v.option2) {
-        deductions.push({ cas: "DF", nom: "Abattement de 2 % pour frais", calcul: M.affiche(rec) + " x 2 %", montant: df });
+        deductions.push({ cas: "DF", nom: "Abattement de 2 % pour frais", calcul: M.affiche(rec) + " x 2\u00a0%", montant: df });
       }
       var g3 = null;
       if (v.option3) {
         var dg = Math.round(base * 3 / 100);
-        deductions.push({ cas: "DG", nom: "Déduction complémentaire de 3 %", calcul: M.affiche(base) + " x 3 %", montant: dg });
+        deductions.push({ cas: "DG", nom: "Déduction complémentaire de 3 %", calcul: M.affiche(base) + " x 3\u00a0%", montant: dg });
 
         // Activité sur une partie de l'année : honoraires ramenés à l'année pour lire le
         // barème, puis forfait réduit au prorata du temps (base 360).
@@ -398,7 +398,7 @@
       $("baseG3").textContent = g3 ? M.affiche(g3.lecture) + " €" : "—";
 
       note = "Médecin conventionné du secteur 1 (" + cat.nom.toLowerCase() + "), année " + annee + " : " +
-             (deductions.length ? "" : "aucune déduction retenue") + deductions.map(function (d) { return d.nom.toLowerCase() + " (case " + d.cas + ") " + (d.sansObjet ? M.affiche(d.montant) + " Euros, " + d.calcul : d.calcul + " = " + M.affiche(d.montant) + " Euros"); }).join(" ; ") +
+             (deductions.length ? "" : "aucune déduction retenue") + deductions.map(function (d) { return d.nom.charAt(0).toLowerCase() + d.nom.slice(1) + " (case " + d.cas + ") " + (d.sansObjet ? M.affiche(d.montant) + " Euros, " + d.calcul : d.calcul + " = " + M.affiche(d.montant) + " Euros"); }).join(" ; ") +
              (g3 ? ". Groupe III : honoraires conventionnels " + (g3.jours < 360 ? "ramenés à l'année " : "") + (salaires ? "et salaires médicaux " : "") +
                    "de " + M.affiche(g3.lecture) + " Euros, tranche " + g3.tranche : "") +
              ". Total porté ligne 43 de la 2035 : " + euros(declare).replace(" €", " Euros") + (deductions.length > 1 ? ", somme des cases arrondies à l'euro" : "") + ".";

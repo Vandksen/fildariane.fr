@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1136DB">
+<meta name="description" content="Présentation des comptes : l'année du client, expliquée écran par écran, à partir de la comptabilité ouverte. Quatre formats : société à l'impôt sur les sociétés, BIC, BNC et SCI. Calcul local, aucune écriture n'est envoyée.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-m-180.png">
+<title>Présentation des comptes — Le Fil d’Ariane</title>
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Le Fil d’Ariane">
+<meta property="og:locale" content="fr_FR">
+<meta property="og:title" content="Présentation des comptes — Le Fil d’Ariane">
+<meta property="og:description" content="Des ventes au résultat, du résultat à la banque : l'année du client, un écran par idée.">
+<meta property="og:url" content="https://fildariane.fr/presentation-comptes.html">
+<meta property="og:image" content="https://fildariane.fr/images/og/presentation-comptes.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="« Présentation des comptes », un outil du Fil d’Ariane, sur un navire dans la tempête, avec le slogan « Quand la période fiscale se déchaîne, gardez le cap. »">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="canonical" href="https://fildariane.fr/presentation-comptes.html">
+<link rel="stylesheet" href="commun.css">
+<link rel="stylesheet" href="presentation-comptes.css">
+<link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
+<style>
+/* Page de configuration : préfixe « pcc- » (les écrans de la présentation ont leur feuille, presentation-comptes.css). */
+.legende { font-size: 13px; color: var(--muted); margin: 8px 0 0; line-height: 1.5; overflow-wrap: anywhere; }
+.pcc-pret { margin-top: 24px; }
+.pcc-pret + .grille { margin-top: 32px; }
+.pcc-lancer { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px 24px; align-items: center; }
+.pcc-nom { margin: 0; font-size: 26px; line-height: 1.2; font-weight: 500; letter-spacing: -.02em; color: var(--ink); overflow-wrap: anywhere; }
+.pcc-resume { margin: 6px 0 0; font-size: 15px; color: var(--muted); }
+.pcc-gestes { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.pcc-gestes .btn { height: 52px; padding: 0 26px; font-size: 16px; }
+.pcc-gestes .btn.ghost { padding: 0 20px; font-size: 15px; }
+.btn:disabled { opacity: .45; cursor: not-allowed; }
+.pcc-raison { margin: 14px 0 0; padding: 12px 14px; border-radius: var(--rayon-m); background: var(--voile-rouge); color: var(--ink); font-size: 15px; line-height: 1.5; }
+.pcc-raison[hidden], .pcc-alertes[hidden] { display: none; }
+.pcc-raison strong { display: block; color: var(--rouge-etiquette); }
+.pcc-raison ul { margin: 4px 0 0; padding-left: 20px; }
+.pcc-raison .btn { height: 44px; margin-top: 10px; }
+.pcc-exemple { display: grid; gap: 8px; margin-top: 16px; padding: 14px; border-radius: var(--rayon-m); background: var(--voile-bleu); font-size: 14px; }
+.pcc-exemple p { margin: 0; }
+.pcc-exemple[hidden] { display: none; }
+.pcc-proposition { margin: 2px 0 10px; padding: 12px 14px; border-radius: var(--rayon-m); background: var(--voile-bleu); font-size: 14px; line-height: 1.5; }
+.pcc-proposition p { margin: 0; }
+.pcc-proposition .btn { height: 44px; margin-top: 10px; }
+.pcc-proposition .btn[hidden] { display: none; }
+/* Classement : le choix, puis son effet, tout de suite. */
+.pcc-classe { padding: 14px 0 16px; border-bottom: 1px solid var(--line); }
+.pcc-classe:last-child { border-bottom: 0; padding-bottom: 0; }
+.pcc-classe[hidden] { display: none; }
+.pcc-classe > label, .pcc-classe > .etiquette { display: block; margin-bottom: 8px; font-size: 14px; font-weight: 500; line-height: 1.4; }
+.pcc-effet { margin: 10px 0 0; font-size: 14px; line-height: 1.5; }
+.pcc-effet:empty { display: none; }
+.pcc-table { width: 100%; margin-top: 8px; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.pcc-table th, .pcc-table td { padding: 6px 0 6px 10px; text-align: right; font-weight: 400; white-space: nowrap; }
+.pcc-table thead th { color: var(--muted); font-size: 13px; }
+.pcc-table :is(th, td):first-child { padding-left: 0; text-align: left; white-space: normal; }
+.pcc-table tr.choisi :is(th, td) { font-weight: 700; }
+.pcc-table tr + tr :is(th, td) { border-top: 1px solid var(--line); }
+/* Écrans : un interrupteur, le titre tel que le client le lira, une explication facultative. */
+.pcc-ecrans { list-style: none; margin: 0; padding: 0; }
+.pcc-ecran { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 4px 14px; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.pcc-ecran:last-child { border-bottom: 0; }
+.pcc-ecran .titre { margin: 0; font-size: 15px; line-height: 1.4; overflow-wrap: anywhere; }
+.pcc-ecran .titre small { display: block; font-size: 13px; color: var(--muted); }
+.pcc-ecran.eteint .titre { color: var(--muted); }
+.pcc-ecran .cible { display: grid; place-items: center; min-width: 52px; min-height: 52px; margin: -4px; cursor: pointer; }
+.pcc-ecran .outils { display: flex; gap: 6px; }
+.pcc-ecran .btn, .pcc-reco .btn, .pcc-ligne .btn { height: 44px; padding: 0 12px; }
+.pcc-ecran .fixe { width: 44px; text-align: center; color: var(--muted); font-size: 13px; }
+.pcc-pourquoi { grid-column: 2 / 4; padding-bottom: 8px; }
+.pcc-pourquoi textarea, .pcc-zone { display: block; width: 100%; min-height: 72px; padding: 10px 12px; resize: vertical; font: 15px/1.45 var(--sans); color: var(--ink); background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: var(--rayon-m); }
+.pcc-page :is(textarea, input):focus-visible, .pcc-fenetre :is(textarea, input):focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 2px; }
+.pcc-relire { color: var(--attention-texte); font-weight: 700; }
+/* Listes de saisie (associés, logements) et recommandations retenues. */
+.pcc-liste { list-style: none; margin: 0; padding: 0; }
+.pcc-ligne { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.pcc-associe { display: grid; grid-template-columns: minmax(0, 1fr) 84px 44px; gap: 8px; align-items: center; }
+.pcc-logement { display: grid; grid-template-columns: minmax(0, 1fr) 120px 44px; gap: 8px; align-items: center; }
+.pcc-entete { padding: 8px 0 0; font-size: 13px; color: var(--muted); }
+.pcc-ligne input[type="text"], .pcc-reco input[type="text"], .pcc-filtres input { width: 100%; height: 44px; padding: 0 12px; font: 15px var(--sans); color: var(--ink); background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: var(--rayon-m); }
+.pcc-ligne input.erreur, .pcc-reco input.erreur { border-color: var(--rouge); background: var(--voile-rouge); }
+.pcc-montant { text-align: right; font-variant-numeric: tabular-nums; }
+.pcc-mois { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 4px; margin: 0; padding: 0; border: 0; min-width: 0; }
+.pcc-mois legend { padding: 0 0 4px; font-size: 13px; color: var(--muted); }
+.pcc-mois button { min-height: 44px; padding: 0; border: 1px solid var(--line); border-radius: var(--rayon-s); background: var(--voile-bleu); color: var(--ink); font: 500 12px var(--sans); cursor: pointer; }
+.pcc-mois button[aria-pressed="true"] { border: 1px dashed var(--attention); background: transparent; color: var(--attention-texte); font-weight: 700; text-decoration: line-through; }
+.pcc-mois button:focus-visible, .pcc-rond:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 2px; }
+.pcc-rond { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: var(--rayon-bouton); background: transparent; color: var(--ink); font: 600 16px var(--sans); cursor: pointer; }
+.pcc-rond:hover:not(:disabled) { background: var(--chip); }
+.pcc-rond:disabled { opacity: .35; cursor: default; }
+.pcc-total { display: flex; justify-content: space-between; gap: 12px; margin: 10px 0 0; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pcc-reco { padding: 12px 0; border-bottom: 1px solid var(--line); }
+.pcc-reco:last-child { border-bottom: 0; }
+.pcc-reco-tete { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.pcc-reco-tete b { font-weight: 700; overflow-wrap: anywhere; }
+.pcc-reco-tete .outils { display: flex; gap: 4px; }
+.pcc-reco-champs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 12px; margin-top: 10px; }
+.pcc-reco-champs label { display: grid; gap: 4px; font-size: 13px; color: var(--ink); }
+.pcc-reco-champs .large { grid-column: 1 / -1; }
+.pcc-suite { margin-top: 12px; }
+.pcc-sous { margin: 24px 0 4px; font: 700 15px var(--sans); color: var(--ink); }
+.pcc-sous span { font-weight: 400; color: var(--muted); }
+.pcc-prop { border-bottom: 1px solid var(--line); }
+.pcc-prop > label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding: 12px 0; cursor: pointer; }
+.pcc-prop input { width: 26px; height: 26px; margin: 0; accent-color: var(--blue); }
+.pcc-prop b { font-weight: 700; }
+.pcc-prop label > span > span { display: block; margin-top: 2px; font-size: 14px; line-height: 1.45; color: var(--muted); }
+.pcc-prop .montant, .pcc-fige { font-variant-numeric: tabular-nums; color: var(--ink); }
+.pcc-fige { grid-column: 1 / -1; margin: 0; font-size: 14px; }
+.pcc-reco .btn { justify-self: start; }
+/* Fenêtre des recommandations. */
+dialog.pcc-fenetre { width: min(980px, calc(100vw - 32px)); height: min(760px, calc(100vh - 32px)); max-height: none; }
+.pcc-fenetre .fenetre-corps { flex: 1; min-height: 0; }
+.pcc-filtres { display: grid; gap: 10px; padding-bottom: 12px; }
+.pcc-filtres .segments { margin: 0; }
+.pcc-fenetre .zone-pro { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.pcc-fenetre .zone-pro.verrouillee { min-height: 420px; overflow: auto; }
+.pcc-fenetre .contenu-pro { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.pcc-cartes { flex: 1; min-height: 0; overflow: auto; margin: 0 -4px; padding: 0 4px; }
+.pcc-cartes h3 { margin: 18px 0 4px; font: 700 14px var(--sans); color: var(--blue-texte); }
+.pcc-cartes h3:first-child { margin-top: 0; }
+.pcc-carte { border-bottom: 1px solid var(--line); }
+.pcc-carte > label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding: 12px 0 4px; cursor: pointer; }
+.pcc-carte input { width: 24px; height: 24px; margin: 0; accent-color: var(--blue); }
+.pcc-carte input:disabled { cursor: not-allowed; }
+.pcc-carte b { font-weight: 700; }
+.pcc-carte span span { display: block; margin-top: 2px; font-size: 14px; line-height: 1.45; color: var(--muted); }
+.pcc-carte details { padding: 0 0 12px 36px; font-size: 14px; line-height: 1.5; }
+.pcc-carte summary { min-height: 32px; display: flex; align-items: center; color: var(--blue-texte); cursor: pointer; }
+.pcc-carte details p { margin: 6px 0 0; }
+.pcc-pied { display: flex; gap: 12px; align-items: center; justify-content: space-between; flex-wrap: wrap; padding-top: 14px; border-top: 1px solid var(--line); }
+.pcc-pied p { margin: 0; font-size: 14px; color: var(--muted); }
+.pcc-pied .actions { display: flex; gap: 8px; }
+.pcc-pied .btn { height: 44px; }
+/* Fenêtre « Voir les comptes » : le Navigateur de comptabilité, par-dessus la présentation. */
+dialog.pcc-comptes { width: min(1360px, calc(100vw - 32px)); height: calc(100vh - 32px); max-height: none; }
+.pcc-comptes .fenetre-corps { flex: 1; min-height: 0; padding: 14px 18px 12px; gap: 10px; }
+.pcc-comptes-tete { display: flex; gap: 10px 20px; align-items: center; flex-wrap: wrap; }
+.pcc-comptes-tete h2 { flex: 1 1 260px; margin: 0; font: 500 20px/1.3 var(--sans); letter-spacing: -.01em; }
+.pcc-comptes-tete label { display: flex; gap: 8px; align-items: center; min-height: 44px; font-size: 14px; cursor: pointer; }
+.pcc-comptes-tete label[hidden] { display: none; }
+.pcc-comptes-tete input { width: 22px; height: 22px; margin: 0; accent-color: var(--blue); }
+.pcc-comptes-tete .btn { height: 44px; }
+.pcc-cadre { position: relative; flex: 1; min-height: 0; border: 1px solid var(--line); border-radius: var(--rayon-m); background: var(--cream); overflow: hidden; }
+.pcc-cadre iframe { display: block; width: 100%; height: 100%; border: 0; }
+.pcc-cadre iframe.attend { visibility: hidden; }
+.pcc-cadre .attente { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 24px; text-align: center; color: var(--muted); }
+dialog.pcc-comptes::backdrop { background: var(--cream); }   /* le client ne voit pas les réglages derrière */
+.pcc-comptes .legende { margin: 0; }
+@media (max-width: 1100px) { .pcc-page .grille { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 820px) {
+  .pcc-lancer { grid-template-columns: minmax(0, 1fr); }
+  .pcc-gestes .btn { flex: 1 1 auto; }
+  .pcc-ecran { grid-template-columns: auto minmax(0, 1fr); }
+  .pcc-ecran .outils { grid-column: 2; }
+  .pcc-pourquoi { grid-column: 1 / -1; }
+  .pcc-reco-tete { grid-template-columns: auto minmax(0, 1fr); }
+  .pcc-reco-tete .outils { grid-column: 1 / -1; }
+  .pcc-reco-champs { grid-template-columns: minmax(0, 1fr); }
+  /* 52 px ici font 44 px affichés : #contenu est réduit. */
+  .pcc-page .champ input[type="text"], .pcc-ligne input[type="text"], .pcc-reco input[type="text"], .pcc-page .btn, .pcc-rond { height: 52px; }
+  .pcc-page .segments button, .pcc-mois button { min-height: 52px; }
+  .pcc-rond { width: 52px; }
+  .pcc-associe { grid-template-columns: minmax(0, 1fr) 84px 52px; }
+  .pcc-logement { grid-template-columns: minmax(0, 1fr) 120px 52px; }
+  dialog.pcc-fenetre, dialog.pcc-comptes { width: 100vw; max-width: none; height: 100dvh; margin: 0; border: 0; border-radius: 0; }
+  .pcc-comptes-tete h2 { flex-basis: 100%; font-size: 17px; }
+  .pcc-fenetre .fenetre-corps { padding: 16px 16px 14px; }
+}
+</style>
+</head>
+<body>
+<script src="avant.js"></script>
+
+<nav id="menu" aria-label="Outils"></nav>
+<div id="fond"></div>
+<div id="contenu">
+<div id="barre-mobile">
+  <button id="ouvrir" type="button" aria-label="Ouvrir le menu" aria-controls="menu" aria-expanded="false"></button>
+  <span>LE FIL D’ARIANE</span>
+</div>
+
+<main>
+  <div class="conteneur pcc-page">
+    <p class="eyebrow">Conseil — rendez-vous de bilan</p>
+    <h1>Présentation <em>des comptes</em></h1>
+    <p class="lead">L'année du client, expliquée écran par écran : une idée, une phrase, un dessin. L'outil part de la comptabilité ouverte dans le menu.</p>
+    <details class="mode-emploi"><summary class="btn ghost">Comment ça marche</summary>
+      <section><h2>Les étapes</h2><ol><li>Ouvrez dans le menu une sauvegarde ACDCompta, ou jusqu'à trois FEC du même dossier : l'exercice et les deux précédents.</li><li>Confirmez le format : société à l'IS, BIC, BNC ou SCI. Il change les mots et l'ordre des écrans.</li><li>Éteignez les écrans inutiles. « Pourquoi ? » ajoute votre explication, lue par le client.</li><li>Choisissez trois cartes au plus : des décisions tirées des comptes, des recommandations du cabinet, ou les deux. Elles forment le dernier écran.</li><li>Cliquez sur « Présenter ». La flèche en bas passe à l'écran suivant.</li></ol></section>
+      <section><h2>Pendant le rendez-vous</h2><p>« Voir les comptes » ouvre les comptes de l'écran affiché, par-dessus la présentation. Les salaires et les noms de tiers n'y figurent pas, sauf si vous cochez les cases prévues. Échap ramène au même écran.</p></section>
+      <section><h2>Ce que le client ne voit pas</h2><p>Aucun numéro de compte dans les écrans ni dans le PDF. Le premier client s'affiche « votre premier client », sauf si vous demandez son nom. Dans le PDF, aucun nom de tiers.</p></section>
+      <section><h2>Retrouver un calcul</h2><p>Survolez un montant souligné : la piste de calcul le détaille. Un clic la garde ouverte.</p></section>
+    </details>
+
+    <section class="panel pcc-pret" id="cadrePret" aria-labelledby="titrePret">
+      <p class="eyebrow" id="titrePret">01 — Présenter</p>
+      <div class="pcc-lancer">
+        <div><p class="pcc-nom" id="nomAffiche"></p><p class="pcc-resume" id="resume" role="status"></p></div>
+        <div class="pcc-gestes" id="gestes">
+          <button class="btn ghost" id="pdf" type="button">PDF client</button>
+          <button class="btn" id="presenter" type="button" aria-describedby="raison">Présenter</button>
+        </div>
+      </div>
+      <div class="pcc-raison" id="raison" role="alert" hidden></div>
+      <ul class="alertes pcc-alertes" id="alertes" aria-label="À regarder avant le rendez-vous"></ul>
+      <div class="pcc-exemple" id="cadreExemple">
+        <p><strong>Exemple fictif.</strong> Essayez un format, puis ouvrez votre comptabilité dans le menu : elle le remplacera.</p>
+        <label class="sr-only" for="exempleChoix">Exemple affiché</label>
+        <select id="exempleChoix" class="segments"><option value="GENERAL" selected>Société</option><option value="BIC">BIC</option><option value="BNC">BNC</option><option value="SCI">SCI</option></select>
+      </div>
+      <p class="etat" id="etatPdf" role="status"></p>
+    </section>
+
+    <div class="grille">
+      <div class="colonne">
+        <section class="panel" id="cadreComptes">
+          <p class="eyebrow">02 — Comptes</p>
+          <div class="pcc-proposition" id="proposition" role="status"><p id="texteProposition"></p><button class="btn" id="confirmer" type="button">Confirmer ce format</button></div>
+          <div class="champ pleine">
+            <label for="format">Format</label>
+            <select id="format" class="segments"><option value="GENERAL" selected>Société à l'IS</option><option value="BIC">BIC</option><option value="BNC">BNC</option><option value="SCI">SCI</option></select>
+          </div>
+          <div class="champ pleine" id="champImpot" hidden>
+            <label for="impotIS">Impôt de la SCI</label>
+            <select id="impotIS" class="segments"><option value="non" selected>Payé par les associés (IR)</option><option value="oui">Payé par la SCI (IS)</option></select>
+          </div>
+          <div class="champ pleine">
+            <label for="tenue">Tenue des comptes</label>
+            <select id="tenue" class="segments"><option value="engagement" selected>Factures émises</option><option value="tresorerie">Encaissements</option></select>
+          </div>
+          <div class="champ pleine" id="champExercices">
+            <label for="nbExercices">Exercices présentés</label>
+            <select id="nbExercices" class="segments"><option value="1">Un</option><option value="2">Deux</option><option value="3" selected>Trois</option></select>
+          </div>
+          <div class="champ pleine">
+            <label for="dossier">Nom<span class="aide">Affiché en couverture</span></label>
+            <input id="dossier" type="text" autocomplete="off" value="MIRABELLE ENTREPRISE">
+          </div>
+          <div class="champ pleine">
+            <label for="forme">Forme<span class="aide">Absente du FEC</span></label>
+            <input id="forme" type="text" autocomplete="off" placeholder="SARL, SAS, entreprise individuelle…" value="SARL">
+          </div>
+        </section>
+
+        <section class="panel" id="cadreClassement">
+          <p class="eyebrow">03 — Classement</p>
+          <p class="aide-bloc">Le même choix vaut pour toutes les années. Le résultat ne change pas.</p>
+          <div class="pcc-classe" id="classe611">
+            <label for="sousTraitance" id="libelle611">Sous-traitance générale (compte 611)</label>
+            <select id="sousTraitance" class="segments"><option value="externes" selected>Charges externes</option><option value="marge">Dans la marge</option></select>
+            <p class="pcc-effet" id="effet611" role="status"></p>
+            <table class="pcc-table" id="table611"></table>
+          </div>
+          <div class="pcc-classe" id="classe747">
+            <label for="q747" id="libelle747">Quote-part de subvention d'investissement (compte 747)</label>
+            <select id="q747" class="segments"><option value="autres" selected>Autres produits</option><option value="ebe">Dans l'EBE</option></select>
+            <p class="pcc-effet" id="effet747" role="status"></p>
+            <table class="pcc-table" id="table747"></table>
+          </div>
+        </section>
+
+        <section class="panel" id="cadreExploitant" hidden>
+          <p class="eyebrow">L'exploitant</p>
+          <div class="champ">
+            <label for="cotisations">Part des cotisations qui concerne l'année passée<span class="aide">Facultatif, lue sur l'appel de cotisations</span></label>
+            <input id="cotisations" type="text" inputmode="decimal" autocomplete="off" value="" aria-describedby="cotisationsEtat">
+          </div>
+          <p class="legende" id="cotisationsEtat">Vide : la phrase ne s'affiche pas. Le montant n'est jamais estimé.</p>
+          <div class="champ" id="champDeclare" hidden>
+            <label for="declare">Résultat de la déclaration 2035<span class="aide">Facultatif. Une perte s'écrit avec le signe moins.</span></label>
+            <input id="declare" type="text" inputmode="text" autocomplete="off" value="" aria-describedby="declareEtat">
+          </div>
+          <p class="legende" id="declareEtat" hidden>Vide : l'écran « Le montant déclaré » n'est pas montré.</p>
+        </section>
+
+        <section class="panel" id="cadreSci" hidden>
+          <p class="eyebrow">Associés et logements</p>
+          <h2 class="sr-only">Associés</h2>
+          <div class="pcc-associe pcc-entete" aria-hidden="true"><span>Associé</span><span>Part (%)</span><span></span></div>
+          <ul class="pcc-liste" id="associes"></ul>
+          <p class="pcc-total"><span>Total des parts</span><span id="totalParts"></span></p>
+          <p class="legende" id="partsEtat" role="status"></p>
+          <button class="btn ghost pcc-suite" id="ajouteAssocie" type="button">Ajouter un associé</button>
+          <h2 class="sr-only">Logements</h2>
+          <div class="pcc-logement pcc-entete" aria-hidden="true"><span>Logement</span><span>Loyer par mois</span><span></span></div>
+          <ul class="pcc-liste" id="logements"></ul>
+          <p class="pcc-total"><span>Loyers attendus, mois vides déduits</span><span id="totalLoyers"></span></p>
+          <p class="legende">Facultatif. Sans logement saisi, l'écran des loyers montre seulement ce qui est encaissé.</p>
+          <button class="btn ghost pcc-suite" id="ajouteLogement" type="button">Ajouter un logement</button>
+        </section>
+
+        <section class="panel" id="cadreMontrer">
+          <p class="eyebrow">04 — Ce que le client peut lire</p>
+          <div class="champ libelle-large">
+            <label for="comptesApprouves"><span id="libelleApprouves">Comptes approuvés</span><span class="aide">Éteint : la présentation et le PDF portent « Projet de comptes ».</span></label>
+            <input id="comptesApprouves" type="checkbox" class="bascule" role="switch">
+          </div>
+          <div class="champ libelle-large">
+            <label for="nommerTiers">Nommer les tiers<span class="aide">Éteint : « votre premier client ». Le PDF ne les nomme jamais.</span></label>
+            <input id="nommerTiers" type="checkbox" class="bascule" role="switch">
+          </div>
+          <div class="champ libelle-large" id="champCapital">
+            <label for="phraseCapital">Phrase sur la moitié du capital<span class="aide">Pour une société dont les capitaux propres sont passés sous la moitié du capital</span></label>
+            <input id="phraseCapital" type="checkbox" class="bascule" role="switch" aria-describedby="garde">
+          </div>
+          <p class="legende" id="garde">À afficher seulement après avoir vérifié la forme de la société, le montant du capital et les comptes approuvés. Cette situation oblige les associés d'une SARL ou d'une société par actions à se prononcer : préparez la réponse avant le rendez-vous. Ne concerne ni les SNC, ni les sociétés civiles, ni une société en sauvegarde, redressement ou liquidation judiciaire.</p>
+        </section>
+      </div>
+
+      <div class="colonne">
+        <section class="panel" id="cadreEcrans">
+          <p class="eyebrow">05 — Écrans à montrer</p>
+          <ol class="pcc-ecrans" id="ecrans"></ol>
+          <p class="legende" id="ecransVide" hidden>Les écrans apparaissent une fois la comptabilité lue.</p>
+        </section>
+
+        <section class="panel" id="cadreReco">
+          <p class="eyebrow">06 — Décisions et recommandations</p>
+          <p class="aide-bloc">Trois cartes au plus, sur le dernier écran et dans le PDF.</p>
+          <h2 class="pcc-sous">D'après les comptes</h2>
+          <ul class="pcc-liste" id="propositions"></ul>
+          <p class="legende" id="propositionsVide"></p>
+          <h2 class="pcc-sous">Recommandations du cabinet</h2>
+          <p class="legende" id="recoEtat" role="status"></p>
+          <button class="btn ghost pcc-suite" id="choisirReco" type="button">Choisir des recommandations</button>
+          <h2 class="pcc-sous">Cartes montrées <span id="compteCartes" role="status"></span></h2>
+          <ol class="pcc-liste" id="retenues"></ol>
+          <p class="legende" id="retenuesVide">Aucune : l'écran « Vos prochaines décisions » n'est pas montré.</p>
+        </section>
+      </div>
+    </div>
+  </div>
+</main>
+
+<footer class="site-footer">
+  <div class="conteneur">
+    <span>Projet de comptes : chiffres et textes à relire avant le rendez-vous</span>
+    <span>La comptabilité est lue dans votre navigateur ; seul le SIREN est envoyé, à l'annuaire public des entreprises.</span>
+  </div>
+</footer>
+</div>
+
+<script src="commun.js"></script>
+<script src="compte.js"></script>
+<script src="fec-moteur.js"></script>
+<script src="pcg-donnees.js"></script>
+<script src="tresorerie-moteur.js"></script>
+<script src="tableau-2072-moteur.js"></script>
+<script src="pdf.js"></script>
+<script src="presentation-comptes-moteur.js"></script>
+<script src="presentation-comptes-vue.js"></script>
+<script src="presentation-comptes-pdf.js"></script>
+<script src="presentation-comptes-page.js"></script>
+</body>
+</html>
