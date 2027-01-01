@@ -222,6 +222,17 @@ body { --menu: 260px; display: grid; grid-template-columns: var(--menu) minmax(0
   -webkit-mask: url(images/fil-ariane-logo.svg) center / contain no-repeat; mask: url(images/fil-ariane-logo.svg) center / contain no-repeat; }
 .marque .nom { font-family: 'Inter Tight', sans-serif; font-weight: 700; font-size: 21px; letter-spacing: -0.01em; }
 .marque .nom em { font-family: 'Instrument Serif', serif; font-style: italic; font-weight: 400; font-size: 1.3em; letter-spacing: 0; }
+/* Nom du menu : dix secondes après l'ouverture de la page, il rentre vers Ariane, qui reste
+   seule (rembobineNom, commun.js). Il revient au survol et au clavier. Sa place est gardée : rien ne bouge autour.
+   Sur téléphone, le menu est un volet fermé : le nom y reste. */
+@media (min-width: 821px) {
+  #menu .marque .nom { clip-path: inset(-8px -4px -8px -4px); transition: clip-path 1.3s cubic-bezier(.6, 0, .25, 1); }
+  #menu .logo.nom-rembobine:not(:hover, :focus-visible) .nom { clip-path: inset(-8px 100% -8px -4px); }
+  #menu .logo.nom-rembobine:is(:hover, :focus-visible) .nom { transition-duration: .5s; }
+  #menu .logo.nom-rembobine:not(:hover, :focus-visible) .nom { visibility: hidden; transition: clip-path 1.3s cubic-bezier(.6, 0, .25, 1), visibility 0s 1.3s; }
+}
+@media (prefers-reduced-motion: reduce) { #menu .marque .nom, #menu .logo.nom-rembobine .nom { transition: none !important; } }
+@media print { #menu .marque .nom { clip-path: none !important; visibility: visible !important; } }
 #menu h2:not(:first-child) { margin-top: 15px; }
 /* Site, Mon espace et Réglages : l'enveloppe est toujours là (sauf dans le bandeau), ses blocs sont pliables (.pli). */
 #menu h2.titre-site, .pile-bandeau, .resultats-bandeau { display: none; }

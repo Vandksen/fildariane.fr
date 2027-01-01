@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.250.0";
+  var VERSION = "1.250.1";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -291,6 +291,15 @@ window.MiniOutils = (function () {
   // deux diagonales qui descendent des montants et se rejoignent à mi-hauteur.
   // Bandeau étroit : la silhouette d’Ariane seule, sans le nom.
   var LETTRE_LOGO = '<span class="mot marque lettre-m" aria-hidden="true"><span class="silhouette"></span></span>';
+  // Menu : le nom reste dix secondes à chaque ouverture de page, puis il rentre vers Ariane (styles dans commun.css).
+  var DUREE_NOM = 10000;
+  function rembobineNom() {
+    var logo = document.querySelector("#menu .logo");
+    if (!logo) return;
+    if ($("chargement")) { setTimeout(rembobineNom, 300); return; }   // compté une fois l'écran de chargement parti
+    setTimeout(function () { logo.classList.add("nom-rembobine"); }, DUREE_NOM);
+  }
+  document.addEventListener("DOMContentLoaded", rembobineNom);
   // Dictionnaire des icônes du site : bibliothèque Phosphor (viewBox 256), graisse Fill, sauf
   // « menu » et « rond » en Regular (un trait seul, faute d'équivalent plein lisible).
   // Une signification = une icône : valider se dit toujours « valide » (check-circle), fermer ou
