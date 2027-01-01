@@ -230,7 +230,7 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
   #vueCompte .ecriture :is(td, th) { padding: 2px 8px; }
   .nav-fec > .cote-fec { gap: 10px; }
   .exercices { flex: none; }
-  .exercices > .btn { padding: 0 3px; }
+  .exercices > .btn { min-width: 0; width: 34px; padding: 0; }
   .exercices .an-exo { display: none; }
   .grille-fec tbody tr.ligne { scroll-margin: 40px 0; }
   /* écriture ouverte : les soldes par tiers lui laissent la place */
@@ -410,6 +410,10 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
 .tri-rech button.tout { border-color: transparent; background: none; text-decoration: underline; font-weight: 400; }
 .tri-rech button:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 1px; }
 .rech-etat { flex: none; margin: 10px 0 8px; min-height: 20px; font-size: 14px; }
+/* En-têtes qui trient : flèche sur la colonne triée. */
+#tetesRecherche button { padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+#tetesRecherche button:hover { color: var(--blue-texte); } #tetesRecherche button:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 3px; border-radius: 3px; }
+#tetesRecherche [aria-sort] { color: var(--blue-texte); } #tetesRecherche [aria-sort="ascending"] button::after { content: " ↑"; } #tetesRecherche [aria-sort="descending"] button::after { content: " ↓"; }
 #resultats .cpt { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 #resultats .cpt .nom { margin-left: 8px; font-family: var(--sans); font-size: 13px; }
 #resultats tr.tc td { position: sticky; bottom: 0; }
@@ -505,7 +509,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
       <section><h2>30. Réviser un compte</h2>
         <p>Dans le grand livre, le filtre cherche un libellé, une pièce, un montant ou un lettrage. « Non lettrées » ne garde que les lignes à justifier. Cliquez sur une ligne pour voir l'écriture complète, puis sur un compte de contrepartie pour l'ouvrir.</p>
         <p>Pour un compte de tiers, « Soldes par tiers » donne le solde de chaque fournisseur ou client, les non soldés d'abord. Cliquez sur un nom pour ne garder que ses lignes.</p>
-        <p>« Rechercher une écriture », dans le menu de droite, cherche dans tous les exercices ouverts, pendant la saisie : par libellé, montant, date ou période. Un clic sur une ligne ouvre son compte et son écriture ; « Recherche », en haut à gauche, ramène aux résultats. Les journaux et les comptes trouvés sont affichés, tous actifs : un clic en désactive un et met les résultats à jour.</p>
+        <p>« Rechercher une écriture », dans le menu de droite, cherche dans tous les exercices ouverts, pendant la saisie : par libellé, montant, date ou période. Un clic sur une ligne ouvre son compte et son écriture ; « Recherche », en haut à gauche, ramène aux résultats. Les comptes de bilan ou de résultat, les journaux et les comptes trouvés sont affichés, tous actifs : un clic en désactive un et met les résultats à jour. Un clic sur un en-tête trie la colonne ; l'export Excel garde cet ordre.</p>
         <p>« Actions » copie le grand livre, l'exporte en Excel ou l'ouvre dans un autre outil.</p>
       </section>
       <section><h2>40. Lancer les contrôles</h2>
@@ -612,12 +616,13 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
             <div class="crit"><label for="rechDate">Date</label><input id="rechDate" type="date"></div>
             <div class="crit"><label for="rechDateMax">jusqu'au</label><input id="rechDateMax" type="date"></div>
           </div>
+          <div class="tri-rech" id="triNature" role="group" aria-label="Comptes de bilan ou de résultat" hidden></div>
           <div class="tri-rech" id="triJournaux" role="group" aria-label="Journaux trouvés" hidden></div>
           <div class="tri-rech" id="triComptes" role="group" aria-label="Comptes trouvés" hidden></div>
           <p class="rech-etat" id="etatRecherche" role="status"></p>
           <div class="grille-fec" id="cadreRecherche" hidden>
             <table>
-              <thead><tr><th>Date</th><th>Jnl</th><th>Pièce</th><th>Compte</th><th>Libellé</th><th class="droite">Débit</th><th class="droite">Crédit</th></tr></thead>
+              <thead><tr id="tetesRecherche"><th><button type="button" data-tri="date">Date</button></th><th><button type="button" data-tri="journal">Jnl</button></th><th><button type="button" data-tri="piece">Pièce</button></th><th><button type="button" data-tri="compte">Compte</button></th><th><button type="button" data-tri="libelle">Libellé</button></th><th class="droite"><button type="button" data-tri="debit">Débit</button></th><th class="droite"><button type="button" data-tri="credit">Crédit</button></th></tr></thead>
               <tbody id="resultats"></tbody>
             </table>
           </div>
@@ -1008,7 +1013,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     [["exoPrecedent", tous[k + 1], "précédent (←)", true], ["exoSuivant", tous[k - 1], "suivant (→)", false]].forEach(function (b) {
       var n = $(b[0]), an = b[1] ? anneeDe(b[1]) : "";
       n.disabled = !b[1];
-      n.innerHTML = b[3] ? M.icone("flecheGauche", 28) + '<span class="an-exo">' + an + "</span>" : '<span class="an-exo">' + an + "</span>" + M.icone("flecheDroite", 28);
+      n.innerHTML = b[3] ? M.icone("flecheGauche", 20) + '<span class="an-exo">' + an + "</span>" : '<span class="an-exo">' + an + "</span>" + M.icone("flecheDroite", 20);
       n.title = "Exercice " + b[2] + (an ? " : " + an : "");
       n.setAttribute("aria-label", "Exercice " + b[2] + (an ? " : " + an : ""));
     });
@@ -1352,10 +1357,40 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   // ---------- Rechercher une écriture : libellé, montant, période, date ----------
   // Dans tous les exercices lus, à chaque frappe. Les critères se cumulent ; un critère incomplet est signalé et laissé de côté.
   var MAX_TROUVEES = 500, CRITERES = { libelle: "rechLibelle", montant: "rechMontant", montantMax: "rechMontantMax", date: "rechDate", dateMax: "rechDateMax" }, tardeRech = 0;
-  // Journaux et comptes désactivés par un clic : écartés des résultats, du total et de l'export, jusqu'à « Effacer ».
-  var TRIS = [{ cle: "journal", id: "triJournaux", nom: "Journaux" }, { cle: "compte", id: "triComptes", nom: "Comptes" }], MAX_TRI = 12, ecartes = { journal: [], compte: [] }, triOuvert = {};
-  function litCriteres() { var c = {}; Object.keys(CRITERES).forEach(function (k) { c[k] = $(CRITERES[k]).value.trim(); }); TRIS.forEach(function (t) { c["sans-" + t.cle] = ecartes[t.cle].slice(); }); return c; }
-  function poseCriteres(c) { Object.keys(CRITERES).forEach(function (k) { $(CRITERES[k]).value = c && c[k] || ""; }); TRIS.forEach(function (t) { ecartes[t.cle] = (c && c["sans-" + t.cle] || []).slice(); triOuvert[t.cle] = false; }); choisitPeriode(); }
+  // Natures, journaux et comptes désactivés par un clic : écartés des résultats, du total et de l'export, jusqu'à « Effacer ».
+  // Nature d'un compte : classes 1 à 5, bilan ; 6 et 7, résultat ; le reste (classe 8, engagements) à part.
+  function natureDe(c) { return /^[1-5]/.test(c) ? "Comptes de bilan" : /^[67]/.test(c) ? "Comptes de résultat" : "Autres comptes"; }
+  function valeurTri(l, cle) { return cle === "nature" ? natureDe(l.compte) : l[cle] || ""; }
+  var TRIS = [{ cle: "nature", id: "triNature", nom: "Nature" }, { cle: "journal", id: "triJournaux", nom: "Journaux" }, { cle: "compte", id: "triComptes", nom: "Comptes" }], MAX_TRI = 12, ecartes = { nature: [], journal: [], compte: [] }, triOuvert = {};
+  // Tri par un clic sur un en-tête : un sens, puis l'autre, puis l'ordre de départ (la plus récente d'abord). L'export garde cet ordre.
+  var triRech = null, compareTexte = new Intl.Collator("fr", { numeric: true, sensitivity: "base" }).compare;
+  function trieTrouvees(l) {
+    var base = function (a, b) { return b.d - a.d || a.k - b.k || a.l.ligne - b.l.ligne; }, t = triRech;
+    if (!t) return l.sort(base);
+    var v = function (e) { return t.col === "date" ? e.d : e.l[t.col] || ""; };
+    return l.sort(function (a, b) {
+      var x = v(a), y = v(b);
+      if (!x !== !y) return x ? -1 : 1;   // cases vides en dernier, dans les deux sens
+      var n = typeof x === "number" ? x - y : compareTexte(x, y);
+      if (!n && t.col === "compte") n = compareTexte(a.l.auxLib || "", b.l.auxLib || "");
+      return n * t.sens || base(a, b);
+    });
+  }
+  function marqueTri() {
+    Array.prototype.forEach.call($("tetesRecherche").querySelectorAll("button"), function (b) {
+      var c = b.getAttribute("data-tri"), oui = triRech && triRech.col === c;
+      if (oui) b.parentNode.setAttribute("aria-sort", triRech.sens > 0 ? "ascending" : "descending"); else b.parentNode.removeAttribute("aria-sort");
+      b.title = "Trier par " + { date: "date", journal: "journal", piece: "pièce", compte: "compte", libelle: "libellé", debit: "débit", credit: "crédit" }[c];
+    });
+  }
+  $("tetesRecherche").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    var c = b.getAttribute("data-tri"), premier = c === "debit" || c === "credit" ? -1 : 1;   // montants : le plus grand d'abord
+    triRech = !triRech || triRech.col !== c ? { col: c, sens: premier } : triRech.sens === premier ? { col: c, sens: -premier } : null;
+    relanceRecherche();
+  });
+  function litCriteres() { var c = {}; Object.keys(CRITERES).forEach(function (k) { c[k] = $(CRITERES[k]).value.trim(); }); TRIS.forEach(function (t) { c["sans-" + t.cle] = ecartes[t.cle].slice(); }); c.tri = triRech; return c; }
+  function poseCriteres(c) { Object.keys(CRITERES).forEach(function (k) { $(CRITERES[k]).value = c && c[k] || ""; }); TRIS.forEach(function (t) { ecartes[t.cle] = (c && c["sans-" + t.cle] || []).slice(); triOuvert[t.cle] = false; }); triRech = c && c.tri || null; choisitPeriode(); }
   function deuxChiffres(n) { return (n < 10 ? "0" : "") + n; }
   function finDeMois(a, m) { return new Date(a, m, 0).getDate(); }
   // « 1200 » : de 1 200,00 à 1 200,99 ; « 1200,5 » : de 1 200,50 à 1 200,59. Rend [mini, maxi] en centimes, ou null.
@@ -1388,25 +1423,25 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   }
   function rechercheLignes(c) {
     var mauvais = [], mots = simple(c.libelle).split(/\s+/).filter(Boolean);
-    var m = bornes(c.montant, c.montantMax, litMontant, "rechMontant", "rechMontantMax", mauvais), d = bornes(c.date, c.dateMax, litDates, "rechDate", "rechDateMax", mauvais), l = [], vus = { journal: {}, compte: {} }, masquees = 0;
+    var m = bornes(c.montant, c.montantMax, litMontant, "rechMontant", "rechMontantMax", mauvais), d = bornes(c.date, c.dateMax, litDates, "rechDate", "rechDateMax", mauvais), l = [], vus = { nature: {}, journal: {}, compte: {} }, masquees = 0;
     var actif = !!(mots.length || m || d);
     if (actif) tous.forEach(function (x, k) {
       aChercher(x).forEach(function (e) {
         if (d && (e.d < d[0] || e.d > d[1])) return;
         if (m) { var v = Math.abs(e.l.debit), w = Math.abs(e.l.credit); if (!(v && v >= m[0] && v <= m[1]) && !(w && w >= m[0] && w <= m[1])) return; }
         if (!mots.every(function (q) { return e.t.indexOf(q) !== -1; })) return;
-        TRIS.forEach(function (t) { var v = vus[t.cle], x = e.l[t.cle] || ""; (v[x] || (v[x] = { code: x, nom: t.cle === "compte" ? e.l.compteLib || "" : e.l.journalLib || "", nb: 0 })).nb++; });
-        if (TRIS.some(function (t) { return ecartes[t.cle].indexOf(e.l[t.cle] || "") !== -1; })) { masquees++; return; }
+        TRIS.forEach(function (t) { var v = vus[t.cle], x = valeurTri(e.l, t.cle); (v[x] || (v[x] = { code: x, nom: t.cle === "compte" ? e.l.compteLib || "" : t.cle === "journal" ? e.l.journalLib || "" : "", nb: 0 })).nb++; });
+        if (TRIS.some(function (t) { return ecartes[t.cle].indexOf(valeurTri(e.l, t.cle)) !== -1; })) { masquees++; return; }
         l.push({ l: e.l, d: e.d, k: k });
       });
     });
-    l.sort(function (a, b) { return b.d - a.d || a.k - b.k || a.l.ligne - b.l.ligne; });   // la plus récente d'abord
+    trieTrouvees(l);
     return { lignes: l, actif: actif, mauvais: mauvais, vus: vus, masquees: masquees };
   }
   // Un bouton par journal et par compte trouvé, du plus fréquent au moins fréquent ; au-delà de MAX_TRI, « et n autres ».
   function dessineTris(vus) {
     TRIS.forEach(function (t) {
-      var bloc = $(t.id), sans = ecartes[t.cle], l = Object.keys(vus[t.cle]).map(function (k) { return vus[t.cle][k]; }).sort(function (a, b) { return b.nb - a.nb || (a.code < b.code ? -1 : 1); });
+      var bloc = $(t.id), sans = ecartes[t.cle], l = Object.keys(vus[t.cle]).map(function (k) { return vus[t.cle][k]; }).sort(function (a, b) { return t.cle === "nature" ? (a.code === "Autres comptes") - (b.code === "Autres comptes") || (a.code < b.code ? -1 : 1) : b.nb - a.nb || (a.code < b.code ? -1 : 1); });
       var focus = bloc.contains(document.activeElement) ? document.activeElement.getAttribute("data-code") : null, defile = bloc.lastChild ? bloc.lastChild.scrollTop : 0;
       bloc.textContent = ""; bloc.hidden = !l.length;
       if (bloc.hidden) return;
@@ -1420,7 +1455,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
         cree("span", { textContent: x.code || "Sans code" }, b); if (x.nom && x.nom !== x.code && t.cle === "compte") cree("span", { className: "nom", textContent: x.nom }, b); cree("span", { className: "nb", textContent: nombre(x.nb) }, b);
       });
       if (montres.length < l.length) bouton("+", function () { triOuvert[t.cle] = true; dessineTris(vus); }, "tout").textContent = "et " + nombre(l.length - montres.length) + " autres";
-      if (l.length < 2) return;
+      if (l.length < 2 || t.cle === "nature") return;
       var tous = l.every(function (x) { return sans.indexOf(x.code) === -1; });
       bouton("*", function () { ecartes[t.cle] = tous ? l.map(function (x) { return x.code; }) : []; relanceRecherche(); }, "tout").textContent = tous ? "Tout désactiver" : "Tout activer";
       liste.scrollTop = defile;
@@ -1430,7 +1465,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   function dessineRecherche() {
     clearTimeout(tardeRech);
     var corps = $("resultats"), q = rechercheLignes(litCriteres()), l = rechTrouvees = q.lignes, d = 0, c = 0;
-    dessineTris(q.vus);
+    dessineTris(q.vus); marqueTri();
     corps.textContent = "";
     l.forEach(function (e, n) {
       d += e.l.debit; c += e.l.credit;
@@ -1451,7 +1486,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     var total = tous.reduce(function (n, x) { return n + x.lignes.length; }, 0), faux = q.mauvais.map(function (id) { return /Montant/.test(id) ? "le montant" : "la date"; }).filter(function (x, i, a) { return a.indexOf(x) === i; }).join(" et ");
     $("etatRecherche").textContent = [
       !tous.length ? "Ouvrez une comptabilité dans le menu." : !q.actif ? (faux ? "" : "Remplissez un ou plusieurs critères : les " + pluriel(total) + (tous.length > 1 ? " des " + tous.length + " exercices" : "") + " se filtrent pendant la saisie.")
-        : !l.length ? (q.masquees ? "Aucune ligne affichée : " + pluriel(q.masquees) + (q.masquees > 1 ? " trouvées, toutes" : " trouvée,") + " dans un journal ou un compte désactivé." : "Aucune écriture ne répond à ces critères.") : pluriel(l.length) + (l.length > 1 ? " trouvées" : " trouvée") + " sur " + nombre(total) + (l.length > MAX_TROUVEES ? " ; les " + MAX_TROUVEES + " plus récentes sont affichées, le total et l'export les prennent toutes" : "") + (q.masquees ? " ; " + nombre(q.masquees) + (q.masquees > 1 ? " masquées" : " masquée") + " par les journaux ou comptes désactivés" : "") + ".",
+        : !l.length ? (q.masquees ? "Aucune ligne affichée : " + pluriel(q.masquees) + (q.masquees > 1 ? " trouvées, toutes" : " trouvée,") + " dans une sélection désactivée." : "Aucune écriture ne répond à ces critères.") : pluriel(l.length) + (l.length > 1 ? " trouvées" : " trouvée") + " sur " + nombre(total) + (l.length > MAX_TROUVEES ? " ; les " + MAX_TROUVEES + (triRech ? " premières" : " plus récentes") + " sont affichées, le total et l'export les prennent toutes" : "") + (q.masquees ? " ; " + nombre(q.masquees) + (q.masquees > 1 ? " masquées" : " masquée") + " par vos désactivations" : "") + ".",
       faux ? "Pas encore pris en compte, à compléter : " + faux + "." : ""
     ].filter(Boolean).join(" ");
   }
