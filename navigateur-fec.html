@@ -826,6 +826,13 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   }
   function soldeDe(compte) { for (var i = 0; i < tous.length; i++) if (tous[i].bal[compte]) return tous[i].bal[compte]; return null; }
   function compteGeneral(compte) { var b = soldeDe(compte); return b && b.tiers || compte; }   // « 401 FMARTIN » : 401
+  // Ligne d'un client ou d'un fournisseur : son propre compte (« FMARTIN ») s'affiche, pas le collectif (« 401 »).
+  function aTiers(l) { return !!l.aux && /^4[01]/.test(l.compte); }
+  function codeLigne(l) { return aTiers(l) ? l.aux : l.compte; }
+  function nomLigne(l) { return aTiers(l) ? l.auxLib || l.aux : l.compteLib || ""; }
+  function cleLigne(l) { return aTiers(l) ? l.compte + " " + l.aux : l.compte; }
+  function bulleLigne(l) { return codeLigne(l) + " " + nomLigne(l) + (aTiers(l) ? " (collectif " + l.compte + ")" : ""); }
+  function nomCompte(compte) { var b = soldeDe(compte); return b && b.tiers && b.aux || compte; }
   function anneeDe(x) { var k = x.fin || x.derniere; return k ? Math.floor(k / 10000) : ""; }
   function libelleExo(k) { return k === 0 ? "N" : "N-" + k; }
   function sansEcriture(x) { return !!(x.erreur || x.r.manquantes.length || !x.toutes.length); }
@@ -1367,12 +1374,11 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   function trieTrouvees(l) {
     var base = function (a, b) { return b.d - a.d || a.k - b.k || a.l.ligne - b.l.ligne; }, t = triRech;
     if (!t) return l.sort(base);
-    var v = function (e) { return t.col === "date" ? e.d : e.l[t.col] || ""; };
+    var v = function (e) { return t.col === "date" ? e.d : t.col === "compte" ? codeLigne(e.l) : e.l[t.col] || ""; };
     return l.sort(function (a, b) {
       var x = v(a), y = v(b);
       if (!x !== !y) return x ? -1 : 1;   // cases vides en dernier, dans les deux sens
       var n = typeof x === "number" ? x - y : compareTexte(x, y);
-      if (!n && t.col === "compte") n = compareTexte(a.l.auxLib || "", b.l.auxLib || "");
       return n * t.sens || base(a, b);
     });
   }
@@ -1470,9 +1476,9 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     l.forEach(function (e, n) {
       d += e.l.debit; c += e.l.credit;
       if (n >= MAX_TROUVEES) return;
-      var tr = cree("tr", { className: "ligne" + (e.l === rechChoisie ? " choisie" : ""), tabIndex: n ? -1 : 0, ligneFec: e.l, exoFec: e.k }, corps), nom = e.l.auxLib || e.l.compteLib || "";
+      var tr = cree("tr", { className: "ligne" + (e.l === rechChoisie ? " choisie" : ""), tabIndex: n ? -1 : 0, ligneFec: e.l, exoFec: e.k }, corps), nom = aTiers(e.l) ? nomLigne(e.l) : e.l.auxLib || e.l.compteLib || "";
       td(tr, F.dateFr(e.l.date), "mono"); td(tr, e.l.journal, "mono"); td(tr, e.l.piece, "mono");
-      var cpt = td(tr, e.l.compte, "mono cpt"); cpt.title = e.l.compte + " " + nom; cree("span", { className: "nom", textContent: nom }, cpt);
+      var cpt = td(tr, codeLigne(e.l), "mono cpt"); cpt.title = bulleLigne(e.l); cree("span", { className: "nom", textContent: nom }, cpt);
       td(tr, e.l.libelle, "lib"); td(tr, mt(e.l.debit, true), "droite"); td(tr, mt(e.l.credit, true), "droite");
     });
     if (l.length) {
@@ -1520,16 +1526,16 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     if (petit()) window.scrollTo({ top: $("vueRecherche").getBoundingClientRect().top + window.scrollY - 90, behavior: "auto" });
     else document.querySelector(".nav-fec").scrollIntoView({ behavior: "auto" });
   }
-  function ouvreTrouvee(tr) { rechChoisie = tr.ligneFec; suisPoint({ ligne: tr.ligneFec, compte: tr.ligneFec.compte, exo: tr.exoFec }, RECHERCHE); }
+  function ouvreTrouvee(tr) { rechChoisie = tr.ligneFec; suisPoint({ ligne: tr.ligneFec, compte: cleLigne(tr.ligneFec), exo: tr.exoFec }, RECHERCHE); }
   $("ouvreRecherche").addEventListener("click", function () { if (surRecherche) { montreBalance(true); return; } note(); poseRecherche(); pousse(); $("rechLibelle").focus({ preventScroll: true }); });
   $("rechercheBalance").addEventListener("click", function () { montreBalance(true); });
   $("effaceRecherche").addEventListener("click", function () { poseCriteres({}); relanceRecherche(); $("rechLibelle").focus({ preventScroll: true }); });
   $("excelRecherche").addEventListener("click", function () {
     if (!rechTrouvees.length || !window.MiniZip) return;
     var d = 0, c = 0, texte = function (t, gras) { return { t: String(t == null ? "" : t), gras: gras }; }, montant = function (v, gras) { return v || gras ? { t: mt(v), n: (v / 100).toFixed(2), gras: gras } : texte(""); };
-    var lignes = rechTrouvees.map(function (e) { var l = e.l; d += l.debit; c += l.credit; return [texte(F.dateFr(l.date)), texte(l.journal), texte(l.piece), texte(l.compte), texte(l.compteLib), texte(l.auxLib || l.aux), texte(l.libelle), montant(l.debit), montant(l.credit)]; });
+    var lignes = rechTrouvees.map(function (e) { var l = e.l; d += l.debit; c += l.credit; return [texte(F.dateFr(l.date)), texte(l.journal), texte(l.piece), texte(codeLigne(l)), texte(nomLigne(l)), texte(aTiers(l) ? l.compte : ""), texte(l.libelle), montant(l.debit), montant(l.credit)]; });
     lignes.push([texte("Total (" + pluriel(rechTrouvees.length) + ")", true), texte("", true), texte("", true), texte("", true), texte("", true), texte("", true), texte("", true), montant(d, true), montant(c, true)]);
-    ecritClasseur(["Date", "Jnl", "Pièce", "Compte", "Intitulé", "Tiers", "Libellé", "Débit", "Crédit"], lignes, "Recherche d'écritures", "Recherche");
+    ecritClasseur(["Date", "Jnl", "Pièce", "Compte", "Intitulé", "Collectif", "Libellé", "Débit", "Crédit"], lignes, "Recherche d'écritures", "Recherche");
   });
   $("rechPeriode").addEventListener("change", function () {
     var v = $("rechPeriode").value.split("-");
@@ -1619,7 +1625,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   function dessineFiche() {
     var x = exos[0], lib = "";
     comptes.concat(tous.map(function (e) { return e.bal[ouvert]; })).some(function (b) { if (b && b.compte === ouvert) lib = b.libelle; return !!lib; });
-    $("titreCompte").textContent = $("titreCompte").title = ouvert + " - " + (lib || "sans intitulé");
+    $("titreCompte").textContent = $("titreCompte").title = nomCompte(ouvert) + " - " + (lib || "sans intitulé");
     $("precedent").disabled = !listeVisible[rangVoisin(-1)];
     $("suivant").disabled = !listeVisible[rangVoisin(1)];
     toutesGl = x ? lignesCompte(x, ouvert) : [];
@@ -1659,7 +1665,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
       var tot = document.createElement("tr"); tot.className = "tc";
       td(tot, motTotal()).colSpan = 4;
       td(tot, mt(d), "droite"); td(tot, ""); td(tot, mt(c), "droite");
-      M.pisteCalcul(td(tot, mt(d - c), "droite" + sensDe(d - c)), actif ? { contexte: "Compte " + ouvert, titre: motTotal(), lignes: [["", "Débits des lignes trouvées", d], ["−", "Crédits des lignes trouvées", c], ["=", "Total filtré", d - c]] } : pisteSolde());
+      M.pisteCalcul(td(tot, mt(d - c), "droite" + sensDe(d - c)), actif ? { contexte: "Compte " + nomCompte(ouvert), titre: motTotal(), lignes: [["", "Débits des lignes trouvées", d], ["−", "Crédits des lignes trouvées", c], ["=", "Total filtré", d - c]] } : pisteSolde());
       corps.appendChild(tot);
     } else {
       var v = td(cree("tr", {}, corps), !x ? "Ouvrez une comptabilité dans le menu." : actif && toutesGl.length ? "Aucune ligne ne correspond. " : "Aucune ligne pour ce compte dans l'exercice" + (anneeDe(x) ? " " + anneeDe(x) : "") + ".", "muet");
@@ -1713,7 +1719,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     var liste = soldesTiers.filter(function (t) { return t.solde || tousTiers || t.cle === filtre.tiers; });
     var montres = tiersSansLimite ? liste : tiersMontres(liste, ouvert, MAX_TIERS, filtre.tiers), caches = liste.length - montres.length;
     montres.forEach(function (t) {
-      var tr = cree("tr", { className: t.cle === filtre.tiers ? "actif" : "" }, z), c = td(tr, ""), ctx = "Compte " + ouvert + ", " + t.nom, inverse = sensInverse(t);
+      var tr = cree("tr", { className: t.cle === filtre.tiers ? "actif" : "" }, z), c = td(tr, ""), ctx = "Compte " + nomCompte(ouvert) + ", " + t.nom, inverse = sensInverse(t);
       var b = cree("button", { type: "button", className: "nom-tiers", textContent: t.nom, title: t.cle === filtre.tiers ? "Revoir toutes les lignes du compte" : "Voir les lignes de " + t.nom }, c);
       b.setAttribute("aria-pressed", String(t.cle === filtre.tiers)); b.setAttribute("data-cle", t.cle);
       b.addEventListener("click", function () { choisitTiers(t.cle); });
@@ -1763,7 +1769,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   function pisteSolde() {
     var x = exos[0], an = 0, d = 0, c = 0, N = anneeDe(x);
     toutesGl.forEach(function (e) { if (F.estAN(e)) an += e.debit - e.credit; else { d += e.debit; c += e.credit; } });
-    var s = an + d - c, p = { contexte: "Compte " + ouvert, titre: "Solde " + N, lignes: [["", "À-nouveaux", an], ["+", "Débits de l'exercice", d], ["−", "Crédits de l'exercice", c], ["=", "Solde " + N, s]],
+    var s = an + d - c, p = { contexte: "Compte " + nomCompte(ouvert), titre: "Solde " + N, lignes: [["", "À-nouveaux", an], ["+", "Débits de l'exercice", d], ["−", "Crédits de l'exercice", c], ["=", "Solde " + N, s]],
       note: (s < 0 ? "Négatif : solde créditeur." : s > 0 ? "Positif : solde débiteur." : "") + (x.cloture ? " Écritures de clôture écartées : elles remettraient à zéro charges et produits." : "") };
     if (!an && /^[67]/.test(ouvert)) { p.lignes.shift(); p.lignes[0][0] = ""; }   // charges et produits : pas d'à-nouveaux
     return p;
@@ -1786,7 +1792,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
         note: s < 0 || o < 0 ? "Négatif dans le tableau : solde créditeur" + (quoi === "produit" ? ", le sens normal d'un produit." : ".") : "" };
     }
     if (doute) { e.appendChild(document.createTextNode(", avec réserve")); piste.note = [piste.note, doute].filter(Boolean).join(" "); }
-    piste.contexte = "Compte " + ouvert;
+    piste.contexte = "Compte " + nomCompte(ouvert);
     M.pisteCalcul(e, piste);
   }
 
@@ -1944,11 +1950,11 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
       var tr = document.createElement("tr"); if (e === li) tr.className = "ici";
       var cc = td(tr, "");
       if (e.compte !== compteGeneral(ouvert) || compteGeneral(ouvert) !== ouvert && (e.aux || "") !== (li.aux || "")) {
-        var b = document.createElement("button"); b.type = "button"; b.className = "lien-compte"; b.textContent = e.compte; b.title = "Ouvrir le grand livre du compte " + e.compte;
+        var b = document.createElement("button"); b.type = "button"; b.className = "lien-compte"; b.textContent = codeLigne(e); b.title = "Ouvrir le grand livre du compte " + bulleLigne(e);
         b.addEventListener("click", function () { suisContrepartie(e); });
         cc.appendChild(b);
-      } else cc.textContent = e.compte;
-      td(tr, e.compteLib + (e.aux ? " (" + e.aux + ")" : ""));
+      } else { cc.textContent = codeLigne(e); cc.title = bulleLigne(e); }
+      td(tr, aTiers(e) ? nomLigne(e) : e.compteLib + (e.aux ? " (" + e.aux + ")" : ""));
       td(tr, e.libelle, "hors-tel");
       td(tr, mt(e.debit, true), "droite"); td(tr, mt(e.credit, true), "droite"); td(tr, e.lettrage, "hors-tel");
       tb.appendChild(tr);
@@ -1987,7 +1993,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     var de = ouvert ? venuDe() : "";
     $("revenir").hidden = !de; $("retour").hidden = !!de;
     $("revenir").innerHTML = M.icone("flecheGauche", 16);
-    $("revenir").appendChild(document.createTextNode(de === CONTROLES ? " Écarts" : de === RECHERCHE ? " Recherche" : " Revenir au " + de));
+    $("revenir").appendChild(document.createTextNode(de === CONTROLES ? " Écarts" : de === RECHERCHE ? " Recherche" : " Revenir au " + nomCompte(de)));
   }
   $("revenir").addEventListener("click", function () { history.back(); });
   function vaAu(s) {
@@ -2018,8 +2024,8 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     var de = ouvert;
     note();
     if (cycleChoisi) { cycleChoisi = cycleDe(l.compte); dessineCycles(); }
-    choisi = l.compte; dessineBalance();
-    poseCompte(l.compte);
+    choisi = cleLigne(l); dessineBalance();
+    poseCompte(cleLigne(l));
     choisitLigne(l);
     var tr = ligneDe(l); if (tr) { placeSur(tr, false); garde(tr, true); }
     pousse(de);
