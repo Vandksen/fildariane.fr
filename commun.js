@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.249.5";
+  var VERSION = "1.250.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -4743,6 +4743,39 @@ window.MiniOutils = (function () {
     d.querySelector('[data-choix="non"]').focus();
   }
   function avecFichiers(e) { return !!e.dataTransfer && Array.prototype.indexOf.call(e.dataTransfer.types || [], "Files") !== -1; }
+  // Voile « Déposer pour ouvrir », pendant qu'un fichier survole la page. Partagé avec dossiers.js (.ariane et PDF).
+  var voile = null, finVoile = 0;
+  function cacheVoile() { clearTimeout(finVoile); if (voile) voile.hidden = true; }
+  function montreVoile(texte) {
+    if (!voile) {
+      voile = document.createElement("div");
+      voile.className = "voile-depot";
+      voile.innerHTML = "<p>" + icone("importer", 24) + "<span><strong>Déposer pour ouvrir</strong><small></small></span></p>";
+      document.body.appendChild(voile);
+    }
+    var s = voile.querySelector("small");
+    if (s.textContent !== texte) s.textContent = texte;
+    voile.hidden = false;
+    clearTimeout(finVoile);
+    finVoile = setTimeout(cacheVoile, 400);   // dragover se répète tant que le fichier est au-dessus de la page
+  }
+  // Comptabilité glissée n'importe où dans la page : FEC (texte, plusieurs à la fois) ou « .cds ». Le navigateur ne donne pas le nom
+  // pendant le survol, seulement le type : un « .cds » n'en a pas, comme un « .ariane » ; le voile cite alors les deux.
+  // Une zone de dépôt garde son fichier (« defaultPrevented »), sauf dans un outil relié à la comptabilité ouverte : tout le FEC y va.
+  function voileCompta(e) {
+    if (!avecFichiers(e) || !$("compta-zone") || $("compta-zone").hidden || document.querySelector("dialog[open]")) return;
+    var types = Array.prototype.filter.call(e.dataTransfer.items || [], function (i) { return i.kind === "file"; }).map(function (i) { return i.type; });
+    if (!types.length) return;
+    if (e.target.closest && e.target.closest("#menu")) { cacheVoile(); return; }   // le menu s'éclaire lui-même
+    var inconnu = types.length === 1 && /^$|mini-outils|gettext|x-mo\b/.test(types[0]);
+    var texte = types.every(function (t) { return !t || /^text\/(plain|csv|tab-separated-values)$/.test(t); });
+    if (!inconnu && !texte) return;
+    if (!inconnu && e.defaultPrevented && LIT_COMPTA.indexOf(pageCourante()) === -1) { cacheVoile(); return; }
+    e.preventDefault();
+    montreVoile(inconnu ? "Sauvegarde ACDCompta (.cds)" + (document.querySelector("script[src^='dossiers.js']") ? " ou fichier .ariane" : "") : types.length > 1 ? "FEC de la comptabilité" : "FEC (fichier des écritures comptables)");
+  }
+  window.addEventListener("dragover", voileCompta);
+  window.addEventListener("drop", cacheVoile, true);
   // Écoutés sur la fenêtre, après les zones de l'outil et avant le script de la page : un dépôt déjà pris est « defaultPrevented ».
   window.addEventListener("dragover", function (e) { if (!e.defaultPrevented && avecFichiers(e)) e.preventDefault(); });
   window.addEventListener("drop", function (e) {
@@ -6281,7 +6314,7 @@ window.MiniOutils = (function () {
            decale: decale, dateFr: dateFr, copierTexte: copierTexte, pressePapiers: pressePapiers, fete: fete, tempsGagne: tempsGagne, verifieVersion: verifieVersion, rendre: rendre, texteACopier: texteACopier, texteLignes: texteLignes, brancher: brancher,
            annuaire: annuaire, entrepriseParSiren: entrepriseParSiren, sirenValide: sirenLuhn, sigleForme: sigleForme, avecForme: avecForme,
            envoieScanner: envoieScanner, outilsFec: outilsFec, ouvreAvecFec: ouvreAvecFec, fichierExercice: fichierExercice, fenetreLocal: fenetreLocal, brancheLocal: brancheLocal, aLaLigne: aLaLigne, afficheNote: afficheNote, calculs: calculs,
-           ligneNouveauCompte: ligneNouveauCompte, litNouveauxComptes: litNouveauxComptes, comptaAffichee: comptaAffichee, navigateurAPart: navigateurAPart, comptaOuverte: comptaOuverte, fichiersCompta: fichiersCompta, suitComptabilite: suitComptabilite, comptaReprise: comptaReprise, exerciceCompta: exerciceCompta, TRACE_COMPTE: TRACE_COMPTE, pastilleCompte: pastilleCompte, figureCompte: figureCompte, avatar: avatar, AVATARS: AVATARS, pastille: pastille, couleurCompte: couleurCompte, PALETTE: PALETTE, touches: touches, notifie: notifie, annulable: annulable, porteSaisies: porteSaisies, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, menuIci: menuIci, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, naviguerFec: naviguerFec, naviguerEcriture: naviguerEcriture, fichiersTransmis: fichiersTransmis, ficheImpression: ficheImpression, feuilleImpression: feuilleImpression, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
+           ligneNouveauCompte: ligneNouveauCompte, litNouveauxComptes: litNouveauxComptes, comptaAffichee: comptaAffichee, montreVoile: montreVoile, cacheVoile: cacheVoile, navigateurAPart: navigateurAPart, comptaOuverte: comptaOuverte, fichiersCompta: fichiersCompta, suitComptabilite: suitComptabilite, comptaReprise: comptaReprise, exerciceCompta: exerciceCompta, TRACE_COMPTE: TRACE_COMPTE, pastilleCompte: pastilleCompte, figureCompte: figureCompte, avatar: avatar, AVATARS: AVATARS, pastille: pastille, couleurCompte: couleurCompte, PALETTE: PALETTE, touches: touches, notifie: notifie, annulable: annulable, porteSaisies: porteSaisies, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, menuIci: menuIci, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, naviguerFec: naviguerFec, naviguerEcriture: naviguerEcriture, fichiersTransmis: fichiersTransmis, ficheImpression: ficheImpression, feuilleImpression: feuilleImpression, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
            // Outils PRO : { cle (nom de la page sans « .html », utilisé dans la table « acces »), nom, fichier }.
            // Le wiki et ses fiches comptent pour un seul accès ; ses autres pages PRO (Bibliothèque de mails) ont le leur.
            outilsPro: OUTILS.concat(ANALYSE, FEC_OUTIL, REFERENTIEL, WIKI_OUTIL, WIKI.filter(function (o) { return o.fichier !== "wiki.html"; })).filter(function (o) { return o.pro; }).map(function (o) {

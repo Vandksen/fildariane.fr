@@ -624,29 +624,15 @@ window.MiniDossiers = (function () {
   // Un PDF est d'abord lu : s'il porte les saisies d'un outil (justificatif exporté par le site), « faire »
   // le reçoit ; sinon, le dépôt est refait à l'identique au même endroit, pour la zone ou la page.
   function depotFichier(faire) {
-    var voile = null, fin = 0, refait = false;
-    var cache = function () { clearTimeout(fin); if (voile) voile.hidden = true; };
+    var refait = false, cache = M.cacheVoile, montre = M.montreVoile;
     var seul = function (e, type) {
       var t = e.dataTransfer, l = t && t.items ? Array.prototype.filter.call(t.items, function (i) { return i.kind === "file"; }) : [];
       return l.length === 1 && type.test(l[0].type) && !document.querySelector("dialog[open]");
     };
-    var montre = function (texte) {
-      if (!voile) {
-        voile = document.createElement("div");
-        voile.className = "voile-depot";
-        voile.innerHTML = "<p>" + M.icone("importer", 24) + "<span><strong>Déposer pour ouvrir</strong><small></small></span></p>";
-        document.body.appendChild(voile);
-      }
-      var s = voile.querySelector("small");
-      if (s.textContent !== texte) s.textContent = texte;
-      voile.hidden = false;
-      clearTimeout(fin);
-      fin = setTimeout(cache, 400);   // dragover se répète tant que le fichier est au-dessus de la page
-    };
     window.addEventListener("dragover", function (e) {
       if (!seul(e, /^$|mini-outils|gettext|x-mo\b/)) return;
-      e.preventDefault();
-      montre("Fichier .ariane du Fil d’Ariane");
+      e.preventDefault();   // le voile vient de commun.js : rien ne distingue ici un « .ariane » d'un « .cds »
+      if (!document.getElementById("compta-zone") || document.getElementById("compta-zone").hidden) montre("Fichier .ariane du Fil d’Ariane");
     }, true);
     // PDF : après les zones de l'outil. Celle qui l'attend l'a déjà pris (« defaultPrevented »), et le voile s'efface.
     // Le contenu n'est pas connu pendant le survol : le texte dit quel PDF s'ouvre, le tri se fait au dépôt.
