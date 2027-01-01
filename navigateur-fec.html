@@ -73,6 +73,7 @@
 .ecriture th { text-align: left; font-family: var(--mono); font-size: 11px; text-transform: uppercase; color: var(--muted); padding: 4px 8px; }
 .ecriture td { padding: 4px 8px; border-top: 1px solid var(--line); }
 .ecriture tr.ici td { font-weight: 700; }
+.ecriture tr.ouvrable { cursor: pointer; } .ecriture tr.ouvrable:hover td { background: var(--voile-bleu); }
 .ecriture .lien-compte { border: 0; background: none; padding: 0; font: inherit; font-family: var(--mono); font-size: 12px; color: var(--blue-texte); text-decoration: underline; cursor: pointer; }
 .depot-nav { margin-top: 8px; }
 /* ---------- Où trouver la sauvegarde ACDCompta ---------- */
@@ -85,6 +86,14 @@
 /* ---------- Passage d'un exercice à l'autre, en bas de la vue ---------- */
 .cote-fec { order: 3; display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .cote-fec ~ div { order: 2; min-width: 0; }
+.cote-fec ~ .gauche-fec { order: 0; }
+/* Recherches et « Ouvrir dans un outil » : sous les cycles quand l'écran est assez large (rangeRecherches), sinon dans le menu de droite. */
+.recherches-fec { display: contents; }
+.nav-fec.recherches-a-gauche { grid-template-columns: 250px minmax(0, 1200px) 264px; }
+.gauche-fec .recherches-fec { display: flex; flex: none; flex-direction: column; gap: 10px; margin-top: 2px; }
+.gauche-fec .recherches-fec :is(#ouvreRecherche, summary) { font-size: 13px; }
+.gauche-fec #comptesTrouves { top: auto; bottom: calc(100% + 6px); right: auto; width: 340px; }
+.gauche-fec .envois-fec > div { top: auto; bottom: calc(100% + 6px); }
 /* « Rechercher un compte » : les comptes trouvés s'ouvrent par-dessus la page. */
 .cherche-compte { position: relative; flex: none; }
 .cherche-compte[hidden], .voisins[hidden] { display: none; }
@@ -246,15 +255,15 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
 @media screen and (min-width: 821px) and (max-width: 1360px) {
   body:not(.grand-ecran, .fenetre-nav) .nav-fec { grid-template-columns: 58px minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
   body:not(.grand-ecran, .fenetre-nav) .nav-fec > .cote-fec { order: 0; grid-column: 1 / -1; flex-flow: row wrap; }
-  body:not(.grand-ecran, .fenetre-nav) .nav-fec > .cote-fec > :is(#ouvreControles, #ouvreRecherche, #envoisFec) { flex: 1 1 max-content; }
-  body:not(.grand-ecran, .fenetre-nav) .nav-fec > .cote-fec > .cherche-compte { flex: 1 1 210px; }
+  body:not(.grand-ecran, .fenetre-nav) .nav-fec > .cote-fec :is(#ouvreControles, #ouvreRecherche, #envoisFec) { flex: 1 1 max-content; }
+  body:not(.grand-ecran, .fenetre-nav) .nav-fec > .cote-fec .cherche-compte { flex: 1 1 210px; }
   body:not(.grand-ecran, .fenetre-nav) .nav-fec > .cote-fec > .exercices { flex: 1 1 240px; min-width: 0; }
 }
 /* Plan de travail à hauteur d'écran (ordinateur) */
 @media screen and (min-width: 821px) {
   .nav-fec { height: calc(100vh / var(--zoom) - 52px - 24px); min-height: 460px; scroll-margin-top: 62px; align-items: stretch; }
   body:is(.grand-ecran, .fenetre-nav) .nav-fec { margin-top: 24px; }
-  .nav-fec .cycles { position: static; align-self: start; max-height: 100%; min-width: 0; overflow-y: auto; }
+  .nav-fec .cycles { position: static; flex: 0 1 auto; max-height: 100%; min-height: 0; min-width: 0; overflow-y: auto; }
   .nav-fec > div { display: flex; flex-direction: column; min-height: 0; gap: 8px; }
   #vueBalance:not([hidden]), #vueCompte:not([hidden]), body:is(.grand-ecran, .fenetre-nav) #vueCompte:not([hidden]) { flex: 1 1 0; height: auto; min-height: 0; display: flex; flex-direction: column; }
   .nav-fec .grille-fec, body:is(.grand-ecran, .fenetre-nav) .nav-fec .grille-fec, body:is(.grand-ecran, .fenetre-nav) #vueCompte .grille-fec { flex: 0 1 auto; min-height: 120px; max-height: none; }
@@ -449,9 +458,9 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
 .tri-rech button:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 1px; }
 .rech-etat { flex: none; margin: 10px 0 8px; min-height: 20px; font-size: 14px; }
 /* En-têtes qui trient : flèche sur la colonne triée. */
-#tetesRecherche button { padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
-#tetesRecherche button:hover { color: var(--blue-texte); } #tetesRecherche button:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 3px; border-radius: 3px; }
-#tetesRecherche [aria-sort] { color: var(--blue-texte); } #tetesRecherche [aria-sort="ascending"] button::after { content: " ↑"; } #tetesRecherche [aria-sort="descending"] button::after { content: " ↓"; }
+.tetes-tri button { padding: 0; border: 0; background: none; color: inherit; font: inherit; letter-spacing: inherit; text-transform: inherit; cursor: pointer; }
+.tetes-tri button:hover { color: var(--blue-texte); } .tetes-tri button:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 3px; border-radius: 3px; }
+.tetes-tri [aria-sort] { color: var(--blue-texte); } .tetes-tri [aria-sort="ascending"] button::after { content: " ↑"; } .tetes-tri [aria-sort="descending"] button::after { content: " ↓"; }
 #resultats .cpt { max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
 #resultats .cpt .nom { margin-left: 8px; font-family: var(--sans); font-size: 13px; }
 #resultats tr.tc td { position: sticky; bottom: 0; }
@@ -542,18 +551,19 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
         <p>Il comprend des mots courants : « ventes » (comptes 70), « achats » (60), « charges » (6), « charges externes » (61 et 62), « salariés » (641), « clients », « fournisseurs », « TVA », « banque », « emprunt », « immobilisations »… La ligne du total rappelle les comptes retenus.</p>
         <p>Cliquez sur un compte pour ouvrir son grand livre.</p>
         <p>Les collectifs client et fournisseur sont détaillés : une ligne par client ou par fournisseur, avec son solde et son propre grand livre. Le bouton placé sur la ligne du collectif, par exemple « 12 fournisseurs », replie ce détail. Les totaux ne comptent que les collectifs.</p>
-        <p>« Rechercher un compte », dans le menu de droite, ouvre un compte sans revenir à la balance. Sous ce menu, un compte ouvert est placé parmi ceux de son cycle : un clic passe de l'un à l'autre.</p>
+        <p>« Rechercher un compte », sous les cycles de révision (à droite sur un écran moins large), ouvre un compte sans revenir à la balance. Dans le menu de droite, un compte ouvert est placé parmi ceux de son cycle : un clic passe de l'un à l'autre.</p>
+        <p>Au-dessus de la balance, « Masquer les soldés » et « Masquer les non mouvementés » allègent la liste sur l'exercice affiché ; un compte qui n'a que des à-nouveaux est non mouvementé. Les totaux gardent tous les comptes. Un clic sur un en-tête trie la colonne, un deuxième inverse, un troisième ramène l'ordre des comptes ; la copie et l'export Excel gardent cet ordre.</p>
         <p>« Fenêtre à part » ouvre le Navigateur dans une fenêtre séparée, à garder à côté d'un autre outil.</p>
       </section>
       <section><h2>30. Réviser un compte</h2>
-        <p>Dans le grand livre, le filtre cherche un libellé, une pièce, un montant ou un lettrage. « Non lettrées » ne garde que les lignes à justifier. Cliquez sur une ligne pour voir l'écriture complète, puis sur un compte de contrepartie pour l'ouvrir.</p>
+        <p>Dans le grand livre, le filtre cherche un libellé, une pièce, un montant ou un lettrage. « Non lettrées » ne garde que les lignes à justifier. Cliquez sur une ligne pour voir l'écriture complète, puis sur un compte de contrepartie pour l'ouvrir ; un double clic n'importe où sur sa ligne l'ouvre aussi.</p>
         <p>Pour un compte de tiers, « Soldes par tiers » donne le solde de chaque fournisseur ou client, les non soldés d'abord. Cliquez sur un nom pour ne garder que ses lignes.</p>
-        <p>« Rechercher une écriture », dans le menu de droite, cherche dans tous les exercices ouverts, pendant la saisie : par libellé, montant, date ou période. Dans tous les filtres, « + » réunit des mots, dans n'importe quel ordre : « experts + social » trouve « EXPERTS - Social ». « ? » remplace un caractère et « * » une suite de caractères, dans l'ordre de la saisie. Un clic sur une ligne ouvre son compte et son écriture ; « Recherche », en haut à gauche, ramène aux résultats. Les comptes de bilan ou de résultat, les journaux et les comptes trouvés sont affichés, tous actifs : un clic en désactive un et met les résultats à jour. Un clic sur un en-tête trie la colonne ; l'export Excel garde cet ordre.</p>
+        <p>« Rechercher une écriture », à côté de « Rechercher un compte », cherche dans tous les exercices ouverts, pendant la saisie : par libellé, montant, date ou période. Dans tous les filtres, « + » réunit des mots, dans n'importe quel ordre : « experts + social » trouve « EXPERTS - Social ». « ? » remplace un caractère et « * » une suite de caractères, dans l'ordre de la saisie. Un clic sur une ligne ouvre son compte et son écriture ; « Recherche », en haut à gauche, ramène aux résultats. Les comptes de bilan ou de résultat, les journaux et les comptes trouvés sont affichés, tous actifs : un clic en désactive un et met les résultats à jour. Un clic sur un en-tête trie la colonne ; l'export Excel garde cet ordre.</p>
         <p>« Actions » copie le grand livre, l'exporte en Excel ou l'ouvre dans un autre outil.</p>
       </section>
       <section><h2>40. Lancer les contrôles</h2>
         <p>Avec une sauvegarde ACDCompta, « Écarts à vérifier » compare les écritures aux déclarations de TVA, aux relevés importés, aux emprunts et aux immobilisations. Chaque point ouvre l'écriture ou le compte à revoir.</p>
-        <p>« Ouvrir dans un outil », dans le menu de droite, transmet l'exercice affiché aux outils qui lisent un FEC.</p>
+        <p>« Ouvrir dans un outil », au même endroit que les recherches, transmet l'exercice affiché aux outils qui lisent un FEC.</p>
       </section>
       <section><h2>50. Aller plus vite au clavier</h2>
         <p><kbd>Ctrl K</kbd> cherche une écriture, <kbd>F7</kbd> et <kbd>F8</kbd> passent au compte précédent ou suivant, dans l'ordre des cycles, <kbd>F</kbd> ouvre le grand écran, <kbd>Échap</kbd> revient à la balance.</p>
@@ -599,6 +609,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
           <button class="btn ghost petit" id="exoSuivant" type="button" ></button>
         </div>
         <button id="ouvreControles" type="button" aria-pressed="false" title="Les écritures comparées aux déclarations de TVA, relevés, emprunts et immobilisations de la sauvegarde ACDCompta : ce qui ne concorde pas" hidden><span data-icone="alerte"></span><span>Écarts à vérifier</span><span class="nb" id="nbControles"></span></button>
+        <div class="recherches-fec" id="recherchesFec">
         <div class="cherche-compte" id="chercheCompte" hidden>
           <span class="loupe-champ" data-icone="loupe"></span><input id="compteVoulu" type="search" autocomplete="off" spellcheck="false" placeholder="Rechercher un compte" role="combobox" aria-expanded="false" aria-controls="comptesTrouves" aria-autocomplete="list" aria-label="Rechercher un compte : numéro, libellé, client ou fournisseur" title="Numéro, libellé, client ou fournisseur. + réunit des mots, ? remplace un caractère, * une suite de caractères.">
           <div id="comptesTrouves" role="listbox" aria-label="Comptes trouvés" hidden></div>
@@ -608,12 +619,13 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
           <summary title="Ouvrir l'exercice affiché dans un autre outil"><span data-icone="fenetreAPart"></span><span>Ouvrir dans un outil</span><span data-icone="caret"></span></summary>
           <div id="listeEnvoisFec"></div>
         </details>
+        </div>
         <section class="voisins" id="voisins" aria-labelledby="titreVoisins" hidden>
           <p id="titreVoisins"></p>
           <div id="listeVoisins"></div>
         </section>
       </div>
-      <nav class="cycles" id="cycles" aria-label="Cycles de révision"></nav>
+      <div class="gauche-fec" id="gaucheFec"><nav class="cycles" id="cycles" aria-label="Cycles de révision"></nav></div>
 
       <div>
         <!-- ---------- Vue 1 : balance du cycle ---------- -->
@@ -631,12 +643,14 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
           </div>
           <div class="filtre-gl" id="filtreBal">
             <span class="loupe-champ" data-icone="loupe"></span><input id="filtreBalance" type="search" autocomplete="off" spellcheck="false" placeholder="Filtrer : numéro de compte, libellé, client, fournisseur, ventes, salariés…" title="Numéro de compte, libellé, client ou fournisseur, ou un mot courant : ventes, achats, charges, charges externes, salariés, TVA, banque…" aria-label="Filtrer la balance : numéro de compte, libellé, client ou fournisseur">
+            <button id="masqueSoldes" type="button" aria-pressed="false" title="Ne pas afficher les comptes dont le solde est nul sur l'exercice affiché">Masquer les soldés</button>
+            <button id="masqueImmobiles" type="button" aria-pressed="false" title="Ne pas afficher les comptes sans écriture sur l'exercice affiché, hors à-nouveaux">Masquer les non mouvementés</button>
             <span class="annonce" id="etatFiltreBalance" role="status"></span>
           </div>
           <div class="grille-fec" id="cadreBalance">
             <table>
               <thead>
-                <tr><th>Cyc</th><th>N° de compte</th><th>Intitulé</th><th class="droite" id="thSoldeN">Solde N</th><th class="droite" id="thSoldeP">Solde N-1</th><th class="droite">Variation N/N-1</th><th class="droite" title="Hausse ou baisse du montant, sans tenir compte du signe">Évolution %</th></tr>
+                <tr id="tetesBalance" class="tetes-tri"><th><button type="button" data-tri="cycle">Cyc</button></th><th><button type="button" data-tri="compte">N° de compte</button></th><th><button type="button" data-tri="libelle">Intitulé</button></th><th class="droite"><button type="button" data-tri="n" id="thSoldeN">Solde N</button></th><th class="droite"><button type="button" data-tri="p" id="thSoldeP">Solde N-1</button></th><th class="droite"><button type="button" data-tri="v">Variation N/N-1</button></th><th class="droite"><button type="button" data-tri="e" title="Hausse ou baisse du montant, sans tenir compte du signe">Évolution %</button></th></tr>
               </thead>
               <tbody id="balance"></tbody>
             </table>
@@ -670,7 +684,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
           <p class="rech-etat" id="etatRecherche" role="status"></p>
           <div class="grille-fec" id="cadreRecherche" hidden>
             <table>
-              <thead><tr id="tetesRecherche"><th><button type="button" data-tri="date">Date</button></th><th><button type="button" data-tri="journal">Jnl</button></th><th><button type="button" data-tri="piece">Pièce</button></th><th><button type="button" data-tri="compte">Compte</button></th><th><button type="button" data-tri="libelle">Libellé</button></th><th class="droite"><button type="button" data-tri="debit">Débit</button></th><th class="droite"><button type="button" data-tri="credit">Crédit</button></th></tr></thead>
+              <thead><tr id="tetesRecherche" class="tetes-tri"><th><button type="button" data-tri="date">Date</button></th><th><button type="button" data-tri="journal">Jnl</button></th><th><button type="button" data-tri="piece">Pièce</button></th><th><button type="button" data-tri="compte">Compte</button></th><th><button type="button" data-tri="libelle">Libellé</button></th><th class="droite"><button type="button" data-tri="debit">Débit</button></th><th class="droite"><button type="button" data-tri="credit">Crédit</button></th></tr></thead>
               <tbody id="resultats"></tbody>
             </table>
           </div>
@@ -1265,11 +1279,47 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
       return repond(x, mots) && (!replies[x.tiers] || mots.some(function (m) { return parNom(x, m); }));
     });
   }
+  // Comptes masqués à la demande, sur l'exercice affiché : soldés (solde nul), ou sans autre écriture que les à-nouveaux.
+  // Un collectif reste affiché tant qu'un de ses clients ou fournisseurs l'est.
+  var masques = { soldes: false, immobiles: false }, triBalance = null;
+  function mouvementes(x) {
+    if (!x) return {};
+    if (!x.mouvementes) { x.mouvementes = {}; x.lignes.forEach(function (l) { if (F.estAN(l)) return; x.mouvementes[l.compte] = true; if (/^4[01]/.test(l.compte)) x.mouvementes[l.compte + " " + (l.aux || "sans code")] = true; }); }
+    return x.mouvementes;
+  }
+  function sansMasques(l) {
+    if (!masques.soldes && !masques.immobiles) return l;
+    var m = mouvementes(exos[0]), garde = {}, visible = function (x) { return !(masques.soldes && !x.n) && !(masques.immobiles && !m[x.compte]); };
+    comptes.forEach(function (x) { if (x.tiers && visible(x)) garde[x.tiers] = true; });
+    return l.filter(function (x) { return visible(x) || garde[x.compte]; });
+  }
+  // Tri d'une colonne : les clients et fournisseurs restent sous leur collectif, triés entre eux. Cases vides en dernier.
+  function trieBalance(l) {
+    var t = triBalance, aP = !!exos[1];
+    if (!t) return l;
+    var v = function (x) {
+      if (t.col === "v") return aP && (x.n || x.p) ? x.n - x.p : null;
+      if (t.col === "e") return aP && x.p && x.n * x.p >= 0 ? (Math.abs(x.n) - Math.abs(x.p)) / Math.abs(x.p) : null;
+      if (t.col === "compte") return x.tiers ? x.aux : x.compte;
+      return x[t.col];
+    };
+    var ordonne = function (r) {
+      return r.sort(function (a, b) {
+        var x = v(a), y = v(b), vide = function (z) { return z === null || z === ""; };
+        if (vide(x) !== vide(y)) return vide(x) ? 1 : -1;
+        return (vide(x) ? 0 : typeof x === "number" ? x - y : compareTexte(x, y)) * t.sens || compareTexte(a.compte, b.compte);
+      });
+    };
+    var la = {}, sous = {}; l.forEach(function (x) { if (!x.tiers) la[x.compte] = true; });
+    l.forEach(function (x) { if (x.tiers && la[x.tiers]) (sous[x.tiers] = sous[x.tiers] || []).push(x); });
+    return ordonne(l.filter(function (x) { return !x.tiers || !la[x.tiers]; })).reduce(function (r, x) { return r.concat([x], !x.tiers && sous[x.compte] ? ordonne(sous[x.compte]) : []); }, []);
+  }
+  function mentionBalance() { var m = [masques.soldes ? "soldés" : "", masques.immobiles ? "non mouvementés" : ""].filter(Boolean).join(" et "); return m ? " (comptes " + m + " masqués)" : ""; }
   // Sans compter deux fois : un tiers est laissé de côté quand son collectif est dans la liste.
   function sansDoublon(l) { return l.filter(function (x) { return !x.tiers || !l.some(function (y) { return y.compte === x.tiers; }); }); }
 
   function dessineBalance() {
-    var corps = $("balance"), l = lignesBalance(filtres()), actif = motsQuete().length > 0, totaux = !actif, aP = !!exos[1], detail = {};
+    var corps = $("balance"), tout = lignesBalance(filtres()), l = trieBalance(sansMasques(tout)), actif = motsQuete().length > 0, totaux = !actif && !triBalance, aP = !!exos[1], detail = {};
     comptes.forEach(function (x) { if (x.tiers) detail[x.tiers] = (detail[x.tiers] || 0) + 1; });
     listeVisible = l.map(function (x) { return x.compte; });
     corps.textContent = "";
@@ -1289,15 +1339,19 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
       td(tr, aP ? mt(t.n - t.p) : "", "droite" + (aP ? sensDe(t.n - t.p) : "")); tdPct(tr, t.n, t.p, aP);
       corps.appendChild(tr);
     }
-    function ferme(niveau) { if (acc[niveau]) { ligneTotal(niveau, acc[niveau].cle, acc[niveau]); acc[niveau] = null; } }
-    l.forEach(function (x) {
+    function ferme(niveau) { if (acc[niveau]) { if (acc[niveau].vu || acc[niveau].n) ligneTotal(niveau, acc[niveau].cle, acc[niveau]); acc[niveau] = null; } }
+    // Totaux par classe : sur tous les comptes, masqués compris ; seul un total nul dont tous les comptes sont masqués ne s'affiche pas.
+    var vus = {}; l.forEach(function (x) { vus[x.compte] = true; });
+    (totaux ? tout : l).forEach(function (x) {
       if (totaux && !x.tiers) {   // un tiers est déjà compté dans son collectif
         var sc = x.compte.slice(0, 2), cl = x.compte.slice(0, 1);
         if (acc.sc && acc.sc.cle !== sc) ferme("sc");
         if (acc.cl && acc.cl.cle !== cl) { ferme("sc"); ferme("cl"); }
         acc.sc = acc.sc || { cle: sc, n: 0, p: 0, nb: 0 }; acc.cl = acc.cl || { cle: cl, n: 0, p: 0 };
         acc.sc.nb++; acc.sc.n += x.n; acc.sc.p += x.p; acc.cl.n += x.n; acc.cl.p += x.p;
+        if (vus[x.compte]) acc.sc.vu = acc.cl.vu = true;
       }
+      if (!vus[x.compte]) return;
       var tr = document.createElement("tr");
       tr.className = "ligne" + (x.tiers ? " tiers" : "") + (x.compte === choisi ? " choisie" : "");
       tr.tabIndex = x.compte === choisi || (!choisi && corps.querySelector("tr.ligne") === null) ? 0 : -1;
@@ -1317,16 +1371,18 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
       corps.appendChild(tr);
     });
     if (totaux) { ferme("sc"); ferme("cl"); }
-    if (actif && l.length) {
-      var s = sansDoublon(l).reduce(function (a, x) { return { n: a.n + x.n, p: a.p + x.p }; }, { n: 0, p: 0 }), tf = document.createElement("tr"); tf.className = "tc";
-      td(tf, "-", "muet"); td(tf, "TOTAL FILTRÉ (" + pluriel(l.length) + motFamilles(motsQuete()) + ")").colSpan = 2;
+    if ((actif || triBalance) && l.length) {
+      var s = sansDoublon(tout).reduce(function (a, x) { return { n: a.n + x.n, p: a.p + x.p }; }, { n: 0, p: 0 }), tf = document.createElement("tr"); tf.className = "tc";
+      td(tf, "-", "muet"); td(tf, (actif ? "TOTAL FILTRÉ (" + pluriel(tout.length) + motFamilles(motsQuete()) + ")" : "TOTAL " + (cyc ? "CYCLE " + cyc.code : "GÉNÉRAL")) + (l.length < tout.length ? ", comptes masqués compris" : "")).colSpan = 2;
       td(tf, mt(s.n), "droite" + sensDe(s.n)); td(tf, aP ? mt(s.p) : "", "droite" + sensDe(s.p)); td(tf, aP ? mt(s.n - s.p) : "", "droite" + (aP ? sensDe(s.n - s.p) : "")); tdPct(tf, s.n, s.p, aP);
       corps.appendChild(tf);
     }
     if (document.activeElement !== $("filtreBalance")) $("filtreBalance").value = quete;
-    $("etatFiltreBalance").textContent = actif ? l.length ? pluriel(l.length) + " sur " + nombre(filtres().length) : "Aucun compte trouvé" : "";
+    $("etatFiltreBalance").textContent = (actif ? l.length ? pluriel(l.length) + " sur " + nombre(filtres().length) : "Aucun compte trouvé" : "") + (l.length < tout.length ? (actif ? ", " : "") + nombre(tout.length - l.length) + " masqué" + (tout.length - l.length > 1 ? "s" : "") : "");
+    $("masqueSoldes").setAttribute("aria-pressed", String(masques.soldes)); $("masqueImmobiles").setAttribute("aria-pressed", String(masques.immobiles));
+    marqueTriBalance();
     if (!l.length) {
-      var tr = document.createElement("tr"), c = td(tr, exos.length ? "Aucun compte ne répond à ces critères." : "Ouvrez une comptabilité dans le menu pour afficher la balance.", "muet"); c.colSpan = 7; corps.appendChild(tr);
+      var tr = document.createElement("tr"), c = td(tr, tout.length ? "Tous les comptes sont masqués." : exos.length ? "Aucun compte ne répond à ces critères." : "Ouvrez une comptabilité dans le menu pour afficher la balance.", "muet"); c.colSpan = 7; corps.appendChild(tr);
       var ailleurs = actif && cycleChoisi ? lignesBalance(comptes).length : 0;
       if (ailleurs) { c.appendChild(document.createTextNode(" ")); cree("button", { type: "button", className: "lien-exo", textContent: "Voir dans tous les cycles (" + pluriel(ailleurs) + ")", onclick: function () { cycleChoisi = ""; dessineCycles(); dessineBalance(); $("filtreBalance").focus(); } }, c); }
       if (actif) { c.appendChild(document.createTextNode(" ")); cree("button", { type: "button", className: "lien-exo", textContent: "Effacer le filtre", onclick: function () { quete = ""; $("filtreBalance").value = ""; dessineBalance(); $("filtreBalance").focus(); } }, c); }
@@ -1335,6 +1391,22 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     $("copierBalance").disabled = document.querySelector('[data-excel="balance"]').disabled = !l.length;
     $("etatBalance").textContent = "";
   }
+
+  function marqueTriBalance() {
+    Array.prototype.forEach.call($("tetesBalance").querySelectorAll("button"), function (b) {
+      var c = b.getAttribute("data-tri"), oui = triBalance && triBalance.col === c;
+      if (oui) b.parentNode.setAttribute("aria-sort", triBalance.sens > 0 ? "ascending" : "descending"); else b.parentNode.removeAttribute("aria-sort");
+      b.disabled = !exos[1] && /^[pve]$/.test(c);
+    });
+  }
+  // Un sens, puis l'autre, puis l'ordre des comptes avec ses totaux par classe.
+  $("tetesBalance").addEventListener("click", function (e) {
+    var b = e.target.closest("button"); if (!b) return;
+    var c = b.getAttribute("data-tri"), premier = /^[npve]$/.test(c) ? -1 : 1;
+    triBalance = !triBalance || triBalance.col !== c ? { col: c, sens: premier } : triBalance.sens === premier ? { col: c, sens: -premier } : null;
+    dessineBalance(); $("cadreBalance").scrollTop = 0;
+  });
+  [["masqueSoldes", "soldes"], ["masqueImmobiles", "immobiles"]].forEach(function (m) { $(m[0]).addEventListener("click", function () { masques[m[1]] = !masques[m[1]]; dessineBalance(); }); });
 
   // Sur la ligne d'un collectif : montre ou replie ses fournisseurs ou ses clients.
   function boutonDetail(cellule, x, n) {
@@ -1699,6 +1771,16 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     if (l.length !== Math.min(l.length, MAX_COMPTES) || !l.length) cree("p", { textContent: l.length ? nombre(l.length - MAX_COMPTES) + " autre" + (l.length - MAX_COMPTES > 1 ? "s" : "") + " : précisez la recherche" : "Aucun compte trouvé" }, z);
     z.hidden = false; $("compteVoulu").setAttribute("aria-expanded", "true"); marqueChoix();
   }
+  // Les recherches et « Ouvrir dans un outil » : sous les cycles de révision si la largeur le permet, sinon dans le menu de droite.
+  var ECRAN_LARGE = window.matchMedia("(min-width: 1641px)"), ECRAN_PLEIN = window.matchMedia("(min-width: 1361px)");
+  function rangeRecherches() {
+    var c = document.body.classList, gauche = ECRAN_LARGE.matches || ECRAN_PLEIN.matches && (c.contains("grand-ecran") || c.contains("fenetre-nav")), z = $("recherchesFec");
+    if (gauche === (z.parentNode === $("gaucheFec"))) return;
+    if (gauche) $("gaucheFec").appendChild(z); else $("voisins").parentNode.insertBefore(z, $("voisins"));
+    document.querySelector(".nav-fec").classList.toggle("recherches-a-gauche", gauche);
+  }
+  [ECRAN_LARGE, ECRAN_PLEIN].forEach(function (m) { if (m.addEventListener) m.addEventListener("change", rangeRecherches); else m.addListener(rangeRecherches); });
+  rangeRecherches();
   $("compteVoulu").addEventListener("input", dessineTrouves);
   $("compteVoulu").addEventListener("focus", dessineTrouves);
   $("comptesTrouves").addEventListener("mousedown", function (e) { e.preventDefault(); });   // le champ garde le focus jusqu'au clic
@@ -2068,6 +2150,8 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
       if (e.compte !== compteGeneral(ouvert) || compteGeneral(ouvert) !== ouvert && (e.aux || "") !== (li.aux || "")) {
         var b = document.createElement("button"); b.type = "button"; b.className = "lien-compte"; b.textContent = codeLigne(e); b.title = "Ouvrir le grand livre du compte " + bulleLigne(e);
         b.addEventListener("click", function () { suisContrepartie(e); });
+        tr.classList.add("ouvrable"); tr.title = "Double clic : ouvrir le compte " + bulleLigne(e);
+        tr.addEventListener("dblclick", function (v) { if (v.target.closest("button")) return; var c = window.getSelection && window.getSelection(); if (c) c.removeAllRanges(); suisContrepartie(e); });
         cc.appendChild(b);
       } else { cc.textContent = codeLigne(e); cc.title = bulleLigne(e); }
       td(tr, aTiers(e) ? nomLigne(e) : e.compteLib + (e.aux ? " (" + e.aux + ")" : ""));
@@ -2344,7 +2428,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
   }
-  document.querySelector('[data-excel="balance"]').addEventListener("click", function () { exporte($("balance").parentNode, $("titreBalance").textContent, "Balance"); });
+  document.querySelector('[data-excel="balance"]').addEventListener("click", function () { exporte($("balance").parentNode, $("titreBalance").textContent + mentionBalance(), "Balance"); });
   $("excelGl").addEventListener("click", exporteGl);
 
   // ---------- Fenêtre à part ----------
@@ -2372,7 +2456,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   // en plein écran si le navigateur l'accepte. F ou le bouton pour entrer et sortir.
   function grandEcran(oui) {
     if (oui == null) oui = !document.body.classList.contains("grand-ecran");
-    document.body.classList.toggle("grand-ecran", oui);
+    document.body.classList.toggle("grand-ecran", oui); rangeRecherches();
     Array.prototype.forEach.call(document.querySelectorAll("[data-grand-ecran]"), function (b) {
       b.innerHTML = M.icone(oui ? "quitterPleinEcran" : "pleinEcran", 16) + (oui ? "Réduire " : "Grand écran ") + "<kbd>F</kbd>";
       b.title = (oui ? "Quitter le grand écran" : "Grand écran") + " (F)"; b.classList.toggle("actif-ecran", oui); b.setAttribute("aria-label", oui ? "Réduire : quitter le grand écran" : "Grand écran");
@@ -2397,11 +2481,11 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   $("copierGl").addEventListener("click", function () { var n = trouvees.length; copie(texteGl, "etatCompte", filtreActif() ? pluriel(n) + " copiée" + (n > 1 ? "s" : "") : "Grand livre copié"); });
   $("copierBalance").addEventListener("click", function () {
     var aP = !!exos[1];
-    var t = ["Cycle\tCompte\tIntitulé\tSolde N" + (aP ? "\tSolde N-1\tVariation\tÉvolution %" : "")].concat((motsQuete().length ? sansDoublon(lignesBalance(filtres())) : filtres().filter(function (x) { return !x.tiers; })).map(function (x) {
+    var t = ["Cycle\tCompte\tIntitulé\tSolde N" + (aP ? "\tSolde N-1\tVariation\tÉvolution %" : "")].concat(trieBalance(sansMasques(motsQuete().length ? sansDoublon(lignesBalance(filtres())) : filtres().filter(function (x) { return !x.tiers; }))).map(function (x) {
       return [x.cycle, x.compte, String(x.libelle || "").replace(/[\t\r\n]+/g, " "), F.brut(x.n)]
         .concat(aP ? [F.brut(x.p), F.brut(x.n - x.p), pct(x.n, x.p)] : []).join("\t");
     })).join("\n");
-    copie(t, "etatBalance", "Balance copiée");
+    copie(t, "etatBalance", "Balance copiée" + mentionBalance());
   });
 
   // Dépôt par glisser-déposer ou par le sélecteur de fichiers.
