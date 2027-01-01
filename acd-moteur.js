@@ -1,6 +1,7 @@
 // Lecture d'une sauvegarde de dossier ACDCompta (« .cds »), dans le navigateur et sans envoi.
 //
-// Le fichier est une archive zip. Il contient « compta.gz », l'export SQL de la base du dossier, et la
+// Le fichier est une archive zip. Il contient « compta.gz », l'export SQL de la base du dossier (ou, dans une ancienne
+// sauvegarde, ses bases Access « D_COMPTA.MDB », « D_IMMO.MDB » et « D_REVISION.MDB », lues par baseAccess), et la
 // fiche du dossier (« <code>.SVD »). Sont lus : le plan comptable, les journaux, les écritures de
 // l'exercice en cours (ecriture, ligne_ecriture) et celles des exercices clos (histo_ecriture,
 // histo_ligne_ecriture). Les écritures sont rendues au format de fec-moteur.js, un bloc par exercice.
@@ -122,6 +123,92 @@
     return true;
   }
 
+  // ---------- Base Access ----------
+  // Avant l'export SQL, ACDCompta sauvegardait ses bases Access (« D_COMPTA.MDB »…) : mêmes tables, mêmes colonnes.
+  // Lecteur minimal, Access 97 (pages de 2 Ko) et 2000 (4 Ko) : textes, nombres, dates et oui/non ; les mémos ne sont pas lus.
+  // Rend { nom de table en minuscules: fonction(ligne) qui appelle ligne({ colonne: valeur }) }, valeurs comme parcours().
+  function baseAccess(o) {
+    if (o.length < 4096 || latin(o.subarray(4, 19)) !== "Standard Jet DB") throw new Error("base comptable non reconnue.");
+    var v4 = o[20] >= 1, T = v4 ? 4096 : 2048, vue = new DataView(o.buffer, o.byteOffset, o.byteLength), pages = {};
+    var large = new TextDecoder("utf-16le");
+    for (var g = 1; g * T + T <= o.length; g++) if (o[g * T] === 1) { var p = u32(o, g * T + 4); (pages[p] = pages[p] || []).push(g); }
+    // Définition d'une table, étalée sur une ou plusieurs pages.
+    function definition(page) {
+      var bouts = [], n = 0, vues = {};
+      for (var q = page; q && o[q * T] === 2 && !vues[q]; q = u32(o, q * T + 4)) { vues[q] = 1; var b = o.subarray(q * T + (n ? 8 : 0), q * T + T); bouts.push(b); n += b.length; }
+      if (!n) return null;
+      var d = new Uint8Array(n), k = 0, colonnes = [];
+      bouts.forEach(function (b) { d.set(b, k); k += b.length; });
+      var nb = u16(d, v4 ? 45 : 25), i = v4 ? 63 + 12 * u32(d, 51) : 43 + 8 * u32(d, 31), pas = v4 ? 25 : 18, j = i + nb * pas;
+      for (k = 0; k < nb; k++, i += pas) {
+        var l = v4 ? u16(d, j) : d[j], nom = d.subarray(j + (v4 ? 2 : 1), j + (v4 ? 2 : 1) + l);
+        j += (v4 ? 2 : 1) + l;
+        colonnes.push({ nom: v4 ? large.decode(nom) : latin(nom), type: d[i], rang: u16(d, i + (v4 ? 5 : 1)), variable: u16(d, i + (v4 ? 7 : 3)),
+                        fixe: !!(d[i + (v4 ? 15 : 13)] & 1), place: u16(d, i + (v4 ? 21 : 14)) });
+      }
+      return { page: page, lignes: u32(d, v4 ? 16 : 12), colonnes: colonnes };
+    }
+    function valeur(type, a, b) {
+      if (type === 2) return o[a];
+      if (type === 3) return vue.getInt16(a, true);
+      if (type === 4) return vue.getInt32(a, true);
+      if (type === 5) return (vue.getInt32(a + 4, true) * 4294967296 + vue.getUint32(a, true)) / 10000;
+      if (type === 6) return vue.getFloat32(a, true);
+      if (type === 7) return vue.getFloat64(a, true);
+      if (type === 8) return new Date(Date.UTC(1899, 11, 30) + Math.round(vue.getFloat64(a, true) * 86400000)).toISOString().slice(0, 19).replace("T", " ");
+      if (type !== 10) return null;
+      if (!v4) return latin(o.subarray(a, b));
+      if (o[a] !== 255 || o[a + 1] !== 254) return large.decode(o.subarray(a, b));
+      // Texte « compressé » : un octet par caractère, deux après chaque octet nul.
+      var s = "", court = true;
+      for (a += 2; a < b;) { if (o[a] === 0) { court = !court; a++; } else if (court) s += String.fromCharCode(o[a++]); else { s += String.fromCharCode(u16(o, a)); a += 2; } }
+      return s;
+    }
+    // Une ligne occupe les octets a (compris) à z (non compris).
+    function decode(def, a, z) {
+      var n = v4 ? u16(o, a) : o[a], m = (n + 7) >> 3, nuls = z - m, x = {}, debuts = [], k;
+      var nv = v4 ? u16(o, nuls - 2) : o[nuls - 1];
+      if (v4) for (k = 0; k <= nv; k++) debuts.push(u16(o, nuls - 4 - 2 * k));
+      else {
+        var sauts = (z - a - 1) >> 8, c = nuls - 2 - sauts, faits = 0;
+        if (((c - a - nv) >> 8) < sauts) sauts--;
+        for (k = 0; k <= nv; k++) { while (faits < sauts && k === o[nuls - 2 - faits]) faits++; debuts.push(o[c - k] + faits * 256); }
+      }
+      def.colonnes.forEach(function (col) {
+        var la = col.rang < n && !!(o[nuls + (col.rang >> 3)] & (1 << (col.rang & 7)));
+        if (col.type === 1) x[col.nom] = la ? 1 : 0;
+        else if (!la) x[col.nom] = null;
+        else if (col.fixe) x[col.nom] = valeur(col.type, a + (v4 ? 2 : 1) + col.place, 0);
+        else x[col.nom] = col.variable < nv ? valeur(col.type, a + debuts[col.variable], a + debuts[col.variable + 1]) : null;
+      });
+      return x;
+    }
+    function parcourt(def, ligne) {
+      var lues = 0, tete = v4 ? 14 : 10;
+      var bornes = function (g, k) { return [g * T + (u16(o, g * T + tete + 2 * k) & 8191), k ? g * T + (u16(o, g * T + tete + 2 * k - 2) & 8191) : g * T + T]; };
+      (pages[def.page] || []).forEach(function (g) {
+        for (var k = 0, n = u16(o, g * T + tete - 2); k < n; k++) {
+          var r = u16(o, g * T + tete + 2 * k), b = bornes(g, k);
+          if (r & 32768) continue;                                        // effacée, ou suite d'une ligne déplacée
+          if (r & 16384) { var q = u32(o, b[0]); b = bornes(Math.floor(q / 256), q & 255); }   // déplacée dans une autre page
+          ligne(decode(def, b[0], b[1]));
+          lues++;
+        }
+      });
+      if (lues !== def.lignes) throw new Error("base comptable incomplète : refaites la sauvegarde.");
+    }
+    var tables = {}, catalogue = definition(2);
+    if (!catalogue) throw new Error("base comptable non reconnue.");
+    (pages[2] || []).length && parcourtCatalogue();
+    function parcourtCatalogue() {
+      parcourt({ page: 2, lignes: catalogue.lignes, colonnes: catalogue.colonnes }, function (x) {
+        if (x.Type !== 1 || !x.Name || /^MSys/i.test(x.Name)) return;
+        tables[x.Name.toLowerCase()] = function (ligne) { var d = definition(x.Id & 16777215); if (d) parcourt(d, ligne); };
+      });
+    }
+    return tables;
+  }
+
   // ---------- Écritures ----------
   function texte(t) { return repare(String(t == null ? "" : t)).trim(); }
   function centimes(v) { return F.centimes(typeof v === "number" ? v.toFixed(4) : v); }
@@ -146,19 +233,20 @@
     charge_constate_avance: ["CPT_CODE", "CCA_LIB", "CCA_MT_SAISIE", "CCA_MT_SAISIE_NM1"],
     ecriture_supprimee: ["ECR_CODE", "ECR_ANNEE", "ECR_MOIS", "LE_JOUR", "JNL_CODE", "CPT_CODE", "LE_DEB_PIV", "LE_CRE_PIV", "LE_LIB", "ES_DATE_SUPPR"]
   };
-  function modules(sql) {
+  // « lit(table, ligne) » lit l'export SQL ou les bases Access ; faux si la table n'existe pas.
+  function modules(lit) {
     var t = {};
     Object.keys(MODULES).forEach(function (nom) {
       var l = [], cols = MODULES[nom];
-      t[nom] = parcours(sql, nom, function (o) { var x = {}; cols.forEach(function (c) { x[c] = typeof o[c] === "string" ? repare(o[c]) : o[c] == null ? null : o[c]; }); l.push(x); }) ? l : null;
+      t[nom] = lit(nom, function (o) { var x = {}; cols.forEach(function (c) { x[c] = typeof o[c] === "string" ? repare(o[c]) : o[c] == null ? null : o[c]; }); l.push(x); }) ? l : null;
     });
     return t;
   }
 
-  function extrait(sql) {
+  function extrait(lit) {
     var comptes = {}, journaux = {}, bornes = [], rejets = [], lignes = [];
     var absentes = [];
-    var lis = function (table, f) { if (!parcours(sql, table, f)) absentes.push(table); };
+    var lis = function (table, f) { if (!lit(table, f)) absentes.push(table); };
     lis("compte", function (c) { comptes[c.CPT_CODE] = c; });
     lis("journal", function (j) { journaux[j.JNL_CODE] = texte(j.JNL_LIB); });
     lis("parametre_compta", function (p) {
@@ -192,7 +280,7 @@
     });
     var manque = absentes.filter(function (t) { return !/^histo_/.test(t); });
     if (manque.length) throw new Error("base comptable non reconnue (absent : " + manque.join(", ") + ").");
-    return { bornes: bornes, lignes: lignes, rejets: rejets, tables: modules(sql) };
+    return { bornes: bornes, lignes: lignes, rejets: rejets, tables: modules(lit) };
   }
 
   // Répartit les lignes par exercice. Une ligne hors de toutes les bornes va dans un exercice à part,
@@ -216,10 +304,19 @@
   function lire(octets) {
     return Promise.resolve().then(function () {
       var z = archive(octets instanceof Uint8Array ? octets : new Uint8Array(octets));
-      if (!z.fichiers["compta.gz"]) throw new Error("cette sauvegarde ne contient pas la comptabilité. Choisissez « Dossier » dans les éléments à sauvegarder.");
+      // Sauvegarde d'avant l'export SQL : les bases Access du dossier.
+      var access = z.fichiers["compta.gz"] ? [] : ["d_compta.mdb", "d_immo.mdb", "d_revision.mdb"].filter(function (n) { return z.fichiers[n]; });
+      if (!z.fichiers["compta.gz"] && access[0] !== "d_compta.mdb") throw new Error("cette sauvegarde ne contient pas la comptabilité. Choisissez « Dossier » dans les éléments à sauvegarder.");
       var fiche = Object.keys(z.fichiers).filter(function (n) { return /\.svd$/.test(n); })[0];
-      return Promise.all([z.fichiers["compta.gz"]().then(function (o) { return decompresse(o, "gzip"); }), fiche ? z.fichiers[fiche]() : new Uint8Array(0)]).then(function (r) {
-        var d = {}, x = extrait(decodeSql(r[0]));
+      var lecture = access.length ? Promise.all(access.map(function (n) { return z.fichiers[n](); })).then(function (l) {
+        var tables = Object.assign.apply(null, [{}].concat(l.map(baseAccess).reverse()));
+        return function (t, ligne) { if (!tables[t]) return false; tables[t](ligne); return true; };
+      }) : z.fichiers["compta.gz"]().then(function (o) { return decompresse(o, "gzip"); }).then(function (o) {
+        var sql = decodeSql(o);
+        return function (t, ligne) { return parcours(sql, t, ligne); };
+      });
+      return Promise.all([lecture, fiche ? z.fichiers[fiche]() : new Uint8Array(0)]).then(function (r) {
+        var d = {}, x = extrait(r[0]);
         latin(r[1]).split(/\r?\n/).forEach(function (l) { var m = /^(\w+)=(.*)$/.exec(l); if (m && !(m[1] in d)) d[m[1]] = m[2].trim(); });
         // Le commentaire de l'archive porte la raison sociale avec sa forme juridique.
         var rs = /Raison sociale\s*:\s*([^\r\n|]+)/i.exec(z.commentaire);
@@ -227,7 +324,7 @@
         return {
           regimeTva: d.DOS_REG || "", courant: courant, tables: x.tables,
           nom: texte(rs ? rs[1] : d.DOS_RS).toUpperCase(), siren: (d.DOS_SIREN || "").replace(/\D/g, ""), code: d.DOS_CODE || "",
-          exercices: parExercice(x, courant), rejets: x.rejets, quand: z.dates["compta.gz"]
+          exercices: parExercice(x, courant), rejets: x.rejets, quand: z.dates[access[0] || "compta.gz"]
         };
       });
     });

@@ -63,6 +63,7 @@ A.lire(cds(sql, "Sauvegarde\r\nRaison sociale : SAS Exemple fictif\r\nSiren : 90
   return refuse("Fichier quelconque refusé", Buffer.from("un texte quelconque, assez long"), /pas une sauvegarde/);
 }).then(function () { return refuse("Mot de passe signalé", cds(sql, "", 1), /mot de passe/); })
   .then(function () { return refuse("Sauvegarde sans comptabilité", zip([["0001.SVD", Buffer.from(svd)]]), /ne contient pas la comptabilité/); })
+  .then(function () { return refuse("Ancienne sauvegarde, base Access illisible", zip([["D_COMPTA.MDB", Buffer.alloc(8192)], ["0001.SVD", Buffer.from(svd)]]), /non reconnue/); })
   .then(function () { return refuse("Export coupé", cds(sql.slice(0, sql.lastIndexOf("'v'") + 1)), /incomplète/); })
   .then(function () { return refuse("Autre base", cds("CREATE TABLE `x` (\n  `a` int\n) ENGINE=X;"), /non reconnue/); })
   .then(function () { return A.lire(require("./exemple-cds.js")(false)); })

@@ -632,14 +632,14 @@ window.MiniDossiers = (function () {
     window.addEventListener("dragover", function (e) {
       if (!seul(e, /^$|mini-outils|gettext|x-mo\b/)) return;
       e.preventDefault();   // le voile vient de commun.js : rien ne distingue ici un « .ariane » d'un « .cds »
-      if (!document.getElementById("compta-zone") || document.getElementById("compta-zone").hidden) montre("Fichier .ariane du Fil d’Ariane");
+      if (!document.getElementById("compta-zone") || document.getElementById("compta-zone").hidden) montre(["ariane"]);
     }, true);
     // PDF : après les zones de l'outil. Celle qui l'attend l'a déjà pris (« defaultPrevented »), et le voile s'efface.
     // Le contenu n'est pas connu pendant le survol : le texte dit quel PDF s'ouvre, le tri se fait au dépôt.
     document.addEventListener("dragover", function (e) {
       if (!seul(e, /^application\/pdf$/)) return;
       if (e.defaultPrevented) { cache(); return; }
-      montre("PDF exporté du Fil d’Ariane");
+      montre(["pdf"]);
     });
     window.addEventListener("drop", function (e) {
       cache();

@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.250.1";
+  var VERSION = "1.251.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -4755,15 +4755,29 @@ window.MiniOutils = (function () {
   // Voile « Déposer pour ouvrir », pendant qu'un fichier survole la page. Partagé avec dossiers.js (.ariane et PDF).
   var voile = null, finVoile = 0;
   function cacheVoile() { clearTimeout(finVoile); if (voile) voile.hidden = true; }
-  function montreVoile(texte) {
+  // Fichiers qui s'ouvrent, tous détaillés dans le voile ; ceux qui correspondent au fichier survolé sont en couleur.
+  var OUVRABLES = [
+    ["fec", "listeNumeros", "FEC (.txt)", "Jusqu'à cinq exercices à la fois. Le FEC N-1 de la même société complète le N déjà ouvert."],
+    ["cds", "listeNumeros", "Sauvegarde ACDCompta (.cds)", "Tous les exercices du dossier en un seul fichier."],
+    ["ariane", "dossier", "Fichier du Fil d’Ariane (.ariane, ou .fa)", "Le dossier exporté, avec toutes ses saisies."],
+    ["pdf", "pdf", "Justificatif PDF du Fil d’Ariane", "Rouvre le dossier avec ses saisies. Un PDF destiné au client ne les contient pas."]
+  ];
+  // « genres » : ce que peut être le fichier survolé, parmi les clés d'OUVRABLES.
+  function montreVoile(genres) {
     if (!voile) {
       voile = document.createElement("div");
       voile.className = "voile-depot";
-      voile.innerHTML = "<p>" + icone("importer", 24) + "<span><strong>Déposer pour ouvrir</strong><small></small></span></p>";
+      voile.innerHTML = '<div class="voile-cadre"><p>' + icone("importer", 24) + "<strong>Déposer pour ouvrir</strong></p><ul>" + OUVRABLES.map(function (o) {
+        return '<li data-genre="' + o[0] + '">' + icone(o[1], 20) + "<span><b>" + o[2] + "</b><small>" + o[3] + "</small></span></li>";
+      }).join("") + "</ul></div>";
       document.body.appendChild(voile);
     }
-    var s = voile.querySelector("small");
-    if (s.textContent !== texte) s.textContent = texte;
+    var zone = $("compta-zone"), compta = !!zone && !zone.hidden, dossiers = !!document.querySelector("script[src^='dossiers.js']");
+    Array.prototype.forEach.call(voile.querySelectorAll("li"), function (li) {
+      var g = li.dataset.genre;
+      li.hidden = !(g === "fec" || g === "cds" ? compta : dossiers);   // seulement ce que la page ouvre
+      li.classList.toggle("possible", genres.indexOf(g) !== -1);
+    });
     voile.hidden = false;
     clearTimeout(finVoile);
     finVoile = setTimeout(cacheVoile, 400);   // dragover se répète tant que le fichier est au-dessus de la page
@@ -4781,7 +4795,7 @@ window.MiniOutils = (function () {
     if (!inconnu && !texte) return;
     if (!inconnu && e.defaultPrevented && LIT_COMPTA.indexOf(pageCourante()) === -1) { cacheVoile(); return; }
     e.preventDefault();
-    montreVoile(inconnu ? "Sauvegarde ACDCompta (.cds)" + (document.querySelector("script[src^='dossiers.js']") ? " ou fichier .ariane" : "") : types.length > 1 ? "FEC de la comptabilité" : "FEC (fichier des écritures comptables)");
+    montreVoile(inconnu ? ["cds", "ariane"] : ["fec"]);
   }
   window.addEventListener("dragover", voileCompta);
   window.addEventListener("drop", cacheVoile, true);
