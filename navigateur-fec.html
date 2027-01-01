@@ -101,6 +101,10 @@
 .palette li[aria-selected="true"] .cyc { color: var(--on-blue); }
 .palette .vide-palette { padding: 14px 18px; color: var(--muted); font-size: 14px; }
 .palette .pied-palette { padding: 8px 14px; border-top: 1px solid var(--line); font-size: 12px; color: var(--muted); }
+/* « Fenêtre à part » prend la place, « Grand écran » se réduit à son icône et à sa touche F. */
+.btn.ghost.petit[data-a-part] { padding: 0 20px; font-size: 13px; }
+.btn.ghost.petit[data-grand-ecran] { padding: 0 9px; }
+.btn[data-grand-ecran] svg.icone { margin-right: 6px; }
 .btn kbd { background: transparent; border-color: currentColor; color: inherit; opacity: .8; }
 .envois { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 0 0 10px; font-size: 13px; }
 .envois > span { color: var(--muted); margin-right: 4px; }
@@ -254,7 +258,6 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
 .nav-fec #ligneExercices #evolutionCompte { margin-left: 8px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media screen and (min-width: 821px) and (max-width: 1360px) {
   #vueCompte .vue-tete [data-chercher] kbd { display: none; }
-  #vueCompte:has(#revenir:not([hidden])) [data-grand-ecran] { font-size: 0; gap: 0; padding: 0 10px; }   /* il reste la touche F */
 }
 .menu-fec { position: relative; }
 .menu-fec > div { position: absolute; z-index: 12; right: 0; top: calc(100% + 6px); width: 268px; padding: 6px; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--ombre-bulle); }
@@ -491,7 +494,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
               <button class="btn ghost petit" id="copierBalance" type="button" title="Un compte par ligne, sans le détail par client ou fournisseur">Copier la balance</button>
               <button class="btn ghost petit" data-excel="balance" type="button">Exporter en Excel</button>
               <button class="btn ghost petit" data-a-part type="button" title="Ouvrir le Navigateur dans une fenêtre à part, à garder à côté d'un autre outil">Fenêtre à part</button>
-              <button class="btn ghost petit" data-grand-ecran type="button" title="Grand écran (F)">Grand écran <kbd>F</kbd></button>
+              <button class="btn ghost petit" data-grand-ecran type="button" title="Grand écran (F)" aria-label="Grand écran" aria-keyshortcuts="F"><kbd>F</kbd></button>
             </div>
           </div>
           <div class="filtre-gl" id="filtreBal">
@@ -517,7 +520,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
               <span class="etat" id="etatControles" role="status"></span>
               <button class="btn ghost petit" id="controlesBalance" type="button" title="Retour à la balance (Échap)">‹ Balance</button>
               <button class="btn ghost petit" id="copierControles" type="button">Copier les points</button>
-              <button class="btn ghost petit" data-grand-ecran type="button" title="Grand écran (F)">Grand écran <kbd>F</kbd></button>
+              <button class="btn ghost petit" data-grand-ecran type="button" title="Grand écran (F)" aria-label="Grand écran" aria-keyshortcuts="F"><kbd>F</kbd></button>
             </div>
           </div>
           <div id="cadreControles"></div>
@@ -545,7 +548,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
                   <p id="motEnvois">Ouvrir ce grand livre dans</p>
                 </div>
               </div>
-              <button class="btn ghost petit" data-grand-ecran type="button" title="Grand écran (F)">Grand écran <kbd>F</kbd></button>
+              <button class="btn ghost petit" data-grand-ecran type="button" title="Grand écran (F)" aria-label="Grand écran" aria-keyshortcuts="F"><kbd>F</kbd></button>
             </div>
           </div>
           <div class="rang-compte">
@@ -1944,6 +1947,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
 
   // ---------- Fenêtre à part ----------
   // La comptabilité ouverte dans le menu y suit d'elle-même ; des fichiers seulement transmis à cette page lui sont remis.
+  document.querySelector("[data-a-part]").insertAdjacentHTML("afterbegin", M.icone("fenetreAPart", 16));
   document.querySelector("[data-a-part]").addEventListener("click", function () {
     var l = [];
     if (tous !== exemple && !M.comptaAffichee()) tous.forEach(function (x) { if (x.source && l.indexOf(x.source) === -1) l.push(x.source); });
@@ -1957,14 +1961,15 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     if (oui == null) oui = !document.body.classList.contains("grand-ecran");
     document.body.classList.toggle("grand-ecran", oui);
     Array.prototype.forEach.call(document.querySelectorAll("[data-grand-ecran]"), function (b) {
-      b.innerHTML = (oui ? "Quitter le grand écran" : "Grand écran") + " <kbd>F</kbd>"; b.classList.toggle("actif-ecran", oui); b.setAttribute("aria-pressed", String(oui));
+      b.innerHTML = M.icone(oui ? "quitterPleinEcran" : "pleinEcran", 16) + "<kbd>F</kbd>";
+      b.title = (oui ? "Quitter le grand écran" : "Grand écran") + " (F)"; b.classList.toggle("actif-ecran", oui); b.setAttribute("aria-pressed", String(oui));
     });
     try {
       if (oui && !document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {});
       if (!oui && document.fullscreenElement) document.exitFullscreen().catch(function () {});
     } catch (e) {}
   }
-  Array.prototype.forEach.call(document.querySelectorAll("[data-grand-ecran]"), function (b) { b.addEventListener("click", function () { grandEcran(); }); });
+  Array.prototype.forEach.call(document.querySelectorAll("[data-grand-ecran]"), function (b) { b.insertAdjacentHTML("afterbegin", M.icone("pleinEcran", 16)); b.addEventListener("click", function () { grandEcran(); }); });
   document.addEventListener("fullscreenchange", function () { if (!document.fullscreenElement && document.body.classList.contains("grand-ecran")) grandEcran(false); });
   document.addEventListener("keydown", function (e) {
     if ((e.key !== "f" && e.key !== "F") || e.ctrlKey || e.metaKey || e.altKey || e.defaultPrevented || $("palette").open) return;
