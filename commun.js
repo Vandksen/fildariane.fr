@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.259.0";
+  var VERSION = "1.259.1";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -4482,7 +4482,7 @@ window.MiniOutils = (function () {
     else {
       bloc.innerHTML = '<div class="compta-tete"><strong class="compta-nom"></strong><button type="button" id="compta-fermer" class="compta-fermer" aria-label="Fermer cette comptabilité" title="Fermer cette comptabilité et l\'effacer de ce navigateur">' + icone("croix", 13) + '</button></div><select id="compta-exercice" data-natif aria-label="Exercice de la comptabilité ouverte"></select><p class="compta-detail"></p><p class="compta-partout"></p>' +
         // Accès direct au Navigateur (1.233.0) : un vrai lien, comme les autres entrées du menu.
-        (pageCourante() === "navigateur-fec.html" ? "" : '<a id="compta-naviguer" class="compta-naviguer" href="navigateur-fec.html" title="Parcourir cette comptabilité : balance, grand livre, écritures">' + icone("dossier", 15) + '<span>Ouvrir le Navigateur</span></a><button type="button" id="compta-a-part" class="compta-a-part">Dans une fenêtre à part</button>') +
+        '<a id="compta-naviguer" class="compta-naviguer" href="navigateur-fec.html" title="Parcourir cette comptabilité : balance, grand livre, écritures">' + icone("dossier", 15) + '<span>Ouvrir le Navigateur</span></a><button type="button" id="compta-a-part" class="compta-a-part">Dans une fenêtre à part</button>' +
         '<div class="compta-actions"><button type="button" id="compta-changer">Changer</button></div>';
       bloc.querySelector("strong").textContent = c.nom; bloc.querySelector("strong").title = c.nom;
       var s = bloc.querySelector("select"), e = c.exercices[c.exo];
