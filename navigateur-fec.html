@@ -549,7 +549,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
         <p>Les comptes sont rangés par cycle, avec le solde N, le solde N-1 et l'évolution. Un solde positif, en bleu, est débiteur ; un solde négatif, en rouge, est créditeur.</p>
         <p>Le filtre, au-dessus du tableau, garde les comptes dont le numéro commence par ce que vous tapez, ou dont le libellé le contient. Il trouve aussi un client ou un fournisseur par son nom ou son code.</p>
         <p>Il comprend des mots courants : « ventes » (comptes 70), « achats » (60), « charges » (6), « charges externes » (61 et 62), « salariés » (641), « clients », « fournisseurs », « TVA », « banque », « emprunt », « immobilisations »… La ligne du total rappelle les comptes retenus.</p>
-        <p>Cliquez sur un compte pour ouvrir son grand livre.</p>
+        <p>Un double clic sur un compte de la balance ouvre son grand livre. Au doigt, touchez-le une fois.</p>
         <p>Les collectifs client et fournisseur sont détaillés : une ligne par client ou par fournisseur, avec son solde et son propre grand livre. Le bouton placé sur la ligne du collectif, par exemple « 12 fournisseurs », replie ce détail. Les totaux ne comptent que les collectifs.</p>
         <p>« Rechercher un compte », sous les cycles de révision (à droite sur un écran moins large), ouvre un compte sans revenir à la balance. Dans le menu de droite, un compte ouvert est placé parmi ceux de son cycle : un clic passe de l'un à l'autre.</p>
         <p>Au-dessus de la balance, « Masquer les soldés » et « Masquer les non mouvementés » allègent la liste sur l'exercice affiché ; un compte qui n'a que des à-nouveaux est non mouvementé. Les totaux gardent tous les comptes. Un clic sur un en-tête trie la colonne, un deuxième inverse, un troisième ramène l'ordre des comptes ; la copie et l'export Excel gardent cet ordre.</p>
@@ -655,7 +655,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
               <tbody id="balance"></tbody>
             </table>
           </div>
-          <p class="legende">Solde positif, en bleu : débiteur ; négatif, en rouge : créditeur. Variation : mêmes couleurs, selon son signe. Évolution % : hausse ou baisse du montant, sans tenir compte du signe. Écritures de clôture écartées. Cliquez sur un compte, ou choisissez-le avec les flèches ou <kbd>F7</kbd> / <kbd>F8</kbd> puis <kbd>Entrée</kbd>, pour ouvrir son grand livre. <kbd>Ctrl K</kbd> (<kbd>⌘K</kbd> sur Mac) cherche une écriture, <kbd>F</kbd> passe en grand écran.</p>
+          <p class="legende">Solde positif, en bleu : débiteur ; négatif, en rouge : créditeur. Variation : mêmes couleurs, selon son signe. Évolution % : hausse ou baisse du montant, sans tenir compte du signe. Écritures de clôture écartées. Double clic sur un compte pour ouvrir son grand livre, ou flèches, <kbd>F7</kbd> / <kbd>F8</kbd> puis <kbd>Entrée</kbd>. <kbd>Ctrl K</kbd> (<kbd>⌘K</kbd> sur Mac) cherche une écriture, <kbd>F</kbd> passe en grand écran.</p>
         </section>
 
         <!-- ---------- Recherche dans toute la comptabilité ---------- -->
@@ -1315,6 +1315,11 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     return ordonne(l.filter(function (x) { return !x.tiers || !la[x.tiers]; })).reduce(function (r, x) { return r.concat([x], !x.tiers && sous[x.compte] ? ordonne(sous[x.compte]) : []); }, []);
   }
   function mentionBalance() { var m = [masques.soldes ? "soldés" : "", masques.immobiles ? "non mouvementés" : ""].filter(Boolean).join(" et "); return m ? " (comptes " + m + " masqués)" : ""; }
+  function auDoigt() { return petit() || window.matchMedia("(hover: none)").matches; }
+  function choisitCompte(tr) {
+    Array.prototype.forEach.call($("balance").querySelectorAll("tr.ligne"), function (x) { x.tabIndex = x === tr ? 0 : -1; x.classList.toggle("choisie", x === tr); });
+    choisi = tr.getAttribute("data-compte"); tr.focus({ preventScroll: true });
+  }
   // Sans compter deux fois : un tiers est laissé de côté quand son collectif est dans la liste.
   function sansDoublon(l) { return l.filter(function (x) { return !x.tiers || !l.some(function (y) { return y.compte === x.tiers; }); }); }
 
@@ -1367,7 +1372,14 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
       td(tr, aP ? mt(x.p, true) : "", "droite" + sensDe(x.p));
       td(tr, aP && (x.n || x.p) ? mt(v) : "", "droite" + (aP ? sensDe(v) : ""));
       tdPct(tr, x.n, x.p, aP);
-      tr.addEventListener("click", function () { choisi = x.compte; ouvreCompte(x.compte); });
+      // Souris : un clic choisit la ligne, un double clic ouvre le compte. Au doigt, un seul toucher l'ouvre.
+      tr.title = auDoigt() ? "" : "Double clic ou Entrée : ouvrir le compte";
+      tr.addEventListener("click", function (e) { if (e.pointerType === "touch" || auDoigt()) { choisi = x.compte; ouvreCompte(x.compte); } else choisitCompte(tr); });
+      tr.addEventListener("dblclick", function (e) {
+        if (e.target.closest("button") || ouvert) return;
+        var c = window.getSelection && window.getSelection(); if (c) c.removeAllRanges();
+        choisi = x.compte; ouvreCompte(x.compte);
+      });
       corps.appendChild(tr);
     });
     if (totaux) { ferme("sc"); ferme("cl"); }
