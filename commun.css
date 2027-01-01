@@ -178,9 +178,9 @@ body { --menu: 260px; display: grid; grid-template-columns: var(--menu) minmax(0
   #replier-menu:hover { background: color-mix(in srgb, var(--on-blue) 14%, transparent); opacity: 1; }
   /* Menu de gauche : logo et recherche alignés à gauche sur les entrées, loupe dans le champ, titres en casse
      normale (façon barre latérale du Finder). Le bandeau et le téléphone gardent leurs propres règles. */
-  body:not(.menu-replie) #menu .logo { justify-content: flex-start; padding: 18px 46px 16px 18px; }
+  body:not(.menu-replie) #menu .logo { justify-content: flex-start; padding: 14px 46px 12px 18px; }
   body:not(.menu-replie) .marque .nom { font-size: 18px; }
-  body:not(.menu-replie) .marque .silhouette { width: 36px; height: 37px; }
+  body:not(.menu-replie) .marque .silhouette { width: 44px; height: 45px; }
   body:not(.menu-replie) .marque { gap: 7px; }
   #menu .recherche-menu { padding: 0 12px 12px; }
   #menu .effacer-recherche { right: 12px; height: 32px; }
@@ -222,17 +222,27 @@ body { --menu: 260px; display: grid; grid-template-columns: var(--menu) minmax(0
   -webkit-mask: url(images/fil-ariane-logo.svg) center / contain no-repeat; mask: url(images/fil-ariane-logo.svg) center / contain no-repeat; }
 .marque .nom { font-family: 'Inter Tight', sans-serif; font-weight: 700; font-size: 21px; letter-spacing: -0.01em; }
 .marque .nom em { font-family: 'Instrument Serif', serif; font-style: italic; font-weight: 400; font-size: 1.3em; letter-spacing: 0; }
-/* Nom du menu : dix secondes après l'ouverture de la page, il rentre vers Ariane, qui reste
-   seule (rembobineNom, commun.js). Il revient au survol et au clavier. Sa place est gardée : rien ne bouge autour.
+/* Nom du menu : après dix secondes vues, il rentre vers Ariane, qui reste seule (rembobineNom, commun.js). Un masque au bord
+   fondu se referme : les lettres s'estompent, sans être coupées. Il revient au survol et au clavier. Sa place est gardée : rien
+   ne bouge autour. 0,12 s avant de revenir et 0,4 s avant de repartir : un simple passage de souris ne fait rien.
    Sur téléphone, le menu est un volet fermé : le nom y reste. */
 @media (min-width: 821px) {
-  #menu .marque .nom { clip-path: inset(-8px -4px -8px -4px); transition: clip-path 1.3s cubic-bezier(.6, 0, .25, 1); }
-  #menu .logo.nom-rembobine:not(:hover, :focus-visible) .nom { clip-path: inset(-8px 100% -8px -4px); }
-  #menu .logo.nom-rembobine:is(:hover, :focus-visible) .nom { transition-duration: .5s; }
-  #menu .logo.nom-rembobine:not(:hover, :focus-visible) .nom { visibility: hidden; transition: clip-path 1.3s cubic-bezier(.6, 0, .25, 1), visibility 0s 1.3s; }
+  #menu .marque .nom {
+    padding: 8px 6px; margin: -8px -6px;   /* l'italique et l'accent ne sont pas rognés */
+    -webkit-mask: linear-gradient(90deg, #000 calc(100% - 16px), transparent) left / calc(100% + 16px) 100% no-repeat;
+    mask: linear-gradient(90deg, #000 calc(100% - 16px), transparent) left / calc(100% + 16px) 100% no-repeat;
+  }
+  #menu .logo.nom-rembobine .nom { transition: -webkit-mask-size .35s cubic-bezier(.2, 0, 0, 1) .12s, mask-size .35s cubic-bezier(.2, 0, 0, 1) .12s, visibility 0s .12s; }
+  #menu .logo.nom-rembobine:focus-visible .nom { transition-delay: 0s; }
+  #menu .logo.nom-rembobine:not(:hover, :focus-visible) .nom {
+    visibility: hidden; -webkit-mask-size: 0 100%; mask-size: 0 100%;
+    transition: -webkit-mask-size .9s cubic-bezier(.4, 0, .2, 1) .4s, mask-size .9s cubic-bezier(.4, 0, .2, 1) .4s, visibility 0s 1.3s;
+  }
 }
-@media (prefers-reduced-motion: reduce) { #menu .marque .nom, #menu .logo.nom-rembobine .nom { transition: none !important; } }
-@media print { #menu .marque .nom { clip-path: none !important; visibility: visible !important; } }
+@media (prefers-reduced-motion: reduce) { #menu .logo.nom-rembobine .nom { transition: none !important; } }
+@media print { #menu .marque .nom { -webkit-mask: none !important; mask: none !important; visibility: visible !important; } }
+/* Contraste élevé de Windows : la silhouette est un fond masqué, que le système peindrait de la couleur de la page. */
+@media (forced-colors: active) { .marque .silhouette { forced-color-adjust: none; background: LinkText; } }
 #menu h2:not(:first-child) { margin-top: 15px; }
 /* Site, Mon espace et Réglages : l'enveloppe est toujours là (sauf dans le bandeau), ses blocs sont pliables (.pli). */
 #menu h2.titre-site, .pile-bandeau, .resultats-bandeau { display: none; }
@@ -2279,20 +2289,28 @@ body.aide-ouverte:not(.aide-pousse) #panneau-aide { z-index: 42; box-shadow: var
   body.menu-ferme #deplier-menu:hover { background: var(--chip); opacity: 1; }
   body.menu-ferme #deplier-menu:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 2px; }
   /* La recherche du menu reste à portée : le même champ, dans la barre du haut, et ses résultats en liste dessous. */
-  body.menu-ferme .barre-page { display: flex; padding-left: 304px; }
+  body.menu-ferme .barre-page { display: flex; padding-left: calc(304px + var(--ariane, 0px)); }
   body.menu-ferme .barre-page.sans-actions:not(:has(.barre-actions)) { display: flex; }   /* wiki : la barre porte alors la recherche */
   body.menu-ferme .wiki-cadre { height: calc(100dvh - 52px); }
   body.menu-ferme #filtres { padding-top: 52px; }   /* colonne de filtres : le champ se pose au-dessus */
   body.menu-ferme #filtres header { padding-top: 10px; }
   body.menu-ferme.avec-filtres .barre-page { padding-left: 24px; }
   body.menu-ferme #menu { z-index: 41; }
-  body.menu-ferme #menu .recherche-menu { visibility: visible; position: fixed; top: calc(var(--bandeau, 0px) + 10px); left: 48px; width: 240px; padding: 0; }
+  body.menu-ferme #menu .recherche-menu { visibility: visible; position: fixed; top: calc(var(--bandeau, 0px) + 10px); left: calc(48px + var(--ariane, 0px)); width: 240px; padding: 0; }
   body.menu-ferme #menu .recherche-menu .loupe { left: 10px; }
   body.menu-ferme #menu .effacer-recherche { right: 0; }
-  body.menu-ferme #menu .resultats-bandeau:not([hidden]) { visibility: visible; position: fixed; top: calc(var(--bandeau, 0px) + 48px); left: 48px; width: 340px; max-height: calc(100vh - var(--bandeau, 0px) - 64px);
+  body.menu-ferme #menu .resultats-bandeau:not([hidden]) { visibility: visible; position: fixed; top: calc(var(--bandeau, 0px) + 48px); left: calc(48px + var(--ariane, 0px)); width: 340px; max-height: calc(100vh - var(--bandeau, 0px) - 64px);
     padding: 8px; background: var(--paper); border: 1px solid var(--line); border-radius: var(--rayon-l); box-shadow: var(--ombre-bulle); }
 }
 @media (min-width: 821px) and (max-width: 1180px) { body.menu-ferme.avec-filtres #menu .recherche-menu { width: 180px; } }
+/* Menu replié : Ariane reste, seule, entre le bouton et la recherche, et ramène à l'accueil. --ariane : la place qu'elle prend.
+   Pas sous 981 px (les boutons de la page sortiraient de l'écran), ni au-dessus d'une colonne de filtres, trop étroite. */
+@media (min-width: 981px) {
+  body.menu-ferme:not(.avec-filtres) { --ariane: 44px; }
+  body.menu-ferme:not(.avec-filtres) #menu .logo { visibility: visible; position: fixed; top: calc(var(--bandeau, 0px) + 9px); left: 50px; padding: 0; }
+  body.menu-ferme #menu .logo .nom { display: none; }
+  body.menu-ferme .marque .silhouette { width: 33px; height: 34px; }
+}
 /* « Open popup » : fenêtre bleue de 30 secondes à l'ouverture. Présentation de Minotaure (minotaure.html) et navigateur de
    référence (conseilChrome, commun.js). Le tableau (G. F. Watts, 1885, domaine public) reste
    en arrière quand le texte défile (--y : hauteur défilée, pour une fenêtre de 440 de large). */
@@ -2419,8 +2437,8 @@ html.compta-ouverte [data-sans-compta], html:not(.compta-ouverte) [data-avec-com
   body.menu-ferme .compta { display: none; position: absolute; z-index: 5; top: calc(100% + 8px); left: 0; width: 260px; box-shadow: var(--ombre-bulle); }
   body.menu-ferme .compta.vierge { background: var(--paper); }
   body.menu-ferme .compta-zone.ouverte .compta { display: block; }
-  body.menu-ferme .compta-zone { visibility: visible; position: fixed; top: calc(var(--bandeau, 0px) + 10px); left: 294px; margin: 0; }
-  body.menu-ferme .barre-page { padding-left: 340px; }
+  body.menu-ferme .compta-zone { visibility: visible; position: fixed; top: calc(var(--bandeau, 0px) + 10px); left: calc(294px + var(--ariane, 0px)); margin: 0; }
+  body.menu-ferme .barre-page { padding-left: calc(340px + var(--ariane, 0px)); }
   body.menu-ferme .compta-bandeau span { display: none; }
   body.menu-ferme.avec-filtres #menu .recherche-menu { width: 196px; }
   body.menu-ferme.avec-filtres .compta-zone { left: 250px; }

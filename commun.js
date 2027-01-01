@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.252.0";
+  var VERSION = "1.253.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -292,14 +292,25 @@ window.MiniOutils = (function () {
   // Bandeau étroit : la silhouette d’Ariane seule, sans le nom.
   var LETTRE_LOGO = '<span class="mot marque lettre-m" aria-hidden="true"><span class="silhouette"></span></span>';
   // Menu : le nom reste dix secondes à chaque ouverture de page, puis il rentre vers Ariane (styles dans commun.css).
-  var DUREE_NOM = 10000;
+  // Seul compte le temps où il est visible : pas l'écran de chargement, un onglet caché, le menu replié ni le téléphone.
+  // Pendant une frappe, il attend une pause (1,5 s), cinq secondes de plus au maximum.
+  var DUREE_NOM = 9600, pasNom = 0, frappeNom = 0;   // et 0,4 s avant de bouger (commun.css)
   function rembobineNom() {
-    var logo = document.querySelector("#menu .logo");
+    var logo = document.querySelector("#menu .logo"), vu = 0, PAS = 200;
+    clearInterval(pasNom);
     if (!logo) return;
-    if ($("chargement")) { setTimeout(rembobineNom, 300); return; }   // compté une fois l'écran de chargement parti
-    setTimeout(function () { logo.classList.add("nom-rembobine"); }, DUREE_NOM);
+    logo.classList.remove("nom-rembobine");
+    pasNom = setInterval(function () {
+      if (document.hidden || $("chargement") || document.body.classList.contains("menu-ferme") || window.innerWidth <= 820) return;
+      vu += PAS;
+      if (vu < DUREE_NOM || (Date.now() - frappeNom < 1500 && vu < DUREE_NOM + 5000)) return;
+      clearInterval(pasNom);
+      logo.classList.add("nom-rembobine");
+    }, PAS);
   }
   document.addEventListener("DOMContentLoaded", rembobineNom);
+  document.addEventListener("keydown", function () { frappeNom = Date.now(); }, true);
+  window.addEventListener("pageshow", function (e) { if (e.persisted) rembobineNom(); });   // page rendue par « Précédent »
   // Dictionnaire des icônes du site : bibliothèque Phosphor (viewBox 256), graisse Fill, sauf
   // « menu » et « rond » en Regular (un trait seul, faute d'équivalent plein lisible).
   // Une signification = une icône : valider se dit toujours « valide » (check-circle), fermer ou

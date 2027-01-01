@@ -65,3 +65,10 @@ Une ligne par proposition montrée à Simon. Il sert à ne pas reproposer ce qui
 | 30/12/2026 | `points-suspens.html` | 131 | Liste du compte d'attente (471 à 473) à envoyer au client | accepté | — | publié (1.249.0) |
 | 30/12/2026 | `resultat-exceptionnel.html` | 132 | Résultat exceptionnel et comptes supprimés du plan comptable | accepté | — | publié (1.249.0) |
 | 30/12/2026 | `tableau-flux-tresorerie.html` | 133 | Où est passé l'argent : du résultat à la variation de banque | accepté | — | publié (1.243.0) |
+| 01/01/2027 | menu (`commun.js`) | 11 | Logo du menu : silhouette de 44 px | accepté | — | publié (1.253.0) |
+| 01/01/2027 | menu (`commun.js`) | 12 | Logo du menu : visible en contraste élevé de Windows | accepté | — | publié (1.253.0) |
+| 01/01/2027 | menu (`commun.js`) | 13 | Logo du menu : bord en fondu quand le nom part | accepté | — | publié (1.253.0) |
+| 01/01/2027 | menu (`commun.js`) | 21 | Logo du menu : dix secondes vraiment vues | accepté | — | publié (1.253.0) |
+| 01/01/2027 | menu (`commun.js`) | 22 | Logo du menu : ignorer les passages de souris | accepté | — | publié (1.253.0) |
+| 01/01/2027 | menu (`commun.js`) | 31 | Logo du menu : silhouette gardée quand le menu est replié | accepté | — | publié (1.253.0) |
+| 01/01/2027 | menu (`commun.js`) | 32 | Icône absente appelée par deux pages | accepté | — | publié (1.253.0) |
