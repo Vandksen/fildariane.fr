@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.254.8";
+  var VERSION = "1.254.9";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -3356,7 +3356,7 @@ window.MiniOutils = (function () {
   }
 
   // Recherche des pages du référentiel (colonne de filtres) : la même croix ronde que la
-  // recherche du menu, en bleu, au bout du champ. Elle n'apparaît que s'il y a du texte
+  // recherche du menu, au bout du champ. Elle n'apparaît que s'il y a du texte
   // (règle CSS sur le texte d'invite) ; elle vide le champ, comme Échap, et y laisse le curseur.
   function croixRecherche() {
     Array.prototype.forEach.call(document.querySelectorAll("#filtres input[type=search]"), function (champ) {
