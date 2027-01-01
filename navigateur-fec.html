@@ -21,7 +21,7 @@
 <link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 /* ---------- Disposition : cycles à gauche, vue à droite ---------- */
-.nav-fec { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 20px; align-items: start; margin-top: 18px; }
+.nav-fec { display: grid; grid-template-columns: 264px minmax(0, 1fr); gap: 20px; align-items: start; margin-top: 18px; }
 .cycles { position: sticky; top: calc(var(--barre-page, 0px) + 16px); display: flex; flex-direction: column; gap: 2px; padding: 8px; background: var(--chip); border-radius: 12px; }
 .cycles .titre-cycles { font-family: var(--mono); font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); padding: 6px 10px 8px; margin: 0; }
 .cycles button { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; gap: 8px; align-items: center; width: 100%; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--ink); font: inherit; font-size: 13px; line-height: 1.3; text-align: left; cursor: pointer; }
@@ -120,7 +120,7 @@ body:is(.grand-ecran, .fenetre-nav) { display: block !important; }
 body:is(.grand-ecran, .fenetre-nav) #contenu { margin-left: 0 !important; width: auto !important; max-width: none !important; }
 body:is(.grand-ecran, .fenetre-nav) main { padding: 0 !important; }
 body:is(.grand-ecran, .fenetre-nav) main .conteneur { max-width: none !important; padding: 14px 18px !important; }
-body:is(.grand-ecran, .fenetre-nav) .nav-fec { margin-top: 12px; grid-template-columns: 220px minmax(0, 1fr); }
+body:is(.grand-ecran, .fenetre-nav) .nav-fec { margin-top: 12px; grid-template-columns: 264px minmax(0, 1fr); }
 body:is(.grand-ecran, .fenetre-nav) .cycles { top: 14px; }
 body:is(.grand-ecran, .fenetre-nav) .grille-fec { max-height: calc(100vh - 120px); }
 body:is(.grand-ecran, .fenetre-nav) #vueCompte .grille-fec { max-height: calc(100vh - 170px); }
@@ -157,6 +157,11 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
 /* Filtre de la balance et du grand livre : même ligne, juste sous le titre, à la même place d'une vue à l'autre. */
 .filtre-gl { display: flex; align-items: center; gap: 6px; margin: 0 0 10px; }
 #cadreGl thead th { height: 34px; box-sizing: border-box; padding-top: 0; padding-bottom: 0; }
+/* Loupe des champs de recherche, comme dans le menu de gauche. */
+.filtre-gl, .criteres .large { position: relative; }
+.loupe-champ { position: absolute; left: 12px; top: 11px; display: flex; color: var(--muted); pointer-events: none; }
+.criteres .large .loupe-champ { top: auto; bottom: 11px; }
+.filtre-gl input[type="search"], .criteres #rechLibelle { padding-left: 36px; }
 .filtre-gl[hidden] { display: none; }
 .filtre-gl input { box-sizing: border-box; flex: 1 1 60px; width: 60px; min-width: 0; text-overflow: ellipsis; height: 38px; padding: 0 12px; font: inherit; font-size: 14px; color: var(--ink); background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: 7px; }
 .filtre-gl button { flex: none; height: 38px; padding: 0 12px; border: 1px solid var(--trait-champ); border-radius: 7px; background: var(--paper); color: var(--ink); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; }
@@ -176,6 +181,7 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
   .filtre-gl .annonce:not(:empty) { position: static; width: 100%; height: auto; clip-path: none; font-size: 14px; color: var(--muted); }
   .ligne-exercices:has(.serre) { flex-wrap: wrap; }
   .soldes-exo.serre { flex: 1 1 100%; }
+  .filtre-gl .loupe-champ { top: 18px; } .criteres .large .loupe-champ { bottom: 18px; }
   .filtre-gl input { height: 52px; font-size: calc(16px / var(--zoom)); }
   .filtre-gl button { height: 52px; font-size: 14px; }
   #grandLivre tr:not(.ligne):not(.tc) td { white-space: normal; }
@@ -253,7 +259,7 @@ kbd { font-family: var(--mono); font-size: 11px; padding: 1px 5px; border: 1px s
 .nav-fec #ligneExercices:has(button:nth-of-type(4)) .quoi { display: none; }   /* quatre exercices ou plus : « hausse de 3,68 % » */
 .nav-fec #ligneExercices #evolutionCompte { margin-left: 8px; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media screen and (min-width: 821px) and (max-width: 1360px) {
-  #vueCompte .vue-tete [data-chercher] kbd { display: none; }
+  #vueCompte .vue-tete #retour kbd { display: none; }
 }
 .menu-fec { position: relative; }
 .menu-fec > div { position: absolute; z-index: 12; right: 0; top: calc(100% + 6px); width: 268px; padding: 6px; background: var(--paper); border: 1px solid var(--line); border-radius: 12px; box-shadow: var(--ombre-bulle); }
@@ -367,7 +373,11 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
 #resultats .cpt .nom { margin-left: 8px; font-family: var(--sans); font-size: 13px; }
 #resultats tr.tc td { position: sticky; bottom: 0; }
 /* ---------- Contrôles d'une sauvegarde ACDCompta ---------- */
-#ouvreControles, #ouvreRecherche { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 10px 14px; border: 0; border-radius: 12px; background: var(--chip); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
+#ouvreControles, #chercheCompte, #ouvreRecherche { display: flex; flex: none; align-items: center; justify-content: space-between; gap: 10px; width: 100%; padding: 10px 14px; border: 0; border-radius: 12px; background: var(--chip); color: var(--ink); font: inherit; font-size: 14px; font-weight: 600; text-align: left; cursor: pointer; }
+:is(#ouvreControles, #chercheCompte, #ouvreRecherche) > span:nth-child(2) { flex: 1 1 auto; min-width: 0; }
+:is(#ouvreControles, #chercheCompte, #ouvreRecherche) > [data-icone] { display: flex; flex: none; }
+#chercheCompte, #ouvreRecherche { white-space: nowrap; }
+#chercheCompte kbd { flex: none; margin: 0; font-size: 11px; }
 #ouvreControles[hidden] { display: none; }
 :is(#ouvreControles, #ouvreRecherche)[aria-pressed="true"] { background: var(--blue); color: var(--on-blue); }
 #ouvreControles .nb { font-family: var(--mono); font-size: 12px; }
@@ -395,7 +405,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   #cadreControles > * { flex: none; }
 }
 @media screen and (max-width: 820px) {
-  #ouvreRecherche { min-height: 48px; }
+  :is(#chercheCompte, #ouvreRecherche) { min-height: 48px; } #chercheCompte kbd { display: none; }
   #ouvreControles { min-height: 48px; }
   .criteres { grid-template-columns: repeat(2, minmax(0, 1fr)); } .criteres .crit:nth-child(4) { grid-column: 1 / -1; }
   .criteres :is(input, select) { height: 52px; font-size: calc(16px / var(--zoom)); }
@@ -455,7 +465,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
         <p>« Actions » copie le grand livre, l'exporte en Excel ou l'ouvre dans un autre outil.</p>
       </section>
       <section><h2>40. Lancer les contrôles</h2>
-        <p>Avec une sauvegarde ACDCompta, « Contrôles » compare les écritures aux déclarations de TVA, aux relevés importés, aux emprunts et aux immobilisations. Chaque point ouvre l'écriture ou le compte à revoir.</p>
+        <p>Avec une sauvegarde ACDCompta, « Écarts à vérifier » compare les écritures aux déclarations de TVA, aux relevés importés, aux emprunts et aux immobilisations. Chaque point ouvre l'écriture ou le compte à revoir.</p>
         <p>« Ouvrir ce FEC dans » transmet l'exercice affiché aux outils qui lisent un FEC.</p>
       </section>
       <section><h2>50. Aller plus vite au clavier</h2>
@@ -502,8 +512,9 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
           <select id="choixExercice" aria-label="Exercice affiché"></select>
           <button class="btn ghost petit" id="exoSuivant" type="button" ></button>
         </div>
-        <button id="ouvreControles" type="button" aria-pressed="false" hidden><span>Contrôles</span><span class="nb" id="nbControles"></span></button>
-        <button id="ouvreRecherche" type="button" aria-pressed="false"><span>Rechercher une écriture</span></button>
+        <button id="ouvreControles" type="button" aria-pressed="false" title="Les écritures comparées aux déclarations de TVA, relevés, emprunts et immobilisations de la sauvegarde ACDCompta : ce qui ne concorde pas" hidden><span data-icone="alerte"></span><span>Écarts à vérifier</span><span class="nb" id="nbControles"></span></button>
+        <button id="chercheCompte" data-chercher type="button" title="Rechercher un compte (Cmd+K ou Ctrl+K)"><span data-icone="loupe"></span><span>Rechercher un compte</span><kbd class="touche-k">Ctrl K</kbd></button>
+        <button id="ouvreRecherche" type="button" aria-pressed="false"><span data-icone="loupe"></span><span>Rechercher une écriture</span></button>
         <nav class="cycles" id="cycles" aria-label="Cycles de révision"></nav>
       </div>
 
@@ -515,7 +526,6 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
             <h2 id="titreBalance">Balance</h2>
             <div class="actions">
               <span class="etat" id="etatBalance" role="status"></span>
-              <button class="btn ghost petit" data-chercher type="button" title="Rechercher un compte (Cmd+K ou Ctrl+K)">Rechercher un compte <kbd class="touche-k">Ctrl K</kbd></button>
               <button class="btn ghost petit" id="copierBalance" type="button" title="Un compte par ligne, sans le détail par client ou fournisseur">Copier la balance</button>
               <button class="btn ghost petit" data-excel="balance" type="button">Exporter en Excel</button>
               <button class="btn ghost petit" data-a-part type="button" title="Ouvrir le Navigateur dans une fenêtre à part, à garder à côté d'un autre outil">Fenêtre à part</button>
@@ -523,7 +533,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
             </div>
           </div>
           <div class="filtre-gl" id="filtreBal">
-            <input id="filtreBalance" type="search" autocomplete="off" spellcheck="false" placeholder="Filtrer : numéro de compte, libellé, client, fournisseur, ventes, salariés…" title="Numéro de compte, libellé, client ou fournisseur, ou un mot courant : ventes, achats, charges, charges externes, salariés, TVA, banque…" aria-label="Filtrer la balance : numéro de compte, libellé, client ou fournisseur">
+            <span class="loupe-champ" data-icone="loupe"></span><input id="filtreBalance" type="search" autocomplete="off" spellcheck="false" placeholder="Filtrer : numéro de compte, libellé, client, fournisseur, ventes, salariés…" title="Numéro de compte, libellé, client ou fournisseur, ou un mot courant : ventes, achats, charges, charges externes, salariés, TVA, banque…" aria-label="Filtrer la balance : numéro de compte, libellé, client ou fournisseur">
             <span class="annonce" id="etatFiltreBalance" role="status"></span>
           </div>
           <div class="grille-fec" id="cadreBalance">
@@ -542,14 +552,14 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
           <div class="vue-tete">
             <h2>Rechercher une écriture</h2>
             <div class="actions">
-              <button class="btn ghost petit" id="rechercheBalance" type="button" title="Retour à la balance (Échap)">‹ Balance</button>
+              <button class="btn ghost petit" id="rechercheBalance" type="button" title="Retour à la balance (Échap)" aria-label="Retour à la balance (Échap)">‹ Balance <kbd>Échap</kbd></button>
               <button class="btn ghost petit" id="effaceRecherche" type="button">Effacer</button>
               <button class="btn ghost petit" id="excelRecherche" type="button">Exporter en Excel</button>
               <button class="btn ghost petit" data-grand-ecran type="button" title="Grand écran (F)" aria-label="Grand écran" aria-keyshortcuts="F"><kbd>F</kbd></button>
             </div>
           </div>
           <div class="criteres" id="criteres" role="search" aria-label="Rechercher une écriture">
-            <div class="crit large"><label for="rechLibelle">Libellé</label><input id="rechLibelle" type="search" autocomplete="off" spellcheck="false" placeholder="Libellé, pièce, compte, client, fournisseur…"></div>
+            <div class="crit large"><label for="rechLibelle">Libellé</label><span class="loupe-champ" data-icone="loupe"></span><input id="rechLibelle" type="search" autocomplete="off" spellcheck="false" placeholder="Libellé, pièce, compte, client, fournisseur…"></div>
             <div class="crit"><label for="rechMontant">Montant</label><input id="rechMontant" type="text" inputmode="decimal" autocomplete="off" placeholder="1 200,00"></div>
             <div class="crit"><label for="rechMontantMax">jusqu'à</label><input id="rechMontantMax" type="text" inputmode="decimal" autocomplete="off" placeholder="facultatif"></div>
             <div class="crit"><label for="rechPeriode">Période</label><select id="rechPeriode"></select></div>
@@ -569,10 +579,10 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
         <!-- ---------- Contrôles de la sauvegarde ACDCompta ---------- -->
         <section id="vueControles" hidden>
           <div class="vue-tete">
-            <h2 id="titreControles" tabindex="-1">Contrôles</h2>
+            <h2 id="titreControles" tabindex="-1">Écarts à vérifier</h2>
             <div class="actions">
               <span class="etat" id="etatControles" role="status"></span>
-              <button class="btn ghost petit" id="controlesBalance" type="button" title="Retour à la balance (Échap)">‹ Balance</button>
+              <button class="btn ghost petit" id="controlesBalance" type="button" title="Retour à la balance (Échap)" aria-label="Retour à la balance (Échap)">‹ Balance <kbd>Échap</kbd></button>
               <button class="btn ghost petit" id="copierControles" type="button">Copier les points</button>
               <button class="btn ghost petit" data-grand-ecran type="button" title="Grand écran (F)" aria-label="Grand écran" aria-keyshortcuts="F"><kbd>F</kbd></button>
             </div>
@@ -585,7 +595,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
         <section id="vueCompte" hidden>
           <div class="vue-tete">
             <div class="tete-gauche">
-              <button class="btn ghost petit" id="retour" type="button" title="Retour à la balance (Échap)">‹ Balance</button>
+              <button class="btn ghost petit" id="retour" type="button" title="Retour à la balance (Échap)" aria-label="Retour à la balance (Échap)">‹ Balance <kbd>Échap</kbd></button>
               <button class="btn ghost petit" id="revenir" type="button" hidden></button>
               <button class="btn ghost petit" id="precedent" type="button" title="Compte précédent (F7)" aria-label="Compte précédent (F7)">Préc. <kbd>F7</kbd></button>
               <button class="btn ghost petit" id="suivant" type="button" title="Compte suivant (F8)" aria-label="Compte suivant (F8)">Suiv. <kbd>F8</kbd></button>
@@ -593,7 +603,6 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
             </div>
             <div class="actions">
               <span class="etat" id="etatCompte" role="status"></span>
-              <button class="btn ghost petit" data-chercher type="button" title="Rechercher un compte (Cmd+K ou Ctrl+K)">Rechercher <kbd class="touche-k">Ctrl K</kbd></button>
               <div class="menu-fec" id="menuActions">
                 <button class="btn ghost petit" id="ouvreActions" type="button" aria-haspopup="menu" aria-expanded="false">Actions ▾</button>
                 <div role="menu" id="listeActions" aria-label="Actions sur ce grand livre" hidden>
@@ -606,7 +615,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
             </div>
           </div>
           <div class="filtre-gl" id="filtre">
-            <input id="filtreGl" type="search" autocomplete="off" placeholder="Filtrer : libellé, pièce, montant, date, lettrage…" title="Libellé, pièce, montant, date ou lettrage" aria-label="Filtrer ce grand livre : libellé, pièce, montant ou lettrage">
+            <span class="loupe-champ" data-icone="loupe"></span><input id="filtreGl" type="search" autocomplete="off" placeholder="Filtrer : libellé, pièce, montant, date, lettrage…" title="Libellé, pièce, montant, date ou lettrage" aria-label="Filtrer ce grand livre : libellé, pièce, montant ou lettrage">
             <button id="nonLettrees" type="button" aria-pressed="false">Non lettrées</button>
             <button id="lettreActive" class="lettre-active" type="button" title="Retirer ce filtre" hidden></button>
             <button id="tiersActif" class="lettre-active" type="button" hidden>Tiers ×</button>
@@ -1223,7 +1232,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     var l = controles(exos[0]), n = nbPoints(l);
     $("ouvreControles").hidden = !l.length;
     $("ouvreControles").setAttribute("aria-pressed", String(surControles));
-    $("nbControles").textContent = n ? n + " point" + (n > 1 ? "s" : "") : "aucun point";
+    $("nbControles").textContent = n || "aucun";
   }
   // Quitte la vue « Contrôles » ou « Rechercher une écriture ».
   function quitteControles() {
@@ -1256,7 +1265,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   function dessineControles() {
     var z = $("cadreControles"), x = exos[0], l = controles(x), n = nbPoints(l);
     z.textContent = ""; z.scrollTop = 0;
-    $("titreControles").textContent = "Contrôles " + anneeDe(x);
+    $("titreControles").textContent = "Écarts à vérifier " + anneeDe(x);
     $("etatControles").textContent = "";
     $("copierControles").disabled = !n;
     STATUTS.forEach(function (s) {
@@ -1623,18 +1632,20 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     Array.prototype.some.call($("listeTiers").querySelectorAll(".nom-tiers"), function (b) { if (b.getAttribute("data-cle") !== cle) return false; b.focus({ preventScroll: true }); return true; });
   }
 
-  // Solde du compte dans chaque exercice lu : un clic l'ouvre.
+  // Solde du compte dans chaque exercice lu : un clic l'ouvre. Exercice sans ce compte : pas affiché, sauf l'exercice ouvert.
   function dessineSoldes() {
     var z = $("soldesExo"), courant = null;
     z.textContent = "";
     tous.forEach(function (x, k) {
-      var v = x.bal[ouvert], ici = k === rangExercice(), b = cree("button", { type: "button", title: "Exercice " + anneeDe(x) + ", " + periode(x) }, z);
+      var v = x.bal[ouvert], ici = k === rangExercice();
+      if (!v && !ici) return;
+      var b = cree("button", { type: "button", title: "Exercice " + anneeDe(x) + ", " + periode(x) }, z);
       b.setAttribute("aria-pressed", String(ici));
       cree("span", { className: "an", textContent: anneeDe(x) }, b); cree("span", { className: "m" + (v ? sensDe(v.solde) : ""), textContent: v ? mt(v.solde) : "—" }, b);
       b.addEventListener("click", function () { if (k !== rangExercice()) afficheExercice(k); });
       if (ici) courant = b;
     });
-    z.classList.toggle("serre", tous.length > 3);
+    z.classList.toggle("serre", z.children.length > 3);
     if (courant) z.scrollLeft = courant.offsetLeft - z.offsetLeft - 60;
   }
   function pisteSolde() {
@@ -1863,7 +1874,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   function montreRevenir() {
     var de = ouvert ? venuDe() : "";
     $("revenir").hidden = !de; $("retour").hidden = !!de;
-    $("revenir").textContent = de === CONTROLES ? "‹ Contrôles" : de === RECHERCHE ? "‹ Recherche" : "‹ Revenir au " + de;
+    $("revenir").textContent = de === CONTROLES ? "‹ Écarts" : de === RECHERCHE ? "‹ Recherche" : "‹ Revenir au " + de;
   }
   $("revenir").addEventListener("click", function () { history.back(); });
   function vaAu(s) {
@@ -2166,8 +2177,8 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
     if (oui == null) oui = !document.body.classList.contains("grand-ecran");
     document.body.classList.toggle("grand-ecran", oui);
     Array.prototype.forEach.call(document.querySelectorAll("[data-grand-ecran]"), function (b) {
-      b.innerHTML = M.icone(oui ? "quitterPleinEcran" : "pleinEcran", 16) + "<kbd>F</kbd>";
-      b.title = (oui ? "Quitter le grand écran" : "Grand écran") + " (F)"; b.classList.toggle("actif-ecran", oui); b.setAttribute("aria-pressed", String(oui));
+      b.innerHTML = M.icone(oui ? "quitterPleinEcran" : "pleinEcran", 16) + (oui ? "Réduire " : "") + "<kbd>F</kbd>";
+      b.title = (oui ? "Quitter le grand écran" : "Grand écran") + " (F)"; b.classList.toggle("actif-ecran", oui); b.setAttribute("aria-label", oui ? "Réduire : quitter le grand écran" : "Grand écran");
     });
     try {
       if (oui && !document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(function () {});
