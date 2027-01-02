@@ -159,6 +159,12 @@
     var n = Object.keys(m).length;
     return n >= 11 ? "chaque mois" : n === 4 && lignes.length === 4 ? "chaque trimestre" : "";
   }
+  // Total de chaque mois : [[« MM/AAAA », montant]], pour montrer le calcul d'un montant sans garder toutes ses écritures.
+  function parMois(lignes) {
+    var m = {};
+    lignes.forEach(function (l) { var k = l.date.a * 100 + l.date.m; m[k] = (m[k] || 0) + l.montant; });
+    return Object.keys(m).sort(function (a, b) { return a - b; }).map(function (k) { return [("0" + k % 100).slice(-2) + "/" + Math.floor(k / 100), m[k]]; });
+  }
   // fN : FEC de l'exercice, fP : celui d'avant (facultatif), ex : { debut, fin }.
   function releve(fN, fP, ex, personnes) {
     var n = groupe(fN, ex, personnes), p = fP ? groupe(fP, null, personnes) : null, l = [];
@@ -168,13 +174,14 @@
       o.lignes.sort(function (x, y) { return F.rang(x.date) - F.rang(y.date) || x.ligne - y.ligne; });
       o.comptes.sort(); o.nb = o.lignes.length; o.rythme = o.nature === "cc" ? "" : rythme(o.lignes);
       o.avant = p ? a ? a.montant : 0 : null;
+      o.avantMois = a ? parMois(a.lignes) : []; o.courantAvant = a && a.courant || null;
       o.suivi = !p ? "" : o.nature === "cc" ? o.courant.ouverture || a ? "poursuivie" : "nouvelle" : !a ? "nouvelle" : a.montant === o.montant ? "poursuivie" : "modifiee";
       l.push(o);
     });
     if (p) Object.keys(p).forEach(function (k) {
       var a = p[k];
       if (n[k] || !a.personne || a.nature === "cc" || !a.montant || /^(bien|cession)$/.test(a.nature)) return;
-      l.push({ cle: k, personne: a.personne, nature: a.nature, comptes: a.comptes.sort(), montant: 0, lignes: [], tiers: [], candidats: [], incertaines: 0, nb: 0, rythme: "", avant: a.montant, suivi: "terminee" });
+      l.push({ cle: k, personne: a.personne, nature: a.nature, comptes: a.comptes.sort(), montant: 0, lignes: [], tiers: [], candidats: [], incertaines: 0, nb: 0, rythme: "", avant: a.montant, avantMois: parMois(a.lignes), courantAvant: null, suivi: "terminee" });
     });
     var rang = Object.keys(NATURES);
     return l.sort(function (a, b) { return !a.personne - !b.personne || rang.indexOf(a.nature) - rang.indexOf(b.nature) || Math.abs(b.montant) - Math.abs(a.montant) || (a.cle < b.cle ? -1 : 1); });
@@ -369,7 +376,7 @@
     return { societe: "OPTIQUE DES TILLEULS", siren: "812345678", forme: "sarl", personnes: P, n: fabrique(2025, true), p: fabrique(2024, false), ex: { debut: { a: 2025, m: 1, j: 1 }, fin: { a: 2025, m: 12, j: 31 } } };
   }
 
-  var api = { FORMES: FORMES, NATURES: NATURES, CLASSES: CLASSES, QUESTIONS: QUESTIONS, OUBLIS: OUBLIS, TEXTES_A_VERIFIER: TEXTES_A_VERIFIER, variantes: variantes, famille: famille, citees: citees, visee: visee, natureDe: natureDe, releve: releve, cherche: cherche,
+  var api = { FORMES: FORMES, NATURES: NATURES, CLASSES: CLASSES, QUESTIONS: QUESTIONS, OUBLIS: OUBLIS, TEXTES_A_VERIFIER: TEXTES_A_VERIFIER, variantes: variantes, famille: famille, citees: citees, visee: visee, natureDe: natureDe, porteMontant: porteMontant, valeur: valeur, parMois: parMois, releve: releve, cherche: cherche,
               aide: aide, classe: classe, posees: posees, propose: propose, eur: eur, nomEntier: nomEntier, qualite: qualite, phrase: phrase, conclut: conclut, document: document_, message: message, exemple: exemple };
   if (node) module.exports = api;
   else racine.MoteurConventions = api;

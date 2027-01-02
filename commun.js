@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.274.1";
+  var VERSION = "1.275.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -64,7 +64,7 @@ window.MiniOutils = (function () {
     { fichier: "reunion-synthese.html", nom: "Réunion de synthèse", sous: "Restitution", type: "calcul", pro: true, nouveau: "2026-12-18", mots: "reunion synthese revue dossier actions todo decisions client recap mail equipe bilan" },
     { fichier: "note-synthese.html", nom: "Note de synthèse", sous: "Restitution", type: "calcul", nouveau: "2026-12-18", mots: "note synthese revue dossier bilan points saillants associe visa enjeux bibliotheque sujets" },
     { fichier: "juridique-annuel.html", nom: "Juridique annuel", sous: "Restitution", type: "calcul", nouveau: "2026-12-19", mots: "juridique annuel approbation des comptes ago assemblee generale pv proces verbal affectation resultat dividendes reserve legale capitaux propres comptes courants associes 455" },
-    { fichier: "conventions-reglementees.html", nom: "Conventions réglementées", sous: "Restitution", type: "calcul", nouveau: "2027-01-02", mots: "conventions reglementees rapport special dirigeant associe gerant president compte courant 455 loyer sci parties liees l223-19 l227-10 fec assemblee" }
+    { fichier: "conventions-reglementees.html", nom: "Conventions réglementées", sous: "Restitution", type: "calcul", nouveau: "2027-01-02", mots: "conventions reglementees courantes libres interdites rapport special gerant president associe dirigeant L. 223-19 L. 227-10 loyer compte courant 455 451 caution fec assemblee registre decisions" }
   ];
   // Catégorie « Fiscalité » : TVA, avantages, véhicules et taxes annuelles (ancienne catégorie « Taxes » comprise).
   var FISCALITE = [
@@ -1179,7 +1179,7 @@ window.MiniOutils = (function () {
     "recommandations.html": "Plafonds 2026",
     "revalorisation-loyer.html": "Indices publiés par l'Insee",
     "resultat-exceptionnel.html": "PCG, art. 513-5, 832-21 et 1121-1",
-    "conventions-reglementees.html": "CNCC, « Les conventions réglementées et courantes », février 2014",
+    "conventions-reglementees.html": "C. com., art. L. 223-19 et L. 227-10 ; CNCC, février 2014",
     "penalites-retard.html": "Taux publiés sur service-public.gouv.fr",
     "taxes-marque.html": "Tarifs de l'INPI ; CGI, art. 267, II-2°",
     "presentation-comptes.html": "PCG, art. 513-5, 811-6, 821-2 et 1121-1 ; C. com., art. L. 223-42, L. 225-248 et R. 123-187",
@@ -3075,7 +3075,7 @@ window.MiniOutils = (function () {
     "tableau-2072.html": [["pdf", "Justificatif PDF", "Le calcul, étape par étape", "Interne"], ["pdfPassage", "PDF Tableau de passage", "Le tableau du cabinet et les répartitions", "Interne"], ["pdfI100", "PDF I100", "Détermination du résultat foncier", "Interne"]],
     "regularisation-tva.html": [["pdf", "Justificatif PDF", "Le calcul et ses références", "Interne"]],
     "resultat-exceptionnel.html": [["pdf", "Justificatif PDF", "Les comptes, les décisions et l'écriture", "Interne"]],
-    "conventions-reglementees.html": [["pdfRapport", "Rapport spécial", "Pour l'assemblée, à relire avant signature", "Client"], ["pdf", "Fiche interne", "Réponses, motifs et écritures", "Interne"]],
+    "conventions-reglementees.html": [["pdfRapport", "Rapport spécial", "Ou mention au registre, ou liste, selon la société", "Client"], ["pdf", "Fiche interne", "Réponses, motifs et écritures", "Interne"]],
     "plus-values-is.html": [["pdf", "Justificatif PDF", "Le calcul et ses références", "Interne"]],
     "revue-tiers.html": null, "note-synthese.html": null, "points-suspens.html": null
   };

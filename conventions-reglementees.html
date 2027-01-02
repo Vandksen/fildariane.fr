@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#1136DB">
-<meta name="description" content="Conventions réglementées : les opérations passées avec les dirigeants, les associés et leurs sociétés, relevées dans la comptabilité, triées par questions, puis le rapport spécial en Word ou en PDF. Calcul local, rien n'est envoyé.">
+<meta name="description" content="Conventions réglementées : les opérations passées avec les dirigeants, les associés et leurs sociétés, retrouvées dans la comptabilité, triées par questions, puis reprises dans le rapport spécial. Calcul local, rien n'est envoyé.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icones/icone-m-180.png">
 <title>Conventions réglementées — Le Fil d’Ariane</title>
@@ -12,7 +12,7 @@
 <meta property="og:site_name" content="Le Fil d’Ariane">
 <meta property="og:locale" content="fr_FR">
 <meta property="og:title" content="Conventions réglementées — Le Fil d’Ariane">
-<meta property="og:description" content="Les opérations passées avec les dirigeants, les associés et leurs sociétés : relevées dans la comptabilité, triées, puis reprises dans le rapport spécial.">
+<meta property="og:description" content="Retrouver dans la comptabilité les opérations passées avec les dirigeants, les associés et leurs sociétés, les trier, puis écrire le rapport spécial.">
 <meta property="og:url" content="https://fildariane.fr/conventions-reglementees.html">
 <link rel="canonical" href="https://fildariane.fr/conventions-reglementees.html">
 <link rel="stylesheet" href="commun.css">
@@ -21,116 +21,118 @@
 <link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
 <style>
 [hidden] { display: none !important; }
-.plein { margin-top: 32px; }
 .lecteur-etat { overflow-wrap: anywhere; }
-div.segments.cr-onglets { margin: 0 0 24px; }
-div.segments.cr-onglets button { flex: 1 1 0; white-space: nowrap; }
-.cr-onglet > .panel + .panel { margin-top: 32px; }
-.cr-champs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 32px; }
-.cr-suite { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-top: 16px; }
-.cr-suite.fin { justify-content: space-between; margin-top: 24px; }
-.cr-compte { font-size: 13px; color: var(--muted); }
-.cr-pastille { display: inline-block; padding: 3px 10px; border-radius: var(--rayon-pilule); font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--chip); color: var(--ink); }
-.cr-pastille.reglementee { background: var(--voile-bleu); color: var(--blue-texte); }
-.cr-pastille.trancher { background: var(--voile-attention); color: var(--attention-texte); }
-.cr-pastille.libre { background: var(--voile-succes); color: var(--succes); }
-.cr-pastille.interdite { background: var(--voile-rouge); color: var(--rouge-etiquette, var(--rouge)); }
-.cr-pastilles { display: flex; flex-wrap: wrap; gap: 8px; }
-/* Tableaux : texte en police courante, montants en chasse fixe. */
-table.cr-table td { font-family: var(--sans); font-size: 14px; line-height: 1.45; white-space: normal; vertical-align: top; padding: 12px 12px 12px 0; overflow-wrap: break-word; }
-table.cr-table td.droite { font-family: var(--mono); font-size: 13px; white-space: nowrap; padding-right: 0; padding-left: 12px; }
-table.cr-table :is(th, td).droite + :is(th, td):not(.droite) { padding-left: 24px; }
-table.cr-table td.mono { font-family: var(--mono); font-size: 13px; }
-table.cr-table small, .cr-petit { display: block; font-family: var(--sans); font-size: 12.5px; line-height: 1.45; color: var(--muted); }
-table.cr-table td.actions-ligne { white-space: nowrap; text-align: right; padding-right: 0; }
-button.cr-ligne { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
-button.cr-ligne strong { font-weight: 600; text-decoration: underline; text-decoration-color: var(--trait-bleu); text-underline-offset: 3px; }
-button.cr-ligne:hover strong { color: var(--blue-texte); }
-button.montant { padding: 2px 4px; margin: -2px -4px; border: 0; background: none; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; }
-:is(button.cr-ligne, button.montant, .cr-liste button):focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 2px; border-radius: var(--rayon-s); }
-tr.cr-ouverte > td { background: var(--voile-bleu); }
-tr.cr-detail > td { padding: 0 0 18px !important; }
-.cr-encart { padding: 16px; border: 1px solid var(--line); border-radius: var(--rayon-l); }
-.cr-encart > :first-child { margin-top: 0; }
-.cr-encart h3, .cr-question { margin: 0 0 8px; font: 600 15px/1.4 var(--sans); }
-/* Saisies sans identifiant : elles vivent dans l'état de l'outil, pas dans les champs du dossier. */
-.cr-formulaire { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px 20px; }
-.cr-formulaire .large { grid-column: 1 / -1; }
-.cr-champ { display: block; font-size: 13px; color: var(--muted); }
-.cr-champ > span:first-child { display: block; margin-bottom: 4px; }
-.cr-champ input, .cr-champ select, .cr-champ textarea, .cr-recherche input[type="text"] { width: 100%; height: 40px; padding: 0 12px; font: 14px var(--sans); color: var(--ink); background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: var(--rayon-m); }
-.cr-champ textarea { height: auto; min-height: 84px; padding: 10px 12px; line-height: 1.5; resize: vertical; }
-.cr-champ .menu-liste input { padding-right: 30px; }
-:is(.cr-champ, .cr-recherche) :is(input, textarea, select):focus { outline: 2px solid var(--blue-texte); outline-offset: 1px; border-color: var(--blue-texte); }
-.cr-recherche { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: end; margin: 0 0 18px; }
-.cr-recherche .cr-champ { flex: 1 1 260px; }
-.cr-recherche .btn.ghost { height: 40px; }
-.cr-recherche .cr-case { display: flex; gap: 8px; align-items: center; height: 40px; font-size: 14px; }
-.cr-case input { width: 18px; height: 18px; accent-color: var(--blue); }
-.cr-filtres { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
-.cr-filtres button { height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--rayon-pilule); background: transparent; color: var(--ink); font: 13px var(--sans); cursor: pointer; }
-.cr-filtres button[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: var(--on-blue); font-weight: 600; }
-.cr-filtres button:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 2px; }
-.cr-oublis { display: grid; gap: 0; margin: 0; padding: 0; list-style: none; }
-.cr-oublis li { display: grid; grid-template-columns: minmax(0, 1fr) 160px; gap: 6px 20px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px; line-height: 1.45; }
-.cr-oublis li:last-child { border-bottom: 0; }
-div.segments.cr-reponse button { flex: 1 1 0; white-space: nowrap; padding: 0 12px; min-height: 34px; }
-/* Tri : la liste à gauche, les questions à droite. */
-.cr-tri { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 24px; align-items: start; }
-.cr-liste { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
-.cr-liste button { display: grid; gap: 4px; width: 100%; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--rayon-m); background: transparent; color: var(--ink); font: 14px/1.4 var(--sans); text-align: left; cursor: pointer; }
-.cr-liste button[aria-current="true"] { border-color: var(--blue-texte); background: var(--voile-bleu); }
-.cr-liste button .cr-pastille { justify-self: start; }
-.cr-liste button small { font-size: 12.5px; color: var(--muted); }
-.cr-tri .cr-encart { display: grid; gap: 18px; }
-.cr-encart h3 { font-size: 18px; margin: 0 0 4px; }
-.cr-encart p { margin: 0; font-size: 14px; line-height: 1.5; }
-.cr-q div.segments { max-width: 420px; }
-.cr-q .cr-petit { margin: 0 0 8px; }
-.cr-verdict { padding: 14px 16px; border-radius: var(--rayon-m); background: var(--chip); font-size: 14px; line-height: 1.5; }
-.cr-verdict strong { display: block; font-size: 15px; }
-.cr-verdict.reglementee { background: var(--voile-bleu); } .cr-verdict.reglementee strong { color: var(--blue-texte); }
-.cr-verdict.trancher { background: var(--voile-attention); } .cr-verdict.trancher strong { color: var(--attention-texte); }
-.cr-verdict.libre { background: var(--voile-succes); } .cr-verdict.libre strong { color: var(--succes); }
-.cr-verdict.interdite { background: var(--voile-rouge); } .cr-verdict.interdite strong { color: var(--rouge); }
-/* Documents */
-.cr-docs { display: grid; grid-template-columns: 420px minmax(0, 1fr); gap: 32px; align-items: start; }
-.cr-doc-ligne { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; align-items: center; padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
-.cr-doc-ligne:last-child { border-bottom: 0; }
-.cr-doc-ligne strong { font-weight: 600; }
-.cr-doc-ligne div:last-child { display: flex; gap: 8px; }
-.cr-messages .message { margin: 0 0 8px; }
-.cr-apercu { padding: 26px 28px; border: 1px solid var(--line); border-radius: var(--rayon-m); background: var(--fond-champ); color: var(--ink); font-size: 14px; line-height: 1.55; overflow-wrap: break-word; }
-.cr-apercu .cr-entete { text-align: center; font-weight: 700; margin: 0 0 18px; }
-.cr-apercu .cr-entete span { display: block; } .cr-apercu .cr-entete span:first-child { font-size: 16px; }
-.cr-apercu h2 { margin: 0 0 16px; font: 700 15px/1.4 var(--sans); text-align: center; }
-.cr-apercu h3 { margin: 16px 0 6px; font: 700 14px/1.4 var(--sans); }
-.cr-apercu p { margin: 0 0 10px; } .cr-apercu ul { margin: 0 0 10px; padding-left: 20px; } .cr-apercu li { margin-bottom: 6px; }
-.cr-apercu .cr-signature { margin: 22px 0 0 auto; width: max-content; max-width: 60%; }
-.cr-apercu .cr-signature span { display: block; }
-.cr-blanc { padding: 0 4px; border-radius: 3px; background: var(--voile-attention); color: var(--attention-texte); border-bottom: 1.5px dashed var(--attention); }
-.cr-a-rediger::first-letter { text-transform: uppercase; }
-.cr-a-rediger { padding: 8px 12px; border-radius: 8px; background: var(--voile-attention); color: var(--attention-texte); font-size: 13px; }
 #refs { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.6; }
-@media (max-width: 1180px) { .cr-docs, .cr-tri { grid-template-columns: minmax(0, 1fr); } }
+div.segments.cv-onglets { margin: 24px 0 20px; }
+div.segments.cv-onglets button { min-height: 38px; }
+.cv-onglets .nb { margin-left: 6px; padding: 1px 7px; border-radius: var(--rayon-pilule); background: var(--voile-attention); color: var(--attention-texte); font-size: 12px; font-weight: 700; }
+.cv-etape > * + * { margin-top: 24px; }
+.cv-suite { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px; }
+.cv-suite > :only-child { margin-left: auto; }
+.cv-aide { margin: 0 0 12px; font-size: 13px; line-height: 1.5; color: var(--muted); }
+/* Champs bâtis par la page : même dessin que les champs du site. */
+.cv-champ { display: block; width: 100%; min-height: 34px; padding: 0 10px; font: 14px var(--sans); color: var(--ink); background: var(--fond-champ); border: 1px solid var(--trait-champ); border-radius: var(--rayon-m); }
+textarea.cv-champ { padding: 8px 10px; line-height: 1.5; resize: vertical; }
+.cv-champ:focus { outline: 2px solid var(--blue-texte); outline-offset: 1px; }
+.cv-champ.erreur { border-color: var(--rouge); background: var(--voile-rouge); }
+.cv-etiquette { display: block; font-size: 12px; color: var(--muted); }
+.cv-etiquette > .cv-champ { margin-top: 3px; }
+/* 02 : une personne par cadre. */
+.cv-personne { display: grid; grid-template-columns: 110px minmax(0, 1.4fr) minmax(0, 1.1fr) 32px; gap: 8px 10px; align-items: end; padding: 14px 0; border-bottom: 1px solid var(--line); }
+.cv-personne:last-child { border-bottom: 0; }
+.cv-personne .large { grid-column: 1 / 3; }
+.cv-personne .origine { align-self: center; font-size: 12px; color: var(--muted); }
+.cv-ajouts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+/* Classement : une couleur par sens, toujours doublée du mot. */
+.cv-pilule { display: inline-block; padding: 2px 9px; border-radius: var(--rayon-pilule); font-size: 12px; font-weight: 600; white-space: nowrap; background: var(--chip); color: var(--ink); }
+.cv-pilule.trancher { background: var(--voile-attention); color: var(--attention-texte); }
+.cv-pilule.reglementee { background: var(--voile-bleu); color: var(--blue-texte); }
+.cv-pilule.interdite { background: var(--voile-rouge); color: var(--rouge); }
+.cv-pilule.libre { background: var(--voile-succes); color: var(--succes); }
+.cv-filtres { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
+.cv-filtres button { min-height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--rayon-bouton); background: none; color: var(--ink); font: 13px var(--sans); cursor: pointer; }
+.cv-filtres button[aria-pressed="true"] { border-color: var(--blue-texte); background: var(--voile-bleu); color: var(--blue-texte); font-weight: 600; }
+.cv-filtres button:focus-visible, .cv-nom:focus-visible, .cv-ligne:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: 2px; }
+.cv-recherche { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin: 0 0 14px; }
+.cv-recherche .cv-champ { flex: 1 1 240px; width: auto; }
+.cv-recherche label { display: inline-flex; gap: 6px; align-items: center; font-size: 13px; }
+.cv-trouve { margin: 0 0 18px; padding: 14px 16px; border: 1px solid var(--line); border-radius: var(--rayon-l); }
+table.cv-table td { vertical-align: top; white-space: normal; font-family: var(--sans); font-size: 13px; line-height: 1.45; }
+table.cv-table td.droite { white-space: nowrap; }
+@media (min-width: 820px) { table.cv-table :is(th, td).droite + :is(th, td):not(.droite) { padding-left: 24px; } }
+table.cv-table td.mono, table.cv-table td.droite { font-family: var(--mono); font-size: 12px; }
+.cv-nom { padding: 0; border: 0; background: none; color: var(--ink); font: 600 14px var(--sans); text-align: left; cursor: pointer; }
+.cv-nom .icone { margin-right: 4px; transition: transform .15s; }
+.cv-nom[aria-expanded="true"] .icone { transform: rotate(180deg); }
+.cv-sous { display: block; margin-top: 2px; font: 12px/1.45 var(--sans); color: var(--muted); }
+tr.cv-detail > td { background: var(--voile-bleu); padding: 14px 16px !important; }
+.cv-detail h3 { margin: 0 0 8px; font-size: 14px; }
+button.montant { padding: 2px 4px; margin: -2px -4px; border: 0; background: none; color: inherit; font: inherit; white-space: nowrap; cursor: pointer; }
+button.montant:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: -2px; border-radius: var(--rayon-s); }
+/* 04 et tri : une question, ses réponses. */
+.cv-question { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 18px; align-items: center; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.cv-question:last-child { border-bottom: 0; }
+.cv-question p { margin: 0; }
+.cv-question .suite { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; color: var(--attention-texte); }
+.cv-question div.segments { min-width: 150px; }
+.cv-question div.segments.trois { min-width: 260px; }
+.cv-question div.segments button { white-space: nowrap; padding: 4px 10px; }
+/* 05 : la liste à gauche, l'opération choisie à droite. */
+.cv-liste { list-style: none; margin: 0; padding: 0; }
+.cv-ligne { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 10px; align-items: start; width: 100%; padding: 10px; border: 0; border-bottom: 1px solid var(--line); background: none; color: var(--ink); font: 14px var(--sans); text-align: left; cursor: pointer; }
+.cv-ligne:hover { background: var(--voile-bleu); }
+.cv-ligne[aria-current="true"] { background: var(--voile-bleu); box-shadow: inset 3px 0 0 var(--blue-texte); }
+.cv-ligne strong { overflow-wrap: anywhere; }
+.cv-tri h2 { margin: 0 0 4px; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; }
+.cv-tri .faits { margin: 0 0 14px; font-size: 14px; line-height: 1.5; color: var(--muted); }
+.cv-tri .saisie-main { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin: 0 0 14px; }
+.cv-tri .message { margin: 14px 0; }
+.cv-message-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.cv-resultat { margin: 16px 0; padding: 12px 16px; border-radius: var(--rayon-m); background: var(--chip); color: var(--ink); font-size: 14px; line-height: 1.5; }
+.cv-resultat strong { display: block; }
+.cv-resultat.trancher { background: var(--voile-attention); color: var(--attention-texte); }
+.cv-resultat.reglementee { background: var(--voile-bleu); color: var(--blue-texte); }
+.cv-resultat.interdite { background: var(--voile-rouge); color: var(--rouge); }
+.cv-resultat.libre { background: var(--voile-succes); color: var(--succes); }
+/* 06 et 07. */
+.cv-compte { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 4px; }
+.cv-doc-ligne { padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.cv-doc-ligne:last-of-type { border-bottom: 0; }
+.cv-doc-ligne strong { display: block; }
+.cv-doc-ligne .cv-ajouts { margin-top: 8px; }
+.cv-doc { padding: 26px 30px; border: 1px solid var(--line); border-radius: var(--rayon-l); background: var(--surface-elevee); font: 14px/1.6 var(--sans); color: var(--ink); }
+.cv-doc .entete { text-align: center; font-weight: 700; line-height: 1.4; margin: 4px 0 18px; }
+.cv-doc .entete span { display: block; }
+.cv-doc .entete span:first-child { font-size: 16px; }
+.cv-doc h2 { margin: 6px 0 16px; font: 700 15px/1.4 var(--sans); text-align: center; }
+.cv-doc h3 { margin: 18px 0 6px; font: 700 14px var(--sans); }
+.cv-doc p { margin: 0 0 8px; }
+.cv-doc ul { margin: 0 0 8px; padding-left: 20px; }
+.cv-doc li { margin-bottom: 6px; }
+.cv-doc .signature { margin: 18px 0 8px auto; width: max-content; max-width: 70%; }
+.cv-doc .signature span { display: block; }
+.cv-blanc { padding: 0 4px; border-radius: 3px; background: var(--voile-attention); color: var(--attention-texte); border-bottom: 1.5px dashed var(--attention); }
+.cv-rediger { margin: 8px 0; padding: 8px 12px; border-radius: 8px; background: var(--voile-attention); font-size: 13px; color: var(--attention-texte); }
+@media (max-width: 1180px) { .cv-question { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 819px) {
-  div.segments.cr-onglets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  div.segments.cr-onglets button { min-height: 44px; }
-  .cr-champs, .cr-formulaire { grid-template-columns: minmax(0, 1fr); }
-  .cr-oublis li { grid-template-columns: minmax(0, 1fr); }
-  .cr-suite .btn, .cr-doc-ligne .btn, .cr-filtres button, div.segments.cr-reponse button { min-height: 44px; }
-  .cr-champ input, .cr-champ select, .cr-champ textarea, .cr-recherche input[type="text"] { min-height: 48px; font-size: calc(16px / var(--zoom, 1)); }
-  /* Chaque ligne devient un bloc, sans défilement de côté. */
-  table.cr-table, table.cr-table tbody { display: block; }
-  table.cr-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  table.cr-table tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
-  table.cr-table td, table.cr-table td.droite, table.cr-table td.actions-ligne { border: 0; padding: 0; text-align: left; white-space: normal; }
-  table.cr-table td:not(:first-child) { padding-left: 0 !important; }
-  table.cr-table td:first-child, table.cr-table td.entiere { grid-column: 1 / -1; }
-  table.cr-table td[data-nom]::before { content: attr(data-nom); display: block; font: 12px var(--sans); color: var(--muted); }
-  tr.cr-ouverte { border-bottom: 0 !important; } tr.cr-ouverte > td { background: none; }
-  tr.cr-detail { display: block !important; padding-top: 0 !important; }
-  .cr-encart { padding: 14px; } .cr-apercu { padding: 18px 16px; }
+  div.segments.cv-onglets button { min-height: 52px; padding: 4px 2px; font-size: 12px; }
+  .cv-onglets .nb { display: block; width: max-content; margin: 2px auto 0; }
+  .cv-champ { min-height: 48px; font-size: 16px; }
+  .cv-personne { grid-template-columns: minmax(0, 1fr) 44px; }
+  .cv-personne > *, .cv-personne .large { grid-column: 1 / -1; }
+  .cv-personne > .nom { grid-column: 1; grid-row: 1; }
+  .cv-personne > .retirer { grid-column: 2; grid-row: 1; }
+  .cv-filtres button { min-height: 44px; }
+  .cv-doc { padding: 16px; }
+  .cv-suite .btn { width: 100%; margin-left: 0; }
+  table.cv-table, table.cv-table > tbody { display: block; }
+  table.cv-table > thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  table.cv-table > tbody > tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+  table.cv-table > tbody > tr > td { border: 0; padding: 0; text-align: left; }
+  table.cv-table > tbody > tr > td.plein { grid-column: 1 / -1; }
+  table.cv-table > tbody > tr > td[data-nom]::before { content: attr(data-nom); display: block; font: 12px var(--sans); color: var(--muted); }
+  table.cv-table > tbody > tr.cv-detail { display: block; padding: 0; }
+  tr.cv-detail > td { display: block; }
 }
 </style>
 </head>
@@ -151,109 +153,87 @@ div.segments.cr-reponse button { flex: 1 1 0; white-space: nowrap; padding: 0 12
     <h1>Conventions <em>réglementées</em></h1>
     <p class="lead">Retrouvez dans la comptabilité les opérations passées avec les dirigeants, les associés et leurs sociétés, puis triez-les pour le rapport spécial.</p>
     <details class="mode-emploi"><summary class="btn ghost">Comment ça marche</summary>
-      <section><h2>Le principe</h2><p>Une convention passée avec un dirigeant, un associé ou une société qui leur est liée se déclare aux associés, sauf si elle est courante et conclue à des conditions normales.</p></section>
-      <section><h2>Les étapes</h2><ol><li>Ouvrez la comptabilité dans le menu et saisissez les personnes : dirigeants, associés, leurs sociétés, leurs proches.</li><li>Parcourez les opérations trouvées et complétez ce que la comptabilité ne montre pas.</li><li>Répondez aux questions pour chaque opération. Elles s'arrêtent dès que le classement est connu.</li><li>Téléchargez le rapport spécial, à relire avant signature.</li></ol></section>
-      <section><h2>Rien n'est conclu à votre place</h2><p>Les réponses proposées restent à vérifier. Une opération n'est jamais déclarée libre sans votre réponse et un motif écrit, et « aucune convention » ne s'écrit que si tout est trié.</p></section>
+      <section><h2>Le principe</h2><p>L'outil cherche les noms et les comptes sensibles, puis pose jusqu'à cinq questions par opération. Il propose, vous tranchez : aucune opération n'est classée « libre » sans votre décision et son motif.</p></section>
+      <section><h2>Les étapes</h2><ol><li>Saisissez la société et les personnes à rechercher. Ouvrez la comptabilité dans le menu.</li><li>Parcourez les opérations trouvées et répondez aux quatre questions sur ce que la comptabilité ne montre pas.</li><li>Triez chaque opération.</li><li>Téléchargez le rapport spécial et la fiche interne.</li></ol></section>
+      <section><h2>Sans comptabilité</h2><p>« Ajouter une convention » permet de décrire une convention à la main : un contrat qui vient d'être signé, une caution, un prêt gratuit.</p></section>
+      <section><h2>Ce que l'outil n'écrit pas</h2><p>« Aucune convention » n'apparaît jamais tant qu'une ligne reste à trancher, ou tant qu'une question reste sans réponse.</p></section>
     </details>
 
-    <div class="segments cr-onglets" id="onglets" role="group" aria-label="Étapes"></div>
+    <div class="segments cv-onglets" id="onglets" role="group" aria-label="Étapes"></div>
 
-    <div class="cr-onglet" id="ongletPersonnes">
-      <section class="panel" id="cadreSociete">
-        <p class="eyebrow">01 — La société</p>
-        <div class="lecteur-depot" id="depot" hidden><input id="fichier" class="lecteur-fichier" type="file" accept=".txt,.csv,.tsv,.cds,text/plain"></div>
-        <div class="lecteur-depot" id="depotN1" hidden><input id="fichierN1" type="file" accept=".txt,.csv,.tsv,text/plain"></div>
-        <div class="lecteur-suivi"><p class="lecteur-etat" id="etatLecture" role="status"></p></div>
-        <div class="cr-champs">
-          <div>
-            <div class="champ" id="champSiren"><label for="siren">SIREN<span class="aide">Remplit la société et les dirigeants</span></label><input id="siren" type="text" inputmode="numeric" autocomplete="off"></div>
-            <div class="champ"><label for="societe">Dénomination</label><input id="societe" type="text" value="OPTIQUE DES TILLEULS"></div>
-            <div class="champ"><label for="forme">Forme<span class="aide">Fixe les personnes visées</span></label>
-              <select id="forme"><option value="sarl">SARL</option><option value="sarlu">SARL à associé unique (EURL)</option><option value="sas">SAS</option><option value="sasu">SASU</option><option value="sci">SCI</option><option value="sc">Autre société civile</option></select></div>
-          </div>
-          <div>
-            <div class="champ"><label for="cloture">Date de clôture</label><input id="cloture" type="text" inputmode="numeric" placeholder="JJ/MM/AAAA" value="31/12/2025"></div>
-            <div class="champ"><label for="dateAG">Date de l'assemblée<span class="aide">Reprise dans le titre du rapport</span></label><input id="dateAG" type="text" inputmode="numeric" placeholder="JJ/MM/AAAA" value="30/06/2026"></div>
-            <div class="champ"><label for="capital">Capital social<span class="aide">En euros</span></label><input id="capital" type="text" inputmode="decimal" value="8 000"></div>
-            <div class="champ"><label for="cac">Commissaire aux comptes<span class="aide">Le rapport spécial lui revient</span></label><input id="cac" type="checkbox" class="bascule" role="switch"></div>
-          </div>
+    <div class="cv-etape" id="etape0">
+      <div class="grille">
+        <div class="colonne">
+          <section class="panel">
+            <p class="eyebrow">01 — La société</p>
+            <div class="lecteur-depot" id="depot" hidden><input id="fichier" class="lecteur-fichier" type="file" accept=".txt,.csv,.tsv,.cds,text/plain"></div>
+            <div class="lecteur-depot" id="depotN1" hidden><input id="fichierN1" type="file" accept=".txt,.csv,.tsv,text/plain"></div>
+            <div class="lecteur-suivi"><p class="lecteur-etat" id="etatLecture" role="status"></p></div>
+            <div class="champ"><label for="siren">SIREN<span class="aide">Remplit la société et le dirigeant</span></label><input id="siren" type="text" inputmode="numeric" autocomplete="off"></div>
+            <div class="champ"><label for="dossier">Dénomination</label><input id="dossier" type="text" autocomplete="off"><input id="societe" type="hidden"></div>
+            <div class="champ"><label for="forme">Forme<span class="aide">Fixe les personnes visées</span></label><select id="forme" data-natif></select></div>
+            <div class="champ"><label for="cloture">Date de clôture</label><input id="cloture" type="date"></div>
+            <div class="champ"><label for="capital">Capital<span class="aide">En euros, pour l'en-tête</span></label><input id="capital" type="text" inputmode="numeric" autocomplete="off"></div>
+            <div class="champ"><label for="dateAG">Date de l'assemblée</label><input id="dateAG" type="date"></div>
+            <div class="champ"><label for="cac">Commissaire aux comptes<span class="aide">Le rapport lui revient alors</span></label><input id="cac" type="checkbox" class="bascule" role="switch"></div>
+          </section>
         </div>
-        <div class="message" id="messageSociete" hidden></div>
-      </section>
-      <section class="panel" id="cadrePersonnes">
-        <div class="barre"><p class="eyebrow">02 — Les personnes à rechercher</p><span class="cr-compte" id="nbPersonnes"></span></div>
-        <table class="cr-table" id="tablePersonnes"><thead><tr><th>Personne</th><th>Qualité</th><th>Noms recherchés</th><th>Origine</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody id="personnes"></tbody></table>
-        <div class="vide" id="videPersonnes" hidden>Aucune personne. Ajoutez les dirigeants, les associés et leurs sociétés.</div>
-        <div id="messagesPersonnes"></div>
-        <div class="cr-suite" id="ajouts"></div>
-        <div id="fichePersonne"></div>
-        <div class="cr-suite fin"><span class="cr-compte" id="aideRecherche" role="status"></span><button class="btn grand" id="rechercher" type="button">Rechercher dans la comptabilité</button></div>
-      </section>
+        <div class="colonne">
+          <section class="panel" id="cadrePersonnes"></section>
+        </div>
+      </div>
+      <div class="cv-suite" id="suite0"></div>
     </div>
-
-    <div class="cr-onglet" id="ongletOperations" hidden>
-      <section class="panel">
-        <div class="barre"><p class="eyebrow">03 — Les opérations trouvées</p><span class="cr-compte" id="nbOperations"></span></div>
-        <form class="cr-recherche" id="recherche">
-          <label class="cr-champ"><span>Chercher une autre écriture</span><input type="text" autocomplete="off" placeholder="Exemple : loyer tilleuls"></label>
-          <label class="cr-case"><input type="checkbox">Mot entier</label>
-          <button class="btn ghost" type="submit">Chercher</button>
-        </form>
-        <div id="resultats" role="status"></div>
-        <div class="cr-filtres" id="filtresOperations" role="group" aria-label="Filtrer les opérations"></div>
-        <table class="cr-table" id="tableOperations"><thead><tr><th>Personne et opération</th><th>Compte</th><th class="droite">Écritures</th><th class="droite">N, HT</th><th class="droite">N-1, HT</th><th>Classement</th></tr></thead><tbody id="operations"></tbody></table>
-        <div class="vide" id="videOperations" hidden></div>
-      </section>
-      <section class="panel" id="cadreOublis">
-        <p class="eyebrow">04 — Ce que la comptabilité ne montre pas</p>
-        <p class="aide-bloc">À demander au client. Un « Oui » appelle une convention à décrire ci-dessous.</p>
-        <ul class="cr-oublis" id="oublis"></ul>
-        <div class="cr-suite"><button class="btn ghost" id="ajouterConvention" type="button">Ajouter une convention</button></div>
-        <div id="ficheConvention"></div>
-      </section>
-      <div class="cr-suite fin"><button class="btn ghost" type="button" data-vers="Personnes">Revenir aux personnes</button><button class="btn grand" type="button" data-vers="Tri">Trier les opérations</button></div>
+    <div class="cv-etape" id="etape1" hidden>
+      <section class="panel" id="cadreOperations"></section>
+      <section class="panel" id="cadreOublis"></section>
+      <div class="cv-suite" id="suite1"></div>
     </div>
-
-    <div class="cr-onglet" id="ongletTri" hidden>
-      <section class="panel">
-        <div class="barre"><p class="eyebrow">05 — Les opérations à trier</p><span class="cr-compte" id="resteTri" role="status"></span></div>
-        <div class="vide" id="videTri" hidden>Aucune opération à trier.</div>
-        <div class="cr-tri" id="tri"><ul class="cr-liste" id="listeTri"></ul><div class="cr-encart" id="panneauTri"></div></div>
-      </section>
-      <div class="cr-suite fin"><button class="btn ghost" type="button" data-vers="Operations">Revenir aux opérations</button><button class="btn grand" type="button" data-vers="Documents">Préparer les documents</button></div>
+    <div class="cv-etape" id="etape2" hidden>
+      <div class="grille">
+        <section class="panel" id="cadreListe"></section>
+        <section class="panel cv-tri" id="cadreTri"></section>
+      </div>
+      <div class="cv-suite" id="suite2"></div>
     </div>
-
-    <div class="cr-onglet" id="ongletDocuments" hidden>
-      <div class="cr-docs">
+    <div class="cv-etape" id="etape3" hidden>
+      <div class="grille">
         <div class="colonne">
           <section class="panel">
             <p class="eyebrow">06 — Résultat du tri</p>
-            <div class="cr-pastilles" id="resultatTri"></div>
-            <div class="cr-messages" id="messagesDocs"></div>
+            <div class="cv-compte" id="compteurs"></div>
+            <ul class="alertes" id="alertes" role="status"></ul>
+            <div id="votes"></div>
           </section>
           <section class="panel">
-            <div class="barre"><p class="eyebrow">07 — Les documents</p><span class="etat" id="etatDocs" role="status"></span></div>
-            <div class="cr-doc-ligne"><div><strong id="nomRapport">Rapport spécial</strong><small class="cr-petit" id="aideRapport">Pour l'assemblée, à relire avant signature</small></div><div><button class="btn ghost" id="word" type="button">Word</button><button class="btn ghost" id="pdfRapport" type="button">PDF</button></div></div>
-            <div class="cr-doc-ligne"><div><strong>Fiche interne</strong><small class="cr-petit">Réponses, motifs et écritures ; ne part pas chez le client</small></div><div><button class="btn ghost" id="pdf" type="button">PDF</button></div></div>
-            <div class="cr-doc-ligne"><div><strong>Message au client</strong><small class="cr-petit">Demande des contrats et des conditions</small></div><div><button class="btn ghost" id="copierMessage" type="button">Copier</button></div></div>
-            <div class="cr-doc-ligne"><div><strong>Juridique annuel</strong><small class="cr-petit">Une ligne par convention, à coller dans « Autres conventions »</small></div><div><button class="btn ghost" id="copierLignes" type="button">Copier</button></div></div>
+            <p class="eyebrow">07 — Les documents</p>
+            <p class="cv-aide" id="blocage" role="status"></p>
+            <div class="cv-doc-ligne"><strong id="nomRapport">Rapport spécial</strong><span class="cv-sous">Pour le client, sans marque du site</span>
+              <div class="cv-ajouts"><button class="btn ghost" id="word" type="button">Word</button><button class="btn ghost" id="pdfRapport" type="button">PDF</button></div></div>
+            <div class="cv-doc-ligne"><strong>Fiche interne</strong><span class="cv-sous">Réponses, motifs et écritures ; ne part pas chez le client</span>
+              <div class="cv-ajouts"><button class="btn ghost" id="pdf" type="button">PDF</button></div></div>
+            <div class="cv-doc-ligne"><strong>Message au client</strong><span class="cv-sous">Contrats à fournir et points en suspens</span>
+              <div class="cv-ajouts"><button class="btn ghost" id="copierMessage" type="button">Copier</button></div></div>
+            <div class="cv-doc-ligne"><strong>Juridique annuel</strong><span class="cv-sous">Une ligne par convention, à coller dans « Autres conventions ». Les comptes courants y sont déjà repris.</span>
+              <div class="cv-ajouts"><button class="btn ghost" id="copierLignes" type="button">Copier les lignes</button></div></div>
+            <p class="etat" id="etatDoc" role="status"></p>
           </section>
-          <section class="panel"><p class="eyebrow">08 — Références</p><ul id="refs"></ul><p class="message alerte" id="reserve"></p></section>
         </div>
         <section class="panel">
-          <div class="barre"><p class="eyebrow">Aperçu</p><span class="cr-compte" id="nbReprises"></span></div>
-          <div class="cr-apercu" id="apercu"></div>
+          <div class="barre"><p class="eyebrow">Aperçu</p><span class="etat" id="etatApercu"></span></div>
+          <div class="cv-doc" id="doc"></div>
         </section>
       </div>
-      <div class="cr-suite fin"><button class="btn ghost" type="button" data-vers="Tri">Revenir au tri</button><button class="btn grand" id="versDossier" type="button">Enregistrer dans Mes dossiers</button></div>
+      <section class="panel"><p class="eyebrow">08 — Références</p><p class="cv-aide">Les règles de l'outil viennent d'une étude de février 2014. Les articles ci-dessous ont pu changer depuis : à vérifier sur Légifrance avant de signer le rapport.</p><ul id="refs"></ul></section>
+      <div class="cv-suite" id="suite3"></div>
     </div>
   </div>
 </main>
 
 <footer class="site-footer">
   <div class="conteneur">
-    <span>Le rapport reste à relire et à signer par le dirigeant.</span>
-    <span>Calcul effectué dans votre navigateur : vos saisies ne sont jamais envoyées. Seul le SIREN part vers l'annuaire public.</span>
+    <span>L'outil propose, le professionnel tranche.</span>
+    <span>Calcul effectué dans votre navigateur. Seul le SIREN part vers l'annuaire public, pour remplir la société.</span>
   </div>
 </footer>
 </div>
@@ -262,599 +242,743 @@ div.segments.cr-reponse button { flex: 1 1 0; white-space: nowrap; padding: 0 12
 <script src="pdf.js"></script>
 <script src="docx.js"></script>
 <script src="fec-moteur.js"></script>
-<script src="coherence-fec-moteur.js"></script>
 <script src="recherche-moteur.js"></script>
+<script src="coherence-fec-moteur.js"></script>
 <script src="conventions-moteur.js"></script>
 <script>
 (function () {
   "use strict";
-  var M = window.MiniOutils, $ = M.$, F = window.MoteurFec, CF = window.MoteurCoherenceFec, S = window.MoteurRecherche, C = window.MoteurConventions;
-  // e : état enregistré dans le dossier (personnes, relevé, réponses). lus : comptabilité ouverte, jamais enregistrée.
-  var e = null, lus = { n: null, p: null }, conclusion = null, onglet = "Personnes", ouverte = "", choisie = "", filtre = "";
-  var ONGLETS = [["Personnes", "Personnes"], ["Operations", "Opérations"], ["Tri", "Tri"], ["Documents", "Documents"]];
-  var EXPLICATIONS = {
-    champ: "La personne n'est pas visée. Rien à écrire au rapport.", interdite: "Opération interdite. À régulariser, aucune approbation ne la couvre.",
-    hors: "Rémunération de mandat décidée par les associés. Pas de rapport.", reglementee: "À inscrire au rapport spécial et à soumettre aux associés.",
-    libre: "Opération courante à des conditions normales. Le motif reste dans la fiche interne.",
-    trancher: "Répondez aux questions. Tant qu'une ligne reste à trancher, « aucune convention » ne peut pas être écrit." };
-  // Rôles proposés à la saisie : ce qu'ils disent au moteur.
-  var ROLES = [["da", "Dirigeant et associé", "physique", 1, 1], ["d", "Dirigeant", "physique", 1, 0], ["a", "Associé", "physique", 0, 1], ["p", "Proche d'un dirigeant ou d'un associé", "physique", 0, 0],
-    ["sl", "Société liée à un dirigeant ou à un associé", "societe", 0, 0], ["sa", "Société associée", "societe", 0, 1], ["sd", "Société dirigeante", "societe", 1, 0], ["sda", "Société dirigeante et associée", "societe", 1, 1]];
-  function roleDe(p) { return ROLES.filter(function (r) { return r[2] === p.type && !!r[3] === !!p.dirigeant && !!r[4] === !!p.associe; })[0]; }
+  var M = window.MiniOutils, $ = M.$, F = window.MoteurFec, CF = window.MoteurCoherenceFec, C = window.MoteurConventions, S = window.MoteurRecherche;
+  // E : travail en cours, enregistré dans le dossier (relevé compris). La comptabilité (lus : exercice N et N-1) ne l'est pas.
+  var E, lus = { n: null, p: null }, onglet = 0, filtre = "", choisi = "", ouvertes = {}, recherche = null, dernier = null, MAX = 12;
+  function neuf() { return { exemple: false, lu: false, siren: "", nom: "", avecP: false, ex: null, personnes: [], auto: [], manuelles: [], attributions: {}, finies: {}, reponses: {}, textes: {}, bases: {}, motifs: {}, oubli: ["", "", "", ""], suite: 1 }; }
 
-  function el(nom, classe, texte) { var x = document.createElement(nom); if (classe) x.className = classe; if (texte != null) x.textContent = texte; return x; }
-  function bouton(texte, classe, faire, nom) { var b = el("button", classe, texte); b.type = "button"; if (nom) b.setAttribute("aria-label", nom); b.addEventListener("click", faire); return b; }
-  function pluriel(n, un, des) { return n + " " + (n > 1 ? des : un); }
-  function message(texte, genre, titre) { var m = el("p", "message" + (genre ? " " + genre : "")), s = el("span"); m.innerHTML = M.icone(genre ? "alerte" : "info", 18); if (titre) s.appendChild(el("strong", "", titre + " ")); s.appendChild(document.createTextNode(texte)); m.appendChild(s); return m; }
-  function pastille(k) { return el("span", "cr-pastille " + k, C.CLASSES[k]); }
-  function neuf() { return { exemple: false, personnes: [], ops: [], manuelles: [], reponses: {}, textes: {}, motifs: {}, attrib: {}, relire: {}, oubli: ["", "", "", ""], lu: false, avecN1: false, nom: "", siren: "", fin: null, debut: null, perime: false, suivant: 1 }; }
-  function personne(id) { return e.personnes.filter(function (p) { return p.id === id; })[0]; }
-  function operation(cle) { return ops().filter(function (o) { return o.cle === cle; })[0]; }
-  function ops() { return e.ops.concat(e.manuelles); }
-  function forme() { return $("forme").value || "sarl"; }
-  // Nom d'une opération : sa personne, sinon le tiers ou le compte.
-  function nomOp(o) { var p = personne(o.personne); return p ? p.nom : o.tiers.length === 1 ? o.tiers[0] : o.tiers.length ? pluriel(o.tiers.length, "tiers", "tiers") + " à identifier" : o.candidats.length ? "Personne à préciser" : "Compte " + o.comptes.join(", "); }
-  function longue(t) {
-    var d = F.lireDate(t), MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
-    return d ? (d.j === 1 ? "1er" : d.j) + " " + MOIS[d.m - 1] + " " + d.a : String(t || "").trim();
-  }
-  // Ce que le moteur conclut. Une convention saisie à la main porte ses conditions dans sa phrase.
-  function dossier() {
-    var textes = Object.assign({}, e.textes);
-    e.manuelles.forEach(function (o) { if (!textes[o.cle] && o.precision) textes[o.cle] = C.phrase(o, e.personnes, forme(), o.precision); });
-    return { forme: forme(), personnes: e.personnes, ops: ops(), reponses: e.reponses, textes: textes, motifs: e.motifs, oubli: e.oubli, societe: $("societe").value.trim(), cloture: longue($("cloture").value), dateAG: longue($("dateAG").value), capital: $("capital").value.trim(), cac: $("cac").checked, lu: e.lu };
-  }
-  function ligneDe(cle) { return conclusion.lignes.filter(function (x) { return x.op.cle === cle; })[0]; }
-
-  // ---------- Mise à jour ----------
-  // Le curseur revient sur le même réglage après un nouveau dessin (attribut data-f).
-  function maj() {
-    var a = document.activeElement, f = a && a.getAttribute && a.getAttribute("data-f");
-    conclusion = C.conclut(dossier());
-    rendOnglets(); rendPersonnes(); rendOperations(); rendTri(); rendDocuments();
-    if (f) { var n = Array.prototype.filter.call(document.querySelectorAll("[data-f]"), function (x) { return x.getAttribute("data-f") === f && x.offsetParent; })[0]; if (n) n.focus({ preventScroll: true }); }
-  }
-  // Pendant la frappe d'un texte, sans redessiner le cadre où l'on écrit.
-  function majTexte() { conclusion = C.conclut(dossier()); rendOnglets(); rendListeTri(); rendDocuments(); }
-  function va(nom) {
-    if (nom !== "Personnes" && e.perime) relance();
-    onglet = nom; maj();
-    $("onglets").scrollIntoView({ block: "nearest" });
-  }
-  function rendOnglets() {
-    var z = $("onglets"); z.textContent = "";
-    ONGLETS.forEach(function (o) {
-      var n = { Personnes: e.personnes.length, Operations: ops().length, Tri: conclusion.nb.trancher }[o[0]], b = bouton(o[1] + (n && o[0] !== "Tri" ? " (" + n + ")" : n ? " (" + n + " à trancher)" : ""), "", function () { va(o[0]); });
-      b.setAttribute("aria-pressed", String(o[0] === onglet)); b.setAttribute("data-f", "onglet" + o[0]);
-      z.appendChild(b);
-      $("onglet" + o[0]).hidden = o[0] !== onglet;
-    });
-  }
-
-  // ---------- 01 et 02 : société, personnes ----------
-  var fiche = null;   // personne en cours de saisie
-  function rendPersonnes() {
-    var ms = $("messageSociete"), t = e.exemple ? "Exemple fictif : ouvrez une comptabilité dans le menu pour travailler sur votre dossier." : !e.lu ? "Ouvrez une comptabilité dans le menu, puis saisissez les personnes à y rechercher." : "";
-    ms.hidden = !t; ms.textContent = ""; if (t) { ms.innerHTML = M.icone("info", 18); ms.appendChild(el("span", "", t)); }
-    $("nbPersonnes").textContent = pluriel(e.personnes.length, "personne", "personnes");
-    var corps = $("personnes"); corps.textContent = "";
-    $("tablePersonnes").hidden = !e.personnes.length; $("videPersonnes").hidden = !!e.personnes.length;
-    e.personnes.forEach(function (p) {
-      var tr = el("tr"), td = el("td"), lien = personne(p.lien), v = C.visee(p, e.personnes, forme());
-      td.appendChild(el("strong", "", (p.civ ? p.civ + " " : "") + p.nom));
-      if (p.associe) td.appendChild(el("small", "", p.part != null ? String(p.part).replace(".", ",") + " % des " + C.FORMES[forme()].titres : "Part non saisie"));
-      tr.appendChild(td);
-      td = el("td", "", (roleDe(p) || ["", ""])[1].replace(" d'un dirigeant ou d'un associé", "").replace(" à un dirigeant ou à un associé", "")); td.setAttribute("data-nom", "Qualité");
-      if (!p.dirigeant && !p.associe) td.appendChild(el("small", "", lien ? (p.type === "societe" ? "à " : "de ") + lien.nom : "Lien à préciser"));
-      if (v === "n") td.appendChild(el("small", "", "Non visée : 10 % des droits de vote au plus"));
-      tr.appendChild(td);
-      td = el("td", "", C.variantes(p).join(", ")); td.setAttribute("data-nom", "Noms recherchés"); tr.appendChild(td);
-      td = el("td", "", p.origine || "Saisie"); td.setAttribute("data-nom", "Origine"); tr.appendChild(td);
-      td = el("td", "actions-ligne");
-      var mod = bouton("Modifier", "btn ghost petit", function () { ouvreFiche(Object.assign({}, p)); }, "Modifier " + p.nom); mod.setAttribute("data-f", "mod" + p.id);
-      td.appendChild(mod); td.appendChild(document.createTextNode(" "));
-      td.appendChild(bouton("Retirer", "btn ghost petit danger", function () { retire(p); }, "Retirer " + p.nom));
-      tr.appendChild(td); corps.appendChild(tr);
-    });
-    var zm = $("messagesPersonnes"), noms = {}; zm.textContent = "";
-    e.personnes.forEach(function (p) { var f = C.famille(p); if (f) (noms[S.simple(f)] = noms[S.simple(f)] || []).push(p); });
-    Object.keys(noms).forEach(function (k) { var l = noms[k]; if (l.length > 1) zm.appendChild(message("« " + C.famille(l[0]) + " » désigne " + l.map(function (p) { return p.nom; }).join(" et ") + ". Une écriture qui ne cite que ce nom reste à attribuer.", "alerte", "Nom courant.")); });
-    $("aideRecherche").textContent = e.perime && !lus.n && !e.exemple && e.lu ? "Ouvrez à nouveau la comptabilité pour relancer la recherche." : e.perime && lus.n ? "Les personnes ont changé : la recherche sera relancée." : "";
-    $("rechercher").disabled = !lus.n;
-  }
-  function ajout(type, role) { return { id: "", civ: "", nom: "", type: type, dirigeant: !!role[3], associe: !!role[4], part: null, lien: "", variantes: "", origine: "Saisie" }; }
-  [["Ajouter une personne", "da"], ["Ajouter une société", "sl"], ["Ajouter un proche", "p"]].forEach(function (x) {
-    var r = ROLES.filter(function (y) { return y[0] === x[1]; })[0];
-    $("ajouts").appendChild(bouton(x[0], "btn ghost", function () { ouvreFiche(ajout(r[2], r)); }));
-  });
-  function champ(nom, saisie, classe) { var l = el("label", "cr-champ" + (classe ? " " + classe : "")); l.appendChild(el("span", "", nom)); l.appendChild(saisie); return l; }
-  function texteSaisi(v, indice) { var i = el("input"); i.type = "text"; i.autocomplete = "off"; i.value = v || ""; if (indice) i.placeholder = indice; return i; }
-  function choix(nom, options, v) { var s = el("select"); s.setAttribute("aria-label", nom); options.forEach(function (o) { var x = el("option", "", o[1]); x.value = o[0]; s.appendChild(x); }); s.value = v; if (s.selectedIndex < 0) s.selectedIndex = 0; return s; }
-  function ouvreFiche(p) { fiche = p; rendFiche(); var i = $("fichePersonne").querySelector(".cr-nom"); if (i) { i.focus(); i.closest(".cr-encart").scrollIntoView({ block: "nearest" }); } }
-  function rendFiche() {
-    var z = $("fichePersonne"); z.textContent = "";
-    if (!fiche) return;
-    var p = fiche, soc = p.type === "societe", f = el("form", "cr-encart plein"), g = el("div", "cr-formulaire");
-    f.appendChild(el("h3", "", p.id ? "Modifier " + p.nom : soc ? "Ajouter une société" : "Ajouter une personne"));
-    var nom = texteSaisi(p.nom, soc ? "Exemple : SCI LES TILLEULS" : "Prénom NOM"); nom.classList.add("cr-nom");
-    var civ = choix("Civilité", [["", "Non précisée"], ["Madame", "Madame"], ["Monsieur", "Monsieur"]], p.civ || "");
-    var role = choix("Qualité", ROLES.filter(function (r) { return r[2] === p.type; }).map(function (r) { return [r[0], r[1]]; }), (roleDe(p) || ROLES[0])[0]);
-    var part = texteSaisi(p.part == null ? "" : String(p.part).replace(".", ","), "Exemple : 60"); part.inputMode = "decimal";
-    var autres = e.personnes.filter(function (x) { return x.id !== p.id; }), lien = choix("Liée à", [["", "À préciser"]].concat(autres.map(function (x) { return [x.id, x.nom]; })), p.lien || "");
-    var vari = texteSaisi(p.variantes, "Séparés par une virgule"), erreur = el("p", "cr-petit"); erreur.setAttribute("role", "alert");
-    g.appendChild(champ(soc ? "Dénomination" : "Prénom et nom", nom));
-    if (!soc) g.appendChild(champ("Civilité", civ));
-    g.appendChild(champ("Qualité", role));
-    var cPart = champ("Part du capital et des votes, en %", part), cLien = champ(soc ? "Société de" : "Proche de", lien);
-    g.appendChild(cPart); g.appendChild(cLien);
-    g.appendChild(champ("Autres noms à rechercher, en plus des variantes automatiques", vari, "large"));
-    var suit = function () { var r = ROLES.filter(function (x) { return x[0] === role.value; })[0]; cPart.hidden = !r[4]; cLien.hidden = !!r[3] || !!(r[4] && !soc); };
-    role.addEventListener("change", suit); suit();
-    f.appendChild(g); f.appendChild(erreur);
-    var s = el("div", "cr-suite"), ok = el("button", "btn", p.id ? "Enregistrer la personne" : "Ajouter"); ok.type = "submit";
-    s.appendChild(ok); s.appendChild(bouton("Annuler", "btn ghost", function () { fiche = null; rendFiche(); })); f.appendChild(s);
-    f.addEventListener("submit", function (ev) {
-      ev.preventDefault();
-      var r = ROLES.filter(function (x) { return x[0] === role.value; })[0], n = nom.value.trim().replace(/\s+/g, " "), v = part.value.trim() ? parseFloat(part.value.replace(",", ".").replace(/[\s%]/g, "")) : null;
-      var doublon = autres.some(function (x) { return S.simple(x.nom) === S.simple(n); });
-      erreur.textContent = !n ? "Saisissez un nom." : doublon ? "Cette personne est déjà dans la liste." : r[4] && v != null && !(v >= 0 && v <= 100) ? "La part doit être comprise entre 0 et 100." : "";
-      if (erreur.textContent) return;
-      var neuve = { id: p.id || "p" + (e.suivant++), civ: soc ? "" : civ.value, nom: n, type: p.type, dirigeant: !!r[3], associe: !!r[4], part: r[4] ? v : null, lien: cLien.hidden ? "" : lien.value, variantes: vari.value.trim(), origine: p.origine };
-      if (p.id) e.personnes = e.personnes.map(function (x) { return x.id === p.id ? neuve : x; }); else e.personnes.push(neuve);
-      e.perime = true; fiche = null; rendFiche(); maj(); signale();
-      var b = document.querySelector('[data-f="mod' + neuve.id + '"]'); if (b) b.focus();
-    });
-    z.appendChild(f);
-  }
-  function retire(p) {
-    var avant = lisEtat();
-    e.personnes = e.personnes.filter(function (x) { return x.id !== p.id; });
-    e.personnes.forEach(function (x) { if (x.lien === p.id) x.lien = ""; });
-    ops().forEach(function (o) { if (o.personne === p.id) o.personne = ""; o.candidats = o.candidats.filter(function (i) { return i !== p.id; }); });
-    Object.keys(e.attrib).forEach(function (k) { if (e.attrib[k] === p.id) delete e.attrib[k]; });
-    e.perime = true; maj(); signale();
-    M.annulable(p.nom + " n'est plus recherché dans la comptabilité.", function () { e = avant; maj(); signale(); }, "Personne remise.");
-  }
-  // Un changement fait par bouton compte comme une saisie (dossier « non sauvegardé »).
-  function signale() { $("contenu").dispatchEvent(new Event("input", { bubbles: true })); }
-  $("rechercher").addEventListener("click", function () { relance(); va("Operations"); });
-
-  // ---------- Recherche dans la comptabilité ----------
-  function exercice() { return e.debut && e.fin ? { debut: e.debut, fin: e.fin } : CF.exercice(lus.n, lus.p); }
-  // Nouveau relevé. Les réponses suivent leur opération ; une phrase rédigée dont le montant a changé est à relire.
-  function relance() {
-    if (!lus.n) return;
-    var avant = {}; e.ops.forEach(function (o) { avant[o.cle] = o; });
-    var ex = exercice();
-    e.ops = C.releve(lus.n, lus.p, ex, e.personnes);
-    e.debut = ex.debut; e.fin = ex.fin; e.lu = true; e.avecN1 = !!lus.p; e.perime = false;
-    e.ops.forEach(function (o) {
-      var a = avant[o.cle];
-      if (e.attrib[o.cle] && personne(e.attrib[o.cle])) o.personne = e.attrib[o.cle];
-      if (a && e.textes[o.cle] && (a.montant !== o.montant || a.courant && o.courant && a.courant.cloture !== o.courant.cloture)) e.relire[o.cle] = true;
-    });
-    if (!operation(choisie)) choisie = "";
-    if (!operation(ouverte)) ouverte = "";
-  }
-
-  // ---------- 03 : opérations ----------
-  function montantPiste(texte, piste) { var b = el("button", "montant", texte); b.type = "button"; M.pisteCalcul(b, piste); return b; }
-  function posees(l) { return l.map(function (x, i) { return [x[1] < 0 ? "−" : i ? "+" : "", x[0], Math.abs(x[1])]; }); }
-  function pisteMontant(o) {
-    var titre = o.nature === "cc" ? "Intérêts de l'exercice" : "Montant de l'exercice, hors taxes", l;
-    if (o.nature === "cc") return { titre: titre, contexte: nomOp(o), texte: o.montant ? "Intérêts portés au crédit du compte courant : " + M.affiche(o.montant) + " €." : "Aucun intérêt porté à ce compte courant sur l'exercice." };
-    if (!o.lignes.length) return { titre: titre, contexte: nomOp(o), texte: "Aucune écriture sur l'exercice." };
-    if (o.lignes.length <= 12) l = o.lignes.map(function (x) { return [F.dateFr(x.date) + " " + x.libelle, x.montant]; });
-    else { var par = {}; o.lignes.forEach(function (x) { par[x.compte] = (par[x.compte] || 0) + x.montant; }); l = Object.keys(par).map(function (k) { return ["Écritures du " + k, par[k]]; }); }
-    return { titre: titre, contexte: nomOp(o), lignes: posees(l).concat([["=", titre, o.montant]]), note: "Charges et immobilisations : débit moins crédit. Produits : crédit moins débit." };
-  }
-  function pisteSolde(o) {
-    var c = o.courant;
-    return { titre: "Solde à la clôture", contexte: nomOp(o), lignes: [["", "Solde à l'ouverture", c.ouverture], ["+", "Apports", c.apports], ["+", "Intérêts", c.interets], ["−", "Retraits", c.retraits], ["=", "Solde à la clôture", c.cloture]], note: "Un solde négatif est dû par la personne à la société." };
-  }
-  var SUIVI = { nouvelle: "Nouvelle cette année", poursuivie: "Poursuivie", modifiee: "Poursuivie, montant différent", terminee: "Sans mouvement cette année" };
-  function rendOperations() {
-    var l = conclusion.lignes, zf = $("filtresOperations"), corps = $("operations");
-    $("nbOperations").textContent = pluriel(l.length, "opération", "opérations") + (e.debut && e.fin ? ", du " + F.dateFr(e.debut) + " au " + F.dateFr(e.fin) : "");
-    $("recherche").hidden = !lus.n;
-    if (filtre && !conclusion.nb[filtre]) filtre = "";
-    zf.textContent = "";
-    if (l.length) [["", "Toutes", l.length]].concat(["trancher", "reglementee", "interdite", "libre", "hors", "champ"].map(function (k) { return [k, { reglementee: "Réglementées", interdite: "Interdites", libre: "Libres" }[k] || C.CLASSES[k], conclusion.nb[k]]; }).filter(function (x) { return x[2]; })).forEach(function (x) {
-      var b = bouton(x[1] + " (" + x[2] + ")", "", function () { filtre = x[0]; maj(); }); b.setAttribute("aria-pressed", String(filtre === x[0])); b.setAttribute("data-f", "filtre" + x[0]); zf.appendChild(b);
-    });
-    corps.textContent = "";
-    $("tableOperations").hidden = !l.length; $("videOperations").hidden = !!l.length;
-    $("videOperations").textContent = e.lu ? "Aucune opération trouvée avec ces personnes. Vérifiez les noms recherchés, puis les questions ci-dessous." : "Ouvrez une comptabilité dans le menu, ou ajoutez une convention à la main ci-dessous.";
-    l.filter(function (x) { return !filtre || x.classe === filtre; }).forEach(function (x) {
-      var o = x.op, tr = el("tr", ouverte === o.cle ? "cr-ouverte" : ""), td = el("td"), cellule = function (nom, classe) { var t = el("td", classe || ""); t.setAttribute("data-nom", nom); tr.appendChild(t); return t; };
-      var b = bouton("", "cr-ligne", function () { ouverte = ouverte === o.cle ? "" : o.cle; maj(); });
-      b.appendChild(el("strong", "", nomOp(o)));
-      b.appendChild(el("small", "", C.NATURES[o.nature] + (o.manuelle ? ", saisie à la main" : o.rythme ? ", " + o.rythme : "") + (SUIVI[o.suivi] ? ". " + SUIVI[o.suivi] : "")));
-      b.setAttribute("aria-expanded", String(ouverte === o.cle)); b.setAttribute("data-f", "op" + o.cle);
-      td.appendChild(b); tr.appendChild(td);
-      cellule("Compte", "mono").textContent = o.comptes.join(", ") || "—";
-      cellule("Écritures", "droite").textContent = o.nb || "—";
-      td = cellule("N, HT", "droite");
-      if (o.manuelle) td.textContent = o.montant ? M.affiche(o.montant) : "—"; else td.appendChild(montantPiste(M.affiche(o.montant), pisteMontant(o)));
-      if (o.nature === "cc" && o.courant) { var s = el("small", "", "intérêts"); td.appendChild(s); var so = el("small", "", "solde "); if (o.manuelle) so.textContent += M.affiche(o.courant.cloture); else so.appendChild(montantPiste(M.affiche(o.courant.cloture), pisteSolde(o))); td.appendChild(so); }
-      td = cellule("N-1, HT", "droite");
-      if (o.avant == null) td.textContent = "—"; else td.appendChild(montantPiste(M.affiche(o.avant), { titre: "Montant de l'exercice précédent", contexte: nomOp(o), texte: "Même personne et même nature dans la comptabilité N-1 : " + M.affiche(o.avant) + " €." }));
-      cellule("Classement").appendChild(pastille(x.classe));
-      corps.appendChild(tr);
-      if (ouverte === o.cle) { var d = el("tr", "cr-detail"), c = el("td", "entiere"); c.colSpan = 6; c.appendChild(detail(x)); d.appendChild(c); corps.appendChild(d); }
-    });
-    M.navigationFleches(corps, ".a-piste");
-    rendOublis();
-  }
-  var toutes = {};   // opérations dont toutes les écritures sont affichées
-  function detail(x) {
-    var o = x.op, z = el("div", "cr-encart"), s = el("div", "cr-suite");
-    z.appendChild(el("h3", "", o.manuelle ? "Convention saisie à la main" : "Écritures de " + nomOp(o)));
-    if (!o.manuelle && !o.personne) attribution(o, z);
-    if (o.lignes.length) {
-      var t = el("table", "cr-table"), b = el("tbody"), n = toutes[o.cle] ? o.lignes.length : 3;
-      t.innerHTML = "<thead><tr><th>Date</th><th>Journal</th><th>Pièce</th><th>Libellé</th><th>Compte</th><th class=\"droite\">" + (o.nature === "cc" ? "Mouvement" : "Montant HT") + "</th></tr></thead>";
-      o.lignes.slice(0, n).forEach(function (l) {
-        var tr = el("tr");
-        [["Date", F.dateFr(l.date), "mono"], ["Journal", l.journal], ["Pièce", l.piece], ["Libellé", l.libelle, "entiere"], ["Compte", l.compte, "mono"], [o.nature === "cc" ? "Mouvement" : "Montant HT", M.affiche(l.montant), "droite"]].forEach(function (c) { var td = el("td", c[2] || "", c[1]); td.setAttribute("data-nom", c[0]); tr.appendChild(td); });
-        b.appendChild(tr);
-      });
-      t.appendChild(b); z.appendChild(t);
-      if (o.lignes.length > 3 && !toutes[o.cle]) s.appendChild(bouton("Afficher les " + o.lignes.length + " écritures", "btn ghost", function () { toutes[o.cle] = true; maj(); }));
-      if (lus.n && !e.exemple) s.appendChild(bouton("Ouvrir dans le Navigateur", "btn ghost", function () { var p = personne(o.personne); M.naviguerEcriture({ recherche: p ? p.nom : o.tiers.length === 1 ? o.tiers[0] : o.comptes[0] }); }));
-      z.appendChild(s);
-      z.appendChild(el("p", "cr-petit", "Le numéro de pièce permet de retrouver la facture."));
-    } else if (!o.manuelle) z.appendChild(el("p", "", "Aucune écriture sur l'exercice : " + M.affiche(o.avant || 0) + " € l'an dernier. Vérifiez si la convention est toujours en vigueur."));
-    if (!z.contains(s)) z.appendChild(s);
-    if (o.manuelle) { s.appendChild(bouton("Modifier", "btn ghost", function () { ouvreConvention(o); })); s.appendChild(bouton("Retirer", "btn ghost danger", function () { var avant = lisEtat(); e.manuelles = e.manuelles.filter(function (y) { return y.cle !== o.cle; }); ouverte = ""; maj(); signale(); M.annulable("Convention retirée.", function () { e = avant; maj(); signale(); }, "Convention remise."); })); }
-    s.appendChild(bouton("Trier cette opération", "btn", function () { choisie = o.cle; va("Tri"); }));
-    return z;
-  }
-  // Opération sans personne désignée : un tiers à ajouter, ou une personne de la liste à choisir.
-  function attribution(o, z) {
-    z.appendChild(el("p", "", o.candidats.length > 1 ? "Ces écritures citent plusieurs personnes : " + o.candidats.map(function (i) { return (personne(i) || {}).nom; }).filter(Boolean).join(", ") + ". Choisissez la bonne."
-      : o.candidats.length ? "Ces écritures ne citent qu'un nom de famille. Confirmez la personne." : "Aucune personne de la liste n'est citée. Si ce tiers est lié à un dirigeant ou à un associé, désignez-le."));
-    var s = el("div", "cr-suite");
-    if (o.tiers.length < 2 && e.personnes.length) {
-      var ordre = e.personnes.slice().sort(function (a, b) { return o.candidats.indexOf(b.id) - o.candidats.indexOf(a.id); });
-      var c = choix("Personne concernée", [["", "Attribuer à…"]].concat(ordre.map(function (p) { return [p.id, p.nom]; })), "");
-      c.addEventListener("change", function () { if (!c.value) return; e.attrib[o.cle] = c.value; o.personne = c.value; delete e.reponses[o.cle]; maj(); signale(); });
-      var l = champ("Personne concernée", c); l.style.minWidth = "260px"; s.appendChild(l);
-    }
-    o.tiers.slice(0, 8).forEach(function (t) { s.appendChild(bouton("Ajouter « " + t + " » aux personnes", "btn ghost", function () { var p = ajout("societe", ROLES[4]); p.nom = t; p.origine = "Comptabilité"; onglet = "Personnes"; maj(); ouvreFiche(p); })); });
-    if ((e.reponses[o.cle] || [])[0] !== "n") s.appendChild(bouton("Aucune personne visée", "btn ghost", function () { e.reponses[o.cle] = ["n", "", "", "", ""]; maj(); signale(); }));
-    z.appendChild(s);
-  }
-  $("recherche").addEventListener("submit", function (ev) {
-    ev.preventDefault();
-    var i = this.querySelectorAll("input"), q = i[0].value.trim(), z = $("resultats"), l = q ? C.cherche([lus.n, lus.p], q, i[1].checked) : [];
-    z.textContent = "";
-    if (!q) return;
-    var c = el("div", "cr-encart"), t = el("table", "cr-table"), b = el("tbody"); c.style.marginBottom = "18px";
-    c.appendChild(el("h3", "", l.length ? pluriel(l.length, "ligne trouvée", "lignes trouvées") + (l.length > 20 ? ", les 20 premières affichées" : "") : "Aucune écriture ne contient « " + q + " »."));
-    t.innerHTML = "<thead><tr><th>Date</th><th>Pièce</th><th>Libellé</th><th>Compte</th><th class=\"droite\">Débit</th><th class=\"droite\">Crédit</th><th><span class=\"sr-only\">Action</span></th></tr></thead>";
-    l.slice(0, 20).forEach(function (x) {
-      var tr = el("tr");
-      [["Date", F.dateFr(x.date), "mono"], ["Pièce", x.piece], ["Libellé", x.libelle + (x.auxLib ? " (" + x.auxLib + ")" : ""), "entiere"], ["Compte", x.compte, "mono"], ["Débit", x.debit ? M.affiche(x.debit) : "", "droite"], ["Crédit", x.credit ? M.affiche(x.credit) : "", "droite"]].forEach(function (k) { var td = el("td", k[2] || "", k[1]); td.setAttribute("data-nom", k[0]); tr.appendChild(td); });
-      var td = el("td", "actions-ligne");
-      td.appendChild(bouton("Reprendre", "btn ghost petit", function () { ouvreConvention({ nature: C.natureDe(x.compte, x.libelle) || "autre", personne: "", montant: /^[267]/.test(x.compte) ? Math.abs(x.debit - x.credit) : 0, precision: "", suivi: "nouvelle", comptes: [x.compte], lignes: [{ date: x.date, journal: x.journal, piece: x.piece, libelle: x.libelle, compte: x.compte, montant: /^7/.test(x.compte) ? x.credit - x.debit : x.debit - x.credit, ligne: x.ligne }] }); }, "Reprendre " + x.libelle + " dans une convention"));
-      tr.appendChild(td); b.appendChild(tr);
-    });
-    t.appendChild(b); if (l.length) c.appendChild(t);
-    var s = el("div", "cr-suite");
-    if (l.length && !e.exemple) s.appendChild(bouton("Ouvrir dans le Navigateur", "btn ghost", function () { M.naviguerEcriture({ recherche: q }); }));
-    s.appendChild(bouton("Fermer", "btn ghost", function () { z.textContent = ""; })); c.appendChild(s);
-    z.appendChild(c);
-  });
-
-  // ---------- 04 : ce que la comptabilité ne montre pas ----------
-  function reponse(nom, valeurs, v, cle, faire) {
-    var g = el("div", "segments cr-reponse"); g.setAttribute("role", "group"); g.setAttribute("aria-label", nom);
-    valeurs.forEach(function (x) { var b = bouton(x[1], "", function () { faire(x[0]); signale(); }); b.setAttribute("aria-pressed", String(v === x[0])); b.setAttribute("data-f", cle + x[0]); g.appendChild(b); });
+  // ---------- Petits outils ----------
+  function el(nom, classe, texte) { var e = document.createElement(nom); if (classe) e.className = classe; if (texte != null) e.textContent = texte; return e; }
+  // f : repère qui rend le curseur au même endroit après un nouveau dessin.
+  function bouton(texte, classe, f, faire) { var b = el("button", classe, texte); b.type = "button"; if (f) b.setAttribute("data-f", f); b.addEventListener("click", faire); return b; }
+  function pluriel(n, un, plusieurs) { return n + " " + (n > 1 ? plusieurs : un); }
+  function pilule(k) { return el("span", "cv-pilule " + k, k === "terminee" ? "Terminée" : C.CLASSES[k]); }
+  function message(genre, texte) { var m = el("div", "message " + (genre || "")), d = el("div"); m.innerHTML = M.icone(genre === "alerte" || genre === "erreur" ? "alerte" : "info", 18); d.appendChild(el("span", "", texte)); m.appendChild(d); m.corps = d; return m; }
+  function personne(id) { return E.personnes.filter(function (p) { return p.id === id; })[0]; }
+  function nombre(t) { var v = parseFloat(String(t).replace(/\s/g, "").replace(",", ".")); return isFinite(v) ? v : null; }
+  var MOIS = ["janvier", "février", "mars", "avril", "mai", "juin", "juillet", "août", "septembre", "octobre", "novembre", "décembre"];
+  function longue(d) { return d ? (d.j === 1 ? "1er" : d.j) + " " + MOIS[d.m - 1] + " " + d.a : ""; }
+  function forme() { return $("forme").value; }
+  function societe() { return $("dossier").value.trim().toUpperCase(); }
+  function segments(classe, nom, choix, valeur, f, faire) {
+    var g = el("div", "segments " + classe);
+    g.setAttribute("role", "group"); g.setAttribute("aria-label", nom);
+    choix.forEach(function (c) { var b = bouton(c[1], "", f + c[0], function () { faire(c[0]); }); b.setAttribute("aria-pressed", String(valeur === c[0])); g.appendChild(b); });
     return g;
   }
-  function rendOublis() {
-    var z = $("oublis"); z.textContent = "";
-    C.OUBLIS.forEach(function (q, i) {
-      var li = el("li"), t = el("div", "", q.t), manque = e.oubli[i] === "o" && !ops().some(function (o) { return o.nature === q.nature; });
-      if (q.nature === "cc") { var n = ops().filter(function (o) { return o.nature === "cc" && !o.montant; }).length; if (n) t.appendChild(el("small", "cr-petit", "La comptabilité montre " + pluriel(n, "compte courant", "comptes courants") + " sans intérêts.")); }
-      if (manque) { var b = bouton("Décrire la convention", "btn ghost petit", function () { ouvreConvention({ nature: q.nature, personne: "", montant: 0, precision: "", suivi: "nouvelle", comptes: [], lignes: [] }); }); b.style.marginTop = "8px"; t.appendChild(el("br")); t.appendChild(b); }
-      li.appendChild(t);
-      li.appendChild(reponse(q.t, [["o", "Oui"], ["n", "Non"]], e.oubli[i], "oubli" + i, function (v) { e.oubli[i] = v; maj(); }));
-      z.appendChild(li);
-    });
+  function etiquette(texte, champ, classe) { var l = el("label", "cv-etiquette" + (classe ? " " + classe : ""), texte); l.appendChild(champ); return l; }
+  function champ(valeur, f, tape, fini) {
+    var i = el("input", "cv-champ"); i.type = "text"; i.autocomplete = "off"; i.value = valeur || ""; i.setAttribute("data-f", f);
+    if (tape) i.addEventListener("input", function () { tape(i.value, i); });
+    if (fini) i.addEventListener("change", function () { fini(i.value, i); });
+    return i;
   }
-  $("ajouterConvention").addEventListener("click", function () { ouvreConvention({ nature: "autre", personne: "", montant: 0, precision: "", suivi: "nouvelle", comptes: [], lignes: [] }); });
-  function ouvreConvention(o) {
-    var z = $("ficheConvention"), f = el("form", "cr-encart plein"), g = el("div", "cr-formulaire"); z.textContent = "";
-    f.appendChild(el("h3", "", o.cle ? "Modifier la convention" : "Ajouter une convention"));
-    var nature = choix("Nature", Object.keys(C.NATURES).map(function (k) { return [k, C.NATURES[k]]; }), o.nature), qui = choix("Personne", [["", "À préciser"]].concat(e.personnes.map(function (p) { return [p.id, p.nom]; })), o.personne || "");
-    var montant = texteSaisi(o.montant ? M.affiche(o.montant) : "", "0,00"), solde = texteSaisi(o.courant ? M.affiche(o.courant.cloture) : "", "0,00"), suivi = choix("Suivi", [["nouvelle", "Conclue cette année"], ["poursuivie", "Antérieure, poursuivie"]], o.suivi || "nouvelle");
-    var conditions = el("textarea"), erreur = el("p", "cr-petit"); conditions.value = o.precision || ""; conditions.placeholder = "Prix, durée, taux, garanties"; erreur.setAttribute("role", "alert"); montant.inputMode = solde.inputMode = "decimal";
-    var cm = champ("Montant hors taxes, en euros", montant), cs = champ("Solde à la clôture, en euros", solde);
-    [champ("Nature", nature), champ("Personne", qui), champ("Suivi", suivi), cm, cs, champ("Conditions", conditions, "large")].forEach(function (x) { g.appendChild(x); });
-    var suit = function () { var cc = nature.value === "cc"; cs.hidden = !cc; cm.firstChild.textContent = cc ? "Intérêts de l'exercice, en euros" : "Montant hors taxes, en euros"; };
-    nature.addEventListener("change", suit); suit();
-    f.appendChild(g); f.appendChild(erreur);
-    var s = el("div", "cr-suite"), ok = el("button", "btn", o.cle ? "Enregistrer la convention" : "Ajouter"); ok.type = "submit"; s.appendChild(ok); s.appendChild(bouton("Annuler", "btn ghost", function () { z.textContent = ""; })); f.appendChild(s);
-    f.addEventListener("submit", function (ev) {
-      ev.preventDefault();
-      var lit = function (i) { return i.value.trim() ? M.centimes(i.value) : 0; }, m = lit(montant), c = lit(solde), cc = nature.value === "cc";
-      if (!isFinite(m) || !isFinite(c)) { erreur.textContent = "Montant illisible."; return; }
-      if (!qui.value) { erreur.textContent = e.personnes.length ? "Choisissez la personne concernée." : "Ajoutez d'abord la personne dans l'onglet « Personnes »."; return; }
-      var n = { cle: o.cle || "m" + (e.suivant++), personne: qui.value, nature: nature.value, comptes: o.comptes || [], montant: m, lignes: o.lignes || [], tiers: [], candidats: [], incertaines: 0, nb: (o.lignes || []).length, rythme: "", avant: null, suivi: suivi.value, manuelle: true, precision: conditions.value.trim() };
-      if (cc) n.courant = { ouverture: 0, apports: 0, retraits: 0, interets: m, cloture: c, mini: Math.min(0, c) };
-      if (o.cle) { e.manuelles = e.manuelles.map(function (y) { return y.cle === o.cle ? n : y; }); if (e.textes[n.cle]) e.relire[n.cle] = true; if (o.nature !== n.nature || o.personne !== n.personne) delete e.reponses[n.cle]; } else e.manuelles.push(n);
-      z.textContent = ""; ouverte = n.cle; filtre = ""; maj(); signale();
-      var b = $("operations").querySelector(".cr-ouverte button"); if (b) { b.focus(); b.scrollIntoView({ block: "center" }); }
-    });
-    z.appendChild(f); f.scrollIntoView({ block: "center" });
-    var p = f.querySelector(".cr-champ input"); if (p) p.focus();
+  function liste(options, valeur, f, faire) {
+    var s = el("select", "cv-champ"); s.setAttribute("data-natif", ""); s.setAttribute("data-f", f);
+    options.forEach(function (o) { var x = el("option", "", o[1]); x.value = o[0]; s.appendChild(x); });
+    s.value = valeur; s.addEventListener("change", function () { faire(s.value); });
+    return s;
   }
 
-  // ---------- 05 : tri ----------
-  function montantTri(o) { return o.nature === "cc" && o.courant ? "solde " + M.affiche(o.courant.cloture) + " €" : o.montant ? M.affiche(o.montant) + " € hors taxes" : o.suivi === "terminee" ? "aucun mouvement cette année" : "sans montant"; }
-  function rendListeTri() {
-    var z = $("listeTri"), n = conclusion.nb.trancher, sans = conclusion.lignes.filter(function (x) { return x.sansMotif; }).length; z.textContent = "";
-    $("resteTri").textContent = [n ? n + " à trancher" : "", sans ? pluriel(sans, "motif à écrire", "motifs à écrire") : ""].filter(Boolean).join(", ") || (conclusion.lignes.length ? "Tout est trié" : "");
-    conclusion.lignes.forEach(function (x) {
-      var li = el("li"), b = bouton("", "", function () { choisie = x.op.cle; maj(); });
-      b.appendChild(el("strong", "", nomOp(x.op))); b.appendChild(el("small", "", C.NATURES[x.op.nature] + ", " + montantTri(x.op)));
-      b.appendChild(pastille(x.classe)); if (x.sansMotif) b.appendChild(el("small", "", "Motif à écrire"));
-      if (x.op.cle === choisie) b.setAttribute("aria-current", "true"); b.setAttribute("data-f", "tri" + x.op.cle);
-      li.appendChild(b); z.appendChild(li);
+  // ---------- Personnes ----------
+  var ROLES = [["da", "Dirigeant et associé"], ["d", "Dirigeant"], ["a", "Associé"], ["sa", "Société associée"], ["sd", "Société dirigeante"], ["sl", "Société liée"], ["pr", "Proche"]];
+  function roleDe(p) { return p.type === "societe" ? p.dirigeant ? "sd" : p.associe ? "sa" : "sl" : p.dirigeant ? p.associe ? "da" : "d" : p.associe ? "a" : "pr"; }
+  function poseRole(p, r) {
+    p.type = r.charAt(0) === "s" ? "societe" : "physique";
+    p.dirigeant = r === "da" || r === "d" || r === "sd";
+    p.associe = r === "da" || r === "a" || r === "sa" || r === "sd" && p.part > 0;
+    if (p.type === "societe") p.civ = "";
+    if (!p.associe && r !== "sd") p.part = null;
+    if (r !== "sl" && r !== "pr" && r !== "sa") p.lien = "";
+  }
+  function ajoutePersonne(r, nom, origine) {
+    var p = { id: "p" + E.suite++, civ: "", nom: nom || "", type: "physique", dirigeant: false, associe: false, part: null, lien: "", variantes: "", origine: origine || "Saisie" };
+    poseRole(p, r);
+    E.personnes.push(p);
+    return p;
+  }
+  // Noms de famille portés par plusieurs personnes de la liste, sociétés comprises.
+  function homonymes() {
+    var l = {};
+    E.personnes.forEach(function (p) { var f = C.famille(p); if (f) l[f.toUpperCase()] = E.personnes.filter(function (q) { return S.trouveEntier(S.motsEntiers(q.nom), f); }).length; });
+    return Object.keys(l).filter(function (f) { return l[f] > 1; }).map(function (f) { return [f, l[f]]; });
+  }
+  // Une personne changée : la recherche est refaite aussitôt, pour que les opérations suivent toujours la liste affichée.
+  function personnesChangees() { releve(); dessine(); }
+  function dessinePersonnes() {
+    var z = $("cadrePersonnes"), barre = el("div", "barre");
+    z.textContent = "";
+    barre.appendChild(el("p", "eyebrow", "02 — Les personnes à rechercher"));
+    barre.appendChild(el("span", "etat", E.personnes.length ? pluriel(E.personnes.length, "personne", "personnes") : ""));
+    z.appendChild(barre);
+    z.appendChild(el("p", "cv-aide", "Dirigeants, associés, et les sociétés ou les proches qui leur sont liés. Ajoutez les autres façons d'écrire un nom : sigle, enseigne, nom d'usage."));
+    if (!E.personnes.length) z.appendChild(message("", "Aucune personne. Saisissez le SIREN pour reprendre les dirigeants de l'annuaire, ou ajoutez-les ci-dessous."));
+    E.personnes.forEach(function (p) {
+      var c = el("div", "cv-personne"), r = roleDe(p), k = p.id + ".", qui = p.nom || "cette personne";
+      c.setAttribute("role", "group"); c.setAttribute("aria-label", p.nom || "Nouvelle personne");
+      if (p.type !== "societe") c.appendChild(etiquette("Civilité", liste([["", "—"], ["Madame", "Madame"], ["Monsieur", "Monsieur"]], p.civ, k + "civ", function (v) { p.civ = v; dessine(); })));
+      var nom = champ(p.nom, k + "nom", null, function (v) { p.nom = v.trim(); personnesChangees(); });
+      c.appendChild(etiquette(p.type === "societe" ? "Dénomination" : "Prénom et nom", nom, "nom" + (p.type === "societe" ? " large" : "")));
+      c.appendChild(etiquette("Qualité", liste(ROLES, r, k + "role", function (v) { poseRole(p, v); personnesChangees(); })));
+      var x = bouton("", "btn-icone-seule danger retirer", k + "x", function () {
+        var i = E.personnes.indexOf(p), avant = JSON.stringify(lisEtat());
+        E.personnes.splice(i, 1);
+        E.personnes.forEach(function (q) { if (q.lien === p.id) q.lien = ""; });
+        personnesChangees();
+        M.annulable("« " + qui + " » est retiré de la liste.", function () { E = JSON.parse(avant); dessine(); }, "Personne remise.");
+      });
+      x.innerHTML = M.icone("supprimer", 18); x.setAttribute("aria-label", "Retirer " + qui); x.title = "Retirer";
+      c.appendChild(x);
+      c.appendChild(etiquette("Autres écritures du nom, séparées par une virgule", champ(p.variantes, k + "var", null, function (v) { p.variantes = v.trim(); personnesChangees(); }), "large"));
+      if (r === "sl" || r === "pr") {
+        var autres = [["", "À préciser"]].concat(E.personnes.filter(function (q) { return q !== p; }).map(function (q) { return [q.id, q.nom || "Sans nom"]; }));
+        c.appendChild(etiquette(r === "pr" ? "Proche de" : "Liée à", liste(autres, p.lien, k + "lien", function (v) { p.lien = v; personnesChangees(); })));
+      } else if (r !== "d") {
+        var part = champ(p.part == null ? "" : String(p.part).replace(".", ","), k + "part", null, function (v, i) {
+          var n = nombre(v), faux = !!v.trim() && (n === null || n < 0 || n > 100);
+          i.classList.toggle("erreur", faux); i.setAttribute("aria-invalid", String(faux));
+          if (faux) return;
+          p.part = n; poseRole(p, roleDe(p)); personnesChangees();
+        });
+        part.inputMode = "decimal";
+        c.appendChild(etiquette(C.FORMES[forme()].seuil ? "Droits de vote, en %" : "Parts, en %", part));
+      }
+      c.appendChild(el("span", "origine large", "Origine : " + (p.origine || "Saisie")));
+      z.appendChild(c);
+    });
+    homonymes().forEach(function (h) { z.appendChild(message("alerte", "Nom courant. « " + h[0] + " » désigne " + h[1] + " personnes de la liste. Chaque écriture trouvée avec ce seul nom sera à confirmer.")); });
+    var total = E.personnes.reduce(function (t, p) { return t + (p.associe && p.part || 0); }, 0);
+    if (total > 100.001) z.appendChild(message("erreur", "Les parts saisies dépassent 100 %."));
+    var a = el("div", "cv-ajouts"), plus = function (r) { return function () { var p = ajoutePersonne(r); dessine(); rends(p.id + ".nom"); }; };
+    a.appendChild(bouton("Ajouter un associé", "btn ghost", "+a", plus("a")));
+    a.appendChild(bouton("Ajouter une société", "btn ghost", "+s", plus("sl")));
+    a.appendChild(bouton("Ajouter un proche", "btn ghost", "+p", plus("pr")));
+    z.appendChild(a);
+  }
+
+  // ---------- Relevé et décisions ----------
+  function releve() { if (lus.n) E.auto = C.releve(lus.n, lus.p, E.ex, E.personnes); }
+  // Opérations affichées : personne attribuée à la main, convention dite terminée ou toujours en cours.
+  function operations() {
+    return E.auto.concat(E.manuelles).map(function (o) {
+      var plus = null;
+      if (E.attributions[o.cle] && personne(E.attributions[o.cle])) plus = { personne: E.attributions[o.cle], incertaines: 0 };
+      if (o.suivi === "terminee" && E.finies[o.cle] === "n") plus = Object.assign(plus || {}, { suivi: "poursuivie" });
+      return plus ? Object.assign({}, o, plus) : o;
     });
   }
-  function rendTri() {
-    var l = conclusion.lignes; $("videTri").hidden = !!l.length; $("tri").hidden = !l.length;
-    if (!ligneDe(choisie)) choisie = (l.filter(function (x) { return x.classe === "trancher"; })[0] || l[0] || { op: { cle: "" } }).op.cle;
-    rendListeTri();
-    var z = $("panneauTri"), x = ligneDe(choisie); z.textContent = "";
-    if (!x) return;
-    var o = x.op, t = el("div"), rep = x.reponses;
-    t.appendChild(el("h3", "", nomOp(o)));
-    t.appendChild(el("p", "", C.NATURES[o.nature] + ", " + montantTri(o) + "." + (o.nb ? " " + pluriel(o.nb, "écriture", "écritures") + (o.rythme ? ", " + o.rythme : "") + "." : "") + (SUIVI[o.suivi] ? " " + SUIVI[o.suivi] + "." : "") + (o.precision ? " " + o.precision : "")));
-    if (o.courant && o.courant.mini < 0) t.appendChild(el("p", "", "Ce compte a été débiteur de " + M.affiche(-o.courant.mini) + " € au plus."));
-    if (!x.decide && rep[0]) t.appendChild(el("small", "cr-petit", "Réponses proposées d'après la comptabilité : à vérifier."));
-    z.appendChild(t);
-    if (!o.personne && !o.manuelle) { var a = el("div"); attribution(o, a); z.appendChild(a); }
-    for (var i = 0; i < C.posees(rep); i++) (function (i) {
-      var q = C.QUESTIONS[i], b = el("div", "cr-q"), aide = C.aide(i, forme());
-      b.appendChild(el("p", "cr-question", (i + 1) + ". " + q.t));
-      if (aide) b.appendChild(el("small", "cr-petit", aide));
-      b.appendChild(reponse(q.t, [["o", "Oui"], ["n", "Non"], ["x", "Je ne sais pas"]], rep[i], "q" + i, function (v) { var r = rep.slice(); r[i] = v; e.reponses[o.cle] = r; maj(); }));
-      z.appendChild(b);
-    })(i);
-    var v = el("div", "cr-verdict " + x.classe); v.setAttribute("aria-live", "polite");
-    v.appendChild(el("strong", "", C.CLASSES[x.classe])); v.appendChild(document.createTextNode(conclusion.sortie === "registre" && x.classe === "reglementee" ? "À mentionner au registre des décisions." : conclusion.sortie === "liste" && x.classe === "reglementee" ? "À reprendre dans la liste des conventions." : EXPLICATIONS[x.classe])); z.appendChild(v);
-    var ta = el("textarea");
-    if (x.classe === "libre" || x.classe === "hors") {
-      ta.value = e.motifs[o.cle] || ""; ta.placeholder = x.classe === "libre" ? "Exemple : ventes au prix affiché, réglées comptant" : "Exemple : assemblée du 12 juin 2025, 3 000 euros par mois"; ta.setAttribute("data-f", "motif");
-      ta.addEventListener("input", function () { e.motifs[o.cle] = ta.value; majTexte(); });
-      z.appendChild(champ("Motif, obligatoire", ta));
-    } else if (x.classe === "reglementee") {
-      ta.value = x.texte; ta.setAttribute("data-f", "phrase");
-      ta.addEventListener("input", function () { if (ta.value.trim()) e.textes[o.cle] = ta.value; else delete e.textes[o.cle]; delete e.relire[o.cle]; majTexte(); });
-      z.appendChild(champ("Phrase du rapport, à compléter : conditions, durée, taux", ta));
-      if (e.relire[o.cle]) z.appendChild(message("Les données ont changé depuis votre rédaction : relisez cette phrase.", "alerte"));
-      if (e.textes[o.cle]) { var s = el("div"); s.appendChild(bouton("Reprendre la phrase proposée", "btn ghost", function () { delete e.textes[o.cle]; delete e.relire[o.cle]; maj(); signale(); })); z.appendChild(s); }
+  function terminee(o) { return o.suivi === "terminee" && E.finies[o.cle] === "o"; }
+  // Une attribution sur un nom partagé, ou une convention sans écriture, n'est jamais classée d'office : la première question reste posée.
+  function reponsesDe(o) {
+    if (o.suivi === "terminee") return ["", "", "", "", ""];
+    return E.reponses[o.cle] || (o.incertaines ? ["", "", "", "", ""] : C.propose(o, E.personnes, forme()));
+  }
+  function donnees() {
+    var ops = operations(), d = { personnes: E.personnes, ops: ops.filter(function (o) { return !terminee(o); }), reponses: {}, textes: E.textes, motifs: E.motifs, oubli: E.oubli, forme: forme(), cac: $("cac").checked, lu: E.lu,
+      societe: societe(), cloture: longue(M.lireDate($("cloture").value)), capital: capital(), dateAG: longue(M.lireDate($("dateAG").value)) };
+    d.ops.forEach(function (o) { d.reponses[o.cle] = reponsesDe(o); });
+    var r = C.conclut(d), par = {};
+    r.lignes.forEach(function (l) { par[l.op.cle] = l; });
+    return { d: d, r: r, ops: ops, par: par, finies: ops.filter(terminee) };
+  }
+  function capital() { var t = $("capital").value.trim(), c = t ? M.centimes(t) : null; return !t ? "" : c ? M.affiche(c).replace(/,00$/, "") : t; }
+  function classeDe(o) { return terminee(o) ? "terminee" : dernier.par[o.cle].classe; }
+  function nomOp(o) { var p = personne(o.personne); return p ? p.nom || "Sans nom" : o.manuelle ? "Personne à préciser" : "Bénéficiaire à préciser"; }
+  function faits(o) {
+    var l = [];
+    if (o.comptes.length) l.push((o.comptes.length > 1 ? "comptes " : "compte ") + o.comptes.slice(0, 4).join(", ") + (o.comptes.length > 4 ? "…" : ""));
+    if (o.nb) l.push(pluriel(o.nb, "écriture", "écritures"));
+    if (o.rythme) l.push(o.rythme);
+    if (o.manuelle) l.push("saisie à la main");
+    if (o.suivi && !o.manuelle) l.push({ nouvelle: "nouvelle", poursuivie: "déjà présente en N-1", modifiee: "montant différent de N-1", terminee: "plus d'écriture cette année : terminée ?" }[o.suivi]);
+    return l;
+  }
+
+  // ---------- Montants et pistes de calcul ----------
+  function montant(texte, contexte, titre, lignes, note) { var b = el("button", "montant", texte); b.type = "button"; M.pisteCalcul(b, lignes ? { contexte: contexte, titre: titre, lignes: lignes, note: note } : { contexte: contexte, titre: titre, texte: note }); return b; }
+  function somme(l, titre, total) { return l.map(function (x, i) { return [x[1] < 0 ? "−" : i ? "+" : "", x[0], Math.abs(x[1])]; }).concat([["=", titre, total]]); }
+  function pisteCourant(x, quoi) {
+    return quoi === "solde" ? [["", "Solde à l'ouverture", x.ouverture], ["+", "Apports", x.apports], ["−", "Retraits", x.retraits], ["+", "Intérêts", x.interets], ["=", "Solde à la clôture", x.cloture]]
+      : [["", "Solde à la clôture", x.cloture], ["−", "Solde à l'ouverture", x.ouverture], ["−", "Apports", x.apports], ["+", "Retraits", x.retraits], ["=", "Intérêts", x.interets]];
+  }
+  var NOTE_CC = "Un solde créditeur est une somme due par la société. Un montant négatif est un compte débiteur.";
+  function montantN(o) {
+    var s = document.createDocumentFragment(), qui = nomOp(o) + ", " + C.NATURES[o.nature].toLowerCase();
+    if (o.nature === "cc" && o.courant) {
+      s.appendChild(montant(M.affiche(o.courant.interets), qui, "Intérêts, exercice N", pisteCourant(o.courant, "interets"), "Intérêts portés au compte, retrouvés par les mouvements de l'exercice."));
+      s.appendChild(el("span", "cv-sous", "intérêts"));
+      s.appendChild(montant(M.affiche(o.courant.cloture), qui, "Solde à la clôture", pisteCourant(o.courant, "solde"), NOTE_CC));
+      s.appendChild(el("span", "cv-sous", "solde"));
+    } else if (o.lignes.length) {
+      s.appendChild(montant(M.affiche(o.montant), qui, "Montant hors taxes, exercice N", o.lignes.length <= MAX ? somme(o.lignes.map(function (l) { return [F.dateFr(l.date) + " " + l.libelle, l.montant]; }), "Montant hors taxes", o.montant) : somme(C.parMois(o.lignes), "Montant hors taxes", o.montant), "Charges, produits ou immobilisations des écritures trouvées. Ni TVA, ni règlement."));
+    } else s.appendChild(document.createTextNode(o.montant || o.suivi === "terminee" ? M.affiche(o.montant) : "—"));
+    return s;
+  }
+  function montantAvant(o) {
+    var qui = nomOp(o) + ", " + C.NATURES[o.nature].toLowerCase(), s = document.createDocumentFragment();
+    if (o.avant == null) s.appendChild(document.createTextNode("—"));
+    else if (o.nature === "cc" && o.courantAvant) {
+      s.appendChild(montant(M.affiche(o.avant), qui, "Intérêts, exercice N-1", pisteCourant(o.courantAvant, "interets"), "")); s.appendChild(el("span", "cv-sous", "intérêts"));
+      s.appendChild(montant(M.affiche(o.courantAvant.cloture), qui, "Solde à la clôture N-1", pisteCourant(o.courantAvant, "solde"), NOTE_CC)); s.appendChild(el("span", "cv-sous", "solde"));
+    } else if (o.avantMois && o.avantMois.length) s.appendChild(montant(M.affiche(o.avant), qui, "Montant hors taxes, exercice N-1", somme(o.avantMois, "Montant hors taxes N-1", o.avant), "Total des écritures de chaque mois."));
+    else s.appendChild(montant(M.affiche(o.avant), qui, "Montant hors taxes, exercice N-1", null, "Aucune écriture de cette nature avec cette personne dans l'exercice N-1."));
+    return s;
+  }
+
+  // ---------- Opérations trouvées ----------
+  function dessineOperations() {
+    var z = $("cadreOperations"), barre = el("div", "barre"), ops = dernier.ops;
+    z.textContent = "";
+    barre.appendChild(el("p", "eyebrow", "03 — Les opérations trouvées"));
+    var act = el("div", "actions"); act.appendChild(bouton("Ajouter une convention", "btn ghost", "+op", function () { ajouteManuelle("prestation"); })); barre.appendChild(act);
+    z.appendChild(barre);
+    if (!E.lu) z.appendChild(message("", "Aucune comptabilité lue. Ouvrez-la dans le menu, ou décrivez les conventions à la main."));
+    else if (!lus.n) z.appendChild(message("", "Relevé repris du dossier. Ouvrez à nouveau la comptabilité dans le menu pour chercher d'autres écritures ou changer les personnes."));
+    else if (!E.personnes.length) z.appendChild(message("alerte", "Aucune personne dans la liste : seuls les comptes sensibles sont relevés."));
+    if (lus.n) dessineRecherche(z);
+    if (ops.length) {
+      var f = el("div", "cv-filtres"), nb = { "": ops.length };
+      f.setAttribute("role", "group"); f.setAttribute("aria-label", "Filtrer par classement");
+      ops.forEach(function (o) { var k = classeDe(o); nb[k] = (nb[k] || 0) + 1; });
+      if (filtre && !nb[filtre]) filtre = "";
+      [["", "Toutes"], ["trancher", "À trancher"], ["reglementee", "Réglementées"], ["interdite", "Interdites"], ["libre", "Libres"], ["hors", "Hors procédure"], ["champ", "Hors champ"], ["terminee", "Terminées"]].forEach(function (x) {
+        if (!nb[x[0]]) return;
+        var b = bouton(x[1] + " " + nb[x[0]], "", "filtre" + x[0], function () { filtre = x[0]; dessine(); });
+        b.setAttribute("aria-pressed", String(filtre === x[0])); f.appendChild(b);
+      });
+      z.appendChild(f);
+      var cadre = el("div", "cadre-table"), t = el("table", "cv-table"), corps = el("tbody");
+      t.innerHTML = '<thead><tr><th>Personne et opération</th><th>Compte</th><th class="droite">Écritures N</th><th class="droite">N, HT</th><th class="droite">N-1, HT</th><th>Proposition</th></tr></thead>';
+      ops.filter(function (o) { return !filtre || classeDe(o) === filtre; }).forEach(function (o) { ligneOperation(corps, o); });
+      t.appendChild(corps); cadre.appendChild(t); z.appendChild(cadre);
+      M.navigationFleches(corps, ".a-piste");
+    } else if (E.lu) z.appendChild(el("div", "vide", "Aucune opération trouvée avec ces personnes, ni sur les comptes sensibles."));
+  }
+  function ligneOperation(corps, o) {
+    var tr = el("tr"), ouvert = !!ouvertes[o.cle], td = el("td", "plein");
+    if (o.lignes.length) {
+      var b = bouton("", "cv-nom", "op" + o.cle, function () { ouvertes[o.cle] = ouvert ? 0 : MAX; dessine(); });
+      b.innerHTML = M.icone("caret", 12); b.appendChild(document.createTextNode(nomOp(o))); b.setAttribute("aria-expanded", String(ouvert)); b.title = ouvert ? "Replier les écritures" : "Voir les écritures";
+      td.appendChild(b);
+    } else td.appendChild(el("strong", "", nomOp(o)));
+    td.appendChild(el("span", "cv-sous", C.NATURES[o.nature] + (o.personne || !o.tiers.length ? "" : " : " + o.tiers.slice(0, 3).join(", ") + (o.tiers.length > 3 ? " et " + (o.tiers.length - 3) + (o.tiers.length > 4 ? " autres" : " autre") : ""))));
+    var plus = faits(o).filter(function (x) { return !/^compte|écriture(s)?$/.test(x); });
+    if (o.incertaines) plus.push("nom partagé, à confirmer");
+    if (plus.length) td.appendChild(el("span", "cv-sous", plus.join(", ")));
+    tr.appendChild(td);
+    [["mono", "Compte", o.comptes.slice(0, 3).join(", ") + (o.comptes.length > 3 ? "…" : "") || "—"], ["droite", "Écritures N", String(o.nb)], ["droite", "N, HT", montantN(o)], ["droite", "N-1, HT", montantAvant(o)]].forEach(function (c) {
+      var x = el("td", c[0]); x.setAttribute("data-nom", c[1]); x.append(c[2]); tr.appendChild(x);
+    });
+    var der = el("td"); der.setAttribute("data-nom", "Proposition"); der.appendChild(pilule(classeDe(o)));
+    var tri = bouton("Trier", "btn ghost petit", "tri" + o.cle, function () { choisi = o.cle; va(2); }); tri.setAttribute("aria-label", "Trier : " + nomOp(o) + ", " + C.NATURES[o.nature]); tri.style.display = "block"; tri.style.marginTop = "6px";
+    der.appendChild(tri); tr.appendChild(der); corps.appendChild(tr);
+    if (!ouvert || !o.lignes.length) return;
+    var d = el("tr", "cv-detail"), c = el("td"); c.colSpan = 6;
+    c.appendChild(el("h3", "", "Écritures de " + nomOp(o) + ", " + C.NATURES[o.nature].toLowerCase()));
+    var cadre = el("div", "cadre-table"), t = el("table", "cv-table"), tb = el("tbody"), max = ouvertes[o.cle];
+    t.innerHTML = '<thead><tr><th>Date</th><th>Journal</th><th>Pièce</th><th>Libellé</th><th>Compte</th><th class="droite">' + (o.nature === "cc" ? "Mouvement" : "Montant HT") + "</th></tr></thead>";
+    o.lignes.slice(0, max).forEach(function (l) { tb.appendChild(ligneEcriture([["mono", "Date", F.dateFr(l.date)], ["mono", "Journal", l.journal], ["mono", "Pièce", l.piece || "—"], ["plein", "", l.libelle], ["mono", "Compte", l.compte], ["droite", "Montant", M.affiche(l.montant)]])); });
+    t.appendChild(tb); cadre.appendChild(t); c.appendChild(cadre);
+    var a = el("div", "cv-ajouts");
+    if (o.lignes.length > max) a.appendChild(bouton("Afficher les " + o.lignes.length + " écritures", "btn ghost", "tout" + o.cle, function () { ouvertes[o.cle] = Infinity; dessine(); rends("op" + o.cle); }));
+    if (lus.n && !E.exemple) a.appendChild(bouton("Ouvrir dans le Navigateur", "btn ghost", "nav" + o.cle, function () { M.naviguerEcriture({ recherche: motsPour(o) }); }));
+    if (a.children.length) c.appendChild(a);
+    c.appendChild(el("p", "cv-sous", "Le numéro de pièce permet de retrouver la facture." + (o.nature === "cc" ? " Un retrait est en négatif." : "")));
+    d.appendChild(c); corps.appendChild(d);
+  }
+  function ligneEcriture(cases) { var tr = el("tr"); cases.forEach(function (c) { var td = el("td", c[0]); if (c[1]) td.setAttribute("data-nom", c[1]); td.append(c[2]); tr.appendChild(td); }); return tr; }
+  // Mots à chercher dans le Navigateur : l'écriture du nom qui ramène le plus de lignes de l'opération, sinon son compte.
+  function motsPour(o) {
+    // Le nom est souvent sur la ligne du tiers, pas sur celle de la charge : on compare les écritures, pas les lignes.
+    var p = personne(o.personne), mieux = "", nb = 0, lignes = {}, ids = {};
+    o.lignes.forEach(function (l) { lignes[l.ligne] = 1; });
+    lus.n.lignes.forEach(function (l) { if (lignes[l.ligne]) ids[F.cleEcriture(l)] = 1; });
+    (p ? C.variantes(p).concat(C.famille(p) || []) : o.tiers).forEach(function (v) { var n = C.cherche([lus.n], v, true).filter(function (l) { return ids[F.cleEcriture(l)]; }).length; if (n > nb) { nb = n; mieux = v; } });
+    return mieux || o.comptes[0] || "";
+  }
+
+  // « Chercher une autre écriture » : mêmes mots et mêmes lignes que dans le Navigateur, puis la charge ou le produit de chaque écriture.
+  function dessineRecherche(z) {
+    var f = el("form", "cv-recherche"), i = el("input", "cv-champ"), lab = el("label"), coche = el("input");
+    i.type = "search"; i.placeholder = "Chercher une autre écriture : nom, libellé, pièce, compte"; i.setAttribute("aria-label", "Chercher une autre écriture"); i.setAttribute("data-f", "cherche"); i.value = recherche ? recherche.q : "";
+    coche.type = "checkbox"; coche.checked = !!recherche && recherche.entier; lab.appendChild(coche); lab.appendChild(document.createTextNode("Mot entier"));
+    f.appendChild(i); f.appendChild(lab);
+    var b = el("button", "btn ghost", "Chercher"); b.type = "submit"; f.appendChild(b);
+    f.addEventListener("submit", function (ev) { ev.preventDefault(); cherche(i.value, coche.checked); dessine(); });
+    z.appendChild(f);
+    if (!recherche || !recherche.q.trim()) return;
+    var c = el("div", "cv-trouve"), R = recherche.res;
+    c.setAttribute("role", "region"); c.setAttribute("aria-label", "Résultat de la recherche");
+    if (!R.length) c.appendChild(el("p", "cv-aide", "Aucune écriture ne contient « " + recherche.q + " »."));
+    else {
+      var t = el("table", "cv-table"), tb = el("tbody"), deja = {};
+      dernier.ops.forEach(function (o) { if (o.nature !== "cc") o.lignes.forEach(function (l) { deja[l.ligne] = o; }); });
+      t.innerHTML = '<thead><tr><th>Retenir</th><th>Date et pièce</th><th>Libellé</th><th>Compte</th><th class="droite">Montant HT</th></tr></thead>';
+      R.slice(0, recherche.max).forEach(function (x) {
+        var l = x.l, o = x.n && deja[l.ligne], etat;
+        if (x.n && x.porte && !o) { etat = el("input"); etat.type = "checkbox"; etat.checked = !!recherche.choix[l.ligne]; etat.setAttribute("aria-label", "Retenir " + l.libelle + " du " + F.dateFr(l.date)); etat.addEventListener("change", function () { if (etat.checked) recherche.choix[l.ligne] = x; else delete recherche.choix[l.ligne]; retenir.disabled = !Object.keys(recherche.choix).length; }); }
+        else etat = el("span", "cv-sous", !x.n ? "N-1" : o ? "Déjà : " + nomOp(o) : "Sans charge ni produit");
+        tb.appendChild(ligneEcriture([["", "Retenir", etat], ["mono", "Date et pièce", F.dateFr(l.date) + (l.piece ? " " + l.piece : "")], ["plein", "", l.libelle], ["mono", "Compte", l.compte + (l.aux ? " " + l.aux : "")], ["droite", "Montant HT", x.porte ? M.affiche(C.valeur(l)) : "—"]]));
+      });
+      t.appendChild(tb); var cadre = el("div", "cadre-table"); cadre.appendChild(t); c.appendChild(cadre);
     }
-    var suivante = l.filter(function (y) { return y.classe === "trancher" && y.op.cle !== o.cle; })[0];
-    if (suivante && x.classe !== "trancher") { var n = el("div"); n.appendChild(bouton("Opération suivante à trancher", "btn", function () { choisie = suivante.op.cle; maj(); $("tri").scrollIntoView({ block: "nearest" }); })); z.appendChild(n); }
+    var a = el("div", "cv-ajouts"), retenir = bouton("En faire une convention", "btn ghost", "retenir", retiens);
+    retenir.disabled = !Object.keys(recherche.choix).length;
+    if (R.length > recherche.max) a.appendChild(bouton("Afficher la suite (" + (R.length - recherche.max) + ")", "btn ghost", "suite", function () { recherche.max += 50; dessine(); }));
+    if (R.some(function (x) { return x.n && x.porte; })) a.appendChild(retenir);
+    a.appendChild(bouton("Fermer la recherche", "btn ghost", "ferme", function () { recherche = null; dessine(); rends("cherche"); }));
+    c.appendChild(a); z.appendChild(c);
   }
-
-  // ---------- 06 et 07 : documents ----------
-  function sansCrochets(t) { return String(t).replace(/\[\[/g, "[").replace(/\]\]/g, "]"); }
-  function ecrit(parent, texte) { String(texte).split(/(\[\[[^\]]*\]\])/).forEach(function (m) { if (/^\[\[/.test(m)) parent.appendChild(el("span", "cr-blanc", m.slice(2, -2))); else if (m) parent.appendChild(document.createTextNode(m)); }); return parent; }
-  var NOMS = { rapport: "Rapport spécial", registre: "Mention au registre", liste: "Liste des conventions" };
-  function rendDocuments() {
-    var c = conclusion, z = $("resultatTri"), zm = $("messagesDocs"), d = $("apercu"), rel = Object.keys(e.relire).filter(function (k) { var x = ligneDe(k); return x && x.classe === "reglementee"; }).length;
-    z.textContent = ""; zm.textContent = ""; d.textContent = "";
-    Object.keys(C.CLASSES).forEach(function (k) { if (c.nb[k]) z.appendChild(el("span", "cr-pastille " + k, C.CLASSES[k] + " : " + c.nb[k])); });
-    if (!c.complet) zm.appendChild(message(c.bloque.join(" ; ") + ".", "alerte", "Document non disponible."));
-    if (rel) zm.appendChild(message(pluriel(rel, "phrase à relire", "phrases à relire") + " : les données ont changé.", "alerte"));
-    var proposees = c.reglementees.filter(function (x) { return !x.decide; }).length;
-    if (proposees) zm.appendChild(message(pluriel(proposees, "convention repose", "conventions reposent") + " sur les seules réponses proposées par l'outil : à vérifier dans le tri.", ""));
-    c.alertes.forEach(function (a) { zm.appendChild(message(a.t, a.grave ? "erreur" : "")); });
-    Object.keys(c.votes).forEach(function (id) { var p = personne(id); if (p) zm.appendChild(message(p.nom + " ne vote pas sur " + (c.votes[id].length > 1 ? "ces " + c.votes[id].length + " conventions" : "cette convention") + " : " + c.votes[id].map(function (o) { return C.NATURES[o.nature].toLowerCase() + (o.personne !== id ? " avec " + nomOp(o) : ""); }).join(", ") + ".", "alerte", "Vote.")); });
-    if (c.sortie === "rapport" && C.FORMES[forme()].seuil && c.reglementees.length) zm.appendChild(message("En SAS, les statuts disent si l'intéressé vote sur sa convention : à vérifier.", "", "Vote."));
-    if (zm.firstChild) zm.firstChild.style.marginTop = "14px";
-    $("nomRapport").textContent = NOMS[c.sortie];
-    $("aideRapport").textContent = c.sortie === "rapport" ? "Pour l'assemblée, à relire avant signature" : c.sortie === "registre" ? "Associé unique : mention, sans rapport" : "Aucun rapport rédigé par l'outil";
-    ["word", "pdfRapport", "copierLignes"].forEach(function (i) { $(i).disabled = !c.complet || i === "copierLignes" && !c.reglementees.length; });
-    $("copierMessage").disabled = !C.message(dossier(), c);
-    $("pdf").disabled = !donnees();
-    $("nbReprises").textContent = pluriel(c.reglementees.length, "convention reprise", "conventions reprises");
-    C.document(dossier(), c).forEach(function (x) {
-      var n;
-      if (x.t === "entete" || x.t === "signature") { n = el("div", "cr-" + x.t); x.lignes.forEach(function (l) { n.appendChild(ecrit(el("span"), l)); }); }
-      else if (x.t === "liste") { n = el("ul"); x.lignes.forEach(function (l) { n.appendChild(ecrit(el("li"), l)); }); }
-      else n = ecrit(el(x.t === "h2" || x.t === "h3" ? x.t : "p", x.t === "rediger" ? "cr-a-rediger" : ""), x.texte);
-      d.appendChild(n);
+  function cherche(q, entier) {
+    var res = [], vus = {};
+    recherche = { q: q, entier: entier, res: res, choix: {}, max: 50 };
+    [[lus.n, true], [lus.p, false]].forEach(function (k) {
+      if (!k[0]) return;
+      var par = {}, cle = function (l) { return F.cleEcriture(l) + "\u0001" + (l.num ? "" : l.piece); };
+      F.sansCloture(k[0].lignes).forEach(function (l) { if (!F.estAN(l)) (par[cle(l)] = par[cle(l)] || []).push(l); });
+      C.cherche([k[0]], q, entier).forEach(function (l) {
+        if (F.estAN(l)) return;
+        var c = (k[1] ? "n" : "p") + cle(l), ls = par[cle(l)];
+        if (!ls || vus[c]) return;
+        vus[c] = true;
+        var m = ls.filter(function (x) { return C.porteMontant(x) && C.natureDe(x.compte, x.libelle + " " + x.compteLib); }), dansEx = k[1] && (!E.ex || F.rang(l.date) >= F.rang(E.ex.debut) && F.rang(l.date) <= F.rang(E.ex.fin));
+        (m.length ? m : [l]).forEach(function (x) { res.push({ l: x, porte: !!m.length, n: dansEx }); });
+      });
     });
   }
-  function nomFichier(type) { return window.MiniPdf.nomFichier([$("societe").value.trim() || "Societe", type, (F.lireDate($("cloture").value) || {}).a].filter(Boolean).join(" ")); }
-  // Word et PDF du rapport : documents destinés au client, sans marque du site, sans pied de page ni pièce jointe.
+  function retiens() {
+    var l = Object.keys(recherche.choix).map(function (k) { return recherche.choix[k].l; }).sort(function (a, b) { return F.rang(a.date) - F.rang(b.date) || a.ligne - b.ligne; });
+    var nature = C.natureDe(l[0].compte, l[0].libelle + " " + l[0].compteLib) || "autre", o = manuelle(nature);
+    l.forEach(function (x) { var m = C.valeur(x); o.lignes.push({ date: x.date, journal: x.journal, piece: x.piece, libelle: x.libelle, compte: x.compte, montant: m, ligne: x.ligne }); o.montant += m; if (o.comptes.indexOf(x.compte) === -1) o.comptes.push(x.compte); });
+    o.nb = l.length; o.suivi = "";
+    recherche = null; choisi = o.cle; va(2);
+  }
+
+  // ---------- Conventions saisies à la main ----------
+  function manuelle(nature) { var o = { cle: "m" + E.suite++, manuelle: true, personne: "", nature: nature, comptes: [], montant: 0, lignes: [], tiers: [], candidats: [], incertaines: 0, nb: 0, rythme: "", avant: null, suivi: "nouvelle" }; E.manuelles.push(o); return o; }
+  function ajouteManuelle(nature) { var o = manuelle(nature); choisi = o.cle; va(2); rends("m.personne"); }
+  function dessineOublis() {
+    var z = $("cadreOublis");
+    z.textContent = "";
+    z.appendChild(el("p", "eyebrow", "04 — Ce que la comptabilité ne montre pas"));
+    C.OUBLIS.forEach(function (q, i) {
+      var l = el("div", "cv-question"), p = el("p", "", q.t), ok = dernier.ops.some(function (o) { return o.nature === q.nature && !terminee(o); });
+      l.appendChild(p);
+      l.appendChild(segments("", q.t, [["o", "Oui"], ["n", "Non"]], E.oubli[i], "oubli" + i, function (v) { E.oubli[i] = v; dessine(); }));
+      if (E.oubli[i] === "o" && !ok) {
+        var s = el("div", "suite"); s.appendChild(el("span", "", "Décrivez la convention pour qu'elle figure au rapport."));
+        s.appendChild(bouton("Décrire la convention", "btn ghost petit", "decrit" + i, function () { ajouteManuelle(q.nature); })); l.appendChild(s);
+      }
+      z.appendChild(l);
+    });
+  }
+
+  // ---------- Tri ----------
+  var EXPLIQUE = {
+    champ: "La personne n'est pas visée. Rien à écrire au rapport.", interdite: "Opération interdite. À régulariser, aucune approbation ne la couvre.", hors: "Rémunération de mandat décidée par les associés. Pas de rapport. Le motif reste dans la fiche interne.",
+    reglementee: "À inscrire au rapport spécial et à soumettre aux associés.", libre: "Opération courante à des conditions normales. Le motif reste dans la fiche interne.",
+    trancher: "Répondez aux questions. Tant qu'une ligne reste à trancher, « aucune convention » ne peut pas être écrit.", terminee: "Convention terminée. Elle n'est pas reprise cette année."
+  };
+  function explique(k) {
+    var s = dernier.r.sortie;
+    return k !== "reglementee" || s === "rapport" ? EXPLIQUE[k] : s === "registre" ? "À mentionner au registre des décisions. Associé unique : pas de rapport spécial." : "À porter sur la liste des conventions.";
+  }
+  function repond(o, i, v) {
+    var r = reponsesDe(o).slice();
+    // Première question répondue « oui » sur une ligne laissée ouverte : les réponses suivantes redeviennent des propositions.
+    if (i === 0 && v === "o" && !r[1]) { r = C.propose(o.incertaines ? Object.assign({}, o, { incertaines: 0 }) : o, E.personnes, forme()); }
+    r[i] = v;
+    E.reponses[o.cle] = r;
+    dessine();
+  }
+  function dessineListe() {
+    var z = $("cadreListe"), barre = el("div", "barre"), ops = dernier.ops, n = ops.filter(function (o) { return classeDe(o) === "trancher"; }).length, m = dernier.r.lignes.filter(function (l) { return l.sansMotif; }).length;
+    z.textContent = "";
+    barre.appendChild(el("p", "eyebrow", "05 — Les opérations à trier"));
+    barre.appendChild(el("span", "etat", !ops.length ? "" : n ? n + " à trancher" : m ? pluriel(m, "motif à écrire", "motifs à écrire") : "Tout est trié"));
+    z.appendChild(barre);
+    if (!ops.length) { z.appendChild(el("div", "vide", "Aucune opération. Revenez aux opérations pour en chercher ou en ajouter une.")); return; }
+    var l = el("ul", "cv-liste");
+    ops.forEach(function (o) {
+      var li = el("li"), b = bouton("", "cv-ligne", "l" + o.cle, function () { choisi = o.cle; dessine(); if (window.innerWidth < 980) $("cadreTri").scrollIntoView({ block: "start" }); });
+      if (o.cle === choisi) b.setAttribute("aria-current", "true");
+      b.appendChild(el("strong", "", nomOp(o))); b.appendChild(pilule(classeDe(o)));
+      b.appendChild(el("span", "cv-sous", C.NATURES[o.nature] + (o.montant ? ", " + C.eur(o.montant) : "") + (dernier.par[o.cle] && dernier.par[o.cle].sansMotif ? ", motif à écrire" : "")));
+      li.appendChild(b); l.appendChild(li);
+    });
+    z.appendChild(l);
+  }
+  function dessineTri() {
+    var z = $("cadreTri"), ops = dernier.ops, o = ops.filter(function (x) { return x.cle === choisi; })[0];
+    z.textContent = ""; z.hidden = !ops.length;
+    if (!o) return;
+    var k = classeDe(o), l = dernier.par[o.cle], rep = reponsesDe(o), p = personne(o.personne);
+    z.appendChild(el("h2", "", nomOp(o)));
+    var f = el("p", "faits"), q = p && C.qualite(p, E.personnes, forme());
+    f.appendChild(document.createTextNode(C.NATURES[o.nature] + (o.montant ? ", " : ".")));
+    if (o.montant) { if (o.lignes.length) f.appendChild(o.nature === "cc" ? montant(M.affiche(o.montant) + " €", nomOp(o), "Intérêts, exercice N", pisteCourant(o.courant, "interets"), "") : montantN(o)); else f.appendChild(document.createTextNode(M.affiche(o.montant))); f.appendChild(document.createTextNode(o.nature === "cc" ? " d'intérêts." : " € hors taxes.")); }
+    if (o.nature === "cc" && o.courant) { f.appendChild(document.createTextNode(" Solde à la clôture : ")); f.appendChild(montant(M.affiche(o.courant.cloture) + " €", nomOp(o), "Solde à la clôture", pisteCourant(o.courant, "solde"), NOTE_CC)); f.appendChild(document.createTextNode(".")); }
+    if (q) f.appendChild(document.createTextNode(" " + q.charAt(0).toUpperCase() + q.slice(1) + "."));
+    var x = faits(o).join(", "); if (x) f.appendChild(document.createTextNode(" " + x.charAt(0).toUpperCase() + x.slice(1) + "."));
+    z.appendChild(f); M.navigationFleches(f, ".a-piste");
+    if (o.nature === "cc" && o.courant && o.courant.mini < 0) z.appendChild(message("erreur", "Ce compte a été débiteur au cours de l'exercice, jusqu'à " + M.affiche(-o.courant.mini) + " € : la personne devait de l'argent à la société."));
+    if (o.manuelle) champsManuels(z, o);
+    else if (!p || o.incertaines || E.attributions[o.cle]) attribution(z, o);
+    if (o.suivi === "terminee" || E.finies[o.cle]) {
+      var t = el("div", "cv-question"), tx = "Plus aucune écriture cette année. La convention est-elle terminée ?";
+      t.appendChild(el("p", "", tx)); t.appendChild(segments("", tx, [["o", "Oui"], ["n", "Non"]], E.finies[o.cle] || "", "fin", function (v) { E.finies[o.cle] = v; dessine(); })); z.appendChild(t);
+    }
+    if (o.suivi !== "terminee") C.QUESTIONS.slice(0, C.posees(rep)).forEach(function (qu, i) {
+      var d = el("div", "cv-question"), g = el("div"); g.appendChild(el("p", "", qu.t));
+      var a = C.aide(i, forme()); if (a) g.appendChild(el("span", "cv-sous", a));
+      d.appendChild(g); d.appendChild(segments("trois", qu.t, [["o", "Oui"], ["n", "Non"], ["x", "Je ne sais pas"]], rep[i], "q" + i, function (v) { repond(o, i, v); })); z.appendChild(d);
+    });
+    var res = el("div", "cv-resultat " + k); res.setAttribute("role", "status");
+    res.appendChild(el("strong", "", k === "terminee" ? "Terminée" : C.CLASSES[k])); res.appendChild(el("span", "", explique(k))); z.appendChild(res);
+    if (k === "libre" || k === "hors") {
+      var mo = el("textarea", "cv-champ"); mo.rows = 2; mo.value = E.motifs[o.cle] || ""; mo.placeholder = k === "libre" ? "Exemple : ventes au prix affiché, réglées comptant" : "Exemple : rémunération fixée par l'assemblée du 30 juin 2025"; mo.setAttribute("data-f", "motif");
+      mo.addEventListener("input", function () { E.motifs[o.cle] = mo.value; suitFrappe(); }); z.appendChild(etiquette("Motif, obligatoire", mo));
+    }
+    if (k === "reglementee") {
+      var auto = C.phrase(o, E.personnes, forme(), ""), te = el("textarea", "cv-champ"); te.rows = 4; te.value = E.textes[o.cle] || auto; te.setAttribute("data-f", "texte");
+      te.addEventListener("input", function () { if (te.value.trim() && te.value !== auto) { E.textes[o.cle] = te.value; E.bases[o.cle] = auto; } else { delete E.textes[o.cle]; delete E.bases[o.cle]; } suitFrappe(); });
+      z.appendChild(etiquette("Phrase du rapport. Ajoutez les conditions : prix, durée, taux, garanties.", te));
+      if (E.textes[o.cle]) {
+        if (E.bases[o.cle] !== auto) z.appendChild(message("alerte", "Les données ont changé depuis votre rédaction. Phrase proposée maintenant : " + auto));
+        var ac = el("div", "cv-ajouts"); ac.appendChild(bouton("Reprendre la phrase proposée", "btn ghost petit", "remet", function () { delete E.textes[o.cle]; delete E.bases[o.cle]; dessine(); rends("texte"); })); z.appendChild(ac);
+      }
+    }
+    var reste = ops.filter(function (y) { return y.cle !== o.cle && classeDe(y) === "trancher"; }), i0 = ops.indexOf(o), suiv = reste.filter(function (y) { return ops.indexOf(y) > i0; })[0] || reste[0], bas = el("div", "cv-ajouts");
+    if (suiv) bas.appendChild(bouton("Suivante à trancher", "btn ghost", "suivante", function () { choisi = suiv.cle; dessine(); rends("l" + suiv.cle); }));
+    if (o.manuelle) bas.appendChild(bouton("Supprimer cette convention", "btn ghost danger", "supprime", function () {
+      var avant = JSON.stringify(lisEtat()); E.manuelles = E.manuelles.filter(function (y) { return y.cle !== o.cle; });
+      ["reponses", "textes", "bases", "motifs"].forEach(function (c) { delete E[c][o.cle]; }); choisi = ""; dessine();
+      M.annulable("Convention supprimée.", function () { E = JSON.parse(avant); choisi = o.cle; dessine(); }, "Convention remise.");
+    }));
+    if (bas.children.length) z.appendChild(bas);
+  }
+  function champsManuels(z, o) {
+    // « o » peut être une copie (operations) : l'original est modifié.
+    var m = E.manuelles.filter(function (y) { return y.cle === o.cle; })[0], g = el("div", "saisie-main");
+    g.appendChild(etiquette("Nature", liste(Object.keys(C.NATURES).map(function (n) { return [n, C.NATURES[n]]; }), m.nature, "m.nature", function (v) { m.nature = v; dessine(); })));
+    g.appendChild(etiquette("Personne", liste([["", "À préciser"]].concat(E.personnes.map(function (p) { return [p.id, p.nom || "Sans nom"]; })), m.personne, "m.personne", function (v) { m.personne = v; dessine(); })));
+    if (!m.lignes.length) {
+      var c = champ(m.montant ? M.affiche(m.montant) : "", "m.montant", null, function (v, i) { var n = v.trim() ? M.centimes(v) : 0, faux = n === null || isNaN(n); i.classList.toggle("erreur", faux); i.setAttribute("aria-invalid", String(faux)); if (!faux) { m.montant = n; dessine(); } });
+      c.inputMode = "decimal"; g.appendChild(etiquette("Montant HT, facultatif", c));
+    }
+    g.appendChild(etiquette("Situation", liste([["nouvelle", "Conclue cette année"], ["poursuivie", "Antérieure, poursuivie"], ["", "Non précisée"]], m.suivi, "m.suivi", function (v) { m.suivi = v; dessine(); })));
+    z.appendChild(g);
+    if (!E.personnes.length) z.appendChild(message("alerte", "Ajoutez d'abord la personne dans l'étape 1."));
+  }
+  // Personne à désigner : plusieurs candidats, un nom partagé, ou aucun nom connu.
+  function attribution(z, o) {
+    var n = o.tiers.length, seul = n > 1 && !o.candidats.length, m, a = el("div", "cv-message-actions");
+    if (o.incertaines) m = message("alerte", o.candidats.length > 1 ? "Le nom trouvé désigne plusieurs personnes : " + o.candidats.map(function (i) { return (personne(i) || { nom: "?" }).nom; }).join(", ") + ". Choisissez la bonne." : "Trouvée sur un nom incomplet, ou par le seul libellé. Confirmez la personne.");
+    else if (o.personne) m = message("", "Personne désignée par vous.");
+    else if (seul) m = message("", "Ce compte regroupe " + n + " bénéficiaires. L'un d'eux est-il lié à un dirigeant ou à un associé ? Ajoutez-le aux personnes : ses écritures auront leur propre ligne. Sinon, répondez « Non » à la première question.");
+    else m = message("", "Aucune personne de la liste n'est citée" + (n ? " : « " + o.tiers[0] + " »" : "") + ". Désignez-la si elle est liée à la société. Sinon, répondez « Non » à la première question.");
+    if (o.incertaines && o.personne) a.appendChild(bouton("Confirmer " + nomOp(o), "btn ghost petit", "confirme", function () { E.attributions[o.cle] = o.personne; dessine(); rends("qui"); }));
+    if (!seul && E.personnes.length) {
+      var s = liste([["", "Personne à désigner"]].concat(E.personnes.map(function (p) { return [p.id, p.nom || "Sans nom"]; })), o.incertaines ? "" : o.personne, "qui", function (v) { if (v) E.attributions[o.cle] = v; else delete E.attributions[o.cle]; delete E.reponses[o.cle]; dessine(); });
+      s.setAttribute("aria-label", "Personne concernée"); s.style.width = "auto"; a.appendChild(s);
+    }
+    if (!o.personne && !o.incertaines && lus.n) {
+      o.tiers.slice(0, 6).forEach(function (t, i) { a.appendChild(bouton("Ajouter « " + t + " »", "btn ghost petit", "tiers" + i, function () { ajouteTiers(t, o); })); });
+      if (n > 6) { var x = liste([["", "Ajouter un autre tiers…"]].concat(o.tiers.slice(6).map(function (t) { return [t, t]; })), "", "tiersx", function (v) { if (v) ajouteTiers(v, o); }); x.setAttribute("aria-label", "Ajouter un autre tiers aux personnes"); x.style.width = "auto"; a.appendChild(x); }
+    }
+    if (a.children.length) m.corps.appendChild(a);
+    z.appendChild(m);
+  }
+  function ajouteTiers(t, o) {
+    var avant = JSON.stringify(lisEtat()), cle = choisi, p = ajoutePersonne("sl", t, "Comptabilité");
+    releve(); choisi = p.id + "|" + o.nature; dessine(); rends("l" + choisi);
+    M.annulable("« " + t + " » est ajouté aux personnes, comme société liée. Précisez à l'étape 1 à qui elle est liée.", function () { E = JSON.parse(avant); choisi = cle; dessine(); }, "Personne retirée.");
+  }
+
+  // ---------- Documents ----------
+  function sansCrochets(t) { return String(t).replace(/\[\[|\]\]/g, ""); }
+  function ecrit(parent, texte) { String(texte).split(/(\[\[[^\]]*\]\])/).forEach(function (m) { if (/^\[\[/.test(m)) parent.appendChild(el("span", "cv-blanc", m.slice(2, -2))); else if (m) parent.appendChild(document.createTextNode(m)); }); return parent; }
+  function dessineDocuments() {
+    var r = dernier.r, d = dernier.d, z = $("compteurs"), blocs = C.document(d, r), doc = $("doc"), noms = { rapport: "Rapport spécial", registre: "Mention au registre", liste: "Liste des conventions" };
+    z.textContent = "";
+    Object.keys(C.CLASSES).forEach(function (k) { if (!r.nb[k]) return; var s = pilule(k); s.textContent = r.nb[k] + " " + { reglementee: r.nb[k] > 1 ? "réglementées" : "réglementée", trancher: "à trancher", interdite: r.nb[k] > 1 ? "interdites" : "interdite", libre: r.nb[k] > 1 ? "libres" : "libre", hors: "hors procédure", champ: "hors champ" }[k]; z.appendChild(s); });
+    if (dernier.finies.length) { var s = pilule("terminee"); s.textContent = pluriel(dernier.finies.length, "terminée", "terminées"); z.appendChild(s); }
+    if (!z.children.length) z.appendChild(el("span", "cv-sous", "Aucune opération."));
+    var ul = $("alertes"); ul.textContent = "";
+    r.alertes.forEach(function (a) { var li = el("li"); li.innerHTML = M.icone("alerte", 16); li.appendChild(el("span", "", a.t)); if (a.grave) { li.style.background = "var(--voile-rouge)"; li.style.color = "var(--rouge)"; } ul.appendChild(li); });
+    var v = $("votes"); v.textContent = "";
+    Object.keys(r.votes).forEach(function (id) { v.appendChild(message("", "Vote. " + C.nomEntier(personne(id)) + " ne prend pas part au vote sur : " + r.votes[id].map(function (o) { return C.NATURES[o.nature].toLowerCase() + (o.personne === id ? "" : " avec " + nomOp(o)); }).join(", ") + ".")); });
+    if (r.sortie === "rapport" && C.FORMES[forme()].seuil && r.reglementees.length) v.appendChild(message("", "Vote. En SAS, les statuts disent si l'intéressé vote : à vérifier."));
+    $("blocage").textContent = r.complet ? "" : "Le document n'est pas prêt : " + r.bloque.join(" ; ") + ".";
+    $("nomRapport").textContent = noms[r.sortie];
+    $("word").disabled = $("pdfRapport").disabled = !r.complet;
+    $("copierMessage").disabled = !C.message(d, r);
+    $("copierLignes").disabled = !r.complet || !lignesJuridique().length;
+    $("pdf").disabled = !dernier.ops.length && !E.personnes.length;
+    doc.textContent = "";
+    blocs.forEach(function (x) {
+      var e;
+      if (x.t === "entete" || x.t === "signature") { e = el("div", x.t); x.lignes.forEach(function (l) { e.appendChild(ecrit(el("span"), l)); }); }
+      else if (x.t === "liste") { e = el("ul"); x.lignes.forEach(function (l) { e.appendChild(ecrit(el("li"), l)); }); }
+      else if (x.t === "h2" || x.t === "h3") e = ecrit(el(x.t), x.texte);
+      else e = ecrit(el("p", x.t === "rediger" ? "cv-rediger" : ""), x.texte);
+      doc.appendChild(e);
+    });
+    var vides = doc.querySelectorAll(".cv-blanc").length;
+    $("etatApercu").textContent = [pluriel(r.reglementees.length, "convention reprise", "conventions reprises"), vides ? pluriel(vides, "donnée à compléter", "données à compléter") : ""].filter(Boolean).join(" · ");
+  }
+  function lignesJuridique() { return dernier.r.reglementees.filter(function (x) { return x.op.nature !== "cc"; }).map(function (x) { return x.texte.replace(/\s*\n\s*/g, " "); }); }
+  function nomFichier(type) { var c = M.lireDate($("cloture").value); return window.MiniPdf.nomFichier([societe() || "Societe", type, c ? c.a : ""].filter(Boolean).join(" ")); }
+  function typeDoc() { return { rapport: "Rapport special", registre: "Mention au registre", liste: "Liste des conventions" }[dernier.r.sortie]; }
+  function dit(t) { $("etatDoc").textContent = t; }
+  // Word et PDF du rapport : destinés au client, sans marque du site, ni pied de page, ni contenu de l'outil en pièce jointe.
   function word() {
     var d = window.MiniDocx.creer({ marges: 2.5, charte: { accent: "000000", encre: "000000", gris: "444444", numero: "000000", section: "000000", justifie: true } });
-    C.document(dossier(), conclusion).forEach(function (x) {
+    C.document(dernier.d, dernier.r).forEach(function (x) {
       if (x.t === "entete") x.lignes.forEach(function (y, i) { d.paragraphe(sansCrochets(y), { align: "centre", gras: !i, apres: 0 }); });
       else if (x.t === "h2") d.paragraphe(sansCrochets(x.texte), { align: "centre", gras: true, avant: 360, apres: 240, garde: true });
       else if (x.t === "h3") d.paragraphe(sansCrochets(x.texte), { align: "gauche", gras: true, avant: 240, garde: true });
-      else if (x.t === "liste") x.lignes.forEach(function (y) { d.puce(sansCrochets(y)); });
-      else if (x.t === "signature") x.lignes.forEach(function (y, i) { d.paragraphe(sansCrochets(y), { align: "droite", avant: i ? 0 : 360, apres: 0 }); });
-      else d.paragraphe((x.t === "rediger" ? "À rédiger : " : "") + sansCrochets(x.texte), {});
+      else if (x.t === "liste") x.lignes.forEach(function (y) { d.puce(crochets(y)); });
+      else if (x.t === "signature") x.lignes.forEach(function (y, i) { d.paragraphe(crochets(y), { align: "droite", avant: i ? 0 : 360, apres: 0 }); });
+      else d.paragraphe(crochets(x.texte));
     });
-    d.telecharger(nomFichier(NOMS[conclusion.sortie]) + ".docx");
+    d.telecharger(nomFichier(typeDoc()) + ".docx");
   }
+  // Une donnée manquante reste entre crochets, pour ne pas passer inaperçue.
+  function crochets(t) { return String(t).replace(/\[\[/g, "[").replace(/\]\]/g, "]"); }
   function pdfRapport() {
-    var d = window.MiniPdf.creer(), G = 71, D = d.largeur - 71, HAUT = 64, BAS = 770, T = 10.5, PAS = 15, y = HAUT;
-    // Espaces insécables : dans les montants, avant un signe double ou « euros », après un guillemet ouvrant.
-    var net = function (t) { return sansCrochets(t).replace(/(\d)[ \u202f](?=\d{3}(?!\d))/g, "$1\u00a0").replace(/ (?=[€%:;»?!])/g, "\u00a0").replace(/(\d) (?=euros?\b)/g, "$1\u00a0").replace(/« /g, "«\u00a0").replace(/\b([LR]\.) (?=\d)/g, "$1\u00a0"); };
+    var d = window.MiniPdf.creer(), G = 71, D = d.largeur - 71, L = D - G, HAUT = 64, BAS = 770, T = 10.5, PAS = 15, y = HAUT, ouvert = false;
+    var net = function (t) { return crochets(t).replace(/(\d)[ \u202f](?=\d{3}(?!\d))/g, "$1\u00a0").replace(/ (?=[€%:;»?!])/g, "\u00a0").replace(/(\d) (?=euros?\b)/g, "$1\u00a0").replace(/« /g, "«\u00a0").replace(/\b([LR]\.) (?=\d)/g, "$1\u00a0").replace(/(\d|1er) (?=(?:janvier|février|mars|avril|mai|juin|juillet|août|septembre|octobre|novembre|décembre)\b)/gi, "$1\u00a0"); };
     var coupe = function (texte, max, t, gras) {
       var l = [];
-      net(texte).split("\n").forEach(function (b) {
+      net(texte).split("\n").forEach(function (bloc) {
         var ligne = "";
-        b.split(" ").forEach(function (mot) {
+        bloc.split(" ").forEach(function (mot) {
           var essai = ligne ? ligne + " " + mot : mot;
-          if (ligne && d.mesure(essai, t, gras) > max) { l.push(ligne); ligne = mot; } else ligne = essai;
-          while (ligne.length > 1 && d.mesure(ligne, t, gras) > max) { var n = ligne.length - 1; while (n > 1 && d.mesure(ligne.slice(0, n), t, gras) > max) n--; l.push(ligne.slice(0, n)); ligne = ligne.slice(n); }
+          if (ligne && d.mesure(essai, t, gras) > max) { l.push({ t: ligne }); ligne = mot; } else ligne = essai;
+          while (ligne.length > 1 && d.mesure(ligne, t, gras) > max) { var n = ligne.length - 1; while (n > 1 && d.mesure(ligne.slice(0, n), t, gras) > max) n--; l.push({ t: ligne.slice(0, n), fin: true }); ligne = ligne.slice(n); }
         });
-        l.push(ligne);
+        l.push({ t: ligne, fin: true });
       });
       return l;
     };
-    var place = function (h) { if (y + h > BAS && y > HAUT) { d.nouvellePage(); y = HAUT; } };
-    // o : gras, align, taille, retrait, avant, apres, puce, suite (place gardée dessous, pour ne pas laisser un titre seul).
+    var page = function () { if (ouvert) d.nouvellePage(); ouvert = true; y = HAUT; }, place = function (h) { if (y + h > BAS && y > HAUT) page(); };
     var pose = function (texte, o) {
       var t = o.taille || T, x = G + (o.retrait || 0), max = D - x, l = coupe(texte, max, t, o.gras);
       if (y > HAUT) y += o.avant || 0;
-      place(Math.min(l.length, 3) * PAS + (o.suite || 0));
+      place((o.ensemble || l.length < 4 ? l.length : 2) * PAS + (o.suite || 0));
       l.forEach(function (m, k) {
-        place(k === l.length - 2 ? 2 * PAS : PAS);
-        var w = d.mesure(m, t, o.gras);
-        d.texte(o.align === "centre" ? x + (max - w) / 2 : o.align === "droite" ? D - w : x, y + t, m, { taille: t, gras: o.gras, couleur: "noir" });
+        if (k && !o.ensemble) place(k === l.length - 2 ? 2 * PAS : PAS);
+        var lw = d.mesure(m.t, t, o.gras), n = (m.t.match(/[ \u00a0\u202f]/g) || []).length;
+        d.texte(o.align === "centre" ? x + (max - lw) / 2 : o.align === "droite" ? D - lw : x, y + t, m.t, { taille: t, gras: o.gras, couleur: "noir", espaceMots: !o.align && !m.fin && n ? (max - lw) / n : 0 });
         if (o.puce && !k) d.texte(x - 12, y + t, "–", { taille: t, couleur: "noir" });
         y += PAS;
       });
       y += o.apres == null ? 7 : o.apres;
     };
-    C.document(dossier(), conclusion).forEach(function (x) {
-      if (x.t === "entete") { x.lignes.forEach(function (l, k) { pose(l, { align: "centre", gras: true, taille: k ? T : 13, apres: k ? 0 : 3 }); }); y += 22; }
-      else if (x.t === "h2") pose(x.texte, { align: "centre", gras: true, taille: 12, apres: 18, suite: 60 });
-      else if (x.t === "h3") pose(x.texte, { gras: true, avant: 10, apres: 6, suite: 40 });
-      else if (x.t === "liste") { x.lignes.forEach(function (l) { pose(l, { retrait: 24, puce: true, apres: 4 }); }); y += 4; }
-      else if (x.t === "signature") { place(20 + x.lignes.length * PAS); y += 20; x.lignes.forEach(function (l) { pose(l, { align: "droite", apres: 0 }); }); }
-      else pose((x.t === "rediger" ? "À rédiger : " : "") + x.texte, { suite: /:$/.test(x.texte) ? 50 : 0 });
+    page();
+    C.document(dernier.d, dernier.r).forEach(function (x, k, tous) {
+      var signe = tous[k + 1] && tous[k + 1].t === "signature" ? 60 : 0;
+      if (x.t === "entete") { x.lignes.forEach(function (l, i) { pose(l, { align: "centre", gras: true, taille: i ? T : 13, apres: i ? 0 : 3 }); }); y += 22; }
+      else if (x.t === "h2") pose(x.texte, { align: "centre", gras: true, taille: 12, avant: 6, apres: 18, ensemble: true, suite: 30 });
+      else if (x.t === "h3") pose(x.texte, { align: "gauche", gras: true, avant: 10, apres: 6, ensemble: true, suite: 30 });
+      else if (x.t === "liste") { x.lignes.forEach(function (l, i) { pose(l, { retrait: 24, puce: true, apres: 3, suite: i === x.lignes.length - 1 ? signe : 0 }); }); y += 5; }
+      else if (x.t === "signature") { y += 14; place(x.lignes.length * PAS); x.lignes.forEach(function (l) { pose(l, { align: "droite", apres: 0 }); }); }
+      else pose(x.texte, { suite: signe });
     });
-    d.telecharger(nomFichier(NOMS[conclusion.sortie]) + ".pdf");
-  }
-  $("word").addEventListener("click", function () { if (conclusion.complet) { word(); $("etatDocs").textContent = "Word téléchargé"; } });
-  $("pdfRapport").addEventListener("click", function () { if (conclusion.complet) { pdfRapport(); $("etatDocs").textContent = "PDF téléchargé"; } });
-  function copie(texte, fait) { if (texte) M.pressePapiers(texte, function () { $("etatDocs").textContent = fait; }, function () { $("etatDocs").textContent = "Copie impossible dans ce navigateur"; }); }
-  $("copierMessage").addEventListener("click", function () { copie(C.message(dossier(), conclusion), "Message copié"); });
-  $("copierLignes").addEventListener("click", function () { copie(conclusion.reglementees.map(function (x) { return x.texte.replace(/\s*\n\s*/g, " "); }).join("\n"), pluriel(conclusion.reglementees.length, "ligne copiée", "lignes copiées")); });
-  $("versDossier").addEventListener("click", function () { var b = $("sauvegarderBarre"); if (b) b.click(); });
-
-  // Données du classeur et de la fiche interne : personnes, opérations avec réponses et motifs, questions posées au client.
-  function donnees() {
-    if (!conclusion || !ops().length && !e.personnes.length) return null;
-    var d = dossier(), R = { o: "Oui", n: "Non", x: "Je ne sais pas" }, f = C.FORMES[forme()];
-    return { dossier: d.societe.toUpperCase(), siren: $("siren").value.trim(), forme: f.nom, article: f.article, cloture: $("cloture").value.trim(), dateAG: $("dateAG").value.trim(), exemple: e.exemple, complet: conclusion.complet, bloque: conclusion.bloque, sortie: NOMS[conclusion.sortie], nb: conclusion.nb, classes: C.CLASSES, avecN1: e.avecN1,
-      alertes: conclusion.alertes.map(function (a) { return a.t; }).concat(Object.keys(conclusion.votes).map(function (id) { return (personne(id) || {}).nom + " ne vote pas sur ses conventions."; })),
-      personnes: e.personnes.map(function (p) { var l = personne(p.lien), v = C.visee(p, e.personnes, forme()); return { nom: p.nom, qualite: (roleDe(p) || ["", ""])[1].replace(" d'un dirigeant ou d'un associé", "").replace(" à un dirigeant ou à un associé", "") + (!p.dirigeant && !p.associe && l ? " : " + l.nom : ""), part: p.associe ? p.part : null, visee: v === "o" ? "Oui" : v === "n" ? "Non" : "À préciser", noms: C.variantes(p).join(", ") }; }),
-      lignes: conclusion.lignes.map(function (x) { var o = x.op; return { nom: nomOp(o), nature: C.NATURES[o.nature], comptes: o.comptes.join(", "), nb: o.nb, montant: o.montant, avant: o.avant, solde: o.courant ? o.courant.cloture : null, classe: x.classe, texte: x.classe === "reglementee" ? x.texte : "", motif: e.motifs[o.cle] && (x.classe === "libre" || x.classe === "hors") ? e.motifs[o.cle].trim() : "", propose: !x.decide,
-        reponses: C.QUESTIONS.slice(0, C.posees(x.reponses)).map(function (q, i) { return { q: q.t, r: R[x.reponses[i]] || "Sans réponse" }; }), ecritures: o.lignes.map(function (l) { return { date: F.dateFr(l.date), piece: l.piece, libelle: l.libelle, compte: l.compte, montant: l.montant }; }) }; }),
-      oublis: C.OUBLIS.map(function (q, i) { return { q: q.t, r: R[e.oubli[i]] || "Sans réponse" }; }), verifier: C.TEXTES_A_VERIFIER };
+    d.telecharger(nomFichier(typeDoc()) + ".pdf");
   }
   function justificatif() {
-    var d = donnees(), f = window.MiniPdf.fiche("Conventions réglementées", { sans: true, etiquette: "Fiche interne", pied: "Document interne, à contrôler" });
+    var f = window.MiniPdf.fiche("Conventions réglementées", { sans: true });
     f.section("Dossier");
-    f.ligne("Société", d.dossier).ligne("SIREN", d.siren).ligne("Forme", d.forme).ligne("Clôture", d.cloture + (d.exemple ? " (exemple fictif)" : "")).ligne("Assemblée", d.dateAG);
+    f.ligne("Dossier", societe() + (E.exemple ? " (exemple fictif)" : "")).ligne("Exercice clos le", dernier.d.cloture).ligne("Forme", C.FORMES[forme()].nom);
     return f;
   }
-  $("pdf").addEventListener("click", function () { if (!donnees()) return; justificatif().telecharger(nomFichier("Conventions fiche interne") + ".pdf"); $("etatDocs").textContent = "Fiche interne téléchargée"; });
+  $("word").addEventListener("click", function () { if (!dernier.r.complet) return; word(); dit("Document Word téléchargé."); });
+  $("pdfRapport").addEventListener("click", function () { if (!dernier.r.complet) return; pdfRapport(); dit("PDF téléchargé."); });
+  $("pdf").addEventListener("click", function () { justificatif().telecharger(nomFichier("Conventions fiche interne") + ".pdf"); dit("Fiche interne téléchargée."); });
+  function copie(t, ok) { M.pressePapiers(t, function () { dit(ok); }, function () { dit("Copie impossible dans ce navigateur."); }); }
+  $("copierMessage").addEventListener("click", function () { copie(C.message(dernier.d, dernier.r), "Message copié. Relisez-le avant l'envoi."); });
+  $("copierLignes").addEventListener("click", function () { var l = lignesJuridique(); copie(l.join("\n"), pluriel(l.length, "ligne copiée.", "lignes copiées.")); });
+
+  // ---------- Étapes et dessin ----------
+  function rends(f) { var e = Array.prototype.filter.call(document.querySelectorAll("#contenu [data-f]"), function (x) { return x.getAttribute("data-f") === f; })[0]; if (e) e.focus(); }
+  function va(n) {
+    onglet = n; dessine();
+    var t = $("onglets"), h = t.getBoundingClientRect().top;
+    if (h < 0) t.scrollIntoView({ block: "start" });
+    t.children[n].focus({ preventScroll: true });
+  }
+  function dessineOnglets() {
+    var z = $("onglets"), n = dernier.r.nb.trancher;
+    z.textContent = "";
+    [["Personnes", 0], ["Opérations", 0], ["Tri", n], ["Documents", 0]].forEach(function (x, i) {
+      var b = bouton(x[0], "", "onglet" + i, function () { va(i); });
+      b.setAttribute("aria-pressed", String(onglet === i)); b.setAttribute("aria-controls", "etape" + i);
+      if (x[1]) { var s = el("span", "nb", String(x[1])); s.setAttribute("aria-label", x[1] + " à trancher"); b.appendChild(s); }
+      z.appendChild(b); $("etape" + i).hidden = onglet !== i;
+    });
+  }
+  // Redessine tout à partir du travail en cours, et rend le curseur au même champ.
+  function dessine() {
+    var a = document.activeElement, f = a && a.getAttribute && a.getAttribute("data-f");
+    dernier = donnees();
+    if (!dernier.ops.some(function (o) { return o.cle === choisi; })) choisi = (dernier.ops.filter(function (o) { return classeDe(o) === "trancher"; })[0] || dernier.ops[0] || { cle: "" }).cle;
+    dessineOnglets(); dessinePersonnes(); dessineOperations(); dessineOublis(); dessineListe(); dessineTri(); dessineDocuments();
+    if (f && !document.activeElement.hasAttribute("data-f")) rends(f);
+  }
+  // Pendant la frappe d'un motif ou d'une phrase : tout suit, sauf le champ lui-même.
+  function suitFrappe() { dernier = donnees(); dessineOnglets(); dessineListe(); dessineDocuments(); }
+  function navigation() {
+    var suite = function (i, l) { var z = $("suite" + i); l.forEach(function (x) { z.appendChild(bouton(x[0], "btn" + (x[2] ? " ghost" : ""), x[0], x[1])); }); }, vers = function (n) { return function () { va(n); }; };
+    suite(0, [["Rechercher dans la comptabilité", function () { releve(); va(1); }]]);
+    suite(1, [["Revenir aux personnes", vers(0), 1], ["Trier les opérations", vers(2)]]);
+    suite(2, [["Revenir aux opérations", vers(1), 1], ["Préparer les documents", vers(3)]]);
+    suite(3, [["Revenir au tri", vers(2), 1], ["Enregistrer dans Mes dossiers", function () {
+      var D = window.MiniDossiers;
+      if (!D || !D.sauvegarder) return;
+      if (D.sauvegarder() === "connexion") M.confirmer("Se connecter pour enregistrer ?", "« Mes dossiers » demande un compte. Sans compte, l'onglet « Dossier » en haut de page permet d'exporter le travail en fichier .ariane.", "Se connecter", function () { location.href = D.adresseConnexion(); }, true);
+    }]]);
+  }
+
+  // ---------- Société ----------
+  Object.keys(C.FORMES).forEach(function (k) { var o = el("option", "", C.FORMES[k].nom); o.value = k; $("forme").appendChild(o); });
+  ["dossier", "forme", "capital", "dateAG", "cac", "cloture"].forEach(function (id) { $(id).addEventListener(id === "dossier" || id === "capital" ? "input" : "change", function () { dessine(); }); });
+  ["cloture", "dateAG"].forEach(function (id) { $(id).addEventListener("input", function () { if (!$(id).value || M.lireDate($(id).value)) clotureChangee(id); }); });
+  // Date de clôture corrigée : l'exercice relevé la suit.
+  function clotureChangee(id) {
+    var d = M.lireDate($("cloture").value);
+    if (id === "cloture" && d && lus.n && E.ex && !E.exemple && !lecture && F.rang(d) !== F.rang(E.ex.fin) && F.rang(d) > F.rang(E.ex.debut)) { E.ex = { debut: E.ex.debut, fin: { a: d.a, m: d.m, j: d.j } }; releve(); }
+    dessine();
+  }
+  $("siren").addEventListener("input", function (e) { if (e.isTrusted) E.siren = $("siren").value.replace(/\D/g, ""); });
+  function capitale(t) { return String(t).toLowerCase().replace(/(^|[\s\-'’])([a-zà-ÿ])/g, function (m, a, b) { return a + b.toUpperCase(); }); }
+  function formeDe(c) { c = String(c); return c === "5498" ? "sarlu" : /^54/.test(c) ? "sarl" : c === "5720" ? "sasu" : /^57/.test(c) ? "sas" : /^654/.test(c) ? "sci" : /^65/.test(c) ? "sc" : ""; }
+  M.annuaire({ siren: $("siren"), apres: $("siren").closest(".champ"), remplit: function (e) {
+    var v = [], f = formeDe(e.natureJuridique), morales = (e.brut && e.brut.dirigeants || []).filter(function (x) { return x.type_dirigeant === "personne morale" && x.denomination; }), audit = /commissaire/i;
+    if (E.exemple) { var s = $("siren").value; E = neuf(); lus = { n: null, p: null }; $("siren").value = s; $("cloture").value = ""; $("capital").value = ""; $("dateAG").value = ""; $("cac").checked = false; $("etatLecture").textContent = ""; }
+    E.siren = e.siren;
+    if (e.nom) $("dossier").value = e.nom.toUpperCase();
+    if (f) { $("forme").value = f; $("forme").dispatchEvent(new Event("change", { bubbles: true })); } else v.push("forme juridique, non reconnue");
+    var deja = function (nom) { return E.personnes.some(function (p) { return S.simple(p.nom) === S.simple(nom); }); };
+    e.dirigeants.filter(function (x) { return !audit.test(x.qualite); }).forEach(function (x) { var nom = (capitale(x.prenom) + " " + x.nom.toUpperCase()).trim(), a = /associ/i.test(x.qualite), d = /g[ée]rant|pr[ée]sident|directeur/i.test(x.qualite); if (!deja(nom)) ajoutePersonne(a && d ? "da" : a ? "a" : "d", nom, "Annuaire"); });
+    morales.filter(function (x) { return !audit.test(x.qualite || ""); }).forEach(function (x) { var nom = x.denomination.toUpperCase(); if (!deja(nom)) ajoutePersonne(/associ/i.test(x.qualite || "") ? "sa" : "sd", nom, "Annuaire"); });
+    if ((e.brut && e.brut.dirigeants || []).some(function (x) { return audit.test(x.qualite || ""); })) { $("cac").checked = true; v.push("commissaire aux comptes toujours en fonction"); }
+    v.push("civilités", "associés et parts, absents de l'annuaire", "sociétés liées");
+    if (e.cessee) v.push("l'entreprise est déclarée cessée");
+    releve(); dessine();
+    return v;
+  } });
 
   // ---------- Lecture de la comptabilité ----------
-  function decode(t) { try { return new TextDecoder("utf-8", { fatal: true }).decode(t); } catch (x) { return new TextDecoder("windows-1252").decode(t); } }
-  function poseChamp(id, v) { if ($(id).type === "checkbox") $(id).checked = v; else $(id).value = v; $(id).dispatchEvent(new Event(/^(forme|cac)$/.test(id) ? "change" : "input", { bubbles: true })); }
-  function etatLecture() { $("etatLecture").textContent = "Fichier lu : " + e.nom + ", " + pluriel(lus.n.lignes.length, "ligne", "lignes") + (lus.p ? ", avec l'exercice précédent" : "") + "." + (lus.n.rejets.length ? " " + pluriel(lus.n.rejets.length, "ligne illisible écartée", "lignes illisibles écartées") + "." : ""); }
-  function champs() { return ["siren", "societe", "forme", "cloture", "dateAG", "capital", "cac"].map(function (i) { return [i, $(i).type === "checkbox" ? $(i).checked : $(i).value]; }); }
+  var lecture = false;
+  function decode(t) { try { return new TextDecoder("utf-8", { fatal: true }).decode(t); } catch (e) { return new TextDecoder("windows-1252").decode(t); } }
+  function poseChamp(id, v) { $(id).value = v; $(id).dispatchEvent(new Event("input", { bubbles: true })); }
+  function etatLecture() {
+    $("etatLecture").textContent = "Fichier lu : " + E.nom + ", " + pluriel(lus.n.lignes.length, "ligne", "lignes") + (lus.p ? ", avec l'exercice précédent" : "") + "." + (lus.n.rejets.length ? " " + pluriel(lus.n.rejets.length, "ligne illisible écartée", "lignes illisibles écartées") + "." : "");
+  }
   function charge(nom, texte, precedent) {
-    var f = F.lire(texte, nom);
-    if (f.manquantes.length || !f.lignes.length) { $("etatLecture").textContent = "« " + nom + " » n'est pas un FEC lisible. Les données affichées n'ont pas changé."; return; }
+    var f = F.lire(texte, nom), ex;
+    if (f.manquantes.length || !f.lignes.length || !precedent && !(ex = CF.exercice(f, null))) { $("etatLecture").textContent = "« " + nom + " » n'est pas un FEC lisible. Les données affichées n'ont pas changé."; return; }
     if (precedent) {
-      if (!lus.n || e.exemple || f.siren && lus.n.siren && f.siren !== lus.n.siren) return;
-      // Même exercice relu avec son N-1 : l'ouverture se déduit alors de la clôture précédente.
-      lus = { n: lus.n, p: f }; e.debut = e.fin = null; relance(); etatLecture(); maj();
+      if (!lus.n || E.exemple || f.siren && lus.n.siren && f.siren !== lus.n.siren) return;
+      lus.p = f; E.avecP = true; E.ex = CF.exercice(lus.n, f) || E.ex;
+      releve(); dessine(); etatLecture();
       return;
     }
-    var avant = e.exemple ? null : { etat: lisEtat(), lus: lus, champs: champs() }, connu = e.siren || $("siren").value.replace(/\s/g, ""), meme = !e.exemple && (connu ? !!f.siren && connu === f.siren : !e.lu);
-    var ex = CF.exercice(f, null), suite = meme && (!e.fin || F.rang(e.fin) === F.rang(ex.fin)), garde = e;
-    lus = { n: f, p: null };
-    if (!suite) { e = neuf(); if (meme) { e.personnes = garde.personnes; e.suivant = garde.suivant; } }
-    e.exemple = false; e.nom = nom; e.siren = f.siren || ""; e.debut = e.fin = null;
-    var ouverteCds = M.comptaAffichee() && M.comptaOuverte(), decoupe = f.siren && nom.indexOf(f.siren) > 0 ? nom.slice(0, nom.indexOf(f.siren)).replace(/[\s_-]+$/, "").replace(/_/g, " ").trim() : "";
-    if (!meme) { poseChamp("siren", f.siren || ""); poseChamp("societe", (decoupe || (ouverteCds && ouverteCds.siren === f.siren ? ouverteCds.nom : "") || "").toUpperCase()); poseChamp("capital", ""); poseChamp("cac", false); }
-    if (!suite) poseChamp("dateAG", "");
-    relance();
-    poseChamp("cloture", e.fin ? F.dateFr(e.fin) : "");
-    etatLecture(); fiche = null; rendFiche(); $("ficheConvention").textContent = ""; $("resultats").textContent = ""; maj();
-    if (avant && (avant.etat.personnes.length || avant.etat.manuelles.length) && !suite) M.annulable(meme ? "Nouvel exercice : les personnes sont gardées, les réponses sont à reprendre." : "Nouvelle comptabilité : le dossier précédent est remplacé.",
-      function () { lus = avant.lus; e = avant.etat; avant.champs.forEach(function (c) { poseChamp(c[0], c[1]); }); maj(); }, "Dossier précédent remis.");
+    var avant = E.exemple ? null : { etat: lisEtat(), lus: lus, champs: ["siren", "dossier", "cloture", "capital", "dateAG", "forme"].map(function (id) { return [id, $(id).value]; }), cac: $("cac").checked };
+    // Même société, même exercice : tout est gardé. Autre exercice : les personnes seules. Autre société : rien.
+    var meme = !E.exemple && (!E.siren || !f.siren || E.siren === f.siren), memeEx = meme && E.ex && F.rang(E.ex.fin) === F.rang(ex.fin), sansEx = meme && !E.ex, e = neuf(), travail = !!avant && (Object.keys(E.reponses).length || E.manuelles.length || E.personnes.length && !meme);
+    if (memeEx || sansEx) e = E;
+    else if (meme) { e.personnes = E.personnes; e.suite = E.suite; }
+    E = e; E.exemple = false; E.lu = true; E.nom = nom; E.ex = ex; E.avecP = false; E.siren = f.siren || E.siren;
+    lus = { n: f, p: null }; recherche = null; ouvertes = {}; filtre = "";
+    if (!meme) choisi = "";
+    lecture = true;
+    try {
+      var ouverte = M.comptaAffichee() && M.comptaOuverte(), decoupe = f.siren && nom.indexOf(f.siren) > 0 ? nom.slice(0, nom.indexOf(f.siren)).replace(/[\s_-]+$/, "").replace(/_/g, " ").trim() : "";
+      decoupe = (decoupe || (ouverte && ouverte.type === "cds" && ouverte.siren === f.siren ? ouverte.nom : "")).toUpperCase();
+      if (!meme) { poseChamp("dossier", decoupe); poseChamp("capital", ""); $("cac").checked = false; } else if (!societe()) poseChamp("dossier", decoupe);
+      if (!memeEx) poseChamp("dateAG", "");
+      if (f.siren) poseChamp("siren", f.siren.replace(/(\d{3})(\d{3})(\d{3})/, "$1 $2 $3"));
+      poseChamp("cloture", F.dateFr(ex.fin));
+      if (!meme && /\bEURL\b/.test(societe())) $("forme").value = "sarlu";
+    } finally { lecture = false; }
+    releve(); dessine(); etatLecture();
+    if (travail) M.annulable(memeEx ? "Comptabilité mise à jour : vos réponses sont gardées." : meme ? "Autre exercice : les personnes sont gardées, le tri repart à zéro." : "Autre société : le travail précédent est remplacé.",
+      function () { E = avant.etat; lus = avant.lus; lecture = true; avant.champs.forEach(function (c) { $(c[0]).value = c[1]; }); $("cac").checked = avant.cac; lecture = false; dessine(); $("etatLecture").textContent = ""; }, "Travail précédent remis.");
   }
   function brancheFichier(id, zone, precedent) {
     $(id).addEventListener("change", function () {
       var f = this.files && this.files[0]; this.value = "";
       if (!f) return;
       $(zone).classList.add("occupe"); $("etatLecture").textContent = "Lecture en cours…";
-      f.arrayBuffer().then(function (x) { try { charge(f.name, decode(x), precedent); } catch (err) { $("etatLecture").textContent = "Le fichier est lu, mais son analyse a échoué (" + err.message + ")."; } },
+      f.arrayBuffer().then(function (x) { try { charge(f.name, decode(x), precedent); } catch (e) { $("etatLecture").textContent = "Le fichier est lu, mais son analyse a échoué (" + e.message + ")."; } },
         function () { $("etatLecture").textContent = "Lecture impossible : le fichier n'a pas pu être ouvert."; }).then(function () { $(zone).classList.remove("occupe"); });
     });
   }
-  brancheFichier("fichier", "depot", false); brancheFichier("fichierN1", "depotN1", true);
+  brancheFichier("fichier", "depot", false);
+  brancheFichier("fichierN1", "depotN1", true);
 
-  // Champs de la société. Une autre date de clôture, avec la comptabilité ouverte, relance la recherche sur cet exercice.
-  $("cadreSociete").addEventListener("input", function (ev) { if (ev.target.id) maj(); });
-  $("cadreSociete").addEventListener("change", function (ev) { if (ev.target.id && ev.target.id !== "cloture") maj(); });
-  ["cloture", "dateAG"].forEach(function (id) { $(id).addEventListener("change", function () { $(id).classList.toggle("erreur", !!$(id).value.trim() && !F.lireDate($(id).value)); }); });
-  $("cloture").addEventListener("change", function () {
-    var f = F.lireDate($("cloture").value);
-    if (!f || !lus.n || !e.debut || !e.fin || F.rang(f) === F.rang(e.fin)) return;
-    if (F.rang(f) <= F.rang(e.debut)) { $("cloture").classList.add("erreur"); return; }
-    e.fin = f; relance(); maj();
-  });
-  Array.prototype.forEach.call(document.querySelectorAll("[data-vers]"), function (b) { b.addEventListener("click", function () { va(b.getAttribute("data-vers")); window.scrollTo(0, Math.max(0, $("onglets").getBoundingClientRect().top + window.scrollY - 90)); }); });
-
-  // ---------- Annuaire ----------
-  function capitale(t) { return String(t).toLowerCase().replace(/(^|[\s\-'’])([a-zà-ÿ])/g, function (m, a, b) { return a + b.toUpperCase(); }); }
-  function formeDe(c) { c = String(c); return c === "5498" ? "sarlu" : /^54/.test(c) ? "sarl" : c === "5720" ? "sasu" : /^57/.test(c) ? "sas" : /^654[012]$/.test(c) ? "sci" : /^65/.test(c) ? "sc" : ""; }
-  M.annuaire({ siren: $("siren"), apres: $("champSiren"), remplit: function (x) {
-    var verifier = ["les associés et leurs parts, absents de l'annuaire"], f = formeDe(x.natureJuridique);
-    // Autre société que celle affichée : ses personnes ne sont pas celles du dossier en cours.
-    if (e.exemple || e.siren && e.siren !== x.siren) { lus = { n: null, p: null }; e = neuf(); ["cloture", "dateAG", "capital"].forEach(function (i) { poseChamp(i, ""); }); poseChamp("cac", false); $("etatLecture").textContent = ""; }
-    e.siren = x.siren;
-    if (x.nom) poseChamp("societe", x.nom.toUpperCase());
-    if (f) poseChamp("forme", f); else verifier.push("la forme, non prise en charge par l'outil");
-    x.dirigeants.forEach(function (g) {
-      if (/commissaire/i.test(g.qualite)) { poseChamp("cac", true); return; }
-      var n = (capitale(g.prenom) + " " + g.nom.replace(/\s*\(.*\)\s*/, "").toUpperCase()).trim();
-      if (!n || e.personnes.some(function (p) { return S.simple(p.nom) === S.simple(n); })) return;
-      e.personnes.push({ id: "p" + (e.suivant++), civ: "", nom: n, type: "physique", dirigeant: true, associe: false, part: null, lien: "", variantes: "", origine: "Annuaire" }); e.perime = true;
-    });
-    if (x.brut && (x.brut.dirigeants || []).some(function (g) { return g.type_dirigeant === "personne morale"; })) verifier.push("les dirigeants personnes morales et le commissaire aux comptes");
-    maj();
-    return verifier;
-  } });
-
-  // ---------- Exemple, dossier ----------
-  function oublie() { lus = { n: null, p: null }; fiche = null; rendFiche(); $("ficheConvention").textContent = ""; $("resultats").textContent = ""; $("etatLecture").textContent = ""; ouverte = choisie = filtre = ""; toutes = {}; onglet = "Personnes"; }
-  function poseExemple() {
-    var x = C.exemple(); oublie();
-    lus = { n: x.n, p: x.p }; e = neuf(); e.exemple = true; e.debut = x.ex.debut; e.fin = x.ex.fin;
-    e.personnes = x.personnes.map(function (p) { return Object.assign({ origine: p.dirigeant ? "Annuaire" : "Saisie" }, p); });
-    relance();
-    // Deux opérations restent à trancher, pour montrer les questions.
-    e.reponses = { "a|remuneration": ["o", "n", "o", "", ""], "b|vente": ["o", "n", "n", "o", "o"] };
-    e.motifs = { "a|remuneration": "Assemblée du 12 juin 2025 : 3 000 euros par mois", "b|vente": "Ventes au prix affiché, réglées comptant" };
-    e.oubli = ["n", "n", "o", "n"];
-    maj();
+  // ---------- Dossier, exemple, classeur ----------
+  function lisEtat() { return JSON.parse(JSON.stringify(E)); }
+  // Dossier enregistré avec la première version de l'outil (1.266.0 à 1.274.1) : mêmes opérations, autres noms. Son champ
+  // « societe », gardé caché dans la page, redevient la dénomination.
+  function reprend(a) {
+    var e = neuf(), defauts = { avantMois: [], courantAvant: null };
+    ["exemple", "lu", "siren", "nom", "personnes", "manuelles", "reponses", "textes", "motifs", "oubli"].forEach(function (k) { if (a[k] !== undefined) e[k] = a[k]; });
+    e.avecP = !!a.avecN1; e.attributions = a.attrib || {}; e.suite = a.suivant || 1; e.ex = a.debut && a.fin ? { debut: a.debut, fin: a.fin } : null;
+    e.auto = (a.ops || []).map(function (o) { return Object.assign({}, defauts, o); });
+    e.manuelles = e.manuelles.map(function (o) { return Object.assign({}, defauts, o); });
+    e.manuelles.forEach(function (o) { if (o.precision && !e.textes[o.cle]) e.textes[o.cle] = C.phrase(o, e.personnes, forme(), o.precision); });
+    e.auto.concat(e.manuelles).forEach(function (o) { if (e.textes[o.cle]) e.bases[o.cle] = (a.relire || {})[o.cle] ? "" : C.phrase(o, e.personnes, forme(), ""); });
+    if ($("societe").value.trim()) { $("dossier").value = $("societe").value.trim(); $("societe").value = ""; }
+    return e;
   }
-  function lisEtat() { return JSON.parse(JSON.stringify(e)); }
-  M.etatDossier({ lit: lisEtat, ecrit: function (x) {
-    if (!x) return;
-    oublie(); e = Object.assign(neuf(), JSON.parse(JSON.stringify(x)));
-    if (e.exemple) { var y = C.exemple(); lus = { n: y.n, p: y.p }; }
-    else if (e.lu) $("etatLecture").textContent = "Opérations du dossier" + (e.nom ? " : " + e.nom : "") + ". Ouvrez à nouveau la comptabilité dans le menu pour relancer la recherche.";
-    maj();
-  } });
+  function ecritEtat(e) {
+    if (!e) return;
+    if (Array.isArray(e.ops)) e = reprend(JSON.parse(JSON.stringify(e)));
+    E = Object.assign(neuf(), e); lus = { n: null, p: null }; recherche = null; ouvertes = {}; filtre = ""; choisi = "";
+    if (E.exemple) { var x = C.exemple(); lus = { n: x.n, p: x.p }; }
+    $("etatLecture").textContent = E.lu && !E.exemple ? "Relevé repris du dossier" + (E.nom ? " : " + E.nom : "") + "." : "";
+    dessine();
+  }
+  function poseExemple() {
+    var x = C.exemple();
+    E = neuf(); E.exemple = E.lu = E.avecP = true; E.ex = x.ex; E.personnes = x.personnes.map(function (p) { return Object.assign({ origine: "Exemple" }, p); });
+    lus = { n: x.n, p: x.p }; recherche = null; ouvertes = {}; filtre = ""; choisi = "";
+    $("siren").value = x.siren.replace(/(\d{3})(\d{3})(\d{3})/, "$1 $2 $3"); $("dossier").value = x.societe; $("forme").value = x.forme; $("cloture").value = F.dateFr(x.ex.fin); $("capital").value = "8 000"; $("dateAG").value = "30/06/2026"; $("cac").checked = false;
+    $("etatLecture").textContent = "";
+    releve(); dessine();
+  }
+  M.etatDossier({ lit: lisEtat, ecrit: ecritEtat });
   document.addEventListener("mini-outils-reinitialise", poseExemple);
-  document.addEventListener("mini-outils-vide", function () { oublie(); e = neuf(); maj(); });
-  ["« Les conventions réglementées et courantes », CNCC, février 2014 : pages citées sous les questions"].concat(C.TEXTES_A_VERIFIER).forEach(function (x) { $("refs").appendChild(el("li", "", x)); });
-  $("reserve").innerHTML = M.icone("alerte", 18); $("reserve").appendChild(el("span", "", "L'étude de la CNCC date de février 2014. Contrôlez les articles cités dans leur version en vigueur avant de signer."));
+  document.addEventListener("mini-outils-vide", function () { E = neuf(); lus = { n: null, p: null }; recherche = null; ouvertes = {}; choisi = ""; $("cac").checked = false; $("etatLecture").textContent = ""; dessine(); });
+  function donneesExcel() {
+    if (!dernier.ops.length && !E.personnes.length) return null;
+    var r = dernier.r, rep = { o: "Oui", n: "Non", x: "Je ne sais pas", "": "Sans réponse" };
+    return { dossier: societe(), exemple: E.exemple, forme: C.FORMES[forme()].nom, article: C.FORMES[forme()].article, cloture: dernier.d.cloture, annee: (M.lireDate($("cloture").value) || { a: "" }).a, complet: r.complet, bloque: r.bloque, sortie: r.sortie, lu: E.lu, nb: r.nb,
+      personnes: E.personnes.map(function (p) { var l = personne(p.lien); return { nom: p.nom, qualite: ROLES.filter(function (x) { return x[0] === roleDe(p); })[0][1] + (l ? ", lien avec " + l.nom : ""), part: p.part == null ? "" : String(p.part).replace(".", ",") + " %", visee: { o: "Oui", n: "Non", "": "À préciser" }[C.visee(p, E.personnes, forme())], noms: C.variantes(p).join(", ") }; }),
+      ops: dernier.ops.map(function (o, i) {
+        var k = classeDe(o), q = reponsesDe(o), n = C.posees(q), l = dernier.par[o.cle];
+        return { no: i + 1, cc: o.nature === "cc" && !!o.courant, lignes: o.lignes.length, personne: nomOp(o) + (o.personne || !o.tiers.length ? "" : " (" + o.tiers.slice(0, 3).join(", ") + (o.tiers.length > 3 ? "…" : "") + ")"), nature: C.NATURES[o.nature], comptes: o.comptes.join(", "), montant: o.montant, avant: o.avant || 0, avantConnu: o.avant != null, classe: k === "terminee" ? "Terminée" : C.CLASSES[k],
+          motif: k === "libre" || k === "hors" ? (E.motifs[o.cle] || "").trim() || "Motif à écrire" : k === "terminee" ? "Plus d'écriture, convention dite terminée" : k === "trancher" ? "Question sans réponse" : explique(k), reponses: o.suivi === "terminee" ? "" : q.slice(0, n).map(function (v, j) { return (j + 1) + ". " + rep[v]; }).join(" ; "), texte: k === "reglementee" && l ? l.texte : "",
+          courant: o.courant };
+      }),
+      ecritures: [].concat.apply([], dernier.ops.map(function (o, i) { return o.nature === "cc" ? [] : o.lignes.map(function (l) { return { no: i + 1, libelle: F.dateFr(l.date) + " " + l.libelle, piece: l.piece || "", compte: l.compte, montant: l.montant }; }); })),
+      questions: C.QUESTIONS.map(function (q, i) { return (i + 1) + ". " + q.t; }), oublis: C.OUBLIS.map(function (q, i) { return { question: q.t, reponse: rep[E.oubli[i]] }; }) };
+  }
+  ["« Les conventions réglementées et courantes », CNCC, février 2014, p. 9 à 37 et 43 : personnes visées, tri, vote"].concat(C.TEXTES_A_VERIFIER.map(function (t) { return t + " : version en vigueur à vérifier"; })).forEach(function (x) { $("refs").appendChild(el("li", "", x)); });
+  navigation();
   poseExemple();
-  window.justificatifPdf = function () { return donnees() ? justificatif() : null; };   // pour les contrôles
-  window.donneesExcel = function () { return donnees(); };   // classeur Excel (excel-methodes.js)
+  window.justificatifPdf = function () { return donneesExcel() ? justificatif() : null; };   // pour les contrôles
+  window.donneesExcel = donneesExcel;   // classeur Excel (excel-methodes.js)
 })();
 </script>
 </body>

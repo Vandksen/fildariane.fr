@@ -66,7 +66,8 @@ Chaque script porte sa documentation dans son en-tête. Tous se lancent depuis l
 | `controle-marques.js` | Taxes de dépôt de marque (grille INPI du 02.07.2026, barème EUIPO). |
 | `controle-remuneration.js` | Rémunération du dirigeant. |
 | `controle-resultat-exceptionnel.js` | Résultat exceptionnel : comptes 67, 77, 79 et comptes supprimés, propositions, effet et écriture (`resultat-exceptionnel-moteur.js`). |
-| `controle-conventions.js` | Conventions réglementées : personnes citées, relevé, classement par questions, conclusion et documents (`conventions-moteur.js`, `recherche-moteur.js`). |
+| `controle-page-conventions.js` | Conventions réglementées, dans la page : parcours complet, documents, exercice suivant, recherche, dossier rouvert et Navigateur. Demande Playwright. |
+| `controle-conventions.js` | Conventions réglementées : personnes citées, relevé dans le FEC, tri, document et votes (`conventions-moteur.js`, `recherche-moteur.js`). |
 | `controle-revue-tiers.js` | Revue assistée des tiers et lettrage partagé (`lettrage.js`). |
 | `controle-supervision-tenue.js` | Supervision de la tenue, sur le FEC de démonstration. |
 | `controle-subventions.js` | Reprise des subventions d'investissement (PCG, art. 312-1). |
