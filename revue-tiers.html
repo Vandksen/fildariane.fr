@@ -553,10 +553,11 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
   M.etatDossier({
     lit: function () { return choix; },
     ecrit: function (e) {
-      choix = { journaux: (e && e.journaux) || {}, decisions: (e && e.decisions) || {}, modifs: (e && e.modifs) || {}, referentiel: (e && e.referentiel) || null,
-                masques: (e && e.masques) || {}, revues: (e && e.revues) || {}, demandes: (e && e.demandes) || {}, supervisions: (e && e.supervisions) || {},
-                // Dossier de la 1.65.3 (sans « valides ») : un type choisi y valait validation.
-                valides: (e && e.valides) || JSON.parse(JSON.stringify((e && e.journaux) || {})) };
+      // Même ordre que choixVides() : la saisie est comparée telle quelle à son départ.
+      // Dossier de la 1.65.3 (sans « valides ») : un type choisi y valait validation.
+      choix = { journaux: (e && e.journaux) || {}, valides: (e && e.valides) || JSON.parse(JSON.stringify((e && e.journaux) || {})),
+                decisions: (e && e.decisions) || {}, modifs: (e && e.modifs) || {}, masques: (e && e.masques) || {}, revues: (e && e.revues) || {},
+                demandes: (e && e.demandes) || {}, supervisions: (e && e.supervisions) || {}, referentiel: (e && e.referentiel) || null };
       signatureJournaux = "";
     }
   });
@@ -2032,13 +2033,13 @@ details.ecartees code { font-family: var(--mono); font-size: 12px; color: var(--
       return { type: "edition", nom: f.name, texte: doc.texte, pages: { total: doc.total, reste: doc.reste, nonLues: doc.scanneesNonLues, ocr: doc.ocr } };
     });
     lu.then(function (src) {
-      $("source").value = JSON.stringify(src);
-      // Le nom du client de l'exemple fictif ne doit pas partir dans le PDF d'un vrai dossier.
-      if ($("client").value.trim() === CLIENT_EXEMPLE) { $("client").value = ""; $("client").dispatchEvent(new Event("input", { bubbles: true })); }
       // Nouveau grand livre : il n'appartient plus au dossier ouvert ; la prochaine sauvegarde
       // demandera le dossier (et la sauvegarde automatique attend), sans écraser le précédent.
       var D = window.MiniDossiers, ancien = D && D.dossierOuvert ? D.dossierOuvert() : "";
       if (ancien && D.fermerDossier) D.fermerDossier();
+      $("source").value = JSON.stringify(src);
+      // Le nom du client de l'exemple fictif ne doit pas partir dans le PDF d'un vrai dossier.
+      if ($("client").value.trim() === CLIENT_EXEMPLE) { $("client").value = ""; $("client").dispatchEvent(new Event("input", { bubbles: true })); }
       fin();
       calcule();
       if (ancien) $("etatLecture").textContent += " Nouveau grand livre : « " + ancien + " » n'est plus le dossier ouvert ; la prochaine sauvegarde vous demandera le dossier.";

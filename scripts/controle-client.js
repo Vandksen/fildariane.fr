@@ -16,19 +16,19 @@ const FEC = ["JournalCode\tJournalLib\tEcritureNum\tEcritureDate\tCompteNum\tCom
   ecriture(1, "20260105", "607000", "100,00", "0,00"), ecriture(1, "20260105", "401000", "0,00", "100,00"), ecriture(2, "20261231", "512000", "300,00", "0,00"), ecriture(2, "20261231", "707000", "0,00", "300,00")].join("\r\n");
 (async () => {
   const nav = await chromium.launch(), plantes = [];
-  const ouvre = async (compte = true) => {
+  const ouvre = async (compte = true, categorie = "gratuit") => {
     const ctx = await nav.newContext({ serviceWorkers: "block", viewport: { width: 1280, height: 800 } });
     await ctx.route("**/*", (r) => {
       const f = path.join(RACINE, decodeURIComponent(new URL(r.request().url()).pathname));
       if (!r.request().url().startsWith(BASE) || !f.startsWith(RACINE) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) return r.abort();
       return r.fulfill({ body: fs.readFileSync(f), contentType: TYPES[path.extname(f)] || "application/octet-stream" });
     });
-    await ctx.addInitScript((compte) => {
+    await ctx.addInitScript(([compte, categorie]) => {
       sessionStorage.setItem("fil-ariane-chargement-vu", "1");
-      if (compte) localStorage.setItem("mini-outils-compte", JSON.stringify({ email: "essai@exemple.fr", id: "x", categorie: "gratuit", outils: [] }));
-    }, compte);
+      if (compte) localStorage.setItem("mini-outils-compte", JSON.stringify({ email: "essai@exemple.fr", id: "x", categorie, outils: [] }));
+    }, [compte, categorie]);
     const equipe = (page) => {
-      page.setDefaultTimeout(6000);
+      page.setDefaultTimeout(6000); page.setDefaultNavigationTimeout(20000);   // poste chargé : la page peut être lente à venir
       page.on("pageerror", (e) => plantes.push(e.message));
       page.va = async (n) => { await page.goto(BASE + n, { waitUntil: "load" }); await page.waitForTimeout(1200); };
       page.titre = () => page.evaluate(() => { const b = document.getElementById("barre-page-dossier"); return b && !b.hidden ? b.textContent.trim() : ""; });
@@ -144,6 +144,71 @@ const FEC = ["JournalCode\tJournalLib\tEcritureNum\tEcritureDate\tCompteNum\tCom
       verifie("76. L'une puis l'autre", [un, await taux(), await p.titre()], ["3,21", "4,80", "MIRABELLE ENTREPRISE — nouveau calcul"]);
       await p.focus("#barre-page-dossier"); await p.keyboard.press("ArrowDown"); await p.waitForTimeout(200);
       verifie("77. Flèche bas : première ligne du menu", await p.evaluate(() => document.activeElement.textContent), "Autre dossier…");
+    },
+    // Comptabilité chargée pour un client, puis autre client : rien ne reste, et « Annuler » rend tout.
+    ...[["resultat-exceptionnel.html", "controle-coherence.html", "lmnp.html"], ["cutoff.html", "presentation-comptes.html", "tableau-2072.html", "tableau-flux-tresorerie.html"], ["supervision-tenue.html", "juridique-annuel.html", "conventions-reglementees.html"]].map((outils, k) => async () => {
+      for (const u of outils) {
+        const p = await ouvre(true, "cabinet"), vu = () => p.evaluate(() => [/Depuis la comptabilité ouverte/.test(document.body.innerText), /98[\s\u202f\u00a0]?765/.test(MiniDossiers.instantane().texte + document.getElementById("contenu").innerText)]);
+        await p.va("fnp.html?fiche=f1"); await p.va(u);
+        await p.setInputFiles("#compta-fichier", { name: "111222333FEC20261231.txt", mimeType: "text/plain", buffer: Buffer.from(FEC.replace(/300,00/g, "98765,00"), "latin1") }); await p.waitForTimeout(1800);
+        await p.evaluate(() => { const b = [...document.querySelectorAll("button")].find((b) => b.textContent === "Charger dans PEGASE CONSEIL"); if (b) b.click(); }); await p.waitForTimeout(2500);
+        const avant = await vu(), releve = () => p.evaluate((flux) => MiniDossiers.instantane().texte.replace(flux ? /"cloture":"[^"]*"/ : "", ""), /flux/.test(u)), texte = await releve();   // flux de trésorerie : ce petit FEC n'y donne aucun tableau, donc pas de clôture à garder
+        await p.evaluate(() => MiniDossiers.ouvreClient("MIRABELLE ENTREPRISE")); await p.waitForTimeout(900);
+        verifie("80. " + u + " : comptabilité de PEGASE chargée, puis MIRABELLE : plus rien", [avant[0], await p.titre(), await vu()], [true, "MIRABELLE ENTREPRISE — nouveau calcul", [false, false]]);
+        if (u !== "presentation-comptes.html") verifie("80 bis. " + u + " : l'encart parle du nouveau client", await p.evaluate(() => [/Le dossier ouvert est « MIRABELLE ENTREPRISE »/.test(document.getElementById("compta-ici").textContent), [...document.querySelectorAll("#compta-ici button")].map((b) => b.textContent).includes("Charger la comptabilité ouverte")]), [true, false]);
+        await p.clic("Annuler"); await p.waitForTimeout(700);
+        verifie("81. " + u + " : annulé, tout revient", [await p.titre(), await releve() === texte], ["PEGASE CONSEIL — nouveau calcul", true]);
+        await p.context().close();
+      }
+    }),
+    async () => {
+      const p = await ouvre(), nomme = (n) => p.evaluate((n) => { const c = JSON.parse(sessionStorage["fil-ariane-compta"]); c.nom = n; sessionStorage["fil-ariane-compta"] = JSON.stringify(c); }, n), autre = () => p.evaluate(() => MiniOutils.autreClient(MiniOutils.comptaOuverte()));
+      await p.va("resultat-exceptionnel.html"); await p.setInputFiles("#compta-fichier", { name: "111222333FEC20261231.txt", mimeType: "text/plain", buffer: Buffer.from(FEC, "latin1") }); await p.waitForTimeout(1500);
+      const dit = []; await p.evaluate(() => MiniDossiers.choisitClient("PEGASE CONSEIL"));
+      for (const n of ["SAS PEGASE CONSEIL", "HOLDING PEGASE CONSEIL", "MIRABELLE ENTREPRISE", "SIREN 111 222 333"]) { await nomme(n); await p.va("tvs.html"); dit.push(await autre()); }
+      verifie("82. Même société, nom voisin, autre, SIREN seul", dit, ["", "inconnu", "autre", "inconnu"]);
+      await p.evaluate(() => MiniDossiers.sirenClient("999888777")); verifie("83. Autre SIREN rattaché au client", await autre(), "autre");
+      await p.evaluate(() => MiniDossiers.choisitClient("")); await nomme("PEGASE CONSEIL"); await p.va("reprise-dossier.html"); await p.evaluate(() => MiniDossiers.ouvreClient("MIRABELLE ENTREPRISE")); await p.waitForTimeout(800);
+      verifie("84. Le SIREN de la comptabilité ne passe pas à un autre client", await p.evaluate(() => /111 ?222 ?333/.test(MiniDossiers.instantane().texte)), false);
+    },
+    async () => {
+      const p = await ouvre();
+      await p.va("points-suspens.html");
+      await p.evaluate(async () => { const cree = (id, n, d) => { const r = MiniDossiers.releve(); r.champs.client = n; r.champs.dirigeant = d; return { id, dossier: n, libelle: "2025", outil: "points-suspens.html", nomOutil: "Points en suspens", champs: r.champs, etat: r.etat, creeLe: "2026-12-01T09:00:00Z", modifieLe: "2026-12-02T09:00:00Z" }; }; await MiniDossiers.remet([cree("pp", "PEGASE CONSEIL", "Arthur MARCHAL"), cree("pm", "MIRABELLE ENTREPRISE", "Cécile MARCHAL")]); });
+      await p.va("points-suspens.html?fiche=pm"); await p.mouse.click(640, 5);
+      await p.evaluate(() => [...document.querySelectorAll(".ps-ancienne-ligne")].find((l) => /PEGASE/.test(l.textContent)).querySelector(".ps-ancienne-reprise").click()); await p.waitForTimeout(900);
+      const la = [await p.titre(), await p.inputValue("#dirigeant")];
+      await p.va("points-suspens.html?fiche=pm");
+      verifie("85. « Repartir » de la liste d'un autre client : rien sous l'enregistrement ouvert", [la, await p.inputValue("#dirigeant"), await p.evaluate(() => /MIRABELLE/.test((document.querySelector(".reprise-saisie p") || {}).textContent || ""))], [["PEGASE CONSEIL — nouveau calcul", "Arthur MARCHAL"], "Cécile MARCHAL", false]);
+    },
+    async () => {
+      const p = await ouvre(), bandeau = () => p.evaluate(() => (document.querySelector(".reprise-saisie:not(.calculs-existants) p") || {}).textContent || ""), va = async (n) => { await p.evaluate((n) => MiniDossiers.ouvreClient(n), n); await p.waitForTimeout(800); };
+      await p.va("fnp.html?fiche=f1"); await p.va("interets-courus.html"); await p.fill("#taux", "3,21"); await p.waitForTimeout(900);
+      await p.clic("Ouvrir « Clôture 2026 »"); await p.evaluate(() => MiniDossiers.fermeClient()); await p.waitForTimeout(500); await va("PEGASE CONSEIL");
+      verifie("86. Saisie laissée en ouvrant un enregistrement : toujours proposée", /nouveau calcul de PEGASE CONSEIL/.test(await bandeau()), true);
+      await p.clic("Reprendre"); await p.waitForTimeout(800); await va("MIRABELLE ENTREPRISE"); await p.fill("#taux", "4,80"); await p.evaluate(() => MiniDossiers.ouvreClient("PEGASE CONSEIL")); await p.waitForTimeout(600); await p.clic("Annuler"); await p.waitForTimeout(600);
+      const la = [await p.titre(), await p.inputValue("#taux")];
+      await va("PEGASE CONSEIL"); await p.clic("Reprendre"); await va("MIRABELLE ENTREPRISE"); await p.clic("Reprendre");
+      verifie("87. Allers, annulations, retours : chaque saisie à sa place", [la, await p.titre(), await p.inputValue("#taux")], [["MIRABELLE ENTREPRISE — nouveau calcul", "4,80"], "MIRABELLE ENTREPRISE — nouveau calcul", "4,80"]);
+      await p.va("tvs.html"); await p.evaluate(() => { Object.keys(localStorage).filter((k) => /reprise-/.test(k)).forEach((k) => localStorage.removeItem(k)); MiniDossiers.choisitClient("PEGASE CONSEIL"); }); await p.va("interets-courus.html?fiche=f0"); await p.evaluate(() => MiniDossiers.fermeClient()); await p.waitForTimeout(400); await va("PEGASE CONSEIL");
+      await p.fill("#taux", "3,21"); await p.waitForTimeout(900); await p.clic("Ouvrir « Clôture 2026 »"); const ouvert = await bandeau(); await p.clic("Annuler"); await p.waitForTimeout(500);
+      verifie("87 bis. Ouvrir puis « Annuler » : la saisie est là, le bandeau s'en va", [/nouveau calcul de PEGASE/.test(ouvert), await p.inputValue("#taux"), await bandeau()], [true, "3,21", ""]);
+      await va("MIRABELLE ENTREPRISE"); await p.fill("#taux", "4,80"); await p.waitForTimeout(900);
+      // Deux fenêtres sur le même calcul : aucune n'efface la saisie de l'autre.
+      const q = await p.autre(); await q.va("tvs.html"); await q.evaluate(() => MiniDossiers.choisitClient("MIRABELLE ENTREPRISE")); await q.va("interets-courus.html"); await q.fill("#taux", "1,11"); await q.waitForTimeout(900);
+      await p.fill("#taux", "2,20"); await p.waitForTimeout(900); await q.fill("#taux", "1,12"); await q.waitForTimeout(900);
+      const gardees = () => p.evaluate(() => Object.keys(localStorage).filter((k) => /reprise-interets.*MIRABELLE/.test(k)).map((k) => JSON.parse(localStorage[k]).champs.taux));
+      const g = await gardees(); await q.evaluate(() => document.getElementById("reinit").click()); await q.waitForTimeout(1000);
+      verifie("88. Deux fenêtres : les deux saisies gardées, l'une vidée n'emporte pas l'autre", [g.includes("2,20"), g.includes("1,12"), (await gardees()).includes("2,20")], [true, true, true]);
+      const r = await p.autre(); await r.addInitScript(() => localStorage.removeItem("mini-outils-compte")); await r.va("interets-courus.html");
+      verifie("89. Déconnecté : aucun nom de client dans le bandeau", /MIRABELLE|PEGASE/.test(await r.evaluate(() => [...document.querySelectorAll(".reprise-saisie")].map((b) => b.textContent).join())), false);
+    },
+    async () => {
+      const p = await ouvre();
+      await p.va("fnp.html?fiche=f1"); await p.va("interets-courus.html"); await p.evaluate(() => MiniDossiers.fermeClient()); await p.waitForTimeout(400); await p.clic("Annuler"); await p.va("fnp.html");
+      verifie("90. Dossier rouvert par « Annuler » : les autres outils gardent leur enregistrement", await p.titre(), "PEGASE CONSEIL — Loyer");
+      await p.va("interets-courus.html"); await p.evaluate(() => MiniDossiers.ouvreClient("MIRABELLE ENTREPRISE")); await p.waitForTimeout(12600); await p.mouse.move(640, 5); await p.keyboard.press("Control+z"); await p.waitForTimeout(400);
+      verifie("91. Message disparu : Ctrl+Z ne change plus de dossier", await p.titre(), "MIRABELLE ENTREPRISE — nouveau calcul");
     },
     async () => {
       const p = await ouvre(false);

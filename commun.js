@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.277.0";
+  var VERSION = "1.277.1";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -2857,11 +2857,13 @@ window.MiniOutils = (function () {
       annulable(suite ? "Retiré : " + suite + "." : "Ligne retirée.", function () { A.rappelle(avant); }, "Ligne remise.");
     }, 60);
   }, true);
-  function annulable(texte, defaire, fait) {
+  // « dossier » : l'action ouvre ou ferme un dossier. Ctrl+Z ne la défait que tant que le message est affiché, et plus après une sauvegarde.
+  function oublieAnnulation() { if (retour && retour.dossier) retour = null; }
+  function annulable(texte, defaire, fait, dossier) {
     var annule = function () { retour = null; defaire(); document.dispatchEvent(new Event("fil-ariane-annule")); notifie(fait || "Saisies rétablies."); };
-    retour = annule;
+    retour = annule; annule.dossier = !!dossier;
     clearTimeout(finRetour);
-    finRetour = setTimeout(function () { if (retour === annule) retour = null; }, 300000);
+    finRetour = setTimeout(function () { if (retour === annule) retour = null; }, dossier ? 12000 : 300000);
     notifie(texte, { bouton: "Annuler", action: annule, duree: 12000 });
   }
   document.addEventListener("input", function (e) { if (e.isTrusted) retour = null; }, true);
@@ -4662,8 +4664,10 @@ window.MiniOutils = (function () {
   // ne porte qu'un SIREN, qui ne dit pas de quel client il vient. Dans les deux cas, rien n'est chargé d'office ; l'utilisateur choisit.
   function autreClient(c) {
     var D = window.MiniDossiers, n = c && D && D.client ? D.client() : "";
-    if (!n || c.siren && D.sirenClient() === c.siren) return "";
-    return !c.nom || /^SIREN /i.test(c.nom) || c.nom === (c.siren || "") ? "inconnu" : autreNom(n, c.nom) ? "autre" : "";
+    if (!n) return "";
+    var s = D.sirenClient();
+    if (s && c.siren) return s === c.siren ? "" : "autre";
+    return !c.nom || /^SIREN /i.test(c.nom) || c.nom === (c.siren || "") ? "inconnu" : autreNom(n, c.nom) ? "autre" : nomNu(n) === nomNu(c.nom) ? "" : "inconnu";   // « MARCHAL » et « HOLDING MARCHAL » : à l'utilisateur de dire
   }
   function autreSociete(a, b) { return a.siren && b.siren ? a.siren !== b.siren : autreNom(a.nom, b.nom); }
   // La comptabilité ou l'exercice vient de changer dans le menu : l'outil affiché suit, avec l'accord de l'utilisateur s'il y a une saisie.
@@ -4801,6 +4805,7 @@ window.MiniOutils = (function () {
           if (neuf) comptaTouche = false;
           document.dispatchEvent(new Event("mini-outils-depot"));   // l'exemple est remplacé
           comptaCharge = false;
+          if (neuf && window.MiniDossiers && window.MiniDossiers.client && window.MiniDossiers.client()) poseClient(window.MiniDossiers.client());   // un FEC n'a pas de nom : celui du dossier ouvert
           if (neuf && window.MiniDossiers && window.MiniDossiers.nouveauDepart) window.MiniDossiers.nouveauDepart();
           document.dispatchEvent(new CustomEvent("compta-chargee"));
           if (navig) exerciceNavigateur(comptaOuverte() || c); else peintComptaIci();
@@ -7045,7 +7050,7 @@ window.MiniOutils = (function () {
            decale: decale, dateFr: dateFr, copierTexte: copierTexte, pressePapiers: pressePapiers, fete: fete, tempsGagne: tempsGagne, verifieVersion: verifieVersion, rendre: rendre, texteACopier: texteACopier, texteLignes: texteLignes, brancher: brancher,
            annuaire: annuaire, entrepriseParSiren: entrepriseParSiren, sirenValide: sirenLuhn, sigleForme: sigleForme, avecForme: avecForme,
            envoieScanner: envoieScanner, outilsFec: outilsFec, ouvreAvecFec: ouvreAvecFec, fichierExercice: fichierExercice, fenetreLocal: fenetreLocal, brancheLocal: brancheLocal, aLaLigne: aLaLigne, afficheNote: afficheNote, calculs: calculs,
-           ligneNouveauCompte: ligneNouveauCompte, litNouveauxComptes: litNouveauxComptes, comptaAffichee: comptaAffichee, montreVoile: montreVoile, cacheVoile: cacheVoile, navigateurAPart: navigateurAPart, comptaOuverte: comptaOuverte, fichiersCompta: fichiersCompta, suitComptabilite: suitComptabilite, comptaReprise: comptaReprise, exerciceCompta: exerciceCompta, chargeExerciceCompta: chargeExerciceCompta, comptaSurPlace: comptaSurPlace, ligneCompta: peintComptaIci, TRACE_COMPTE: TRACE_COMPTE, pastilleCompte: pastilleCompte, figureCompte: figureCompte, avatar: avatar, AVATARS: AVATARS, pastille: pastille, couleurCompte: couleurCompte, PALETTE: PALETTE, touches: touches, notifie: notifie, annulable: annulable, exemple: function (e) { return litExemple ? litExemple(e) : null; }, annulationPrete: function () { return !!retour; }, porteSaisies: porteSaisies, suisTable: suisTable, noteDernierOutil: noteDernierOutil, poseClient: poseClient, autreNom: autreNom, autreClient: autreClient, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, menuIci: menuIci, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, naviguerFec: naviguerFec, naviguerEcriture: naviguerEcriture, fichiersTransmis: fichiersTransmis, ficheImpression: ficheImpression, feuilleImpression: feuilleImpression, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
+           ligneNouveauCompte: ligneNouveauCompte, litNouveauxComptes: litNouveauxComptes, comptaAffichee: comptaAffichee, montreVoile: montreVoile, cacheVoile: cacheVoile, navigateurAPart: navigateurAPart, comptaOuverte: comptaOuverte, fichiersCompta: fichiersCompta, suitComptabilite: suitComptabilite, comptaReprise: comptaReprise, exerciceCompta: exerciceCompta, chargeExerciceCompta: chargeExerciceCompta, comptaSurPlace: comptaSurPlace, ligneCompta: peintComptaIci, TRACE_COMPTE: TRACE_COMPTE, pastilleCompte: pastilleCompte, figureCompte: figureCompte, avatar: avatar, AVATARS: AVATARS, pastille: pastille, couleurCompte: couleurCompte, PALETTE: PALETTE, touches: touches, notifie: notifie, annulable: annulable, oublieAnnulation: oublieAnnulation, exemple: function (e) { return litExemple ? litExemple(e) : null; }, annulationPrete: function () { return !!retour; }, porteSaisies: porteSaisies, suisTable: suisTable, noteDernierOutil: noteDernierOutil, poseClient: poseClient, autreNom: autreNom, autreClient: autreClient, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, menuIci: menuIci, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, naviguerFec: naviguerFec, naviguerEcriture: naviguerEcriture, fichiersTransmis: fichiersTransmis, ficheImpression: ficheImpression, feuilleImpression: feuilleImpression, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
            // Outils PRO : { cle (nom de la page sans « .html », utilisé dans la table « acces »), nom, fichier }.
            // Le wiki et ses fiches comptent pour un seul accès ; ses autres pages PRO (Bibliothèque de mails) ont le leur.
            outilsPro: OUTILS.concat(ANALYSE, FEC_OUTIL, REFERENTIEL, WIKI_OUTIL, WIKI.filter(function (o) { return o.fichier !== "wiki.html"; })).filter(function (o) { return o.pro; }).map(function (o) {
