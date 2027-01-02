@@ -192,7 +192,7 @@ window.MiniDossiers = (function () {
         var ici = connues[f.id], recent = ici.modifieLe < f.modifieLe, sien = empreinte(f), mien = empreinte(ici);
         var hf = Array.isArray(f.histoire) ? f.histoire : [], hi = Array.isArray(ici.histoire) ? ici.histoire : [];
         var connu = hi.indexOf(sien) !== -1, suite = hf.indexOf(mien) !== -1;
-        // Fichier d'avant 1.267, sans histoire : s'il est plus ancien, rien ne change ; plus récent, la version du poste est gardée.
+        // Fichier d'avant 1.267.1, sans histoire : s'il est plus ancien, rien ne change ; plus récent, la version du poste est gardée.
         if (sien !== mien && !connu && !suite && (recent || hf.length)) copies.push(recent ? ici : f);
         if (sien === mien || connu === suite ? recent : suite) { bilan.remplacees++; return true; }
         bilan.ignorees++;

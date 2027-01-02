@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.266.2";
+  var VERSION = "1.267.1";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -6551,8 +6551,70 @@ window.MiniOutils = (function () {
     })();
   }
 
+  // ---------- Fenêtres de formation ----------
+  // Petite fenêtre bleue en bas à droite, à l'ouverture d'un outil : une information à la fois, 10 secondes (temps affiché,
+  // arrêté seulement quand l'onglet est caché). Elle ne bloque pas la page et ne prend pas le curseur.
+  // À chaque ouverture d'outil, une fenêtre tirée au hasard parmi celles pas encore montrées dans cet onglet ; « J'ai
+  // compris » la retire pour de bon sur ce poste. Pour en ajouter une : une entrée ici (cle unique ; image, alt et credit
+  // facultatifs ; si : function (page) → vrai sur les outils concernés, tous par défaut).
+  // PDF_CLIENT : outils dont le PDF principal part chez le client, donc sans les saisies en pièce jointe.
+  var PDF_CLIENT = ["resiliation-mission.html", "points-suspens.html", "presentation-comptes.html", "reunion-synthese.html", "revue-tiers.html"];
+  var FORMATION = [
+    { cle: "ariane", titre: "Gardez votre travail en <em>.ariane</em>",
+      image: "images/formation-ariane.webp", alt: "Tableau en bleu : une chute d'eau au pied d'une montagne, entre des rochers et des sapins.",
+      texte: "<p>Un fichier .ariane contient vos saisies dans l'outil. Il se crée sans compte.</p>" +
+        "<ul><li><strong>Créer :</strong> onglet « Dossier », puis « Exporter ».</li>" +
+        "<li><strong>Reprendre :</strong> déposez le fichier sur la page de l'outil.</li>" +
+        "<li><strong>À garder à côté :</strong> le FEC ou le document déposé n'y est pas.</li></ul>",
+      lien: ["mode-emploi.html#sauvegardes", "En savoir plus"] },
+    { cle: "pdf", titre: "Un PDF qui se <em>rouvre</em>",
+      si: function (page) { return !!$("pdf") && PDF_CLIENT.indexOf(page) === -1; },
+      texte: "<p>Le justificatif PDF contient aussi vos saisies. Classé au dossier, il permet de reprendre le travail.</p>" +
+        "<ul><li><strong>Créer :</strong> onglet « PDF », puis téléchargez le justificatif.</li>" +
+        "<li><strong>Reprendre :</strong> glissez le PDF sur la page de l'outil, ou « Dossier », puis « Importer ».</li>" +
+        "<li><strong>Avant un envoi :</strong> pensez que vos saisies y sont jointes.</li></ul>",
+      lien: ["mode-emploi.html#pdf", "En savoir plus"] }
+  ];
+  function fenetreFormation() {
+    var VUES = "fil-ariane-formation-vues", COMPRIS = "fil-ariane-formation-compris", DUREE = 10, o = outilPage(), vues, compris;
+    if (!o || document.body.classList.contains("espace-client")) return;
+    try {
+      if (window.top !== window || /[?&]fenetre(=|&|$)/.test(location.search)) return;
+      vues = JSON.parse(sessionStorage.getItem(VUES) || "[]"); compris = JSON.parse(localStorage.getItem(COMPRIS) || "[]");
+    } catch (e) { return; }   // stockage indisponible : elle reviendrait à chaque page
+    var choix = FORMATION.filter(function (x) { return vues.indexOf(x.cle) === -1 && compris.indexOf(x.cle) === -1 && (!x.si || x.si(o.fichier)); });
+    if (!choix.length) return;
+    var f = choix[Math.floor(Math.random() * choix.length)];
+    var d = document.createElement("aside"), reste = DUREE, horloge = null;
+    d.id = "formation"; d.className = "presentation"; d.setAttribute("aria-labelledby", "formationTitre");
+    d.innerHTML = '<button type="button" class="mino-croix" aria-label="Fermer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>' +
+      '<span class="mino-temps" aria-hidden="true"></span>' +
+      (f.image ? '<div class="mino-scene"><img src="' + f.image + '" alt="' + f.alt + '"></div>' : "") +
+      '<div class="mino-texte"><h2 id="formationTitre">' + f.titre + "</h2>" + f.texte +
+      '<div class="formation-actions"><button type="button">J\'ai compris</button>' + (f.lien ? '<a href="' + f.lien[0] + '">' + f.lien[1] + "</a>" : "") + "</div>" +
+      (f.credit ? '<p class="mino-credit">' + f.credit + "</p>" : "") + "</div>";
+    var dit = function () { d.querySelector(".mino-temps").textContent = Math.ceil(reste) + " s"; };
+    var ferme = function () { clearInterval(horloge); d.remove(); };
+    var img = d.querySelector(".mino-scene img");
+    if (img) img.addEventListener("error", function () { img.parentNode.remove(); });   // image absente : le texte seul
+    d.querySelector(".mino-croix").addEventListener("click", ferme);
+    d.querySelector(".formation-actions button").addEventListener("click", function () {
+      try { localStorage.setItem(COMPRIS, JSON.stringify(compris.concat(f.cle))); } catch (e) { /* elle reviendra */ }
+      ferme();
+    });
+    d.addEventListener("keydown", function (e) { if (e.key === "Escape") { e.stopPropagation(); ferme(); } });
+    // Après l'écran de chargement, les fenêtres d'ouverture (Minotaure, Chrome) et le message « Nouveau dans la … », à la même place.
+    (function attend() {
+      if (document.getElementById("chargement") || document.hidden || document.querySelector("dialog[open]") || $("nouveautes") || $("avis-outil")) { setTimeout(attend, 500); return; }
+      try { sessionStorage.setItem(VUES, JSON.stringify(vues.concat(f.cle))); } catch (e) { return; }
+      dit(); document.body.appendChild(d);
+      horloge = setInterval(function () { if (document.hidden) return; reste -= .25; dit(); if (reste <= 0) ferme(); }, 250);
+    })();
+  }
+
   lienPage();
   document.addEventListener("DOMContentLoaded", conseilChrome);
+  document.addEventListener("DOMContentLoaded", function () { setTimeout(fenetreFormation, 1200); });
   // Après la réinitialisation (qui relève les données de départ au même moment).
   document.addEventListener("DOMContentLoaded", recoitScanner);
   document.addEventListener("DOMContentLoaded", recoitFichiers);

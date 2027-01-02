@@ -2373,6 +2373,27 @@ dialog.presentation::backdrop { background: var(--voile-fenetre); }
 @media (min-width: 820px) and (max-height: 700px) { .conseil-chrome .mino-scene { aspect-ratio: 440 / 250; } .conseil-chrome .mino-scene img { transform: translateY(-9%); } }
 @media (prefers-reduced-motion: reduce) { .conseil-chrome .mino-scene img { transform: translateY(-3.7%); } }
 @media print { .conseil-chrome { display: none; } }
+/* Fenêtres de formation (fenetreFormation, commun.js) : même dessin, en petit, en bas à droite, sans bloquer la page. */
+#formation { position: fixed; z-index: 61; right: 20px; bottom: 20px; width: min(340px, calc(100vw - 40px)); max-height: calc(100dvh - 40px); overflow-y: auto; box-sizing: border-box;
+  border: 1px solid color-mix(in srgb, var(--on-blue) 30%, var(--blue)); border-radius: 12px; background: var(--blue); color: var(--on-blue); box-shadow: var(--ombre-bulle); animation: arrivee-formation .35s ease-out; }
+@keyframes arrivee-formation { from { opacity: 0; transform: translateY(10px); } }
+#formation .mino-scene { aspect-ratio: 340 / 210; }
+#formation .mino-scene::after { inset: 78% 0 0; }
+#formation .mino-scene img { height: 100%; object-fit: cover; object-position: 50% 0; transform: none; }
+#formation :is(.mino-croix, .mino-temps) { background: color-mix(in srgb, var(--bleu-nuit) 75%, transparent); } #formation .mino-croix:hover { background: var(--bleu-nuit); }
+#formation .mino-texte { padding: 10px 20px 16px; font-size: 14px; }
+#formation .mino-texte:nth-child(3) { padding-top: 58px; }   /* sans image : sous le temps et la croix */
+#formation h2 { margin-bottom: 8px; font-size: 21px; }
+#formation li { padding: 7px 0; }
+#formation .formation-actions { display: flex; align-items: center; gap: 16px; }
+#formation .formation-actions button { min-height: 44px; padding: 8px 16px; border: 1px solid var(--on-blue); border-radius: var(--rayon-bouton); background: var(--on-blue); color: var(--blue); font: inherit; font-weight: 500; cursor: pointer; }
+#formation .formation-actions a { display: inline-flex; align-items: center; min-height: 44px; color: var(--on-blue); text-underline-offset: 3px; }
+#formation a:focus-visible { outline: 2px solid var(--on-blue); outline-offset: 2px; }
+#formation .mino-credit { margin-top: 8px; }
+@media (max-width: 820px) { #formation { left: 12px; right: 12px; bottom: calc(92px + var(--bas-resultat, 0px)); width: auto; max-height: calc(100dvh - 104px - var(--bas-resultat, 0px) - var(--bandeau, 0px)); } #formation .mino-scene { aspect-ratio: 340 / 120; }
+  #formation .mino-croix { top: 8px; width: 44px; height: 44px; } #formation .mino-temps { top: 8px; } }
+@media (prefers-reduced-motion: reduce) { #formation { animation: none; } }
+@media print { #formation { display: none; } }
 /* ---------- Comptabilité ouverte (1.232.0) ----------
    Dans le menu, sous la recherche : zone de dépôt en pointillés, puis encadré à bordure bleue une fois le FEC ou la
    sauvegarde ouvert. Menu replié : le même encadré, sous un bouton à côté de la recherche. */
