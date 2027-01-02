@@ -8,6 +8,7 @@
 //   d : { dossier, cloture, etabli, reserve, soldes: [{ compte, libelle, n, poste, doute }], postes: [[clé, libellé]], e, r, repris, refs }
 //   statut : { etat, titre, bref, texte } du loueur (cadre 05), facultatif ; écrit dans l'en-tête et sous la réponse.
 //   reserve : réserve du cadre 05 au moment de l'export, ou "" ; écrite sous la réponse.
+//   cession : { prix, valeur } retirée du résultat, ou null ; sa ligne n'est écrite que dans ce cas.
 //   e, r, repris (L.reprend) et n en centimes. Lisible par node, pour scripts/controle-lmnp.js.
 (function (racine) {
   "use strict";
@@ -31,9 +32,9 @@
       large([{ f: "IF(i7<0,\"Réponse : déficit fiscal\",\"Réponse : résultat fiscal\")", t: "Réponse : " + (r.fiscal < 0 ? "déficit" : "résultat") + " fiscal", s: S.totalTexte }, f("i7", r.fiscal, S.total), t("Le calcul est détaillé dans les parties 30 et 40", S.totalTexte)])], d.reserve ? [[t(d.reserve, S.reserve)]] : [], d.statut ? [[t("Statut du loueur : " + d.statut.bref.toLowerCase().replace("lmp", "LMP") + ". " + d.statut.texte, d.statut.etat === "pro" ? S.reserve : S.note)]] : [], [[],
       large([t("La question à se poser", S.entete), t("Réponse", S.entete), t("Pourquoi cette étape", S.entete)])],
       [["1. Combien d'amortissement peut-on déduire ?", "k9", r.limite, "L'amortissement ne peut pas créer de déficit : il se limite aux loyers, moins les autres charges du bien."],
-       ["2. L'amortissement de l'exercice dépasse-t-il cette limite ?", "k14", r.nonDeduit, "Ce qui dépasse n'est pas perdu : on le réintègre cette année, et on le reporte sans limite de durée."],
+       ["2. L'amortissement de l'exercice dépasse-t-il cette limite ?", "k14", r.nonDeduit, "Ce qui dépasse n'est pas perdu : on le réintègre cette année, et on le reporte sur les exercices suivants, jusqu'au 31 décembre 2036 pour un loueur non professionnel, dans des conditions à confirmer."],
        ["3. Peut-on utiliser les amortissements des années passées ?", "i14", r.impute, "S'il reste de la place sous la limite, les amortissements reportés se déduisent à leur tour."],
-       ["4. Quel est le résultat fiscal ?", "i7", r.fiscal, "On ajoute au résultat comptable ce qui n'est pas déductible, on retire ce que l'on récupère."],
+       ["4. Quel est le résultat fiscal ?", "i7", r.fiscal, "On ajoute au résultat comptable ce qui n'est pas déductible, on retire ce que l'on récupère" + (d.cession ? ", et la cession, traitée à part." : ".")],
        ["5. Que reste-t-il pour les années suivantes ?", "i20", r.stockFin, "Ce report est à suivre d'année en année."]].map(function (x) { return large([t(x[0]), f(x[1], x[2]), t(x[3])]); }), [[],
       [t("20. Données de l'exercice", S.titre)], [],
       [t("Compte", S.entete), t("Intitulé", S.entete), t("Montant", S.entete), t("Classement", S.entete), t("À vérifier", S.entete)]]);
@@ -68,8 +69,8 @@
       [t("Comparaison avec la comptabilité", S.entete), t("Montant", S.entete), t("Origine du montant", S.entete)],
       poste("dotation", "Amortissement comptable de l'exercice"),
       [t("− Amortissement de l'exercice déduit"), f("MIN(k12,k9)", r.deduit), t("Le plus petit : amortissement comptable ou limite")],
-      [t("Amortissement non déductible, à réintégrer", S.totalTexte), f("k12-k13", r.nonDeduit, S.total), t("Reporté sur les exercices suivants, sans durée", S.totalTexte)],
-      [t("Limite encore disponible"), f("k9-k13", r.place), t("Pour les amortissements antérieurs")]];
+      [t("Amortissement non déductible, à réintégrer", S.totalTexte), f("k12-k13", r.nonDeduit, S.total), t("Reporté sur les exercices suivants", S.totalTexte)],
+      [t("Marge pour les amortissements antérieurs"), f("k9-k13", r.place), t("Limite moins amortissement déduit")]];
 
     // ---------- Réintégration ----------
     var suit = d.soldes.length && d.repris.comptable === e.comptable;
@@ -81,10 +82,10 @@
         : [t("Résultat comptable de l'exercice"), n(e.comptable), t(d.soldes.length ? "Saisi dans l'outil. Selon la balance : " + euros(d.repris.comptable) : "Saisi dans l'outil")],
       [t("+ Amortissements non déductibles, article 39 C (ligne 318)"), f("k14", r.nonDeduit), t("Partie 30")],
       [t("− Amortissements antérieurs imputés"), f("i14", r.impute), t("Calculés ci-dessous")],
-      [{ f: "IF(i7<0,\"Déficit fiscal\",\"Résultat fiscal\")", t: fiscal, s: S.totalTexte }, f("i4+i5-i6", r.fiscal, S.total), t("", S.totalTexte)], [],
+      [{ f: "IF(i7<0,\"Déficit fiscal\",\"Résultat fiscal\")", t: fiscal, s: S.totalTexte }, f("i4+i5-i6" + (d.cession ? "-x7" : ""), r.fiscal, S.total), t("", S.totalTexte)], [],
       [t("Amortissements antérieurs", S.entete), t("Montant", S.entete), t("Origine du montant", S.entete)],
       [t("Amortissements antérieurs non déduits, début d'exercice"), n(e.stock), t("Saisi dans l'outil, d'après le dossier de l'exercice précédent")],
-      [t("Limite encore disponible"), f("k15", r.place), t("Partie 30")],
+      [t("Marge pour les amortissements antérieurs"), f("k15", r.place), t("Partie 30")],
       [t("Imputation maximale"), f("MIN(i10,i11)", r.maximum), t("Le plus petit des deux montants")],
       [t("Imputation choisie"), choisie ? { t: "", s: S.saisi } : n(e.imputation), t("Facultatif. Vide : le maximum")],
       [t("Amortissements antérieurs imputés", S.totalTexte), f("IF(i13=\"\",i12,MIN(i13,i12))", r.impute, S.total), t("", S.totalTexte)], [],
@@ -94,9 +95,15 @@
       [t("− Amortissements antérieurs imputés"), f("i14", r.impute), t("")],
       [t("Amortissements à reporter", S.totalTexte), f("i17+i18-i19", r.stockFin, S.total), t("", S.totalTexte)]];
 
-    // Les formules des deux parties désignent leurs lignes par k (calcul) et i (réintégration), comptées depuis leur titre.
+    // Cession : une ligne de plus avant le résultat fiscal, prix moins valeur comptable des comptes classés ainsi.
+    if (d.cession) {
+      var somme = function (classe) { var l = listes.filter(function (x) { return x.classe === classe; })[0]; return l ? "SUMIF(" + l.plage + ",\"" + nom.cession + "\"," + l.plage.replace(/D/g, "C") + ")" : "0"; };
+      reint.splice(6, 0, [t("− Plus-value de cession, à traiter à part (ou moins-value, en négatif)"), listes.length ? f(somme("7") + "-" + somme("6"), e.cession) : n(e.cession), t(!listes.length ? "Dernière balance lue dans l'outil" : "Prix moins valeur comptable des comptes classés « " + nom.cession + " »")]);
+    }
+    // Les formules des deux parties désignent leurs lignes par k (calcul) et i (réintégration), comptées depuis leur titre ;
+    // i ne compte pas la ligne de cession, que x désigne.
     var K = donnees.length + 2, I = K + calcul.length + 2;
-    var resout = function (l) { l.forEach(function (c) { if (c.f) c.f = c.f.replace(/\b([ki])(\d+)\b/g, function (x, p, no) { return "C" + ((p === "k" ? K : I) + +no); }); }); };
+    var resout = function (l) { l.forEach(function (c) { if (c.f) c.f = c.f.replace(/\b([kix])(\d+)\b/g, function (x, p, no) { return "C" + ((p === "k" ? K : I) + +no + (p === "i" && d.cession && +no >= 7 ? 1 : 0)); }); }); };
     donnees.forEach(resout);
     [calcul, reint].forEach(function (bloc) {
       donnees.push([], []);
@@ -107,7 +114,10 @@
     });
     donnees.push([], [], [t("Références", S.section)]);
     d.refs.forEach(function (x) { donnees.push([t(x, S.note)]); });
-    return [{ nom: "LMNP", largeurs: [14, 46, 17, 46, 15], lignes: donnees, listes: listes, comptes: d.soldes.length ? [PREMIERE, fin] : null, postes: nom }];
+    // « Cession » n'est proposée dans la liste que si le classeur a sa ligne : sinon, la choisir ne changerait rien.
+    var proposes = Object.assign({}, nom);
+    if (!d.cession && !d.soldes.some(function (l) { return l.poste === "cession"; })) delete proposes.cession;
+    return [{ nom: "LMNP", largeurs: [14, 46, 17, 46, 15], lignes: donnees, listes: listes, comptes: d.soldes.length ? [PREMIERE, fin] : null, postes: proposes }];
   }
 
   // ---------- Fichier .xlsx ----------

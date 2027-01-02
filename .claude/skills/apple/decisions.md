@@ -97,3 +97,12 @@ Une ligne par proposition montrée à Simon. Il sert à ne pas reproposer ce qui
 | 31/12/2026 | tout le site | 53 | Une ligne retirée par erreur se récupère | accepté | — | publié (1.263.0) |
 | 31/12/2026 | tout le site | 61 | Le résultat reste en vue pendant la saisie | accepté | — | publié (1.263.0) |
 | 31/12/2026 | tout le site | 62 | L'outil s'ouvre sur le travail : une seule barre | accepté | — | publié (1.263.0) |
+| 01/01/2027 | `lmnp.html` | 11 | Changer d'année sans perdre la précédente | accepté | — | publié (1.264.0) |
+| 01/01/2027 | `lmnp.html` | 12 | Une balance illisible est refusée clairement | accepté | — | publié (1.264.0) |
+| 01/01/2027 | `lmnp.html` | 13 | Le résultat d'abord, le statut ensuite | accepté | — | publié (1.264.0) |
+| 01/01/2027 | `lmnp.html` | 21 | Chaque montant montre ses comptes, au premier clic | accepté | — | publié (1.264.0) |
+| 01/01/2027 | `lmnp.html` | 22 | Classement : un fond teinté, une question à répondre | accepté | — | publié (1.264.0) |
+| 01/01/2027 | `lmnp.html` | 23 | Justificatif PDF : année dans le nom, comptes retenus | accepté | — | publié (1.264.0) |
+| 01/01/2027 | `lmnp.html` | 31 | Utiliser d'abord les déficits qui vont se perdre | accepté | article 17 de la loi n° 2026-1330 à lire avant de l'afficher | développé, masqué (1.264.0) |
+| 01/01/2027 | `lmnp.html` | 32 | « À déclarer » : quel montant dans quelle case | reporté | notice 2042-C-PRO à lire avant de relier un montant à une case | — |
+| 01/01/2027 | `lmnp.html` | 33 | Cumul des amortissements déduits, pour la vente | accepté | — | publié (1.264.0) |

@@ -195,7 +195,9 @@ module.exports = {
       pose(2, "brut", "12000"); pose(2, "amort", "12000"); pose(0, "nat", "branche"); pose(0, "brut", "90 000"); pose(0, "amort", "10000,50"); } }],
   // Loueur professionnel probable : loyers au-dessus de 23 000 € et des autres revenus du foyer.
   "lmnp": [{ nom: "professionnel", fait: function () { var pose = function (id, v) { var e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); };
-      pose("loyers", "31200"); pose("autresRevenus", "24000"); } }],
+      pose("loyers", "31200"); pose("autresRevenus", "24000"); } },
+    // Bien vendu, plus-value puis moins-value : la vente sort du résultat.
+    { nom: "cession", fait: function () { var z = document.getElementById("balance"); z.value = "Compte\tIntitulé\tSolde 31/12/2025\n706000\tLoyers meublés\t-12000,00\n614000\tCharges de copropriété\t3000,00\n622600\tHonoraires comptables\t600,00\n635120\tTaxe foncière\t1000,00\n661160\tIntérêts d'emprunt\t2000,00\n675200\tValeur comptable des immobilisations cédées\t160000,00\n681120\tDotations aux amortissements\t5000,00\n775200\tProduits des cessions\t-250000,00"; z.dispatchEvent(new Event("input", { bubbles: true })); } }, { nom: "moins-value", fait: function () { var z = document.getElementById("balance"); z.value = "Compte\tIntitulé\tSolde 31/12/2025\n706000\tLoyers meublés\t-12000,00\n614000\tCharges de copropriété\t3000,00\n622600\tHonoraires comptables\t600,00\n635120\tTaxe foncière\t1000,00\n661160\tIntérêts d'emprunt\t2000,00\n675200\tValeur comptable des immobilisations cédées\t160000,00\n681120\tDotations aux amortissements\t5000,00\n775200\tProduits des cessions\t-150000,00"; z.dispatchEvent(new Event("input", { bubbles: true })); } }],
   // Clause des statuts confirmée, seule puis avec une donation antérieure ; sans Dutreil.
   "transmission": [{ nom: "clause", fait: function () { document.getElementById("clauseUsufruit").click(); } },
     { nom: "clause et rappel", fait: function () { document.getElementById("clauseUsufruit").click(); document.getElementById("anterieurs").click();

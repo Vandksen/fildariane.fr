@@ -1055,21 +1055,36 @@
   // LMNP : raisonnement du justificatif PDF ; le classeur de l'outil est fait par lmnp-excel.js, avec la balance classée.
   R["lmnp"] = function (d, c) {
     var e = d.e, r = d.r, choisie = e.imputation !== null && e.imputation !== undefined;
+    // Origine d'un montant : ses comptes, avec leur montant ; ou « Saisi dans l'outil ».
+    var cite = function (poste) {
+      return d.comptes.filter(function (l) { return l.poste === poste; }).map(function (l) { return l.compte + " " + l.libelle + " : " + M().affiche(/^7/.test(l.compte) ? -l.n : l.n) + (l.doute ? " (à vérifier)" : ""); }).join(" ; ");
+    };
+    var de = function (k) {
+      if (!d.repris) return "Saisi dans l'outil";
+      if (d.repris[k] !== e[k]) return "Saisi dans l'outil ; " + eu(d.repris[k]) + " selon la balance";
+      if (k !== "comptable") return cite(k) || "Aucun compte dans la balance";
+      return "Produits moins charges de la balance" + (cite("hors") ? ". Comptes sans effet sur l'amortissement déductible : " + cite("hors") : "");
+    };
     var x = classeur(c, { titre: "Résultat fiscal LMNP", onglet: "LMNP", fichier: ["Resultat fiscal LMNP", d.cloture ? d.cloture.a : "", d.dossier], dossier: d.dossier, question: "Quel résultat déclarer, une fois l'amortissement ramené à ce que la loi permet de déduire ?", reponse: "fiscal", reponseNom: r.fiscal < 0 ? "déficit fiscal" : "résultat fiscal" });
-    x.donnee("loyers", "Loyers", e.loyers, "eur", "Comptes 70 de la comptabilité").donnee("externes", "Charges externes liées au bien", e.externes, "eur", "Comptes 61 et 62, hors honoraires").donnee("taxes", "Impôts et taxes", e.taxes, "eur", "Comptes 63, hors CFE").donnee("interets", "Intérêts d'emprunt", e.interets, "eur", "Comptes 66")
-      .donnee("dotation", "Dotations aux amortissements", e.dotation, "eur", "Comptes 68").donnee("comptable", "Résultat comptable", e.comptable, "eur", "Comptabilité de l'exercice").donnee("stock", "Amortissements antérieurs non déduits", e.stock, "eur", "Dossier de l'exercice précédent");
+    x.donnee("loyers", "Loyers", e.loyers, "eur", de("loyers")).donnee("externes", "Charges externes liées au bien", e.externes, "eur", de("externes")).donnee("taxes", "Impôts et taxes", e.taxes, "eur", de("taxes")).donnee("interets", "Intérêts d'emprunt", e.interets, "eur", de("interets"))
+      .donnee("dotation", "Dotations aux amortissements", e.dotation, "eur", de("dotation")).donnee("comptable", "Résultat comptable", e.comptable, "eur", de("comptable")).donnee("stock", "Amortissements antérieurs non déduits", e.stock, "eur", "Dossier de l'exercice précédent");
     if (d.statut && d.statut.autres !== null) x.donnee("autres", "Autres revenus d'activité du foyer", d.statut.autres, "eur", "Montants nets : salaires, pensions, autres BIC, BA, BNC, gérants");
     if (choisie) x.donnee("choix", "Imputation choisie", e.imputation, "eur", "Saisie dans l'outil");
-    if (d.statut) x.etape("Le loueur est-il non professionnel ?", d.statut.texte, { nonverifie: "Non vérifié", nonpro: "Oui, à confirmer", pro: "Non, LMP probable" }[d.statut.etat]);
+    // Bien vendu, loueur non professionnel : prix et valeur comptable sortent du résultat. Écart signé : négatif pour une moins-value.
+    var v = d.cession, moins = v && v.prix < v.valeur, origine = function (classe) { return d.comptes.filter(function (l) { return l.poste === "cession" && l.compte[0] === classe; }).map(function (l) { return l.compte + " " + l.libelle + (l.doute ? " (à vérifier)" : ""); }).join(" ; ") || "Aucun compte dans la balance"; };
+    if (v) x.donnee("prix", "Prix de cession", v.prix, "eur", origine("7")).donnee("vnc", "Valeur comptable du bien vendu", v.valeur, "eur", origine("6"));
+    if (d.statut) x.etape("Le loueur est-il non professionnel ?", d.statut.texte.replace(d.statut.perimetre, "").trim(), { nonverifie: "Non vérifié", nonpro: "Oui, à confirmer", pro: "Non, LMP probable" }[d.statut.etat]);
     x.etape("Combien d'amortissement peut-on déduire ?", "L'amortissement ne peut pas créer de déficit : il se déduit dans la limite des loyers, moins les autres charges du bien.", "limite")
       .calcul("solde", "Loyers moins charges", "{loyers}-{externes}-{taxes}-{interets}", r.solde).resultat("limite", "Amortissement déductible (limite)", "MAX(0,{solde})", r.limite)
-      .etape("L'amortissement de l'exercice tient-il dans cette limite ?", "Ce qui dépasse n'est pas perdu : on le réintègre cette année, et on le reporte sans limite de durée.", "non")
+      .etape("L'amortissement de l'exercice tient-il dans cette limite ?", "Ce qui dépasse n'est pas perdu : on le réintègre cette année, et on le reporte sur les exercices suivants, jusqu'au 31 décembre 2036 pour un loueur non professionnel, dans des conditions à confirmer.", "non")
       .calcul("deduit", "Amortissement de l'exercice déduit", "MIN({dotation},{limite})", r.deduit).resultat("non", "Amortissement non déductible, à réintégrer", "{dotation}-{deduit}", r.nonDeduit)
       .etape("Peut-on utiliser les amortissements des années passées ?", "S'il reste de la place sous la limite, les amortissements reportés se déduisent à leur tour.", "impute")
-      .calcul("place", "Limite encore disponible", "{limite}-{deduit}", r.place).calcul("maximum", "Imputation maximale", "MIN({stock},{place})", r.maximum).resultat("impute", "Amortissements antérieurs imputés", choisie ? "MIN({choix},{maximum})" : "{maximum}", r.impute)
-      .etape("Quel est le résultat fiscal ?", "On part du résultat comptable, on ajoute ce qui n'est pas déductible, on retire ce que l'on récupère.", "fiscal").resultat("fiscal", r.fiscal < 0 ? "Déficit fiscal" : "Résultat fiscal", "{comptable}+{non}-{impute}", r.fiscal)
+      .calcul("place", "Marge pour les amortissements antérieurs", "{limite}-{deduit}", r.place).calcul("maximum", "Imputation maximale", "MIN({stock},{place})", r.maximum).resultat("impute", "Amortissements antérieurs imputés", choisie ? "MIN({choix},{maximum})" : "{maximum}", r.impute);
+    if (v) x.etape("Un bien a-t-il été vendu ?", "Sa plus-value ne se déclare pas avec les loyers : elle suit le régime des particuliers et se calcule à part. On la retire du résultat comptable.", "cession")
+      .resultat("cession", d.nomCession, moins ? "{vnc}-{prix}" : "{prix}-{vnc}", Math.abs(e.cession));
+    x.etape("Quel est le résultat fiscal ?", "On part du résultat comptable, on ajoute ce qui n'est pas déductible, on retire ce que l'on récupère" + (v ? ", et l'effet de la vente." : "."), "fiscal").resultat("fiscal", r.fiscal < 0 ? "Déficit fiscal" : "Résultat fiscal", "{comptable}+{non}-{impute}" + (v ? (moins ? "+" : "-") + "{cession}" : ""), r.fiscal)
       .etape("Que reste-t-il pour les années suivantes ?", "Ce report est à suivre d'année en année : il servira dès que les loyers le permettront.", "report").resultat("report", "Amortissements à reporter", "{stock}+{non}-{impute}", r.stockFin);
-    return x.attention(d.alertes).references(d.refs);
+    return x.attention(d.alertes.concat(d.statut ? ["Statut du loueur : " + d.statut.perimetre.charAt(0).toLowerCase() + d.statut.perimetre.slice(1)] : [])).references(d.refs);
   };
 
   R["cutoff"] = function (d, c) {
