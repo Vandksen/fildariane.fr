@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.272.1";
+  var VERSION = "1.273.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -6941,7 +6941,28 @@ window.MiniOutils = (function () {
         "<ul><li><strong>Créer :</strong> onglet « PDF », puis téléchargez le justificatif.</li>" +
         "<li><strong>Reprendre :</strong> glissez le PDF sur la page de l'outil, ou « Dossier », puis « Importer ».</li>" +
         "<li><strong>Avant un envoi :</strong> pensez que vos saisies y sont jointes.</li></ul>",
-      lien: ["mode-emploi.html#pdf", "En savoir plus"] }
+      lien: ["mode-emploi.html#pdf", "En savoir plus"] },
+    // Inutile quand une comptabilité est déjà ouverte.
+    { cle: "comptabilite", titre: "Un fichier, <em>plusieurs outils</em>",
+      si: function (page) { return !comptaOuverte() && LIT_CDS.concat(LIT_FEC, RECOIT_FEC, COMPTA_A_LA_DEMANDE).indexOf(page) !== -1; },
+      texte: "<p>Ouvrez le fichier une fois : les outils qui lisent une comptabilité s'en servent ensuite, sans le redemander.</p>" +
+        "<ul><li><strong>Ouvrir :</strong> en bas du menu, « Ouvrir une comptabilité ».</li>" +
+        "<li><strong>Fichiers lus :</strong> FEC ou sauvegarde ACDCompta (.cds).</li>" +
+        "<li><strong>Votre saisie :</strong> jamais remplacée sans votre accord.</li></ul>",
+      lien: ["mode-emploi.html#donnees", "En savoir plus"] },
+    // Seulement si la page affiche au moins un montant à piste de calcul.
+    { cle: "piste", titre: "D'où vient <em>ce montant</em> ?",
+      si: function () { return Array.prototype.some.call(document.querySelectorAll(".a-piste"), function (e) { return e.offsetParent !== null; }); },
+      texte: "<p>La piste de calcul montre comment un montant est obtenu, ligne par ligne, avec les vrais chiffres.</p>" +
+        "<ul><li><strong>Voir :</strong> laissez la souris sur un montant calculé.</li>" +
+        "<li><strong>Garder ouvert :</strong> cliquez, ou touchez-le sur téléphone.</li>" +
+        "<li><strong>Reprendre :</strong> « Copier le calcul ».</li></ul>",
+      lien: ["aide.html#piste-de-calcul", "En savoir plus"] },
+    { cle: "annuler", titre: "Une erreur ? <em>Annulez</em>",
+      texte: "<p>Outil vidé, ligne retirée, import fait trop vite : vos saisies se retrouvent.</p>" +
+        "<ul><li><strong>Comment :</strong> « Annuler » dans le message en bas de l'écran, ou Ctrl+Z (⌘Z sur Mac).</li>" +
+        "<li><strong>Quand :</strong> tout de suite, avant de retaper quelque chose.</li></ul>",
+      lien: ["mode-emploi.html#annuler", "En savoir plus"] }
   ];
   function fenetreFormation() {
     var VUES = "fil-ariane-formation-vues", COMPRIS = "fil-ariane-formation-compris", DUREE = 10, o = outilPage(), vues, compris;
