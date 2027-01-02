@@ -22,11 +22,10 @@
    fichier du site demandé.
 
    Quand un outil est ajouté, ajouter sa page à FICHIERS et augmenter VERSION. */
-const VERSION = "mini-outils-v791";
+const VERSION = "mini-outils-v792";
 const FICHIERS = [
   "./",
   "index.html",
-  "filigrane.css",
   "manifeste.html",
   "fnp.html",
   "hors-connexion.html",
@@ -243,7 +242,7 @@ self.addEventListener("fetch", (e) => {
                        url.pathname.endsWith("/veille.json") ||
                        // Le style et le script communs suivent la page : servis d'un cache plus ancien
                        // qu'elle, ses nouveaux éléments s'affichaient sans style juste après une publication.
-                       /\/(commun\.css|filigrane\.css|commun\.js|avant\.js)$/.test(url.pathname) ||
+                       /\/(commun\.css|commun\.js|avant\.js)$/.test(url.pathname) ||
                        req.cache === "reload" || req.cache === "no-store" || req.cache === "no-cache";
   // Demande qui exige le serveur, ou annonce de version : aucune copie plus ancienne ne convient.
   const exigeServeur = /\/(version|veille)\.json$/.test(url.pathname) ||

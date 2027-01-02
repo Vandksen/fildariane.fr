@@ -30,16 +30,14 @@
     for (var i = 0; i < octets.length; i++) c = TABLE[(c ^ octets[i]) & 0xFF] ^ (c >>> 8);
     return (c ^ 0xFFFFFFFF) >>> 0;
   }
-  // Filigrane de protection des classeurs Excel (règle : section 70 de .claude/CLAUDE.md), posé par logoClasseur :
-  // image de fond répétée derrière les cellules, à l'écran (Excel ne l'imprime pas), et mention en haut de chaque page imprimée.
+  // Protection des classeurs Excel (règle : section 70 de .claude/CLAUDE.md), posée par logoClasseur : une mention en haut
+  // de chaque page imprimée. Pas d'image de fond derrière les cellules : jugée trop voyante, retirée à la demande de Simon.
   var PROTECTION = "Le Fil d’Ariane (fildariane.fr) : l’ensemble du site est une œuvre protégée, qui ne peut être recopiée sans l’autorisation du propriétaire.";
-  var TRAME = "iVBORw0KGgoAAAANSUhEUgAAAcwAAAEsBAMAAAC8sZ43AAAAGFBMVEXW2+jc4Ovi5e/o6vLt8PXz9fj5+vz///9+TbgoAAAMf0lEQVR42u3c33MT1xUH8O/dXUib2OZqJaeZxMBKttMfMSD5R9rphCDbOJ1pmxYEuDN9KoH0H2g7+SPaNO8FkybtS4PBkGmmE2PjhaQPsY215NcUjK3lR9JOrB9XQNIm1u7tg0hnLCmdiS3Zuso5T55Zje5+fHb3nHt3tew5fBVCAzGJSUxiEpOYxCQmMYlJTGISk5jEJCYxiUlMYhKTmMQkJjGJSUxiEpOYxCQmMYlJTGISk5jEJCYxiUlMYhKTmMQkJjGJSUxiEpOYxCQmMYlJTGISk5jEJCYxiUlMYhKTmMQkJjGJSUxiEpOYxCTmOkR6qiGY3snT/29z7sw18eW+UH+iHpXH/5ktWF+8/U9DW5ceUj+b1253Y7ZyvgTgiz08klL/oJV2x9A+36246UV4I6fCjp5tAKYIQMiK2WSHkR3a+W6SbRNqMyXgg1+1O+MVNvpoESkrdr0NvVxpphw/5jJMj4USfoWthZR3hgtN7BQBtQ/aJSd7GsiFjnjHK+3t6N1swNHQyb/k1xr1pXTfAjwd7AAK+YpZCXSZlx4Jf+nk1FfdnH5dPv1Jrmmra1gLV79fdkBPGsG2tve2TifUbvZksmBEEkjGMLNgB8s2z4uxmG3YfUcU72lZVDIYyBjcH833l21+52Cz4egt6rfuETCwqH87AfStaPZOAzOOmfZu3D/2jNrMzIQLExkgKp3WZ4dXJjOMpRsyfvbw3IF+dSdicwDSxy9NQrM8IIgUzPDKT8SEOBDz2jVP58oyr04A/imGjMss6UDn6fL254/+yd+eXXj50OqUdcFMBQS8/HC/dBCBA2aVXWSXbjd3ho+627pXO0Q9tAc93+BYZFbb1AKCPAMMlf7vC85Ql9brtw8pvUgS2vk8BOQkfMG4V2mf3kHMnh21FF8LOufBPDR9Oey7LCbtsn599O4WGE74wajSTAkundY2uy+OpAjrKzG+jbE955+A1hSMQ2WmfEVE4PAFvT+ApVPG0ZXXUu3a3KZQc8DGgTUNsuFM6bt2kGfgMEgu86y0YniWyyzDQWBNoxgbnssg44wLAV9cGZrrLd2cj+ab0aLtWuMwGzgR8y8/BHh/+0/zfrb5H0ZrKvWv3u7SXC7PfO/VtmDukfAax9q4g9Y/OSEA3cqFARPJbmRvlyKl0FNGrn/8jTUPtnHMedezAWYBgMk9I8D2lpWSM3ozum7ufUZhJgeuCSACF9AsL//scGldTBlZbBP9YyYUZga0uDcGmMgCiMFmpU3O9MyFLkSTxq+gMjPv9/K0gGYVAJgom3rIWweTu1wmGJRlzgHguBn3T4NZ0gH0x8t6HKllveDoy/1QlnllEoAG0cHTLiJwAFau0Z4++/Sd+CBXl+kW7wMJfZ+cLM69SiOdAjIH2EivBVWZ86IbNsDgSgfpJOMFlFeSFCBTHxyt1pjrzyycdkyWBTTujzsccywaKl9PODoAGDMBri5TIqn/2gcklhxzL9JTnaXLy57jTxyzERyOQl2mwT0wCTAOs7c9gVTpLsgTsyHZMwfwKg667kxmOaIFADjrjaEjWHZDZHTosztDuF7VQTfgEhSDzXoBgMUAVjKNhsQ2HkkuTAfUZsqJG1hk/QC4rDRvOTYWc7SsvBVXmzl+aRIeAMCSboWC+XjBcLRtHQkozfSc1qO82B1UbFYvR1tuNKGn2sOuN9NHd3AATnEmVjaNnnD75jV7tzCVZd57zicLjggWAED7QSlzhoktbwx8tolDVaY8eaZYTiCK970Ao6z63xqMytsYjEBdput93siBcelU7gOnj11/+IV2KMs8z6IFAQAmcgBHZeagvu/y4FEoy7xyiYWLNB0ZAYHyO5jXHCDYE+BBri7T5cJEEgBY1Ldzb0dLTr8Mli/MuJATL0ZrswPr0dNeC/V8k/v8TrHVc65+pK28g7n89+8sekc+et8CH+K12YV1yOb8KTe09XnN8gQAhCyZa18xasqI8zO+92ocrFqLBRvAXDrNBEY9xGADgDbAQ/tWfGAy72ks8Pu952s5+6u1Mn2CdcRhuU4XFgEArb8s6fJ2ik//3Wa2WlM13ItaZzM9gvYBIAJHt+5VztJeNuYG7SdvPvBKWF2mN4LQIAeCPMOsys91e3ZKzwYv9HTG1WVmoR/gQIrxgohUbgoudXj5LuPTGzGoywxycOCtMRaDY947OVc2gS/eDD8p9jjDcSjMZNwTmLZ9mEgW75aUxES4BeGk7gagNDMG5+oU64HJPWZBlOYSvrXdZTljX42vhLUuKCamJevth2Y5ov0+XjqNvvuj9x957ccWah21Ligml6xjAEAMdii6cmqG9Kamm3bos5cGas6sdTaZ5YQSxbSWpnKqfzl+9U4TOxSA8tlkMRQXdvSnSq6l2meuXHozuhvroKx9T6sVF37Ayuoij/KXnzndLqA0MzMnACD4eY+3YjEBuHoiYZumxwyuNDN9/Nyp4slZceFn8Vbb3UWj6UQM6xK1espL/vlTfNL0EID7knfLlgTCGN+xcybU/ljQWh9mrbJZyA8fwVzxElvp0fW40BZ3/Q7rpKwZc1GzTJ4RADSr/C6Clgk6ekvrXqxXVL1uiuIlRTCcE49yAKzjZ+Wf2m1ksD0fXTdmtbOZHvn8uHzd6dwvAKy87yMAH0DU2YE+DlWZcvLz8uE7nYm0XT7vgjdyAtDtPS6gLPN/5cNCKIGRXNn2w8gO7XCgFzZbCjMRKa46IwgGycv7uBbhWjkOJBhUZpr3ntnSsZTMVLjGeGe2jH/CgQiUZmq8uOrM4hg/pVtlp+7dbODDfWNY76g2k8XuLWz1ceQHS5Xznt1l+vMB5ZkI3Ds5tYM9T5Ues8tv7vV23dxxYd+6M6vVHsiJVHCQAwjyOwDkpd5gWY+T2pbXtt994xd9UDab465ZOC4AMMtzIWcny6cl0zNvt2D7l32bSF0xl24eOji8ewwAC8PBtbkK+b6VWHxCcDyjMHOut3Dyct9ycUayeO286CyrJb5mtAROvcS5ukz/3a6R7HntpzaAIC9Mis7Sp7TmR5nAdiM/tCHKKjG94ELrcAJBBwAsKVpLlf7FKJrBtRYLCjP9qD0QsKD7AFg3QmXnn9/TwdoWL/LdQmWmW0wSawGAQKj8bRrSBeud7UDYVZkJcAE5WvxTr/DOEC2LaX04is1RxZkp4N5rxCrNPbRm3MQGRnWY3A0viLSO/Be0SA7b85cN/d1vdZo9zX26+aQf9ipT5LnNaH0qoH42zYwWz+r7vcqLy+c2x8E2VFmtbDbnH33WlGPfrdjufvwUNjqqk00WP8VMmfm4UvGf/nj/hiurNRFrbRrtzp6vlLXpW4mNV1aroLBD3sm5x0uLYgpYfrcelGDPVeubcivfzDC2H9Pu45Zk9aCs4iLJyp/nSQZ568Al1IeyZreKpCV8LZsHGpupPTLB0mcPiwZn+q/umWo5utzg2cz57YHr1uKrvKGZ2QlkX0z0zHY0bjbTgHfCv54+tKxX8VfDdccUgHcwcT285TLqJ6rPvANIobu7Tt5paOauY47uat6DQ/sbmDmF2cFZLYPtTgANzCycvxXZku8aN100MtPXctOtgV69J9fQzG7R9sFuWx/0wg3MPOeEFsPhLMf4C9G6Ylb10cSP0u+1L/f+9coPEXmM1xWzmg+zOem9W509yYMBgNWXspoH7YKTQyRnzAVQf1FF5mx8u0BeP4RGZs5PxUXYrvDOhoZiZi+mdSc0PxJFXUa1LkGjw8vvZNiRG1ZjM3fBFLthmvWprNpBG3O1XFQADcz0XECfYmwzr1tmFQ5a/wSHpT8wHUb9xtqbPeltevLit9HUEqtj5poPWjmRjU7FgPB1NDLzo7vmHza1AEaykZmTZl4z+qcAbVsjM30jqzXN3wbW+H75umbOgbOt7MCNw6jzWBNzbsGVeNLVB9GoTHkcwGL/VFSYNuo/Vls3X2n51oJpeIUb9wetr6FRs/nW5n1II+IMXkJ9TjCrwnzr4n6ImK1ntAEVkKtkeu/9BEsndIf5ok8N5qpa98zAwxPJ3+ABPwxFYlXZFNxIPgvsOd7BFWGuKpuSI8yBzvX9Dea6Z5M72CHwSl4Z5eqyqTvRyGtf38SVUa4um8ECjCsf7ldHubouiD1wdnnTzxVSrrI9eHTbBwmVlKtc8mJDUCs0fCWCmMQkJjGJSUxiEpOYxCQmMYlJTGISk5jEJCYxiUlMYhKTmMQkJjGJSUxiEpOYxCQmMYlJTGISk5jEJCYxiUlMYhKTmMQkJjGJSUxiEpOYxFxF/BdHPyWJcEa9wAAAAABJRU5ErkJggg==";   // PNG de 460 x 300 pixels
-  // Feuille avec sa mention imprimée et son fond, chacun à la place que fixe le format (ordre des éléments de CT_Worksheet).
-  function feuilleProtegee(xml, rel) {
+  // Feuille avec sa mention imprimée, à la place que fixe le format (ordre des éléments de CT_Worksheet).
+  function feuilleProtegee(xml) {
     var haut = "<oddHeader>&amp;C&amp;7&amp;K73788F" + PROTECTION + "</oddHeader>";
-    if (/<headerFooter[^>]*>/.test(xml)) xml = xml.replace(/<headerFooter[^>]*>/, function (m) { return m + haut; });
-    else xml = avant(xml, ["rowBreaks", "colBreaks", "customProperties", "cellWatches", "ignoredErrors", "smartTags", "drawing", "legacyDrawing", "legacyDrawingHF", "picture", "oleObjects", "controls", "webPublishItems", "tableParts", "extLst"], "<headerFooter>" + haut + "</headerFooter>");
-    return avant(xml, ["oleObjects", "controls", "webPublishItems", "tableParts", "extLst"], '<picture xmlns:r="' + rel + '" r:id="rId2"/>');
+    if (/<headerFooter[^>]*>/.test(xml)) return xml.replace(/<headerFooter[^>]*>/, function (m) { return m + haut; });
+    return avant(xml, ["rowBreaks", "colBreaks", "customProperties", "cellWatches", "ignoredErrors", "smartTags", "drawing", "legacyDrawing", "legacyDrawingHF", "picture", "oleObjects", "controls", "webPublishItems", "tableParts", "extLst"], "<headerFooter>" + haut + "</headerFooter>");
   }
   // Pose « ajout » avant le premier des éléments « suivants » présents, sinon à la fin de la feuille.
   function avant(xml, suivants, ajout) {
@@ -64,7 +62,7 @@
       },
       // Classeur Excel : l'image { largeur, hauteur, jpeg (base64) } en haut de chaque feuille, au-dessus du titre de
       // la ligne 1 (agrandie : le titre reste en bas de sa ligne). À appeler une fois toutes les feuilles ajoutées.
-      // Pose aussi, avec ou sans image (null), le filigrane de protection : tout classeur passe par ici.
+      // Pose aussi, avec ou sans image (null), la mention de protection : tout classeur passe par ici.
       logoClasseur: function (img) {
         var zip = this, dec = new TextDecoder(), n = 0, NS = "http://schemas.openxmlformats.org/";
         var XML = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', REL = NS + "officeDocument/2006/relationships", types = null;
@@ -76,23 +74,23 @@
           if (nom === "[Content_Types].xml") types = f;
           if (!m) return;
           n++;
-          f.octets = enc.encode(feuilleProtegee(dec.decode(f.octets), REL));
-          zip.ajoute("xl/worksheets/_rels/" + m[1] + ".xml.rels", liens((img ? lien("rId1", "drawing", "../drawings/drawing" + n + ".xml") : "") + lien("rId2", "image", "../media/filigrane.png")));
+          f.octets = enc.encode(feuilleProtegee(dec.decode(f.octets)));
           if (!img) return;
           f.octets = enc.encode(dec.decode(f.octets).replace('<row r="1">', '<row r="1" ht="50" customHeight="1">')
-            .replace("<picture ", '<drawing xmlns:r="' + REL + '" r:id="rId1"/><picture '));
-          zip.ajoute("xl/drawings/_rels/drawing" + n + ".xml.rels", liens(lien("rId1", "image", "../media/logo.jpeg")))
+            .replace("</worksheet>", '<drawing xmlns:r="' + REL + '" r:id="rId1"/></worksheet>'));
+          zip.ajoute("xl/worksheets/_rels/" + m[1] + ".xml.rels", liens(lien("rId1", "drawing", "../drawings/drawing" + n + ".xml")))
+            .ajoute("xl/drawings/_rels/drawing" + n + ".xml.rels", liens(lien("rId1", "image", "../media/logo.jpeg")))
             .ajoute("xl/drawings/drawing" + n + ".xml", XML + '<xdr:wsDr xmlns:xdr="' + NS + 'drawingml/2006/spreadsheetDrawing" xmlns:a="' + NS + 'drawingml/2006/main">' +
               '<xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>38100</xdr:colOff><xdr:row>0</xdr:row><xdr:rowOff>57150</xdr:rowOff></xdr:from><xdr:ext cx="' + l + '" cy="' + h + '"/>' +
               '<xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="Logo" descr="ARIANE EXPERTS"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr>' +
               '<xdr:blipFill><a:blip xmlns:r="' + REL + '" r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill>' +
               '<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="' + l + '" cy="' + h + '"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor></xdr:wsDr>');
         });
-        var ajouts = '<Default Extension="png" ContentType="image/png"/>' + (img ? '<Default Extension="jpeg" ContentType="image/jpeg"/>' : "");
-        for (var k = 1; img && k <= n; k++) ajouts += '<Override PartName="/xl/drawings/drawing' + k + '.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>';
+        if (!img) return zip;
+        var ajouts = '<Default Extension="jpeg" ContentType="image/jpeg"/>';
+        for (var k = 1; k <= n; k++) ajouts += '<Override PartName="/xl/drawings/drawing' + k + '.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>';
         types.octets = enc.encode(dec.decode(types.octets).replace("</Types>", ajouts + "</Types>"));
-        zip.ajoute("xl/media/filigrane.png", octetsDe(TRAME));
-        return img ? zip.ajoute("xl/media/logo.jpeg", octetsDe(img.jpeg)) : zip;
+        return zip.ajoute("xl/media/logo.jpeg", octetsDe(img.jpeg));
       },
       octets: function () {
         var parties = [], central = [], pos = 0;
