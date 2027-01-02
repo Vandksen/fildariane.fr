@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.277.8";
+  var VERSION = "1.278.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -7069,7 +7069,42 @@ window.MiniOutils = (function () {
       texte: "<p>Outil vidé, ligne retirée, import fait trop vite : vos saisies se retrouvent.</p>" +
         "<ul><li><strong>Comment :</strong> « Annuler » dans le message en bas de l'écran, ou Ctrl+Z (⌘Z sur Mac).</li>" +
         "<li><strong>Quand :</strong> tout de suite, avant de retaper quelque chose.</li></ul>",
-      lien: ["mode-emploi.html#annuler", "En savoir plus"] }
+      lien: ["mode-emploi.html#annuler", "En savoir plus"] },
+    // Panneau de droite, touche « / » et installation : sur ordinateur seulement.
+    { cle: "plan-de-comptes", titre: "Le bon compte, <em>sans quitter l'outil</em>",
+      image: "images/formation-plan-de-comptes.webp", alt: "Tableau en bleu : Circé, accoudée à sa table, un livre ouvert devant elle.",
+      credit: "Tableau de John William Waterhouse, «\u00a0Circé (La Magicienne)\u00a0», 1911, teinté en bleu.",
+      si: function () { return window.innerWidth > 820; },
+      texte: "<p>Le Plan de comptes s'ouvre à droite de l'outil, sans rien recouvrir.</p>" +
+        "<ul><li><strong>Ouvrir :</strong> « Plan de comptes », sous la recherche du menu.</li>" +
+        "<li><strong>Chercher :</strong> tapez un mot de la facture.</li>" +
+        "<li><strong>Copier :</strong> cliquez sur le numéro du compte.</li></ul>",
+      lien: ["mode-emploi.html#saisie", "En savoir plus"] },
+    { cle: "recherche", titre: "Tout retrouver avec <em>une touche</em>",
+      image: "images/formation-recherche.webp", alt: "Tableau en bleu : Psyché pousse la porte d'un jardin.",
+      credit: "Tableau de John William Waterhouse, «\u00a0Psyché ouvrant la porte du jardin de Cupidon\u00a0», 1904, teinté en bleu.",
+      si: function () { return window.innerWidth > 820; },
+      texte: "<p>La recherche du menu trouve un outil, un compte ou une commande.</p>" +
+        "<ul><li><strong>Ouvrir :</strong> touche « / », ou Ctrl+K (⌘K sur Mac).</li>" +
+        "<li><strong>Commandes :</strong> tapez « vider » ou « exporter » dans un outil.</li>" +
+        "<li><strong>Connecté :</strong> elle trouve aussi vos clients et leurs dossiers.</li></ul>",
+      lien: ["mode-emploi.html#retrouver", "En savoir plus"] },
+    { cle: "installer", titre: "Le Fil d'Ariane <em>sur votre poste</em>",
+      image: "images/formation-installer.webp", alt: "Tableau en bleu : Ariane endormie sur une terrasse, des navires au port derrière elle.",
+      credit: "Tableau de John William Waterhouse, «\u00a0Ariane\u00a0», 1898, teinté en bleu.",
+      si: function () { return window.innerWidth > 820 && !estInstallee(); },
+      texte: "<p>Installé, il s'ouvre dans sa propre fenêtre et fonctionne sans connexion.</p>" +
+        "<ul><li><strong>Chrome ou Edge :</strong> « Installer l'application », dans les Réglages du menu.</li>" +
+        "<li><strong>Safari, sur Mac :</strong> menu Fichier, puis « Ajouter au Dock ».</li></ul>",
+      lien: ["mode-emploi.html#application", "En savoir plus"] },
+    { cle: "excel", titre: "Un Excel qui <em>explique</em>",
+      image: "images/formation-excel.webp", alt: "Tableau en bleu : dans un temple, une famille consulte un prêtre debout près d'un trépied.",
+      credit: "Tableau de John William Waterhouse, «\u00a0Un enfant malade au temple d'Esculape\u00a0», 1877, teinté en bleu.",
+      si: function (page) { return !!window.donneesExcel && page !== "lmnp.html"; },   // LMNP : son classeur a un autre plan
+      texte: "<p>Le classeur ne donne pas que le résultat : il montre le raisonnement, sur une seule feuille.</p>" +
+        "<ul><li><strong>Créer :</strong> onglet « Excel », puis « Classeur Excel ».</li>" +
+        "<li><strong>Dedans :</strong> la question, les données, le calcul pas à pas, l'écriture et les références.</li></ul>",
+      lien: ["aide.html#exports", "En savoir plus"] }
   ];
   function fenetreFormation() {
     var VUES = "fil-ariane-formation-vues", COMPRIS = "fil-ariane-formation-compris", DUREE = 10, o = outilPage(), vues, compris;
