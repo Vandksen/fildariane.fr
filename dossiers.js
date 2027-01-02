@@ -119,6 +119,7 @@ window.MiniDossiers = (function () {
   function estPdf(fichier) { return /\.pdf$/i.test(fichier.name || "") || fichier.type === "application/pdf"; }
   function lisFichier(fichier) {
     if (/\.xls[xm]?$/i.test(fichier.name || "")) return Promise.reject(new Error("un classeur Excel ne se réimporte pas. Prenez le justificatif PDF du même calcul (même nom), ou un fichier « .ariane » fait avec « Exporter »"));
+    if (!estPdf(fichier) && !/\.ariane$/i.test(fichier.name || "")) return Promise.reject(new Error("ce fichier n'est ni un fichier « .ariane » ni un PDF exporté depuis le Fil d’Ariane"));
     if (!estPdf(fichier)) return fichier.text();
     return fichier.arrayBuffer().then(function (tampon) {
       var octets = new Uint8Array(tampon), texte = "";
@@ -136,8 +137,8 @@ window.MiniDossiers = (function () {
       return new Response(new Blob([brut]).stream().pipeThrough(new DecompressionStream("deflate"))).text();
     });
   }
-  // Fichier « .ariane » (comme le Fil d’Ariane) : du JSON, sous une extension propre au site. Les exports
-  // d'avant, en « .fa » (jusqu'à 1.157.8), en « .mo » (jusqu'à 1.151.6) ou en « .json », ont le même contenu et s'importent toujours.
+  // Fichier « .ariane » (comme le Fil d’Ariane) : du JSON, sous une extension propre au site. Aucune
+  // autre extension ne s'importe.
   function exporte(dossier) {
     return liste(dossier === undefined ? {} : { dossier: dossier }).then(paquet);
   }
@@ -617,7 +618,7 @@ window.MiniDossiers = (function () {
     majRappel();
     messageOutil((o.texte || "Fichier ouvert.") + " " + (connecte() ? "« Sauvegarder » le garde dans vos dossiers." : "Connectez-vous pour l'enregistrer dans vos dossiers."));
   }
-  // Fichier « .ariane » (ou .fa, .mo) déposé n'importe où dans la page : un voile l'annonce, puis
+  // Fichier « .ariane » déposé n'importe où dans la page : un voile l'annonce, puis
   // « faire » le reçoit. Le nom n'est pas connu pendant le survol : le voile ne paraît que pour un
   // fichier unique au type inconnu du navigateur, ou pour un PDF tenu hors des zones de dépôt ; jamais pour
   // une image, un texte ou un tableur, que ces zones attendent. Tout autre fichier suit son chemin habituel.
@@ -630,7 +631,7 @@ window.MiniDossiers = (function () {
       return l.length === 1 && type.test(l[0].type) && !document.querySelector("dialog[open]");
     };
     window.addEventListener("dragover", function (e) {
-      if (!seul(e, /^$|mini-outils|gettext|x-mo\b/)) return;
+      if (!seul(e, /^$|mini-outils/)) return;
       e.preventDefault();   // le voile vient de commun.js : rien ne distingue ici un « .ariane » d'un « .cds »
       if (!document.getElementById("compta-zone") || document.getElementById("compta-zone").hidden) montre(["ariane"]);
     }, true);
@@ -646,7 +647,7 @@ window.MiniDossiers = (function () {
       var l = e.dataTransfer && e.dataTransfer.files;
       if (refait || !l || l.length !== 1 || document.querySelector("dialog[open]")) return;
       var f = l[0], cible = e.target, pdf = estPdf(f);
-      if (!pdf && !/\.(ariane|fa|mo)$/i.test(f.name)) return;
+      if (!pdf && !/\.ariane$/i.test(f.name)) return;
       e.preventDefault();
       e.stopImmediatePropagation();
       if (!pdf) { faire(f); return; }
@@ -660,7 +661,7 @@ window.MiniDossiers = (function () {
       });
     }, true);
   }
-  // Importe un fichier « .ariane » (ou un ancien « .json ») : ses enregistrements rejoignent les dossiers
+  // Importe un fichier « .ariane » : ses enregistrements rejoignent les dossiers
   // du poste, et celui de cet outil est ouvert. S'il y en a plusieurs, la fenêtre « Ouvrir » les propose.
   function importeOutil(fichier) {
     messageOutil("");
@@ -789,7 +790,7 @@ window.MiniDossiers = (function () {
     bouton("enregistrer-sous-dossier", ICONE_ENREGISTRER_SOUS, "Enregistrer sous", "Enregistrer le contenu de l'outil dans un nouveau dossier", enregistrerSous);
     // Import et export d'un fichier « .ariane », sans passer par la page Mes dossiers.
     var choix = document.createElement("input");
-    choix.type = "file"; choix.accept = ".ariane,.fa,.mo,.json,.pdf,application/json,application/pdf"; choix.hidden = true;
+    choix.type = "file"; choix.accept = ".ariane,.pdf,application/pdf"; choix.hidden = true;
     choix.addEventListener("change", function () {
       var f = choix.files && choix.files[0];
       choix.value = "";

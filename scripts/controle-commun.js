@@ -271,6 +271,13 @@ var pieces = Promise.all([false, true].map(function (compresse) {
   }));
 }));
 
+// 81. Import : seuls un fichier « .ariane » et un PDF du site sont lus ; toute autre extension est refusée, même avec le bon contenu.
+var extensions = Promise.all(["x.ariane", "x.ARIANE", "x.txt", "x.json", "x", "ariane"].map(function (nom, i) {
+  return bacPiece.lis({ name: nom, text: function () { return Promise.resolve(CONTENU); } }).then(
+    function (t) { assert.ok(i < 2, nom + " doit être refusé"); assert.strictEqual(t, CONTENU, nom); },
+    function (e) { assert.ok(i >= 2 && /ni un fichier/.test(e.message), nom + " : " + e.message); });
+}));
+
 // 90. effaceCadres() : les traits d'un tableau sont effacés, le texte reste, sur papier blanc, gris, ombré ou dans une cellule teintée.
 var bacCadres = {};
 vm.runInNewContext(["fondLocal", "zonesFoncees", "inverseBandes", "effaceCadres", "penchant"].map(function (n) { return fonction(source("lecteur.js"), n); }).join("") + "\nb.efface = effaceCadres; b.penchant = penchant;",
@@ -424,4 +431,4 @@ assert.deepStrictEqual(Object.keys(positions).sort(function (a, b) { return a - 
   assert.ok(modele.indexOf("\r\n" + r) > 0, "modèle ACDCompta, réglage attendu : " + r);
 });
 
-Promise.all([ocrLu, pieces]).then(function () { console.log("Contrôle des fonctions communes : tout est juste."); });
+Promise.all([ocrLu, pieces, extensions]).then(function () { console.log("Contrôle des fonctions communes : tout est juste."); });

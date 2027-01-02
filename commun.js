@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.266.0";
+  var VERSION = "1.266.1";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -3963,7 +3963,7 @@ window.MiniOutils = (function () {
   document.addEventListener("input", function () { saisieEnCours = true; }, true);
   function noteDepot(fichiers) {
     // Un fichier « .ariane » est un enregistrement : il remplit les champs, rien ne sera à redéposer.
-    if (!Array.prototype.some.call(fichiers || [], function (f) { return !/\.(ariane|fa|mo|json)$/i.test(f.name); })) return;
+    if (!Array.prototype.some.call(fichiers || [], function (f) { return !/\.ariane$/i.test(f.name); })) return;
     saisieEnCours = fichierDepose = true;
     document.dispatchEvent(new Event("mini-outils-depot"));
     var b = document.querySelector(".maj");
@@ -4917,7 +4917,7 @@ window.MiniOutils = (function () {
   var OUVRABLES = [
     ["fec", "listeNumeros", "FEC (.txt)", "Jusqu'à cinq exercices à la fois. Le FEC N-1 de la même société complète le N déjà ouvert."],
     ["cds", "listeNumeros", "Sauvegarde ACDCompta (.cds)", "Tous les exercices du dossier en un seul fichier."],
-    ["ariane", "dossier", "Fichier du Fil d’Ariane (.ariane, ou .fa)", "Le dossier exporté, avec toutes ses saisies."],
+    ["ariane", "dossier", "Fichier du Fil d’Ariane (.ariane)", "Le dossier exporté, avec toutes ses saisies."],
     ["pdf", "pdf", "Justificatif PDF du Fil d’Ariane", "Rouvre le dossier avec ses saisies. Un PDF destiné au client ne les contient pas."]
   ];
   // « genres » : ce que peut être le fichier survolé, parmi les clés d'OUVRABLES.
@@ -4948,7 +4948,7 @@ window.MiniOutils = (function () {
     var types = Array.prototype.filter.call(e.dataTransfer.items || [], function (i) { return i.kind === "file"; }).map(function (i) { return i.type; });
     if (!types.length) return;
     if (e.target.closest && e.target.closest("#menu")) { cacheVoile(); return; }   // le menu s'éclaire lui-même
-    var inconnu = types.length === 1 && /^$|mini-outils|gettext|x-mo\b/.test(types[0]);
+    var inconnu = types.length === 1 && /^$|mini-outils/.test(types[0]);
     var texte = types.every(function (t) { return !t || /^text\/(plain|csv|tab-separated-values)$/.test(t); });
     if (!inconnu && !texte) return;
     if (!inconnu && e.defaultPrevented && LIT_COMPTA.indexOf(pageCourante()) === -1) { cacheVoile(); return; }
@@ -4974,7 +4974,7 @@ window.MiniOutils = (function () {
       else if (nature === "fec") confirmer("Ouvrir ce FEC ?", texteDepot(l), "Ouvrir le Navigateur de comptabilité", function () { ouvreCompta(l, "navigateur-fec.html"); }, true);
       else if (nature === "acd") confirmer("Ouvrir cette sauvegarde ACDCompta ?", texteDepot(l), "Ouvrir le Navigateur de comptabilité", function () { ouvreCompta(l, "navigateur-fec.html"); }, true);
       else if (nature === "pdf") choisitOutil(l);
-      else notifie(/\.(ariane|fa|mo)$/i.test(l[0].name) ? "Pour ouvrir un fichier .ariane, passez par « Mes dossiers »." : "Aucun outil ne lit « " + (l[0].name.length > 40 ? l[0].name.slice(0, 39) + "…" : l[0].name) + " » déposé ici. Rien n'a changé.", { duree: 7000 });
+      else notifie(/\.ariane$/i.test(l[0].name) ? "Pour ouvrir un fichier .ariane, passez par « Mes dossiers »." : "Aucun outil ne lit « " + (l[0].name.length > 40 ? l[0].name.slice(0, 39) + "…" : l[0].name) + " » déposé ici. Rien n'a changé.", { duree: 7000 });
     });
   });
   document.addEventListener("change", function (e) { if (e.target.type === "file" && e.target.id !== "compta-fichier" && !comptaCharge) noteDepot(e.target.files); }, true);
@@ -5470,7 +5470,7 @@ window.MiniOutils = (function () {
       return p;
     };
     contenu.querySelectorAll('input[type="file"]').forEach(function (f) {
-      if (/\.(ariane|fa|mo)\b/.test(f.accept || "")) return;
+      if (/\.ariane\b/.test(f.accept || "")) return;
       var zone = f.closest(".lecteur-depot, .depot, .depot-referentiel, .depot-liasse") || f.parentNode;
       if (zone.hidden) return;   // reçoit la comptabilité ouverte, sans encart
       if (zone.nextElementSibling && zone.nextElementSibling.classList.contains("fichier-local")) return;

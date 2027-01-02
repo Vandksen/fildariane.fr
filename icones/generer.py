@@ -1,6 +1,6 @@
 """Depuis 1.151.2, les icônes de l'application sont la silhouette d'Ariane (icones/generer-ariane.js) ;
-ce script ne produit plus que celles des fichiers « .mo ». Autrefois : génère les icônes PNG de l'application (le « M » du logo en pixels sur fond bleu) et celle
-des fichiers « .mo ».
+ce script ne produit plus que celles des fichiers « .ariane ». Autrefois : génère les icônes PNG de l'application (le « M » du logo en pixels sur fond bleu) et celle
+des fichiers « .ariane ».
 
 À relancer seulement si le dessin change :  python3 icones/generer.py
 Le dessin doit rester identique à PIXELS dans commun.js. Aucune dépendance.
@@ -83,7 +83,7 @@ def png(chemin, taille, case, rayon=0):
 
 
 def png_fichier(chemin, taille):
-    """Écrit l'icône d'un fichier « .mo » : une page bleue au coin haut droit replié, avec le « M »
+    """Écrit l'icône d'un fichier « .ariane » : une page bleue au coin haut droit replié, avec le « M »
     du logo. Le tour est transparent. Chaque pixel est mesuré sur 4 × 4 points, pour des bords lisses."""
     n = len(PIXELS)
     x0, x1, y0, y1 = 0.17 * taille, 0.83 * taille, 0.05 * taille, 0.95 * taille   # la page
@@ -138,8 +138,8 @@ ici = os.path.dirname(os.path.abspath(__file__))
 # png(os.path.join(ici, "icone-m-512-maskable.png"), 512, 14)  # remplacé par generer-ariane.js (1.151.2)
 # Écran d'accueil iPhone / iPad : carrée, iOS arrondit lui-même (des coins transparents y deviendraient noirs).
 # png(os.path.join(ici, "icone-m-180.png"), 180, 6)  # remplacé par generer-ariane.js (1.151.2)
-# Fichier « .mo » (export des dossiers) : icône montrée par le système quand l'application est installée
+# Fichier « .ariane » (export des dossiers) : icône montrée par le système quand l'application est installée
 # (file_handlers du manifeste).
-png_fichier(os.path.join(ici, "fichier-mo-192.png"), 192)
-png_fichier(os.path.join(ici, "fichier-mo-512.png"), 512)
+png_fichier(os.path.join(ici, "fichier-ariane-192.png"), 192)
+png_fichier(os.path.join(ici, "fichier-ariane-512.png"), 512)
 print("Icônes générées dans", ici)
