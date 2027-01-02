@@ -32,7 +32,7 @@
     <p class="eyebrow">Sur ce poste</p>
     <h1>Mes <em>dossiers.</em></h1>
     <p class="lead">Retrouvez ici, dossier par dossier, ce que vous avez enregistré depuis les outils. Vous pouvez le rouvrir, le renommer, le supprimer ou l'emporter sur un autre poste.<span class="aide-clavier"> Au clavier : flèches pour choisir, Entrée pour ouvrir ; le clic droit donne les autres actions.</span></p>
-    <p class="avis-dossiers">Vos dossiers sont gardés <strong>dans ce navigateur, sur ce poste</strong> : ils ne sont jamais envoyés. Effacer les données de navigation les supprime. Pour les conserver ou les retrouver ailleurs, <strong>exportez-les</strong> dans un fichier « .ariane », puis importez ce fichier sur l'autre poste.</p>
+    <p class="avis-dossiers">Vos dossiers sont gardés <strong>dans ce navigateur, sur ce poste</strong> : le Fil d’Ariane ne les envoie jamais. Effacer les données de navigation les supprime. Pour les conserver ou les retrouver ailleurs, <strong>exportez-les</strong> dans un fichier « .ariane », puis importez ce fichier sur l'autre poste.</p>
 
     <div class="connexion-dossiers" id="connexionDossiers" hidden>
       <p><strong>Les dossiers sont réservés aux comptes connectés.</strong> La connexion se fait par un lien reçu par mail, sans mot de passe. Vos enregistrements restent dans ce navigateur : ceux déjà faits sur ce poste sont conservés et réapparaissent une fois connecté.</p>
@@ -40,8 +40,9 @@
     </div>
 
     <div id="zoneDossiers">
-    <div class="etat-sauvegarde" id="etatSauvegarde" hidden>
+    <div class="etat-sauvegarde" id="etatSauvegarde" role="status" hidden>
       <p><strong id="derniereSauvegarde"></strong> <span id="depuisSauvegarde"></span><small id="stockageDossiers" hidden>Ce navigateur ne garantit pas la conservation de ces dossiers : il peut les effacer s'il manque de place.</small></p>
+      <button class="btn ghost" id="copieAuto" type="button" hidden></button>
       <button class="btn" id="toutSauvegarder" type="button">Sauvegarder tout</button>
     </div>
     <div class="outils-dossiers">
@@ -53,6 +54,11 @@
     </div>
     <p class="message-dossier" id="message" role="status"></p>
     <div id="liste"></div>
+    <!-- Ordinateur : les clients à gauche, leurs enregistrements à droite (afficheVolets). Téléphone : la liste ci-dessus. -->
+    <div class="deux-volets" id="volets" hidden>
+      <div class="volet-liste" id="voletListe"><div id="clients" role="listbox" aria-label="Dossiers"></div></div>
+      <div class="volet-detail"><div class="dedans" id="voletDetail"><div id="detail"></div></div></div>
+    </div>
     </div>
   </div>
 </main>
@@ -60,7 +66,7 @@
 <footer class="site-footer">
   <div class="conteneur">
     <span>Dossiers gardés dans votre navigateur, sur ce poste</span>
-    <span>Vos dossiers ne sont jamais envoyés.</span>
+    <span>Le Fil d’Ariane ne les envoie jamais.</span>
   </div>
 </footer>
 </div>
@@ -104,7 +110,7 @@
   }
 
   function charge() {
-    if (!acces()) { fiches = []; $("liste").textContent = ""; return Promise.resolve(); }
+    if (!acces()) { fiches = []; $("liste").textContent = ""; range(); return Promise.resolve(); }
     return D.toutes().then(function (l) { fiches = l; affiche(); etatSauvegarde(); }, function () {
       message("Ce navigateur ne permet pas d'enregistrer des dossiers (stockage indisponible, par exemple en navigation privée).", true);
     });
@@ -146,25 +152,34 @@
   }
 
   // ---------- Choix au clavier et menu ----------
-  // Comme dans une liste de fichiers : une seule ligne est dans la tabulation ; les flèches haut et bas passent d'une
+  // Comme dans une liste de fichiers : une seule ligne par liste est dans la tabulation ; les flèches haut et bas passent d'une
   // ligne à l'autre (dossiers et enregistrements), droite et gauche déplient et replient, Entrée ouvre, F2 renomme,
   // ⌫ supprime ; le clic droit et le bouton « … » ouvrent le menu de la ligne.
   var choisi = "", aFocaliser = false, menuLigne = null, retourMenu = null;
   function cleDe(f) { return "f:" + f.id; }
-  function lignesListe() {
-    return Array.prototype.filter.call($("liste").querySelectorAll("[data-ligne]"), function (x) { return x.tagName === "SUMMARY" || x.closest("details").open; });
+  // Listes de la page : une seule sur téléphone ; les clients et leurs enregistrements, sur ordinateur.
+  var LISTES = "#liste, #clients, #detail";
+  function lignesListe(zone) {
+    return Array.prototype.filter.call((zone || $(enVolets() ? "detail" : "liste")).querySelectorAll("[data-ligne]"), function (x) { return !x.closest("details") || x.tagName === "SUMMARY" || x.closest("details").open; });
   }
   function voisine(cle) {
     var l = lignesListe(), i = l.findIndex(function (x) { return x.getAttribute("data-ligne") === cle; }), v = l[i + 1] || l[i - 1];
     return v ? v.getAttribute("data-ligne") : "";
   }
   function choisit(ligne, focus) {
-    choisi = ligne ? ligne.getAttribute("data-ligne") : "";
-    Array.prototype.forEach.call($("liste").querySelectorAll("[data-ligne]"), function (x) {
+    if (!ligne) return;
+    var zone = ligne.closest(LISTES);
+    if (zone.id === "clients") {
+      if (ligne.getAttribute("data-ligne") !== "d:" + client) montreClient(ligne.getAttribute("data-ligne").slice(2));
+      if (focus) { ligne.focus({ preventScroll: true }); ligne.scrollIntoView({ block: "nearest" }); }
+      return;
+    }
+    choisi = ligne.getAttribute("data-ligne");
+    Array.prototype.forEach.call(zone.querySelectorAll("[data-ligne]"), function (x) {
       x.tabIndex = x === ligne ? 0 : -1;
       x.classList.toggle("choisie", x === ligne);
     });
-    if (ligne && focus) ligne.focus();
+    if (focus) ligne.focus();
   }
   // Après un nouvel affichage : la ligne choisie reste choisie ; sinon, la première entre dans la tabulation.
   function remetChoix() {
@@ -229,6 +244,7 @@
     return [{ nom: "Ouvrir", touche: "Entrée", faire: function () { location.href = adresse(f); } },
             { nom: "Renommer", touche: "F2", faire: function () { renomme(f); } },
             { nom: "Dupliquer", faire: function () { dupliqueFiche(f); } },
+            { nom: "Déplacer vers…", faire: function () { deplace(f); } },
             { nom: "Exporter", faire: function () { exporteFiche(f); } },
             { nom: "Supprimer", touche: "⌫", danger: true, faire: function () { supprimeFiche(f); } }];
   }
@@ -245,7 +261,8 @@
     b.setAttribute("aria-haspopup", "menu");
     return b;
   }
-  $("liste").addEventListener("contextmenu", function (e) {
+  var zoneListes = $("zoneDossiers");
+  zoneListes.addEventListener("contextmenu", function (e) {
     var ligne = e.target.closest("[data-ligne]");
     if (!ligne) return;
     e.preventDefault();
@@ -254,22 +271,26 @@
     var r = ligne.getBoundingClientRect(), souris = e.clientX || e.clientY;
     ouvreMenu(entreesDe(ligne.getAttribute("data-ligne")), souris ? e.clientX : r.left + 24, souris ? e.clientY : r.bottom, ligne);
   });
-  $("liste").addEventListener("click", function (e) {
+  zoneListes.addEventListener("click", function (e) {
     var ligne = e.target.closest("[data-ligne]");
     if (ligne && !e.target.closest("a, button")) choisit(ligne, true);
   });
-  $("liste").addEventListener("dblclick", function (e) {
+  zoneListes.addEventListener("dblclick", function (e) {
     var ligne = e.target.closest("tr[data-ligne]");
     if (ligne && !e.target.closest("a, button")) lance(ligne.getAttribute("data-ligne"), "Ouvrir");
   });
-  $("liste").addEventListener("focusin", function (e) {
+  zoneListes.addEventListener("focusin", function (e) {
     var ligne = e.target.closest("[data-ligne]");
-    if (ligne && ligne.getAttribute("data-ligne") !== choisi) choisit(ligne);
+    if (ligne && ligne.getAttribute("data-ligne") !== choisi && !ligne.closest("#clients")) choisit(ligne);
   });
-  $("liste").addEventListener("keydown", function (e) {
+  zoneListes.addEventListener("keydown", function (e) {
     var ligne = e.target;
     if (!ligne.hasAttribute("data-ligne") || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
-    var l = lignesListe(), i = l.indexOf(ligne), cle = ligne.getAttribute("data-ligne"), d = ligne.closest("details"), titre = ligne.tagName === "SUMMARY";
+    var zone = ligne.closest(LISTES), l = lignesListe(zone), i = l.indexOf(ligne), cle = ligne.getAttribute("data-ligne"), d = ligne.closest("details"), titre = ligne.tagName === "SUMMARY";
+    // Deux volets : droite ou Entrée passe aux enregistrements du client, gauche y revient.
+    if (zone.id === "clients" && (e.key === "ArrowRight" || e.key === "Enter")) { e.preventDefault(); var r = lignesListe($("detail")); if (r[0]) choisit(r.filter(function (x) { return x.tabIndex === 0; })[0] || r[0], true); return; }
+    if (zone.id === "detail" && e.key === "ArrowLeft") { e.preventDefault(); var c = ligneClient(); if (c) c.focus(); return; }
+    if (zone.id === "detail" && e.key === "ArrowUp" && !i || zone.id !== "liste" && (e.key === "ArrowLeft" || e.key === "ArrowRight")) { e.preventDefault(); return; }
     if (e.key === "ArrowDown") { if (l[i + 1]) choisit(l[i + 1], true); }
     else if (e.key === "ArrowUp") { if (l[i - 1]) choisit(l[i - 1], true); else $("recherche").focus(); }
     else if (e.key === "Home") choisit(l[0], true);
@@ -283,7 +304,7 @@
     e.preventDefault();
   });
   $("recherche").addEventListener("keydown", function (e) {
-    var l = lignesListe();
+    var l = enVolets() ? [ligneClient()] : lignesListe();
     if (e.key === "ArrowDown" && l[0]) { e.preventDefault(); choisit(l[0], true); }
   });
 
@@ -296,7 +317,11 @@
       groupes[f.dossier].push(f);
     });
     fermeMenu(false);
-    zone.textContent = "";
+    range();
+    zone.textContent = $("clients").textContent = $("detail").textContent = "";
+    $("compteur").textContent = fiches.length ? pluriel(ordre.length, "dossier") + (q ? " trouvé" + (ordre.length > 1 ? "s" : "") : "") : "";
+    $("exporter").disabled = !fiches.length;
+    if (enVolets()) { afficheVolets(groupes, ordre); return; }
     // Un enregistrement choisi (copie, suppression annulée) est montré : son dossier est déplié.
     fiches.forEach(function (f) { if (aFocaliser && cleDe(f) === choisi) ouverts[f.dossier] = true; });
     ordre.forEach(function (nom) {
@@ -338,19 +363,156 @@
       zone.appendChild(d);
     });
     remetChoix();
-    $("compteur").textContent = fiches.length ? pluriel(ordre.length, "dossier") + (q ? " trouvé" + (ordre.length > 1 ? "s" : "") : "") : "";
-    $("exporter").disabled = !fiches.length;
-    if (!fiches.length) {
-      var vide = document.createElement("p");
-      vide.className = "aide-bloc";
-      vide.textContent = "Aucun dossier pour l'instant. Ouvrez un outil, renseignez-le, puis cliquez sur « Sauvegarder » en haut de la page.";
-      zone.appendChild(vide);
-    } else if (!ordre.length) {
-      var rien = document.createElement("p");
-      rien.className = "aide-bloc";
-      rien.textContent = "Aucun dossier ne correspond à cette recherche.";
-      zone.appendChild(rien);
+    if (!ordre.length) zone.appendChild(rien());
+  }
+  function rien() {
+    var p = document.createElement("p");
+    p.className = "aide-bloc";
+    p.textContent = fiches.length ? "Aucun dossier ne correspond à cette recherche." : "Aucun dossier pour l'instant. Ouvrez un outil, renseignez-le, puis cliquez sur « Sauvegarder » en haut de la page.";
+    return p;
+  }
+
+  // ---------- Ordinateur : deux volets (1.268.0) ----------
+  // À gauche, les dossiers ; à droite, les enregistrements de celui qui est choisi, puis l'état de la copie. La recherche, les
+  // boutons et les messages sont les mêmes que sur téléphone : ils changent seulement de place (range).
+  var large = window.matchMedia("(min-width: 821px)"), client = "", parClient = {}, CLE_VU = "fil-ariane-dossier-vu";
+  try { client = sessionStorage.getItem(CLE_VU) || ""; } catch (e) {}
+  function enVolets() { return large.matches && D.connecte(); }
+  function range() {
+    var v = enVolets(), zone = $("zoneDossiers"), outils = zone.querySelector(".outils-dossiers"), barre = $("actions-page"), pied = $("voletDetail");
+    if (document.documentElement.classList.contains("en-volets") === v) return;
+    document.documentElement.classList.toggle("en-volets", v);
+    $("volets").hidden = !v;
+    if (v) {
+      $("voletListe").prepend($("recherche"), $("compteur"));
+      if (barre) barre.prepend($("importer"), $("exporter"));
+      pied.append($("message"), $("etatSauvegarde"));
+    } else {
+      outils.prepend($("recherche"), $("compteur"), $("exporter"), $("importer"));
+      zone.prepend($("etatSauvegarde"), outils, $("message"));
     }
+  }
+  large.addEventListener("change", function () { if (D.connecte()) { affiche(); etatSauvegarde(); } });
+  function ligneClient() { return $("clients").querySelector('[aria-selected="true"]'); }
+  function jour(iso) { return D.jourFr(iso).split(" à ")[0]; }
+  function afficheVolets(groupes, ordre) {
+    parClient = groupes;
+    // Un enregistrement choisi (copie, déplacement, suppression annulée) est montré : son dossier est ouvert à droite.
+    var vise = fiches.filter(function (f) { return aFocaliser && cleDe(f) === choisi; })[0], surClient = aFocaliser && choisi.indexOf("d:") === 0;
+    if (vise) client = vise.dossier; else if (surClient) client = choisi.slice(2);
+    if (!groupes[client]) client = ordre.length ? ordre[0] : "";
+    ordre.forEach(function (nom) {
+      var e = document.createElement("div"), b = document.createElement("b"), s = document.createElement("small"), n = document.createElement("span"), d = document.createElement("span");
+      e.className = "un-client"; e.tabIndex = -1;
+      e.setAttribute("role", "option"); e.setAttribute("data-ligne", "d:" + nom);
+      b.textContent = nom || "Sans dossier"; e.title = b.textContent;
+      n.textContent = pluriel(groupes[nom].length, "enregistrement"); d.textContent = jour(groupes[nom][0].modifieLe);
+      s.append(n, d); e.append(b, s);
+      $("clients").appendChild(e);
+    });
+    if (ordre.length) montreClient(client); else $("detail").appendChild(rien());
+    if (surClient && ligneClient()) ligneClient().focus();
+    aFocaliser = false;
+  }
+  function montreClient(nom) {
+    client = nom;
+    try { sessionStorage.setItem(CLE_VU, nom); } catch (e) {}
+    Array.prototype.forEach.call($("clients").children, function (x) {
+      var ici = x.getAttribute("data-ligne") === "d:" + nom;
+      x.tabIndex = ici ? 0 : -1;
+      x.setAttribute("aria-selected", String(ici));
+    });
+    var zone = $("detail"), l = parClient[nom] || [], tete = document.createElement("div"), h = document.createElement("h2"), s = document.createElement("p");
+    var table = document.createElement("table"), corps = document.createElement("tbody");
+    zone.textContent = "";
+    tete.className = "tete-client";
+    h.textContent = nom || "Sans dossier";
+    s.textContent = l.length ? "Dernière modification le " + jour(l[0].modifieLe) : "";
+    tete.append(h, boutonMenu("d:" + nom, nom || "Sans dossier"), s);
+    table.innerHTML = "<thead><tr><th>Outil</th><th>Libellé</th><th>Modifié le</th><th><span class=\"sr-only\">Actions</span></th></tr></thead>";
+    table.setAttribute("aria-label", "Enregistrements de " + h.textContent);
+    l.forEach(function (f) {
+      var tr = document.createElement("tr"), a = document.createElement("a"), petit = document.createElement("small"), td;
+      tr.setAttribute("data-ligne", cleDe(f)); tr.tabIndex = -1;
+      a.href = adresse(f); a.tabIndex = -1;
+      a.textContent = f.nomOutil || f.outil;
+      petit.textContent = f.libelle || "";
+      td = cellule(tr, a); td.appendChild(petit); td.title = a.textContent;
+      cellule(tr, f.libelle || "—").title = f.libelle || "";
+      cellule(tr, jour(f.modifieLe), "date").title = D.jourFr(f.modifieLe);
+      cellule(tr, boutonMenu(cleDe(f), D.titreFiche(f)), "action");
+      corps.appendChild(tr);
+    });
+    table.appendChild(corps);
+    zone.append(tete, table);
+    remetChoix();
+  }
+
+  // ---------- Déplacer un enregistrement ----------
+  var fenetreDeplace = null, aDeplacer = null;
+  function champClient(f) { return ["dossier", "client"].some(function (c) { var v = f.champs && f.champs[c]; return typeof v === "string" && v.trim() && v.trim().toUpperCase() === f.dossier.trim().toUpperCase(); }); }
+  function deplace(f) {
+    if (!fenetreDeplace) {
+      fenetreDeplace = D.fenetre("fenetre-deplacer", "Déplacer l'enregistrement",
+        '<form class="form-dossier" autocomplete="off"><p class="aide-dossier" id="deplace-quoi"></p><label for="deplace-vers">Dossier d\'arrivée</label>' +
+        '<input id="deplace-vers" type="text" maxlength="120" placeholder="Chercher ou créer un dossier" role="combobox" aria-expanded="true" aria-controls="deplace-liste" aria-autocomplete="list" spellcheck="false">' +
+        '<ul class="liste-fiches" id="deplace-liste" role="listbox" aria-label="Dossiers"></ul><p class="aide-dossier" id="deplace-avis" role="status"></p>' +
+        '<div class="actions-fenetre"><button class="btn" type="submit" id="deplace-valider">Déplacer</button></div></form>');
+      var champ = $("deplace-vers"), ul = $("deplace-liste");
+      var maj = function (choix) {
+        var q = champ.value.trim(), f = aDeplacer, noms = [], exact = false;
+        fiches.forEach(function (x) { if (x.dossier && x.dossier !== f.dossier && noms.indexOf(x.dossier) === -1) noms.push(x.dossier); });
+        noms.forEach(function (n) { if (n.toUpperCase() === q.toUpperCase()) exact = true; });
+        var l = noms.filter(function (n) { return n.toUpperCase().indexOf(q.toUpperCase()) !== -1; }).sort(function (a, b) { return a.localeCompare(b, "fr"); }).map(function (n) { return { nom: n, texte: n }; });
+        if (q && !exact && q.toUpperCase() !== (f.dossier || "").toUpperCase()) l.push({ nom: q, texte: "Créer le dossier « " + q + " »" });
+        // Un nom tapé en entier est choisi d'office ; sinon, c'est à l'utilisateur de désigner la ligne.
+        if (choix === undefined) choix = l.findIndex(function (x) { return q && x.nom.toUpperCase() === q.toUpperCase(); });
+        choix = l.length ? Math.min(choix, l.length - 1) : -1;
+        ul.textContent = "";
+        l.forEach(function (x, i) {
+          var li = document.createElement("li"), b = document.createElement("button"), s = document.createElement("strong");
+          li.setAttribute("role", "presentation");
+          b.type = "button"; b.tabIndex = -1; b.id = "deplace-" + i; b.setAttribute("role", "option"); b.setAttribute("aria-selected", String(i === choix));
+          s.textContent = x.texte; b.appendChild(s);
+          b.addEventListener("click", function () { maj(i); champ.focus(); });
+          li.appendChild(b); ul.appendChild(li);
+          if (i === choix) { champ.setAttribute("aria-activedescendant", b.id); b.scrollIntoView({ block: "nearest" }); }
+        });
+        if (choix < 0) champ.removeAttribute("aria-activedescendant");
+        ul.dataset.choix = choix; fenetreDeplace.vers = choix < 0 ? "" : l[choix].nom; fenetreDeplace.nb = l.length;
+        var vers = fenetreDeplace.vers, pris = vers && D.memePlace(fiches, f, vers);
+        $("deplace-avis").textContent = [pris ? vers + " a déjà " + (f.libelle ? "« " + f.libelle + " »" : "un enregistrement sans libellé") + " pour cet outil : celui-ci prendra « (copie) »." : "",
+          champClient(f) ? "Le nom saisi dans le calcul ne change pas." : ""].filter(Boolean).join(" ");
+        $("deplace-valider").textContent = pris ? "Garder les deux" : "Déplacer";
+        $("deplace-valider").disabled = !vers;
+      };
+      fenetreDeplace.maj = maj;
+      champ.addEventListener("input", function () { maj(); });
+      champ.addEventListener("keydown", function (e) {
+        var i = Number(ul.dataset.choix), n = fenetreDeplace.nb;
+        if (!n || (e.key !== "ArrowDown" && e.key !== "ArrowUp")) return;
+        e.preventDefault();
+        maj(e.key === "ArrowDown" ? (i + 1) % n : (i <= 0 ? n : i) - 1);
+      });
+      fenetreDeplace.querySelector("form").addEventListener("submit", function (e) {
+        e.preventDefault();
+        var f = aDeplacer, vers = fenetreDeplace.vers;
+        if (!vers) return;
+        fenetreDeplace.close();
+        D.deplace([f.id], vers).then(function (r) {
+          choisi = cleDe(f); aFocaliser = true;
+          message("");
+          M.annulable("Déplacé vers « " + vers + " ».", function () { r.annule().then(function () { choisi = cleDe(f); aFocaliser = true; return charge(); }).catch(echec); }, "Remis dans « " + (f.dossier || "Sans dossier") + " ».");
+          return charge();
+        }).catch(echec);
+      });
+    }
+    aDeplacer = f;
+    $("deplace-quoi").textContent = (f.nomOutil || f.outil) + (f.libelle ? " — " + f.libelle : "") + ", dans « " + (f.dossier || "Sans dossier") + " ».";
+    $("deplace-vers").value = "";
+    fenetreDeplace.maj();
+    fenetreDeplace.showModal();
+    $("deplace-vers").focus();
   }
 
   // « quoi » : le nom d'un dossier, ou un enregistrement (son libellé change).
@@ -375,23 +537,35 @@
           return;
         }
         if (!nouveau || nouveau === avant) return;
-        D.renommeDossier(avant, nouveau).then(function () {
+        var deja = existe(nouveau);
+        D.renommeDossier(avant, nouveau).then(function (r) {
           ouverts[nouveau] = ouverts[avant];
           choisi = "d:" + nouveau; aFocaliser = true;
-          message("Dossier renommé en « " + nouveau + " ».");
+          message("");
+          M.annulable(deja ? "« " + (avant || "Sans dossier") + " » réuni avec « " + nouveau + " » : " + pluriel(r.n, "enregistrement") + "." : "Dossier renommé en « " + nouveau + " ».",
+            function () { r.annule().then(function () { choisi = "d:" + avant; aFocaliser = true; return charge(); }).catch(echec); }, deja ? "Dossiers séparés de nouveau." : "Nom précédent rétabli.");
           return charge();
         }).catch(echec);
       });
+      $("nouveau-nom").addEventListener("input", avisNom);
     }
     var dossier = typeof quoi === "string";
     aRenommer = quoi;
     fenetreNom.querySelector(".eyebrow").textContent = dossier ? "Renommer le dossier" : "Renommer l'enregistrement";
     fenetreNom.querySelector("label").textContent = dossier ? "Nouveau nom" : "Libellé";
-    fenetreNom.querySelector(".aide-dossier").textContent = dossier ? "Si un dossier porte déjà ce nom, les deux sont réunis." : "L'enregistrement reste dans « " + (quoi.dossier || "Sans dossier") + " ».";
+    fenetreNom.querySelector(".aide-dossier").textContent = dossier ? "" : "L'enregistrement reste dans « " + (quoi.dossier || "Sans dossier") + " ».";
     $("nouveau-nom").required = dossier;
     $("nouveau-nom").value = dossier ? quoi : quoi.libelle || "";
+    avisNom();
     fenetreNom.showModal();
     $("nouveau-nom").select();
+  }
+  // Nom d'un autre dossier : les deux seront réunis, et le bouton le dit avant.
+  function existe(nom) { return fiches.some(function (f) { return f.dossier === nom; }); }
+  function avisNom() {
+    var nom = $("nouveau-nom").value.trim(), reunit = typeof aRenommer === "string" && nom && nom !== aRenommer && existe(nom);
+    fenetreNom.querySelector('[type="submit"]').textContent = reunit ? "Réunir les deux dossiers" : "Renommer";
+    if (typeof aRenommer === "string") fenetreNom.querySelector(".aide-dossier").textContent = reunit ? "« " + nom + " » existe déjà : ses enregistrements et ceux-ci seront réunis. Aucun n'est remplacé." : "";
   }
 
   $("recherche").addEventListener("input", affiche);
@@ -406,24 +580,75 @@
       message(pluriel(c.fiches.length, "enregistrement") + " exporté" + (c.fiches.length > 1 ? "s" : "") + " dans un fichier « .ariane ».");
     }, echec);
   }
+  function depuis(iso) {
+    var j = Math.round((new Date(new Date().toDateString()) - new Date(new Date(iso).toDateString())) / 86400000), heure = D.jourFr(iso).split(" à ")[1];
+    return j <= 0 ? "aujourd'hui à " + heure : j === 1 ? "hier à " + heure : j < 60 ? "il y a " + j + " jours" : "le " + jour(iso);
+  }
   function etatSauvegarde() {
-    var quand = "";
+    var quand = "", c = D.etatCopie(), auto = !!(c.possible && c.nom);
     try { quand = localStorage.getItem(CLE_SAUVEGARDE) || ""; } catch (e) {}
+    if (auto && c.derniere > quand) quand = c.derniere;
     $("etatSauvegarde").hidden = !fiches.length;
     if (!fiches.length) return;
     var n = fiches.filter(function (f) { return !quand || f.modifieLe > quand; }).length;
     // Le rappel compte depuis la dernière sauvegarde ; sans aucune, depuis le plus ancien enregistrement.
     var debut = quand || fiches.reduce(function (t, f) { var c = f.creeLe || f.modifieLe; return c < t ? c : t; }, new Date().toISOString());
     var tard = n > 0 && Date.now() - new Date(debut).getTime() > RAPPEL_JOURS * 86400000;
-    $("derniereSauvegarde").textContent = quand ? "Dernière sauvegarde complète : " + D.jourFr(quand).split(" à ")[0] + "." : "Aucune sauvegarde complète depuis ce navigateur.";
-    $("depuisSauvegarde").textContent = (quand ? (n ? pluriel(n, "enregistrement") + " modifié" + (n > 1 ? "s" : "") + " depuis." : "Rien n'a changé depuis.")
-      : pluriel(n, "enregistrement") + " à sauvegarder.") + (tard ? " Plus de " + RAPPEL_JOURS + " jours : pensez à sauvegarder." : "");
-    $("etatSauvegarde").classList.toggle("en-retard", tard);
-    if (navigator.storage && navigator.storage.persisted) navigator.storage.persisted().then(function (ok) { $("stockageDossiers").hidden = ok; }, function () {});
+    var arret = auto && (c.echec || c.pause), b = $("copieAuto");
+    $("derniereSauvegarde").textContent = auto && c.echec ? "La copie n'a pas pu être écrite : dossier introuvable ou inaccessible." :
+      auto && c.pause ? "Copie automatique en pause depuis le " + jour(c.pause) + "." :
+      quand ? "Dernière copie " + depuis(quand) + (auto && quand === c.derniere ? ", dans « " + c.nom + " »" : "") + "." : "Aucune copie hors de ce navigateur.";
+    $("depuisSauvegarde").textContent = arret ? "Vos dossiers restent dans ce navigateur."
+      : !n ? "Tous les dossiers y sont." : auto ? "Mise à jour après chaque sauvegarde."
+      : pluriel(n, "enregistrement") + (quand ? (n > 1 ? " ont changé depuis et ne sont" : " a changé depuis et n'est") + " que dans ce navigateur." : " à sauvegarder.") + (tard ? " Pensez à sauvegarder." : "");
+    $("etatSauvegarde").classList.toggle("en-retard", !!(arret || tard && !auto));
+    b.hidden = !c.possible;
+    // Ce qui débloque la copie est l'action principale.
+    b.classList.toggle("ghost", !arret); $("toutSauvegarder").classList.toggle("ghost", !!arret);
+    b.textContent = auto && c.echec ? "Choisir un dossier…" : auto && c.pause ? "Autoriser de nouveau" : "Copie automatique…";
+    if (navigator.storage && navigator.storage.persisted) navigator.storage.persisted().then(function (ok) { $("stockageDossiers").hidden = ok || auto && !arret; }, function () {});
   }
+  // Copie automatique : ce que contient la copie et où elle va est dit avant le choix du dossier.
+  var fenetreCopie = null;
+  function ouvreCopie() {
+    var c = D.etatCopie();
+    if (!fenetreCopie) {
+      fenetreCopie = D.fenetre("fenetre-copie", "Copie automatique",
+        '<p class="texte-conflit" id="copie-texte"></p>' +
+        '<p class="aide-dossier">La copie contient les données de tous vos clients. Le Fil d’Ariane ne l\'envoie pas : votre navigateur l\'écrit dans le dossier choisi. Si ce dossier est synchronisé (iCloud Drive, OneDrive, Google Drive, Dropbox), ce service l\'enverra sur ses serveurs.</p>' +
+        '<p class="aide-dossier">Créez par exemple « Copies Fil d’Ariane » dans Documents : le navigateur refuse Documents, le Bureau ou Téléchargements choisis en entier.</p>' +
+        '<p class="message-dossier erreur" id="copie-message" role="status"></p>' +
+        '<div class="actions-fenetre"><button class="btn ghost" type="button" id="copie-arreter">Arrêter la copie</button><button class="btn" type="button" id="copie-choisir">Choisir un dossier…</button></div>');
+      $("copie-choisir").addEventListener("click", function () {
+        $("copie-message").textContent = "";
+        D.choisitCopie().then(function () {
+          var e = D.etatCopie();
+          if (e.echec) { $("copie-message").textContent = "La copie n'a pas pu être écrite dans ce dossier. Choisissez-en un autre."; return; }
+          fenetreCopie.close();
+          M.notifie(e.derniere ? "Copie écrite dans « " + e.nom + " »." : "Dossier choisi : « " + e.nom + " ».");
+        }, function (e) { if (!e || e.name !== "AbortError") $("copie-message").textContent = "Ce dossier ne peut pas être utilisé. Choisissez-en un autre."; });
+      });
+      $("copie-arreter").addEventListener("click", function () {
+        D.arreteCopie().then(function () { fenetreCopie.close(); M.notifie("Copie automatique arrêtée. Les copies déjà écrites restent dans leur dossier."); }).catch(echec);
+      });
+    }
+    $("copie-texte").textContent = c.nom ? "Vos dossiers sont copiés dans « " + c.nom + " » après chaque sauvegarde. Les sept dernières copies de ce poste sont gardées, une par jour."
+      : "Après chaque sauvegarde, tous vos dossiers sont copiés dans un dossier de votre ordinateur. Les sept dernières copies de ce poste sont gardées, une par jour.";
+    $("copie-choisir").textContent = c.nom ? "Changer de dossier…" : "Choisir un dossier…";
+    $("copie-arreter").hidden = !c.nom;
+    $("copie-message").textContent = "";
+    fenetreCopie.showModal();
+    $("copie-choisir").focus();
+  }
+  $("copieAuto").addEventListener("click", function () {
+    var c = D.etatCopie();
+    if (c.nom && c.pause && !c.echec) D.autoriseCopie().catch(echec); else ouvreCopie();
+  });
+  document.addEventListener("mini-outils-copie", etatSauvegarde);
   $("exporter").addEventListener("click", toutExporter);
   $("toutSauvegarder").addEventListener("click", toutExporter);
   $("importer").insertAdjacentHTML("afterbegin", M.icone("importer", 16));
+  $("exporter").insertAdjacentHTML("afterbegin", M.icone("telecharger", 16));
   $("importer").addEventListener("click", function () { $("fichier").click(); });
   function importeFichier(f) {
     return D.lisFichier(f).then(function (t) {
@@ -479,6 +704,8 @@
   D.depotFichier(function (f) { if (D.connecte()) importeFichier(f); else ouvreFichier(f); });
   D.surCompte(charge);
   charge();
+  // Accord d'écriture retiré entre-temps : la copie le constate, et la ligne d'état le dit.
+  D.copie();
 })();
 </script>
 </body>

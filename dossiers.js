@@ -46,7 +46,7 @@ window.MiniDossiers = (function () {
     return ouvre().then(function (db) {
       return new Promise(function (ok, ko) {
         var t = db.transaction(MAGASIN, mode), r = faire(t.objectStore(MAGASIN));
-        t.oncomplete = function () { ok(r ? r.result : undefined); };
+        t.oncomplete = function () { ok(r ? r.result : undefined); if (mode === "readwrite") prevoitCopie(); };
         t.onerror = t.onabort = function () { ko(t.error || new Error("Enregistrement impossible")); };
       });
     });
@@ -134,10 +134,118 @@ window.MiniDossiers = (function () {
       });
     });
   }
-  function renommeDossier(ancien, nouveau) {
-    return liste({ dossier: ancien }).then(function (l) {
-      return magasin("readwrite", function (m) { l.forEach(function (f) { f.dossier = nouveau; m.put(f); }); }).then(function () { return l.length; });
+  // Change des enregistrements de dossier, sans jamais rien remplacer : un libellé déjà pris pour le même outil reçoit « (copie) ».
+  // Les dates ne changent pas. Rend { n, annule } ; « annule » relit chaque enregistrement et ne remet que son dossier et son libellé.
+  function deplace(ids, vers) {
+    var pose = function (noms) {
+      return magasin("readwrite", function (m) {
+        Object.keys(noms).forEach(function (id) {
+          m.get(id).onsuccess = function (e) { var f = e.target.result; if (f) m.put(Object.assign(f, noms[id])); };
+        });
+      });
+    };
+    return toutes().then(function (l) {
+      var avant = {}, apres = {};
+      l.forEach(function (f) {
+        if (ids.indexOf(f.id) === -1 || f.dossier === vers) return;
+        var pris = memePlace(l.filter(function (x) { return ids.indexOf(x.id) === -1; }), f, vers);   // ceux qui arrivent ensemble gardent leurs libellés
+        avant[f.id] = { dossier: f.dossier, libelle: f.libelle || "" };
+        if (pris) f.libelle = nomCopie(l, { outil: f.outil, dossier: vers, libelle: f.libelle });
+        f.dossier = vers;
+        apres[f.id] = { dossier: vers, libelle: f.libelle || "" };
+      });
+      return pose(apres).then(function () { return { n: Object.keys(apres).length, annule: function () { return pose(avant); } }; });
     });
+  }
+  // L'enregistrement de « l » qui porte déjà ce libellé, pour cet outil, dans le dossier « vers ».
+  function memePlace(l, f, vers) { return l.filter(function (x) { return x.id !== f.id && x.outil === f.outil && x.dossier === vers && (x.libelle || "") === (f.libelle || ""); })[0]; }
+  function renommeDossier(ancien, nouveau) { return liste({ dossier: ancien }).then(function (l) { return deplace(l.map(function (f) { return f.id; }), nouveau); }); }
+
+  // ---------- Copie automatique (1.268.0, Chrome et Edge sur ordinateur) ----------
+  // Un dossier choisi une fois reçoit une copie « .ariane » de tous les dossiers : celle du jour est réécrite après chaque
+  // changement, les sept dernières de ce poste sont gardées, aucun autre fichier n'est touché. Sauvegarder ne pose jamais de
+  // question : si le navigateur a retiré son accord, la copie se met en pause et Mes dossiers propose de l'autoriser de nouveau.
+  // Le dossier choisi est gardé dans une base à part, l'état (poste, nom, dernière copie, pause) dans localStorage.
+  var CLE_COPIE = "mini-outils-copie", minuteurCopie = 0;
+  function etatCopie() {
+    var e = {};
+    try { e = JSON.parse(localStorage.getItem(CLE_COPIE) || "{}") || {}; } catch (x) {}
+    e.possible = !!(window.showDirectoryPicker && navigator.locks);
+    return e;
+  }
+  function noteCopie(o) {
+    var e = Object.assign(etatCopie(), o);
+    delete e.possible;
+    try { localStorage.setItem(CLE_COPIE, JSON.stringify(e)); } catch (x) {}
+    document.dispatchEvent(new CustomEvent("mini-outils-copie"));
+  }
+  function baseCopie(mode, faire) {
+    return new Promise(function (ok, ko) {
+      var d = indexedDB.open("fil-ariane-copie", 1);
+      d.onupgradeneeded = function () { d.result.createObjectStore("dossier"); };
+      d.onerror = function () { ko(d.error); };
+      d.onsuccess = function () {
+        var t = d.result.transaction("dossier", mode), r = faire(t.objectStore("dossier"));
+        t.oncomplete = function () { ok(r.result); d.result.close(); };
+        t.onerror = t.onabort = function () { ko(t.error); d.result.close(); };
+      };
+    });
+  }
+  function jourIso() { var d = new Date(); return d.getFullYear() + "-" + M.deux(d.getMonth() + 1) + "-" + M.deux(d.getDate()); }
+  function prevoitCopie() {
+    var e = etatCopie();
+    if (!e.nom || !e.possible) return;
+    noteCopie({ aFaire: identifiant() });   // page quittée avant la fin de l'écriture : la suivante la fera
+    clearTimeout(minuteurCopie);
+    minuteurCopie = setTimeout(copie, 1200);
+  }
+  // Une fenêtre à la fois ; chacune relit tous les dossiers avant d'écrire. Aucun dossier : rien n'est écrit, la dernière copie reste.
+  function copie() {
+    clearTimeout(minuteurCopie);
+    var e = etatCopie();
+    if (!e.nom || !e.possible || !connecte()) return Promise.resolve();
+    return navigator.locks.request("fil-ariane-copie", async function () {
+      var dossier = await baseCopie("readonly", function (m) { return m.get("choisi"); });
+      if (!dossier) return noteCopie({ echec: true });
+      if (await dossier.queryPermission({ mode: "readwrite" }) !== "granted") {
+        var jour = jourIso(), deja = etatCopie();
+        noteCopie({ pause: deja.pause || new Date().toISOString(), dit: jour });
+        if (outil && deja.dit !== jour) M.notifie("La copie automatique de vos dossiers est en pause : voir Mes dossiers.");
+        return;
+      }
+      var demande = etatCopie().aFaire, fait = function (o) { noteCopie(Object.assign(etatCopie().aFaire === demande ? { aFaire: false } : {}, o)); };
+      var contenu = await exporte();
+      noteCopie({ pause: "", echec: false });
+      if (!contenu.fiches.length) return fait({});
+      var debut = "fil-ariane-copie-" + e.poste + "-", fichier = await dossier.getFileHandle(debut + jourIso() + ".ariane", { create: true }), flux = await fichier.createWritable();
+      await flux.write(JSON.stringify(contenu));
+      await flux.close();
+      fait({ derniere: contenu.exporteLe });
+      var miennes = [], noms = dossier.keys(), n;
+      while (!(n = await noms.next()).done) if (n.value.indexOf(debut) === 0 && /^\d{4}-\d\d-\d\d\.ariane$/.test(n.value.slice(debut.length))) miennes.push(n.value);
+      miennes = miennes.sort().slice(0, -7);
+      for (var i = 0; i < miennes.length; i++) await dossier.removeEntry(miennes[i]);
+    }).catch(function () { noteCopie({ echec: true, aFaire: true }); });
+  }
+  // À appeler depuis un clic : le navigateur ouvre son sélecteur, puis demande l'accord d'écriture.
+  function choisitCopie() {
+    return window.showDirectoryPicker({ id: "fil-ariane-copie", mode: "readwrite", startIn: "documents" }).then(function (d) {
+      return baseCopie("readwrite", function (m) { return m.put(d, "choisi"); }).then(function () {
+        var poste = etatCopie().poste || Array.from(crypto.getRandomValues(new Uint8Array(4)), function (x) { return "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"[x % 32]; }).join("");
+        noteCopie({ nom: d.name, poste: poste, pause: "", echec: false, derniere: "", dit: "" });
+        return copie();
+      });
+    });
+  }
+  function autoriseCopie() {
+    return baseCopie("readonly", function (m) { return m.get("choisi"); }).then(function (d) {
+      if (!d) { noteCopie({ echec: true }); return; }
+      return d.requestPermission({ mode: "readwrite" }).then(function (r) { if (r === "granted") return copie(); });
+    });
+  }
+  // Les copies déjà écrites restent dans le dossier choisi.
+  function arreteCopie() {
+    return baseCopie("readwrite", function (m) { return m.delete("choisi"); }).then(function () { noteCopie({ nom: "", pause: "", echec: false, aFaire: false }); });
   }
 
   // ---------- Export et import ----------
@@ -899,7 +1007,7 @@ window.MiniDossiers = (function () {
     return lit(id).then(function (f) {
       var bon = f && f.outil === outil.fichier, repris = M.repris && M.repris();
       if (bon) { ouvreFiche(f); if (repris) M.notifie("Repris là où vous étiez."); else if (rechargee) M.notifie("Mise à jour faite. Dossier « " + titreFiche(f) + " » rouvert."); }
-      else if (repris) location.replace("index.html");   // lancement de l'application, enregistrement supprimé depuis : l'accueil
+      else if (repris) location.replace("dossiers.html");   // lancement de l'application, enregistrement supprimé depuis
     }, function () {});
   }
 
@@ -1064,13 +1172,14 @@ window.MiniDossiers = (function () {
   document.head.appendChild(style);
 
   // Sur un outil : une fois la page prête, et après que « Réinitialiser » a relevé ses valeurs de départ.
+  if (etatCopie().aFaire) setTimeout(copie, 2500);
   var o = M.outilPage && M.outilPage();
   if (o) {
     var pret = function () { setTimeout(function () { reprise(o); var ouvert = installe(o); ouvert.then(function () { pretReprise = true; proposeReprise(); }); }, 0); };
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", pret); else pret();
   }
 
-  return { toutes: toutes, liste: liste, lit: lit, enregistre: enregistre, supprime: supprime, remet: remet, renommeFiche: renommeFiche, dupliqueFiche: dupliqueFiche, paquet: paquet, supprimeDossier: supprimeDossier, renommeDossier: renommeDossier,
+  return { toutes: toutes, liste: liste, lit: lit, enregistre: enregistre, supprime: supprime, remet: remet, renommeFiche: renommeFiche, dupliqueFiche: dupliqueFiche, deplace: deplace, memePlace: memePlace, etatCopie: etatCopie, copie: copie, choisitCopie: choisitCopie, autoriseCopie: autoriseCopie, arreteCopie: arreteCopie, paquet: paquet, supprimeDossier: supprimeDossier, renommeDossier: renommeDossier,
            exporte: exporte, importe: importe, lisFichier: lisFichier, contenuOutil: contenuOutil, telecharge: telecharge, nomExport: nomExport, jourFr: jourFr, titreFiche: titreFiche,
            releve: releve, restaure: restaure, fenetre: fenetre, ouvreFiche: ouvreFiche,
            instantane: instantane, differeDe: differeDe, rappelle: rappelle, sauvegarderSous: sauvegarderSous,

@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.267.1";
+  var VERSION = "1.268.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -1423,6 +1423,7 @@ window.MiniOutils = (function () {
       '<div class="compta" id="compta" role="region" aria-label="Comptabilité ouverte"></div>' +
       '<input type="file" id="compta-fichier" hidden multiple accept=".cds,.txt,.csv,.tsv,text/plain" aria-label="FEC ou sauvegarde ACDCompta"></div>' +
       '<div class="pied">' +
+      '<button id="maj-menu" type="button" hidden></button>' +
       '<button id="installer" type="button">Installer l’application</button>' +
       '<span id="installer-info" role="status" hidden></span>' +
       // Deux lignes pour gagner de la place.
@@ -5022,7 +5023,8 @@ window.MiniOutils = (function () {
   // Avant de recharger, on redemande au serveur la page, les styles et le script
   // (cache: "reload"), pour que le navigateur n'assemble pas un nouveau script avec
   // d'anciens styles gardés en mémoire : c'est ce qui donnait un bouton sans style.
-  function rechargeFrais() {
+  // « encore » : rechargement automatique, vérifié une dernière fois après l'attente du réseau (fenêtre revenue, saisie commencée).
+  function rechargeFrais(encore) {
     // La page, le manifeste, puis tous les scripts et feuilles de style que la page charge
     // depuis le site : une page comme le plan de comptes a aussi son fichier de données.
     var fichiers = [location.href.split("#")[0], "manifest.webmanifest"];
@@ -5052,12 +5054,28 @@ window.MiniOutils = (function () {
         return fetch(f, { cache: "reload" }).catch(function () {});
       }))]);
     }).then(function () {
+      if (encore && !encore()) return;
       // Le dossier ouvert est noté juste avant de recharger : la page le rouvre (installe, dossiers.js).
       if (window.MiniDossiers && window.MiniDossiers.noteRechargement) window.MiniDossiers.noteRechargement();
       location.reload();
     });
   }
   var DELAI_MAJ = 60000, majPrevue = null;   // une minute entre la détection et le rechargement
+  // La page ne se recharge jamais sous les yeux (1.268.0) : seule, elle attend que la fenêtre soit masquée et qu'aucune
+  // saisie ne soit en cours. À l'écran, une ligne en bas du menu l'annonce ; avec une saisie, ou « "urgent": true »
+  // dans version.json (correction d'un calcul), le bandeau.
+  var majPrete = "";
+  function annonceMaj(version) {
+    var b = $("maj-menu");
+    if (!b || document.querySelector(".maj")) return;
+    b.hidden = false;
+    b.innerHTML = "<span></span> · <strong>Mettre à jour</strong>";
+    b.firstChild.textContent = "Version " + version + " prête";
+    b.onclick = function () {
+      if (saisieEnCours) { proposeMaj(version); return; }
+      b.disabled = true; b.textContent = "Mise à jour…"; rechargeFrais();
+    };
+  }
   function verifieVersion() {
     if (!enLigne) return;
     // Le numéro publié est lu dans version.json (quelques octets) plutôt qu'en retéléchargeant
@@ -5067,10 +5085,13 @@ window.MiniOutils = (function () {
       .then(function (publie) {
         var m = publie && publie.version ? [null, String(publie.version)] : null;
         if (!m || m[1] === VERSION) return;
+        majPrete = m[1];
+        if (saisieEnCours || publie.urgent === true) { proposeMaj(m[1]); return; }
+        if (document.visibilityState !== "hidden") { annonceMaj(m[1]); return; }
         var deja = null;
         try { deja = sessionStorage.getItem("mini-outils-maj"); } catch (e) {}
         // Un seul rechargement automatique par version, pour ne jamais boucler.
-        if (!saisieEnCours && deja !== m[1]) {
+        if (deja !== m[1]) {
           // On laisse au déploiement le temps d'atteindre tous les fichiers : pendant
           // quelques secondes, commun.js peut déjà être le nouveau alors qu'un fichier
           // de données ou de styles est encore l'ancien. Recharger tout de suite
@@ -5079,16 +5100,20 @@ window.MiniOutils = (function () {
           majPrevue = setTimeout(function () {
             majPrevue = null;
             if (saisieEnCours) { proposeMaj(m[1]); return; }
-            try { sessionStorage.setItem("mini-outils-maj", m[1]); } catch (e) {}
-            rechargeFrais();
+            if (document.visibilityState !== "hidden") { annonceMaj(m[1]); return; }
+            rechargeFrais(function () {
+              if (saisieEnCours || document.visibilityState !== "hidden") { if (saisieEnCours) proposeMaj(m[1]); else annonceMaj(m[1]); return false; }
+              try { sessionStorage.setItem("mini-outils-maj", m[1]); } catch (e) {}
+              return true;
+            });
           }, DELAI_MAJ);
-        } else proposeMaj(m[1]);
+        } else annonceMaj(m[1]);
       })
       .catch(function () {});
   }
   verifieVersion();
   document.addEventListener("visibilitychange", function () {
-    if (document.visibilityState === "visible") verifieVersion();
+    if (document.visibilityState === "visible" || majPrete) verifieVersion();
   });
 
   // Bouton « Installer l'application » en bas du menu, masqué quand l'application est installée.
@@ -6252,13 +6277,15 @@ window.MiniOutils = (function () {
     }).slice(0, max);
   }
 
-  // Dernier outil affiché dans l'application installée, et son dossier ouvert : gardés sur ce poste, rouverts au
+  // Dernier outil utilisé dans l'application installée, son dossier ouvert et la hauteur de la page : gardés sur ce poste, rouverts au
   // lancement (avant.js, « index.html?reprendre »). Le navigateur, lui, garde ses onglets.
-  var CLE_DERNIER = "mini-outils-dernier-outil", repris = false;
+  var CLE_DERNIER = "mini-outils-dernier-outil", repris = false, ficheNotee = "";
   function noteDernierOutil(fiche) {
+    if (fiche !== undefined) ficheNotee = fiche || "";
+    if (!document.hasFocus()) return;   // plusieurs fenêtres : celle où l'on travaille
     var page = location.pathname.split("/").pop();
     if (!enApplication() || !OUTILS.concat(ANALYSE, FEC_OUTIL, REFERENTIEL).some(function (o) { return o.fichier === page; })) return;
-    try { localStorage.setItem(CLE_DERNIER, JSON.stringify({ page: page, fiche: fiche || "" })); } catch (e) {}
+    try { localStorage.setItem(CLE_DERNIER, JSON.stringify({ page: page, fiche: ficheNotee, y: Math.round(window.scrollY) })); } catch (e) {}
   }
   function repriseOutil() {
     try { repris = sessionStorage.getItem("mini-outils-repris") === "1" && !/(^|\/)(index\.html)?$/.test(location.pathname); if (repris) sessionStorage.removeItem("mini-outils-repris"); } catch (e) {}
@@ -6266,6 +6293,25 @@ window.MiniOutils = (function () {
     if (!fiche && !DANS_PANNEAU) noteDernierOutil("");
     // Avec un dossier, dossiers.js l'annonce une fois rouvert, ou revient à l'accueil s'il n'existe plus.
     if (repris && !(fiche && compteConnecte())) setTimeout(annonceReprise, 900);
+  }
+  function suitPosition() {
+    if (DANS_PANNEAU || !enApplication()) return;
+    var minuteur = 0, note = function () { clearTimeout(minuteur); minuteur = setTimeout(function () { noteDernierOutil(); }, 300); };
+    window.addEventListener("focus", note);
+    window.addEventListener("scroll", note, { passive: true });
+  }
+  // Remet la hauteur une fois le dossier rouvert ; abandon au premier geste, ou après 5 s si la page reste trop courte.
+  function remetPosition() {
+    var y = 0, touche = false, essais = 0;
+    try { y = Number(sessionStorage.getItem("mini-outils-repris-y")) || 0; sessionStorage.removeItem("mini-outils-repris-y"); } catch (e) {}
+    if (!repris || !y) return;
+    ["wheel", "pointerdown", "keydown", "touchstart"].forEach(function (t) { window.addEventListener(t, function () { touche = true; }, { once: true, passive: true }); });
+    (function attend() {
+      var D = window.MiniDossiers, pret = D ? !D.outilPresent() || D.pret() : essais > 20;
+      if (touche || essais++ > 50) return;
+      if (!pret || document.documentElement.scrollHeight - window.innerHeight < y) { setTimeout(attend, 100); return; }
+      window.scrollTo(0, y);
+    })();
   }
   function annonceReprise() { if (!document.querySelector(".reprise-saisie")) notifie("Repris là où vous étiez."); }
 
@@ -6316,6 +6362,7 @@ window.MiniOutils = (function () {
   menusRecherche();
   tablesSuivies();
   repriseOutil();
+  suitPosition(); remetPosition();
   // Fenêtre « Calcul en local », ouverte par le repère « Local » d'un outil. Même style que les
   // fenêtres de confirmation (et que « pensez aux indésirables » de la connexion) : elle explique
   // que le calcul se fait sur le poste et invite à le vérifier en coupant internet. Elle reste

@@ -26,7 +26,7 @@ dialog.fenetre-dossier { width: min(460px, calc(100vw - 32px)); }
 .actions-fenetre { display: flex; justify-content: flex-end; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
 .actions-fenetre .btn.ghost { height: 38px; padding: 0 18px; font-size: 14px; }
 .texte-conflit { margin: 4px 0 0; font-size: 16px; overflow-wrap: anywhere; }
-.actions-fenetre .btn.bouton-sauver, .etat-sauvegarde .btn { background: #1136DB; border-color: #1136DB; color: #FFFFFF; }
+.actions-fenetre .btn.bouton-sauver, .etat-sauvegarde .btn:not(.ghost) { background: #1136DB; border-color: #1136DB; color: #FFFFFF; }
 .liste-fiches { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; overflow-y: auto; max-height: 46vh; }
 .liste-fiches button {
   display: flex; justify-content: space-between; align-items: baseline; gap: 12px; width: 100%; padding: 10px 12px; text-align: left; cursor: pointer;
@@ -102,3 +102,72 @@ dialog.fenetre-dossier { width: min(460px, calc(100vw - 32px)); }
 .reprise-saisie .btn:not(.ghost) { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 /* « Ignorer » à la taille de « Reprendre » (bouton fantôme agrandi, comme dans les confirmations). */
 .reprise-saisie .btn.ghost { height: 40px; padding: 0 18px; font-size: 14px; }
+
+/* ---------- Mes dossiers sur ordinateur : deux volets (1.268.0, dossiers.html, range et afficheVolets) ---------- */
+/* La page tient dans la fenêtre : chaque volet défile seul. Le tableau se replie selon sa propre largeur, menu ouvert ou non. */
+.deux-volets[hidden] { display: none; }
+@media screen and (min-width: 821px) {
+  html.en-volets #contenu .site-footer, html.en-volets .conteneur > :is(.eyebrow, .lead, .avis-dossiers), html.en-volets :is(.outils-dossiers, #liste), html.en-volets #copier-lien { display: none; }
+  html.en-volets .conteneur > h1 { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); }
+  html.en-volets #contenu main { padding-bottom: 0; }
+  html.en-volets #contenu main > .conteneur.prose { max-width: none; margin: 0; padding: 0; }
+  html.en-volets .barre-page .barre-page-titre { opacity: 1; transform: none; }
+  html.en-volets :is(#importer, #exporter) { height: 34px; padding: 0 12px; gap: 7px; border-color: transparent; background: none; font-size: 14px; }
+  html.en-volets :is(#importer, #exporter):hover:not(:disabled) { background: var(--chip); }
+  .deux-volets { display: grid; grid-template-columns: clamp(210px, 24vw, 300px) minmax(0, 1fr); height: calc((100vh - var(--barre, 0px)) / var(--zoom) - 52px); }
+  .volet-liste { display: flex; flex-direction: column; min-width: 0; min-height: 0; padding: 12px 10px 0; border-right: 1px solid var(--line); }
+  .volet-liste .recherche-dossier { flex: none; height: 34px; font-family: var(--sans); font-size: 14px; background: var(--surface-elevee); }
+  .volet-liste .compteur { flex: none; margin: 8px 12px 6px; font-size: 12.5px; color: var(--muted); }
+  #clients { flex: 1 1 auto; min-height: 0; overflow: auto; margin: 0 -4px; padding: 2px 4px 12px; }
+  .un-client { padding: 8px 12px; border-radius: var(--rayon-m); color: var(--ink); font-size: 15px; line-height: 1.35; cursor: default; }
+  .un-client b { display: block; font-weight: inherit; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .un-client small { display: flex; justify-content: space-between; gap: 8px; font-size: 12.5px; color: var(--muted); white-space: nowrap; }
+  .un-client small span:first-child { overflow: hidden; text-overflow: ellipsis; }
+  .un-client:hover { background: var(--chip); }
+  .un-client[aria-selected="true"] { background: var(--blue); color: var(--on-blue); font-weight: 600; }
+  .un-client[aria-selected="true"] small { color: var(--on-blue); font-weight: 400; }
+  .deux-volets [data-ligne]:focus { outline: none; }
+  .deux-volets [data-ligne]:focus-visible { outline: 2px solid var(--blue-texte); outline-offset: -2px; }
+  .un-client[aria-selected="true"]:focus-visible { outline-color: var(--on-blue); outline-offset: -4px; }
+  .volet-detail { container: detail / inline-size; min-width: 0; overflow: auto; }
+  .volet-detail:has(.etat-sauvegarde.en-retard) { scroll-padding-bottom: 110px; }   /* ligne choisie au clavier : jamais sous le bandeau collé */
+  .volet-detail .dedans { display: flex; flex-direction: column; min-height: 100%; padding: 22px 28px 0; }
+  .tete-client { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; margin-bottom: 16px; }
+  .tete-client h2 { margin: 0; font-size: 24px; font-weight: 600; letter-spacing: -.02em; color: var(--ink); overflow-wrap: anywhere; }
+  .tete-client p { margin: 2px 0 0; color: var(--muted); font-size: 14px; }
+  .volet-detail table { width: 100%; table-layout: fixed; border-collapse: collapse; font-size: 15px; }
+  .volet-detail #detail :is(th, td) { padding: 7px 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; vertical-align: middle; border: 0; font-family: var(--sans); }
+  .volet-detail #detail th { font-size: 12.5px; font-weight: 500; color: var(--muted); text-transform: none; letter-spacing: 0; border-bottom: 1px solid var(--line); }
+  .volet-detail #detail :is(th, td):nth-child(3) { width: 116px; text-align: right; }
+  .volet-detail td:nth-child(3) { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .volet-detail #detail :is(th, td):nth-child(4) { width: 54px; text-align: right; }
+  .volet-detail tbody tr { border: 0; }
+  .volet-detail td small { display: none; font-size: 12.5px; font-weight: 400; color: var(--muted); overflow: hidden; text-overflow: ellipsis; }
+  .volet-detail tbody tr { cursor: default; }
+  .volet-detail tbody tr:nth-child(even) { background: color-mix(in srgb, var(--ink) 4%, transparent); }
+  .volet-detail tbody tr.choisie { background: var(--voile-bleu); font-weight: 600; }
+  .volet-detail td a { color: inherit; text-decoration: none; }
+  .volet-detail td a:hover { color: var(--blue-texte); text-decoration: underline; text-underline-offset: 3px; }
+  .deux-volets .btn.ghost.plus-actions { display: inline-flex; justify-content: center; width: 34px; height: 28px; padding: 0; font-size: 16px; line-height: 1; border-color: transparent; background: none; }
+  .deux-volets .btn.ghost.plus-actions:is(:hover, :focus-visible) { background: var(--chip); }
+  /* Une seule ligne d'état : discrète quand tout est copié, teintée et collée en bas quand il faut agir. */
+  .volet-detail .message-dossier { margin: 14px 10px 0; }
+  .volet-detail .etat-sauvegarde { flex: none; max-width: none; margin: 18px 0 20px; padding: 12px 10px; border-top: 1px solid var(--line); border-radius: 0; background: none; color: var(--muted); }
+  .volet-detail .etat-sauvegarde p { font-size: 13.5px; }
+  .volet-detail .etat-sauvegarde strong { font-weight: 500; }
+  .volet-detail .etat-sauvegarde:not(.en-retard) .btn { height: 30px; padding: 0 8px; font-size: 13.5px; border-color: transparent; background: none; color: var(--blue-texte); }
+  .volet-detail .etat-sauvegarde:not(.en-retard) .btn:hover { background: var(--chip); }
+  .volet-detail .etat-sauvegarde.en-retard { position: sticky; bottom: 12px; padding: 12px 14px; border: 0; border-radius: var(--rayon-m); background: linear-gradient(var(--voile-attention), var(--voile-attention)), var(--cream); color: var(--ink); }
+  .volet-detail .etat-sauvegarde.en-retard strong { font-weight: 600; }
+  @container detail (max-width: 560px) {
+    .volet-detail .dedans { padding: 18px 16px 0; }
+    .volet-detail #detail :is(th, td):nth-child(2) { display: none; }
+    .volet-detail td small { display: block; }
+  }
+}
+/* « Copie automatique… » à la taille de « Sauvegarder tout ». */
+.etat-sauvegarde .btn.ghost { height: 40px; padding: 0 16px; font-size: 14px; background: none; border-color: var(--trait-bleu); color: var(--blue-texte); }
+#deplace-liste { margin-top: 4px; max-height: 34vh; }
+#deplace-liste:empty { display: none; }
+.liste-fiches button[aria-selected="true"] { background: var(--blue); border-color: var(--blue); color: var(--on-blue); }
+.liste-fiches button[aria-selected="true"] strong { font-weight: 700; }

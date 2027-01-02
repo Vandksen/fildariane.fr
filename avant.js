@@ -4,16 +4,20 @@
    commun.js reste la référence : il repose ou retire ces classes ensuite. */
 (function () {
   // Application installée : elle s'ouvre sur « index.html?reprendre » (manifest.webmanifest) et rend le dernier outil
-  // affiché, avec son dossier (gardés sur ce poste par commun.js, noteDernierOutil). Rien de gardé : l'accueil.
+  // utilisé, avec son dossier (gardés sur ce poste par commun.js, noteDernierOutil).
   try {
     if (location.search === "?reprendre") {
       var d = JSON.parse(localStorage.getItem("mini-outils-dernier-outil") || "null");
       if (d && /^[a-z0-9-]+\.html$/.test(d.page || "")) {
         sessionStorage.setItem("mini-outils-repris", "1");
+        if (d.y > 0) sessionStorage.setItem("mini-outils-repris-y", String(d.y));   // hauteur de la page, remise par commun.js
         window.filArianeRedirige = true;   // l'écran de chargement attend la page de l'outil (plus bas)
         location.replace(d.page + (d.fiche ? "?fiche=" + encodeURIComponent(d.fiche) : ""));
         return;
       }
+      // Aucun outil utilisé : « Mes dossiers » avec un compte, l'accueil sinon.
+      var qui = JSON.parse(localStorage.getItem("mini-outils-compte") || "null");
+      if (qui && qui.email) { window.filArianeRedirige = true; location.replace("dossiers.html"); return; }
       history.replaceState(null, "", location.pathname);
     }
   } catch (e) { /* stockage indisponible : l'accueil */ }
@@ -185,6 +189,7 @@ window.FilArianeAnimation = {
 })();
 
 /* Écran de chargement (1.190.0) : à l'ouverture du site, une fois par session (onglet), ordinateur et téléphone.
+   Dans l'application installée : à la toute première ouverture seulement (1.268.0).
    Fond crème, Ariane au centre, petite barre qui se remplit, et des phrases qui changent sous la barre.
    Il est factice : la page se charge derrière lui. 3,5 s, ou moins : un clic, une touche ou un toucher le passent.
    Pas dans un cadre (panneau du Plan de comptes), ni dans une fenêtre à part, ni à l'impression.
@@ -194,9 +199,12 @@ window.FilArianeAnimation = {
     var CLE = "fil-ariane-chargement-vu", DUREE = 3500;
     if (window.filArianeRedirige || window.top !== window || /[?&]fenetre(=|&|$)/.test(location.search) || sessionStorage.getItem(CLE) || !document.body) return;
     if (window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches) DUREE = 1750;
+    var appli = window.matchMedia && matchMedia("(display-mode: standalone)").matches || navigator.standalone === true;
+    if (appli && localStorage.getItem(CLE)) return;
     var A = window.FilArianeAnimation;
     var lance = function () {
       sessionStorage.setItem(CLE, "1");
+      if (appli) localStorage.setItem(CLE, "1");
       // Nombre de phrases qui tiennent dans la durée (la dernière reste lisible au moins 0,6 s), la dernière d'humour.
       var NB = Math.max(1, Math.floor((DUREE - 600) / A.pas) + 1);
       // Tout l'écran est masqué aux lecteurs d'écran : la page est déjà prête derrière lui, et ses phrases ne
