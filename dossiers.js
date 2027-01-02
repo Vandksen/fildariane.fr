@@ -46,7 +46,7 @@ window.MiniDossiers = (function () {
     return ouvre().then(function (db) {
       return new Promise(function (ok, ko) {
         var t = db.transaction(MAGASIN, mode), r = faire(t.objectStore(MAGASIN));
-        t.oncomplete = function () { ok(r ? r.result : undefined); if (mode === "readwrite") prevoitCopie(); };
+        t.oncomplete = function () { ok(r ? r.result : undefined); if (mode === "readwrite") { prevoitCopie(); document.dispatchEvent(new Event("mini-outils-fiches")); } };
         t.onerror = t.onabort = function () { ko(t.error || new Error("Enregistrement impossible")); };
       });
     });
@@ -465,11 +465,98 @@ window.MiniDossiers = (function () {
   // Suit une connexion ou une déconnexion faite dans un autre onglet.
   function surCompte(faire) { window.addEventListener("storage", function (e) { if (e.key === CLE_SESSION) faire(); }); }
 
+  // ---------- Client ouvert dans cette fenêtre (1.270.0) ----------
+  // Le dossier ouvert reste ouvert d'un outil à l'autre : son nom, et pour chaque outil l'enregistrement ouvert ici ("" : un nouveau
+  // calcul), ainsi que la visite de la saisie en cours. Gardé dans sessionStorage : chaque fenêtre a le sien. Rien ne s'ouvre que
+  // l'utilisateur n'ait ouvert dans cette fenêtre, et « Sauvegarder » n'écrit jamais dans un enregistrement dont le nom n'est pas affiché.
+  var CLE_CLIENT = "fil-ariane-client";
+  function etatClient() {
+    var e = null;
+    try { e = JSON.parse(sessionStorage.getItem(CLE_CLIENT) || "null"); } catch (x) {}
+    return e && e.nom && connecte() ? e : { nom: "", fiches: {}, saisies: {} };
+  }
+  function noteClient(e) {
+    try { if (e.nom) sessionStorage.setItem(CLE_CLIENT, JSON.stringify(e)); else sessionStorage.removeItem(CLE_CLIENT); } catch (x) {}
+    document.dispatchEvent(new Event("fil-ariane-client"));
+  }
+  function client() { return etatClient().nom; }
+  // SIREN que l'utilisateur a rattaché au client ouvert, en chargeant sa comptabilité (commun.js) : un FEC ne porte pas de nom.
+  function sirenClient(s) { var e = etatClient(); if (s && e.nom) { e.siren = s; noteClient(e); } return e.siren || ""; }
+  function choisitClient(nom) { if (nom !== client()) noteClient({ nom: nom || "", fiches: {}, saisies: {} }); majRappel(); }
+  // L'outil vient d'ouvrir, d'écrire ou de quitter un enregistrement : le client ouvert suit.
+  function suitClient() {
+    if (!outil) return;
+    var e = etatClient();
+    if (courante && e.nom !== (courante.dossier || "")) e = { nom: courante.dossier || "", fiches: {}, saisies: {} };
+    if (e.nom) { e.fiches[outil.fichier] = courante ? courante.id : ""; noteClient(e); }
+    else if (courante) noteClient(e);
+  }
+  function noteSaisie(v) {
+    noteEntree({ saisie: v });
+    var e = etatClient();
+    if (!outil || !e.nom || (e.saisies[outil.fichier] || false) === v) return;
+    e.saisies[outil.fichier] = v;
+    try { sessionStorage.setItem(CLE_CLIENT, JSON.stringify(e)); } catch (x) {}
+  }
+  // Outil sans enregistrement ouvert : « <client> — nouveau calcul ». Le nom du client remplace celui de l'exemple, et une ligne rappelle
+  // les calculs qu'il a déjà dans cet outil.
+  var ligneCalculs = null;
+  function nouveauCalcul(neuf) {   // « neuf » : l'outil vient d'être remis à son départ
+    var nom = client();
+    if (ligneCalculs) { ligneCalculs.remove(); ligneCalculs = null; }
+    if (!nom || courante) return Promise.resolve();
+    return liste({ dossier: nom }).then(function (l) {
+      if (courante || client() !== nom) return;
+      if (!l.length) { choisitClient(""); return; }   // dossier renommé ou supprimé depuis
+      // Une saisie à l'écran (rendue par « Annuler », ou tapée entre-temps) reste une saisie : ni complétée, ni prise pour un départ.
+      if (neuf || !touche || !saisieModifiee()) { if (M.poseClient) M.poseClient(nom); nouveauDepart(); }
+      majRappel();
+      var ici = l.filter(function (f) { return f.outil === outil.fichier; });
+      if (pretReprise && !bandeauReprise && !saisieModifiee() && saisiesGardees().some(function (g) { return !g.id && g.client === nom; })) proposeReprise();
+      if (!ici.length || ligneCalculs) return;
+      var b = document.createElement("div"), un = ici.length === 1;
+      b.className = "reprise-saisie calculs-existants"; b.setAttribute("role", "status");
+      b.innerHTML = M.icone("dossier", 18) + '<p></p><button type="button" class="btn ghost"></button>';
+      b.querySelector("p").textContent = nom + " a déjà " + (un ? "un calcul" : ici.length + " calculs") + " dans cet outil.";
+      b.querySelector("button").textContent = un ? "Ouvrir" + (ici[0].libelle ? " « " + ici[0].libelle + " »" : "") : "Ouvrir…";
+      b.querySelector("button").addEventListener("click", function () {
+        if (!un) { ouvrir(nom); return; }
+        lit(ici[0].id).then(function (f) { if (f) { var s = instantane(); ouvreFiche(f); M.annulable("« " + titreFiche(f) + " » ouvert.", function () { rappelle(s); nouveauCalcul(); }); } });
+      });
+      ligneCalculs = b; poseLigne(b);
+    }, function () {});
+  }
+  function videOutil() {   // l'outil revient à son ouverture ; la saisie non sauvegardée reste proposée
+    laisseSaisie(); noteClient({ nom: "" }); courante = null; touche = false; conflitSignale = "";
+    $("reinit").click();
+    nouveauDepart();
+  }
+  // « Fermer le dossier » : l'outil se vide, l'enregistrement n'est pas touché, « Annuler » rouvre tout.
+  function fermeClient() {
+    var nom = courante ? courante.dossier : client(), s = outil && instantane();
+    if (!courante && !client()) return;
+    if (outil) videOutil(); else noteClient({ nom: "" });
+    majRappel();
+    setTimeout(function () { M.annulable("Dossier « " + (nom || "Sans dossier") + " » fermé.", function () { if (s) rappelle(s); else choisitClient(nom); }, "Dossier rouvert."); }, 20);
+  }
+  // Dossier choisi dans le menu : les outils suivent. Un calcul ouvert ici, ou une saisie, laisse la place ; « Annuler » le rend.
+  function ouvreClient(nom) {
+    if (nom === client()) return;   // déjà ouvert : rien ne bouge
+    var s = outil && instantane(), plein = outil && (courante || saisieModifiee()), avant = client();
+    if (plein) videOutil();
+    choisitClient(nom);
+    if (outil) { suitClient(); nouveauCalcul(); }
+    setTimeout(function () { M.annulable("Dossier « " + nom + " » ouvert.", function () { if (s) { rappelle(s); nouveauCalcul(); } else choisitClient(avant); }, "Dossier refermé."); }, 20);
+  }
+
   // ---------- Sur un outil : « Ouvrir » et « Enregistrer » ----------
   var outil = null, courante = null, fenetreEnregistrer = null, fenetreOuvrir = null;
 
   function majRappel() {
-    noteEntree({ fiche: courante ? courante.id : "" });
+    var nomDuClient = client();
+    noteEntree({ fiche: courante ? courante.id : "", client: nomDuClient });
+    if (ligneCalculs && (courante || !nomDuClient)) { ligneCalculs.remove(); ligneCalculs = null; }
+    if ($("fermer-dossier")) $("fermer-dossier").style.display = courante || nomDuClient ? "" : "none";
     if (M.noteDernierOutil) M.noteDernierOutil(courante ? courante.id : "");   // reprise au lancement de l'application
     var r = $("rappel-dossier");
     if (!r) return;
@@ -479,9 +566,10 @@ window.MiniDossiers = (function () {
     // Nom de l'enregistrement ouvert, dans la barre d'outils de la page (barrePage, commun.js).
     var nom = $("barre-page-dossier");
     if (nom) {
-      nom.hidden = !ok || !courante;
-      nom.textContent = nom.hidden ? "" : titreFiche(courante);
-      nom.title = nom.hidden ? "" : "Dossier ouvert : " + titreFiche(courante) + ", enregistré le " + jourFr(courante.modifieLe);
+      var bouton = nom.tagName === "BUTTON", dit = courante ? titreFiche(courante) : nomDuClient ? nomDuClient + " — nouveau calcul" : bouton ? "Aucun dossier ouvert" : "";
+      nom.hidden = !ok || !dit;
+      (bouton ? nom.firstChild : nom).textContent = nom.hidden ? "" : dit;
+      nom.title = nom.hidden ? "" : courante ? "Dossier ouvert : " + dit + ", enregistré le " + jourFr(courante.modifieLe) : dit;
     }
     if (!ok) {
       r.classList.add("sans-fiche");
@@ -491,8 +579,8 @@ window.MiniDossiers = (function () {
       r.append(lien, " pour enregistrer et rouvrir vos dossiers ; importer et exporter restent possibles");
       return;
     }
-    r.classList.toggle("sans-fiche", !courante);
-    r.textContent = courante ? "Dossier : " + titreFiche(courante) + " — enregistré le " + jourFr(courante.modifieLe) : "Dossier : aucun enregistrement ouvert";
+    r.classList.toggle("sans-fiche", !courante && !nomDuClient);
+    r.textContent = courante ? "Dossier : " + titreFiche(courante) + " — enregistré le " + jourFr(courante.modifieLe) : nomDuClient ? "Dossier : " + nomDuClient + " — nouveau calcul" : "Dossier : aucun enregistrement ouvert";
   }
   // Rouvre un enregistrement et le garde comme enregistrement ouvert (les « Enregistrer » suivants
   // écrivent dedans). Sert aussi aux pages qui listent elles-mêmes leurs enregistrements.
@@ -502,15 +590,85 @@ window.MiniDossiers = (function () {
     courante = f;
     versionOuverte = f.modifieLe;
     contenuPropre();
+    suitClient();
     majRappel();
     proposeReprise();
   }
 
   // État de l'outil gardé en mémoire avant une action qui remplace tout (Vider, Remettre l'exemple,
   // Importer, Ouvrir), pour pouvoir l'annuler (M.annulable, commun.js) : champs, état et enregistrement ouvert.
-  function instantane() { var r = releve(); return { champs: r.champs, etat: r.etat, courante: courante, version: versionOuverte, propre: propre, touche: touche, texte: JSON.stringify([r.champs, r.etat]) }; }
+  function instantane() { var r = releve(); return { champs: r.champs, etat: r.etat, courante: courante, client: client(), depart: depart, version: versionOuverte, propre: propre, touche: touche, exemple: M.exemple && M.exemple(), texte: JSON.stringify([r.champs, r.etat]) }; }
   function differeDe(s) { var r = releve(); return JSON.stringify([r.champs, r.etat]) !== s.texte; }
-  function rappelle(s) { var c = JSON.parse(s.texte); restaure({ champs: c[0], etat: c[1] }); courante = s.courante; versionOuverte = s.version; propre = s.propre; touche = s.touche; majRappel(); programmeGarde(); }
+  function rappelle(s) { var c = JSON.parse(s.texte); if (!s.courante && s.depart) depart = s.depart; restaure({ champs: c[0], etat: c[1] }); courante = s.courante; versionOuverte = s.version; propre = s.propre; touche = s.touche; if (!courante && s.client !== undefined) choisitClient(s.client); suitClient(); majRappel(); programmeGarde(); if (s.exemple) M.exemple(s.exemple); }
+
+  // ---------- Annuler et rétablir, pas à pas (1.272.0) ----------
+  // Ctrl+Z (⌘Z) recule d'une modification, cinquante au plus ; Ctrl+Y ou Ctrl+Maj+Z (⇧⌘Z) la rétablit. Seul le contenu recule :
+  // l'enregistrement ouvert ne change jamais, et rien n'est écrit. L'historique se vide dès qu'un autre enregistrement ou un autre
+  // client est ouvert. Dans un champ en cours de frappe, Ctrl+Z reste celui du navigateur ; juste après « Vider » ou « Retirer », celui du
+  // message « Annuler ». Réservé aux outils dont l'affichage revient à l'identique (contrôle : scripts/controle-historique.js).
+  var A_HISTORIQUE = ["analyse-achats.html", "avantage-nature.html", "indemnites-km.html", "interets-courus.html", "loyer-bureau.html", "penalites-retard.html",
+    "plafond-vehicule.html", "remuneration-dirigeant.html", "reprise-dossier.html", "subventions.html", "taxes-marque.html", "tva-avantages-nature.html"];
+  function historique() { return !!outil && A_HISTORIQUE.indexOf(outil.fichier) !== -1; }
+  function installeHistorique() {
+    if (!historique()) return;
+    var pas = [], refaire = [], ici = null, debut = null, recule = false, minuteur = 0, mac = /Mac|iP/.test(navigator.platform);
+    var qui = function (s) { return s.courante ? "f:" + s.courante.id : "c:" + s.client; };
+    var vide = function () { clearTimeout(minuteur); pas = []; refaire = []; ici = null; };
+    var texte = function (c) { return c && c.matches && c.matches("#contenu input:not([type=checkbox], [type=radio], [type=file], [type=range], [type=button]), #contenu textarea"); };
+    var enFrappe = function () { var a = document.activeElement; return texte(a) && debut && debut.c === a && debut.frappe && a.value !== debut.v; };
+    var note = function () {
+      if (recule || !ici) return;
+      var s = instantane();
+      if (qui(s) !== qui(ici)) { vide(); return; }
+      if (s.texte === ici.texte) return;
+      pas.push(ici); if (pas.length > 50) pas.shift();
+      ici = s; refaire = [];
+    };
+    // L'état de départ est relevé au premier geste : l'outil a alors fini de s'installer.
+    var depart = function (e) { if (!ici && !(e.target.closest && e.target.closest("dialog, #menu"))) ici = instantane(); };
+    ["pointerdown", "keydown"].forEach(function (t) { document.addEventListener(t, depart, true); });
+    document.addEventListener("focusin", function (e) { if (texte(e.target)) debut = { c: e.target, v: e.target.value }; });
+    document.addEventListener("input", function (e) { if (e.isTrusted && debut && debut.c === e.target) debut.frappe = true; }, true);
+    document.addEventListener("change", function (e) { clearTimeout(minuteur); attend = e.isTrusted; minuteur = setTimeout(function () { attend = false; note(); }, 50); if (texte(e.target)) debut = { c: e.target, v: e.target.value }; });
+    var attend = false;   // un changement validé attend d'être noté : il l'est avant le clic qui suit, même très bref
+    document.addEventListener("click", function () { if (attend && !recule) { clearTimeout(minuteur); note(); } attend = false; }, true);
+    document.addEventListener("click", function () { if (recule) return; clearTimeout(minuteur); minuteur = setTimeout(function () { if (!enFrappe()) note(); }, 120); });
+    document.addEventListener("mini-outils-dossier-ouvert", function () { if (!recule) setTimeout(function () { if (ici && qui(instantane()) !== qui(ici)) vide(); }, 0); });
+    document.addEventListener("mini-outils-depot", vide);
+    document.addEventListener("fil-ariane-client", function () { if (ici && !recule && !courante && qui({ client: client() }) !== qui(ici)) vide(); });
+    // Premier enregistrement d'un nouveau calcul : mêmes pas, désormais ceux de l'enregistrement. « Enregistrer sous » : ils s'effacent.
+    document.addEventListener("mini-outils-enregistre", function (e) {
+      if (e.detail.type !== "enregistre" || !ici || !courante || ici.courante && ici.courante.id === courante.id) return;
+      if (ici.courante || ici.client && ici.client !== courante.dossier) { vide(); return; }
+      var s = instantane();
+      pas.concat(refaire, ici).forEach(function (x) { x.courante = s.courante; x.client = s.client; });
+    });
+    document.addEventListener("fil-ariane-annule", function () {   // « Annuler » du message : le pas correspondant est rendu aussi
+      clearTimeout(minuteur);
+      if (!ici) return;
+      var s = instantane(), d = pas[pas.length - 1];
+      if (qui(s) !== qui(ici)) vide(); else if (d && d.texte === s.texte) { refaire.push(ici); ici = pas.pop(); } else note();
+    });
+    var va = function (de, vers, dit) {
+      clearTimeout(minuteur); note();
+      var m = instantane(), c = document.activeElement;
+      if (!de.length || !ici || qui(m) !== qui(ici)) return;
+      recule = true;
+      vers.push(ici); ici = de.pop();
+      rappelle(Object.assign({}, ici, { courante: m.courante, client: m.client, depart: m.depart, version: m.version, propre: m.propre, touche: ici.texte !== m.propre }));
+      if (texte(c) && c.isConnected) { c.focus(); debut = { c: c, v: c.value }; }
+      setTimeout(function () { recule = false; }, 0);
+      M.notifie(dit, { duree: 2500 });
+    };
+    window.addEventListener("keydown", function (e) {
+      if (!(e.ctrlKey || e.metaKey) || e.altKey || e.isComposing) return;
+      var k = (e.key || "").toLowerCase(), z = k === "z" && !e.shiftKey, r = k === "z" && e.shiftKey || k === "y" && !mac;
+      if (!z && !r || document.querySelector("dialog[open]") || e.target.closest && e.target.closest("#menu") || enFrappe() || z && M.annulationPrete()) return;
+      if (r && !refaire.length && debut && debut.frappe && debut.c === document.activeElement) return;   // frappe annulée dans ce champ : au navigateur de la rendre
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (z) va(pas, refaire, "Modification annulée."); else va(refaire, pas, "Modification rétablie.");
+    }, true);
+  }
 
   // « Enregistrer » : une fois l'outil enregistré (ou rouvert), écrit dans le même enregistrement,
   // sans fenêtre. Sinon, demande le dossier comme « Enregistrer sous ».
@@ -627,7 +785,8 @@ window.MiniDossiers = (function () {
     // Le nom du dossier proposé est celui du client renseigné dans l'outil, sauf s'il est resté
     // l'exemple affiché par défaut.
     $("fenetre-enregistrer-titre").textContent = courante ? "Enregistrer sous" : "Enregistrer dans un dossier";
-    $("dossier-nom").value = clientRenseigne();
+    var saisi = clientRenseigne(), ouvert = client();   // le client ouvert, sauf si l'outil en nomme un autre
+    $("dossier-nom").value = ouvert && !(saisi && M.autreNom(ouvert, saisi)) ? ouvert : saisi;
     $("dossier-libelle").value = "";
     $("dossier-message").textContent = "";
     toutes().then(function (l) {
@@ -646,7 +805,7 @@ window.MiniDossiers = (function () {
     $("dossier-nom").select();
   }
 
-  function ouvrir() {
+  function ouvrir(cherche) {
     if (!connecte()) return;
     if (!fenetreOuvrir) {
       fenetreOuvrir = fenetre("fenetre-ouvrir", "Ouvrir un enregistrement",
@@ -705,7 +864,7 @@ window.MiniDossiers = (function () {
       });
       $("ouvrir-vide").textContent = n ? "" : (fiches.length ? "Aucun dossier ne correspond." : "Aucun enregistrement pour cet outil. Renseignez l'outil puis cliquez sur « Enregistrer ».");
     };
-    $("ouvrir-recherche").value = "";
+    $("ouvrir-recherche").value = typeof cherche === "string" ? cherche : "";
     liste({ outil: outil.fichier }).then(function (l) {
       fiches = l;
       // La recherche garde la liste la plus récente, même si la fenêtre a déjà servi.
@@ -908,12 +1067,13 @@ window.MiniDossiers = (function () {
 
   // Enregistrement ouvert (dossier — libellé), ou "" : un outil peut s'en servir pour savoir si
   // « Enregistrer » écrira directement, sans demander de nom (sauvegarde automatique).
+  function ficheOuverte() { return courante ? courante.id : ""; }
   function dossierOuvert() { return courante ? titreFiche(courante) : ""; }
   // Vrai sur la page d'un outil dont le contenu s'enregistre (bandeau de mise à jour de commun.js).
   function outilPresent() { return !!outil; }
   // Détache l'outil de l'enregistrement ouvert (nouvelles données chargées) : le prochain
   // « Enregistrer » demandera le dossier, comme « Enregistrer sous », au lieu d'écraser l'ancien.
-  function fermerDossier() { if (!courante) return false; gardeSaisie(); courante = null; majRappel(); return true; }
+  function fermerDossier() { var n = !!courante; if (n || client()) laisseSaisie(); courante = null; if (client()) noteClient({ nom: "" }); majRappel(); return n; }
 
   // « Ouvrir » pour un raccourci de l'outil : la fenêtre « Ouvrir un enregistrement » ; sans compte
   // connecté, renvoie "connexion".
@@ -946,6 +1106,7 @@ window.MiniDossiers = (function () {
     outil = o;
     // Le navigateur ne remplit plus les champs lui-même au retour : il le faisait sans relancer le calcul.
     window.addEventListener("pagehide", sansRemplissage); sansRemplissage();
+    installeHistorique();
     // Les commandes se trouvent dans l'onglet « Dossier » de la barre d'actions (lignesFichier, commun.js),
     // qui clique sur les boutons posés ici, masqués (dossiers.css). Il ne reste à l'écran que le nom de
     // l'enregistrement ouvert, sur téléphone ; sur ordinateur, il est dans la barre d'outils.
@@ -979,6 +1140,7 @@ window.MiniDossiers = (function () {
       if (f) importeOutil(f);
     });
     bouton("importer-dossier", ICONE_IMPORTER, "Importer", "Ouvrir un fichier « .ariane » ou un PDF exporté depuis le Fil d’Ariane", function () { choix.click(); });
+    bouton("fermer-dossier", ICONE_OUVRIR, "Fermer le dossier", "L'outil revient à son départ ; rien n'est supprimé", fermeClient);
     bouton("exporter-dossier", ICONE_EXPORTER, "Exporter", "Exporter le contenu de l'outil dans un fichier « .ariane »", exporteOutil);
     actions.appendChild(reinit);
     if ($("vider")) actions.appendChild($("vider"));
@@ -997,14 +1159,23 @@ window.MiniDossiers = (function () {
     majRappel();
     surCompte(majRappel);
     // « Réinitialiser » revient aux données de départ : plus de fiche ouverte.
-    document.addEventListener("mini-outils-reinitialise", function () { if (!enRestauration) { courante = null; majRappel(); messageOutil(""); } });
+    document.addEventListener("mini-outils-reinitialise", function () { if (enRestauration) return; courante = null; suitClient(); majRappel(); messageOutil(""); if (client()) setTimeout(function () { nouveauCalcul(true); }, 0); });
 
     depotFichier(importeOutil);
     setTimeout(aOuvrir, 0);   // après la reprise de la dernière saisie, qui relève l'état de départ
     var rechargee = ficheRechargee(), demandee = new URLSearchParams(location.search).get("fiche"), id = demandee || rechargee || (entree && entree.fiche);
-    if (!id || !connecte()) return Promise.resolve();
+    if (!connecte()) return Promise.resolve();
+    // Rien de demandé : le client ouvert dans cette fenêtre, sur l'enregistrement ouvert ici, sinon un nouveau calcul.
+    var e = etatClient(), duClient = false;
+    if (!id && entree && entree.client && entree.client !== e.nom) { choisitClient(entree.client); e = etatClient(); }
+    else if (!id && e.nom && !(entree && (entree.saisie || entree.client))) {
+      id = e.fiches[outil.fichier] || ""; duClient = !!id;
+      entree = { fiche: id, saisie: e.saisies[outil.fichier] || false };
+    }
+    if (!id) return nouveauCalcul();
     if (demandee) history.replaceState(history.state, "", location.pathname);
     return lit(id).then(function (f) {
+      if (duClient && !(f && f.outil === outil.fichier && f.dossier === e.nom)) { entree = null; return nouveauCalcul(); }   // supprimé ou déplacé depuis
       var bon = f && f.outil === outil.fichier, repris = M.repris && M.repris();
       if (bon) { ouvreFiche(f); if (repris) M.notifie("Repris là où vous étiez."); else if (rechargee) M.notifie("Mise à jour faite. Dossier « " + titreFiche(f) + " » rouvert."); }
       else if (repris) location.replace("dossiers.html");   // lancement de l'application, enregistrement supprimé depuis
@@ -1014,7 +1185,7 @@ window.MiniDossiers = (function () {
   // ---------- Reprise de la dernière saisie ----------
   // La saisie en cours de chaque outil est gardée dans le navigateur (localStorage, sur ce poste,
   // jamais envoyée), quelques instants après chaque modification, sous le nom de l'enregistrement ouvert :
-  // « mini-outils-reprise-<outil>|<id> », ou sans « |<id> » si rien n'est ouvert. En rouvrant l'outil, un
+  // « mini-outils-reprise-<outil>|<id> », « |c:<client> » pour un nouveau calcul du client ouvert, ou rien de plus sans dossier. En rouvrant l'outil, un
   // bandeau dit de quel dossier vient la saisie et propose de la reprendre ; rien n'est rempli sans clic,
   // pour ne pas mêler deux dossiers, sauf au retour sur la même page de l'historique (repriseDirecte). Une saisie
   // sauvegardée n'est plus proposée.
@@ -1027,29 +1198,33 @@ window.MiniDossiers = (function () {
   var clesVisite = {};                  // clés écrites pendant cette visite
   function texteDe(r) { return JSON.stringify([r.champs, r.etat || null]); }
   function contenuPropre() { propre = texteDe(releve()); touche = false; }
-  function cleReprise() { return CLE_REPRISE + (courante ? "|" + courante.id : ""); }
+  function cleReprise() { var c = courante ? "" : client(); return CLE_REPRISE + (courante ? "|" + courante.id : c ? "|c:" + encodeURIComponent(c).replace(/~/g, "%7E") : ""); }
   function litReprise(cle) { try { return JSON.parse(localStorage.getItem(cle) || "null"); } catch (e) { return null; } }
   // Garde tout de suite la saisie non sauvegardée, ou retire ce qui n'a plus lieu d'être gardé.
   function gardeSaisie() {
     clearTimeout(minuteurGarde);
-    if (!CLE_REPRISE || enRestauration) return;
+    if (!CLE_REPRISE || enRestauration || parti) return;
     var r = releve(), t = texteDe(r), cle = cleReprise();
     try {
-      if (courante ? !touche || t === propre : t === depart) { noteEntree({ saisie: false }); if (clesVisite[cle]) localStorage.removeItem(cle); return; }
+      if (courante ? !touche || t === propre : t === depart) { noteSaisie(false); if (clesVisite[cle]) localStorage.removeItem(cle); return; }
       var avant = clesVisite[cle] ? null : litReprise(cle);
       if (avant && avant.champs && texteDe(avant) !== t) localStorage.setItem(cle + "~" + avant.quand, JSON.stringify(avant));
-      localStorage.setItem(cle, JSON.stringify({ quand: new Date().toISOString(), titre: courante ? titreFiche(courante) : "", version: courante ? versionOuverte : "", visite: visite,
+      localStorage.setItem(cle, JSON.stringify({ quand: new Date().toISOString(), titre: courante ? titreFiche(courante) : "", version: courante ? versionOuverte : "", visite: visite, client: courante ? courante.dossier : client(),
                                                  champs: r.champs, etat: r.etat }));
-      clesVisite[cle] = true; noteEntree({ saisie: visite });
+      clesVisite[cle] = true; noteSaisie(visite);
     } catch (e) { /* stockage plein ou indisponible : pas de reprise */ }
   }
-  function programmeGarde() { if (!enRestauration) noteEntree({ saisie: visite }); clearTimeout(minuteurGarde); minuteurGarde = setTimeout(gardeSaisie, 700); }
+  // La saisie en cours est gardée, et laissée là : l'outil passe à un autre client. Elle sera proposée à son retour.
+  function laisseSaisie() { gardeSaisie(); delete clesVisite[cleReprise()]; }
+  var parti = false;   // la page va se recharger : plus rien n'est gardé
+  function programmeGarde() { if (!enRestauration) noteSaisie(visite); clearTimeout(minuteurGarde); minuteurGarde = setTimeout(gardeSaisie, 700); }
   // Le contenu « r » vient d'être écrit dans « f », qui devient l'enregistrement ouvert.
   function apresSauvegarde(f, r) {
     if (clesVisite[cleReprise()]) try { localStorage.removeItem(cleReprise()); } catch (e) {}
     courante = f; versionOuverte = f.modifieLe; conflitSignale = "";
     propre = texteDe(r);
     touche = texteDe(releve()) !== propre;   // frappe faite pendant l'écriture : encore à sauvegarder
+    suitClient();
     majRappel();
     if (touche) programmeGarde();
   }
@@ -1063,12 +1238,12 @@ window.MiniDossiers = (function () {
         if (cle.indexOf(CLE_REPRISE) !== 0 || !/^($|[|~])/.test(suite) || clesVisite[cle]) continue;
         var g = litReprise(cle);
         if (!g || !g.champs) continue;
-        g.cle = cle; g.id = suite.replace(/~.*$/, "").slice(1);
+        g.cle = cle; g.id = suite.replace(/~.*$/, "").slice(1); if (/^c:/.test(g.id)) g.id = "";
         l.push(g);
       }
     } catch (e) {}
-    var ici = courante ? courante.id : "", vue = entree && entree.saisie || "?";
-    return l.sort(function (a, b) { return (b.visite === vue) - (a.visite === vue) || (b.id === ici) - (a.id === ici) || (a.quand < b.quand ? 1 : -1); });
+    var ici = courante ? courante.id : "", nom = client(), vue = entree && entree.saisie || "?";
+    return l.sort(function (a, b) { return (b.visite === vue) - (a.visite === vue) || (b.id === ici) - (a.id === ici) || (!b.id && (b.client || "") === nom) - (!a.id && (a.client || "") === nom) || (a.quand < b.quand ? 1 : -1); });
   }
   function proposeReprise() {
     if (!CLE_REPRISE || !pretReprise) return;
@@ -1093,8 +1268,8 @@ window.MiniDossiers = (function () {
   // Même page de l'historique, même enregistrement, inchangé depuis : la saisie revient sans question ; « Annuler » rend le bandeau.
   function repriseDirecte(g, f) {
     var e = entree; entree = null;
-    if (!e || !e.saisie || e.saisie !== g.visite || !bandeauReprise || g.id !== (e.fiche || "") || f && g.version !== f.modifieLe || g.id && !f) return;
-    var avant = instantane(), texte = JSON.stringify({ quand: g.quand, titre: g.titre, version: g.version, visite: g.visite, champs: g.champs, etat: g.etat });
+    if (!e || !e.saisie || e.saisie !== g.visite || !bandeauReprise || g.id !== (e.fiche || "") || !g.id && (g.client || "") !== client() || f && g.version !== f.modifieLe || g.id && !f) return;
+    var avant = instantane(), texte = JSON.stringify({ quand: g.quand, titre: g.titre, version: g.version, visite: g.visite, client: g.client, champs: g.champs, etat: g.etat });
     bandeauReprise.querySelector(".btn:not(.ghost)").click();
     M.annulable("Saisie non sauvegardée reprise.", function () {
       rappelle(avant); clearTimeout(minuteurGarde); delete clesVisite[g.cle];
@@ -1102,7 +1277,7 @@ window.MiniDossiers = (function () {
     }, "Saisie mise de côté.");
   }
   // Rechargement qui remplace la saisie, avec l'accord de l'utilisateur (autre comptabilité, commun.js) : elle ne revient pas seule.
-  function oublieEntree() { clearTimeout(minuteurGarde); gardeSaisie(); noteEntree = function () {}; try { history.replaceState(Object.assign({}, history.state, { filAriane: null }), ""); } catch (x) {} }
+  function oublieEntree() { clearTimeout(minuteurGarde); gardeSaisie(); parti = true; noteEntree = function () {}; try { history.replaceState(Object.assign({}, history.state, { filAriane: null }), ""); } catch (x) {} }
   function bandeau(g, f, suivante) {
     if (bandeauReprise) return;
     var b = document.createElement("div"), ici = !!(f && courante && courante.id === f.id), nom = f ? titreFiche(f) : g.titre;
@@ -1112,37 +1287,46 @@ window.MiniDossiers = (function () {
     b.setAttribute("aria-label", "Reprendre la saisie précédente");
     b.innerHTML = M.icone("info", 18) + '<p></p>' +
       '<button type="button" class="btn"></button><button type="button" class="btn ghost">Ignorer</button>';
-    b.querySelector("p").textContent = !g.id ? "Une saisie de cet outil, sans dossier, a été gardée sur ce poste le " + jourFr(g.quand) + ". La reprendre ?"
+    b.querySelector("p").textContent = !g.id && g.client ? "Un nouveau calcul de " + g.client + ", non sauvegardé, a été gardé sur ce poste le " + jourFr(g.quand) + ". Le reprendre ?" : !g.id ? "Une saisie de cet outil, sans dossier, a été gardée sur ce poste le " + jourFr(g.quand) + ". La reprendre ?"
       : f ? nom + " a une saisie non sauvegardée du " + jourFr(g.quand) + "."
       : nom + ", supprimé depuis, a une saisie non sauvegardée du " + jourFr(g.quand) + ".";
     b.querySelector(".btn:not(.ghost)").textContent = f && !ici ? "Ouvrir " + (f.dossier || "Sans dossier") : "Reprendre";
     var ferme = function () { b.remove(); if (bandeauReprise === b) bandeauReprise = null; };
     b.querySelector(".btn:not(.ghost)").addEventListener("click", function () {
+      var avant = instantane(), perdue = saisieModifiee();
       ferme();
-      gardeSaisie();
+      laisseSaisie();
+      // La frappe faite pendant que le bandeau attendait a pris la place de la saisie proposée, mise de côté (gardeSaisie).
+      var gardee = litReprise(g.cle);
+      if (gardee && gardee.quand !== g.quand && litReprise(g.cle + "~" + g.quand)) g.cle += "~" + g.quand;
       if (f && !ici) restaure(f);
       courante = f;
       if (f) { contenuPropre(); versionOuverte = g.version || f.modifieLe; }
+      if (!f) choisitClient(g.client || "");   // la saisie garde son client, ou l'absence de client
       restaure({ champs: g.champs, etat: g.etat });
-      touche = true;
+      touche = true; suitClient();
       // La saisie reprise vit désormais sous la clé de l'enregistrement ouvert.
       if (g.cle !== cleReprise()) try { localStorage.removeItem(g.cle); } catch (e) {}
-      clesVisite[cleReprise()] = true;
+      if (g.cle === cleReprise()) clesVisite[g.cle] = true;
       majRappel();
       gardeSaisie();
+      if (perdue) M.annulable("Saisie reprise.", function () { laisseSaisie(); rappelle(avant); gardeSaisie(); proposeReprise(); }, "Saisie d'avant remise.");
     });
     b.querySelector(".btn.ghost").addEventListener("click", function () {
       try { localStorage.removeItem(g.cle); } catch (e) {}
       ferme();
       M.annulable("Saisie ignorée.", function () {
-        var copie = { quand: g.quand, titre: g.titre, version: g.version, champs: g.champs, etat: g.etat }, cle = g.cle;
+        var copie = { quand: g.quand, titre: g.titre, version: g.version, client: g.client, champs: g.champs, etat: g.etat }, cle = g.cle;
         if (localStorage.getItem(cle) !== null) cle = cle.replace(/~.*$/, "") + "~" + g.quand;
         try { localStorage.setItem(cle, JSON.stringify(copie)); } catch (e) {}
         proposeReprise();
       }, "Saisie de nouveau proposée.");
       suivante();
     });
-    // Au-dessus des cadres de l'outil, après l'enregistrement ouvert.
+    poseLigne(b);
+  }
+  // Au-dessus des cadres de l'outil, après l'enregistrement ouvert.
+  function poseLigne(b) {
     var menu = document.querySelector("main .cadre-dossier"), grille = document.querySelector("main .conteneur .grille");
     if (menu) menu.parentNode.insertBefore(b, menu.nextSibling);
     else if (grille) grille.parentNode.insertBefore(b, grille);
@@ -1158,6 +1342,8 @@ window.MiniDossiers = (function () {
     contenu.addEventListener("input", programmeGarde);
     contenu.addEventListener("change", programmeGarde);
     window.addEventListener("pagehide", gardeSaisie);
+    // Page rendue telle quelle par « Précédent » : si le client ouvert a changé entre-temps, elle se recharge sous le sien (installe).
+    window.addEventListener("pageshow", function (e) { if (!e.persisted) return; if (courante) { suitClient(); majRappel(); } else if (((history.state || {}).filAriane || {}).client !== client()) location.reload(); });
   }
 
   // Comptabilité ouverte (commun.js) : la page est-elle installée, porte-t-elle une saisie, et nouveau départ une fois le fichier lu.
@@ -1182,7 +1368,8 @@ window.MiniDossiers = (function () {
   return { toutes: toutes, liste: liste, lit: lit, enregistre: enregistre, supprime: supprime, remet: remet, renommeFiche: renommeFiche, dupliqueFiche: dupliqueFiche, deplace: deplace, memePlace: memePlace, etatCopie: etatCopie, copie: copie, choisitCopie: choisitCopie, autoriseCopie: autoriseCopie, arreteCopie: arreteCopie, paquet: paquet, supprimeDossier: supprimeDossier, renommeDossier: renommeDossier,
            exporte: exporte, importe: importe, lisFichier: lisFichier, contenuOutil: contenuOutil, telecharge: telecharge, nomExport: nomExport, jourFr: jourFr, titreFiche: titreFiche,
            releve: releve, restaure: restaure, fenetre: fenetre, ouvreFiche: ouvreFiche,
+           historique: historique, client: client, sirenClient: sirenClient, choisitClient: choisitClient, ouvreClient: ouvreClient, fermeClient: fermeClient,
            instantane: instantane, differeDe: differeDe, rappelle: rappelle, sauvegarderSous: sauvegarderSous,
            contenuDe: contenuDe, fichesDe: fichesDe, texteCopies: texteCopies, versOutil: versOutil, depotFichier: depotFichier,
-           connecte: connecte, adresseConnexion: adresseConnexion, surCompte: surCompte, sauvegarder: sauvegarder, ouvrirDossier: ouvrirDossier, dossierOuvert: dossierOuvert, pret: estPret, saisieModifiee: saisieModifiee, nouveauDepart: nouveauDepart, outilPresent: outilPresent, exporteOutil: exporteOutil, fermerDossier: fermerDossier, oublieEntree: oublieEntree, noteRechargement: noteRechargement, TRACE_ENREGISTRER: TRACE_ENREGISTRER, TRACE_OUVRIR: TRACE_OUVRIR };
+           connecte: connecte, adresseConnexion: adresseConnexion, surCompte: surCompte, sauvegarder: sauvegarder, ouvrirDossier: ouvrirDossier, dossierOuvert: dossierOuvert, ficheOuverte: ficheOuverte, pret: estPret, saisieModifiee: saisieModifiee, nouveauDepart: nouveauDepart, outilPresent: outilPresent, exporteOutil: exporteOutil, fermerDossier: fermerDossier, oublieEntree: oublieEntree, noteRechargement: noteRechargement, TRACE_ENREGISTRER: TRACE_ENREGISTRER, TRACE_OUVRIR: TRACE_OUVRIR };
 })();

@@ -795,7 +795,7 @@
   var lue = null;
   function accorde(R) {
     lue = R;
-    if (dossierOuvert() && !memeSociete(etat.source, R)) { autre = R; jeu = null; calcule(); }
+    if (dossierOuvert() ? !memeSociete(etat.source, R) : M.autreClient(M.comptaOuverte())) { autre = R; jeu = null; calcule(); }
     else prend(R);
     peintEncart();
   }
@@ -813,10 +813,11 @@
         (l.length === 1 ? " Sans exercice précédent, aucune comparaison n'est montrée." : reste > 0 ? " Trois exercices consécutifs au plus." : "");
       return;
     }
-    p.textContent = autre ? "Le dossier « " + dossierOuvert() + " » porte sur une autre société que la comptabilité ouverte (" + nomNu(c.nom) + "). Il n'est pas modifié." : "Comptabilité ouverte, non chargée ici : " + nomNu(c.nom) + ".";
+    p.textContent = autre ? dossierOuvert() || M.autreClient(c) === "autre" ? "Le dossier « " + (dossierOuvert() || window.MiniDossiers.client()) + " » porte sur une autre société que la comptabilité ouverte (" + nomNu(c.nom) + "). Il n'est pas modifié." : "Comptabilité ouverte, non chargée ici : " + nomNu(c.nom) + ". Le dossier ouvert est « " + window.MiniDossiers.client() + " »." : "Comptabilité ouverte, non chargée ici : " + nomNu(c.nom) + ".";
     if (!lue || lue.cle !== cleCompta()) return;
+    if (autre && !dossierOuvert() && M.autreClient(c) === "inconnu") encart.appendChild(bouton("btn ghost", "Charger dans " + window.MiniDossiers.client(), function () { window.MiniDossiers.sirenClient(c.siren); etat.source = null; prend(lue); peintEncart(); }));
     encart.appendChild(bouton("btn ghost", "Présenter cette comptabilité", function () {
-      var faire = function () { var D = window.MiniDossiers; if (D && D.fermerDossier && dossierOuvert()) D.fermerDossier(); etat.source = null; prend(lue); peintEncart(); };
+      var faire = function () { var D = window.MiniDossiers; if (D && D.fermerDossier && (dossierOuvert() || D.client())) D.fermerDossier(); etat.source = null; prend(lue); peintEncart(); };
       if (autre) M.confirmer("Repartir de zéro ?", "Le dossier ouvert sera fermé, sans être modifié. Les réglages repartent des valeurs proposées pour " + nomNu(c.nom) + ".", "Repartir de zéro", faire, true); else faire();
     }));
   }

@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.269.0";
+  var VERSION = "1.272.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -455,6 +455,7 @@ window.MiniOutils = (function () {
   var ICONE_APROPOS = icone("info", 14);
   var ICONE_SECURITE = icone("securite", 14);
   var ICONE_AIDE = icone("aide", 14);
+  var ICONE_LEGAL = icone("balance", 14);
   var ICONE_MODE_EMPLOI = icone("livre", 14);
   // Croix dans un rond plein (Phosphor X Circle) : la même pour effacer une recherche et pour fermer
   // une fenêtre, un volet ou une bulle.
@@ -1266,7 +1267,8 @@ window.MiniOutils = (function () {
   // depuis un champ. Une page dont la recherche prend déjà « / » l'annonce par aria-keyshortcuts="/" sur son champ :
   // la touche y reste, et le menu affiche ⌘K ou Ctrl+K.
   var SUR_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent);
-  var RACCOURCI = SUR_MAC ? "⌘K" : "Ctrl+K";
+  var litExemple = null, parCommande = false;   // commande lancée depuis la recherche : mêmes avertissements qu'au clic
+  var RACCOURCI = SUR_MAC ? "⌘K" : "Ctrl+K", RACCOURCI_RETABLIR = SUR_MAC ? "⇧ ⌘ Z" : "Ctrl Y";
   function barreObliquePrise() { return !!document.querySelector('input[aria-keyshortcuts="/"]'); }
   // Un raccourci cité dans un texte (« Ctrl+S », « Ctrl S ») : « ⌘S » sur Mac.
   function touches(texte) { return SUR_MAC ? String(texte).replace(/Ctrl[+ ]([A-Z])\b/g, "⌘$1") : texte; }
@@ -1344,6 +1346,7 @@ window.MiniOutils = (function () {
       icone("fenetreAPart", 13) + '</a>' +
       // Résultats de la recherche : sous le champ dans le bandeau, à la place des catégories à gauche.
       '<div class="resultats-bandeau" id="resultats-bandeau" hidden></div>' +
+      '<div class="recents reserve-compte" id="dossiers-recents" role="group" aria-label="Dossiers récents" hidden></div>' +
       '<div class="defile">' +
       // Accueil, manifeste, compte et dossiers : dans le menu de gauche, repliés sous Site et Mon espace ;
       // dans le bandeau, une liste comme les autres, sous une icône de maison.
@@ -1390,7 +1393,12 @@ window.MiniOutils = (function () {
       }).join("") +
       '<a class="entree" href="ressources.html"' + (page === "ressources.html" ? ' aria-current="page"' : '') +
       ' title="Kit de communication"><span class="num">' + ICONE_GOODIES + '</span>' +
-      '<span class="lib">Kit de communication</span></a>') + '</div>' +
+      '<span class="lib">Kit de communication</span></a>' +
+      // Liens légaux : le pied de page ne s'affiche plus sur les outils d'un compte connecté (1.270.0).
+      [["mentions-legales.html", "Mentions légales"], ["cgu.html", "Conditions d'utilisation"], ["mentions-legales.html#donnees", "Données personnelles"]].map(function (e) {
+        return '<a class="entree" href="' + e[0] + '"' + (page === e[0] ? ' aria-current="page"' : '') + ' data-ordinateur title="' + e[1] + '"><span class="num">' + ICONE_LEGAL + '</span><span class="lib">' + e[1] + '</span></a>';
+      }).join("") +
+      '<button type="button" class="entree" data-ordinateur data-gerer-cookies title="Gérer les cookies"><span class="num">' + ICONE_REGLAGES + '</span><span class="lib">Gérer les cookies</span></button>') + '</div>' +
       // Réglages (depuis 1.151.20) : dans le bandeau, un bouton à part, après « À propos », qui ouvre
       // l'apparence et l'écran de veille ; dans le menu de gauche, un menu replié en fin de liste.
       '<h2 class="titre-site titre-reglages"><button type="button" class="rubrique" data-cle="reglages" aria-expanded="false" aria-controls="rubrique-reglages" ' +
@@ -1408,7 +1416,9 @@ window.MiniOutils = (function () {
       '<button type="button" data-apparence="" aria-label="Auto : comme l\u2019ordinateur" title="Auto : comme l\u2019ordinateur"><span class="mot-auto">AUTO</span></button></span></div>' +
       // Écran de veille (1.194.0) : l'animation de l'ouverture, en plein écran, sans barre et sans fin.
       '<button type="button" class="entree" id="entree-veille" title="Ariane et les tâches comptables, en plein écran, jusqu’à un clic ou une touche"><span class="num">' + icone("lune", 14) +
-      '</span><span class="lib">Écran de veille</span></button></div>' +
+      '</span><span class="lib">Écran de veille</span></button>' +
+      '<button type="button" class="entree reserve-compte" data-ordinateur id="entree-recents" title="Noms de clients dans le menu de gauche : à masquer avant de montrer son écran"><span class="num">' + icone("dossier", 14) +
+      '</span><span class="lib"></span></button></div>' +
       '</div>' +
       '<span class="entree-vide" id="menu-aucun" hidden>' + MOT_ERREUR + 'Aucun outil pour cette recherche. Essayez «&nbsp;TVA&nbsp;», «&nbsp;loyer&nbsp;» ou un numéro de compte.</span>' +
       // Sous les résultats d'une recherche : ce que la touche Entrée ouvre.
@@ -1718,30 +1728,23 @@ window.MiniOutils = (function () {
       lignes.forEach(function (l) { g.appendChild(l); });
       zone.appendChild(g);
     };
-    var commandes = function (mots) {
+    var commandes = function (mots, toutes) {
       var l = [];
-      if (mots.join("").length < 2) return l;
+      if (!toutes && mots.join("").length < 2) return l;
       Array.prototype.forEach.call(document.querySelectorAll("#barreActions .ba-barre button[aria-controls]"), function (onglet) {
         if (onglet.disabled) return;
         if (onglet.actualise) onglet.actualise();
         Array.prototype.forEach.call(document.querySelectorAll("#" + onglet.getAttribute("aria-controls") + " .ba-ligne"), function (ligne) {
           var titre = ligne.querySelector("strong").textContent;
           if (ligne.disabled || ligne.hidden || cachee(ligne) || !correspond(mots, simple(titre + " " + onglet.textContent))) return;
-          var b = document.createElement("button");
-          b.type = "button";
-          b.addEventListener("click", function () { vide(); champ.blur(); bascule(false); ligne.click(); });
-          l.push(ligneResultat(b, "commande", titre, ligne.querySelector("small").textContent));
+          l.push({ titre: titre, sous: ligne.querySelector("small").textContent, onglet: onglet.textContent.trim(), faire: function () { parCommande = true; ligne.click(); parCommande = false; } });
         });
       });
       return l;
     };
-    var resultats = function (mots) {
-      var zone = $("resultats-bandeau"), trouves = [];
-      fermeListes();
-      zone.hidden = true;
-      zone.textContent = "";
-      nav.classList.toggle("en-recherche", !!mots.length);
-      if (!mots.length) return;
+    // Outils et pages trouvés, le plus probable en tête.
+    var entreesTrouvees = function (mots) {
+      var trouves = [];
       rubriquesSeules().forEach(function (b) {
         var titre = simple(b.textContent);
         Array.prototype.forEach.call($("rubrique-" + b.getAttribute("data-cle")).querySelectorAll(".entree"), function (a) {
@@ -1750,8 +1753,16 @@ window.MiniOutils = (function () {
           trouves.push({ entree: a, rang: rangRecherche(mots, nom, cles), ordre: trouves.length });
         });
       });
-      trouves.sort(function (x, y) { return x.rang - y.rang || x.ordre - y.ordre; });
-      trouves.forEach(function (t) {
+      return trouves.sort(function (x, y) { return x.rang - y.rang || x.ordre - y.ordre; });
+    };
+    var resultats = function (mots) {
+      var zone = $("resultats-bandeau");
+      fermeListes();
+      zone.hidden = true;
+      zone.textContent = "";
+      nav.classList.toggle("en-recherche", !!mots.length);
+      if (!mots.length) return;
+      entreesTrouvees(mots).forEach(function (t) {
         var copie = t.entree.cloneNode(true);
         copie.removeAttribute("id");
         marqueWiki(copie, copie.getAttribute("href"));
@@ -1762,7 +1773,12 @@ window.MiniOutils = (function () {
         a.href = f.adresse;
         return ligneResultat(a, "dossier", f.titre, f.sous);
       }));
-      groupeResultats(zone, "Dans cet outil", commandes(mots));
+      groupeResultats(zone, "Dans cet outil", commandes(mots).map(function (c) {
+        var b = document.createElement("button");
+        b.type = "button";
+        b.addEventListener("click", function () { vide(); champ.blur(); bascule(false); c.faire(); });
+        return ligneResultat(b, "commande", c.titre, c.sous);
+      }));
       if (!zone.firstChild) {
         var rien = $("menu-aucun").cloneNode(true);
         rien.removeAttribute("id");
@@ -1897,11 +1913,124 @@ window.MiniOutils = (function () {
     if (ouvrir) ouvrir.addEventListener("click", function () { bascule(!document.body.classList.contains("menu-ouvert")); });
     if (fond) fond.addEventListener("click", function () { bascule(false); });
     document.addEventListener("keydown", function (e) { if (e.key === "Escape") bascule(false); });
+    // ---------- Recherche au centre de l'écran (1.271.0, ordinateur) ----------
+    // « / » ou Ctrl+K (⌘K) l'ouvre ; un clic ou une lettre dans le champ du menu aussi. Le curseur reste dans le champ, les flèches
+    // déplacent la ligne choisie. À vide : quatre enregistrements récents et les commandes de l'outil. Ensuite : les clients, les outils,
+    // les enregistrements, les commandes ; une commande nommée par ce qui est tapé (« pdf », « vider ») passe avant les outils.
+    var palette = null, lignesPalette = [], choisie = 0;
+    var reglages = function () {
+      var l = [["Apparence sombre", "sombre", "theme nuit"], ["Apparence claire", "clair", "theme jour"], ["Apparence automatique", "", "theme systeme"]].map(function (x) {
+        return { titre: x[0], sous: "Réglages", mots: x[2], faire: function () { var b = document.querySelector('.choix-apparence button[data-apparence="' + x[1] + '"]'); if (b) b.click(); } };
+      });
+      var ferme = document.body.classList.contains("menu-ferme"), bouton = ferme ? $("deplier-menu") : boutonReplier;
+      if (bouton && !document.body.classList.contains("menu-replie")) l.push({ titre: ferme ? "Ouvrir le menu" : "Replier le menu", sous: "Menu de gauche", mots: "replier deplier", faire: function () { bouton.click(); } });
+      return l;
+    };
+    var ouvreClientTrouve = function (nom) {
+      if (outilPage()) { demandeDossiers(function () { window.MiniDossiers.ouvreClient(nom); }); return; }
+      demandeDossiers(function () { window.MiniDossiers.choisitClient(nom); try { sessionStorage.setItem("fil-ariane-dossier-vu", nom); } catch (e) {} location.href = "dossiers.html"; });
+    };
+    var cherchePalette = function (texte) {
+      var mots = simple(texte).split(/\s+/).filter(Boolean), tape = mots.join(" "), l = [];
+      var ajouteLignes = function (groupe, trace, liste) { liste.forEach(function (x) { l.push(Object.assign({ groupe: groupe, trace: trace }, x)); }); };
+      var fiche = function (f) { return { titre: f.dossier + (f.libelle ? " — " + f.libelle : ""), sous: f.outil, lien: f.adresse }; };
+      if (!mots.length) {
+        if (localStorage.getItem("fil-ariane-recents-masques") !== "1") ajouteLignes("Récents", "dossier", (compteConnecte() ? fichesPoste : []).slice(0, 4).map(fiche));
+        ajouteLignes("Dans cet outil", "commande", commandes([], true).filter(function (c) { return c.onglet !== "PDF" || /^Justificatif/.test(c.titre); }));
+        return l;
+      }
+      var clients = [], deja = {};
+      fichesPoste.forEach(function (f) { if (f.client && compteConnecte()) { if (deja[f.client]) deja[f.client].n++; else clients.push(deja[f.client] = { titre: f.client, n: 1 }); } });
+      clients = clients.map(function (c, k) { return { c: c, k: k, rang: rangRecherche(mots, simple(c.titre), "") }; }).filter(function (x) { return x.rang < (tape.length > 2 ? 4 : 3); })
+        .sort(function (x, y) { return x.rang - y.rang || x.k - y.k; }).slice(0, 4);
+      ajouteLignes("Clients", "dossier", clients.map(function (x) { return { titre: x.c.titre, sous: x.c.n + (x.c.n > 1 ? " enregistrements" : " enregistrement"), faire: function () { ouvreClientTrouve(x.c.titre); } }; }));
+      var cmd = commandes(mots).concat(tape.length < 2 ? [] : reglages().filter(function (c) { return correspond(mots, simple(c.titre + " " + c.mots)); }));
+      var nommee = function (c) { return simple(c.titre).indexOf(tape) === 0 || simple(c.onglet || "") === tape; };
+      ajouteLignes("Commandes", "commande", cmd.filter(nommee));
+      ajouteLignes("Outils et pages", "tableau", entreesTrouvees(mots).slice(0, 7).map(function (t) {
+        var g = t.entree.closest(".groupe"), r = g && nav.querySelector('.rubrique[aria-controls="' + g.id + '"]');
+        return { titre: t.entree.querySelector(".lib").textContent.trim(), sous: r ? r.textContent.trim() : "", lien: t.entree.getAttribute("href") || "", cible: t.entree.getAttribute("target"), faire: function () { t.entree.click(); } };
+      }));
+      ajouteLignes("Enregistrements", "dossier", chercheFiches(mots, 6).map(fiche));
+      ajouteLignes("Autres commandes", "commande", cmd.filter(function (c) { return !nommee(c); }));
+      return l;
+    };
+    var peintPalette = function (garde) {
+      var c = palette.querySelector("input"), z = $("palette-liste"), groupe = "";
+      lignesPalette = cherchePalette(c.value);
+      choisie = garde ? Math.max(0, Math.min(choisie, lignesPalette.length - 1)) : 0;
+      z.textContent = "";
+      lignesPalette.forEach(function (x, i) {
+        if (x.groupe !== groupe) { groupe = x.groupe; var h = document.createElement("div"); h.className = "palette-titre"; h.setAttribute("role", "presentation"); h.textContent = groupe; z.appendChild(h); }
+        // Un vrai lien : clic du milieu et Ctrl+clic ouvrent un nouvel onglet.
+        var o = document.createElement(x.lien ? "a" : "div");
+        o.id = "palette-" + i; o.className = "palette-ligne"; o.tabIndex = -1; o.setAttribute("role", "option");
+        if (x.lien) { o.href = x.lien; if (x.cible) { o.target = x.cible; o.rel = "noopener"; } }
+        o.innerHTML = icone(x.trace, 16) + "<span></span><small></small>";
+        o.querySelector("span").textContent = touches(x.titre); o.querySelector("small").textContent = x.sous || ""; o.title = x.titre + (x.sous ? " — " + x.sous : "");
+        o.addEventListener("click", function (e) { if (x.lien && (e.ctrlKey || e.metaKey || e.shiftKey)) return; if (!x.lien || !x.cible) e.preventDefault(); lancePalette(i, !!x.cible); });
+        o.addEventListener("pointermove", function () { if (choisie !== i) { choisie = i; marquePalette(); } });
+        z.appendChild(o);
+      });
+      if (!lignesPalette.length) { var p = document.createElement("p"); p.className = "palette-rien"; p.textContent = c.value.trim() ? "Aucun résultat. Essayez un nom de client, un outil ou un compte." : "Tapez un nom d'outil, un compte ou un thème."; z.appendChild(p); }
+      palette.querySelector("[role=status]").textContent = c.value.trim() ? lignesPalette.length + (lignesPalette.length > 1 ? " résultats" : " résultat") : "";
+      marquePalette(true);
+    };
+    var marquePalette = function (montre) {
+      var c = palette.querySelector("input");
+      c.removeAttribute("aria-activedescendant");
+      Array.prototype.forEach.call(palette.querySelectorAll("[role=option]"), function (o, i) {
+        o.setAttribute("aria-selected", String(i === choisie));
+        if (i === choisie) { c.setAttribute("aria-activedescendant", o.id); if (montre) o.scrollIntoView({ block: "nearest" }); }
+      });
+      if (montre && !choisie) $("palette-liste").scrollTop = 0;
+    };
+    var lancePalette = function (i, dejaSuivi) {
+      var x = lignesPalette[i];
+      if (!x) return;
+      palette.close();
+      if (dejaSuivi) return;
+      if (x.lien && !x.faire) location.href = x.lien; else x.faire();
+    };
+    var versPalette = function (texte) {
+      if (!palette) {
+        palette = document.createElement("dialog");
+        palette.id = "palette"; palette.setAttribute("aria-label", "Chercher");
+        palette.innerHTML = '<input type="text" role="combobox" aria-expanded="true" aria-controls="palette-liste" aria-autocomplete="list" aria-label="Chercher un client, un outil ou une commande" autocomplete="off" spellcheck="false">' +
+          '<div role="listbox" id="palette-liste" aria-label="Résultats"></div><p><kbd>↑</kbd><kbd>↓</kbd> choisir <kbd>↵</kbd> ouvrir <kbd>Échap</kbd> fermer</p><span class="sr-only" role="status"></span>';
+        document.body.appendChild(palette);
+        palette.querySelector("input").addEventListener("input", function () { peintPalette(); });
+        palette.addEventListener("keydown", function (e) {
+          var n = lignesPalette.length;
+          if (e.isComposing) return;
+          if (/^Arrow(Up|Down)$/.test(e.key) && n) { e.preventDefault(); choisie = (choisie + (e.key === "ArrowDown" ? 1 : n - 1)) % n; marquePalette(true); }
+          else if (e.key === "Enter") { e.preventDefault(); e.stopPropagation(); var o = $("palette-" + choisie); if (o && (e.ctrlKey || e.metaKey) && o.href) { palette.close(); window.open(o.href, "_blank", "noopener"); } else lancePalette(choisie); }
+          else if (e.key === "Tab") e.preventDefault();
+          else if (e.key === "Escape") e.stopPropagation();
+        });
+        palette.addEventListener("click", function (e) { if (e.target === palette) palette.close(); });
+      }
+      var c = palette.querySelector("input");
+      c.placeholder = compteConnecte() ? "Client, outil ou commande" : "Outil ou commande";
+      c.value = texte || "";
+      if (!palette.open) palette.showModal();
+      c.focus(); c.setSelectionRange(c.value.length, c.value.length);
+      peintPalette();
+      chargeFiches(function () { if (palette.open) peintPalette(true); });
+    };
+    // Ordinateur : le champ du menu ouvre cette fenêtre. Sur téléphone, il garde ses résultats sous lui.
+    champ.addEventListener("click", function () { if (!petit.matches) versPalette(champ.value); });
+    champ.addEventListener("input", function () { if (!petit.matches && champ.value) { var t = champ.value; vide(); versPalette(t); } });
+
     // « / », ou Ctrl+K (Cmd+K sur Mac), place le curseur dans la recherche du menu, en ouvrant le
     // menu sur petit écran ; le texte déjà tapé est sélectionné pour être remplacé. Ctrl+F
     // reste la recherche dans la page du navigateur, utile sur les pages longues.
     var versRecherche = function (e) {
       e.preventDefault();
+      if (!petit.matches) {
+        if (palette && palette.open) palette.close(); else if (!document.querySelector("dialog[open]")) versPalette("");
+        return;
+      }
       bascule(true);
       champ.focus({ preventScroll: true });
       champ.select();
@@ -2395,7 +2524,7 @@ window.MiniOutils = (function () {
       a[o.fichier] = { reponse: r, le: new Date().toISOString().slice(0, 10) };
       try { localStorage.setItem(CLE_AVIS, JSON.stringify(a)); } catch (e) {}
       b.innerHTML = "<p>" + (r === "oui" ? "Merci. Pensez à « Recommander l'outil » à un confrère."
-                                         : r === "non" ? "Merci. Un mot sur ce qui manque ? « Signaler une erreur » en bas de page." : "") + "</p>";
+                                         : r === "non" ? "Merci. Un mot sur ce qui manque ? « Signaler une erreur » en bas de page ou sous le bouton « i »." : "") + "</p>";
       setTimeout(function () { b.remove(); }, r ? 4000 : 0);
     };
     var bs = b.querySelectorAll("button");
@@ -2478,14 +2607,15 @@ window.MiniOutils = (function () {
         fenetreRaccourcis = document.createElement("dialog");
         fenetreRaccourcis.className = "confirmation raccourcis";
         fenetreRaccourcis.setAttribute("aria-labelledby", "raccourcis-titre");
-        var lignes = [["/", barreObliquePrise() ? "Chercher dans la page" : "Chercher un outil, un dossier ou une commande"],
-                      [mod + " K", barreObliquePrise() ? "Chercher un outil, un dossier ou une commande" : "La même recherche, même depuis un champ de saisie"], [mod + " S", "Sauvegarder dans vos dossiers"], [mod + " Entrée", "Copier les écritures de l'outil"],
-                      [mod + " Z", "Rétablir les saisies, juste après « Vider », « Remettre l'exemple », un import ou une suppression"],
+        var lignes = [["/", barreObliquePrise() ? "Chercher dans la page" : "Chercher un client, un outil ou une commande"],
+                      [mod + " K", barreObliquePrise() ? "Chercher un client, un outil ou une commande" : "La même recherche, même depuis un champ de saisie"], [mod + " S", "Sauvegarder dans vos dossiers"], [mod + " Entrée", "Copier les écritures de l'outil"],
+                      [mod + " Z", window.MiniDossiers && window.MiniDossiers.historique && window.MiniDossiers.historique() ? "Annuler la dernière modification, jusqu'à cinquante" : "Rétablir les saisies, juste après « Vider », « Remettre l'exemple », un import ou une suppression"]]
+                      .concat(window.MiniDossiers && window.MiniDossiers.historique && window.MiniDossiers.historique() ? [[RACCOURCI_RETABLIR, "Rétablir la modification annulée"]] : []).concat([
                       ["← ↑ ↓ →", "Se déplacer dans le menu, ses listes et les panneaux de la barre"],
                       ["↑ ↓", "Dans un montant ou un taux : 1 de plus ou de moins, 10 avec Maj"],
                       ["PgPréc PgSuiv", "Dans un montant : 100 de plus ou de moins, 1 000 avec Maj"],
                       ["Échap", "Fermer une fenêtre, une liste ou la pile"], ["Tab", "Passer au champ suivant ; le premier Tab propose « Aller au contenu »"],
-                      ["?", "Afficher cette liste"]];
+                      ["?", "Afficher cette liste"]]);
         fenetreRaccourcis.innerHTML = '<p class="confirmation-titre" id="raccourcis-titre">Raccourcis clavier</p><dl></dl>' +
           '<div class="confirmation-actions"><button class="btn" type="button">Fermer</button></div>';
         var dl = fenetreRaccourcis.querySelector("dl");
@@ -2727,7 +2857,7 @@ window.MiniOutils = (function () {
     }, 60);
   }, true);
   function annulable(texte, defaire, fait) {
-    var annule = function () { retour = null; defaire(); notifie(fait || "Saisies rétablies."); };
+    var annule = function () { retour = null; defaire(); document.dispatchEvent(new Event("fil-ariane-annule")); notifie(fait || "Saisies rétablies."); };
     retour = annule;
     clearTimeout(finRetour);
     finRetour = setTimeout(function () { if (retour === annule) retour = null; }, 300000);
@@ -2735,6 +2865,15 @@ window.MiniOutils = (function () {
   }
   document.addEventListener("input", function (e) { if (e.isTrusted) retour = null; }, true);
   document.addEventListener("change", function (e) { if (e.isTrusted) retour = null; }, true);
+  // Une bascule, une liste ou un bouton qui change la saisie compte aussi comme une retouche : Ctrl+Z ne revient plus au message d'avant.
+  ["click", "keydown"].forEach(function (t) {
+    document.addEventListener(t, function (e) {
+      var D = window.MiniDossiers, r = retour;
+      if (!r || !e.isTrusted || e.ctrlKey || e.metaKey || !D || !D.outilPresent || !D.outilPresent()) return;
+      var s = D.instantane();
+      setTimeout(function () { if (retour === r && D.differeDe(s)) retour = null; }, 120);
+    }, true);
+  });
   document.addEventListener("keydown", function (e) {
     if (!retour || !(e.ctrlKey || e.metaKey) || e.altKey || e.shiftKey || (e.key || "").toLowerCase() !== "z") return;
     if (document.querySelector("dialog[open]")) return;
@@ -2809,15 +2948,13 @@ window.MiniOutils = (function () {
     if (hote && window.matchMedia && matchMedia("(min-width: 821px)").matches) { hote.appendChild(dock); dock.classList.add("dans-barre"); }
     else document.body.appendChild(dock);
     var panneau = dock.querySelector(".ba-panneau"), vues = dock.querySelector(".ba-vues"), barre = dock.querySelector(".ba-barre"), bulle = dock.querySelector(".bulle-sauvegarde");
-    var onglets = [], actif = null, ouvertA = 0, minuteur = null, survol = window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches;
+    var onglets = [], actif = null, survol = window.matchMedia && matchMedia("(hover: hover) and (pointer: fine)").matches;
     var DUREE = 340;
     function vueDe(o) { return document.getElementById(o.getAttribute("aria-controls")); }
     function ouvre(o, auClavier) {
-      clearTimeout(minuteur);
       if (o.disabled || actif === o) { if (auClavier && actif === o) { var p = vueDe(o).querySelector(ligneActive()); if (p) p.focus(); } return; }
       bulle.hidden = true;
       if (o.actualise) o.actualise();
-      ouvertA = Date.now();
       onglets.forEach(function (x) { x.setAttribute("aria-expanded", String(x === o)); vueDe(x).hidden = x !== o; });
       actif = o;
       dock.classList.add("ouvert");
@@ -2831,7 +2968,6 @@ window.MiniOutils = (function () {
       if (auClavier) { var premier = vueDe(o).querySelector(ligneActive()); if (premier) setTimeout(function () { premier.focus(); }, 30); }
     }
     function ferme(rendre) {
-      clearTimeout(minuteur);
       if (!actif) return;
       var o = actif; actif = null;
       onglets.forEach(function (x) { x.setAttribute("aria-expanded", "false"); });
@@ -2839,10 +2975,6 @@ window.MiniOutils = (function () {
       dock.classList.remove("ouvert");
       setTimeout(function () { if (!actif) onglets.forEach(function (x) { vueDe(x).hidden = true; }); }, DUREE);
       if (rendre) o.focus();
-    }
-    if (survol) {
-      dock.addEventListener("mouseleave", function () { clearTimeout(minuteur); if (actif && !dock.contains(document.activeElement)) minuteur = setTimeout(function () { ferme(false); }, 280); });
-      dock.addEventListener("mouseenter", function () { if (actif) clearTimeout(minuteur); });
     }
     document.addEventListener("click", function (e) { if (actif && !dock.contains(e.target)) ferme(false); });
     document.addEventListener("focusin", function (e) { if (actif && !dock.contains(e.target)) ferme(false); });
@@ -2880,7 +3012,7 @@ window.MiniOutils = (function () {
           l.type = "button"; l.className = "ba-ligne" + (c.separe ? " separe" : "") + (c.danger ? " danger" : "") + (c.etiquette === "Mes dossiers" ? " reserve-compte" : ""); l.setAttribute("role", "menuitem"); if (c.id) l.id = c.id;
           l.innerHTML = '<span class="ba-pastille' + (c.plein ? "" : " claire") + '"><span class="ba-icone">' + svg(c.icone, 20) + '</span></span><span class="ba-texte"><strong></strong><small></small></span>' + (c.etiquette ? '<span class="ba-etiquette"></span>' : "");
           l.querySelector("strong").textContent = c.titre;
-          l.querySelector("small").textContent = c.texte || "";
+          l.querySelector("small").textContent = l.title = c.texte || "";
           if (c.etiquette) l.querySelector(".ba-etiquette").textContent = touches(c.etiquette);
           l.addEventListener("click", function () { if (l.disabled) return; ferme(false); c.action(); });
           vue.appendChild(l);
@@ -2895,10 +3027,10 @@ window.MiniOutils = (function () {
           });
         };
         vues.appendChild(vue);
-        // Le survol vient d'ouvrir le panneau : le clic qui suit ne le referme pas.
-        b.addEventListener("click", function (e) { if (actif !== b) ouvre(b, e.detail === 0); else if (Date.now() - ouvertA > 500) ferme(false); });
+        // Un clic ouvre ou referme ; un menu déjà ouvert, la souris passe de l'un à l'autre, comme dans une application.
+        b.addEventListener("click", function (e) { if (actif !== b) ouvre(b, e.detail === 0); else ferme(false); });
         b.addEventListener("keydown", function (e) { if (e.key === "ArrowUp" || e.key === "ArrowDown") { e.preventDefault(); ouvre(b, true); } });
-        if (survol) b.addEventListener("mouseenter", function () { clearTimeout(minuteur); if (!b.disabled) minuteur = setTimeout(function () { ouvre(b, false); }, actif ? 0 : 120); });
+        if (survol) b.addEventListener("mouseenter", function () { if (actif && actif !== b) ouvre(b, false); });
         onglets.push(b);
         b.lignes = faits;
         return b;
@@ -2962,6 +3094,7 @@ window.MiniOutils = (function () {
         } },
       { titre: "Importer", texte: "Un fichier .ariane ou un PDF du Fil d’Ariane", icone: "importer", action: clic("importer-dossier") },
       { titre: "Exporter", texte: "Le contenu dans un fichier .ariane", icone: "telecharger", action: clic("exporter-dossier") },
+      { titre: "Fermer le dossier", texte: "L'outil revient à son départ, rien n'est supprimé", icone: "dossier", source: "fermer-dossier", action: clic("fermer-dossier") },
       { titre: "Remettre l'exemple", texte: "Les données de départ", icone: ICONE_REINIT, source: "reinit", separe: true, action: clic("reinit") },
       { titre: "Vider", texte: "Effacer toutes les saisies", icone: "supprimer", source: "vider", danger: true, action: clic("vider") }
     ];
@@ -3047,7 +3180,7 @@ window.MiniOutils = (function () {
     var propre = document.getElementById("excel");   // LMNP : son bouton, son classeur
     var modeles = document.getElementById("excelModeles");   // Tableau 2072 : le classeur aux modèles du cabinet, en plus
     if (!window.donneesExcel && !propre) return;
-    var onglet = barre.onglet("ongletExcel", "Excel", "tableau", [{ titre: "Classeur Excel", texte: "Le calcul et sa méthode, étape par étape", etiquette: "1 onglet", icone: "tableau", plein: true,
+    var onglet = barre.onglet("ongletExcel", "Excel", "tableau", [{ titre: "Classeur Excel", texte: "Le calcul et sa méthode, étape par étape", icone: "tableau", plein: true,
       action: function () { if (propre) propre.click(); else exporteExcel(barre); } }].concat(modeles ? [{ titre: "Modèles du cabinet", texte: "Tableau de passage, I100 et détail", etiquette: "3 onglets", icone: "tableau", action: function () { modeles.click(); } }] : []));
     var suit = function () {
       var non = propre ? propre.disabled : !donneesExcel();
@@ -3231,11 +3364,15 @@ window.MiniOutils = (function () {
   // l'écran, et les actions à droite (« Démo », « Copier le lien », puis Dossier, PDF et Sauvegarder,
   // voir barreOutil). Sur téléphone, elle s'efface (display: contents) : boutons et barre flottante
   // restent à leur place habituelle.
-  // Barre unique (1.263.0, à l'essai sur quatre pages) : l'outil s'ouvre sur le travail. La barre porte le nom de l'outil, le dossier et
-  // son état ; le grand titre et l'introduction s'effacent ; « Comment ça marche », la démo et le lien passent sous le bouton d'aide.
-  // Sur téléphone, rien ne change. Styles : .barre-unique dans commun.css.
-  var BARRE_UNIQUE = ["penalites-retard.html", "marchand-de-biens.html", "fnp.html", "navigateur-fec.html"];
-  function barreUnique() { return BARRE_UNIQUE.indexOf(location.pathname.split("/").pop()) !== -1; }
+  // Barre unique (1.263.0 sur quatre pages, tous les outils depuis 1.270.0) : l'outil s'ouvre sur le travail. La barre porte le nom de
+  // l'outil, le dossier dessous ; le grand titre s'efface, l'introduction aussi après la première visite ; « Comment ça marche », la démo,
+  // le lien et les notes du pied de page passent sous le bouton d'aide. Sur téléphone, rien ne change. Styles : .barre-unique (commun.css).
+  // L'accueil, le wiki, le référentiel et les pages de texte gardent leur titre.
+  var BARRE_ENTIERE = ["mail-to-action.html"];
+  function barreUnique() {
+    var page = location.pathname.split("/").pop();
+    return !document.body.classList.contains("espace-client") && BARRE_ENTIERE.indexOf(page) === -1 && (!!outilPage() || page === "mini-scanner.html");
+  }
   function aidePage(actions) {
     var hote = document.createElement("div"), b = document.createElement("button"), liste = document.createElement("div");
     hote.className = "aide-page";
@@ -3249,8 +3386,17 @@ window.MiniOutils = (function () {
     mode.addEventListener("click", function () { var s = document.querySelector("details.mode-emploi > summary"); if (s) s.click(); });
     liste.appendChild(mode);
     while (actions.firstChild) liste.appendChild(actions.firstChild);
+    // Compte connecté : le pied de page et la ligne de confiance s'effacent sur ordinateur (commun.css) ; leurs liens et leurs notes sont ici.
+    var notes = document.createElement("div");
+    notes.className = "aide-notes reserve-compte";
+    liste.appendChild(notes);
     b.addEventListener("click", function () {
       var o = hote.classList.toggle("ouvert");
+      if (o && !notes.firstChild) {
+        Array.prototype.forEach.call(document.querySelectorAll("#ligne-confiance a"), function (a) { notes.appendChild(a.cloneNode(true)); });
+        var dit = Array.prototype.map.call(document.querySelectorAll("#ligne-confiance > span:not(.version), .site-footer .conteneur > span"), function (s) { return s.textContent.replace(/\s*·\s*$/, "").trim(); });
+        dit.filter(Boolean).forEach(function (t) { var p = document.createElement("p"); p.textContent = t; notes.appendChild(p); });
+      }
       mode.hidden = !document.querySelector("details.mode-emploi");
       b.setAttribute("aria-expanded", String(o));
     });
@@ -3260,6 +3406,55 @@ window.MiniOutils = (function () {
     hote.appendChild(b); hote.appendChild(liste);
     actions.appendChild(hote);
     document.documentElement.classList.add("barre-unique");
+    // Première visite de l'outil sur ce poste : son introduction reste affichée.
+    var page = location.pathname.split("/").pop(), vus = {}, CLE_VU = "mini-outils-outils-vus";
+    try { vus = JSON.parse(localStorage.getItem(CLE_VU) || "{}") || {}; } catch (e) {}
+    if (vus[page]) return;
+    document.documentElement.classList.add("premiere-visite");
+    window.addEventListener("load", function () {
+      try { var v = JSON.parse(localStorage.getItem(CLE_VU) || "{}") || {}; v[page] = 1; localStorage.setItem(CLE_VU, JSON.stringify(v)); } catch (e) {}
+    });
+  }
+  // Nom du dossier, dans la barre : un bouton. « Autre dossier… », « Fermer le dossier » et, le menu de gauche replié, les
+  // enregistrements du client ouvert.
+  function menuDossier(b, pile) {
+    var m = document.createElement("div");
+    b.type = "button"; b.innerHTML = "<span></span>" + icone("caret", 12);
+    b.setAttribute("aria-haspopup", "menu"); b.setAttribute("aria-expanded", "false"); b.setAttribute("aria-controls", "menu-dossier");
+    m.id = "menu-dossier"; m.setAttribute("role", "menu"); m.setAttribute("aria-label", "Dossier ouvert"); m.hidden = true;
+    pile.appendChild(m);
+    var ferme = function (rendre) { if (m.hidden) return; m.hidden = true; b.setAttribute("aria-expanded", "false"); if (rendre) b.focus(); };
+    var ligne = function (texte, sous, faire) {
+      var l = document.createElement("button");
+      l.type = "button"; l.tabIndex = -1; l.setAttribute("role", "menuitem"); l.innerHTML = "<span></span><small></small>";
+      l.firstChild.textContent = texte; l.lastChild.textContent = sous || "";
+      l.addEventListener("click", function () { ferme(true); faire(); });
+      m.appendChild(l);
+      return l;
+    };
+    b.addEventListener("click", function (e) {
+      if (!m.hidden) { ferme(false); return; }
+      var D = window.MiniDossiers, nom = D.client(), clavier = e.detail === 0;
+      var montre = function (l) {
+        m.textContent = "";
+        l.slice(0, 8).forEach(function (f) { var x = ligne(f.nomOutil || f.outil, f.libelle, function () { location.href = f.outil + "?fiche=" + encodeURIComponent(f.id); }); if (D.ficheOuverte() === f.id) x.setAttribute("aria-current", "page"); });
+        if (l.length) { var h = document.createElement("hr"); h.setAttribute("role", "separator"); m.appendChild(h); }
+        ligne(nom || D.dossierOuvert() ? "Autre dossier…" : "Ouvrir un dossier…", "", function () { D.ouvrirDossier(); });
+        if (nom || D.dossierOuvert()) ligne("Fermer le dossier", "", function () { D.fermeClient(); });
+        m.hidden = false; b.setAttribute("aria-expanded", "true");
+        if (clavier) m.querySelector("button").focus();
+      };
+      if (nom && document.body.classList.contains("menu-ferme")) D.liste({ dossier: nom }).then(montre, function () { montre([]); }); else montre([]);
+    });
+    b.addEventListener("keydown", function (e) { if (e.key === "ArrowDown" && m.hidden) { e.preventDefault(); e.stopPropagation(); b.click(); } });
+    pile.addEventListener("keydown", function (e) {
+      if (m.hidden) return;
+      if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); ferme(true); return; }
+      var l = [].slice.call(m.querySelectorAll("button")), i = l.indexOf(document.activeElement), pas = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+      if (pas) { e.preventDefault(); l[(i + pas + l.length) % l.length].focus(); }
+    });
+    document.addEventListener("pointerdown", function (e) { if (!pile.contains(e.target)) ferme(false); });
+    document.addEventListener("focusin", function (e) { if (!pile.contains(e.target)) ferme(false); });
   }
   function barrePage(contenu) {
     var barre = document.createElement("div"), titre = document.createElement("span");
@@ -3267,11 +3462,13 @@ window.MiniOutils = (function () {
     titre.className = "barre-page-titre"; titre.setAttribute("aria-hidden", "true");
     var h1 = contenu.querySelector("h1");
     titre.textContent = (document.title || "").split(" — ")[0] || (h1 ? h1.textContent.replace(/\.\s*$/, "") : "");
-    barre.appendChild(titre);
-    // Enregistrement ouvert (dossier — libellé), rempli par dossiers.js : toujours lisible à gauche de la barre.
-    var dossier = document.createElement("span");
+    // Enregistrement ouvert (dossier — libellé), rempli par dossiers.js : toujours lisible à gauche de la barre, sous le nom de l'outil.
+    var unique = barreUnique(), dossier = document.createElement(unique ? "button" : "span"), pile = barre;
     dossier.id = "barre-page-dossier"; dossier.hidden = true;
-    barre.appendChild(dossier);
+    if (unique) { pile = document.createElement("div"); pile.className = "titre-fenetre"; barre.appendChild(pile); }
+    pile.appendChild(titre);
+    pile.appendChild(dossier);
+    if (unique) menuDossier(dossier, pile);
     var main = contenu.querySelector("main"), hote = main || contenu;
     hote.insertBefore(barre, hote.firstChild);
     // La barre remonte dans la marge haute de la page, quelle qu'elle soit (32 px en général, 0 sur le wiki).
@@ -3739,10 +3936,17 @@ window.MiniOutils = (function () {
     document.addEventListener("input", function (e) { if (e.isTrusted && e.target.id && retapes.indexOf(e.target) === -1) { retapes.push(e.target); melange(); } });
     document.addEventListener("mini-outils-dossier-ouvert", function () { sansMelange = true; melange(); });
     document.addEventListener("mini-outils-vide", function () { retapes = []; });
+    // Ce qui vient encore de l'exemple, lu et remis avec les saisies (instantane et rappelle, dossiers.js) : après « Annuler », l'avertissement revient.
+    litExemple = function (e) {
+      if (!e) return { sansMelange: sansMelange, depot: depot, retapes: retapes.slice() };
+      sansMelange = e.sansMelange; depot = e.depot; retapes = e.retapes.slice();
+      majEtiquette(); melange();
+      if (pp) pp.hidden = etiquette.hidden;
+    };
     // Copie, mise de côté, PDF, classeur : l'outil le dit avant de laisser partir un montant qui tient encore de l'exemple.
     window.addEventListener("click", function (e) {
       var b = e.target.closest && e.target.closest("#copier, #copierNote, #empiler, [id^=pdf], #excel, .ba-vue:is(#ongletPdfMenu, #ongletExcelMenu) .ba-ligne");
-      if (!b || b.disabled || !e.isTrusted || !colores.length) return;
+      if (!b || b.disabled || !e.isTrusted && !parCommande || !colores.length) return;
       e.stopImmediatePropagation(); e.preventDefault();
       var l = colores.slice(), noms = l.map(nomChamp), copie = /^(copier|empiler)/.test(b.id);
       confirmer(l.length > 1 ? l.length + " champs portent encore l'exemple" : "Un champ porte encore l'exemple", noms.slice(0, 6).join(", ") + (noms.length > 6 ? " et " + (noms.length - 6) + " autres" : "") + ". Le résultat peut en dépendre : videz-" + (l.length > 1 ? "les" : "le") + " ou remplacez-" + (l.length > 1 ? "les" : "le") + " avant " + (copie ? "de copier" : "de faire le document") + ".", copie ? "Copier quand même" : "Continuer", function () { retapes = retapes.concat(l); melange(); b.click(); }, true);
@@ -4453,6 +4657,13 @@ window.MiniOutils = (function () {
     var x = " " + nomNu(a) + " ", y = " " + nomNu(b) + " ";
     return !!x.trim() && !!y.trim() && x.indexOf(y) === -1 && y.indexOf(x) === -1;
   }
+  // La comptabilité ouverte porte-t-elle sur une autre société que le dossier ouvert ? « inconnu » : un FEC
+  // ne porte qu'un SIREN, qui ne dit pas de quel client il vient. Dans les deux cas, rien n'est chargé d'office ; l'utilisateur choisit.
+  function autreClient(c) {
+    var D = window.MiniDossiers, n = c && D && D.client ? D.client() : "";
+    if (!n || c.siren && D.sirenClient() === c.siren) return "";
+    return !c.nom || /^SIREN /i.test(c.nom) || c.nom === (c.siren || "") ? "inconnu" : autreNom(n, c.nom) ? "autre" : "";
+  }
   function autreSociete(a, b) { return a.siren && b.siren ? a.siren !== b.siren : autreNom(a.nom, b.nom); }
   // La comptabilité ou l'exercice vient de changer dans le menu : l'outil affiché suit, avec l'accord de l'utilisateur s'il y a une saisie.
   function suitCompta() {
@@ -4464,7 +4675,7 @@ window.MiniOutils = (function () {
     if (comptaCharge) { setTimeout(suitCompta, 300); return; }
     var surPlace = COMPTA_SUR_PLACE.indexOf(page) !== -1;
     if (surPlace && comptaPosee && c.siren && comptaPosee.siren === c.siren) { poseCompta(); return; }
-    if (D && D.dossierOuvert && D.dossierOuvert()) { peintComptaIci(); return; }
+    if (D && D.dossierOuvert && D.dossierOuvert() || autreClient(c)) { peintComptaIci(); return; }
     // Même société, même exercice (FEC corrigé, N-1 ajouté) : remis dans l'outil sans recharger, le classement et les corrections restent.
     var meme = comptaPosee && c.siren && comptaPosee.siren === c.siren && comptaPosee.fin === c.exercices[c.exo].fin;
     if (meme && (outilIntact() || page !== "juridique-annuel.html")) { poseCompta(); return; }
@@ -4504,10 +4715,19 @@ window.MiniOutils = (function () {
       if (o && e.forme.value !== i.forme) ecritChamp(e.forme, i.forme);
     }
   }
+  // Nouveau calcul du client ouvert (dossiers.js) : son nom remplace celui de l'exemple. Un nom tapé reste.
+  function poseClient(nom) {
+    if (SANS_IDENTITE.indexOf(pageCourante()) !== -1) return;
+    var c = champsIdentite().nom;
+    if (!c || c.value === nom || c.value.trim() && !enExemple(c) && identitePosee[c.id] !== c.value) return;
+    ecritChamp(c, nom); identitePosee[c.id] = c.value;
+  }
   function ligneIdentite(c) {
     var z = $("identite-ici"), e = champsIdentite(), porte = e.nom ? e.nom.value.trim() : "", i = identiteDe(c), s = e.siren ? e.siren.value.replace(/\D/g, "") : "";
     if (z) z.remove();
-    if (!(s && i.siren ? s !== i.siren : autreNom(porte, i.nom))) return;
+    var autre = autreClient(c) === "autre";
+    if (autre && !window.MiniDossiers.dossierOuvert()) porte = window.MiniDossiers.client();
+    if (!autre && !(s && i.siren ? s !== i.siren : autreNom(porte, i.nom))) return;
     var repere = Array.prototype.filter.call(document.querySelectorAll("#contenu .grille, #contenu .panel"), function (x) { return !x.closest("dialog") && !x.classList.contains("reserve"); })[0];
     if (!repere) return;
     z = document.createElement("div"); z.id = "identite-ici"; z.className = "compta-ici"; z.setAttribute("role", "status");
@@ -4527,7 +4747,7 @@ window.MiniOutils = (function () {
     if (!c || SANS_IDENTITE.indexOf(page) !== -1 || !D || !D.outilPresent || !D.outilPresent() || !valeursDepart || document.body.classList.contains("espace-client")) return;
     var e = champsIdentite(), ex = document.querySelector(".pastille-exemple");
     if (!e.nom && !e.cloture) return;
-    if (D.dossierOuvert() || D.saisieModifiee()) { ligneIdentite(c); return; }
+    if (D.dossierOuvert() || D.saisieModifiee() || autreClient(c)) { ligneIdentite(c); return; }
     if ($("identite-ici")) $("identite-ici").remove();
     if (LIT_COMPTA.indexOf(page) === -1 && ex && !ex.hidden) videExemple();
     poseIdentite(c);
@@ -4653,13 +4873,14 @@ window.MiniOutils = (function () {
       repere.parentNode.insertBefore(z, repere);
     }
     // Outil à plusieurs sociétés : c'est lui qui la reprend, et qui écrit cet encart.
-    if (c && !comptaOccupe && suiteCompta) { suiteCompta(z, suitePrete, suiteAutre); return; }
+    if (c && !comptaOccupe && suiteCompta) { suiteCompta(z, suitePrete, suiteAutre || !!autreClient(c)); return; }
     var posee = !!c && (afficheSurPlace ? afficheSurPlace(c) : !!comptaPosee && comptaPosee.id === c.id && comptaPosee.exo === c.exo), exo = c ? c.nom + ", " + nomExercice(c, c.exo).toLowerCase() : "";
+    var autre = c && !posee && !comptaCharge ? autreClient(c) : "";
     z.className = "compta-ici" + (posee || comptaCharge ? " posee" : "");
     z.innerHTML = icone("dossier", 16) + "<p></p>";
     z.querySelector("p").textContent = comptaOccupe ? "Lecture de la comptabilité en cours…" :
       !c ? (comptaFermee ? "Comptabilité fermée : ce résultat reste affiché jusqu'à ce que vous quittiez la page." : "Aucune comptabilité ouverte. Un FEC ou une sauvegarde .cds ouvert ici suit d'un outil à l'autre.") :
-      (comptaCharge ? "Chargement de la comptabilité ouverte : " : posee ? "Depuis la comptabilité ouverte : " : "Comptabilité ouverte, non chargée ici : ") + exo + ".";
+      (comptaCharge ? "Chargement de la comptabilité ouverte : " : posee ? "Depuis la comptabilité ouverte : " : "Comptabilité ouverte, non chargée ici : ") + exo + "." + (autre ? " Le dossier ouvert est « " + window.MiniDossiers.client() + " »." : "");
     // Navigateur : pas d'encart « FEC lu », et pas de menu dans la fenêtre à part ; la date et l'heure du fichier sont dites ici.
     if (posee && !comptaOccupe && pageCourante() === "navigateur-fec.html" && c.exercices[c.exo].quand) {
       z.querySelector("p").insertAdjacentHTML("beforeend", " " + pastilleHeure(horodatage(c.exercices[c.exo].quand), c.type === "cds" ? DIT_CDS : DIT_FEC));
@@ -4672,15 +4893,28 @@ window.MiniOutils = (function () {
     }
     if (comptaOccupe || comptaCharge || posee) return;
     var b = document.createElement("button");
-    b.type = "button"; b.className = "btn ghost"; b.textContent = c ? "Charger la comptabilité ouverte" : "Ouvrir une comptabilité";
+    b.type = "button"; b.className = "btn ghost"; b.textContent = autre === "autre" ? "Passer à " + c.nom : autre ? "Charger dans " + window.MiniDossiers.client() : c ? "Charger la comptabilité ouverte" : "Ouvrir une comptabilité";
     b.addEventListener("click", function () {
       if (!c) { $("compta-fichier").click(); return; }
+      if (autre === "autre") { passeACompta(c); return; }
+      if (autre) window.MiniDossiers.sirenClient(c.siren);   // c'est bien la sienne : les outils suivants la chargent
       // Dossier rouvert : le fichier s'y ajoute comme avant. Le Juridique annuel, lui, remplace des montants saisis.
       var rouvert = window.MiniDossiers && window.MiniDossiers.dossierOuvert && window.MiniDossiers.dossierOuvert() && pageCourante() !== "juridique-annuel.html";
       if (outilIntact() || rouvert || COMPTA_SUR_PLACE.indexOf(pageCourante()) !== -1) poseCompta();
       else confirmer("Charger la comptabilité ouverte ?", "Les données affichées dans cet outil seront remplacées par " + exo + ".", "Charger", poseCompta, true);
     });
     z.appendChild(b);
+    if (autre !== "inconnu") return;
+    var b2 = document.createElement("button");
+    b2.type = "button"; b2.className = "btn ghost"; b2.textContent = "Passer à " + c.nom;
+    b2.addEventListener("click", function () { passeACompta(c); });
+    z.appendChild(b2);
+  }
+  // Autre société que le dossier ouvert : il se ferme, l'outil repart à neuf et la reçoit. La saisie est gardée sous son client avant de le fermer.
+  function passeACompta(c) {
+    var D = window.MiniDossiers, passe = function () { D.oublieEntree(); D.fermerDossier(); location.reload(); };
+    if (D.saisieModifiee()) confirmer("Passer à " + c.nom + " ?", "Le dossier « " + (D.client() || D.dossierOuvert()) + " » se ferme. La saisie non sauvegardée restera proposée.", "Passer", passe);
+    else passe();
   }
 
   // --- Dans le menu ---
@@ -4788,7 +5022,7 @@ window.MiniOutils = (function () {
       var D = window.MiniDossiers;
       if ((!D || D.pret && !D.pret()) && $("reinit") && essais++ < 30) { setTimeout(attend, 100); return; }
       if (demande) { suitePrete = true; peintComptaIci(); return; }
-      if (D && D.dossierOuvert && D.dossierOuvert() || comptaTouche && !outilIntact()) peintComptaIci(); else poseCompta();
+      if (D && D.dossierOuvert && D.dossierOuvert() || comptaTouche && !outilIntact() || autreClient(comptaOuverte() || {})) peintComptaIci(); else poseCompta();
     })();
   }
   // Relevé avant que les autres scripts ne consomment ces marques.
@@ -6257,11 +6491,11 @@ window.MiniOutils = (function () {
   // champ, seulement avec un compte connecté. Rien n'est envoyé.
   var fichesPoste = [];
   function chargeFiches(fait) {
-    if (!compteConnecte()) { fichesPoste = []; return; }
+    if (!compteConnecte()) { fichesPoste = []; fait(); return; }
     demandeDossiers(function () {
       window.MiniDossiers.toutes().then(function (l) {
         fichesPoste = l.map(function (f) {
-          return { titre: f.libelle || f.nomOutil || f.outil, sous: (f.dossier || "Sans dossier") + (f.libelle ? ", " + (f.nomOutil || f.outil) : ""), outil: f.nomOutil || f.outil, adresse: f.outil + "?fiche=" + encodeURIComponent(f.id), nom: f.dossier + " " + (f.libelle || "") };
+          return { client: f.dossier || "", dossier: f.dossier || "Sans dossier", libelle: f.libelle || "", titre: f.libelle || f.nomOutil || f.outil, sous: (f.dossier || "Sans dossier") + (f.libelle ? ", " + (f.nomOutil || f.outil) : ""), outil: f.nomOutil || f.outil, adresse: f.outil + "?fiche=" + encodeURIComponent(f.id), nom: f.dossier + " " + (f.libelle || "") };
         });
         fait();
       }, function () {});
@@ -6275,6 +6509,90 @@ window.MiniOutils = (function () {
       var nom = simple(f.nom), tout = nom + " " + simple(f.outil);
       return mots.some(function (m) { return nom.indexOf(m) !== -1; }) && mots.every(function (m) { return tout.indexOf(m) !== -1; });
     }).slice(0, max);
+  }
+
+  // ---------- Dossiers récents (1.270.0) ----------
+  // En haut du menu de gauche, avec un compte connecté : les quatre derniers dossiers et, déplié, le dossier ouvert dans cette
+  // fenêtre (MiniDossiers.client). Le contenu vient du poste ; sa dernière version est gardée pour la fenêtre, pour s'afficher d'un coup.
+  // Un clic déplie ; « Ouvrir ce dossier » le choisit. Réglages : « Masquer les dossiers récents ».
+  var CLE_RECENTS = "fil-ariane-recents", CLE_SANS_RECENTS = "fil-ariane-recents-masques", recents = [], deplie = null, MAX_RECENTS = 6;
+  function clientOuvert() { try { return compteConnecte() && (JSON.parse(sessionStorage.getItem("fil-ariane-client") || "null") || {}).nom || ""; } catch (e) { return ""; } }
+  function peintRecents() {
+    var z = $("dossiers-recents"), r = $("entree-recents"), masque = localStorage.getItem(CLE_SANS_RECENTS) === "1", ouvert = clientOuvert();
+    if (!z) return;
+    r.querySelector(".lib").textContent = masque ? "Afficher les dossiers récents" : "Masquer les dossiers récents";
+    z.hidden = masque || !compteConnecte() || !recents.length;
+    var focus = z.contains(document.activeElement) ? document.activeElement.getAttribute("data-recent") : "";
+    z.textContent = "";
+    if (z.hidden) return;
+    var D = window.MiniDossiers, fiche = D && D.ficheOuverte ? D.ficheOuverte() : "", page = location.pathname.split("/").pop();
+    z.innerHTML = '<div class="recents-titre"><span>Dossiers récents</span><a href="dossiers.html">Tous</a></div>';
+    var voir = deplie === null ? ouvert : deplie;
+    var ligne = function (tag, classe, cle, texte, sous) {
+      var l = document.createElement(tag);
+      l.className = "recent " + classe; l.setAttribute("data-recent", cle); l.title = texte + (sous ? " — " + sous : "");
+      l.innerHTML = "<span></span><small></small>"; l.firstChild.textContent = texte; l.lastChild.textContent = sous || "";
+      if (tag === "button") l.type = "button";
+      z.appendChild(l);
+      return l;
+    };
+    recents.forEach(function (c) {
+      var b = ligne("button", "recent-client" + (c.nom === ouvert ? " ouvert" : ""), "c:" + c.nom, c.nom, String(c.n)), la = c.nom === voir;
+      b.insertAdjacentHTML("afterbegin", icone("dossier", 15));
+      b.title = c.nom; b.setAttribute("aria-expanded", String(la));
+      b.setAttribute("aria-label", c.nom + ", " + c.n + (c.n > 1 ? " enregistrements" : " enregistrement") + (c.nom === ouvert ? ", dossier ouvert" : ""));
+      b.addEventListener("click", function () { deplie = la ? "" : c.nom; peintRecents(); });
+      if (!la) return;
+      if (c.nom !== ouvert) ligne("button", "recent-fiche recent-ouvrir", "o:" + c.nom, "Ouvrir ce dossier", "").addEventListener("click", function () { deplie = null; demandeDossiers(function () { window.MiniDossiers.ouvreClient(c.nom); }); });
+      c.fiches.slice(0, MAX_RECENTS).forEach(function (f) {
+        var double = c.fiches.filter(function (x) { return x.outil === f.outil; }).length > 1;
+        var a = ligne("a", "recent-fiche", "f:" + f.id, f.nomOutil || f.outil, double ? f.libelle : "");
+        a.href = f.outil + "?fiche=" + encodeURIComponent(f.id); a.title = (f.nomOutil || f.outil) + (f.libelle ? " — " + f.libelle : "");
+        if (fiche === f.id && f.outil === page) a.setAttribute("aria-current", "page");
+      });
+      if (c.n > MAX_RECENTS) {
+        var t = ligne("a", "recent-fiche recent-tout", "t:" + c.nom, "Voir tout", "");
+        t.href = "dossiers.html"; t.addEventListener("click", function () { try { sessionStorage.setItem("fil-ariane-dossier-vu", c.nom); } catch (e) {} });
+      }
+    });
+    if (focus) Array.prototype.forEach.call(z.querySelectorAll("[data-recent]"), function (e) { if (e.getAttribute("data-recent") === focus) e.focus(); });
+  }
+  function litRecents() {
+    var D = window.MiniDossiers;
+    if (!D || !compteConnecte()) { recents = []; try { sessionStorage.removeItem(CLE_RECENTS); } catch (e) {} peintRecents(); return; }
+    D.toutes().then(function (l) {
+      var par = {}, noms = [], ouvert = clientOuvert();
+      l.forEach(function (f) {
+        if (!f.dossier) return;
+        if (!par[f.dossier]) { par[f.dossier] = { nom: f.dossier, n: 0, fiches: [] }; noms.push(f.dossier); }
+        var c = par[f.dossier]; c.n++;
+        if (c.fiches.length < MAX_RECENTS + 1) c.fiches.push({ id: f.id, outil: f.outil, nomOutil: f.nomOutil, libelle: f.libelle || "" });
+      });
+      var garde = noms.slice(0, 4);
+      if (ouvert && par[ouvert] && garde.indexOf(ouvert) === -1) garde[3] = ouvert;
+      recents = garde.map(function (n) { return par[n]; });
+      try { sessionStorage.setItem(CLE_RECENTS, JSON.stringify(recents)); } catch (e) {}
+      peintRecents();
+    }, function () {});
+  }
+  function dossiersRecents() {
+    if (DANS_PANNEAU || !$("dossiers-recents")) return;
+    try { recents = compteConnecte() && JSON.parse(sessionStorage.getItem(CLE_RECENTS) || "null") || []; } catch (e) {}
+    peintRecents();
+    $("entree-recents").addEventListener("click", function () {
+      if (localStorage.getItem(CLE_SANS_RECENTS) === "1") localStorage.removeItem(CLE_SANS_RECENTS); else localStorage.setItem(CLE_SANS_RECENTS, "1");
+      peintRecents();
+    });
+    // Flèches haut et bas d'une ligne à l'autre ; droite déplie, gauche replie, comme dans le reste du menu.
+    $("dossiers-recents").addEventListener("keydown", function (e) {
+      var l = [].slice.call(this.querySelectorAll(".recent")), i = l.indexOf(e.target), pas = e.key === "ArrowDown" ? 1 : e.key === "ArrowUp" ? -1 : 0;
+      if (i < 0 || e.ctrlKey || e.metaKey || e.altKey) return;
+      if (pas && l[i + pas]) { e.preventDefault(); e.stopPropagation(); l[i + pas].focus(); }
+      else if (/Left|Right/.test(e.key) && e.target.hasAttribute("aria-expanded") && (e.target.getAttribute("aria-expanded") === "true") !== (e.key === "ArrowRight")) { e.preventDefault(); e.stopPropagation(); e.target.click(); }
+    });
+    ["fil-ariane-client", "mini-outils-fiches", "fil-ariane-compte-affiche"].forEach(function (t) { document.addEventListener(t, litRecents); });
+    window.addEventListener("focus", function () { if (window.MiniDossiers) litRecents(); });
+    if (compteConnecte()) window.addEventListener("load", function () { setTimeout(function () { demandeDossiers(litRecents); }, 300); });
   }
 
   // Dernier outil utilisé dans l'application installée, son dossier ouvert et la hauteur de la page : gardés sur ce poste, rouverts au
@@ -6320,6 +6638,7 @@ window.MiniOutils = (function () {
   saisieChamps();
   calendrier();
   menu();
+  dossiersRecents();
   menuIci();
   avisMobile();
   if (!DANS_PANNEAU) nouveautes();
@@ -6673,7 +6992,7 @@ window.MiniOutils = (function () {
            decale: decale, dateFr: dateFr, copierTexte: copierTexte, pressePapiers: pressePapiers, fete: fete, tempsGagne: tempsGagne, verifieVersion: verifieVersion, rendre: rendre, texteACopier: texteACopier, texteLignes: texteLignes, brancher: brancher,
            annuaire: annuaire, entrepriseParSiren: entrepriseParSiren, sirenValide: sirenLuhn, sigleForme: sigleForme, avecForme: avecForme,
            envoieScanner: envoieScanner, outilsFec: outilsFec, ouvreAvecFec: ouvreAvecFec, fichierExercice: fichierExercice, fenetreLocal: fenetreLocal, brancheLocal: brancheLocal, aLaLigne: aLaLigne, afficheNote: afficheNote, calculs: calculs,
-           ligneNouveauCompte: ligneNouveauCompte, litNouveauxComptes: litNouveauxComptes, comptaAffichee: comptaAffichee, montreVoile: montreVoile, cacheVoile: cacheVoile, navigateurAPart: navigateurAPart, comptaOuverte: comptaOuverte, fichiersCompta: fichiersCompta, suitComptabilite: suitComptabilite, comptaReprise: comptaReprise, exerciceCompta: exerciceCompta, chargeExerciceCompta: chargeExerciceCompta, comptaSurPlace: comptaSurPlace, ligneCompta: peintComptaIci, TRACE_COMPTE: TRACE_COMPTE, pastilleCompte: pastilleCompte, figureCompte: figureCompte, avatar: avatar, AVATARS: AVATARS, pastille: pastille, couleurCompte: couleurCompte, PALETTE: PALETTE, touches: touches, notifie: notifie, annulable: annulable, porteSaisies: porteSaisies, suisTable: suisTable, noteDernierOutil: noteDernierOutil, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, menuIci: menuIci, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, naviguerFec: naviguerFec, naviguerEcriture: naviguerEcriture, fichiersTransmis: fichiersTransmis, ficheImpression: ficheImpression, feuilleImpression: feuilleImpression, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
+           ligneNouveauCompte: ligneNouveauCompte, litNouveauxComptes: litNouveauxComptes, comptaAffichee: comptaAffichee, montreVoile: montreVoile, cacheVoile: cacheVoile, navigateurAPart: navigateurAPart, comptaOuverte: comptaOuverte, fichiersCompta: fichiersCompta, suitComptabilite: suitComptabilite, comptaReprise: comptaReprise, exerciceCompta: exerciceCompta, chargeExerciceCompta: chargeExerciceCompta, comptaSurPlace: comptaSurPlace, ligneCompta: peintComptaIci, TRACE_COMPTE: TRACE_COMPTE, pastilleCompte: pastilleCompte, figureCompte: figureCompte, avatar: avatar, AVATARS: AVATARS, pastille: pastille, couleurCompte: couleurCompte, PALETTE: PALETTE, touches: touches, notifie: notifie, annulable: annulable, exemple: function (e) { return litExemple ? litExemple(e) : null; }, annulationPrete: function () { return !!retour; }, porteSaisies: porteSaisies, suisTable: suisTable, noteDernierOutil: noteDernierOutil, poseClient: poseClient, autreNom: autreNom, autreClient: autreClient, annonceReprise: annonceReprise, repris: function () { return repris; }, icone: icone, lignesFichier: lignesFichier, TRACES: TRACES, boutonInfo: boutonInfo, pisteCalcul: pisteCalcul, navigationFleches: navigationFleches, menuIci: menuIci, detailPistes: detailPistes, annexePistes: annexePistes, bulleSur: bulleSur, cacheBulleInfo: cacheBulleInfo, confirmer: confirmer, barreActions: barreActions, outilPage: outilPage, compteConnecte: compteConnecte, etatDossier: etatDossier, naviguerFec: naviguerFec, naviguerEcriture: naviguerEcriture, fichiersTransmis: fichiersTransmis, ficheImpression: ficheImpression, feuilleImpression: feuilleImpression, etatPage: function () { return etatDeLaPage; }, valeursDepart: function () { return valeursDepart; },
            // Outils PRO : { cle (nom de la page sans « .html », utilisé dans la table « acces »), nom, fichier }.
            // Le wiki et ses fiches comptent pour un seul accès ; ses autres pages PRO (Bibliothèque de mails) ont le leur.
            outilsPro: OUTILS.concat(ANALYSE, FEC_OUTIL, REFERENTIEL, WIKI_OUTIL, WIKI.filter(function (o) { return o.fichier !== "wiki.html"; })).filter(function (o) { return o.pro; }).map(function (o) {

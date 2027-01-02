@@ -111,9 +111,9 @@ Une ligne par proposition montrée à Simon. Il sert à ne pas reproposer ce qui
 | 02/01/2027 | tout le site | 31 | Mac : une mise à jour ne recharge plus la page pendant la lecture | accepté | — | publié (1.268.0) |
 | 02/01/2027 | tout le site | 32 | Mac : l’application rouvre le dernier outil utilisé, au même endroit | accepté | — | publié (1.268.0) |
 | 02/01/2027 | `dossiers.html` | 33 | Mac : « Déplacer vers… » et annulation d’une réunion de dossiers | accepté | — | publié (1.268.0) |
-| 02/01/2027 | tout le site | 41 | Mac : une seule barre sur tous les outils, le dossier en sous-titre | en attente | — | — |
-| 02/01/2027 | tout le site | 42 | Mac : le client reste ouvert d’un outil à l’autre, dossiers récents au menu | en attente | — | — |
-| 02/01/2027 | tout le site | 43 | Mac : ⌘K trouve d’abord le client | en attente | — | — |
+| 02/01/2027 | tout le site | 41 | Mac : une seule barre sur tous les outils, le dossier en sous-titre | accepté | — | publié (1.270.0) |
+| 02/01/2027 | tout le site | 42 | Mac : le client reste ouvert d’un outil à l’autre, dossiers récents au menu | accepté | — | publié (1.270.0) |
+| 02/01/2027 | tout le site | 43 | Mac : ⌘K trouve d’abord le client | accepté | — | publié (1.271.0) |
 | 02/01/2027 | `dossiers.html` | 51 | Mac : copie automatique des dossiers dans un dossier choisi | accepté | — | publié (1.268.0) |
 | 02/01/2027 | `dossiers.html` | 52 | Mac : Mes dossiers en deux volets | accepté | — | publié (1.268.0) |
-| 02/01/2027 | tout le site | 53 | Mac : annuler et rétablir pas à pas | en attente | — | — |
+| 02/01/2027 | tout le site | 53 | Mac : annuler et rétablir pas à pas | accepté | — | publié (1.272.0) |
