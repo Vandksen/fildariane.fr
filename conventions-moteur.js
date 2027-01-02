@@ -344,7 +344,7 @@
     var T = "JournalCode\tJournalLib\tEcritureNum\tEcritureDate\tCompteNum\tCompteLib\tCompAuxNum\tCompAuxLib\tPieceRef\tPieceDate\tEcritureLib\tDebit\tCredit\tEcritureLet\tDateLet\tValidDate\tMontantdevise\tIdevise";
     var fabrique = function (an, n) {
       var l = [T], num = 0, e = function (j, mmjj, lib, piece, cs) { num++; cs.forEach(function (c) { l.push([j, j, num, an + mmjj, c[0], c[1], c[4] || "", c[5] || "", piece, an + mmjj, lib, c[2] || 0, c[3] || 0, "", "", an + mmjj, "", ""].join("\t")); }); }, deux = function (k) { return ("0" + k).slice(-2); };
-      e("AN", "0101", "A nouveau", "", [["512000", "Banque", 42500], ["455100", "C/C Claire MARCHAL", 0, n ? 18500 : 15000], ["455200", "C/C Paul MARCHAL", 0, 2000], ["101000", "Capital", 0, n ? 22000 : 25500]]);
+      e("AN", "0101", "A nouveau", "", [["512000", "Banque", 42500], ["455100", "C/C Claire MARCHAL", 0, 18500], ["455200", "C/C Paul MARCHAL", 0, 2000], ["101000", "Capital", 0, 22000]]);
       for (var m = 1; m <= 12; m++) {
         var j = deux(m), loyer = n ? 1500 : 1450;
         e("ACH", j + "02", "SCI TILLEULS LOYER " + j, "A-" + j + "1", [["613200", "Locations immobilières", loyer], ["445660", "TVA déductible", loyer * .2], ["401000", "Fournisseurs", 0, loyer * 1.2, "FTIL", "SCI LES TILLEULS"]]);
