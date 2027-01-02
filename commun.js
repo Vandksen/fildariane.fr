@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.274.0";
+  var VERSION = "1.274.1";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -6944,6 +6944,8 @@ window.MiniOutils = (function () {
       lien: ["mode-emploi.html#pdf", "En savoir plus"] },
     // Inutile quand une comptabilité est déjà ouverte.
     { cle: "comptabilite", titre: "Un fichier, <em>plusieurs outils</em>",
+      image: "images/formation-comptabilite.webp", alt: "Tableau en bleu : Bacchus saute de son char vers Ariane, suivi de tout son cortège.",
+      credit: "Tableau de Titien, «\u00a0Bacchus et Ariane\u00a0», 1520-1523, teinté en bleu.",
       si: function (page) { return !comptaOuverte() && LIT_CDS.concat(LIT_FEC, RECOIT_FEC, COMPTA_A_LA_DEMANDE).indexOf(page) !== -1; },
       texte: "<p>Ouvrez le fichier une fois : les outils qui lisent une comptabilité s'en servent ensuite, sans le redemander.</p>" +
         "<ul><li><strong>Ouvrir :</strong> en bas du menu, « Ouvrir une comptabilité ».</li>" +
@@ -6952,6 +6954,8 @@ window.MiniOutils = (function () {
       lien: ["mode-emploi.html#donnees", "En savoir plus"] },
     // Seulement si la page affiche au moins un montant à piste de calcul.
     { cle: "piste", titre: "D'où vient <em>ce montant</em> ?",
+      image: "images/formation-piste.webp", alt: "Tableau en bleu : Psyché, assise, entrouvre une boîte pour regarder dedans.",
+      credit: "Tableau de John William Waterhouse, «\u00a0Psyché ouvrant la boîte dorée\u00a0», 1903, teinté en bleu.",
       si: function () { return Array.prototype.some.call(document.querySelectorAll(".a-piste"), function (e) { return e.offsetParent !== null; }); },
       texte: "<p>La piste de calcul montre comment un montant est obtenu, ligne par ligne, avec les vrais chiffres.</p>" +
         "<ul><li><strong>Voir :</strong> laissez la souris sur un montant calculé.</li>" +
@@ -6959,6 +6963,8 @@ window.MiniOutils = (function () {
         "<li><strong>Reprendre :</strong> « Copier le calcul ».</li></ul>",
       lien: ["aide.html#piste-de-calcul", "En savoir plus"] },
     { cle: "annuler", titre: "Une erreur ? <em>Annulez</em>",
+      image: "images/formation-annuler.webp", alt: "Tableau en bleu : Pénélope à son métier à tisser, coupant un fil entre ses dents, pendant que les prétendants l'appellent.",
+      credit: "Tableau de John William Waterhouse, «\u00a0Pénélope et les prétendants\u00a0», 1912, teinté en bleu.",
       texte: "<p>Outil vidé, ligne retirée, import fait trop vite : vos saisies se retrouvent.</p>" +
         "<ul><li><strong>Comment :</strong> « Annuler » dans le message en bas de l'écran, ou Ctrl+Z (⌘Z sur Mac).</li>" +
         "<li><strong>Quand :</strong> tout de suite, avant de retaper quelque chose.</li></ul>",
