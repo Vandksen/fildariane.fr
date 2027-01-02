@@ -11,6 +11,7 @@
 <title>Minotaure — Le Fil d’Ariane</title>
 <link rel="canonical" href="https://fildariane.fr/minotaure.html">
 <link rel="stylesheet" href="commun.css">
+<link rel="stylesheet" href="minotaure-presentation.css">
 <link rel="preload" href="polices/inter-tight-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="polices/jetbrains-mono-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="polices/instrument-serif-italique-latin.woff2" as="font" type="font/woff2" crossorigin>
@@ -324,7 +325,8 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
         <div class="actions">
           <span class="etat" id="etatRevue" role="status"></span>
           <button class="btn ghost" id="exportExcel" type="button" disabled>Excel</button>
-          <button class="btn" id="exportPdf" type="button" disabled>PDF de contrôle</button>
+          <button class="btn ghost" id="exportPdf" type="button" disabled>PDF de contrôle</button>
+          <button class="btn" id="presenterPoints" type="button" aria-haspopup="dialog" disabled>Présenter les points</button>
         </div>
       </div>
       <div class="bandeau-provisoire" id="bandeauProvisoire" hidden>
@@ -446,6 +448,16 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
   </div>
 </main>
 
+<dialog class="fenetre mp-choix" id="choixPoints" aria-labelledby="choixTitre">
+  <div class="fenetre-corps">
+    <div class="mp-choix-tete"><div><h2 id="choixTitre">Présenter les points</h2><p class="aide-bloc">Pour chaque point : l'écriture, la règle de contrôle et la règle de droit. Choisissez les contrôles à montrer.</p></div>
+      <button type="button" class="fermer" id="choixFermer" aria-label="Fermer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+    <label class="filtre-bascule"><input type="checkbox" class="bascule" role="switch" id="choixTraites"> Montrer aussi les points traités</label>
+    <div class="mp-choix-liste" id="choixListe"></div>
+    <div class="mp-choix-pied"><p id="choixEtat" role="status"></p><button type="button" class="btn ghost" id="justifPdf">PDF de justification</button><button type="button" class="btn" id="choixLance">Présenter</button></div>
+  </div>
+</dialog>
+
 <dialog class="presentation" id="presentation" aria-labelledby="minoTitre">
   <button type="button" class="mino-croix" id="minoCroix" aria-label="Fermer la présentation"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
   <span class="mino-temps" id="minoTemps" aria-hidden="true"></span>
@@ -478,6 +490,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
 <script src="minotaure-demo.js"></script>
 <script src="pdf.js"></script>
 <script src="docx.js"></script>
+<script src="minotaure-presentation.js"></script>
 <script>
 (function () {
   "use strict";
@@ -488,7 +501,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
   var EMPREINTE = "ee4fa70cfb2764c20c1596f700b0e92ddf389937a49a5927b7bb3d4e71deaef4";
   var LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
   var G = null, CAT = null, calcules = {}, fiches = {};
-  var brut = null, brutN1 = null, resultat = null, attente = null;
+  var brut = null, brutN1 = null, resultat = null, attente = null, lues = [];
   var STATUTS = { non_conforme: "À corriger", alerte: "À vérifier", amelioration: "À améliorer", traite: "Traité", conforme: "Conforme", a_verifier: "Pièce à vérifier", info: "Information", a_la_cloture: "À la clôture", sans_objet: "Sans objet", non_evalue: "Non évalué", a_mener: "À vérifier à la main", anomalie: "Anomalie", non_verifie: "Non vérifié" };
   var TYPES = { commercial: "société commerciale ou artisanale", bnc: "profession libérale (BNC)", sci: "SCI", holding: "holding" };
 
@@ -655,6 +668,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     var detecte = detecteMode(lu), mode = $("modeTenue").value === "auto" ? detecte : $("modeTenue").value;
     var prec = brutN1 ? G.lire(brutN1.texte, brutN1.nom, brutN1.code) : null;
     if (prec && prec.erreur) { $("etatN1").textContent = "FEC N-1 : " + prec.erreur; prec = null; }
+    lues = lu.lignes || [];   // écritures entières, pour la présentation des points
     resultat = G.analyser(lu, { type: $("typeDossier").value, mode: mode, seuils: CAT.seuils, plan: CAT.plan, precedent: prec, arrete: choisitArrete(lu) });
     if (resultat.erreur) { $("etatLecture").textContent = resultat.erreur; resultat = null; affiche(); dessineRapport(); dessineLecture(); return; }
     var nTva = detecteTva(lu), choixTva = $("tvaDossier").value, sansTva = choixTva === "sans" || (choixTva === "auto" && !nTva);
@@ -819,6 +833,8 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     var z = $("revue"), garde = Array.prototype.map.call(z.querySelectorAll("details.ctl[open]"), function (d) { return d.id; });
     z.textContent = ""; ordre = []; ouvertParParcours = null; compteurs(); bandeau(); resumeDepot();
     $("exportExcel").disabled = $("exportPdf").disabled = !resultat;
+    coches = null;
+    $("justifPdf").disabled = $("presenterPoints").disabled = !resultat || !resultat.resultats.some(function (r) { return r.anomalies.length; });
     if (!resultat) { $("etatRevue").textContent = ""; etatParcours(); z.appendChild(el("p", "vide-revue", "Ouvrez une comptabilité dans le menu pour lancer les contrôles.")); return; }
     var l = visibles();
     $("etatRevue").textContent = l.length + (l.length > 1 ? " contrôles affichés" : " contrôle affiché");
@@ -1597,6 +1613,79 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     if (suivi.passages.length) { f.section("Journal des passages"); suivi.passages.forEach(function (p) { f.paragraphe(moment(p.quand) + " : " + p.fichier + ", exercice du " + p.debut + " au " + p.cloture + (p.arrete ? ", contrôle provisoire au " + p.arrete : "") + ", " + p.points[0] + " à corriger, " + p.points[1] + " à vérifier, " + p.points[2] + " à améliorer, contrôles version " + p.moteur + ".", { taille: 8, avant: 12 }); }); }
     f.texte("Document interne. Il décrit les vérifications faites par calcul sur le FEC ; il ne remplace ni les pièces à vérifier, ni les contrôles à la main.");
     f.telecharger(nomExport("pdf").replace("Minotaure - ", "Minotaure - Rapport de passage - "));
+  });
+
+  // ---------- Présentation des points relevés, et PDF de justification (minotaure-presentation.js) ----------
+  var coches = null, parEcriture = null, parLigne = null;
+  function cleEcriture(l) { return [l.journal, l.num || l.piece, l.date].join("|"); }
+  function indexe() {
+    if (parLigne && parLigne.de === lues) return;
+    parEcriture = new Map(); parLigne = new Map(); parLigne.de = lues;
+    lues.forEach(function (l) { var k = cleEcriture(l); if (!parEcriture.has(k)) parEcriture.set(k, []); parEcriture.get(k).push(l); parLigne.set(Number(l.ligne), l); });
+  }
+  function montree(l, cite) { return { ligne: Number(l.ligne), numero: l.compte, compte: l.compte + (l.aux ? " " + l.aux : ""), nom: l.auxLib || l.compteLib || "", date: typeof l.date === "number" ? G.dateFr(l.date) : String(l.date || ""), piece: l.piece || "", libelle: l.libelle || "", debit: l.debit || 0, credit: l.credit || 0, cite: cite }; }
+  // Jusqu'à trois écritures : chacune est montrée entière. Au-delà : seulement les lignes relevées.
+  function pointPresente(a) {
+    var cites = {}, E = [], vues = {}, L = [];
+    a.lignes.forEach(function (x) { var l = parLigne.get(Number(x.ligne)); if (!l) return; L.push(l); cites[l.ligne] = 1; var k = cleEcriture(l); if (!vues[k]) { vues[k] = 1; E.push(k); } });
+    var p = { sujet: a.sujet, probleme: a.probleme, importance: a.importance, montant: a.montant, calcul: a.piste && (a.piste.lignes || a.piste.texte) ? a.piste : null, ecritures: [], liste: null, nb: a.nbLignes || L.length, traite: !!suivi.traites[a.id], note: suivi.notes[a.id] || "" };
+    if (E.length && E.length <= 3 && p.nb <= L.length) p.ecritures = E.map(function (k) {
+      var T = parEcriture.get(k), t = T[0], max = 14, g = T.length <= max ? T : T.filter(function (l) { return cites[l.ligne]; }).concat(T.filter(function (l) { return !cites[l.ligne]; })).slice(0, max);
+      return { titre: "Écriture " + t.journal + (t.num ? " n° " + t.num : "") + " du " + G.dateFr(t.date) + (t.piece ? ", pièce " + t.piece : ""), lignes: g.map(function (l) { return montree(l, !!cites[l.ligne]); }), reste: T.length - g.length };
+    }); else if (L.length) p.liste = L.map(function (l) { return montree(l, true); });
+    return p;
+  }
+  function groupesPresentables() {
+    var tr = $("choixTraites").checked;
+    return trieGroupes(elements().filter(function (e) { return e.r && e.r.anomalies.length; }).map(function (e) {
+      var l = e.r.anomalies.filter(function (a) { return tr || !suivi.traites[a.id]; }).sort(function (a, b) { return RANG[a.importance] - RANG[b.importance] || Math.abs(b.montant || 0) - Math.abs(a.montant || 0); });
+      return l.length ? { e: e, l: l, importance: l[0].importance } : null;
+    }).filter(Boolean));
+  }
+  function trieGroupes(l) { return l.map(function (g, i) { g.i = i; return g; }).sort(function (a, b) { return RANG[a.importance] - RANG[b.importance] || Math.abs(b.l[0].montant || 0) - Math.abs(a.l[0].montant || 0) || a.i - b.i; }); }
+  function choisis() { return groupesPresentables().filter(function (g) { return coches[g.e.c.id]; }); }
+  function donneesPoints() {
+    indexe(); var ex = resultat.exercice;
+    return { nom: $("dossier").value.trim() || (brut.exemple ? "Exemple fictif" : ""), fichier: brut.nom, exercice: G.dateFr(ex.debut) + " au " + G.dateFr(ex.cloture), provisoire: !!resultat.provisoire, groupes: choisis().map(function (g) {
+      var c = g.e.c, k = calcules[c.id] || {};
+      return { id: c.id, titre: c.titre, importance: g.importance, cycle: c.cycle || c.theme, controle: k.fait || c.regle, regle: c.regle, pourquoi: c.raison, reference: c.reference, piece: g.e.r.piece || "", points: g.l.map(pointPresente) };
+    }) };
+  }
+  function etatChoix() {
+    var l = choisis(), n = l.reduce(function (t, g) { return t + g.l.length; }, 0);
+    $("choixEtat").textContent = n ? n + (n > 1 ? " points choisis" : " point choisi") : "Aucun point choisi.";
+    $("choixLance").disabled = $("justifPdf").disabled = !n;
+  }
+  function dessineChoix() {
+    var z = $("choixListe"), G_ = groupesPresentables(); z.textContent = "";
+    ["Rouge", "Jaune", "Vert"].forEach(function (i) {
+      var l = G_.filter(function (g) { return g.importance === i; }); if (!l.length) return;
+      var boites = [], ligne = function (classe, texte, droite) { var b = el("label", classe), c = el("input"); c.type = "checkbox"; b.appendChild(c); b.appendChild(el("span", "", texte)); b.appendChild(el("small", "", droite)); z.appendChild(b); return c; };
+      var tete = ligne("groupe", STATUTS[DIT[RANG[i]]], l.length + (l.length > 1 ? " contrôles" : " contrôle"));
+      var maj = function () { var n = boites.filter(function (b) { return b.checked; }).length; tete.checked = n === boites.length; tete.indeterminate = n > 0 && n < boites.length; };
+      l.forEach(function (g) { var id = g.e.c.id, c = ligne("", g.e.c.titre, g.l.length + (g.l.length > 1 ? " points" : " point")); c.checked = !!coches[id]; boites.push(c); c.addEventListener("change", function () { coches[id] = c.checked; maj(); etatChoix(); }); });
+      tete.addEventListener("change", function () { l.forEach(function (g, k) { coches[g.e.c.id] = boites[k].checked = tete.checked; }); maj(); etatChoix(); });
+      maj();
+    });
+    if (!G_.length) z.appendChild(el("p", "vide-revue", "Tous les points sont traités."));
+    etatChoix();
+  }
+  // Au départ : tout ce qui est à corriger ou à vérifier. Les améliorations se cochent à la demande.
+  function parDefaut() { coches = {}; groupesPresentables().forEach(function (g) { coches[g.e.c.id] = g.importance !== "Vert"; }); if (!Object.keys(coches).some(function (k) { return coches[k]; })) Object.keys(coches).forEach(function (k) { coches[k] = true; }); }
+  $("presenterPoints").addEventListener("click", function () { if (!resultat) return; if (!coches) parDefaut(); dessineChoix(); $("choixPoints").showModal(); });
+  $("choixTraites").addEventListener("change", function () { groupesPresentables().forEach(function (g) { if (!(g.e.c.id in coches)) coches[g.e.c.id] = g.importance !== "Vert"; }); dessineChoix(); });
+  $("choixFermer").addEventListener("click", function () { $("choixPoints").close(); });
+  $("choixPoints").addEventListener("click", function (x) { if (x.target === this) this.close(); });
+  $("choixLance").addEventListener("click", function () {
+    var d = donneesPoints(); $("choixPoints").close();
+    window.PointsMinotaure.ouvrir(d, { surEcriture: M.naviguerEcriture ? function (l) { M.naviguerEcriture({ ligne: l.ligne, compte: String(l.numero), piece: String(l.piece), date: l.date }); } : null });
+  });
+  $("justifPdf").addEventListener("click", function () {
+    // Depuis le menu « PDF » du haut, la fenêtre est fermée : le dernier choix, ou le choix de départ.
+    if (!coches) parDefaut();
+    var b = this, d = donneesPoints(); if (!d.groupes.length) { M.notifie("Aucun point à montrer : tous sont traités."); return; } b.disabled = true; $("choixEtat").textContent = "Préparation du PDF…";
+    window.PointsMinotaure.lisDroit(d).then(function () { var r = window.PointsMinotaure.pdf(d); r.telecharger(); $("choixEtat").textContent = "PDF téléchargé : " + r.pages + (r.pages > 1 ? " pages." : " page."); })
+      .catch(function (e) { $("choixEtat").textContent = "Le PDF n'a pas pu être fait : " + (e && e.message || e) + "."; }).then(function () { b.disabled = false; });
   });
 
   // ---------- Accès PRO ----------
