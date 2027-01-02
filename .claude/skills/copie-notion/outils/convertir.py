@@ -90,7 +90,11 @@ while i < n:
     if l == '</tabs>': close_list(); out.append('</div>'); continue
     m = re.match(r'<tab(?: [^>]*)?>$', l)
     if m:
-        close_list(); label = re.sub('<[^>]+>','',lines[i].strip()); i += 1
+        close_list()
+        if re.match(r'<toggle[ >]', lines[i].strip()):  # onglet qui commence par un dépliant : le titre du dépliant sert d'intitulé
+            label = re.sub('<[^>]+>','',lines[i+1].strip())
+        else:
+            label = re.sub('<[^>]+>','',lines[i].strip()); i += 1
         out.append(f'<div class="onglet" data-label="{html.escape(label)}">'); continue
     if l == '</tab>': close_list(); out.append('</div>'); continue
     m = re.match(r'<callout[^>]*>$', l)
@@ -184,6 +188,8 @@ while True:
     corps = re.sub(r'\n{2,}', '\n', corps)
     if corps == avant: break
 toc = [(a, b) for a, b in toc if ('id="%s"' % a) in corps]
+# Encadré d'une base Notion intégrée (titre seul, puis filet) : vide une fois copié, il est retiré.
+corps = re.sub(r'(<hr>\s*)?<aside class="encadre">\s*(?:<h4>[^<]{0,60}</h4>|<p><b>[^<]{0,60}</b></p>)\s*<hr>\s*</aside>\s*', '', corps)
 open(sys.argv[2], 'w').write(corps)
 open(sys.argv[3], 'w').write('\n'.join(f'{a}\t{b}' for a, b in toc))
 print('ok', len(corps), 'caractères,', len(toc), 'entrées au sommaire')

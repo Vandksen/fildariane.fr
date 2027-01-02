@@ -232,3 +232,28 @@ Array.prototype.forEach.call(document.querySelectorAll('.copier-page'), function
     copie(l).then(function () { annonce('Lien de la page copié'); }, function () { annonce('Copie impossible : ' + l); });
   });
 });
+
+// Repère de lecture : quand le titre de la fiche sort de l'écran, la barre du haut affiche le nom
+// de la fiche, puis la section lue (entrée active du sommaire).
+(function () {
+  var h1 = document.querySelector('.fiche-tete h1'), nav = document.querySelector('.barre .nav'), barre = document.querySelector('.barre');
+  if (!h1 || !nav || !barre) return;
+  var rep = document.createElement('span');
+  rep.className = 'barre-titre'; rep.setAttribute('aria-hidden', 'true');
+  rep.innerHTML = '<span class="bt-sep">›</span><b></b><span class="bt-sec"></span>';
+  rep.querySelector('b').textContent = h1.textContent.trim();
+  rep.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: 'smooth' }); });
+  nav.appendChild(rep);
+  var sec = rep.querySelector('.bt-sec'), attente = false;
+  function maj() {
+    attente = false;
+    var cache = h1.getBoundingClientRect().bottom < barre.getBoundingClientRect().bottom;
+    rep.classList.toggle('vu', cache);
+    var a = document.querySelector('.sommaire a.actif');
+    var t = cache && a && !/renvois/.test(a.getAttribute('href') || '') ? a.textContent.trim() : '';
+    sec.textContent = t ? '› ' + t : '';
+  }
+  window.addEventListener('scroll', function () { if (!attente) { attente = true; requestAnimationFrame(maj); } }, { passive: true });
+  window.addEventListener('resize', maj);
+  maj();
+})();
