@@ -28,6 +28,7 @@ main { padding: 0 !important; margin: 0 !important; max-width: none !important; 
 #actions-page, .site-footer { display: none !important; }
 /* « Démo » : la barre du haut est masquée ici, le bouton est posé en bas à droite de la page. */
 #voir-demo.demo-wiki { position: fixed; right: 20px; bottom: 20px; z-index: 30; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 14px; border: 1px solid var(--line); border-radius: 999px; background: var(--surface-elevee); color: var(--blue-texte); font: inherit; font-size: 14px; cursor: pointer; box-shadow: 0 4px 14px rgba(17, 26, 58, .14); }
+#voir-demo.demo-wiki[hidden] { display: none; }
 .visuellement-masque { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .wiki-cadre { display: block; width: 1px; min-width: 100%; max-width: 100%; height: calc(100dvh - 60px); min-height: 480px; border: 0; background: var(--paper); }
 .wiki-large { max-width: none; margin: 0; padding: 0; }
@@ -109,6 +110,8 @@ main { padding: 0 !important; margin: 0 !important; max-width: none !important; 
   }
 
   function ouvre(page, ancre) {
+    // « Démo » présente le wiki : inutile sur une formation, qui a sa propre barre en bas.
+    if ($("voir-demo")) $("voir-demo").hidden = /^formation-/.test(page);
     $("etat").textContent = "Chargement du wiki…";
     fichier(page + ".html").then(function (buf) {
       var url = URL.createObjectURL(new Blob([buf], { type: "text/html;charset=utf-8" }));
