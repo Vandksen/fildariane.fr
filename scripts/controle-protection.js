@@ -55,6 +55,9 @@ var tiers = pdf(function (d) { d.nouvellePage().pageTierce(); });
 exige(nb(tiers, BAS) === 1, "PDF : page de tiers, sans mention");
 exige(pdf(function (d) { d.paysage = true; }) !== pdf(function () {}), "PDF paysage : place de la mention");
 
+exige(/class="protege"/.test(source("commun.js")) && /\n  rappelCopie\(\);/.test(source("commun.js")), "commun.js : mention du menu ou rappel à la copie absent");
+exige(/id="propriete"/.test(source("cgu.html")), "cgu.html : clause sur la copie absente");
+
 // 50. Robots et agents d'intelligence artificielle.
 var robots = source("robots.txt"), groupe = robots.slice(0, robots.indexOf("User-agent: *"));
 ["GPTBot", "ChatGPT-User", "ClaudeBot", "Claude-User", "Google-Extended", "PerplexityBot", "CCBot", "Bytespider", "Meta-ExternalAgent", "MistralAI-User"].forEach(function (r) { exige(groupe.indexOf("User-agent: " + r + "\n") >= 0, "robots.txt : " + r + " non bloqué"); });

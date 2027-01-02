@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.276.1";
+  var VERSION = "1.277.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -1441,7 +1441,8 @@ window.MiniOutils = (function () {
       // la seconde commence par « Connecté », qui mène à la page du compte et donne l'adresse au survol.
       '<span id="pied-calcul"></span>' +
       '<span><a class="compte-email" id="compte-email" href="connexion.html" hidden>Connecté</a>' +
-      '<span id="pied-envoi">Saisies jamais envoyées</span> — <a class="version" href="versions.html" title="Version ' + VERSION + ' : nouveautés">v' + VERSION + '</a></span></div>';
+      '<span id="pied-envoi">Saisies jamais envoyées</span> — <a class="version" href="versions.html" title="Version ' + VERSION + ' : nouveautés">v' + VERSION + '</a></span>' +
+      '<span class="protege"><a class="version" href="cgu.html#propriete" title="Le site ne peut être recopié sans l’autorisation du propriétaire">© Œuvre protégée</a></span></div>';
     // Pastille PRO au bout de l'entrée de chaque outil PRO, et libellé de l'entrée du compte.
     OUTILS.concat(ANALYSE, FEC_OUTIL, REFERENTIEL, WIKI).forEach(function (o) {
       var a = (o.pro || o.beta) && nav.querySelector('a.entree[href="' + o.fichier + '"]');
@@ -5580,6 +5581,25 @@ window.MiniOutils = (function () {
     }
   }
 
+  // Copie d'un long passage des textes du site : un message bref rappelle qu'ils sont protégés, sans empêcher la copie.
+  // Compte le texte des pages d'information et, sur un outil, celui de l'aide et des règles. Jamais les écritures, montants,
+  // tableaux, courriers et notes produits pour un dossier (ils sont à l'utilisateur), ni une saisie ou un bouton « Copier ».
+  function rappelCopie() {
+    var SEUIL = 400, INFOS = ["index.html", "aide.html", "mode-emploi.html", "a-propos.html", "manifeste.html", "securite.html", "logiciels-compatibles.html",
+      "supervision-tenue-aide.html", "versions.html", "cgu.html", "mentions-legales.html"];
+    var zones = INFOS.indexOf(pageCourante()) >= 0 ? "main" : "#panneau-aide:not([hidden]), details.mode-emploi[open], #panneau-regles:not([hidden])";
+    document.addEventListener("copy", function () {
+      var s = window.getSelection(), a = document.activeElement, n = 0;
+      if (!s || !s.rangeCount || s.isCollapsed || (a && /^(INPUT|TEXTAREA)$/.test(a.tagName))) return;
+      var r = s.getRangeAt(0), dans = r.commonAncestorContainer;
+      if (dans.nodeType !== 1) dans = dans.parentElement;
+      if (dans && dans.closest(zones)) n = s.toString().trim().length;
+      else Array.prototype.forEach.call(r.cloneContents().querySelectorAll(zones), function (z) { n += z.textContent.replace(/\s+/g, " ").trim().length; });
+      if (n < SEUIL) return;
+      notifie("Ce contenu est protégé : il ne peut être recopié sans l'autorisation du propriétaire.", { bouton: "En savoir plus", action: function () { location.href = "cgu.html#propriete"; } });
+    });
+  }
+
   // Pied de page commun : liens légaux et mention « Un projet STRUCTURRE », ajoutés
   // après les indications propres à chaque page.
   function pied() {
@@ -6675,6 +6695,7 @@ window.MiniOutils = (function () {
   lienEvitement();
   raccourcisClavier();
   flechesMontants();
+  rappelCopie();
   barreOutil();
   rechercheAccueil();
   filtresAccueil();
