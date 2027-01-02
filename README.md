@@ -110,6 +110,7 @@ Textes de référence conservés dans [`sources/`](sources/), sur lesquels les m
 | `BOI-ANNX-000115-20141013.pdf` | BOFiP : méthode par composants (décomposition des immeubles). |
 | `CIBS-L421-…` (4 fichiers, 2025 à 2027) | Code des impositions sur les biens et services, art. L421-106 à L421-136. |
 | `INPI-tarifs-prestations-2026-07-02.pdf` | Tarifs INPI du 02.07.2026. |
+| `nice-2027/` | Classification de Nice 2027 (OMPI) : un PDF par classe (45), lus par `scripts/maj-nice.py` et `scripts/maj-nice-liste.py`. |
 | `INPI_Classification_Nice_2026_Fr.pdf`, `nice-2026/` | Classification de Nice 2026 : document complet et un PDF par classe (45). |
 
 ## 50. Pages de documentation publiées

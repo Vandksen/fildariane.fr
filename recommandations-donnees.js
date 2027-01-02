@@ -22,12 +22,13 @@
 
    Sources : Notion de Simon, Le Fil d'Ariane / Rémunération (pages Chèques-vacances 2026, Cesu,
    Prévoyance) pour les trois premières cartes ; les autres ont été rédigées puis vérifiées sur les
-   textes officiels cités dans leur champ « sources ». Montants de 2026 : à revoir chaque année. */
+   textes officiels cités dans leur champ « sources ». Montants liés au plafond de la sécurité sociale : 2027
+   (48 900 €, arrêté du 18 novembre 2026). Cesu et franchise de TVA : 2026. À revoir chaque année. */
 window.RECO_PAQUETS = [
   {
     cle: "remuneration",
     nom: "Rémunération",
-    maj: "Plafonds 2026",
+    maj: "Plafonds 2027",
     cartes: [
       {
         cle: "cheques-vacances",
@@ -43,7 +44,7 @@ window.RECO_PAQUETS = [
         },
         sources: [
           "Code du tourisme, art. L. 411-1 et L. 411-9 (exonération dans la limite de 30 % du Smic mensuel par an)",
-          "ANCV, Mettre en place le Chèque-Vacances (dirigeant non salarié : 560 € au 1er juin 2026 ; 569 € avec le Smic du 1er décembre 2026)",
+          "ANCV, Mettre en place le Chèque-Vacances (dirigeant non salarié : 560 € au 1er juin 2026 ; 569 € avec le Smic du 1er décembre 2026, en vigueur au 1er janvier 2027)",
           "Urssaf, Guide de la déclaration de revenus 2025 des travailleurs indépendants (541 € en 2025)"
         ],
         rubriques: [
@@ -199,7 +200,7 @@ window.RECO_PAQUETS = [
         titre: "PEE et PER collectif",
         sous: "Abondement de l'entreprise",
         icone: "calendrier",
-        accroche: "Jusqu'à 11 534 € par an versés par l'entreprise sur votre épargne, sans impôt.",
+        accroche: "Jusqu'à 11 736 € par an versés par l'entreprise sur votre épargne, sans impôt.",
         mots: "pee plan epargne entreprise percol pereco per collectif perco abondement epargne salariale dirigeant 8 pass 16 pass 3844 7689 forfait social csg crds blocage 5 ans deblocage anticipe l3332-11",
         mail: {
           titre: "Plan d'épargne entreprise et PER collectif",
@@ -213,12 +214,12 @@ window.RECO_PAQUETS = [
             detail: "Vous versez une partie de vos revenus sur le plan d'épargne entreprise (PEE) ou le plan d'épargne retraite collectif (PER collectif), et l'entreprise complète ce versement par un abondement, jusqu'à trois fois votre versement. L'abondement est déductible du résultat de l'entreprise."
           },
           {
-            titre: "Plafonds 2026",
-            court: "PEE : 8 % du PASS, soit 3 844,80 €. PER collectif : 16 % du PASS, soit 7 689,60 €. Les deux se cumulent.",
+            titre: "Plafonds 2027",
+            court: "PEE : 8 % du PASS, soit 3 912 €. PER collectif : 16 % du PASS, soit 7 824 €. Les deux se cumulent.",
             detail: "L'abondement est limité, par an et par bénéficiaire, à :",
             liste: [
-              "3 844,80 € sur le PEE (8 % du plafond de la sécurité sociale ; 3 768 € en 2025) ;",
-              "7 689,60 € sur le PER collectif (16 % du plafond ; 7 536 € en 2025)."
+              "3 912 € sur le PEE (8 % du plafond de la sécurité sociale ; 3 844,80 € en 2026) ;",
+              "7 824 € sur le PER collectif (16 % du plafond ; 7 689,60 € en 2026)."
             ],
             apres: "Les deux plafonds se cumulent. Vos propres versements sur le PEE sont limités à 25 % de votre rémunération annuelle."
           },
@@ -249,7 +250,7 @@ window.RECO_PAQUETS = [
           "Code du travail, art. R. 3332-8 et R. 3334-1-2 (plafonds de 8 % et 16 % du PASS)",
           "Code monétaire et financier, art. L. 224-13 et suivants (PER collectif)",
           "Bercy infos, épargne salariale : https://www.economie.gouv.fr/particuliers/salaries-tout-ce-que-vous-devez-savoir-sur-lepargne-salariale",
-          "PASS 2026 : 48 060 € (arrêté du 22 décembre 2025)",
+          "PASS 2027 : 48 900 € (arrêté du 18 novembre 2026) ; PASS 2026 : 48 060 €",
           "BOFiP, ACTU-2026-00106 (loi de finances pour 2026, art. 9, versements après 70 ans) : https://bofip.impots.gouv.fr/bofip/15111-PGP.html/ACTU-2026-00106"
         ]
       },
@@ -277,9 +278,9 @@ window.RECO_PAQUETS = [
             detail: "Si vous percevez la prime, elle est soumise à l'impôt sur le revenu. Si vous la placez sur un PEE ou un PER collectif dans les 15 jours qui suivent l'information sur son montant, elle en est exonérée, dans la limite de 75 % du plafond de la sécurité sociale."
           },
           {
-            titre: "Plafonds 2026",
-            court: "75 % du PASS par bénéficiaire, soit 36 045 € ; au total, 20 % des salaires et rémunérations versés.",
-            detail: "La prime est limitée à 75 % du plafond annuel de la sécurité sociale par bénéficiaire, soit 36 045 € en 2026 (35 325 € en 2025). Le total distribué ne peut dépasser 20 % des salaires bruts et des rémunérations des dirigeants bénéficiaires."
+            titre: "Plafonds 2027",
+            court: "75 % du PASS par bénéficiaire, soit 36 675 € ; au total, 20 % des salaires et rémunérations versés.",
+            detail: "La prime est limitée à 75 % du plafond annuel de la sécurité sociale par bénéficiaire, soit 36 675 € en 2027 (36 045 € en 2026). Le total distribué ne peut dépasser 20 % des salaires bruts et des rémunérations des dirigeants bénéficiaires."
           },
           {
             titre: "Conditions",
@@ -302,7 +303,7 @@ window.RECO_PAQUETS = [
           "Code du travail, art. L. 3312-3 (dirigeants bénéficiaires ; exclusion du salarié unique dirigeant) : https://code.travail.gouv.fr/code-du-travail/l3312-3",
           "Code du travail, art. L. 3314-8 (plafonds collectif et individuel) et L. 3315-2 (exonération en cas de placement)",
           "Ministère du Travail, fiche intéressement : https://travail-emploi.gouv.fr",
-          "PASS 2026 : 48 060 € (arrêté du 22 décembre 2025)"
+          "PASS 2027 : 48 900 € (arrêté du 18 novembre 2026) ; PASS 2026 : 48 060 €"
         ]
       },
       {
@@ -363,8 +364,8 @@ window.RECO_PAQUETS = [
         titre: "Frais de repas",
         sous: "Entrepreneur individuel",
         icone: "commerce",
-        accroche: "Jusqu'à 15,90 € déductibles par repas pris sur votre lieu de travail en 2026.",
-        mots: "frais de repas repas sur le lieu de travail valeur repas foyer 5 50 21 40 bic bnc reel entrepreneur individuel ei deduction frais supplementaires repas affaires bofip",
+        accroche: "Jusqu'à 15,90 € déductibles par repas pris sur votre lieu de travail en 2026, 16,20 € en 2027.",
+        mots: "frais de repas repas sur le lieu de travail valeur repas foyer 5 50 21 40 5 60 21 80 bic bnc reel entrepreneur individuel ei deduction frais supplementaires repas affaires bofip",
         mail: {
           titre: "Frais de repas sur le lieu de travail",
           accroche: "Vous ne déduisez pas encore vos frais de repas pris sur votre lieu de travail, alors que votre activité vous empêche de rentrer déjeuner chez vous.",
@@ -377,9 +378,9 @@ window.RECO_PAQUETS = [
             detail: "Lorsque la distance ou vos horaires vous empêchent de déjeuner chez vous, la dépense supplémentaire liée au repas pris sur votre lieu de travail est déductible de votre bénéfice. Elle réduit l'impôt et les cotisations sociales."
           },
           {
-            titre: "Montants 2026",
-            court: "Repas au foyer : 5,50 € (5,45 € en 2025). Plafond : 21,40 € (21,10 € en 2025). Déduction maximale : 15,90 €.",
-            detail: "Pour 2026, la valeur d'un repas pris au foyer est fixée à 5,50 € TTC (5,45 € en 2025). La dépense au-delà de 21,40 € TTC (21,10 € en 2025) est jugée excessive. Vous déduisez donc la dépense réelle diminuée de 5,50 €, dans la limite de 15,90 € par repas."
+            titre: "Montants 2026 et 2027",
+            court: "2026 : repas au foyer 5,50 €, plafond 21,40 €, déduction maximale 15,90 €. 2027 : 5,60 €, 21,80 € et 16,20 €, sous réserve du BOFiP.",
+            detail: "Pour 2026, la valeur d'un repas pris au foyer est fixée à 5,50 € TTC. La dépense au-delà de 21,40 € TTC est jugée excessive. Vous déduisez donc la dépense réelle diminuée de 5,50 €, dans la limite de 15,90 € par repas. Pour 2027, ces montants passent à 5,60 € et 21,80 €, soit 16,20 € par repas au plus, sous réserve de leur reprise par l'administration fiscale."
           },
           {
             titre: "Conditions",
@@ -403,6 +404,7 @@ window.RECO_PAQUETS = [
         ],
         sources: [
           "BOFiP, BOI-BNC-BASE-40-60-60 (montants 2026, mise à jour du 18 février 2026) : https://bofip.impots.gouv.fr/doctrine/pgp/4628-PGP",
+          "Urssaf, avantage en nature nourriture (5,60 €) et indemnité de repas au restaurant (21,80 €) au 1er janvier 2027 : montants que le BOFiP reprend chaque année, mise à jour 2027 à paraître",
           "BOFiP, ACTU-2026-00008 (mise à jour 2026, applicable aussi aux BIC) : https://bofip.impots.gouv.fr/bofip/14932-PGP.html/ACTU-2026-00008",
           "Service-public, un professionnel peut-il déduire ses frais de repas ? : https://entreprendre.service-public.gouv.fr/vosdroits/F31212"
         ]
@@ -630,7 +632,7 @@ window.RECO_PAQUETS = [
         titre: "PER individuel",
         sous: "Épargne retraite déductible",
         icone: "calendrier",
-        accroche: "Jusqu'à 88 911 € déductibles en 2026 pour un TNS, 37 680 € pour un assimilé salarié.",
+        accroche: "Jusqu'à 90 465 € déductibles en 2027 pour un TNS, 38 448 € pour un assimilé salarié.",
         mots: "per plan epargne retraite individuel perin madelin deduction revenu imposable 163 quatervicies 154 bis plafond epargne retraite 6nr 6rs 6os 6ns 6nt pass report 5 ans 70 ans",
         mail: {
           titre: "Plan d'épargne retraite (PER) individuel",
@@ -644,12 +646,12 @@ window.RECO_PAQUETS = [
             detail: "Les versements volontaires sur un PER individuel se déduisent de votre revenu imposable, dans la limite d'un plafond. L'économie d'impôt est égale au montant versé multiplié par votre taux marginal d'imposition : 300 € pour 1 000 € versés dans la tranche à 30 %."
           },
           {
-            titre: "Plafonds 2026",
-            court: "Assimilé salarié : de 4 710 € à 37 680 €. TNS : de 4 806 € à 88 911 €, selon le bénéfice.",
+            titre: "Plafonds 2027",
+            court: "Assimilé salarié : de 4 806 € à 38 448 €. TNS : de 4 890 € à 90 465 €, selon le bénéfice.",
             detail: "Le plafond dépend de votre statut :",
             liste: [
-              "assimilé salarié (président de SAS, gérant minoritaire) : 10 % de vos revenus professionnels de 2025, au minimum 4 710 € et au maximum 37 680 € ;",
-              "travailleur non salarié (gérant majoritaire, entrepreneur individuel) : 10 % du bénéfice dans la limite de 8 plafonds de la sécurité sociale, plus 15 % de la part comprise entre 1 et 8 plafonds, soit 88 911 € au plus et 4 806 € au moins."
+              "assimilé salarié (président de SAS, gérant minoritaire) : 10 % de vos revenus professionnels de 2026, au minimum 4 806 € et au maximum 38 448 € ;",
+              "travailleur non salarié (gérant majoritaire, entrepreneur individuel) : 10 % du bénéfice dans la limite de 8 plafonds de la sécurité sociale, plus 15 % de la part comprise entre 1 et 8 plafonds, soit 90 465 € au plus et 4 890 € au moins."
             ]
           },
           {
@@ -671,7 +673,7 @@ window.RECO_PAQUETS = [
           "CGI, art. 163 quatervicies (assimilés salariés) et 154 bis-0 A (TNS) : https://www.legifrance.gouv.fr",
           "Loi n° 2026-103 du 19 février 2026 de finances pour 2026, art. 9 (versements après 70 ans) et art. 10 (report sur cinq ans) ; BOFiP ACTU-2026-00106 : https://bofip.impots.gouv.fr/bofip/15111-PGP.html/ACTU-2026-00106",
           "Service-public, PER : ce qui change en 2026 : https://www.service-public.gouv.fr/particuliers/actualites/A18841",
-          "PASS 2026 : 48 060 € ; PASS 2025 : 47 100 € (urssaf.fr)"
+          "PASS 2027 : 48 900 € (arrêté du 18 novembre 2026) ; PASS 2026 : 48 060 €"
         ]
       },
       {
@@ -959,8 +961,8 @@ window.RECO_PAQUETS = [
           },
           {
             titre: "Fiscalité (TNS)",
-            court: "Cotisations déductibles jusqu'à 1,875 % du bénéfice (au plus 7 209 €), et au moins 1 201,50 € en 2026.",
-            detail: "Si vous êtes travailleur non salarié (gérant majoritaire, entrepreneur individuel), les cotisations d'un contrat de groupe « perte d'emploi subie » sont déductibles dans la limite de 1,875 % du bénéfice, retenu dans la limite de 8 plafonds de la sécurité sociale, soit au plus 7 209 € en 2026. La déduction est d'au moins 2,5 % du plafond, soit 1 201,50 €."
+            court: "Cotisations déductibles jusqu'à 1,875 % du bénéfice (au plus 7 335 €), et au moins 1 222,50 € en 2027.",
+            detail: "Si vous êtes travailleur non salarié (gérant majoritaire, entrepreneur individuel), les cotisations d'un contrat de groupe « perte d'emploi subie » sont déductibles dans la limite de 1,875 % du bénéfice, retenu dans la limite de 8 plafonds de la sécurité sociale, soit au plus 7 335 € en 2027 (7 209 € en 2026). La déduction est d'au moins 2,5 % du plafond, soit 1 222,50 €."
           },
           {
             titre: "Assimilé salarié",
@@ -977,7 +979,7 @@ window.RECO_PAQUETS = [
           "France Travail, l'allocation pour les travailleurs indépendants : https://www.francetravail.fr/candidat/mes-droits-aux-aides-et-allocati/aides-financieres-et-autres-allo/autres-allocations/lallocation-pour-les-travailleur.html",
           "BOFiP, BOI-BIC-CHG-40-50-40-20, n° 110 et 120 (perte d'emploi subie) : https://bofip.impots.gouv.fr/doctrine/BOI-BIC-CHG-40-50-40-20",
           "CGI, art. 154 bis",
-          "PASS 2026 : 48 060 € (arrêté du 22 décembre 2025)"
+          "PASS 2027 : 48 900 € (arrêté du 18 novembre 2026) ; PASS 2026 : 48 060 €"
         ]
       },
       {
@@ -1514,9 +1516,9 @@ window.RECO_PAQUETS = [
         },
         rubriques: [
           {
-            titre: "Seuils 2026",
+            titre: "Seuils 2026 et 2027",
             court: "85 000 € pour les ventes et l'hébergement, 37 500 € pour les services ; franchise perdue au-delà de 93 500 € ou 41 250 €.",
-            detail: "Le seuil unique de 25 000 € voté en 2025 a été abandonné : les seuils restent inchangés en 2026. La franchise s'applique si le chiffre d'affaires de l'année précédente ne dépasse pas 85 000 € pour les ventes et l'hébergement, ou 37 500 € pour les services.",
+            detail: "Le seuil unique de 25 000 € voté en 2025 a été abandonné : les seuils restent inchangés en 2026 et en 2027. La franchise s'applique si le chiffre d'affaires de l'année précédente ne dépasse pas 85 000 € pour les ventes et l'hébergement, ou 37 500 € pour les services.",
             liste: [
               "entre 37 500 € et 41 250 € de services dans l'année : franchise maintenue pour l'année, perdue au 1er janvier suivant ;",
               "au-delà de 41 250 € de services ou de 93 500 € de ventes : TVA due dès la date du dépassement ;",

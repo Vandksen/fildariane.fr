@@ -276,7 +276,8 @@ verifie("Impôt, revenus de 2026 : rien jusqu'à 11 855 €", M.impotRevenu(1185
 verifie("Décote, revenus de 2026 : impôt de 1 000 € ramené à 1 000 − (915 − 452,50)", M.impotRevenu(1185500 + 909091, 100), 100000 - (91500 - 45250));
 verifie("Décote du couple, revenus de 2026", M.BAREMES.decote.couple, 151300);
 var avant27 = M.scenario("sarl", 100, hypotheses(100000)).net;
-verifie("Année 2027 : la page reçoit la réserve à afficher", /estimation/.test(M.choisitAnnee(2027)), true);
+verifie("Année 2027 : la page reçoit la réserve à afficher", /estimation/i.test(M.choisitAnnee(2027)), true);
+verifie("Année 2027 : maladie patronale de 12,93 %, puis 13 % au retour en 2026", [M.BAREMES.salarie.lignes[0][2], M.choisitAnnee(2026), M.BAREMES.salarie.lignes[0][2], M.choisitAnnee(2027) ? 1 : 0].join("/"), "1293//1300/1");
 verifie("Année 2027 : plafond, plafond d'avant, Smic", [M.BAREMES.annee, M.BAREMES.pass, M.BAREMES.per.passPrecedent, M.BAREMES.smic].join("/"), "2027/4890000/4806000/1251");
 var s27 = M.scenario("sarl", 100, hypotheses(100000));
 verifie("Année 2027 : net + cotisations + IS + PS + IR = enveloppe", s27.net + s27.cotisations + s27.is + s27.ps + s27.ir, 10000000);

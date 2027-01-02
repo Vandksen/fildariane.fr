@@ -1,9 +1,9 @@
-// Classification de Nice, 13e édition, version 2026 : intitulés des 45 classes et notes explicatives.
-// Généré par scripts/maj-nice.py depuis sources/INPI_Classification_Nice_2026_Fr.pdf : ne pas modifier à la main.
+// Classification de Nice, 13e édition, version 2027 : intitulés des 45 classes et notes explicatives.
+// Généré par scripts/maj-nice.py depuis les PDF de l'OMPI (sources/nice-2027/) : ne pas modifier à la main.
 (function (r) {
   var d = {
- "edition": "NCL (13-2026)",
- "source": "https://www.inpi.fr/sites/default/files/2025-12/INPI_Classification_Nice_2026_Fr.pdf",
+ "edition": "NCL (13-2027)",
+ "source": "https://nclpub.wipo.int/enfr/?lang=fr&dateInForce=20270101",
  "classes": [
   {
    "numero": 1,
@@ -276,15 +276,15 @@
    "essentiel": "La classe 5 comprend essentiellement les produits pharmaceutiques et autres préparations à usage médical ou vétérinaire.",
    "comprend": [
     "les produits hygiéniques pour l'hygiène intime, autres que les produits de toilette",
-    "les couches pour bébés et pour personnes incontinentes",
+    "les couches pour bébés et pour l'incontinence",
     "les désodorisants",
     "les shampooings, savons, lotions et dentifrices médicamenteux",
-    "les compléments alimentaires en tant que compléments d'un régime alimentaire normal ou en tant qu'apports pour la santé",
+    "les compléments alimentaires",
     "les substituts de repas et les aliments et boissons diététiques à usage médical ou vétérinaire"
    ],
    "exclus": [
     {
-     "texte": "les ingrédients pour la fabrication de produits pharmaceutiques, par exemple : les vitamines, les conservateurs et les antioxydants",
+     "texte": "les ingrédients pour la fabrication de produits pharmaceutiques, par exemple : les vitamines, les conservateurs, les huiles essentielles et les antioxydants",
      "classes": [
       1
      ]
@@ -329,8 +329,8 @@
   },
   {
    "numero": 6,
-   "intitule": "Métaux communs et leurs alliages, minerais; matériaux de construction métalliques; constructions transportables métalliques; câbles et fils métalliques non électriques; petits articles de quincaillerie métallique; conteneurs métalliques de stockage ou de transport; coffres-forts.",
-   "essentiel": "La classe 6 comprend essentiellement les métaux communs bruts et mi-ouvrés, y compris les minerais, ainsi que certains produits fabriqués en métaux communs.",
+   "intitule": "Métaux communs et leurs alliages; minerais; matériaux de construction métalliques; constructions transportables métalliques; câbles et fils métalliques non électriques; petits articles de quincaillerie métallique; conteneurs métalliques de stockage ou de transport; coffres-forts.",
+   "essentiel": "La classe 6 comprend essentiellement les métaux communs bruts et mi-ouvrés, ainsi que certains produits fabriqués en métaux communs.",
    "comprend": [
     "les métaux en feuilles et en poudre destinés à des opérations de transformation ultérieure, par exemple : pour les imprimantes 3D",
     "les matériaux de construction métalliques, par exemple : les matériaux métalliques pour voies ferrées, les tuyaux métalliques",
@@ -383,7 +383,7 @@
      ]
     },
     {
-     "texte": "les pince-notes",
+     "texte": "les trombones (articles de bureau)",
      "classes": [
       16
      ]
@@ -452,7 +452,7 @@
     "les parties de tous types de moteurs, par exemple : les démarreurs, les silencieux et les cylindres pour tous moteurs",
     "les appareils électriques de nettoyage et de polissage, par exemple : les cireuses électriques pour chaussures, les shampouineuses électriques pour tapis et moquettes et les aspirateurs",
     "les imprimantes 3D",
-    "les robots industriels",
+    "les robots industriels utilisés au cours d'opérations de fabrication",
     "certains véhicules spéciaux autres que pour le transport, par exemple : les balayeuses, les machines pour la construction de routes, les bouldozeurs, les chasse-neige ainsi que les bandes de roulement en caoutchouc en tant que parties de chenilles desdits véhicules"
    ],
    "exclus": [
@@ -601,7 +601,7 @@
   },
   {
    "numero": 9,
-   "intitule": "Appareils et instruments scientifiques, de recherche, de navigation, géodésiques, photographiques, cinématographiques, audiovisuels, optiques, de pesage, de mesurage, de signalisation, de détection, d'essai, d'inspection, de secours (sauvetage) et d'enseignement; appareils et instruments pour la conduite, la distribution, la transformation, l'accumulation, le réglage ou la commande de la distribution ou de la consommation d'électricité; appareils et instruments pour l'enregistrement, la transmission, la reproduction ou le traitement de sons, d'images ou de données; fichiers multimédias enregistrés ou téléchargeables, logiciels, supports d'enregistrement et de stockage numériques ou analogues vierges; mécanismes pour appareils à prépaiement; caisses enregistreuses, dispositifs de calcul; ordinateurs et périphériques d'ordinateurs; combinaisons de plongée, masques de plongée, bouchons d'oreille pour la plongée, pinces nasales pour plongeurs, gants de plongée, appareils respiratoires pour la nage subaquatique; extincteurs.",
+   "intitule": "Appareils et instruments scientifiques, de recherche, de navigation, géodésiques, photographiques, cinématographiques, audiovisuels, optiques, de pesage, de mesurage, de signalisation, de détection, d'essai, d'inspection, de secours (sauvetage) et d'enseignement; appareils et instruments pour la conduite, la distribution, la transformation, l'accumulation, le réglage ou la commande de la distribution ou de la consommation d'électricité; appareils et instruments pour l'enregistrement, la transmission, la reproduction ou le traitement de sons, d'images ou de données; fichiers multimédias enregistrés ou téléchargeables, logiciels, supports d'enregistrement et de stockage numériques ou analogues vierges; mécanismes pour appareils à prépaiement; caisses enregistreuses, dispositifs de calcul; ordinateurs et périphériques d'ordinateurs; combinaisons de plongée, masques de plongée, bouchons d'oreille pour la plongée, pinces nasales pour la plongée, gants de plongée, appareils respiratoires pour la nage subaquatique; extincteurs.",
    "essentiel": "La classe 9 comprend essentiellement les appareils et instruments pour la science ou la recherche, les équipements audiovisuels et de technologies de l'information ainsi que les équipements de sécurité et de sauvetage.",
    "comprend": [
     "les appareils et instruments de recherche scientifique pour laboratoires",
@@ -613,7 +613,7 @@
     "les aimants",
     "les montres intelligentes, les capteurs d'activité à porter sur soi",
     "les leviers de commande à utiliser avec un ordinateur autres que pour jeux vidéo, les casques de réalité virtuelle, les lunettes intelligentes",
-    "les étuis pour ordiphones (smartphones), les étuis spéciaux pour appareils et instruments photographiques",
+    "les étuis pour smartphones, les étuis spéciaux pour appareils et instruments photographiques",
     "les guichets automatiques bancaires, les terminaux de point de vente (TPV), les instruments et machines pour essais de matériaux",
     "les batteries et chargeurs pour cigarettes électroniques",
     "les dispositifs d'effets électriques et électroniques pour instruments de musique",
@@ -669,7 +669,7 @@
      ]
     },
     {
-     "texte": "les pinces nasales pour nageurs",
+     "texte": "les pinces nasales pour la natation",
      "classes": [
       10
      ]
@@ -690,6 +690,18 @@
      "texte": "les projecteurs de plongée",
      "classes": [
       11
+     ]
+    },
+    {
+     "texte": "les scaphandres rigides",
+     "classes": [
+      12
+     ]
+    },
+    {
+     "texte": "les palmes de plongée",
+     "classes": [
+      28
      ]
     },
     {
@@ -761,7 +773,7 @@
    ],
    "exclus": [
     {
-     "texte": "les pansements médicaux et les articles absorbants à usage sanitaire, par exemple : les sparadraps, les bandes et la gaze pour pansements, les coussinets d'allaitement, les couches pour bébés et pour personnes incontinentes, les tampons hygiéniques",
+     "texte": "les pansements médicaux et les articles absorbants à usage sanitaire, par exemple : les sparadraps, les bandes et la gaze pour pansements, les coussinets d'allaitement, les couches pour bébés et pour l'incontinence, les tampons hygiéniques",
      "classes": [
       5
      ]
@@ -823,7 +835,7 @@
     "les fontaines, les fontaines à chocolat",
     "les coussinets, coussins et couvertures chauffés électriquement non à usage médical",
     "les bouillottes",
-    "tapis chauffés électriquement, mugs chauffés électriquement",
+    "les tapis chauffés électriquement, les mugs chauffés électriquement",
     "les yaourtières électriques, les machines à pain, les machines à café, les machines pour la préparation de crèmes glacées",
     "les appareils et machines à glaçons"
    ],
@@ -1000,7 +1012,7 @@
     "les signaux de brume explosifs, les fusées de signalisation",
     "les pistolets à air en tant qu'armes",
     "les bandoulières pour armes",
-    "les armes à feu de chasse"
+    "les armes à feu de chasse, les armes à feu de sport"
    ],
    "exclus": [
     {
@@ -1158,7 +1170,7 @@
      ]
     },
     {
-     "texte": "en porcelaine, en céramique, en faïence, en terre cuite ou en verre",
+     "texte": "en porcelaine, en céramique, en faïence, en terre cuite, en argile ou en verre",
      "classes": [
       21
      ]
@@ -1203,7 +1215,7 @@
      ]
     },
     {
-     "texte": "les automates à musique à prépaiement",
+     "texte": "les jukebox",
      "classes": [
       9
      ]
@@ -1228,7 +1240,7 @@
    "essentiel": "La classe 16 comprend essentiellement le papier, le carton et certains produits en ces matières ainsi que les articles de bureau.",
    "comprend": [
     "les coupe-papier, les massicots",
-    "les étuis, housses et dispositifs pour contenir ou protéger des articles en papier, par exemple : les dossiers, les pinces à billets, les porte-chéquiers, les pince-notes, les pochettes pour passeports, les albums",
+    "les étuis, housses et dispositifs pour contenir ou protéger des articles en papier, par exemple : les dossiers, les pinces à billets, les porte-chéquiers, les trombones, les pochettes pour passeports, les albums",
     "certaines machines de bureau, par exemple : les machines à écrire, les duplicateurs, les machines d'affranchissement de courrier pour le bureau, les taille-crayons",
     "les articles de peinture destinés aux artistes-peintres ainsi qu'aux peintres d'intérieur et d'extérieur, par exemple : les godets pour la peinture, les chevalets et palettes pour peintres, les rouleaux et bacs à peinture",
     "certains produits jetables en papier, par exemple : les bavoirs, les mouchoirs et le linge de table en papier",
@@ -1310,8 +1322,8 @@
    "comprend": [
     "la gomme pour le rechapage des pneus",
     "les barrières flottantes antipollution",
-    "les rubans adhésifs autres que pour la papeterie et autres qu'à usage cosmétique, médical ou ménager",
-    "les films plastiques autres que pour l'emballage et le conditionnement, par exemple : les films antiéblouissement pour vitres",
+    "les rubans adhésifs autres que pour la papeterie et pour les pneus de véhicules et autres qu'à usage cosmétique, médical ou ménager",
+    "les films plastiques autres que pour l'emballage et le conditionnement, par exemple : les films teintés anti-éblouissement pour vitres",
     "les fils élastiques et les fils de caoutchouc ou en matières plastiques non à usage textile",
     "certains produits fabriqués à partir des matières comprises dans cette classe non classés par ailleurs selon leur fonction ou leur destination, par exemple : les pique-fleurs en mousse, les matières de rembourrage en caoutchouc ou en matières plastiques, les bouchons en caoutchouc, les tampons amortisseurs en caoutchouc, les sachets ou les enveloppes en caoutchouc pour le conditionnement"
    ],
@@ -1591,7 +1603,7 @@
   },
   {
    "numero": 20,
-   "intitule": "Meubles, glaces (miroirs), cadres; conteneurs de stockage ou de transport non métalliques; os, corne, baleine ou nacre, bruts ou mi- ouvrés; coquilles; écume de mer; ambre jaune.",
+   "intitule": "Meubles, glaces (miroirs), cadres; conteneurs de stockage ou de transport non métalliques; os, corne, baleine ou nacre, bruts ou mi-ouvrés; coquilles; écume de mer; ambre jaune.",
    "essentiel": "La classe 20 comprend essentiellement les meubles et leurs parties ainsi que certains produits en bois, liège, roseau, jonc, osier, corne, os, baleine, écaille, ambre, nacre, écume de mer, succédanés de toutes ces matières ou en matières plastiques.",
    "comprend": [
     "les meubles métalliques, les meubles pour le camping, les râteliers à fusils, les présentoirs pour journaux",
@@ -2265,7 +2277,7 @@
    "intitule": "Tapis, paillassons, nattes, linoléum et autres revêtements de sols; tentures murales non en matières textiles.",
    "essentiel": "La classe 27 comprend essentiellement les produits destinés à recouvrir ou à revêtir, dans un but d'aménagement, les sols ou les murs déjà construits.",
    "comprend": [
-    "les tapis pour automobiles",
+    "les revêtements de plancher en moquette pour véhicules",
     "les tapis servant à recouvrir les sols, par exemple : les descentes de bain, les paillassons, les tapis de gymnastique, les tapis de yoga",
     "le gazon artificiel",
     "les papiers peints, y compris les papiers peints textiles"
@@ -2345,7 +2357,7 @@
      ]
     },
     {
-     "texte": "l'équipement des plongeurs",
+     "texte": "l'équipement de plongée",
      "classes": [
       9
      ]
@@ -2765,7 +2777,7 @@
     "l'organisation de foires commerciales et d'expositions à des fins commerciales ou publicitaires",
     "l'optimisation de moteurs de recherche à des fins de promotion de vente",
     "les services d'assistance commerciale, par exemple : le recrutement de personnel, la négociation de contrats d'affaires pour des tiers, l'analyse du prix de revient, les services d'agences d'import-export",
-    "les services administratifs relatifs aux transactions commerciales et aux registres financiers, par exemple : la tenue de livres, l'établissement de relevés de comptes, les audits d'entreprises et l'audit comptable et financier, l'estimation en affaires commerciales, les services d'établissement et de dépôt de déclarations fiscales",
+    "les services administratifs relatifs aux transactions commerciales et aux registres financiers, par exemple : la tenue de livres, l'établissement de relevés de comptes, les audits d'entreprises et l'audit comptable et financier, les services d'établissement et de dépôt de déclarations fiscales",
     "l'administration commerciale de licences de produits et de services de tiers",
     "les services comportant l'enregistrement, la transcription, la composition, la compilation ou la systématisation de communications écrites et d'enregistrements, de même que la compilation de données mathématiques ou statistiques",
     "les travaux de bureau, par exemple : les services de programmation et de rappel de rendez-vous, la recherche de données dans des fichiers informatiques pour des tiers, les services de gestion informatisée de fichiers, les services de standard téléphonique"
@@ -2846,7 +2858,7 @@
    ],
    "exclus": [
     {
-     "texte": "les services administratifs relatifs aux transactions commerciales et aux registres financiers, par exemple : la tenue de livres, l'établissement de relevés de comptes, les audits d'entreprises et l'audit comptable et financier, l'estimation en affaires commerciales, les services d'établissement et de dépôt de déclarations fiscales",
+     "texte": "les services administratifs relatifs aux transactions commerciales et aux registres financiers, par exemple : la tenue de livres, l'établissement de relevés de comptes, les audits d'entreprises et l'audit comptable et financier, les services d'établissement et de dépôt de déclarations fiscales",
      "classes": [
       35
      ]

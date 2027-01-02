@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Génère nice-donnees.js (page « Taxes de dépôt de marque ») depuis la liste des classes de
-Nice publiée par l'INPI : intitulés des 45 classes et notes explicatives.
+"""Génère nice-donnees.js (page « Taxes de dépôt de marque ») : intitulés des 45 classes de Nice
+et notes explicatives, en français.
 
 Usage, depuis la racine du dépôt :
 
-    python3 scripts/maj-nice.py sources/INPI_Classification_Nice_2026_Fr.pdf
+    python3 scripts/maj-nice.py                 # lit sources/nice-AAAA/ (voir maj-nice-liste.py)
 
-Source : https://www.inpi.fr/sites/default/files/2025-12/INPI_Classification_Nice_2026_Fr.pdf
-(« Classification de Nice - 13e édition, version 2026 - Liste des classes avec notes explicatives »).
-À chaque nouvelle version de la classification (1er janvier) : télécharger le nouveau PDF dans
-sources/, relancer le script, puis augmenter VERSION dans commun.js.
+Source : les 45 PDF de l'OMPI téléchargés par scripts/maj-nice-liste.py --telecharge, un par classe :
+chacun porte l'intitulé et la note explicative, puis la liste alphabétique. L'INPI publie la même liste
+plus tard dans l'hiver. À chaque nouvelle version (1er janvier) : changer ANNEE ici et dans
+maj-nice-liste.py, relancer les deux scripts, puis augmenter VERSION dans commun.js.
 
 Nécessite pdftotext (paquet poppler-utils). Aucune autre dépendance.
 """
@@ -17,6 +17,10 @@ import json
 import re
 import subprocess
 import sys
+
+ANNEE = sys.argv[1] if len(sys.argv) > 1 else "2027"
+DOSSIER = "sources/nice-" + ANNEE
+SORTIE = sys.argv[2] if len(sys.argv) > 2 else "nice-donnees.js"
 
 
 def texte_pdf(chemin):
@@ -28,7 +32,7 @@ def nettoie(lignes):
     garde = []
     for l in lignes:
         s = l.strip()
-        if s.startswith("CLASSIFICATION DE NICE") or s.startswith("Liste des classes avec notes") or re.fullmatch(r"Page \d+", s):
+        if s.startswith("CLASSIFICATION DE NICE") or s.startswith("Liste des classes avec notes") or re.fullmatch(r"(Classe \d+ - )?Page \d+", s):
             continue
         garde.append(l.rstrip())
     return garde
@@ -104,22 +108,25 @@ def classes(texte):
     return resultat
 
 
+def texte_classes():
+    """Les 45 PDF à la suite, chacun arrêté avant sa liste alphabétique (« N° de base »)."""
+    return "\n".join(re.split(r"(?m)^ *N° de base", texte_pdf("%s/classe-%02d.pdf" % (DOSSIER, n)))[0] for n in range(1, 46))
+
+
 def main():
-    if len(sys.argv) != 2:
-        sys.exit(__doc__)
-    donnees = classes(texte_pdf(sys.argv[1]))
+    donnees = classes(texte_classes())
     if [c["numero"] for c in donnees] != list(range(1, 46)):
         sys.exit("Lecture incomplète : classes trouvées " + str([c["numero"] for c in donnees]))
-    entete = ("// Classification de Nice, 13e édition, version 2026 : intitulés des 45 classes et notes explicatives.\n"
-              "// Généré par scripts/maj-nice.py depuis sources/INPI_Classification_Nice_2026_Fr.pdf : ne pas modifier à la main.\n")
-    corps = json.dumps({"edition": "NCL (13-2026)",
-                        "source": "https://www.inpi.fr/sites/default/files/2025-12/INPI_Classification_Nice_2026_Fr.pdf",
+    entete = ("// Classification de Nice, 13e édition, version " + ANNEE + " : intitulés des 45 classes et notes explicatives.\n"
+              "// Généré par scripts/maj-nice.py depuis les PDF de l'OMPI (" + DOSSIER + "/) : ne pas modifier à la main.\n")
+    corps = json.dumps({"edition": "NCL (13-" + ANNEE + ")",
+                        "source": "https://nclpub.wipo.int/enfr/?lang=fr&dateInForce=" + ANNEE + "0101",
                         "classes": donnees}, ensure_ascii=False, indent=1)
-    with open("nice-donnees.js", "w", encoding="utf-8") as f:
+    with open(SORTIE, "w", encoding="utf-8") as f:
         f.write(entete + "(function (r) {\n  var d = " + corps + ";\n"
                 "  if (typeof module !== \"undefined\" && module.exports) module.exports = d; else r.NICE = d;\n"
                 "})(typeof window !== \"undefined\" ? window : this);\n")
-    print("nice-donnees.js : %d classes, %d éléments inclus, %d exclusions" % (
+    print(SORTIE + " : %d classes, %d éléments inclus, %d exclusions" % (
         len(donnees), sum(len(c["comprend"]) for c in donnees), sum(len(c["exclus"]) for c in donnees)))
 
 

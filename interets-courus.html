@@ -286,8 +286,8 @@
   // publiée, le dernier taux connu, signalé comme provisoire.
   function tauxMaxPour(cloture) {
     var c = iso(cloture), l = TAUX_MAX.lignes;
-    for (var i = 0; i < l.length; i++) if (l[i][0] <= c && c <= l[i][1]) return { taux: l[i][2], ligne: i, provisoire: false };
-    if (l.length && c > l[l.length - 1][1]) return { taux: l[l.length - 1][2], ligne: l.length - 1, provisoire: true };
+    for (var i = 0; i < l.length; i++) if (l[i][0] <= c && c <= l[i][1]) return { taux: l[i][2], ligne: i, provisoire: false, annonce: l[i][3] || "" };
+    if (l.length && c > l[l.length - 1][1]) return { taux: l[l.length - 1][2], ligne: l.length - 1, provisoire: true, annonce: "" };
     return null;
   }
 
@@ -298,7 +298,7 @@
       var tr = document.createElement("tr");
       if (retenu && retenu.ligne === TAUX_MAX.lignes.length - 1 - k) tr.className = "retenu";
       cellule(tr, libClotures(l));
-      cellule(tr, pct(l[2]), "droite");
+      cellule(tr, pct(l[2]) + (l[3] ? ", à confirmer" : ""), "droite");
       corps.appendChild(tr);
     });
     $("tauxMaxSource").textContent = TAUX_MAX.verifieLe ? "Source : service-public.fr, vérifié le " + M.dateFr(M.lireDate(TAUX_MAX.verifieLe)) + "." : "";
@@ -401,6 +401,7 @@
       if (total > 0) alertes.push("Capital à vérifier : les intérêts ne sont déductibles que si le capital est entièrement libéré (CGI, art. 39-1-3°). Sinon, réintégrez la totalité.");
       if (!max) alertes.push("Aucun taux maximal déductible publié dans la liste pour une clôture au " + M.dateFr(cloture) + ".");
       else {
+        if (max.annonce) alertes.push("Le taux maximal des clôtures au " + M.dateFr(cloture) + ", " + pct(max.taux) + ", est repris de " + max.annonce + " : à confirmer sur service-public.fr ou au BOFiP.");
         if (max.provisoire) alertes.push("Le taux maximal des clôtures au " + M.dateFr(cloture) + " n'est pas encore publié : la page retient le dernier connu, " + pct(max.taux) + ", à titre provisoire.");
         if (t > max.taux) {
           nonDeductible = partNonDeductible(total, t, max.taux);
@@ -432,7 +433,7 @@
              " : solde d'ouverture " + solde(ouverture) + " Euros, solde à la clôture " + solde(soldeCourant) + " Euros, " + periodes.length +
              " période" + (periodes.length > 1 ? "s" : "") + " de solde constant. Intérêts = solde x " + pct(t) + " x jours / " + base +
              " = " + M.affiche(total) + " Euros, comptabilisés au " + M.dateFr(cloture) + " au compte " + cptCourus + "." +
-             (max ? " Taux maximal déductible pour une clôture au " + M.dateFr(cloture) + " : " + pct(max.taux) + (max.provisoire ? " (dernier publié, provisoire)" : "") +
+             (max ? " Taux maximal déductible pour une clôture au " + M.dateFr(cloture) + " : " + pct(max.taux) + (max.provisoire ? " (dernier publié, provisoire)" : max.annonce ? " (à confirmer)" : "") +
                     (nonDeductible ? ", soit " + M.affiche(nonDeductible) + " Euros d'intérêts non déductibles à réintégrer : " + LIASSE + "." : ", taux appliqué inférieur ou égal : intérêts déductibles.") : "");
 
       if (total > 0) {
@@ -454,7 +455,7 @@
     $("soldeFin").textContent = dernier ? solde(soldeCourant) : "—";
     $("moyen").textContent = dernier ? solde(moyen) : "—";
     $("nbRetenues").textContent = String(lignes.length) + " sur " + lues;
-    $("tauxMaxRetenu").textContent = max ? pct(max.taux) + (max.provisoire ? " (provisoire)" : "") : "—";
+    $("tauxMaxRetenu").textContent = max ? pct(max.taux) + (max.provisoire ? " (provisoire)" : max.annonce ? " (à confirmer)" : "") : "—";
     $("nonDeductible").textContent = dernier && max ? M.affiche(nonDeductible) + " €" : "—";
     $("aideTaux").textContent = cca && max ? "Taux maximal déductible : " + pct(max.taux) : "Taux prévu par la convention";
     note = M.aLaLigne(note);   // une phrase par ligne, à l'écran comme dans la copie
@@ -483,7 +484,7 @@
     f.total("Intérêts courus au " + d.cloture, M.affiche(d.total) + " €");
     if (d.max) {
       f.section("Taux maximal déductible");
-      f.ligne("Taux pour une clôture au " + d.cloture, pct(d.max.taux) + (d.max.provisoire ? " (dernier publié, provisoire)" : ""))
+      f.ligne("Taux pour une clôture au " + d.cloture, pct(d.max.taux) + (d.max.provisoire ? " (dernier publié, provisoire)" : d.max.annonce ? " (à confirmer)" : ""))
        .ligne("Intérêts non déductibles", M.affiche(d.nonDeductible) + " €", { gras: true });
       if (d.nonDeductible) {
         f.ligne("2033-B (régime simplifié) : case 247, comprise en ligne 330", M.affiche(d.nonDeductible) + " €")

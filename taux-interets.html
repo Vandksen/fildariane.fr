@@ -123,7 +123,7 @@
     if (dedans) f.ligne("Clôture de l'exercice", M.dateFr(cloture));
     f.ligne("Clôtures concernées", "du " + longue(lit(l[0])) + " au " + longue(lit(l[1])))
      .ligne("Durée de l'exercice", "12 mois");
-    f.total("Taux maximal des intérêts déductibles", pct(l[2]));
+    f.total("Taux maximal des intérêts déductibles" + (l[3] ? ", à confirmer" : ""), pct(l[2]));
     f.section("Base légale");
     f.texte("Article 39-1-3° du code général des impôts : les intérêts servis aux associés à raison des sommes qu'ils laissent ou mettent à la disposition " +
             "de la société ne sont déductibles que dans la limite d'un taux égal à la moyenne annuelle des taux effectifs moyens pratiqués par les " +
@@ -131,10 +131,11 @@
             "que le capital de la société soit entièrement libéré. La fraction des intérêts excédant ce taux se réintègre au résultat fiscal : " +
             "case 247 du 2033-B (comprise dans la ligne 330) ou case SU du 2058-A (comprise dans la ligne WQ).");
     f.section("Source");
-    f.ligne("Publication", "service-public.fr, fiche F32966")
+    if (l[3]) f.ligne("Annonce", l[3]).ligne("À confirmer sur", "service-public.fr, fiche F32966, ou BOI-BIC-CHG-50-50-30");
+    else f.ligne("Publication", "service-public.fr, fiche F32966")
      .ligne("Adresse", TAUX.source || "")
      .ligne("Vérifié par le Fil d’Ariane le", verifie());
-    f.texte("Taux publié pour un exercice de 12 mois clos entre le " + M.dateFr(lit(l[0])) + " et le " + M.dateFr(lit(l[1])) + " inclus.");
+    f.texte((l[3] ? "Taux annoncé, à confirmer dans la source officielle, pour" : "Taux publié pour") + " un exercice de 12 mois clos entre le " + M.dateFr(lit(l[0])) + " et le " + M.dateFr(lit(l[1])) + " inclus.");
     return f;
   }
   function iso(d) { return d.a + "-" + M.deux(d.m) + "-" + M.deux(d.j); }
@@ -152,7 +153,7 @@
       tr.appendChild(td);
       td = document.createElement("td");
       td.className = "taux";
-      td.textContent = pct(l[2]);
+      td.textContent = pct(l[2]) + (l[3] ? ", à confirmer" : "");
       tr.appendChild(td);
       td = document.createElement("td");
       td.className = "action";
@@ -175,7 +176,7 @@
     r.innerHTML = "";
     var fort = document.createElement("strong");
     if (!cloture) r.textContent = "Saisissez une date de clôture pour retrouver son taux.";
-    else if (retenue) { fort.textContent = pct(retenue[2]); r.append("Clôture au " + M.dateFr(cloture) + " : taux maximal de ", fort, " (exercice de 12 mois)."); }
+    else if (retenue) { fort.textContent = pct(retenue[2]); r.append("Clôture au " + M.dateFr(cloture) + " : taux maximal de ", fort, " (exercice de 12 mois)" + (retenue[3] ? ", annoncé par " + retenue[3] + ", à confirmer." : ".")); }
     else if (dernier && c > dernier[1]) { fort.textContent = pct(dernier[2]); r.append("Le taux des clôtures au " + M.dateFr(cloture) + " n'est pas encore publié ; le dernier connu est ", fort, "."); }
     else if (premier && c < premier[0]) r.textContent = "Les clôtures antérieures au " + M.dateFr(lit(premier[0])) + " ne figurent pas dans la liste.";
     else r.textContent = "Aucune période ne contient cette date.";

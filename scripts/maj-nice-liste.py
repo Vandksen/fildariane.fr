@@ -4,11 +4,11 @@ produits et services de la classification de Nice, en français, avec leur numé
 
 Usage, depuis la racine du dépôt :
 
-    python3 scripts/maj-nice-liste.py --telecharge    # télécharge les 45 PDF de l'OMPI dans sources/nice-2026/
-    python3 scripts/maj-nice-liste.py                 # lit sources/nice-2026/ et écrit nice-liste.js
+    python3 scripts/maj-nice-liste.py --telecharge    # télécharge les 45 PDF de l'OMPI dans sources/nice-2027/
+    python3 scripts/maj-nice-liste.py                 # lit sources/nice-2027/ et écrit nice-liste.js
 
-Source : NCLPub de l'OMPI, « Classification de Nice - 13e édition, version 2026 », un PDF par classe :
-https://nclpub.wipo.int/enfr/pdf-download.pdf?lang=fr&tab=&viewMode=flat&dateInForce=20260101&classNumber=N
+Source : NCLPub de l'OMPI, « Classification de Nice - 13e édition, version 2027 », un PDF par classe :
+https://nclpub.wipo.int/enfr/pdf-download.pdf?lang=fr&tab=&viewMode=flat&dateInForce=20270101&classNumber=N
 À chaque nouvelle version (1er janvier) : changer EDITION et DATE ci-dessous, retélécharger, relancer,
 puis augmenter VERSION dans commun.js.
 
@@ -22,9 +22,9 @@ import sys
 import time
 import urllib.request
 
-EDITION = "NCL (13-2026)"
-DATE = "20260101"
-DOSSIER = "sources/nice-2026"
+EDITION = "NCL (13-2027)"
+DATE = "20270101"
+DOSSIER = "sources/nice-2027"
 URL = "https://nclpub.wipo.int/enfr/pdf-download.pdf?lang=fr&tab=&viewMode=flat&dateInForce=" + DATE + "&classNumber=%d"
 
 

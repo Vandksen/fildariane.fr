@@ -121,17 +121,21 @@
     }
   };
 
-  // Jeux par année, toujours entiers : jamais l'impôt d'une année avec les cotisations d'une autre. Une rémunération versée en 2027
-  // est une estimation : plafond de la sécurité sociale et Smic connus ; impôt (prochaine loi de finances), frais de 10 %, taux et
-  // points des cotisations repris de 2026. « estimation » : ce que la page doit dire.
+  // Jeux par année, toujours entiers : jamais l'impôt d'une année avec les cotisations d'une autre. Cotisations de 2027 relues le
+  // 02/01/2027 : indépendants inchangés ; salariés, maladie patronale de 13 % à 12,93 % (décret n° 2026-1364 du 30 décembre 2026),
+  // Agirc-Arrco inchangée (circulaire 2026-4-SG-DRJ du 19 novembre 2026) ; valeurs reprises de LégiSocial, page de l'Urssaf indisponible.
+  // Une rémunération versée en 2027 reste une estimation pour l'impôt (barème des revenus de 2027 non voté), les frais de 10 % et les
+  // points du régime complémentaire des indépendants, repris de 2026. « estimation » : ce que la page doit dire.
+  // maladie : taux patronal, en centièmes de pour cent.
   var ANNEES = {
-    2026: { annee: 2026, pass: B.pass, passPrecedent: B.per.passPrecedent, assietteMin: B.tns.retraiteBase.assietteMin, smic: B.smic, seuilIj: B.droits.ijTns.seuil, estimation: "" },
-    2027: { annee: 2027, pass: 4890000, passPrecedent: 4806000, assietteMin: 562950, smic: 1251, seuilIj: 471760,   // 48 900 € ; 450 h et Smic à 12,51 € ; 10 % de la moyenne des plafonds 2024 à 2026
-            estimation: "Année 2027, estimation : plafond de la sécurité sociale (48 900 €) et Smic (12,51 €) de 2027 ; impôt au barème des revenus de 2026, celui des revenus de 2027 n'étant pas voté ; taux de cotisations et valeurs des points de 2026." }
+    2026: { annee: 2026, pass: B.pass, passPrecedent: B.per.passPrecedent, assietteMin: B.tns.retraiteBase.assietteMin, smic: B.smic, seuilIj: B.droits.ijTns.seuil, maladie: 1300, estimation: "" },
+    2027: { annee: 2027, pass: 4890000, passPrecedent: 4806000, assietteMin: 562950, smic: 1251, seuilIj: 471760, maladie: 1293,   // 48 900 € ; 450 h et Smic à 12,51 € ; 10 % de la moyenne des plafonds 2024 à 2026
+            estimation: "Année 2027 : plafond de la sécurité sociale (48 900 €), Smic (12,51 €) et cotisations de 2027. Estimation pour le reste : impôt au barème des revenus de 2026, celui des revenus de 2027 n'étant pas voté, et points de retraite complémentaire des indépendants de 2026." }
   };
   function choisitAnnee(a) {
     var x = ANNEES[a] || ANNEES[2026];
     B.annee = x.annee; B.pass = x.pass; B.per.passPrecedent = x.passPrecedent; B.tns.retraiteBase.assietteMin = x.assietteMin; B.smic = x.smic; B.droits.ijTns.seuil = x.seuilIj;
+    B.salarie.lignes[0][2] = x.maladie;
     return x.estimation;
   }
 

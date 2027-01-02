@@ -8,9 +8,11 @@ window.DONNEES_MENSUELLES = {
   // pour un exercice de 12 mois, selon la date de clôture.
   // Chaque ligne : [première date de clôture, dernière date de clôture, taux en %], dates AAAA-MM-JJ,
   // de la plus ancienne à la plus récente. Ajouter les nouvelles lignes à la fin.
+  // Quatrième valeur, facultative : la source d'un taux annoncé mais pas encore lu sur service-public.fr ni au BOFiP.
+  // Les pages l'affichent « à confirmer » ; après lecture de la source officielle, la retirer et dater verifieLe.
   tauxMaxDeductible: {
     source: "https://entreprendre.service-public.gouv.fr/vosdroits/F32966",
-    verifieLe: "2026-11-21",
+    verifieLe: "2027-01-02",
     lignes: [
       ["2025-10-31", "2025-11-29", 4.73],
       ["2025-11-30", "2025-12-30", 4.64],
@@ -25,7 +27,8 @@ window.DONNEES_MENSUELLES = {
       ["2026-08-31", "2026-09-29", 4.33],
       ["2026-09-30", "2026-10-30", 4.40],
       ["2026-10-31", "2026-11-29", 4.43],
-      ["2026-11-30", "2026-12-30", 4.45]
+      ["2026-11-30", "2026-12-30", 4.45],
+      ["2026-12-31", "2027-01-30", 4.54, "LégiFiscal, brève du 1er janvier 2027"]
     ]
   },
 
