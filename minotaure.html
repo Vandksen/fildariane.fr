@@ -452,7 +452,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
 
 <dialog class="fenetre mp-choix" id="choixPoints" aria-labelledby="choixTitre">
   <div class="fenetre-corps">
-    <div class="mp-choix-tete"><div><h2 id="choixTitre">Présenter les points</h2><p class="aide-bloc">Pour chaque point : l'écriture, la règle de contrôle et la règle de droit. Choisissez les contrôles à montrer.</p></div>
+    <div class="mp-choix-tete"><div><h2 id="choixTitre">Présenter les points</h2><p class="aide-bloc">Pour chaque point : l'écriture, la règle de contrôle et la règle de droit. Choisissez les contrôles à montrer ; au départ, les points à améliorer ne sont pas cochés. Le PDF commence par le tableau des contrôles.</p></div>
       <button type="button" class="fermer" id="choixFermer" aria-label="Fermer"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <label class="filtre-bascule"><input type="checkbox" class="bascule" role="switch" id="choixTraites"> Montrer aussi les points traités</label>
     <div class="mp-choix-liste" id="choixListe"></div>
@@ -1525,7 +1525,7 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     a.href = url; a.download = nom; document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
   }
-  function exporteExcel(rapportDAbord) {
+  function exporteExcel() {
     if (!resultat) return;
     var S = { Rouge: 2, Jaune: 3, Vert: 4 }, E = elements(), pts = [], ex = resultat.exercice;
     E.forEach(function (e) { if (e.r) e.r.anomalies.forEach(function (a) { pts.push([{ texte: a.importance, style: S[a.importance] }, e.c.id, e.c.titre, a.sujet, a.probleme, a.montant == null ? "" : { nombre: (a.montant / 100).toFixed(2) }, suivi.traites[a.id] ? "Oui" : "Non", suivi.notes[a.id] || "", e.c.theme]); }); });
@@ -1541,11 +1541,19 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
     F.splice(1, 0, { nom: "Lecture du dossier", titre: "Minotaure, lecture du dossier — " + t, entetes: ["Rubrique", "Sujet", "Détail", "Montant", "Avis", "Note ou motif"], lignes: lectureExport().map(function (l) { return [l[0], l[1], l[2], l[3] == null ? "" : { nombre: (l[3] / 100).toFixed(2) }, l[4], l[5]]; }), largeurs: [24, 36, 80, 15, 14, 50] });
     if (suivi.passages.length) F.push({ nom: "Journal", titre: "Minotaure, journal des passages — " + t, entetes: ["Passage", "Fichier", "Exercice", "Moment du contrôle", "Lignes", "FEC précédent", "Type", "Comptabilité", "À corriger", "À vérifier", "À améliorer", "Version des contrôles", "Empreinte du fichier"],
       lignes: suivi.passages.map(function (p) { return [moment(p.quand), p.fichier, p.debut + " au " + p.cloture, p.arrete ? "provisoire au " + p.arrete : "clôture", String(p.lignes), p.n1 || "non déposé", TYPES[p.type], p.mode === "engagement" ? "engagement" : "trésorerie", String(p.points[0]), String(p.points[1]), String(p.points[2]), p.moteur, p.empreinte]; }), largeurs: [20, 34, 26, 24, 10, 30, 30, 14, 11, 11, 12, 20, 70] });
-    if (rapportDAbord) F.unshift(F.splice(2, 1)[0], F.splice(1, 1)[0]);
-    telecharge(classeur(F), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", rapportDAbord ? nomExport("xlsx").replace("Minotaure - ", "Minotaure - Rapport de passage - ") : nomExport("xlsx"));
+    F.unshift(F.splice(2, 1)[0], F.splice(1, 1)[0]);
+    telecharge(classeur(F), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", nomExport("xlsx").replace("Minotaure - ", "Minotaure - Rapport de passage - "));
   }
-  $("exportExcel").addEventListener("click", function () { exporteExcel(false); });
-  $("exportRapportExcel").addEventListener("click", function () { exporteExcel(true); });
+  // Bouton « Excel » : seulement le tableau des contrôles. Le détail complet reste dans l'Excel du rapport de passage.
+  $("exportExcel").addEventListener("click", function () {
+    if (!resultat) return;
+    var S = { non_conforme: 2, alerte: 3, amelioration: 4 }, ex = resultat.exercice;
+    telecharge(classeur([{ nom: "Contrôles", titre: "Minotaure, tableau des contrôles — " + ($("dossier").value.trim() || brut.nom) + " — exercice du " + G.dateFr(ex.debut) + " au " + G.dateFr(ex.cloture) + (resultat.provisoire ? " — contrôle provisoire au " + G.dateFr(resultat.provisoire.arrete) : ""),
+      entetes: ["Contrôle", "Titre", "Cycle", "Résultat", "Points", "Montant principal", "Constat", "Vérification faite"],
+      lignes: listeControles().map(function (q) { return [q.id, q.titre, q.cycle, S[q.statut] ? { texte: q.dit, style: S[q.statut] } : q.dit, q.points ? { nombre: q.points, style: 6 } : "", q.montant == null ? "" : { nombre: (q.montant / 100).toFixed(2) }, q.constat, q.fait]; }),
+      largeurs: [11, 36, 24, 18, 8, 17, 60, 70] }]), "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", nomExport("xlsx").replace("Minotaure - ", "Minotaure - Contrôles - "));
+  });
+  $("exportRapportExcel").addEventListener("click", exporteExcel);
 
   // ---------- PDF de contrôle (document interne) ----------
   function mentionPdf(f, E) {
@@ -1646,16 +1654,25 @@ details.lecture > summary { grid-template-columns: 14px minmax(0, 1fr) auto !imp
   }
   function trieGroupes(l) { return l.map(function (g, i) { g.i = i; return g; }).sort(function (a, b) { return RANG[a.importance] - RANG[b.importance] || Math.abs(b.l[0].montant || 0) - Math.abs(a.l[0].montant || 0) || a.i - b.i; }); }
   function choisis() { return groupesPresentables().filter(function (g) { return coches[g.e.c.id]; }); }
+  // Le tableau des contrôles : même liste dans l'Excel et au début du PDF de justification, du plus grave au plus léger.
+  var ORDRE = ["non_conforme", "alerte", "amelioration", "a_verifier", "traite", "info", "conforme", "non_evalue", "a_la_cloture", "sans_objet", "a_mener"];
+  function listeControles() {
+    return elements().map(function (e, i) {
+      var l = e.r ? e.r.anomalies.slice().sort(function (a, b) { return RANG[a.importance] - RANG[b.importance] || Math.abs(b.montant || 0) - Math.abs(a.montant || 0); }) : [], f = l.filter(function (a) { return !suivi.traites[a.id]; })[0] || l[0], k = calcules[e.c.id];
+      return { id: e.c.id, titre: e.c.titre, cycle: e.c.cycle || e.c.theme, statut: e.statut, dit: STATUTS[e.statut], points: l.length, montant: f && f.montant != null ? f.montant : null, constat: e.r ? e.r.constat : "Non calculé.", fait: k ? k.fait : e.c.regle, i: i, rang: ORDRE.indexOf(e.statut) < 0 ? 99 : ORDRE.indexOf(e.statut) };
+    }).sort(function (a, b) { return a.rang - b.rang || Math.abs(b.montant || 0) - Math.abs(a.montant || 0) || a.i - b.i; });
+  }
   function donneesPoints() {
     indexe(); var ex = resultat.exercice;
-    return { nom: $("dossier").value.trim() || (brut.exemple ? "Exemple fictif" : ""), fichier: brut.nom, exercice: G.dateFr(ex.debut) + " au " + G.dateFr(ex.cloture), debut: ex.debut, fin: ex.cloture, provisoire: !!resultat.provisoire, groupes: choisis().map(function (g) {
+    return { nom: $("dossier").value.trim() || (brut.exemple ? "Exemple fictif" : ""), fichier: brut.nom, exercice: G.dateFr(ex.debut) + " au " + G.dateFr(ex.cloture), debut: ex.debut, fin: ex.cloture, provisoire: !!resultat.provisoire, controles: listeControles(), groupes: choisis().map(function (g) {
       var c = g.e.c, k = calcules[c.id] || {};
       return { id: c.id, titre: c.titre, importance: g.importance, cycle: c.cycle || c.theme, controle: k.fait || c.regle, regle: c.regle, pourquoi: c.raison, reference: c.reference, piece: g.e.r.piece || "", points: g.l.map(pointPresente) };
     }) };
   }
   function etatChoix() {
     var l = choisis(), n = l.reduce(function (t, g) { return t + g.l.length; }, 0);
-    $("choixEtat").textContent = n ? n + (n > 1 ? " points choisis" : " point choisi") : "Aucun point choisi.";
+    var tous = groupesPresentables().reduce(function (t, g) { return t + g.l.length; }, 0);
+    $("choixEtat").textContent = (n ? n + (n > 1 ? " points choisis" : " point choisi") : "Aucun point choisi") + (n < tous ? " sur " + tous : "") + ".";
     $("choixLance").disabled = $("justifPdf").disabled = !n;
   }
   function dessineChoix() {

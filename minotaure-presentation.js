@@ -44,12 +44,17 @@
     return P;
   }
   // Un article long est coupé à la fin d'un alinéa ; l'alinéa qui nomme le compte du point passe d'abord s'il est plus loin.
-  function extrait(P, comptes) {
+  function extrait(P, comptes, soldes) {   // soldes : pour un solde anormal, l'alinéa qui parle des soldes passe avant
     var max = 620, n = 0, i = 0, l = [], long = P.join(" ").length;
     while (i < P.length && (!l.length || n + P[i].length <= max)) { n += P[i].length; l.push(P[i++]); }
     if (i < P.length) {
-      var k = P.slice(i).filter(function (p) { return comptes.some(function (c) { return new RegExp("compte[s]? (?:\\d+, )*" + c + "(?!\\d)").test(p); }); })[0];
-      if (k && k.length <= max) { l = P[0].length + k.length <= max ? [P[0], "[…]", k] : [k]; }
+      var k = P.slice(i).filter(function (p) { return comptes.some(function (c) { return new RegExp("compte[s]? (?:\\d+, )*" + c + "(?!\\d)").test(p); }); })[0], s = soldes && P.filter(function (p) { return /^Les soldes (débiteurs|créditeurs)/.test(p); })[0];
+      k = s || k;
+      if (k && k.length <= max) {
+        l = P[0].length + k.length <= max ? [P[0], "[…]", k] : [k];
+        // Un alinéa qui annonce une liste est cité avec elle.
+        if (/:$/.test(k)) for (var q = P.indexOf(k) + 1, t = l.join(" ").length; q < P.length && /^[•o–-] /.test(P[q]) && t + P[q].length <= max; q++) { l.push(P[q]); t += P[q].length; }
+      }
     }
     return { texte: l, suite: l.join(" ").length < long };
   }
@@ -87,8 +92,10 @@
         dansPcg = /PCG/.test(r) || dansPcg && /^art\. \d{3,4}-\d/.test(r);
         if (dansPcg) {
           var nums = r.match(/\b\d{3,4}-\d+\b/g) || [], mis = 0;
+          // « (selon le compte) » : seulement l'article des comptes du point (1214-40 pour un compte 401).
+          if (/\(selon le compte\)/.test(r)) { nums = nums.filter(function (n) { return comptes.some(function (c) { return c.slice(0, 2) === n.split("-")[1]; }); }); if (!nums.length) return; }
           nums.forEach(function (n) {
-            var P = article(n); if (!P) return; var x = extrait(P, comptes); mis++;
+            var P = article(n); if (!P) return; var x = extrait(P, comptes, /\(selon le compte\)/.test(r)); mis++;
             l.push({ nom: "PCG, article " + n, texte: x.texte, suite: x.suite, lien: "reglement-pcg.html#art=" + n, source: "Règlement ANC n° 2014-03, version au 1er janvier 2026" });
           });
           if (mis !== nums.length || !mis) l.push({ nom: r, texte: null });
@@ -193,7 +200,7 @@
     if (x.t === "point" && x.g.reference && !x.g.droit) lisDroit(x.g, D).then(function () { if (racine && pas[ici] === x) dessine(); });
   }
   function premiere(p) { var l = p.ecritures.length ? p.ecritures[0].lignes : p.liste || []; return l.filter(function (y) { return y.cite; })[0] || l[0]; }
-  function lisDroit(g, d) { if (g.droit || !g.reference) return Promise.resolve(); var c = []; g.points.forEach(function (p) { (p.liste || []).concat.apply(p.liste || [], p.ecritures.map(function (e) { return e.lignes; })).forEach(function (l) { if (l.cite) c.push(l.numero); }); }); return droit(g.reference, c, d.debut, d.fin).then(function (t) { g.droit = t; }); }
+  function lisDroit(g, d) { if (g.droit || !g.reference) return Promise.resolve(); var c = []; g.points.forEach(function (p) { var n = /^\d{3,}/.exec(p.sujet || ""); if (n) c.push(n[0]); (p.liste || []).concat.apply(p.liste || [], p.ecritures.map(function (e) { return e.lignes; })).forEach(function (l) { if (l.cite) c.push(l.numero); }); }); return droit(g.reference, c, d.debut, d.fin).then(function (t) { g.droit = t; }); }
   function va(i) { i = Math.max(0, Math.min(pas.length - 1, i)); if (i === ici) return; ici = i; sommaire(false); dessine(true); if (document.activeElement && document.activeElement.disabled || !racine.contains(document.activeElement)) racine.focus(); }
   function sommaire(ouvre) {
     var s = q(".mp-sommaire"), b = q(".mp-plan"); if (s.hidden === !ouvre) return; s.hidden = !ouvre; b.setAttribute("aria-expanded", String(ouvre)); if (!ouvre) { if (s.contains(document.activeElement)) b.focus(); return; }
@@ -250,14 +257,16 @@
       function tete() { var x = G; doc.rectangle(G, y - 10 + DEC, LARG, 16, "fond"); C.forEach(function (c) { ecrit(c[2] ? x + c[1] - 6 : x + 6, y + 1, c[0], { taille: 8.5, gras: true, couleur: "gris", align: c[2] ? "droite" : "" }); x += c[1]; }); y += 18; }
       place(44); if (C[0][0] != null) tete();
       R.forEach(function (r) {
-        var T_ = r.c.map(function (v, i) { return lignes(v, C[i][1] - 12, s, r.g); }), h = Math.max.apply(null, T_.map(function (t) { return t.length; })) * pas + 4;
+        var T_ = r.c.map(function (v, i) { return lignes(v, C[i][1] - 12, s, r.g || r.fort === i); }), h = Math.max.apply(null, T_.map(function (t) { return t.length; })) * pas + 4;
         if (y + h > BAS) { page(true); if (C[0][0] != null) tete(); }
         if (r.f) doc.rectangle(G, y - 10 + DEC, LARG, h, "fond");
-        var x = G; T_.forEach(function (t, i) { t.forEach(function (q, k) { ecrit(C[i][2] ? x + C[i][1] - 6 : x + 6, y + k * pas, q, { taille: s, gras: r.g, align: C[i][2] ? "droite" : "" }); }); x += C[i][1]; });
+        var x = G; T_.forEach(function (t, i) { t.forEach(function (q, k) { ecrit(C[i][2] ? x + C[i][1] - 6 : x + 6, y + k * pas, q, { taille: s, gras: r.g || r.fort === i, couleur: r.fort === i ? r.coul : "", align: C[i][2] ? "droite" : "" }); }); x += C[i][1]; });
+        if (r.vise) renvois.push({ id: r.vise, page: doc.nbPages() - 1, x: DR - 6, y: y });
         y += h; doc.trait(G, y - 10 + DEC, DR, y - 10 + DEC, "trait", 0.4);
       });
       y += 6;
     }
+    var renvois = [], ouEst = {};   // colonne « Page » du tableau des contrôles, écrite à la fin
     function ecriture(l, tout, somme) {
       var mixte = l.some(function (q) { return q.cite; }) && l.some(function (q) { return !q.cite; }), C = (tout ? [["Date", 62], ["Pièce", 82]] : []).concat([["Compte", tout ? 214 : 268], ["Libellé", tout ? 236 : 326], ["Débit", 82, 1], ["Crédit", 82, 1]]);
       var R = l.map(function (q) { return { g: mixte && q.cite, f: mixte && q.cite, c: (tout ? [q.date, q.piece] : []).concat([q.compte + (q.nom ? " " + q.nom : ""), q.libelle, q.debit ? eur(q.debit) : "", q.credit ? eur(q.credit) : ""]) }; });
@@ -272,9 +281,22 @@
     if (d.nom) { ecrit(G, y, "Justification des points relevés", { taille: 18, couleur: "blanc" }); y += 26; } ecrit(G, y, "Exercice du " + d.exercice, { taille: 12, couleur: "blanc" }); y += 46;
     ["Rouge", "Jaune", "Vert"].forEach(function (i) { var k = 0; d.groupes.forEach(function (g) { g.points.forEach(function (p) { if (p.importance === i) k++; }); }); if (!k) return; ecrit(G, y, String(k), { taille: 22, gras: true, couleur: "blanc" }); ecrit(G + 48, y - 6, ETAT[i], { taille: 12, gras: true, couleur: "blanc" }); ecrit(G + 48, y + 9, DIRE[i], { taille: 10, couleur: "blanc" }); y += 40; });
     lg = M.logoCabinet && M.logoCabinet(); if (lg) { var hl = 40, ll = hl * lg.largeur / lg.hauteur; doc.rectangle(DR - ll - 16, 40 + DEC, ll + 16, hl + 16, "blanc"); doc.image(DR - ll - 8, 48 + DEC, ll, hl, lg); }
+    // Le tableau des contrôles passés, avec la page de chaque point présenté
+    if (d.controles && d.controles.length) {
+      var HORS = { non_evalue: ["non évalué", "non évalués"], a_la_cloture: ["en attente de la clôture", "en attente de la clôture"], sans_objet: ["sans objet pour ce dossier", "sans objet pour ce dossier"], a_mener: ["à vérifier à la main", "à vérifier à la main"] };
+      var passes = d.controles.filter(function (q) { return !HORS[q.statut]; }), dits = Object.keys(HORS).map(function (k) { var v = d.controles.filter(function (q) { return q.statut === k; }).length; return v ? v + " " + HORS[k][v > 1 ? 1 : 0] : ""; }).filter(Boolean), vus = {};
+      d.groupes.forEach(function (g) { vus[g.id] = 1; });
+      page(); titreCourant = "Les contrôles"; y += 10; ecrit(G, y, titreCourant, { taille: 21, gras: true }); y += 24;
+      para(pl(passes.length, "contrôle passé", "contrôles passés") + " sur le fichier, du plus grave au plus léger. La dernière colonne renvoie à la page qui explique le point."); y += 10;
+      table([["Contrôle", 66], ["Titre", 262], ["Cycle", 140], ["Résultat", 98], ["Points", 48, 1], ["Montant principal", 100, 1], ["Page", 44, 1]], passes.map(function (q) {
+        var t = { non_conforme: "rouge", alerte: "consomme", amelioration: "vert" }[q.statut];
+        return { fort: t ? 3 : -1, coul: t, vise: vus[q.id] && q.id, c: [q.id, q.titre, q.cycle, q.dit, q.points ? String(q.points) : "", q.montant == null ? "" : eur(q.montant), ""] };
+      }));
+      if (dits.length) para("Autres contrôles : " + dits.join(", ") + ".", { taille: 9, couleur: "gris" });
+    }
     // Une page par contrôle
     d.groupes.forEach(function (g) {
-      page(); titreCourant = g.titre;
+      page(); titreCourant = g.titre; ouEst[g.id] = doc.nbPages();
       ecrit(G, y, ETAT[g.importance], { taille: 10, gras: true, couleur: coul[g.importance] }); ecrit(DR, y, g.id + " · " + g.cycle, { taille: 9.5, couleur: "gris", align: "droite" }); y += 24;
       lignes(g.titre, LARG, 21, true).forEach(function (q) { ecrit(G, y, q, { taille: 21, gras: true }); y += 25; });
       var un = g.points.length === 1, num = function (p, k) { return (un ? "" : "Point " + (k + 1) + " : ") + p.sujet + (p.montant != null ? ", " + eur(p.montant) : "") + (p.traite ? " (traité)" : ""); };
@@ -300,6 +322,7 @@
     }
     var P = pieces(d); if (P.length) { page(); titreCourant = "Les pièces à demander"; y += 10; ecrit(G, y, titreCourant, { taille: 21, gras: true }); y += 28; table([["Pièce", 330], ["Pour le contrôle", LARG - 330]], P.map(function (x) { return { c: [x.piece, x.pour.join(", ")] }; })); }
     var j = new Date(), N = doc.nbPages(), i, pied = [d.nom, "Fichier " + d.fichier, "Édité le " + ("0" + j.getDate()).slice(-2) + "/" + ("0" + (j.getMonth() + 1)).slice(-2) + "/" + j.getFullYear(), "Contrôles automatiques : chaque point se vérifie sur pièce avant correction"].filter(Boolean).join(" · ");
+    renvois.forEach(function (v) { doc.allerPage(v.page); ecrit(v.x, v.y, String(ouEst[v.id]), { taille: 9, gras: true, couleur: bleu, align: "droite" }); });
     for (i = 0; i < N; i++) { doc.allerPage(i); ecrit(G, 574, lignes(pied, LARG - 60, 8)[0], { taille: 8, couleur: i ? "gris" : "blanc" }); ecrit(DR, 574, (i + 1) + " / " + N, { taille: 8.5, couleur: i ? "gris" : "blanc", align: "droite" }); }
     var brut = doc.octets, prets = null; doc.octets = function () { return prets || (prets = paysage(brut.call(doc))); };
     var nom = M.nomFichier("Minotaure - Justification des points - " + (d.nom || d.fichier.replace(/\.[a-z]{2,4}$/i, ""))) + ".pdf";
