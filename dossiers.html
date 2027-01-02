@@ -431,7 +431,9 @@
       try { contenu = JSON.parse(t); } catch (e) { throw new Error("fichier illisible"); }
       return D.importe(contenu);
     }).then(function (b) {
-      message("Import terminé : " + pluriel(b.ajoutees, "enregistrement") + " ajouté" + (b.ajoutees > 1 ? "s" : "") + ", " + b.remplacees + " mis à jour, " + b.ignorees + " déjà à jour ou ignoré" + (b.ignorees > 1 ? "s" : "") + ".");
+      var texte = "Import terminé : " + pluriel(b.ajoutees, "enregistrement") + " ajouté" + (b.ajoutees > 1 ? "s" : "") + ", " + b.remplacees + " mis à jour, " + b.ignorees + " déjà à jour ou ignoré" + (b.ignorees > 1 ? "s" : "") + "." + D.texteCopies(b);
+      message(texte);
+      if (b.ajoutees + b.remplacees + b.copies) M.annulable(texte, function () { b.defait().then(function () { message(""); return charge(); }).catch(echec); }, "Import annulé.");
       return charge();
     }).catch(function (e) { message("Import impossible : " + (e && e.message || "erreur") + ".", true); });
   }
@@ -451,7 +453,7 @@
       if (!l.length) throw new Error("ce fichier ne contient aucun enregistrement du Fil d’Ariane");
       if (l.length === 1) return D.versOutil(contenu, l[0], /\.pdf$/i.test(f.name));
       if (D.connecte()) {
-        M.confirmer("Importer ce fichier ?", "« " + f.name + " » : ses " + l.length + " enregistrements seront ajoutés à vos dossiers. Un enregistrement déjà présent n'est remplacé que si celui du fichier est plus récent.",
+        M.confirmer("Importer ce fichier ?", "« " + f.name + " » : ses " + l.length + " enregistrements seront ajoutés à vos dossiers. Un enregistrement déjà présent n'est remplacé que par une version plus récente ; si les deux ont changé, les deux sont gardés.",
           "Importer", function () { importeFichier(f); }, true);
         return;
       }

@@ -106,3 +106,14 @@ Une ligne par proposition montrée à Simon. Il sert à ne pas reproposer ce qui
 | 01/01/2027 | `lmnp.html` | 31 | Utiliser d'abord les déficits qui vont se perdre | accepté | article 17 de la loi n° 2026-1330 à lire avant de l'afficher | développé, masqué (1.264.0) |
 | 01/01/2027 | `lmnp.html` | 32 | « À déclarer » : quel montant dans quelle case | reporté | notice 2042-C-PRO à lire avant de relier un montant à une case | — |
 | 01/01/2027 | `lmnp.html` | 33 | Cumul des amortissements déduits, pour la vente | accepté | — | publié (1.264.0) |
+| 02/01/2027 | tout le site | 21 | Mac : résultats recalculés et dossier rendu après « Précédent » (défaut) | accepté | — | publié (1.266.2) |
+| 02/01/2027 | tout le site | 22 | Mac : import d’un .ariane, les deux versions modifiées sont gardées (défaut) | accepté | — | publié (1.266.2) |
+| 02/01/2027 | tout le site | 31 | Mac : une mise à jour ne recharge plus la page pendant la lecture | en attente | — | — |
+| 02/01/2027 | tout le site | 32 | Mac : l’application rouvre le dernier outil utilisé, au même endroit | en attente | — | — |
+| 02/01/2027 | `dossiers.html` | 33 | Mac : « Déplacer vers… » et annulation d’une réunion de dossiers | en attente | — | — |
+| 02/01/2027 | tout le site | 41 | Mac : une seule barre sur tous les outils, le dossier en sous-titre | en attente | — | — |
+| 02/01/2027 | tout le site | 42 | Mac : le client reste ouvert d’un outil à l’autre, dossiers récents au menu | en attente | — | — |
+| 02/01/2027 | tout le site | 43 | Mac : ⌘K trouve d’abord le client | en attente | — | — |
+| 02/01/2027 | `dossiers.html` | 51 | Mac : copie automatique des dossiers dans un dossier choisi | en attente | — | — |
+| 02/01/2027 | `dossiers.html` | 52 | Mac : Mes dossiers en deux volets | en attente | — | — |
+| 02/01/2027 | tout le site | 53 | Mac : annuler et rétablir pas à pas | en attente | — | — |

@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.266.1";
+  var VERSION = "1.266.2";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -4468,11 +4468,13 @@ window.MiniOutils = (function () {
     var meme = comptaPosee && c.siren && comptaPosee.siren === c.siren && comptaPosee.fin === c.exercices[c.exo].fin;
     if (meme && (outilIntact() || page !== "juridique-annuel.html")) { poseCompta(); return; }
     // Autre société sans saisie en cours : rien de l'ancienne ne reste (nom, reports), l'outil repart à neuf.
-    if (outilIntact()) { if (comptaPosee && (!surPlace || autreSociete(comptaPosee, c))) location.reload(); else poseCompta(); return; }
+    if (outilIntact()) { if (comptaPosee && (!surPlace || autreSociete(comptaPosee, c))) repartNeuf(); else poseCompta(); return; }
     if (!comptaPosee) { peintComptaIci(); return; }
     if (surPlace) { poseCompta(); return; }
-    confirmer("Recharger cet outil ?", "Il affichera " + c.nom + ", " + nomExercice(c, c.exo).toLowerCase() + ". La saisie en cours ici sera remplacée.", "Recharger", function () { if (meme) poseCompta(); else location.reload(); }, true);
+    confirmer("Recharger cet outil ?", "Il affichera " + c.nom + ", " + nomExercice(c, c.exo).toLowerCase() + ". La saisie en cours ici sera remplacée.", "Recharger", function () { if (meme) poseCompta(); else repartNeuf(); }, true);
   }
+  // Autre comptabilité : la page se recharge sans la saisie de la précédente, qui reste seulement proposée (dossiers.js, oublieEntree).
+  function repartNeuf() { var D = window.MiniDossiers; if (D && D.oublieEntree) D.oublieEntree(); location.reload(); }
   // --- La société ne se tape qu'une fois (41) ---
   // Nom, SIREN, forme et clôture de la comptabilité ouverte entrent d'eux-mêmes dans un outil vide ou d'exemple, dont l'exemple s'efface ;
   // jamais dans un champ de tiers ou de personne. Un outil qui porte une autre société reste tel quel : une ligne propose d'y passer.

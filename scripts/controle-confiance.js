@@ -95,6 +95,67 @@ const fec = ["JournalCode\tJournalLib\tEcritureNum\tEcritureDate\tCompteNum\tCom
       verifie("60. Barème kilométrique à jour : rien", await dit(a), ""); await a.context().close();
       const b = await ouvre("indemnites-km", { date: "2027-05-02T10:00:00" });
       verifie("61. Échu : dit à l'écran", /Barème kilométrique : valeurs connues jusqu'au 30\/04\/2027/.test(await dit(b)), true); await b.context().close();
+    },
+    async () => {   // 80. « Précédent » : champs, calcul et dossier rendus ensemble.
+      const p = await ouvre("interets-courus"), texte = () => p.evaluate(() => document.querySelector("main").innerText.replace(/\s+/g, " "));
+      const champ = "#" + await p.evaluate(() => [...document.querySelectorAll("#contenu input[id]")].filter((c) => c.getClientRects().length && /\d/.test(c.value) && !/\//.test(c.value) && c.type === "text")[0].id);
+      const tape = async (v) => { await p.click(champ); await p.fill(champ, ""); await p.keyboard.type(v); await p.keyboard.press("Tab"); await p.waitForTimeout(900); };
+      await tape("12345"); const avant = await p.inputValue(champ), montants = (t) => (t.match(/\d[\d\s]*,\d\d/g) || []).join("|"), vu = montants(await texte());
+      await p.va("aide"); await p.goBack(); await p.waitForTimeout(1200);
+      verifie("80. Après « Précédent » : le champ", await p.inputValue(champ), avant);
+      verifie("81. Après « Précédent » : les montants affichés", montants(await texte()), vu);
+      const id = await p.evaluate(async () => { const D = MiniDossiers, r = D.releve(); const f = await D.enregistre({ dossier: "MIRABELLE ENTREPRISE", libelle: "2026", outil: "interets-courus.html", nomOutil: "Intérêts courus", champs: r.champs, etat: r.etat }); return f.id; });
+      await p.goto(BASE + "interets-courus.html?fiche=" + id); await p.waitForTimeout(900);
+      await tape("777"); const v = await p.inputValue(champ);
+      await p.va("aide"); await p.goBack(); await p.waitForTimeout(1200);
+      verifie("82. Dossier ouvert rendu, avec la saisie", [await p.evaluate(() => MiniDossiers.dossierOuvert()), await p.inputValue(champ)], ["MIRABELLE ENTREPRISE — 2026", v]);
+      await annule(p); await p.waitForTimeout(300);
+      verifie("83. « Annuler » : version sauvegardée", await p.inputValue(champ), avant);
+      await p.evaluate(() => MiniDossiers.fermerDossier());
+      // Deux saisies du même outil, sans dossier : chaque page de l'historique rend la sienne ; un rechargement voulu n'en rend aucune.
+      await p.va("penalites-retard"); const m = "#montant", neuve = await p.inputValue(m);
+      const pose = async (v) => { await p.click(m); await p.fill(m, ""); await p.keyboard.type(v); await p.waitForTimeout(900); };
+      await pose("11111"); await p.va("aide"); await p.va("penalites-retard"); await pose("22222"); await p.va("aide");
+      await p.goBack(); await p.waitForTimeout(1200); const un = await p.inputValue(m); await p.goBack(); await p.goBack(); await p.waitForTimeout(1200);
+      verifie("83 bis. Deux visites : chacune sa saisie", [un, await p.inputValue(m)].map((x) => x.replace(/\D/g, "").slice(0, 5)), ["22222", "11111"]);
+      await p.evaluate(() => { MiniDossiers.oublieEntree(); location.reload(); }); await p.waitForTimeout(1500);
+      verifie("83 ter. Autre comptabilité : rien ne revient seul", await p.inputValue(m), neuve);
+      await p.context().close();
+    },
+    async () => {   // 84. Import d'un .ariane : deux versions modifiées, les deux sont gardées.
+      const p = await ouvre("dossiers");
+      const r = await p.evaluate(async () => {
+        const D = MiniDossiers, dort = () => new Promise((o) => setTimeout(o, 5)), clone = (x) => JSON.parse(JSON.stringify(x));
+        const vu = async () => (await D.toutes()).map((f) => (f.libelle || "") + "=" + f.champs.a).sort().join(" ; ");
+        const neuf = (a, o) => Object.assign({ dossier: "PEGASE CONSEIL", libelle: "2026", outil: "fnp.html", nomOutil: "FNP", champs: { a }, etat: null }, o), t = {};
+        let f = await D.enregistre(neuf("1")), base = clone(await D.exporte());
+        const poste = async (a) => { await dort(); const g = await D.lit(f.id); return D.enregistre(neuf(a, { id: g.id, creeLe: g.creeLe })); };
+        // Le collègue part de l'export, modifie, puis exporte : la version du fichier descend de la nôtre.
+        const collegue = (src, a, quand) => { const c = clone(src), x = c.fiches[0]; x.champs = { a }; x.modifieLe = quand || new Date(Date.now() + 1000).toISOString(); return c; };
+        let b = await D.importe(collegue(base, "2")); t.seul = await vu();
+        await b.defait(); t.defait = await vu();
+        await poste("3"); const deux = collegue(base, "4");
+        b = await D.importe(deux); t.deux = await vu(); t.copies = b.copies;
+        b = await D.importe(deux); t.encore = [b.copies, await vu()];
+        await D.supprimeDossier("PEGASE CONSEIL"); f = await D.enregistre(neuf("1")); base = clone(await D.exporte());
+        await poste("5"); await D.importe(base); t.ancien = await vu();
+        const vieux = collegue(base, "6", new Date(Date.now() - 1000).toISOString());
+        b = await D.importe(vieux); t.inverse = await vu(); await b.defait(); t.inverseDefait = await vu();
+        const memes = collegue(base, "1", new Date(Date.now() + 9000).toISOString()); b = await D.importe(memes); t.resauve = [await vu(), b.copies];
+        const suite = collegue(clone(await D.exporte()), "8", new Date(Date.now() - 9000).toISOString()); b = await D.importe(suite); t.suite = [await vu(), b.copies]; await b.defait();
+        const sans = collegue(base, "7"); delete sans.fiches[0].histoire; await D.importe(sans); t.sansHistoire = await vu();
+        return t;
+      });
+      verifie("84. Seul le fichier a changé : remplacé", r.seul, "2026=2");
+      verifie("85. Import annulé : version du poste rendue", r.defait, "2026=1");
+      verifie("86. Les deux ont changé : les deux gardées", [r.deux, r.copies], ["2026 (copie)=3 ; 2026=4", 1]);
+      verifie("87. Même fichier réimporté : pas d'autre copie", r.encore, [0, "2026 (copie)=3 ; 2026=4"]);
+      verifie("88. Ancienne version du poste : rien ne change", r.ancien, "2026=5");
+      verifie("89. Fichier modifié mais plus ancien : gardé en copie", [r.inverse, r.inverseDefait], ["2026 (copie)=6 ; 2026=5", "2026=5"]);
+      verifie("89 ter. Ancien contenu resauvegardé ailleurs : le poste reste", r.resauve, ["2026=5", 0]);
+      verifie("89 quater. Suite de la version du poste, à l'horloge en retard : prise", r.suite, ["2026=8", 0]);
+      verifie("89 bis. Fichier sans histoire, plus récent : copie par prudence", r.sansHistoire, "2026 (copie)=5 ; 2026=7");
+      await p.context().close();
     }
   ];
   try { await Promise.all([0, 1, 2].map(async () => { let f; while ((f = essais.shift())) await f(); })); }
