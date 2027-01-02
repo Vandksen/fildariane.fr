@@ -3,10 +3,10 @@
    Rien n'est recalculé : les points viennent du moteur, les règles du catalogue, tous deux donnés par la page.
    Le PDF peut être montré au client : il ne porte jamais de pièce jointe.
 
-     PointsMinotaure.droit(reference, comptes)  → promesse : [{ nom, texte, suite, lien, source }]
+     PointsMinotaure.droit(reference, comptes, debut, fin)  → promesse : [{ nom, texte, suite, lien, source }]
      PointsMinotaure.ouvrir(donnees, { surEcriture, surFermer })
      PointsMinotaure.pdf(donnees)               → { nom, pages, octets, telecharger }
-   donnees : { nom, fichier, exercice, provisoire, compte: { Rouge, Jaune, Vert }, groupes: [{ id, titre, importance, cycle, controle,
+   donnees : { nom, fichier, exercice, debut, fin (dates AAAAMMJJ), provisoire, compte: { Rouge, Jaune, Vert }, groupes: [{ id, titre, importance, cycle, controle,
      pourquoi, regle, reference, droit, piece, points: [{ sujet, probleme, montant, calcul: { lignes, texte }, ecritures: [{ titre, lignes, reste }], liste, nb, traite, note }] }] } */
 (function () {
   "use strict";
@@ -27,7 +27,11 @@
   function article(num) {
     var R = window.REGLEMENT_PCG; if (!R) return null;
     if (pcg === null) pcg = R.pages.slice(8).join("\n");   // après le sommaire
-    var m = new RegExp("^Art\\.? ?" + num + "(?!\\d)[ \\t]*", "m").exec(pcg); if (!m) return null;
+    var m = new RegExp("^Art\\.? ?" + num + "(?!\\d)[ \\t]*", "gm"), x, P = [];
+    while (!P.length && (x = m.exec(pcg))) P = alineas(x);   // la liste d'un chapitre peut nommer l'article avant son texte
+    return P.length ? P : null;
+  }
+  function alineas(m) {
     var t = pcg.slice(m.index + m[0].length), f = /^(Art\.? ?\d{3,4}-\d+|(Sous-section|Section|SECTION|Chapitre|CHAPITRE|TITRE|Titre|Livre|LIVRE) [IVXLC\d]+\b)/m.exec(t);
     if (f) t = t.slice(0, f.index);
     var P = [], c = "";
@@ -37,7 +41,7 @@
       c = c ? c + " " + l : l;
     });
     if (c) P.push(c);
-    return P.length ? P : null;
+    return P;
   }
   // Un article long est coupé à la fin d'un alinéa ; l'alinéa qui nomme le compte du point passe d'abord s'il est plus loin.
   function extrait(P, comptes) {
@@ -54,9 +58,12 @@
     return String(ref || "").split(/\s*;\s*(?![^()]*\))/).filter(function (r) { return r && !/\.(pdf|md|xlsx?)$/i.test(r); });
   }
   // Les articles d'une référence hors PCG : [{ cle: "cgi|39-1-3°", nom: "CGI, article 39-1-3°" }]. Sert aussi à scripts/droit-textes.js.
-  var CODES = [["cgi2", /^CGI ann\. II art\. /, "CGI, annexe II"], ["cgi3", /^(CGI )?ann\. III art\. /, "CGI, annexe III"], ["cgi", /^CGI art\. /, "CGI"], ["lpf", /^LPF art\. /, "Livre des procédures fiscales"], ["ccom", /^C\. com\. art\. /, "Code de commerce"], ["cciv", /^C\. civ\. art\. /, "Code civil"], ["cass", /^C\. assur\. art\. /, "Code des assurances"], ["cmf", /^C\. monét\. fin\. art\. /, "Code monétaire et financier"], ["ctrav", /^C\. trav\. art\. /, "Code du travail"], ["cpi", /^CPI art\. /, "Code de la propriété intellectuelle"], ["csp", /^CSP art\. /, "Code de la santé publique"], ["css", /^CSS art\. /, "Code de la sécurité sociale"], ["ccom", /^(?=[LRD] \d)/, "Code de commerce"]];
+  var CODES = [["cgi2", /^CGI ann\. II art\. /, "CGI, annexe II"], ["cgi3", /^(CGI )?ann\. III art\. /, "CGI, annexe III"], ["cgi", /^CGI art\. /, "CGI"], ["cibs", /^CIBS art\. /, "CIBS"], ["lpf", /^LPF art\. /, "Livre des procédures fiscales"], ["ccom", /^C\. com\. art\. /, "Code de commerce"], ["cciv", /^C\. civ\. art\. /, "Code civil"], ["cass", /^C\. assur\. art\. /, "Code des assurances"], ["cmf", /^C\. monét\. fin\. art\. /, "Code monétaire et financier"], ["ctrav", /^C\. trav\. art\. /, "Code du travail"], ["cpi", /^CPI art\. /, "Code de la propriété intellectuelle"], ["csp", /^CSP art\. /, "Code de la santé publique"], ["css", /^CSS art\. /, "Code de la sécurité sociale"], ["ccom", /^(?=[LRD] \d)/, "Code de commerce"]];
   var ABSENT = { 1: "Cet article n'est plus dans le code en vigueur au 1er janvier 2027. Lire la version applicable à l'exercice.",
     2: "Cet article n'est plus dans le code en vigueur au 1er janvier 2027 : la TVA a rejoint le code des impositions sur les biens et services (ordonnance n° 2025-1247). Lire la version applicable à l'exercice." };
+  // La TVA est passée du CGI au CIBS le 1er janvier 2027 : « CGI art. 271 (jusqu'au 31/12/2026) ; CIBS art. L 221-2 (depuis le 01/01/2027) ».
+  // La présentation cite le texte de l'exercice ; les deux s'il est à cheval. « cgi@2026|… » : version au 31/12/2026.
+  function periode(r) { return /\(jusqu'au 31\/12\/2026\)/.test(r) ? "avant" : /\(depuis le 01\/01\/2027\)/.test(r) ? "depuis" : ""; }
   function cles(r) {
     var b = /^(?:Barème kilométrique )?(BOI-[A-Z0-9-]+)(?: § (\d+))?/.exec(r); if (b) return [{ cle: "bofip|" + b[1] + (b[2] ? "|" + b[2] : ""), nom: b[1] + (b[2] ? ", § " + b[2] : "") }];
     var c = CODES.filter(function (x) { return x[1].test(r); })[0]; if (!c) return [];
@@ -67,10 +74,12 @@
       if (l.length && /^\d$/.test(p)) { l[l.length - 1] += "-" + p; return; }   // « 272, 2 »
       l.push(p.replace(/-[a-z] et [a-z]$/, "").replace(/ et .*$/, ""));
     });
-    return l.map(function (p) { return { cle: c[0] + "|" + p, nom: c[2] + ", article " + p.replace(/^([LRD]) /, "$1. ") }; });
+    var code = c[0] + (periode(r) === "avant" ? "@2026" : "");
+    return l.map(function (p) { return { cle: code + "|" + p, nom: c[2] + ", article " + p.replace(/^([LRD]) /, "$1. ") }; });
   }
-  function droit(reference, comptes) {
-    var R = decoupe(reference), pc = R.some(function (r) { return /PCG/.test(r); }), autres = R.some(function (r) { return cles(r).length; });
+  function droit(reference, comptes, debut, fin) {
+    var avant = !debut || debut < "20270101", apres = !fin || fin >= "20270101", cheval = avant && apres;
+    var R = decoupe(reference).filter(function (r) { var q = periode(r); return q === "avant" ? avant : q === "depuis" ? apres : true; }), pc = R.some(function (r) { return /PCG/.test(r); }), autres = R.some(function (r) { return cles(r).length; });
     comptes = (comptes || []).reduce(function (a, c) { c = String(c).replace(/0+$/, ""); for (var n = Math.min(5, c.length); n >= 3; n--) a.push(c.slice(0, n)); return a; }, []);
     return Promise.all([pc ? charge("reglement-pcg-donnees.js", function () { return !!window.REGLEMENT_PCG; }) : null, autres ? charge("droit-textes.js", function () { return !!window.DROIT_TEXTES; }) : null]).then(function () {
       var l = [], dansPcg = false, D = window.DROIT_TEXTES || { textes: {} };
@@ -86,7 +95,8 @@
           return;
         }
         var K = cles(r); if (!K.length) { l.push({ nom: r, texte: null }); return; }
-        K.forEach(function (k) { var t = D.textes[k.cle]; l.push(t ? { nom: k.nom, texte: t[0], suite: !!t[1], lien: t[2], source: t[3] } : { nom: k.nom, texte: null, note: ABSENT[(D.absents || {})[k.cle]] }); });
+        var quand = !cheval ? "" : periode(r) === "avant" ? " (jusqu'au 31/12/2026)" : periode(r) ? " (depuis le 01/01/2027)" : "";
+        K.forEach(function (k) { var t = !apres && D.textes[k.cle.replace("|", "@2026|")] || D.textes[k.cle]; k.nom += quand; l.push(t ? { nom: k.nom, texte: t[0], suite: !!t[1], lien: t[2], source: t[3] } : { nom: k.nom, texte: null, note: ABSENT[(D.absents || {})[k.cle]] }); });
       });
       return l;
     });
@@ -180,10 +190,10 @@
     q(".mp-avant").disabled = !ici; q(".mp-apres").disabled = ici === pas.length - 1; q(".mp-barre i").style.width = 100 * ici / (pas.length - 1) + "%";
     var e = x.t === "point" && premiere(x.p); q(".mp-livre").hidden = !(e && O.surEcriture);
     if (annonce) q(".mp-dit").textContent = (x.t === "point" ? q(".mp-no").textContent + ". " : "") + z.querySelector("h2").textContent;
-    if (x.t === "point" && x.g.reference && !x.g.droit) lisDroit(x.g).then(function () { if (racine && pas[ici] === x) dessine(); });
+    if (x.t === "point" && x.g.reference && !x.g.droit) lisDroit(x.g, D).then(function () { if (racine && pas[ici] === x) dessine(); });
   }
   function premiere(p) { var l = p.ecritures.length ? p.ecritures[0].lignes : p.liste || []; return l.filter(function (y) { return y.cite; })[0] || l[0]; }
-  function lisDroit(g) { if (g.droit || !g.reference) return Promise.resolve(); var c = []; g.points.forEach(function (p) { (p.liste || []).concat.apply(p.liste || [], p.ecritures.map(function (e) { return e.lignes; })).forEach(function (l) { if (l.cite) c.push(l.numero); }); }); return droit(g.reference, c).then(function (d) { g.droit = d; }); }
+  function lisDroit(g, d) { if (g.droit || !g.reference) return Promise.resolve(); var c = []; g.points.forEach(function (p) { (p.liste || []).concat.apply(p.liste || [], p.ecritures.map(function (e) { return e.lignes; })).forEach(function (l) { if (l.cite) c.push(l.numero); }); }); return droit(g.reference, c, d.debut, d.fin).then(function (t) { g.droit = t; }); }
   function va(i) { i = Math.max(0, Math.min(pas.length - 1, i)); if (i === ici) return; ici = i; sommaire(false); dessine(true); if (document.activeElement && document.activeElement.disabled || !racine.contains(document.activeElement)) racine.focus(); }
   function sommaire(ouvre) {
     var s = q(".mp-sommaire"), b = q(".mp-plan"); if (s.hidden === !ouvre) return; s.hidden = !ouvre; b.setAttribute("aria-expanded", String(ouvre)); if (!ouvre) { if (s.contains(document.activeElement)) b.focus(); return; }
@@ -297,5 +307,5 @@
   // Même longueur de texte : les positions du fichier ne bougent pas.
   function paysage(o) { var a = "/MediaBox [0 0 595 842]", b = "/MediaBox [0 0 842 595]", i, j; for (i = 0; i < o.length - a.length; i++) { if (o[i] !== 47 || o[i + 1] !== 77) continue; for (j = 0; j < a.length && o[i + j] === a.charCodeAt(j); j++); if (j === a.length) for (j = 0; j < b.length; j++) o[i + j] = b.charCodeAt(j); } return o; }
 
-  window.PointsMinotaure = { droit: droit, decoupe: decoupe, cles: cles, lisDroit: function (d) { return Promise.all(d.groupes.map(lisDroit)); }, ouvrir: ouvrir, pdf: pdf };
+  window.PointsMinotaure = { droit: droit, decoupe: decoupe, cles: cles, lisDroit: function (d) { return Promise.all(d.groupes.map(function (g) { return lisDroit(g, d); })); }, ouvrir: ouvrir, pdf: pdf };
 })();
