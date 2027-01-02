@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.267.1";
+  var VERSION = "1.267.2";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -6568,6 +6568,8 @@ window.MiniOutils = (function () {
         "<li><strong>À garder à côté :</strong> le FEC ou le document déposé n'y est pas.</li></ul>",
       lien: ["mode-emploi.html#sauvegardes", "En savoir plus"] },
     { cle: "pdf", titre: "Un PDF qui se <em>rouvre</em>",
+      image: "images/formation-pdf.webp", alt: "Tableau en bleu : Circé, debout, verse le contenu d'une large coupe dans la mer.",
+      credit: "Tableau de John William Waterhouse, «\u00a0Circe Invidiosa\u00a0», 1892, teinté en bleu.",
       si: function (page) { return !!$("pdf") && PDF_CLIENT.indexOf(page) === -1; },
       texte: "<p>Le justificatif PDF contient aussi vos saisies. Classé au dossier, il permet de reprendre le travail.</p>" +
         "<ul><li><strong>Créer :</strong> onglet « PDF », puis téléchargez le justificatif.</li>" +
