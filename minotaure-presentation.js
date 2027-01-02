@@ -237,6 +237,7 @@
   function net(s) { return T(s).replace(/→/g, "vers").replace(/−/g, "–").replace(/≥/g, "au moins").replace(/≤/g, "au plus").replace(/[\u2010\u2011]/g, "-").replace(/\u2015/g, "–"); }
   function pdf(d) {
     var M = window.MiniPdf, doc = M.creer(), y, titreCourant = "", bleu = "bleu", coul = { Rouge: "rouge", Jaune: "consomme", Vert: "vert" };
+    doc.paysage = true;   // place du filigrane (pdf.js)
     function ecrit(x, yy, t, o) { doc.texte(x, yy + DEC, net(t), o); }
     function lignes(t, w, s, g) { return M.couper(net(t), w, s, g); }
     function page(suite) { if (y != null) doc.nouvellePage(); y = 46; if (suite) { ecrit(G, y, titreCourant + " (suite)", { taille: 11, gras: true, couleur: "gris" }); y += 20; } }

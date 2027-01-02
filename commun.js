@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.275.0";
+  var VERSION = "1.276.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -5604,6 +5604,11 @@ window.MiniOutils = (function () {
       '<span class="projet">Un projet <a href="https://structurre.fr" target="_blank" rel="noopener">' +
       '<img src="icones/structurre.svg" alt="" width="20" height="20">STRUCTURRE</a></span>');
     c.appendChild(bloc);
+    // Mention de protection, en toutes lettres (le filigrane est dans filigrane.css).
+    var protege = document.createElement("p");
+    protege.className = "protection";
+    protege.textContent = "© Le Fil d’Ariane (fildariane.fr) : l’ensemble du site est une œuvre protégée, qui ne peut être recopiée sans l’autorisation du propriétaire.";
+    bloc.insertAdjacentElement("afterend", protege);
     // Espace client : le numéro de version aussi dans l'en-tête, à droite (après le retour).
     var nomSite = document.body.classList.contains("espace-client") && document.querySelector(".entete-client .marques strong");
     if (nomSite && !document.querySelector(".version-entete")) {

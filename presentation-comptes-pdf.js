@@ -660,7 +660,7 @@
     C = mode ? CABINET : SITE; dos = donnees; nommer = o.nommerTiers === true; tiers = listeTiers(donnees); ANS = (donnees.exercices || Object.keys(donnees.annees || {}).sort().reverse()).slice(0, 3);
     var mentions = o.mentions == null ? [donnees.mention || "Projet de comptes, non approuvés"] : [].concat(o.mentions).filter(function (m) { return m && !/^Mission de présentation$/i.test(m); });
     P = { largeur: M.largeur, logo: logoJpeg(cab.logo) || (M.logoCabinet ? M.logoCabinet() : null), nomCabinet: cab.nom || "", mentions: mentions, jour: deux(j.getDate()) + "/" + deux(j.getMonth() + 1) + "/" + j.getFullYear(), reco: o.recommandations, clairs: {} };
-    P.pied = mentions.concat("Mission de présentation", "Édité le " + P.jour).join(" · "); doc = M.creer(); pg = null;
+    P.pied = mentions.concat("Mission de présentation", "Édité le " + P.jour).join(" · "); doc = M.creer(); doc.paysage = true; pg = null;
     try {
       var l = cartes(), fait = false;
       donnees.ecrans.forEach(function (x) { if (x.id === "couverture") { couverture(x); P.clairs[doc.nbPages() - 1] = true; } else if (x.id === "decisions") { if (l.length) { decisions(x, l); fait = true; } } else ecran(x); });

@@ -63,7 +63,7 @@ function cellules(fichier) {   // { A1: valeur } de la feuille ; textes partagé
             const n = await window.MiniOutils.classeurExcel();
             window.MiniZip.creer = creer;
             // Logo : absent pour un visiteur, présent dès que le compte du cabinet est connecté.
-            const image = (o) => { let s = ""; for (let i = 0; i < o.length; i += 8192) s += String.fromCharCode.apply(null, o.subarray(i, i + 8192)); return s.includes("xl/media/"); };
+            const image = (o) => { let s = ""; for (let i = 0; i < o.length; i += 8192) s += String.fromCharCode.apply(null, o.subarray(i, i + 8192)); return s.includes("xl/media/logo."); };
             const sans = image(a.octets);
             document.documentElement.classList.add("categorie-cabinet");
             const avec = image((await window.MiniOutils.classeurExcel()).octets);
