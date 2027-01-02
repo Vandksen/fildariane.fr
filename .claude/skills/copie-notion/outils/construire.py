@@ -12,6 +12,9 @@ MODELE = os.path.join(ICI, '..', 'modele')
 CSS = open(os.path.join(MODELE, 'style.css')).read()
 JS = open(os.path.join(MODELE, 'app.js')).read()
 FICHES = json.load(open(os.path.join(W, 'fiches.json')))
+# Formations du wiki, listées dans le menu « Formations » : [{"cle": "formation-…", "titre": "…", "duree": "…"}].
+F = os.path.join(W, 'formations.json')
+FORMATIONS = json.load(open(F)) if os.path.exists(F) else []
 os.makedirs(os.path.join(W, 'sortie'), exist_ok=True)
 
 def e(t): return html.escape(t or '')
@@ -25,8 +28,8 @@ PIED = ('<footer class="pied"><div>Wiki du cabinet · réservé aux comptes PRO.
 
 def tete(titre, page):
     nav = (f'<a href="index.html"{" aria-current=\"page\"" if page == "index" else ""}><span class="pst">{svg("accueil", 15)}</span><span>Accueil</span></a>')
-    menu = ''.join(f'<a href="index.html#r-{slug(c)}"><span class="pst pst-l">{svg(icone_categorie(c), 18)}</span><span>{e(c)}</span></a>' for c in CATS)
-    nav += f'<details class="menu-rub"><summary><span class="pst">{svg("rubriques", 15)}</span><span>Rubriques</span></summary><div class="panneau-rub">{menu}</div></details>'
+    menu = ''.join(f'<a href="{f["cle"]}.html"><span class="pst pst-l">{svg("chapeau", 18)}</span><span>{e(f["titre"])}<small>{e(f.get("duree"))}</small></span></a>' for f in FORMATIONS)
+    if menu: nav += f'<details class="menu-rub"><summary><span class="pst">{svg("chapeau", 15)}</span><span>Formations</span></summary><div class="panneau-rub">{menu}</div></details>'
     return f'''<!doctype html>
 <html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{e(titre)} — Le Fil d'Ariane</title><meta name="robots" content="noindex,nofollow"><style>

@@ -76,6 +76,7 @@ Réponds en français, dans le style de Simon : phrases courtes, ton neutre, poi
 73. Une fiche de la même rubrique déjà en ligne garde son ancien encadré « Dans la même rubrique » : proposer à Simon de la recopier aussi si la liste a changé.
 74. Index de la recherche : exécuter `outils/recherche.sql` (execute_sql) après chaque dépôt, retrait de fiche ou correction faite en base. Il régénère la page « donnees-recherche » (titres, rubriques et texte des sections de toutes les fiches en ligne), que lit le champ « Rechercher dans le wiki ». Contrôle : le nombre de sections renvoyé doit dépasser nettement le nombre de fiches.
 75. Chaque page porte son lien propre (`https://fildariane.fr/wiki.html#<cle>`) et un bouton « Copier le lien » dans l'en-tête (construire.py, `lien_page`).
+76. Le menu « Formations » de l'en-tête liste les entrées de `$W/formations.json` : `[{"cle": "formation-…", "titre": "…", "duree": "60 minutes"}]`. Une formation ne figure pas dans la liste des fiches de l'accueil : elle s'ouvre par ce menu et par un lien dans la fiche concernée. Ajouter une formation oblige à redéposer toutes les fiches, car le menu est dans chaque page.
 
 ## 80. Mettre à jour Notion (deux propriétés seulement)
 
