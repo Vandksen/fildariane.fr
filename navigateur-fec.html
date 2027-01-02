@@ -780,6 +780,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
 
 <script src="commun.js"></script>
 <script src="fec-moteur.js"></script>
+<script src="recherche-moteur.js"></script>
 <script src="acd-moteur.js"></script>
 <script src="acd-controles.js"></script>
 <script src="minotaure-demo.js"></script>
@@ -1217,15 +1218,8 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   }
 
   // Filtre de la balance : chaque mot est cherché au début du numéro de compte ou du code du tiers, et dans le libellé.
-  function simple(t) { return String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""); }
-  // Mots d'un filtre, tous présents, dans n'importe quel ordre : un espace ou « + » les sépare (« canal+ » garde le sien). « ? » remplace un caractère, « * » une suite ; entouré d'espaces, « * » relie ses voisins dans l'ordre (« experts * social »).
-  function motsDe(t) { return simple(t).trim().replace(/(^|\s)\++(?=\s|$)/g, " ").replace(/([^\s+])\++(?=[^\s+])/g, "$1 ").trim().replace(/\s+\*+(?=\s)\s+/g, "*").split(/\s+/).filter(function (m) { return /[^*]/.test(m); }); }
-  var motifs = {};
-  function trouve(texte, m, debut) {
-    if (!/[*?]/.test(m)) { var i = texte.indexOf(m); return debut ? i === 0 : i !== -1; }
-    var c = (debut ? "^" : "") + m, r = motifs[c] || (motifs[c] = new RegExp((debut ? "^" : "") + m.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*+/g, ".*?").replace(/\?/g, ".")));
-    return r.test(texte);
-  }
+  // Fonctions communes avec les Conventions réglementées (recherche-moteur.js) : mêmes mots, mêmes lignes.
+  var R = window.MoteurRecherche, simple = R.simple, motsDe = R.motsDe, trouve = R.trouve;
   function motsQuete() { return motsDe(quete); }
   // Mots courants (1.246.0) : ils désignent une famille de comptes, au singulier comme au pluriel. « seul » : la famille et rien
   // d'autre, pour que le total soit celui des ventes ou des charges ; sinon, les libellés qui portent le mot s'y ajoutent.
@@ -1594,7 +1588,7 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   }
   // Texte de chaque ligne, sans accents ni majuscules, préparé une fois par exercice.
   function aChercher(x) {
-    return x.recherche = x.recherche || x.lignes.map(function (l) { return { l: l, d: F.rang(l.date), t: simple([l.libelle, l.piece, l.compte, l.compteLib, l.aux, l.auxLib].join("\n")) }; });
+    return x.recherche = x.recherche || x.lignes.map(function (l) { return { l: l, d: F.rang(l.date), t: R.texteLigne(l) }; });
   }
   function rechercheLignes(c) {
     var mauvais = [], mots = motsDe(c.libelle);
@@ -2538,6 +2532,8 @@ body:is(.grand-ecran, .fenetre-nav) #resumeDepot, body:is(.grand-ecran, .fenetre
   // pièce et date ; son compte s'ouvre, puis son écriture.
   function ouvreLigneCitee(c) {
     if (!c || !exos.length) return;
+    // Mots cherchés par un autre outil (Conventions réglementées).
+    if (c.recherche) { poseCriteres({ libelle: String(c.recherche).slice(0, 120) }); poseRecherche(); return; }
     var date = function (l) { return F.dateFr(l.date); }, trouve = null, k = -1;
     tous.forEach(function (x, i) {
       if (trouve) return;

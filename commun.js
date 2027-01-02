@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.265.0";
+  var VERSION = "1.266.0";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -63,7 +63,8 @@ window.MiniOutils = (function () {
     { fichier: "resultat-exceptionnel.html", nom: "Résultat exceptionnel", sous: "Révision", type: "calcul", nouveau: "2026-12-30", mots: "67 77 79 exceptionnel transfert de charges nouveau pcg comptes supprimes 671 675 771 775 777 791 658 678 778 reclassement cession penalites degrevement subvention fec" },
     { fichier: "reunion-synthese.html", nom: "Réunion de synthèse", sous: "Restitution", type: "calcul", pro: true, nouveau: "2026-12-18", mots: "reunion synthese revue dossier actions todo decisions client recap mail equipe bilan" },
     { fichier: "note-synthese.html", nom: "Note de synthèse", sous: "Restitution", type: "calcul", nouveau: "2026-12-18", mots: "note synthese revue dossier bilan points saillants associe visa enjeux bibliotheque sujets" },
-    { fichier: "juridique-annuel.html", nom: "Juridique annuel", sous: "Restitution", type: "calcul", nouveau: "2026-12-19", mots: "juridique annuel approbation des comptes ago assemblee generale pv proces verbal affectation resultat dividendes reserve legale capitaux propres comptes courants associes 455" }
+    { fichier: "juridique-annuel.html", nom: "Juridique annuel", sous: "Restitution", type: "calcul", nouveau: "2026-12-19", mots: "juridique annuel approbation des comptes ago assemblee generale pv proces verbal affectation resultat dividendes reserve legale capitaux propres comptes courants associes 455" },
+    { fichier: "conventions-reglementees.html", nom: "Conventions réglementées", sous: "Restitution", type: "calcul", nouveau: "2027-01-02", mots: "conventions reglementees rapport special dirigeant associe gerant president compte courant 455 loyer sci parties liees l223-19 l227-10 fec assemblee" }
   ];
   // Catégorie « Fiscalité » : TVA, avantages, véhicules et taxes annuelles (ancienne catégorie « Taxes » comprise).
   var FISCALITE = [
@@ -1177,6 +1178,7 @@ window.MiniOutils = (function () {
     "recommandations.html": "Plafonds 2026",
     "revalorisation-loyer.html": "Indices publiés par l'Insee",
     "resultat-exceptionnel.html": "PCG, art. 513-5, 832-21 et 1121-1",
+    "conventions-reglementees.html": "CNCC, « Les conventions réglementées et courantes », février 2014",
     "penalites-retard.html": "Taux publiés sur service-public.gouv.fr",
     "taxes-marque.html": "Tarifs de l'INPI ; CGI, art. 267, II-2°",
     "presentation-comptes.html": "PCG, art. 513-5, 811-6, 821-2 et 1121-1 ; C. com., art. L. 223-42, L. 225-248 et R. 123-187",
@@ -2940,6 +2942,7 @@ window.MiniOutils = (function () {
     "tableau-2072.html": [["pdf", "Justificatif PDF", "Le calcul, étape par étape", "Interne"], ["pdfPassage", "PDF Tableau de passage", "Le tableau du cabinet et les répartitions", "Interne"], ["pdfI100", "PDF I100", "Détermination du résultat foncier", "Interne"]],
     "regularisation-tva.html": [["pdf", "Justificatif PDF", "Le calcul et ses références", "Interne"]],
     "resultat-exceptionnel.html": [["pdf", "Justificatif PDF", "Les comptes, les décisions et l'écriture", "Interne"]],
+    "conventions-reglementees.html": [["pdfRapport", "Rapport spécial", "Pour l'assemblée, à relire avant signature", "Client"], ["pdf", "Fiche interne", "Réponses, motifs et écritures", "Interne"]],
     "plus-values-is.html": [["pdf", "Justificatif PDF", "Le calcul et ses références", "Interne"]],
     "revue-tiers.html": null, "note-synthese.html": null, "points-suspens.html": null
   };
@@ -3978,7 +3981,7 @@ window.MiniOutils = (function () {
   // navigateur quitterait la page pour afficher le fichier. Les « .ariane » passent avant (dossiers.js).
   // Le fichier rejoint l'autre page par une base du navigateur, effacée dès la lecture : il ne quitte pas le poste.
   var DEPOTS_PDF = [["recap-ca3.html", "Déclarations de TVA"], ["cotisations-urssaf.html", "Courrier de cotisations"], ["releve-carte.html", "Relevé de carte bancaire"]];
-  var LIT_FEC = ["tableau-2072.html", "tableau-flux-tresorerie.html", "resultat-exceptionnel.html", "navigateur-fec.html", "controle-coherence.html", "supervision-tenue.html", "minotaure.html", "cutoff.html"];
+  var LIT_FEC = ["tableau-2072.html", "tableau-flux-tresorerie.html", "resultat-exceptionnel.html", "conventions-reglementees.html", "navigateur-fec.html", "controle-coherence.html", "supervision-tenue.html", "minotaure.html", "cutoff.html"];
   var CLE_DEPOT = "mini-outils-depot-attente", BASE_DEPOT = "mini-outils-depot";
   function pageCourante() { return location.pathname.split("/").pop() || "index.html"; }
   function entreeFichier() {
@@ -4112,7 +4115,7 @@ window.MiniOutils = (function () {
   // Outils du menu qui lisent un FEC entier. Pour en ajouter un : sa page ici ; sa zone de dépôt principale porte la
   // classe « lecteur-fichier », celle du FEC N-1 (facultative) l'identifiant « fichierN1 ».
   // OUVRE_AVANT : bouton à presser d'abord, quand la zone de dépôt est dans une fenêtre d'import.
-  var RECOIT_FEC = ["minotaure.html", "cutoff.html", "tableau-2072.html", "tableau-flux-tresorerie.html", "resultat-exceptionnel.html", "juridique-annuel.html", "lmnp.html"], OUVRE_AVANT = { "juridique-annuel.html": "#ouvrirImport" };
+  var RECOIT_FEC = ["minotaure.html", "cutoff.html", "tableau-2072.html", "tableau-flux-tresorerie.html", "resultat-exceptionnel.html", "conventions-reglementees.html", "juridique-annuel.html", "lmnp.html"], OUVRE_AVANT = { "juridique-annuel.html": "#ouvrirImport" };
   function outilsFec() {
     var tous = OUTILS.concat(ANALYSE, FEC_OUTIL);
     return RECOIT_FEC.map(function (p) { return tous.filter(function (o) { return o.fichier === p; })[0]; }).filter(Boolean);
@@ -4159,7 +4162,7 @@ window.MiniOutils = (function () {
   // l'exercice demandé s'il y en a plusieurs, puis remis à la zone de dépôt sous la forme d'un FEC (MoteurAcd.versFec),
   // avec celui de N-1 si l'outil le prend. L'outil n'a rien à prévoir, sauf « .cds » dans l'attribut accept de sa zone.
   // Tout nouvel outil qui lit un FEC : sa page dans LIT_CDS. Le Navigateur lit les sauvegardes lui-même.
-  var LIT_CDS = ["tableau-2072.html", "tableau-flux-tresorerie.html", "resultat-exceptionnel.html", "controle-coherence.html", "supervision-tenue.html", "minotaure.html", "cutoff.html", "juridique-annuel.html", "lmnp.html"];
+  var LIT_CDS = ["tableau-2072.html", "tableau-flux-tresorerie.html", "resultat-exceptionnel.html", "conventions-reglementees.html", "controle-coherence.html", "supervision-tenue.html", "minotaure.html", "cutoff.html", "juridique-annuel.html", "lmnp.html"];
   function chargeScript(src) {
     return new Promise(function (ok, ko) {
       var s = document.createElement("script");

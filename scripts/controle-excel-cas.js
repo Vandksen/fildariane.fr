@@ -1,6 +1,14 @@
 // Cas complémentaires de scripts/controle-excel.js : outils sans exemple affiché au départ, et variantes de saisie.
 // Chaque « fait » est exécuté dans la page. « seul » : l'exemple de départ n'a pas de résultat, on ne contrôle que le cas.
 module.exports = {
+  // Conventions réglementées : tout trié, puis aucune convention.
+  "conventions-reglementees": [{ nom: "tout trié", fait: function () { var clic = function (f) { document.querySelector('[data-f="' + f + '"]').click(); };
+      clic("trid|prestation"); clic("q3o"); clic("q4n"); clic("tri?613500|loyer"); clic("q0n");
+      var d = window.donneesExcel(); if (!d.complet || d.nb.reglementee !== 5) throw new Error("tri complet et 5 conventions attendus : " + d.nb.reglementee + ", " + d.bloque.join(" ; ")); } },
+    { nom: "aucune convention", fait: function () { Array.prototype.map.call(document.querySelectorAll('[data-f^="tri"]'), function (b) { return b.getAttribute("data-f"); }).forEach(function (f) { document.querySelector('[data-f="' + f + '"]').click(); document.querySelector('[data-f="q0n"]').click(); });
+      var d = window.donneesExcel(); if (!d.complet || d.nb.reglementee) throw new Error("aucune convention attendue"); } },
+    { nom: "aucune opération", fait: function () { document.dispatchEvent(new Event("mini-outils-vide")); document.querySelector("#ajouts button").click(); var f = document.querySelector("#fichePersonne form"); f.querySelector(".cr-nom").value = "Claire MARCHAL"; f.querySelector('[type="submit"]').click();
+      var d = window.donneesExcel(); if (!d || d.lignes.length || d.personnes.length !== 1) throw new Error("une personne sans opération attendue"); } }],
   // Taux des pénalités : taux de la BCE majoré de 10 points, puis taux fixe du contrat.
   "tva-avantages-nature": [{ nom: "valeur de la paie, hors taxes", fait: function () { var pose = function (id, v) { var e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); };
       pose("valeur", "ht");
