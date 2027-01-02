@@ -452,6 +452,17 @@
     });
     lettreSansConflit(tronquees, "réf. tronquée");
 
+    // Un encaissement qui cite une facture du compte ne paie pas, faute de preuve, une autre facture : sans elle dans le groupe,
+    // ni le montant, ni la date, ni la journée ne suffisent. Il reste à lettrer, avec son motif.
+    var contredits = {};
+    var contredit = function (banque, factures) {
+      return banque.some(function (b) {
+        if (!b.refs.length || factures.some(function (f) { return f.facture && b.refs.indexOf(f.facture.cle) !== -1; })) return false;
+        contredits[b.n] = b;
+        return true;
+      });
+    };
+
     // Passes 3 à 5, répétées tant qu'elles lettrent : chaque lettrage peut lever une ambiguïté.
     var montantDate = function () {
       // 3. Montant et date : autant de lignes de la banque que de factures libres du même jour et du
@@ -466,7 +477,7 @@
       });
       Object.keys(banqMD).forEach(function (k) {
         var b = banqMD[k], f = factMD[k] || [];
-        if (!f.length || b.length !== f.length) return;
+        if (!f.length || b.length !== f.length || contredit(b, f)) return;
         lettre(b.concat(f), b.length === 1 ? "montant et date" : "montants du jour"); fait++;
       });
       return fait;
@@ -522,7 +533,7 @@
           if (dispute) doutesJour.push({ b: b, f: [] });
           else if (s.trouvees[0].length > 1) retenues.push([b].concat(s.trouvees[0]));
         });
-        retenues.forEach(function (g) { lettre(g, "somme du jour"); fait++; });
+        retenues.forEach(function (g) { if (contredit([g[0]], g.slice(1))) return; lettre(g, "somme du jour"); fait++; });
       });
       return fait;
     };
@@ -533,7 +544,7 @@
       Object.keys(jours).forEach(function (d) {
         var j = jours[d];
         if (j.length < 2 || !j.some(function (l) { return l.net > 0; }) || !j.some(function (l) { return l.net < 0; })) return;
-        if (j.reduce(function (t, l) { return t + l.net; }, 0) === 0) { lettre(j, "journée"); fait++; }
+        if (j.reduce(function (t, l) { return t + l.net; }, 0) === 0 && !contredit(j.filter(function (l) { return !l.facture; }), j.filter(function (l) { return l.facture; }))) { lettre(j, "journée"); fait++; }
       });
       return fait;
     };
@@ -542,6 +553,7 @@
       if (!n) break;
     }
     doutes.concat(doutesJour).forEach(function (x) { if (libre(x.b) && x.f.every(libre)) x.b.doute = x.motif || PLUSIEURS; });
+    Object.keys(contredits).forEach(function (k) { if (libre(contredits[k])) contredits[k].doute = "cite une autre facture"; });
 
     var stats = { lignes: L.length, lettrees: 0, nouvelles: 0, doutes: L.filter(function (l) { return l.doute; }).length, groupes: groupes.length, parMethode: {} };
     L.forEach(function (l) {

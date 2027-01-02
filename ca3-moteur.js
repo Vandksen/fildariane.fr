@@ -272,6 +272,7 @@
   }
 
   // Quel formulaire ? La CA12 porte son numéro (3517-S) ou sa mention « CA 12 ».
+  var RE_DECLARATION = /\bca\s?-?(3|12)\b|\b(3310|3517)\b|taxes? sur la valeur ajoutee|periode declaree|declarations?[^\n]{0,40}\btva\b|\btva\b[^\n]{0,40}(declaration|collectee|deductible|brute|nette|due\b)|credit de tva|operations (non )?(taxees|imposables)|ventes, prestations/;
   function quelFormulaire(lignes) {
     var t = lignes.join("\n");
     if (/3517\s*-?\s*S|\bCA\s?12\b/i.test(t)) return FORMULAIRES.ca12;
@@ -978,6 +979,9 @@
       });
     }
     var separees = separe(false), formulaire = presentationFormulaire(separees, F);
+    // Un autre PDF (facture, justificatif) porte aussi une période et des lignes numérotées : sans rien qui parle
+    // d'une déclaration de TVA, il n'est pas reconnu.
+    if (!formulaire && !RE_DECLARATION.test(simple(lignes.join("\n")))) return [];
     lignes = formulaire ? separees : separe(true);
     var debutBloc = 0;
     var decls = decouper(lignes, F).map(function (bloc) {

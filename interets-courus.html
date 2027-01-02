@@ -350,7 +350,7 @@
       }
       if (cloture && jour(d) > jour(cloture)) { apres++; return; }
       if (p.compte !== -1 && c[p.compte]) comptes[c[p.compte]] = true;
-      lignes.push({ date: d, n: jour(d), mouvement: sens(M.centimes(c[p.debit] || ""), M.centimes(c[p.credit] || "")) });
+      lignes.push({ report: /(^|[^a-z])((a|à) ?-?nouveaux?|report|ran|an|solde (initial|precedent|précédent|d'ouverture))([^a-z]|$)/i.test(c.join(" ")), date: d, n: jour(d), mouvement: sens(M.centimes(c[p.debit] || ""), M.centimes(c[p.credit] || "")) });
     });
     if (ignorees > 5) alertes.push((ignorees - 5) + " autres lignes ignorées.");
     if (apres) alertes.push(apres + " ligne" + (apres > 1 ? "s postérieures" : " postérieure") + " à la clôture " + (apres > 1 ? "sont laissées" : "est laissée") + " de côté.");
@@ -367,6 +367,11 @@
       var d0 = jour(debut), fin = jour(cloture) + 1;   // le jour de clôture porte intérêts
       lignes.sort(function (a, b) { return a.n - b.n; });
       lignes.forEach(function (l) { if (l.n <= d0) ouverture += l.mouvement; });
+      // Deux exercices collés : l'à-nouveau du premier jour reprend déjà les mouvements d'avant. Signalé, jamais retiré : ce peut être un apport.
+      var avant = 0, reports = 0, pareil = false, dits = false;
+      lignes.forEach(function (l) { if (l.n < d0) avant += l.mouvement; });
+      lignes.forEach(function (l) { if (l.n !== d0 || !l.mouvement || (!l.report && l.mouvement !== avant)) return; reports += l.mouvement; if (l.report) dits = true; else pareil = true; });
+      if (avant && reports) alertes.push("Le collage porte deux exercices : " + (dits ? "l'à-nouveau" : "le mouvement") + " du " + M.dateFr(debut) + " (" + solde(reports) + ") s'ajoute aux mouvements d'avant cette date (" + solde(avant) + ")" + (pareil && !dits ? ", pour le même montant" : "") + ". Si c'est le report du même solde, les intérêts sont comptés deux fois : ne collez que les lignes de l'exercice.");
       soldeCourant = ouverture;
       var dates = [];
       lignes.forEach(function (l) { if (l.n > d0 && dates.indexOf(l.n) === -1) dates.push(l.n); });
@@ -393,6 +398,7 @@
       var mois = (jour(cloture) - jour(debut) + 1);
       var douze = iso(debut) === iso(debutDouzeMois(cloture));
       if (!douze) alertes.push("La période de calcul ne couvre pas 12 mois (" + mois + " jours) : le taux maximal publié vaut pour un exercice de 12 mois.");
+      if (total > 0) alertes.push("Capital à vérifier : les intérêts ne sont déductibles que si le capital est entièrement libéré (CGI, art. 39-1-3°). Sinon, réintégrez la totalité.");
       if (!max) alertes.push("Aucun taux maximal déductible publié dans la liste pour une clôture au " + M.dateFr(cloture) + ".");
       else {
         if (max.provisoire) alertes.push("Le taux maximal des clôtures au " + M.dateFr(cloture) + " n'est pas encore publié : la page retient le dernier connu, " + pct(max.taux) + ", à titre provisoire.");

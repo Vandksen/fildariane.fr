@@ -33,6 +33,15 @@
 .colonnes-lues dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; margin: 0; }
 .colonnes-lues dt { color: var(--muted); }
 .colonnes-lues dd { margin: 0; min-width: 0; text-align: right; font-weight: 600; overflow-wrap: anywhere; }
+/* Contrôle par les soldes : départ + entrées − sorties, comparé au solde du relevé. */
+.soldes { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 12px; align-items: end; margin: 14px 0; }
+.soldes > div { display: flex; flex-direction: column; gap: 6px; min-width: 0; font-size: 14px; color: var(--muted); }
+.soldes input { box-sizing: border-box; width: 100%; height: 38px; padding: 0 12px; border: 1px solid var(--trait-champ); border-radius: var(--rayon-m); background: var(--fond-champ); color: var(--ink); font: 400 14px var(--sans); font-variant-numeric: tabular-nums; text-align: right; }
+.soldes input:focus { outline: 2px solid var(--blue-texte); outline-offset: 1px; }
+.soldes .nombre { min-height: 38px; display: flex; align-items: center; justify-content: flex-end; color: var(--ink); font-weight: 600; font-variant-numeric: tabular-nums; }
+.verdict-soldes { margin: 0; padding: 12px 14px; border-radius: 8px; background: var(--voile-bleu); font-size: 15px; }
+.verdict-soldes[data-etat="juste"] { background: var(--voile-succes); color: var(--succes); }
+.verdict-soldes[data-etat="ecart"] { background: var(--voile-attention); color: var(--attention-texte); }
 </style>
 </head>
 <body>
@@ -86,7 +95,7 @@
           <div class="colonnes-lues" id="colonnesLues" role="status" hidden></div>
           <details>
             <summary>Relevé sans ligne de titres</summary>
-            <p class="aide-bloc">Une ligne par opération, sur 4 colonnes : date, libellé, débit, crédit. Une 5e colonne facultative (« Contrepartie ») peut porter un autre compte que la contrepartie par défaut. Une ligne datée sans montant (« Solde au 31/12 ») donne une écriture à 0,00 : retirez-la du relevé.</p>
+            <p class="aide-bloc">Une ligne par opération, sur 4 colonnes : date, libellé, débit, crédit. Une 5e colonne facultative (« Contrepartie ») peut porter un autre compte que la contrepartie par défaut. Une ligne de solde ou de total n'est pas une opération : elle est laissée de côté. Si l'outil hésite sur une colonne, il vous demande son rôle.</p>
           </details>
           <textarea id="source" class="saisie" spellcheck="false" wrap="off" aria-label="Relevé à coller"></textarea>
         </section>
@@ -102,9 +111,23 @@
         </section>
       </div>
 
+      <div class="colonne">
+      <section class="panel" id="cadreSoldes">
+          <p class="eyebrow">04 — Contrôle par les soldes</p>
+          <p class="aide-bloc">Facultatif. Les soldes sont repris du collage quand il les porte ; sinon, saisissez-les d'après le relevé. Un solde débiteur s'écrit avec un signe moins.</p>
+          <div class="soldes">
+            <div><label for="soldeDepart">Solde de départ</label><input id="soldeDepart" type="text" inputmode="decimal"></div>
+            <div><span>+ Entrées</span><span class="nombre" id="soldeEntrees"></span></div>
+            <div><span>− Sorties</span><span class="nombre" id="soldeSorties"></span></div>
+            <div><span>= Solde calculé</span><span class="nombre"><span id="soldeCalcule"></span></span></div>
+            <div><label for="soldeReleve">Solde du relevé</label><input id="soldeReleve" type="text" inputmode="decimal"></div>
+          </div>
+          <p class="verdict-soldes" id="verdictSoldes" role="status"></p>
+      </section>
+
       <section class="panel">
         <div class="barre">
-          <p class="eyebrow">04 — Écritures</p>
+          <p class="eyebrow">05 — Écritures</p>
           <div class="actions">
             <span class="etat" id="etat" role="status"></span>
             <button class="btn" id="copier" type="button" data-journal="BQ">Copier pour ACDCompta</button>
@@ -123,6 +146,7 @@
         </div>
         <div class="vide" id="vide" hidden></div>
       </section>
+      </div>
 
     </div>
   </div>
@@ -141,7 +165,7 @@
 (function () {
   "use strict";
   var M = window.MiniOutils, $ = M.$;
-  var ids = ["banque", "defaut", "sens", "prefixe", "source"];
+  var ids = ["banque", "defaut", "sens", "prefixe", "source", "soldeDepart", "soldeReleve"];
 
   // Exemple fictif de départ, sur 4 colonnes : date, libellé, débit, crédit.
   var TAB = String.fromCharCode(9), SAUT = String.fromCharCode(10);
@@ -190,14 +214,14 @@
       var n = t.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z ]/g, " ").replace(/ +/g, " ").trim();
       // Montants dans une autre monnaie, frais : retenus seulement s'il n'y a rien d'autre.
       var annexe = /\b(devise(?! du compte)|origine|frais|commission|tva)\b/.test(n) ? 2 : /\b(eur|euros?)\b/.test(n) ? 0 : 1;
-      if (/^date\b/.test(n)) prend(/valeur/.test(n) ? "valeur" : "date", k);
-      else if (/^(libelle|designation|description|intitule|nature|operation)\b/.test(n)) prend("libelle", k, /^libelle/.test(n) ? 0 : /^(nature|operation)/.test(n) ? 2 : 1);
+      if (/^date(op|val)?\b/.test(n)) prend(/valeur|dateval/.test(n) ? "valeur" : "date", k);
+      else if (/^(libelle|label|designation|description|intitule|nature|operation)\b/.test(n)) prend("libelle", k, /^libelle/.test(n) ? 0 : /^(nature|operation)/.test(n) ? 2 : 1);
       else if (/^sens\b/.test(n)) prend("sens", k);
       else if (/^(debit (ou )?credit|credit (ou )?debit|d (ou )?c|c (ou )?d)$/.test(n)) prend("sens", k, 1);
       else if (/^montant\b.*(debit.*credit|credit.*debit)/.test(n)) prend("montant", k, annexe);
       else if (/^(montant )?(au )?debit\b/.test(n)) prend("debit", k, annexe);
       else if (/^(montant )?(au )?credit\b/.test(n)) prend("credit", k, annexe);
-      else if (/^montant\b/.test(n)) prend("montant", k, annexe);
+      else if (/^(montant|amount)\b/.test(n)) prend("montant", k, annexe);
       else if (/^(compte (de )?)?contrepartie\b/.test(n)) prend("contrepartie", k);
       else if (/^compte( comptable)?$/.test(n)) prend("compte", k);
     });
@@ -224,7 +248,7 @@
   // Ligne de solde ou de total, qui n'est pas une opération. « Solde facture 12 », « Solde de tout compte » ou « Total Energies » en sont.
   function estSolde(t) {
     var n = String(t || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ").trim();
-    return /^((ancien|nouveau) )?solde( (initial|final|precedent|anterieur|crediteur|debiteur|comptable|disponible|reporte|nouveau|ancien|(de |en )?(debut|fin)|(de |d )?(ouverture|cloture)|au \d|en euros?|en eur)\b.*)?$/.test(n) ||
+    return /^((ancien|nouveau) )?solde( (initial|final|precedent|anterieur|crediteur|debiteur|comptable|disponible|reporte|nouveau|ancien|(de |en )?(debut|fin)|(de |d )?(ouverture|cloture)|au \d{1,2}|en euros?|en eur)\b.*)?$/.test(n) ||
            /^(sous )?(total|totaux)( (general|periode|du mois|du releve|debits?|credits?|(des )?(mouvements|operations|debits|credits|ecritures))\b.*)?$/.test(n) || /^report( (a nouveau|precedent|solde))?$/.test(n);
   }
   function estMontant(t) { return /^[-+]?\d[\d\s.]*[,.]\d{1,2}(\s*(€|EUR))?$/i.test(t); }
@@ -234,14 +258,29 @@
     s = s.replace(/^\((.+)\)$/, "-$1");   // (1 200,00) : montant négatif
     return /^[^-]+-$/.test(s) ? "-" + s.slice(0, -1).trim() : s.replace(/^\+\s*/, "");
   }
+  // Sans titres compris, l'ordre historique (date, libellé, débit, crédit) n'est retenu que s'il se vérifie : les deux colonnes
+  // existent et ne sont jamais remplies ensemble. Sinon (montant unique, solde, autre ordre), le rôle des colonnes est demandé.
+  function sansPlace(r) {
+    var l = r.map(function (x) { return x.c; }).filter(function (c) { return c.some(dateReleve); });
+    l = l.filter(function (c) { return !c.some(estSolde); });
+    if (!l.length) return false;
+    var nombre = function (v) { return !!v && /\d/.test(v) && !isNaN(M.centimes(montantReleve(v))); };
+    var lisible = l.every(function (c) { return dateReleve(c[0]) && !nombre(c[1]) && !dateReleve(c[1]) && c.length > 3 && !(nombre(c[2]) && nombre(c[3])) && !(c[2] && !nombre(c[2])) && !(c[3] && !nombre(c[3])); });
+    // Montants des deux signes dans une seule colonne : c'est un montant signé, pas un débit.
+    var signe = l.some(function (c) { return /^[-\u2212(]/.test(c[2] || ""); }) && l.some(function (c) { return /^[+\d]/.test(c[2] || ""); }) && !l.some(function (c) { return c[3]; });
+    return !lisible || signe;
+  }
   // Rend les lignes sous la forme historique [date, libellé, débit, crédit, contrepartie], et les colonnes reconnues.
   function lisReleve(texte, creditSortie) {
-    var sep = texte.indexOf(TAB) === -1 && texte.indexOf(";") !== -1 ? ";" : TAB;
-    var simple = function () { return { neuf: sep === ";", lignes: sep === ";" ? rangees(texte, sep) : texte.split(/\r?\n/).map(function (l, i) { return { no: i + 1, c: l.split(sep).map(function (x) { return x.trim(); }) }; }) }; };
+    var sep = texte.indexOf(TAB) !== -1 ? TAB : texte.indexOf(";") !== -1 ? ";" : TAB;
+    // Barre verticale ou virgule : seulement si une ligne de titres se lit ainsi, la virgule étant aussi celle des décimales.
+    if (sep === TAB && texte.indexOf(TAB) === -1) ["|", ","].some(function (s) { if (!rangees(texte, s).some(function (x) { return titresReleve(x.c); })) return false; sep = s; return true; });
+    var simple = function () { return { neuf: sep !== TAB, lignes: sep !== TAB ? rangees(texte, sep) : texte.split(/\r?\n/).map(function (l, i) { return { no: i + 1, c: l.split(sep).map(function (x) { return x.trim(); }) }; }) }; };
     var r = rangees(texte, sep), k = -1, p = null;
     // Les titres précèdent la première opération.
     r.some(function (x, i) { if (dateReleve(x.c[0])) return true; p = titresReleve(x.c); if (p) k = i; return !!p; });
-    if (!p || (sep === TAB && ordreSimple(p, r[k].c))) return simple();
+    if (!p) { var s = simple(); s.question = sansPlace(r) ? sep : ""; return s; }
+    if (sep === TAB && ordreSimple(p, r[k].c)) return simple();
     var suite = r.slice(k + 1), valeurs = function (n) { return suite.map(function (x) { return x.c[n] || ""; }).filter(Boolean); };
     // « Compte » : la contrepartie s'il porte des comptes du plan comptable, sinon le numéro du compte bancaire.
     if (p.compte !== undefined && p.contrepartie === undefined && valeurs(p.compte).length && valeurs(p.compte).every(function (v) { return /^[1-7][0-9A-Z]{2,9}$/i.test(v); })) p.contrepartie = p.compte;
@@ -289,6 +328,47 @@
     });
   }
 
+  // ---------- Contrôle par les soldes ----------
+  // Départ + entrées − sorties = solde du relevé. Un solde saisi l'emporte sur celui du collage, montré en gris dans le champ.
+  var controle = null;
+  function controleSoldes(ops, portes) {
+    var somme = function (n) { return ops.reduce(function (t, o) { return t + o[n]; }, 0); };
+    var entrees = somme("entree"), sorties = somme("sortie");
+    // Relevé écrit du plus récent au plus ancien : le premier solde rencontré est alors celui de fin.
+    var inverse = ops.length > 1 && ops[0].cle > ops[ops.length - 1].cle, depart = null, fin = null;
+    portes.forEach(function (s) {
+      var avant = /ancien|initial|pr[ée]c[ée]dent|ant[ée]rieur|d[ée]but|ouverture|report/i.test(s.texte), apres = /nouveau|final|fin\b|cl[ôo]ture/i.test(s.texte);
+      if (!avant && !apres) { var tete = s.rang === 0, queue = s.rang === ops.length; if (tete === queue) return; avant = inverse ? queue : tete; }
+      if (avant) { if (depart === null) depart = s.montant; } else fin = s.montant;
+    });
+    var valeur = function (id, lu) {
+      var e = $(id), v = e.value.trim(), c = v ? M.centimes(v) : lu;
+      e.placeholder = lu === null ? "" : M.affiche(lu);
+      e.title = lu === null ? "" : "Repris du collage : " + M.affiche(lu);
+      e.classList.toggle("erreur", !!v && isNaN(c));
+      return v && isNaN(c) ? null : c;
+    };
+    depart = valeur("soldeDepart", depart); fin = valeur("soldeReleve", fin);
+    var calcule = depart === null ? null : depart + entrees - sorties, p = $("verdictSoldes"), etat = "", texte;
+    $("soldeEntrees").textContent = M.affiche(entrees);
+    $("soldeSorties").textContent = M.affiche(sorties);
+    $("soldeCalcule").textContent = calcule === null ? "—" : M.affiche(calcule);
+    M.pisteCalcul($("soldeCalcule"), calcule === null ? { titre: "Solde calculé", texte: "Solde de départ + entrées − sorties. Indiquez le solde de départ pour l'obtenir." } : { contexte: "Contrôle par les soldes", titre: "Solde calculé", lignes: [["", "Solde de départ", depart], ["+", "Entrées", entrees], ["−", "Sorties", sorties], ["=", "Solde calculé", calcule]] });
+    if (!ops.length || (depart === null && fin === null)) texte = "Indiquez les deux soldes du relevé pour vérifier qu'aucune ligne ne manque et que les sens sont justes.";
+    else if (depart === null) texte = "Il manque le solde de départ : rien n'est vérifié.";
+    else if (fin === null) texte = "Il manque le solde du relevé : comparez vous-même le solde calculé, rien n'est vérifié.";
+    else if (calcule === fin) { etat = "juste"; texte = "Les soldes concordent : départ, entrées et sorties retombent sur le solde du relevé."; }
+    else {
+      var e = calcule - fin, a = Math.abs(e), m = M.affiche(a), inversee = ops.filter(function (o) { return 2 * (e > 0 ? o.entree : o.sortie) === a; })[0];
+      etat = "ecart";
+      texte = "Écart de " + m + ". " + (inversee ? "C'est le double de « " + inversee.libelle + " » (" + inversee.date + ") : vérifiez son sens."
+        : e > 0 ? "Il manque une sortie de " + m + ", ou une entrée est comptée en trop." : "Il manque une entrée de " + m + ", ou une sortie est comptée en trop.") + " Vérifiez le collage avant de copier les écritures.";
+    }
+    p.textContent = texte;
+    if (etat) p.dataset.etat = etat; else delete p.dataset.etat;
+    controle = calcule === null || fin === null ? null : { depart: depart, entrees: entrees, sorties: sorties, calcule: calcule, releve: fin, ecart: calcule - fin };
+  }
+
   var dernier = null;
   window.donneesExcel = function () { return dernier; };   // classeur Excel (excel-methodes.js)
   function calcule() {
@@ -299,19 +379,33 @@
     $("banque").classList.toggle("erreur", !banque);
 
     var alertes = [], ops = [], parDate = {}, ignorees = [], soldes = [], doubles = [], refusees = [], nbDefaut = 0, signes = [], positives = 0;
+    var portes = [];   // soldes lus dans le collage : { texte, montant signé, rang : opérations déjà lues }
     var releve = lisReleve($("source").value, creditSortie), sansMontant = 0, signesVus = "";
     montreColonnes(releve);
+    // Le même appel referme la question quand le collage est lisible.
+    var demande = "", cadreQuestion = document.getElementById("colonnes-source");
+    if (releve.question) demande = M.titresCollage($("source"), ["date", "libelle", "debit", "credit", "montant"], ["libelle"], { sep: releve.question, force: true });
+    else if (cadreQuestion) cadreQuestion.remove();
+    if (demande) releve.lignes = [];
+    var noteSolde = function (c) {
+      var d = M.centimes(c[2] || ""), e = M.centimes(c[3] || ""), t = estSolde(c[1]) ? c[1] : c[0];
+      if (isNaN(d) || isNaN(e) || (!d && !e && !c[2] && !c[3]) || (d && e) || /total|totaux/i.test(t)) return;
+      var v = creditSortie ? d - e : e - d;
+      if (/d[ée]biteur/i.test(t)) v = -Math.abs(v);
+      portes.push({ texte: t, montant: v, rang: ops.length });
+    };
     releve.lignes.forEach(function (x) {
       var c = x.c, i = x.no - 1;
       if (!c.join("")) return;
       var d = releve.neuf ? dateReleve(c[0]) : M.lireDate(c[0]);
       // Comme dans le classeur, une ligne sans date valide (titres, totaux) est ignorée.
+      if (!d && (estSolde(c[0]) || (!c[0] && estSolde(c[1])))) { noteSolde(c); soldes.push(i + 1); return; }
       if (!d) { if (!/^date$/i.test(c[0])) ignorees.push(i + 1); return; }
       // Export reconnu : une ligne datée sans montant (solde, message de la banque) n'est pas une opération.
       if (releve.p && !c[2] && !c[3]) { sansMontant++; return; }
       if (x.refus) { alertes.push("Ligne " + (i + 1) + " ignorée : " + x.refus + "."); return; }
-      // Solde, total : écarté d'un export reconnu ; un ancien collage garde son résultat, avec une alerte.
-      if (estSolde(c[1]) && (c[2] || c[3])) { soldes.push(i + 1); if (releve.neuf) return; }
+      // Solde, total : jamais une opération. Le solde sert au contrôle du cadre 04.
+      if (estSolde(c[1])) { noteSolde(c); soldes.push(i + 1); return; }
       if (x.montant && signesVus.indexOf(x.montant) === -1) signesVus += x.montant;
       var deb = M.centimes(c[2] || ""), cre = M.centimes(c[3] || "");
       if (isNaN(deb) || isNaN(cre)) {
@@ -345,7 +439,7 @@
     var nomme = function (l) { return "ligne" + (l.length > 1 ? "s " : " ") + l.slice(0, 10).join(", ") + (l.length > 10 ? "…" : ""); };
     var suiteDe = releve.neuf ? " : aucune écriture créée." : " : écriture créée quand même. Retirez-la du relevé si ce n'est pas une opération.";
     if (ignorees.length) alertes.push(ignorees.length + " ligne" + (ignorees.length > 1 ? "s" : "") + " sans date valide ignorée" + (ignorees.length > 1 ? "s" : "") + " (" + nomme(ignorees) + ").");
-    if (soldes.length) alertes.push("Solde ou total, pas une opération (" + nomme(soldes) + ")" + suiteDe);
+    if (soldes.length) alertes.push("Solde ou total, pas une opération (" + nomme(soldes) + ") : aucune écriture créée.");
     if (doubles.length) alertes.push("Débit et crédit remplis à la fois (" + nomme(doubles) + ")" + suiteDe);
     if (refusees.length) alertes.push("Contrepartie refusée, c'est un montant et non un compte (" + nomme(refusees) + ") : le compte " + defaut + " est utilisé.");
 
@@ -358,6 +452,8 @@
         (positives ? "D'autres montants de cette colonne n'ont pas de signe : le moins peut signaler une annulation, donc une entrée. Vérifiez ces lignes." : "Vérifiez avec le solde du relevé."));
     }
 
+    controleSoldes(ops, portes);
+
     // Tri par date puis par rang dans la journée ; pour chaque opération, la banque puis la contrepartie.
     ops.sort(function (a, b) { return a.cle - b.cle || a.rang - b.rang; });
     var ecritures = [];
@@ -369,13 +465,14 @@
 
     var blocage = "";
     if (!banque) { blocage = "Renseignez le compte de banque."; ecritures = []; }
+    else if (demande) blocage = demande;
     else if (!ops.length) blocage = !$("source").value.trim() ? "Collez le relevé dans le cadre « Relevé »."
       : releve.p ? "Aucune opération lue : vérifiez les dates (JJ/MM/AAAA) et les montants sous la ligne de titres."
       : "Aucune opération lue dans le collage. Ajoutez une ligne de titres qui nomme les colonnes, par exemple « Date », « Libellé » et « Montant », ou « Débit » et « Crédit ».";
 
     $("nbLues").textContent = ops.length;
     $("nbDefaut").textContent = nbDefaut;
-    dernier = ecritures.length ? { ops: ops, banque: banque, nbDefaut: nbDefaut } : null;
+    dernier = ecritures.length ? { ops: ops, banque: banque, nbDefaut: nbDefaut, soldes: controle } : null;
     M.rendre(ecritures, blocage, alertes);
   }
 

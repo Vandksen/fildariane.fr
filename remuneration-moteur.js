@@ -20,12 +20,13 @@
     annee: 2026,
     pass: 4806000,                         // plafond annuel de la sécurité sociale 2026 : 48 060 €
 
-    // Impôt sur le revenu 2026 sur les revenus 2025, par part (loi de finances pour 2026).
-    ir: [[1160000, 0], [2957900, 1100], [8457700, 3000], [18191700, 4100], [Infinity, 4500]],
+    // Impôt sur les revenus de 2026, payé en 2027, par part (loi de finances pour 2027, n° 2026-1330 du 30 décembre 2026, art. 2).
+    // Valeurs reprises de sources secondaires concordantes le 01/01/2027 : à relire au Journal officiel. Revenus de 2025 : 11 600, 29 579, 84 577, 181 917 €.
+    ir: [[1185500, 0], [3023000, 1100], [8643800, 3000], [18591900, 4100], [Infinity, 4500]],
     // Décote : forfait moins 45,25 % de l'impôt, pour une personne seule ou un couple.
-    decote: { seul: 89700, couple: 148300, taux: 4525 },
+    decote: { seul: 91500, couple: 151300, taux: 4525 },
     // Plafonnement du quotient familial : avantage maximal par demi-part supplémentaire (cas général).
-    quotient: { plafond: 180700 },
+    quotient: { plafond: 184700 },
     // Déduction forfaitaire de 10 % sur les salaires et sur la rémunération de l'article 62.
     frais: { taux: 1000, min: 50900, max: 1455500 },
     // Contribution exceptionnelle sur les hauts revenus (CGI, art. 223 sexies) : 3 % puis 4 %.
@@ -119,6 +120,20 @@
       ijTns: { diviseur: 730, seuil: 458203 }
     }
   };
+
+  // Jeux par année, toujours entiers : jamais l'impôt d'une année avec les cotisations d'une autre. Une rémunération versée en 2027
+  // est une estimation : plafond de la sécurité sociale et Smic connus ; impôt (prochaine loi de finances), frais de 10 %, taux et
+  // points des cotisations repris de 2026. « estimation » : ce que la page doit dire.
+  var ANNEES = {
+    2026: { annee: 2026, pass: B.pass, passPrecedent: B.per.passPrecedent, assietteMin: B.tns.retraiteBase.assietteMin, smic: B.smic, seuilIj: B.droits.ijTns.seuil, estimation: "" },
+    2027: { annee: 2027, pass: 4890000, passPrecedent: 4806000, assietteMin: 562950, smic: 1251, seuilIj: 471760,   // 48 900 € ; 450 h et Smic à 12,51 € ; 10 % de la moyenne des plafonds 2024 à 2026
+            estimation: "Année 2027, estimation : plafond de la sécurité sociale (48 900 €) et Smic (12,51 €) de 2027 ; impôt au barème des revenus de 2026, celui des revenus de 2027 n'étant pas voté ; taux de cotisations et valeurs des points de 2026." }
+  };
+  function choisitAnnee(a) {
+    var x = ANNEES[a] || ANNEES[2026];
+    B.annee = x.annee; B.pass = x.pass; B.per.passPrecedent = x.passPrecedent; B.tns.retraiteBase.assietteMin = x.assietteMin; B.smic = x.smic; B.droits.ijTns.seuil = x.seuilIj;
+    return x.estimation;
+  }
 
   function taux(montant, t) { return Math.round(montant * t / 10000); }
   function copie(o) { var c = {}; for (var k in o) c[k] = o[k]; return c; }
@@ -697,7 +712,7 @@
     return r;
   }
 
-  var api = { BAREMES: B, taux: taux, tauxProgressif: tauxProgressif, impotRevenu: impotRevenu, impotDetail: impotDetail, tauxMarginal: tauxMarginal, trancheDetail: trancheDetail, hautsRevenus: hautsRevenus, differentielle: differentielle, decidee: decidee, impotSocietes: impotSocietes, plafondPER: plafondPER,
+  var api = { BAREMES: B, choisitAnnee: choisitAnnee, taux: taux, tauxProgressif: tauxProgressif, impotRevenu: impotRevenu, impotDetail: impotDetail, tauxMarginal: tauxMarginal, trancheDetail: trancheDetail, hautsRevenus: hautsRevenus, differentielle: differentielle, decidee: decidee, impotSocietes: impotSocietes, plafondPER: plafondPER,
               assietteTNS: assietteTNS, cotisationsTNS: cotisationsTNS, bulletin: bulletin, bulletinPourCout: bulletinPourCout,
               repartition: repartition, scenario: scenario, droits: droits, point: point, analyse: analyse, etude: etude, STRATEGIES: STRATEGIES };
   if (typeof module !== "undefined" && module.exports) module.exports = api;

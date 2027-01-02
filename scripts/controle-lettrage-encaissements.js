@@ -31,6 +31,7 @@ assert.deepStrictEqual(copie[2].slice(5), ["", "", "60,00", "A", "référence"])
   ["référence", [facture(J, "2703118", "60,00"), banque(K, "DURAND 27 03 118", "60,00")], "A,A"],
   ["référence", [facture(J, "2703118", "60,00"), facture(J, "2703119", "41,00"), banque(K, "DURAND 27031182703119", "101,00")], "A,A,A"],
   ["réf. tronquée", [facture(J, "2703118", "310,40"), banque(K, "GARAGE".padEnd(35, " Z") + " FACT 2703", "310,40")], "A,A"],
+  ["montant et date, mais l'encaissement cite une autre facture", [facture(J, "2703118", "75,00"), facture("05/03/2026", "2703120", "90,00"), banque(J, "VIR A 2703120", "75,00")], ",,"],
   ["montant et date", [facture(J, "2703118", "75,00"), banque(J, "VIR A", "75,00")], "A,A"],
   ["montants du jour", [facture(J, "2703118", "75,00"), facture(J, "2703119", "75,00"), banque(J, "VIR A", "75,00"), banque(J, "VIR B", "75,00")], "A,A,A,A"],
   ["somme du jour", [facture(J, "2703118", "75,10"), facture(J, "2703119", "24,95"), facture(J, "2703120", "12,00"), banque(J, "VIR A", "100,05")], "A,A,,A"],

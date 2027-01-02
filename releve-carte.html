@@ -341,6 +341,12 @@
   // il est laissé vide, et l'écriture attend celui de la banque.
   function applique(r, ocr, source, nonLues) {
     if (!r.reconnu) {
+      // Les paiements du relevé d'avant ne doivent pas passer pour ceux du document déposé.
+      var avant = { l: paiements, a: alertesLecture, m: $("montantDebit").value };
+      paiements = []; alertesLecture = []; $("montantDebit").value = "";
+      dessine();
+      $("montantDebit").dispatchEvent(new Event("input", { bubbles: true }));
+      if (avant.l.length) M.annulable("Document non reconnu : paiements d'avant retirés.", function () { paiements = avant.l; alertesLecture = avant.a; $("montantDebit").value = avant.m; dessine(); calcule(); }, "Paiements d'avant remis.");
       $("etatLecture").textContent = "Relevé non reconnu : aucune ligne de paiement (date, commerçant, montant) trouvée" + (nonLues ? " dans les pages lues (" + nonLues + " non lue" + (nonLues > 1 ? "s" : "") + ")" : "") + ". Saisissez les paiements dans le tableau 03.";
       return;
     }

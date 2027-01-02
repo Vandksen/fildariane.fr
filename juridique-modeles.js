@@ -193,7 +193,7 @@ window.JuridiqueModeles = (function () {
         var qui = bloc === "proposition" ? "nous vous rappelons" : (seul ? "l'associé unique constate" : "l'Assemblée Générale constate");
         b.push({ t: "p", texte: ant.some(Boolean)
           ? "Conformément aux dispositions de l'article 243 bis du Code général des impôts, " + qui + " que les dividendes distribués au titre des trois exercices précédents ont été les suivants : " +
-            ant.map(function (v, k) { return (an ? "exercice " + (an - k - 1) : "exercice N-" + (k + 1)) + " : " + (v ? euros(v) : "néant"); }).join(" ; ") + "."
+            ant.map(function (v, k) { return (an ? "exercice " + (an - k - 1) : "exercice N-" + (k + 1)) + " : " + (v ? euros(v) : "néant"); }).join(" ; ") + ". Ces dividendes étaient éligibles, pour les associés personnes physiques, à l'abattement de 40 % prévu au 2° du 3 de l'article 158 du même code."
           : "Conformément aux dispositions de l'article 243 bis du Code général des impôts, " + qui + " qu'aucune distribution de dividende n'a été effectuée au titre des trois derniers exercices." });
       }
       return b;
@@ -490,12 +490,14 @@ window.JuridiqueModeles = (function () {
   var COMPTES_AFFECTATION = { benefice: "120000", perte: "129000", ranCrediteur: "110000", ranDebiteur: "119000", legale: "106110", autres: "106800", dividendes: "457000" };
   var NOMS_AFFECTATION = { benefice: "Bénéfice affecté", perte: "Perte affectée", ranCrediteur: "Report à nouveau créditeur", ranDebiteur: "Report à nouveau débiteur",
                            legale: "Réserve légale", autres: "Autres réserves", dividendes: "Dividendes à payer" };
+  // Société civile à l'impôt sur le revenu : la part des associés va à leur compte courant, comme l'écrit le procès-verbal.
+  var COMPTE_PART_ASSOCIES = "455000";
   function ecritureAffectation(r, comptes) {
     var par = {}, ordre = [];
     var ajoute = function (cle, libelle, montant) {
       if (!montant) return;
       var n = comptes[cle], l = par[n];
-      if (!l) { l = par[n] = { cle: cle, compte: n, nom: NOMS_AFFECTATION[cle], net: 0, parts: [] }; ordre.push(l); }
+      if (!l) { l = par[n] = { cle: cle, compte: n, nom: cle === "dividendes" && /^455/.test(n) ? "Associés, comptes courants" : NOMS_AFFECTATION[cle], net: 0, parts: [] }; ordre.push(l); }
       l.net += montant; l.parts.push([libelle, montant]);
     };
     ajoute(r.resultat < 0 ? "perte" : "benefice", "Résultat de l'exercice", r.resultat);
@@ -510,5 +512,5 @@ window.JuridiqueModeles = (function () {
     });
   }
 
-  return { ecritureAffectation: ecritureAffectation, COMPTES_AFFECTATION: COMPTES_AFFECTATION, interetsVires: interetsVires, partGroupe: partGroupe, interetsAnterieurs: interetsAnterieurs, documents: documents, memeNom: memeNom, titulaire: titulaire, estInteretsCourus: estInteretsCourus, rattacheInterets: rattacheInterets, anneeLettres: anneeLettres, dateLongue: dateLongue };
+  return { ecritureAffectation: ecritureAffectation, COMPTE_PART_ASSOCIES: COMPTE_PART_ASSOCIES, COMPTES_AFFECTATION: COMPTES_AFFECTATION, interetsVires: interetsVires, partGroupe: partGroupe, interetsAnterieurs: interetsAnterieurs, documents: documents, memeNom: memeNom, titulaire: titulaire, estInteretsCourus: estInteretsCourus, rattacheInterets: rattacheInterets, anneeLettres: anneeLettres, dateLongue: dateLongue };
 })();

@@ -2,6 +2,12 @@
 // Chaque « fait » est exécuté dans la page. « seul » : l'exemple de départ n'a pas de résultat, on ne contrôle que le cas.
 module.exports = {
   // Taux des pénalités : taux de la BCE majoré de 10 points, puis taux fixe du contrat.
+  "tva-avantages-nature": [{ nom: "valeur de la paie, hors taxes", fait: function () { var pose = function (id, v) { var e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); };
+      pose("valeur", "ht");
+      var d = window.donneesExcel(); if (JSON.stringify(d).indexOf("92100") === -1) throw new Error("12 000 hors taxes : 921,00 attendus"); } },
+    { nom: "coût toutes taxes comprises", fait: function () { var pose = function (id, v) { var e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); };
+      pose("valeur", "ttc");
+      var d = window.donneesExcel(); if (JSON.stringify(d).indexOf("83175") === -1) throw new Error("12 000 toutes taxes : 831,75 attendus"); } }],
   "penalites-retard": [{ nom: "BCE + 10", fait: function () { var pose = function (id, v) { var e = document.getElementById(id); if (e.type === "checkbox") e.checked = v; else e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); };
       pose("base", "bce"); } },
     { nom: "taux fixe", fait: function () { var pose = function (id, v) { var e = document.getElementById(id); if (e.type === "checkbox") e.checked = v; else e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); };
@@ -14,7 +20,7 @@ module.exports = {
     { nom: "jours fériés seuls", fait: function () { var pose = function (id, v) { var e = document.getElementById(id); if (e.type === "checkbox") e.checked = v; else e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); };
       pose("samedi", false); pose("dimanche", false); pose("source", "Date\tLibellé\tDébit\tCrédit\n01/05/2026\tRepas\t30,00\t\n15/08/2026\tRepas\t40,00\t\n16/08/2026\tRepas\t50,00\t"); } }],
   // Export de banque à points-virgules, montant unique signé.
-  "import-banque": [{ nom: "montant signé", fait: function () { var pose = function (id, v) { var e = document.getElementById(id); if (e.type === "checkbox") e.checked = v; else e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); };
+  "import-banque": [{ nom: "soldes du relevé", fait: function () { var e = document.getElementById("source"); e.value = "Date\tLibellé\tDébit\tCrédit\n31/08/2026\tSOLDE AU 31/08/2026\t\t8450,00\n02/09/2026\tLoyer\t1200,00\t\n03/09/2026\tClient\t\t3000,00\n30/09/2026\tNOUVEAU SOLDE AU 30/09/2026\t\t10250,00"; e.dispatchEvent(new Event("input", { bubbles: true })); } }, { nom: "montant signé", fait: function () { var pose = function (id, v) { var e = document.getElementById(id); if (e.type === "checkbox") e.checked = v; else e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); };
       pose("source", "Date;Date de valeur;Libellé;Montant\n02/09/2026;02/09/2026;PRLV LOYER;-1 200,00\n03/09/2026;03/09/2026;VIR CLIENT;3 000,00"); } },
     { nom: "5e colonne « Compte »", fait: function () { var pose = function (id, v) { var e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); };
       pose("source", "Date\tLibellé\tDébit\tCrédit\tCompte\n02/09/2026\tLOYER\t1200,00\t\t613200\n03/09/2026\tVIR\t\t3000,00\t411000");
@@ -97,7 +103,9 @@ module.exports = {
     { nom: "trop appelé", fait: function () { var pose = function (id, v) { var e = document.getElementById(id); if (e.type === "checkbox") e.checked = v; else e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); };
       pose("provision", true); pose("quand", "cloture"); pose("appels", "11000,00"); } }],
   // Versements : trop-prélevé remboursé, versement d'épargne retraite, solde d'impôt à payer.
-  "remuneration-dirigeant": [{ nom: "président, trop-prélevé", fait: function () { var pose = function (id, v) { var e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); };
+  "remuneration-dirigeant": [{ nom: "année 2027", fait: function () { var pose = function (id, v) { var e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); };
+      pose("annee", "2027"); } },
+    { nom: "président, trop-prélevé", fait: function () { var pose = function (id, v) { var e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); };
       pose("perimetre", "sas"); pose("per", "3000"); } },
     { nom: "hauts revenus", fait: function () { var pose = function (id, v) { var e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event("input", { bubbles: true })); e.dispatchEvent(new Event("change", { bubbles: true })); };
       pose("question", "tout"); pose("enveloppe", "900000"); pose("autres", "30000"); } }].concat([

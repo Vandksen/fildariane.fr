@@ -6,6 +6,12 @@
 //    les ordres de grandeur : les barèmes ont changé depuis, les montants ne peuvent pas être identiques.
 "use strict";
 var M = require("../remuneration-moteur.js");
+// Les montants recalculés à la main ci-dessous l'ont été avec l'impôt sur les revenus de 2025 : ce barème est remis ici. Le barème en
+// service (revenus de 2026) et le jeu 2027 sont vérifiés en fin de fichier.
+var EN_SERVICE = { ir: M.BAREMES.ir, decote: M.BAREMES.decote, quotient: M.BAREMES.quotient };
+M.BAREMES.ir = [[1160000, 0], [2957900, 1100], [8457700, 3000], [18191700, 4100], [Infinity, 4500]];
+M.BAREMES.decote = { seul: 89700, couple: 148300, taux: 4525 };
+M.BAREMES.quotient = { plafond: 180700 };
 var echecs = 0;
 function verifie(nom, obtenu, attendu) {
   var bon = obtenu === attendu;
@@ -262,6 +268,19 @@ verifie("SAS 900 000 €, PER 20 000 €, « jusqu'au plafond » : cotisations d
   var d = M.droits({ forme: "sas", brut: c[0], assiette: 0 });
   verifie("SAS, brut " + c[0] / 100 + " € : salaire mensuel retenu / indemnité journalière", d.salaireIj + "/" + d.ij, c[1] + "/" + c[2]);
 });
+
+// --- Barème en service : revenus de 2026, puis année 2027 estimée ---
+Object.assign(M.BAREMES, EN_SERVICE);
+verifie("Impôt, revenus de 2026, 50 000 €, 1 part : 18 375 × 11 % + 19 770 × 30 %", M.impotRevenu(5000000, 100), 202125 + 593100);
+verifie("Impôt, revenus de 2026 : rien jusqu'à 11 855 €", M.impotRevenu(1185500, 100), 0);
+verifie("Décote, revenus de 2026 : impôt de 1 000 € ramené à 1 000 − (915 − 452,50)", M.impotRevenu(1185500 + 909091, 100), 100000 - (91500 - 45250));
+verifie("Décote du couple, revenus de 2026", M.BAREMES.decote.couple, 151300);
+var avant27 = M.scenario("sarl", 100, hypotheses(100000)).net;
+verifie("Année 2027 : la page reçoit la réserve à afficher", /estimation/.test(M.choisitAnnee(2027)), true);
+verifie("Année 2027 : plafond, plafond d'avant, Smic", [M.BAREMES.annee, M.BAREMES.pass, M.BAREMES.per.passPrecedent, M.BAREMES.smic].join("/"), "2027/4890000/4806000/1251");
+var s27 = M.scenario("sarl", 100, hypotheses(100000));
+verifie("Année 2027 : net + cotisations + IS + PS + IR = enveloppe", s27.net + s27.cotisations + s27.is + s27.ps + s27.ir, 10000000);
+verifie("Retour à 2026 : aucune réserve, mêmes montants", M.choisitAnnee("") + M.scenario("sarl", 100, hypotheses(100000)).net, String(avant27));
 
 // --- 3. Hypothèses de la présentation (1 part, pas d'autre revenu, impôt sur les sociétés à 25 %,
 // dividendes imposés au plus favorable du forfait et du barème) ---

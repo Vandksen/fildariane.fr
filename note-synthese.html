@@ -669,6 +669,14 @@ main section.panel + section.panel { margin-top: 32px; }
     return l.length ? l : null;
   }
   function totalDetail(l) { return l.reduce(function (t, x) { return t + x[1]; }, 0); }
+  // Comptabilité d'une autre société que celle de la note, ou que celle déjà reprise : rien n'est remplacé sans accord.
+  function demandeReprise() {
+    var c = M.comptaOuverte(), r = etat.repris, dossier = $("dossier").value.trim(), pris = CASES.some(repris);
+    if (!c) return reprendCompta();
+    if (pris && r.nom !== c.nom && M.autreNom(r.nom, c.nom)) M.confirmer("Reprendre une autre société ?", "Le CA et l'EBE de la note viennent de « " + r.nom + " », la comptabilité ouverte est « " + c.nom + " ». Ils seront remplacés ; le dossier de la note reste « " + (dossier || "sans nom") + " ».", "Reprendre quand même", reprendCompta, true);
+    else if (M.autreNom(dossier, c.nom)) M.confirmer("Reprendre une autre société ?", "La note porte sur « " + dossier + " », la comptabilité ouverte est « " + c.nom + " ». Le CA et l'EBE viendraient de cette autre société.", "Reprendre quand même", reprendCompta, true);
+    else reprendCompta();
+  }
   function reprendCompta() {
     // La note visée, au départ : si elle change pendant la lecture (autre note, autre dossier, autre clôture, autre comptabilité), rien n'est posé.
     var note = etat, repere = function () { var o = M.comptaOuverte(); return JSON.stringify([$("dossier").value, $("cloture").value, o && o.id, o && o.exo]); }, debut = repere();
@@ -735,7 +743,7 @@ main section.panel + section.panel { margin-top: 32px; }
       if (cl && cl !== fin) p.appendChild(el("span", "attention", "La note est arrêtée au " + cl + " : vérifiez l'exercice choisi dans le menu."));
       b = el("button", "btn ghost", redeposee ? "Reprendre à nouveau" : "Reprendre CA et EBE");
       b.title = "Les montants saisis à la main sont gardés";
-      b.addEventListener("click", reprendCompta);
+      b.addEventListener("click", demandeReprise);
     } else if (pris.length) {
       var gardes = CASES.filter(function (k) { return !repris(k) && String(etat.eco[k] || "").trim(); }), absents = CASES.filter(function (k) { return !repris(k) && !String(etat.eco[k] || "").trim(); });
       p.textContent = "Repris de la comptabilité de " + r.nom + ", " + (r.fins.length > 1 ? "exercices clos le " + lesDe(r.fins) : "exercice clos le " + r.fins[0]) + "." +

@@ -41,7 +41,7 @@
   <div class="conteneur">
     <p class="eyebrow">Restauration — prélèvements pour les besoins du personnel</p>
     <h1>TVA sur avantages <em>en nature.</em></h1>
-    <p class="lead">Cet outil calcule la TVA due sur les repas accordés au personnel d'un restaurant. Il répartit le montant TTC entre 5,5 % et 20 %, puis fournit la note de calcul et l'écriture.</p>
+    <p class="lead">Cet outil calcule la TVA due sur les repas accordés au personnel d'un restaurant. Il répartit le montant entre 5,5 % et 20 %, puis fournit la note de calcul et l'écriture.</p>
     <p class="lead">Renseignez le montant des avantages en nature de la période. Le résultat est calculé aussitôt.</p>
 
     <div class="grille">
@@ -54,8 +54,16 @@
             <input id="dossier" type="text" value="MIRABELLE ENTREPRISE">
           </div>
           <div class="champ">
-            <label for="montant">Avantages en nature<span class="aide">Montant de la période, tenu pour TTC</span></label>
+            <label for="montant">Avantages en nature<span class="aide">Montant de la période</span></label>
             <input id="montant" class="droite" type="text" inputmode="decimal" value="12000,00">
+          </div>
+          <div class="champ pleine">
+            <label for="valeur">D'où vient ce montant ?<span class="aide">La valeur forfaitaire du bulletin de paie est hors taxes : la TVA s'y ajoute. Le coût réel des repas, toutes taxes comprises, la contient déjà</span></label>
+            <select id="valeur">
+              <option value="">À préciser</option>
+              <option value="ht">Valeur de la paie, hors taxes</option>
+              <option value="ttc">Coût réel, toutes taxes comprises</option>
+            </select>
           </div>
           <div class="champ">
             <label for="part">Part au taux de 5,5 %<span class="aide">En %. Le reste est au taux de 20 %</span></label>
@@ -159,7 +167,7 @@
 (function () {
   "use strict";
   var M = window.MiniOutils, $ = M.$;
-  var ids = ["dossier", "montant", "part", "date", "cptCharge", "cptTva", "piece"];
+  var ids = ["dossier", "montant", "valeur", "part", "date", "cptCharge", "cptTva", "piece"];
   var note = "";
   var dernier = null;   // dernier calcul valide, repris par le justificatif PDF
 
@@ -191,13 +199,18 @@
     note = "";
     dernier = null;
     if (!blocage) {
-      // Le montant est réparti TTC entre les deux taux ; la TVA de chaque taux est
-      // arrondie au centime : TTC / 1,055 × 0,055 et TTC / 1,20 × 0,20.
-      var ttc55 = Math.round(montant * part / 10000), ttc20 = montant - ttc55;
-      var tva55 = Math.round(ttc55 * 55 / 1055), tva20 = Math.round(ttc20 * 20 / 120);
-      var tva = tva55 + tva20;
+      // Le montant est réparti entre les deux taux ; la TVA de chaque taux est arrondie au centime. Valeur de paie, hors taxes :
+      // HT × 5,5 % et HT × 20 %. Coût réel TTC : TTC / 1,055 × 0,055 et TTC / 1,20 × 0,20. Sans réponse (dossiers d'avant janvier 2027) :
+      // calcul TTC montré, à confirmer, et pas d'écriture.
+      var ht = v.valeur === "ht", p55 = Math.round(montant * part / 10000), p20 = montant - p55;
+      var tva55 = Math.round(ht ? p55 * 55 / 1000 : p55 * 55 / 1055), tva20 = Math.round(ht ? p20 * 20 / 100 : p20 * 20 / 120);
+      var tva = tva55 + tva20, ttc55 = ht ? p55 + tva55 : p55, ttc20 = ht ? p20 + tva20 : p20, ttc = ttc55 + ttc20;
+      if (!v.valeur) {
+        var siHt = Math.round(p55 * 55 / 1000) + Math.round(p20 * 20 / 100);
+        alertes.push("À confirmer : le montant est tenu pour toutes taxes comprises. S'il vient du bulletin de paie, il est hors taxes et la TVA serait de " + M.affiche(siHt) + " €, et non " + M.affiche(tva) + " €.");
+      }
       [["5,5 %", pourcent(part), ttc55, tva55], ["20 %", pourcent(10000 - part), ttc20, tva20],
-       ["Total", "100 %", montant, tva]].forEach(function (l, i) {
+       ["Total", "100 %", ttc, tva]].forEach(function (l, i) {
         var tr = document.createElement("tr");
         if (i === 2) tr.className = "debut";
         [[l[0]], [l[1], "droite"], [M.affiche(l[2]), "droite"], [M.affiche(l[2] - l[3]), "droite"], [M.affiche(l[3]), "droite"]].forEach(function (c) {
@@ -211,14 +224,15 @@
       $("tva").textContent = M.affiche(tva) + " €";
 
       note = "TVA sur avantages en nature nourriture" + (d ? " " + d.a : "") + " : avantages en nature de " + M.affiche(montant) +
-             " Euros TTC, répartis à " + pourcent(part) + " au taux de 5,5 % (" + M.affiche(ttc55) + " Euros TTC, soit " +
-             M.affiche(tva55) + " Euros de TVA) et à " + pourcent(10000 - part) + " au taux de 20 % (" + M.affiche(ttc20) +
-             " Euros TTC, soit " + M.affiche(tva20) + " Euros de TVA). TVA totale de " + M.affiche(tva) +
+             " Euros " + (ht ? "HT" : "TTC") + ", répartis à " + pourcent(part) + " au taux de 5,5 % (" + M.affiche(p55) + " Euros " + (ht ? "HT" : "TTC") + ", soit " +
+             M.affiche(tva55) + " Euros de TVA) et à " + pourcent(10000 - part) + " au taux de 20 % (" + M.affiche(p20) +
+             " Euros " + (ht ? "HT" : "TTC") + ", soit " + M.affiche(tva20) + " Euros de TVA). TVA totale de " + M.affiche(tva) +
              " Euros, portée au débit du compte " + v.cptCharge + " par le crédit du compte " + v.cptTva + ".";
 
-      dernier = { dossier: v.dossier, date: d, montant: montant, part: part, ttc55: ttc55, ttc20: ttc20, tva55: tva55, tva20: tva20,
+      dernier = { dossier: v.dossier, date: d, montant: montant, ht: ht, ttc: ttc, p55: p55, p20: p20, part: part, ttc55: ttc55, ttc20: ttc20, tva55: tva55, tva20: tva20,
                   tva: tva, ecritures: ecritures };
-      if (!d) blocage = "Renseignez la date de l'écriture.";
+      if (!v.valeur) blocage = "Précisez d'où vient le montant : valeur de la paie, hors taxes, ou coût réel, toutes taxes comprises.";
+      else if (!d) blocage = "Renseignez la date de l'écriture.";
       else if (tva === 0) blocage = "La TVA est nulle : aucune écriture à passer.";
       else {
         var piece = v.piece || M.code6(["tvaavn", v.date, montant, part, v.cptCharge, v.cptTva].join("|"));
@@ -252,17 +266,18 @@
     var f = window.MiniPdf.fiche("TVA sur avantages en nature" + (d.date ? " " + d.date.a : ""), { sans: true });
     f.section("Identification");
     f.ligne("Dossier", d.dossier).ligne("Date de l'écriture", d.date ? M.dateFr(d.date) : "");
-    f.ligne("Avantages en nature nourriture de la période (TTC)", M.affiche(d.montant) + " €");
+    f.ligne("Avantages en nature nourriture de la période (" + (d.ht ? "valeur de la paie, HT" : "coût réel, TTC") + ")", M.affiche(d.montant) + " €");
     f.section("Calcul");
-    var total = ["Total", "100 %", M.affiche(d.montant), M.affiche(d.montant - d.tva), M.affiche(d.tva)];
+    var total = ["Total", "100 %", M.affiche(d.ttc), M.affiche(d.ttc - d.tva), M.affiche(d.tva)];
     total.gras = true;
     f.tableau([{ nom: "Taux de TVA", largeur: 119 }, { nom: "Part", largeur: 80, droite: true }, { nom: "TTC", largeur: 100, droite: true },
                { nom: "HT", largeur: 100, droite: true }, { nom: "TVA", largeur: 100, droite: true }],
               [["5,5 %", pourcent(d.part), M.affiche(d.ttc55), M.affiche(d.ttc55 - d.tva55), M.affiche(d.tva55)],
                ["20 %", pourcent(10000 - d.part), M.affiche(d.ttc20), M.affiche(d.ttc20 - d.tva20), M.affiche(d.tva20)], total]);
     f.total("TVA à comptabiliser", M.affiche(d.tva) + " €");
-    f.texte("Prélèvements pour les besoins du personnel : le montant des avantages en nature nourriture est tenu pour toutes taxes " +
-            "comprises et réparti entre le taux de 5,5 % et le taux de 20 %. TVA de chaque part : TTC / 1,055 x 0,055 et TTC / 1,20 x 0,20.");
+    f.texte("Prélèvements pour les besoins du personnel : le montant des avantages en nature nourriture est réparti entre " +
+            "le taux de 5,5 % et le taux de 20 %. " + (d.ht ? "Il vient de la paie, hors taxes. TVA de chaque part : HT x 5,5 % et HT x 20 %."
+              : "C'est un coût réel, toutes taxes comprises. TVA de chaque part : TTC / 1,055 x 0,055 et TTC / 1,20 x 0,20."));
     return f.ecritures(d.ecritures, M.affiche);
   }
 

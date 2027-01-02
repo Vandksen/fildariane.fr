@@ -137,6 +137,8 @@ const VERBE = /^(Ajoutez|Activez|Changez|Choisissez|Cherchez|Cliquez|Cochez|Coll
   }
 
   await p.goto(url); await p.waitForTimeout(900);
+  // Rappel « champs d'exemple » (1.263.0) : sans objet dans une démo, il couvrirait la copie.
+  if (scenario.sansRappel) await p.evaluate(() => document.dispatchEvent(new Event("mini-outils-dossier-ouvert")));
   const refuser = p.getByRole("button", { name: "Refuser" });
   if (await refuser.count()) await refuser.first().evaluate(b => b.click());          // bandeau de mesure d'audience
   await p.evaluate(() => { const e = document.getElementById("nouveautes"); if (e) e.remove(); });

@@ -36,21 +36,21 @@ window.RECO_PAQUETS = [
         // Phosphor Suitcase Simple, graisse Fill.
         trace: "M216,56H176V48a24,24,0,0,0-24-24H104A24,24,0,0,0,80,48v8H40A16,16,0,0,0,24,72V200a16,16,0,0,0,16,16H216a16,16,0,0,0,16-16V72A16,16,0,0,0,216,56ZM96,48a8,8,0,0,1,8-8h48a8,8,0,0,1,8,8v8H96ZM176,200H80V72h96Z",
         mots: "cheques vacances ancv loisirs voyage tourisme tns exoneration csg crds",
-        accroche: "Jusqu'à 560 € par an pour les loisirs et les vacances, presque sans prélèvements.",
+        accroche: "Environ 569 € par an au plus pour les loisirs et les vacances, presque sans prélèvements.",
         mail: {
           titre: "Chèques-vacances (dirigeant / TNS)",
           accroche: "Vous n'avez pas encore profité des chèques-vacances, une opportunité fiscalement avantageuse pour les dirigeants."
         },
         sources: [
           "Code du tourisme, art. L. 411-1 et L. 411-9 (exonération dans la limite de 30 % du Smic mensuel par an)",
-          "ANCV, Mettre en place le Chèque-Vacances (dirigeant non salarié : 560 € au 1er juin 2026)",
+          "ANCV, Mettre en place le Chèque-Vacances (dirigeant non salarié : 560 € au 1er juin 2026 ; 569 € avec le Smic du 1er décembre 2026)",
           "Urssaf, Guide de la déclaration de revenus 2025 des travailleurs indépendants (541 € en 2025)"
         ],
         rubriques: [
           { titre: "Intérêt", court: "Optimiser votre rémunération avec un avantage fiscal et social, en finançant vos loisirs et vos vacances." },
-          { titre: "Plafond indicatif", court: "Jusqu'à 560 € en 2026, soit 30 % du Smic mensuel brut au 1er juin 2026 (541 € en 2025)." },
-          { titre: "Fiscalité", court: "Minimale : pour 560 € de chèques-vacances, environ 54 € de CSG-CRDS.",
-            detail: "Minimale : les chèques-vacances sont exonérés d'impôt sur le revenu et de la plupart des cotisations sociales. Pour 560 € de chèques-vacances, vous ne payez qu'environ 54 € de CSG-CRDS." },
+          { titre: "Plafond indicatif", court: "Environ 569 €, soit 30 % du Smic mensuel brut depuis le 1er décembre 2026 (560 € au 1er juin 2026, 541 € en 2025)." },
+          { titre: "Fiscalité", court: "Minimale : pour 569 € de chèques-vacances, environ 55 € de CSG-CRDS.",
+            detail: "Minimale : les chèques-vacances sont exonérés d'impôt sur le revenu et de la plupart des cotisations sociales. Pour 569 € de chèques-vacances, vous ne payez qu'environ 55 € de CSG-CRDS." },
           { titre: "Flexibilité", court: "Valables pour de nombreuses activités de loisirs et de tourisme." },
           { titre: "Mise en œuvre", court: "Commande sur cheque-vacances.com, dans la limite du plafond.",
             detail: "La commande se fait en ligne :",

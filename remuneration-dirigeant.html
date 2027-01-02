@@ -209,6 +209,13 @@ body.sans-defilement { overflow: hidden; }
             </select>
           </div>
           <div class="champ pleine">
+            <label for="annee">Année de la rémunération</label>
+            <select id="annee" class="segments">
+              <option value="2026">2026</option>
+              <option value="2027">2027, estimation</option>
+            </select>
+          </div>
+          <div class="champ pleine">
             <label for="question">Question posée</label>
             <select id="question" class="segments">
               <option value="vise">Revenu net visé</option>
@@ -414,7 +421,7 @@ body.sans-defilement { overflow: hidden; }
   "use strict";
   var M = window.MiniOutils, $ = M.$, R = window.MoteurRemuneration;
   var TAB = String.fromCharCode(9);
-  var ids = ["dossier", "perimetre", "question", "cible", "enveloppe", "base", "parts", "couple", "autres", "per", "imposition", "isReduit", "prevoyance", "tauxAT"];
+  var ids = ["dossier", "annee", "perimetre", "question", "cible", "enveloppe", "base", "parts", "couple", "autres", "per", "imposition", "isReduit", "prevoyance", "tauxAT"];
   var copie = "", note = "", dernier = null;
   // Curseur de « Votre répartition » : rémunération décidée, en centimes (null : celle du scénario retenu).
   // L'étude est gardée tant que la configuration ne change pas ; une nouvelle configuration remet le curseur sur le retenu.
@@ -717,7 +724,7 @@ body.sans-defilement { overflow: hidden; }
       var P = s.per, T = BA.per, l = [["", libelleImposable(s), s.imposableRemuneration]];
       if (P.fraisPlafond) l.push(["−", s.forme === "sarl" && P.deductible ? "Déduction de 10 % avant versement" : "Déduction de 10 %", P.fraisPlafond]);
       l.push(["=", "Revenu d'activité net de frais", P.activite]);
-      var r = Math.max(0, P.activite), pass = s.forme === "sarl" ? BA.pass : T.passPrecedent, nomPass = s.forme === "sarl" ? "PASS" : "PASS 2025";
+      var r = Math.max(0, P.activite), pass = s.forme === "sarl" ? BA.pass : T.passPrecedent, nomPass = s.forme === "sarl" ? "PASS" : "PASS " + (BA.annee - 1);
       var x1 = R.taux(Math.min(r, T.plafondPass * pass), T.taux);
       var x2 = s.forme === "sarl" ? R.taux(Math.min(Math.max(r - pass, 0), (T.plafondPass - 1) * pass), T.tauxTns) : 0;
       if (x1 + x2 >= R.taux(pass, T.taux)) {
@@ -729,7 +736,7 @@ body.sans-defilement { overflow: hidden; }
       l.push(["=", "Plafond de déduction", P.plafond]);
       return { lignes: l, note: s.forme === "sarl"
         ? "Gérant, indépendant (CGI, art. 154 bis) : au moins 10 % du PASS, " + a(R.taux(pass, T.taux)) + "."
-        : "Président, assimilé salarié (CGI, art. 163 quatervicies) : revenus d'activité de l'année précédente supposés égaux ; au moins 10 % du PASS 2025, " + a(R.taux(pass, T.taux)) + "." };
+        : "Président, assimilé salarié (CGI, art. 163 quatervicies) : revenus d'activité de l'année précédente supposés égaux ; au moins 10 % du PASS " + (BA.annee - 1) + ", " + a(R.taux(pass, T.taux)) + "." };
     },
     perDeductible: function (s) {
       var P = s.per;
@@ -1358,6 +1365,7 @@ body.sans-defilement { overflow: hidden; }
     return Object.assign({ pistes: pistes, bareme: BA.ir, impot: R.impotDetail(s.imposable, p.parts, p.couple) }, dernier);
   };   // classeur Excel (excel-methodes.js)
   function calcule() {
+    var estimation = R.choisitAnnee($("annee").value);
     var v = {};
     ids.forEach(function (id) { v[id] = $(id).value.trim(); });
     var vise = v.question === "vise", mensuel = M.centimes(v.cible);
@@ -1379,7 +1387,7 @@ body.sans-defilement { overflow: hidden; }
     $("tauxAT").closest(".champ").hidden = formes.indexOf("sas") < 0;
     $("prevoyance").closest(".champ").hidden = formes.indexOf("sas") < 0;
 
-    var alertes = [], blocage = "";
+    var alertes = estimation ? [estimation] : [], blocage = "";
     if (v.enveloppe === "") blocage = "Renseignez la somme consacrée au dirigeant.";
     else if (!bon.enveloppe) blocage = "La somme consacrée au dirigeant doit être un nombre positif, par exemple 80000,00.";
     else if (!bon.cible) blocage = "Renseignez le revenu net visé par mois, par exemple 3000,00.";
@@ -1484,7 +1492,7 @@ body.sans-defilement { overflow: hidden; }
              (formes.indexOf("sarl") >= 0 ? ", cotisations sur les dividendes au-delà du seuil de 10 % prises en charge par la société" : "") +
              (formes.indexOf("sas") >= 0 ? ", " + (p.prevoyance ? "avec" : "sans") + " prévoyance des cadres pour le président" : "") +
              (p.cible ? ", réserve évaluée nette d'impôt et de prélèvements comme si elle était distribuée cette année" : "") +
-             ", cotisations au barème " + BA.annee + " (" + formes.map(function (f) {
+             ", cotisations au barème " + BA.annee + (estimation ? ", estimation" : "") + " (" + formes.map(function (f) {
                return f === "sarl" ? "artisan ou commerçant pour le gérant de SARL" : "cadre sans assurance chômage pour le président de SAS, accidents du travail à " + pct(p.tauxAccidents);
              }).join(", ") + "). " +
              "Scénario retenu : " + detail(retenu) + " " +
@@ -1580,7 +1588,7 @@ body.sans-defilement { overflow: hidden; }
      .ligne("Versement PER annuel", euro(p.per))
      .ligne("Imposition des dividendes", p.imposition === "mieux" ? "La plus favorable du forfait et du barème" : (p.imposition === "bareme" ? "Barème progressif" : "Forfait de " + pct(BA.dividendes.pfu)))
      .ligne("Impôt sur les sociétés", p.isReduit ? "15 % jusqu'à 42 500 €, puis 25 %" : "25 %")
-     .ligne("Cotisations", "Barème " + BA.annee + (d.formes.indexOf("sas") >= 0 ? ", accidents du travail " + pct(p.tauxAccidents) + ", " + (p.prevoyance ? "avec" : "sans") + " prévoyance des cadres" : ""));
+     .ligne("Année", BA.annee + (BA.annee > 2026 ? ", estimation : impôt, taux de cotisations et points de 2026" : " : impôt sur les revenus de 2026")).ligne("Cotisations", "Barème " + BA.annee + (d.formes.indexOf("sas") >= 0 ? ", accidents du travail " + pct(p.tauxAccidents) + ", " + (p.prevoyance ? "avec" : "sans") + " prévoyance des cadres" : ""));
     if (d.formes.indexOf("sarl") >= 0) f.ligne("Cotisations sur dividendes au-delà de 10 %", "Prises en charge par la société");
     f.section("Trois scénarios" + (d.formes.length > 1 ? " par forme" : ""));
     // Libellés raccourcis : la colonne du PDF est plus étroite que celle de l'écran.

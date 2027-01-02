@@ -673,6 +673,13 @@
   });
 
   var dernier = null;
+  // Résultat collé sous la barre quand le tableau 06 sort de l'écran.
+  window.resultatAColler = function () {
+    if (!dernier) return null;
+    return { cadre: $("comparaison").lastElementChild, titre: "Résultat net", valeurs: REGIMES.map(function (R) {
+      return { nom: { exo: "Exonération", marge: "TVA sur marge", total: "TVA sur le prix total" }[R.cle], valeur: M.affiche(dernier.scen[R.cle].net) + " €", ici: R.cle === dernier.meilleur };
+    }) };
+  };
   window.donneesExcel = function () { return dernier; };   // classeur Excel (excel-methodes.js)
   function calcule() {
     proposeQp();

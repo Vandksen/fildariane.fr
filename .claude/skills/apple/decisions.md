@@ -85,3 +85,15 @@ Une ligne par proposition montrée à Simon. Il sert à ne pas reproposer ce qui
 | 31/12/2026 | nouvel outil | 152 | Présentation des comptes : format BNC (recettes encaissées, déclaration) | accepté | — | publié (1.260.0, n° 52 des slides) |
 | 31/12/2026 | nouvel outil | 153 | Présentation des comptes : format SCI (loyers, emprunt, part de chaque associé) | accepté | — | publié (1.260.0, n° 53 des slides) |
 | 31/12/2026 | `tableau-flux-tresorerie.html` | 154 | Tableau de flux : immobilisation achetée et pas encore payée | accepté | — | publié (1.260.0, n° 54 des slides) |
+| 31/12/2026 | `import-banque.html`, `note-synthese.html`, `plus-values-is.html`, `lmnp.html`, `minotaure.html`, `interets-courus.html` | 11 à 17 | Corrections : sept montants ou contrôles faux | accepté | — | publié (1.263.0) |
+| 31/12/2026 | `juridique-annuel.html`, `transmission.html` | 21 à 23 | Corrections : écriture de la SCI, année à deux chiffres, cession dans le résultat | accepté | — | publié (1.263.0) |
+| 31/12/2026 | `tva-avantages-nature.html`, `remuneration-dirigeant.html` | 24 et 25 | Corrections après lecture du texte officiel | accepté | — | publié (1.263.0) |
+| 31/12/2026 | tout le site | 31 à 34 | Corrections groupées : textes dépassés, règles, contrôles, affichage | accepté | — | publié (1.263.0) |
+| 31/12/2026 | tout le site | 41 | La société ne se tape qu'une fois | accepté | — | publié (1.263.0) |
+| 31/12/2026 | tout le site | 42 | L'exemple ne se mélange plus au vrai dossier | accepté | — | publié (1.263.0) |
+| 31/12/2026 | tout le site | 43 | L'outil dit quand le travail n'est pas sauvegardé | accepté | — | publié (1.263.0) |
+| 31/12/2026 | `import-banque.html` | 51 | L'import de banque se prouve par les soldes | accepté | — | publié (1.263.0) |
+| 31/12/2026 | tout le site | 52 | Chaque barème connaît sa date de fin | accepté | — | publié (1.263.0) |
+| 31/12/2026 | tout le site | 53 | Une ligne retirée par erreur se récupère | accepté | — | publié (1.263.0) |
+| 31/12/2026 | tout le site | 61 | Le résultat reste en vue pendant la saisie | accepté | — | publié (1.263.0) |
+| 31/12/2026 | tout le site | 62 | L'outil s'ouvre sur le travail : une seule barre | accepté | — | publié (1.263.0) |

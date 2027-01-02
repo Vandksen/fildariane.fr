@@ -266,10 +266,19 @@
   R["tva-avantages-nature"] = function (d, c) {
     var x = classeur(c, { titre: "TVA sur avantages en nature" + (d.date ? " " + d.date.a : ""), onglet: "TVA avantages nature", fichier: ["TVA avantages nature", d.date ? d.date.a : "", d.dossier], dossier: d.dossier,
       question: "Quelle TVA l'entreprise doit-elle sur la nourriture fournie au personnel ?", reponse: "tva", reponseNom: "TVA à comptabiliser" });
-    x.donnee("montant", "Avantages en nature nourriture, TTC", d.montant, "eur", "Livre de paie de la période").donnee("part", "Part taxée à 5,5 %", d.part, "pct", "Estimée d'après les achats de l'entreprise").donnee("t1", "Taux réduit", 550, "pct", "Produits alimentaires").donnee("t2", "Taux normal", 2000, "pct", "Autres produits");
+    if (d.ht) {
+      x.donnee("montant", "Avantages en nature nourriture, HT", d.montant, "eur", "Bulletins de paie de la période").donnee("part", "Part taxée à 5,5 %", d.part, "pct", "Estimée d'après les achats de l'entreprise").donnee("t1", "Taux réduit", 550, "pct", "Produits alimentaires").donnee("t2", "Taux normal", 2000, "pct", "Autres produits");
+      x.etape("Comment répartir le montant entre les deux taux ?", "Les repas mêlent des produits taxés à 5,5 % et à 20 %. On partage le montant selon la part de chacun dans les achats.", "ht55")
+        .calcul("ht55", "Part à 5,5 %, HT", "ROUND({montant}*{part},2)", d.p55).calcul("ht20", "Part à 20 %, HT", "{montant}-{ht55}", d.p20)
+        .etape("Quelle TVA sur chaque part ?", "La valeur retenue en paie est hors taxes : on applique directement le taux.", "tva")
+        .calcul("tva55", "TVA à 5,5 %", "ROUND({ht55}*{t1},2)", d.tva55).calcul("tva20", "TVA à 20 %", "ROUND({ht20}*{t2},2)", d.tva20)
+        .resultat("tva", "= TVA à comptabiliser", "{tva55}+{tva20}", d.tva);
+      return finit(x, c, [["tva", d.tva]], []);
+    }
+    x.donnee("montant", "Avantages en nature nourriture, TTC", d.montant, "eur", "Coût réel des repas de la période").donnee("part", "Part taxée à 5,5 %", d.part, "pct", "Estimée d'après les achats de l'entreprise").donnee("t1", "Taux réduit", 550, "pct", "Produits alimentaires").donnee("t2", "Taux normal", 2000, "pct", "Autres produits");
     x.etape("Comment répartir le montant entre les deux taux ?", "Les repas mêlent des produits taxés à 5,5 % et à 20 %. On partage le montant selon la part de chacun dans les achats.", "ttc55")
       .calcul("ttc55", "Part à 5,5 %, TTC", "ROUND({montant}*{part},2)", d.ttc55).calcul("ttc20", "Part à 20 %, TTC", "{montant}-{ttc55}", d.ttc20)
-      .etape("Quelle TVA contient chaque part ?", "Le montant de la paie est TTC. On revient d'abord au HT, puis on applique le taux.", "tva")
+      .etape("Quelle TVA contient chaque part ?", "Le coût réel est TTC. On revient d'abord au HT, puis on applique le taux.", "tva")
       .calcul("ht55", "HT de la part à 5,5 %", "{ttc55}/(1+{t1})", d.ttc55 / 1.055, "eur", "{ttc55} ÷ 1,055").calcul("tva55", "TVA à 5,5 %", "ROUND({ht55}*{t1},2)", d.tva55)
       .calcul("ht20", "HT de la part à 20 %", "{ttc20}/(1+{t2})", d.ttc20 / 1.2, "eur", "{ttc20} ÷ 1,20").calcul("tva20", "TVA à 20 %", "ROUND({ht20}*{t2},2)", d.tva20)
       .resultat("tva", "= TVA à comptabiliser", "{tva55}+{tva20}", d.tva);
@@ -651,6 +660,7 @@
     x.etape("L'argent entre-t-il ou sort-il ?", "Le relevé est écrit du point de vue de la banque. En comptabilité, le sens s'inverse : une entrée d'argent va au débit du compte de banque, une sortie au crédit.", O.length + (O.length > 1 ? " opérations" : " opération"))
       .etape("Quelle est la contrepartie ?", "Chaque mouvement a une raison : client, fournisseur, impôt… Quand elle n'est pas connue, l'opération attend sur un compte d'attente.", d.nbDefaut + " en attente")
       .etape("Le compte de banque est-il juste ?", "La variation calculée doit égaler l'écart entre le solde de fin et le solde de début du relevé.", "var").calcul("e", "Total des entrées", "{o.entree.total}", e, "eur", "Somme de la colonne « Entrée »").calcul("s", "− Total des sorties", "{o.sortie.total}", s, "eur", "Somme de la colonne « Sortie »").resultat("var", "= Variation du compte", "{e}-{s}", e - s);
+    if (d.soldes) x.etape("Le relevé est-il complet ?", "Solde de départ + entrées − sorties doit redonner le solde du relevé. Un écart signale une ligne oubliée ou un sens inversé.", "ecartSolde").donnee("depart", "Solde de départ", d.soldes.depart, "eur", "Relevé de banque").donnee("fin", "Solde du relevé", d.soldes.releve, "eur", "Relevé de banque").calcul("calcule", "Solde calculé", "{depart}+{var}", d.soldes.calcule, "eur", "Départ + variation").resultat("ecartSolde", "Écart avec le relevé", "{calcule}-{fin}", d.soldes.ecart, "eur", d.soldes.ecart ? "À expliquer avant import" : "Les soldes concordent");
     return x.ecritures(c.ecritures, function (y, i) { var k = Math.floor(i / 2) + 1, a = "{o.entree." + k + "}", b = "{o.sortie." + k + "}"; return i % 2 ? { debit: b, credit: a } : { debit: a, credit: b }; }).attention(c.alertes);
   };
 

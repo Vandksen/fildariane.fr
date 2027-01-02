@@ -63,6 +63,7 @@
   .pv-refs li { margin: 4px 0; }
   #secteurs td.droite { white-space: nowrap; }
   #secteurs tr.titre td { font-weight: 700; padding-top: 14px; }
+  .pv-exemple td:not(.c-pv) :is(input, select), .pv-exemple td:not(.c-pv) { color: var(--muted); font-style: italic; }
 </style>
 </head>
 <body>
@@ -365,6 +366,9 @@
     dessineLignes(); calcule();
   });
 
+  // Une ligne d'exemple restée telle quelle ne compte plus dès qu'une cession du dossier est saisie ou retouchée.
+  function estExemple(l) { return EXEMPLE.some(function (e) { return Object.keys(e).every(function (k) { return l[k] === e[k]; }) && !l.brut && !l.amort; }); }
+
   // ---------- Calcul ----------
   function ligneSecteur(corps, libelle, valeur, piste, fort) {
     var tr = document.createElement("tr"), th = document.createElement("td"), td = document.createElement("td");
@@ -391,6 +395,7 @@
 
     // Chaque cession : plus ou moins-value, durée de détention, secteur.
     var ventileMal = [], comptesFaux = [], immobilise = false;
+    var melange = lignes.some(function (l) { return !estExemple(l) && [l.lib, l.acq, l.ces, l.prix, l.vnc].some(function (x) { return String(x || "").trim(); }); }), ecartees = 0;
     var S = { ct: [], zero: [], t19: [], t15: [] }, completes = 0, sansPrix = [], branche = [], cessionsFaites = [];
     lignes.forEach(function (l, i) {
       var rang = rangs[i] || {}, W = ventilation(l), tr = rang.tr;
@@ -418,6 +423,9 @@
       }
       if (!cellule) return;
       cellule.textContent = "";
+      var horsCompte = melange && estExemple(l);
+      tr.classList.toggle("pv-exemple", horsCompte);
+      if (horsCompte) { ecartees++; cellule.innerHTML = '<span class="pv-regime">Exemple, non compté</span>'; return; }
       // Prix laissé vide : ligne incomplète. Un prix de 0 se saisit (mise au rebut).
       var prixVide = !String(l.prix || "").trim();
       if (prixVide && (l.lib || l.acq || l.ces || l.vnc)) sansPrix.push(l.lib || "Ligne " + (i + 1));
@@ -444,6 +452,7 @@
       var r = document.createElement("span"); r.className = "pv-regime"; r.textContent = regime + " · " + c.duree; cellule.appendChild(r);
     });
 
+    if (ecartees) alertes.push((ecartees > 1 ? ecartees + " lignes d'exemple ne sont pas comptées" : "Une ligne d'exemple n'est pas comptée") + " : ni impôt, ni écriture, ni justificatif. Retirez-" + (ecartees > 1 ? "les" : "la") + " du tableau ou remplacez-" + (ecartees > 1 ? "les" : "la") + ".");
     var somme = function (l) { return l.reduce(function (s, c) { return s + c.pv; }, 0); };
     var brutPositif = function (l) { return l.reduce(function (s, c) { return s + Math.max(0, c.pv); }, 0); };
     var suite = function (l, titre, total) {

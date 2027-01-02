@@ -439,6 +439,13 @@ input:has(+ .effacer-recherche)::-webkit-search-cancel-button { display: none; }
   background: var(--voile-attention); color: var(--attention-texte); border: 1px solid var(--trait-attention);
 }
 .pastille-exemple[hidden] { display: none; }
+/* Saisie commencée : les champs qui portent encore l'exemple se colorent et se comptent, à côté de « Vider ». */
+.saisie-champ.champ-exemple, #contenu input.champ-exemple, #contenu textarea.champ-exemple { background: var(--voile-attention); border-color: var(--trait-attention); }
+.reste-exemple { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; min-height: 30px; padding: 3px 11px 3px 8px; border-radius: var(--rayon-pilule); cursor: pointer;
+  font: 500 13px/1.3 var(--sans); background: var(--voile-attention); color: var(--attention-texte); border: 1px solid var(--trait-attention); }
+.reste-exemple[hidden] { display: none; }
+.reste-exemple:hover { border-color: currentColor; }
+@media print { .reste-exemple { display: none; } }
 .carte .pastille-pro { font-size: 10px; }   /* sinon « .carte span » l'agrandit */
 /* Outil PRO verrouillé (compte.js, verrouPro) : l'outil reste visible, flouté et hors d'atteinte,
    derrière le cadre de connexion. */
@@ -2463,6 +2470,42 @@ html.compta-ouverte [data-sans-compta], html:not(.compta-ouverte) [data-avec-com
   .compta-actions button { min-height: 40px; padding: 0 6px 0 0; }
 }
 @media print { .compta-ici { display: none; } }
+.compta-ici.echeance { border-color: var(--trait-attention); background: var(--voile-attention); color: var(--attention-texte); }
+.compta-ici.echeance svg { color: inherit; }
+/* Thème sombre : boutons secondaires et contours lisibles (1.263.0). */
+html.theme-sombre { --trait-bleu: color-mix(in srgb, var(--blue-texte) 60%, transparent); }
+:where(html.theme-sombre) .btn.ghost:not(:hover, .copie-faite) { background: color-mix(in srgb, var(--blue-texte) 9%, transparent); }
+/* Barre unique (barrePage, aidePage dans commun.js). */
+@media not all and (min-width: 821px) { #aide-mode, #ouvre-aide { display: none; } }
+.aide-page, .liste-aide { display: contents; }
+@media screen and (min-width: 821px) {
+  html.barre-unique main > .conteneur > :is(h1, .eyebrow) { position: absolute; width: 1px; height: 1px; margin: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  html.barre-unique main > .conteneur > :is(.lead, .mode-emploi), html.barre-unique .premiers-pas { display: none; }
+  html.barre-unique .barre-page + .conteneur { padding-top: 20px; }
+  html.barre-unique main > .conteneur > .grille { margin-top: 0; }
+  html.barre-unique .barre-page-titre { font-size: 16px; }
+  html.barre-unique .aide-page { display: block; position: relative; }
+  html.barre-unique #ouvre-aide { display: inline-flex; align-items: center; justify-content: center; width: 34px; height: 34px; padding: 0; border: 0; border-radius: var(--rayon-bouton); background: none; color: var(--blue-texte); cursor: pointer; }
+  html.barre-unique #ouvre-aide:hover, html.barre-unique .aide-page.ouvert #ouvre-aide { background: var(--chip); }
+  html.barre-unique .liste-aide { display: none; position: absolute; z-index: 30; top: calc(100% + 9px); right: 0; width: 230px; padding: 6px; border: 1px solid var(--line); border-radius: var(--rayon-m); background: var(--paper); box-shadow: var(--ombre-cadre); }
+  html.barre-unique .aide-page.ouvert .liste-aide { display: block; }
+  html.barre-unique:has(#compta-ici.posee) #resumeDepot:not(:has(#rappelCds:not([hidden]))) { display: none; }   /* Navigateur : une seule ligne dit quel fichier est lu */
+  html.barre-unique .barre-page #liste-aide button { display: flex; align-items: center; justify-content: flex-start; gap: 10px; width: 100%; height: 36px; padding: 0 10px; border: 0; border-radius: 7px; background: none; color: var(--ink); font: 500 14px var(--sans); text-align: left; cursor: pointer; }
+  html.barre-unique .barre-page #liste-aide button[hidden] { display: none; }
+  html.barre-unique .barre-page #liste-aide button:is(:hover, :focus-visible) { background: var(--chip); }
+  html.barre-unique .barre-page #liste-aide .texte { display: inline; }
+}
+/* Résultat collé (resultatColle dans commun.js). */
+#resultat-colle { display: none; }
+@media screen and (min-width: 1100px) {
+  #resultat-colle:not([hidden]) { display: flex; position: fixed; z-index: 19; align-items: center; gap: 26px; box-sizing: border-box; min-height: 56px; padding: 6px 22px; border: 1px solid var(--line); border-top: 0; border-radius: 0 0 10px 10px;
+    background: var(--paper); box-shadow: var(--ombre-cadre); color: var(--muted); font: 400 12px/1.3 var(--sans); text-align: left; cursor: pointer; }
+  #resultat-colle .rc-titre { margin-right: auto; font-size: 13px; font-weight: 600; color: var(--ink); }
+  #resultat-colle .rc-valeur { display: flex; flex-direction: column; white-space: nowrap; }
+  #resultat-colle b { font-size: 18px; font-weight: 500; letter-spacing: -.01em; color: var(--ink); font-variant-numeric: tabular-nums; }
+  #resultat-colle .ici b { color: var(--blue-texte); }
+  body:is(.pcg-ouvert, .aide-ouverte):not(.pcg-pousse, .aide-pousse) #resultat-colle { display: none; }
+}
 @media (prefers-reduced-motion: reduce) { .compta.anime { animation: none; } }
 /* Voile « Déposer pour ouvrir » : un fichier survole la page */
 .voile-depot { position: fixed; z-index: 80; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--cream) 72%, transparent); pointer-events: none; }

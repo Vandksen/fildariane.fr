@@ -469,6 +469,8 @@
     // d'exploitation (cases GH et GI de la 2052), mais dans le résultat courant.
     var commun = -S("755", "655");
     r.rex = -S("70", "71", "72", "73", "74", "75", "781", "791") - S("60", "61", "62", "63", "64", "65", "681") - commun;
+    // Cessions d'immobilisations (757 − 657) : dans le résultat d'exploitation depuis le règlement ANC 2022-06, mais ponctuelles.
+    r.cessions = -S("757", "657");
     r.rf = -S("76", "786", "796") - S("66", "686");
     r.rcai = r.rex + commun + r.rf;
     r.rexc = -S("77", "787", "797") - S("67", "687");

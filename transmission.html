@@ -365,7 +365,7 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
           </table>
         </div>
         <p class="sous-titre">Émoluments proportionnels du notaire (acte de donation, HT)</p>
-        <p class="aide-bloc">Taux de la donation entre vifs acceptée, par tranche de l'assiette (code de commerce, art. A444-67) ; l'assiette est la valeur en pleine propriété, même avec réserve d'usufruit. Le tarif de 2020 a été prorogé jusqu'au 29 février 2026 : vérifiez sur Légifrance le tarif en vigueur à la date de l'acte. Les taux restent modifiables.</p>
+        <p class="aide-bloc">Taux de la donation entre vifs acceptée, par tranche de l'assiette (code de commerce, art. A444-67) ; l'assiette est la valeur en pleine propriété, même avec réserve d'usufruit. Tarif en vigueur depuis le 1er mars 2026, pour la période qui va jusqu'au 29 février 2028 (arrêté du 25 février 2026) : vérifiez-le sur Légifrance à la date de l'acte. Les taux restent modifiables.</p>
         <div class="bareme-emoluments parametres">
           <div><label for="emol1">Jusqu'à 6 500 €</label><input id="emol1" data-pas="0.1" class="droite" type="text" inputmode="decimal" value="4,837"></div>
           <div><label for="emol2">6 500 à 17 000 €</label><input id="emol2" data-pas="0.1" class="droite" type="text" inputmode="decimal" value="1,995"></div>
@@ -1245,6 +1245,12 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
       if (exM.some(function (e) { return present(e.loyerReel) !== present(e.loyerMarche); })) alertes.push(nom + " : retraitement du loyer saisi à moitié sur un exercice (loyer payé ou loyer de marché manquant). Le montant absent compte pour zéro.");
       if (exM.some(function (e) { return present(e.cbRedev) !== present(e.cbAmort); })) alertes.push(nom + " : retraitement du crédit-bail saisi à moitié sur un exercice (redevances ou amortissement théorique manquant). Le montant absent compte pour zéro.");
       var parMultiple = s.methode !== "ca";
+      // Cession d'immobilisation reprise de la comptabilité : elle gonfle (ou creuse) le REX auquel le multiple s'applique.
+      s.exercices.forEach(function (x) {
+        if (!x.cessions || ["rex", "moyenne"].indexOf(s.methode) === -1 || !plein(x.v.rex)) return;
+        var c = valeur(x.cessions, 0);
+        alertes.push(nom + " : le résultat d'exploitation au " + x.date.split("-").reverse().join("/") + " comprend " + euros(c) + " de résultat sur cessions d'immobilisations (comptes 757 et 657), " + (c > 0 ? "un gain ponctuel" : "une perte ponctuelle") + ". Retirez-" + (c > 0 ? "le" : "la") + " du résultat d'exploitation repris si " + (c > 0 ? "il" : "elle") + " ne se reproduira pas.");
+      });
       if (r.detteNette === null) alertes.push(nom + " : " + [r.dettesFin.valeur === null ? "dettes financières" : "", r.treso.valeur === null ? "trésorerie nette" : ""].filter(Boolean).join(" et ") +
         " non renseignée" + (r.dettesFin.valeur === null ? "s" : "") + ", les approches par l'EBE et le REX ne sont pas calculées. Saisissez 0 s'il n'y en a pas.");
       if (parMultiple && r.provisions.valeur) alertes.push(nom + " : provisions pour risques et charges (comptes 15) de " + euros(r.provisions.valeur) + ", non déduites de la valeur par l'EBE et le REX. Si elles correspondent à une sortie d'argent probable, ajoutez-les aux dettes financières.");
@@ -1829,7 +1835,8 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
           if (ag[r.cle] !== null && ag[r.cle] !== undefined) x.v[r.cle] = entier(ag[r.cle]);
           else if (nonLues && nonLues.indexOf(r.cle) !== -1) x.v[r.cle] = "";
         });
-        delete x.ebes;
+        delete x.ebes; delete x.cessions;
+        if (ag.cessions && entier(ag.cessions)) x.cessions = entier(ag.cessions);
         var eb = ebes747(ag);
         if (eb) { x.ebes = eb; x.v.ebe = s.ebe747 ? eb.avec : eb.hors; }
         if (date) x.date = date;
@@ -1888,7 +1895,7 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
             var comptes = b.comptes.filter(function (x) { return x.solde; }).map(function (x) { return { compte: x.compte, intitule: x.libelle, n: x.solde / 100, p: null }; });
             var ag = T.agregats(comptes, "n"), v = {};
             if (ag) CLES.forEach(function (k) { var m = entier(ag[k]); if (m !== null) v[k] = m; });
-            return { fin: f.exercices[i].fin, date: versDate(f.exercices[i].fin), comptes: comptes, ecart: b.comptes.reduce(function (t, x) { return t + x.solde; }, 0) / 100, ag: ag, v: v, ebes: ebes747(ag) };
+            return { fin: f.exercices[i].fin, date: versDate(f.exercices[i].fin), comptes: comptes, ecart: b.comptes.reduce(function (t, x) { return t + x.solde; }, 0) / 100, ag: ag, v: v, ebes: ebes747(ag), cessions: entier(ag.cessions || 0) || undefined };
           }) };
       });
     }).catch(function (e) {
@@ -1951,6 +1958,8 @@ dialog.fenetre.import { width: min(860px, calc(100vw - 32px)); }
       neufs[col] = { date: date, poids: s.exercices[col].poids, v: v };
       var eb = e ? e.ebes : x && x.ebes;
       if (eb) neufs[col].ebes = eb;
+      var ces = e ? e.cessions : x && x.cessions;
+      if (ces) neufs[col].cessions = ces;
     })(R.exercices[NB_EX - 1 - col]);
     s.exercices.forEach(function (x) {
       if (x.date && neufs.some(function (n) { return n.date === x.date; })) return;

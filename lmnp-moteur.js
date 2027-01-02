@@ -112,9 +112,9 @@
   }
 
   // ---------- Loi de finances pour 2027 : règles préparées ----------
-  // Adoptée définitivement le 18/12/2026 (texte n° 413), Conseil constitutionnel saisi le 21/12/2026 (n° 2026-919 DC),
-  // non promulguée au 29/12/2026. Texte définitif non lu : les valeurs ci-dessous viennent de sources secondaires.
-  // À la publication au Journal officiel : vérifier chaque valeur et chaque hypothèse, puis appliquer les règles aux
+  // Publiée au Journal officiel du 31/12/2026, art. 17 (CGI, art. 39 C). Taux, plafonds, stock et fin du report relus le 01/01/2027
+  // dans la décision du Conseil constitutionnel n° 2026-919 DC du 30/12/2026, points 97 et 98. Texte de la loi non lu.
+  // Avant d'appliquer les règles : vérifier chaque valeur et chaque hypothèse, puis appliquer les règles aux
   // exercices clos à compter de « depuis » (calcule() reste la règle des exercices antérieurs) et passer enVigueur à true.
   var REFORME = {
     enVigueur: false,

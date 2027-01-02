@@ -770,7 +770,9 @@
       if (/^sas/.test(f.cle) && jours < 0) l.push(["bloquant", "Convocation", "date des convocations postérieure à l'assemblée."]);
     }
     if (f.cle === "sarlu") l.push(["info", "Associé unique gérant", "s'il est seul gérant, le dépôt des comptes au greffe vaut approbation : le registre des décisions mentionne ce dépôt (article L. 223-31)."]);
-    if (r.associes.some(function (o) { return o.cloture < 0; })) l.push(["alerte", "Comptes courants", "compte courant débiteur à la clôture : avance interdite à un associé personne physique dirigeant d'une SARL ou d'une SA (articles L. 223-21 et L. 225-43)."]);
+    if (r.associes.some(function (o) { return o.cloture < 0; })) l.push(["alerte", "Comptes courants", "compte courant débiteur à la clôture : " + (f.civile ? "la loi ne l'interdit pas dans une société civile, mais l'avance doit être remboursée, avec intérêts ; vérifiez les statuts et l'intérêt de la société."
+      : /^sas/.test(f.cle) ? "avance interdite au président et aux dirigeants personnes physiques (articles L. 227-12 et L. 225-43 du Code de commerce)."
+      : "avance interdite aux gérants et aux associés personnes physiques (article L. 223-21 du Code de commerce).")]);
     if (r.totalCP && r.capital && r.parts === 0) l.push(["alerte", "Associés", "nombre de titres à saisir pour répartir les dividendes et compléter le procès-verbal."]);
     var invalides = Array.prototype.filter.call(document.querySelectorAll(".ja-montant"), function (i) { return isNaN(M.centimes(i.value)); }).length;
     if (invalides) l.push(["bloquant", "Saisie", invalides + (invalides > 1 ? " montants illisibles (en rouge)." : " montant illisible (en rouge).")]);
@@ -793,10 +795,14 @@
   // Rien n'est proposé à la copie tant qu'un contrôle bloquant échoue.
   function rendEcriture(r, l) {
     var ag = dateAG(), cl = jour("cloture"), comptes = {}, faux = false, alertes = [], blocage = "", liste = [];
+    // Société civile à l'IR : compte courant des associés (455), comme au procès-verbal ; sinon dividendes à payer (457). Un autre compte saisi reste.
+    var aux = !!forme().civile && $("imposition").value !== "is", part = aux ? JM.COMPTE_PART_ASSOCIES : JM.COMPTES_AFFECTATION.dividendes;
+    document.querySelector('label[for="cptDividendes"]').textContent = aux ? "Part des associés" : "Dividendes à payer";
+    if ($("cptDividendes").value.replace(/\s/g, "") === (aux ? JM.COMPTES_AFFECTATION.dividendes : JM.COMPTE_PART_ASSOCIES)) $("cptDividendes").value = part;
     Object.keys(COMPTES).forEach(function (k) {
-      var e = $(COMPTES[k]);
-      e.placeholder = JM.COMPTES_AFFECTATION[k];
-      comptes[k] = e.value.replace(/\s/g, "") || JM.COMPTES_AFFECTATION[k];   // champ vide : compte par défaut
+      var e = $(COMPTES[k]), defaut = k === "dividendes" ? part : JM.COMPTES_AFFECTATION[k];
+      e.placeholder = defaut;
+      comptes[k] = e.value.replace(/\s/g, "") || defaut;   // champ vide : compte par défaut
       var illisible = !/^\d{3,}$/.test(comptes[k]);
       e.classList.toggle("erreur", illisible);
       faux = faux || illisible;
