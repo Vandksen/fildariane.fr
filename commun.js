@@ -13,7 +13,7 @@ window.MiniOutils = (function () {
   // Mettre le MÊME numéro dans version.json : c'est ce petit fichier que les pages ouvertes
   // consultent pour savoir si une nouvelle version est publiée.
   // Ajouter aussi un bloc en tête de versions.html pour décrire ce qui change.
-  var VERSION = "1.277.7";
+  var VERSION = "1.277.8";
 
   // Type de chaque outil (champ « type ») : ce sur quoi il travaille, affiché en étiquette sur
   // sa page et sur sa carte de l'accueil (voir etiquettesType).
@@ -1044,7 +1044,8 @@ window.MiniOutils = (function () {
         return mots.every(function (m) { return contientMot(t, m); });
       }).map(function (o, k) { return { o: o, rang: rangRecherche(mots, simple(o.nom), simple(o.mots || "")), k: k }; })
         .sort(function (x, y) { return x.rang - y.rang || x.k - y.k; }).map(function (x) { return x.o; }).slice(0, 8);
-      // À la suite : les enregistrements de « Mes dossiers », avec un compte connecté.
+      // À la suite : les fiches du wiki avec son accès, puis les enregistrements de « Mes dossiers » avec un compte connecté.
+      trouves = trouves.concat(chercheWiki(mots, 4).map(function (f) { return { fichier: f.adresse, nom: f.titre, dossier: f.sous }; }));
       trouves = trouves.concat(chercheFiches(mots, 5).map(function (f) { return { fichier: f.adresse, nom: f.titre, dossier: f.sous }; }));
       active = 0;
       dessine();
@@ -1067,7 +1068,7 @@ window.MiniOutils = (function () {
     // Le clic sur un résultat ne fait pas perdre le focus au champ : la liste reste ouverte jusqu'au lien.
     liste.addEventListener("mousedown", function (e) { e.preventDefault(); });
     champ.addEventListener("blur", function () { liste.hidden = true; champ.setAttribute("aria-expanded", "false"); });
-    champ.addEventListener("focus", function () { if (champ.value.trim()) cherche(); chargeFiches(function () { if (champ.value.trim() && document.activeElement === champ) cherche(); }); });
+    champ.addEventListener("focus", function () { if (champ.value.trim()) cherche(); var relit = function () { if (champ.value.trim() && document.activeElement === champ) cherche(); }; chargeFiches(relit); chargeWiki(relit); });
   }
 
   // Coupe un paragraphe après sa première phrase : renvoie un paragraphe avec la suite (même classe), ou null.
@@ -1752,6 +1753,8 @@ window.MiniOutils = (function () {
         var titre = simple(b.textContent);
         Array.prototype.forEach.call($("rubrique-" + b.getAttribute("data-cle")).querySelectorAll(".entree"), function (a) {
           var nom = simple(a.querySelector(".lib").textContent), cles = simple(a.getAttribute("data-mots") || "");
+          var fiche = /^wiki\.html#(.+)$/.exec(a.getAttribute("href") || "");
+          if (fiche && fichesWiki.some(function (f) { return f.page === fiche[1]; })) return;   // déjà dans le groupe « Wiki »
           if (cachee(a) || a.id === "entree-installer" || !correspond(mots, titre + " " + nom + " " + cles)) return;
           trouves.push({ entree: a, rang: rangRecherche(mots, nom, cles), ordre: trouves.length });
         });
@@ -1771,6 +1774,11 @@ window.MiniOutils = (function () {
         marqueWiki(copie, copie.getAttribute("href"));
         zone.appendChild(copie);
       });
+      groupeResultats(zone, "Wiki", chercheWiki(mots, 6).map(function (f) {
+        var a = document.createElement("a");
+        a.href = f.adresse;
+        return ligneResultat(a, "livre", f.titre, f.sous);
+      }));
       groupeResultats(zone, "Mes dossiers", chercheFiches(mots, 8).map(function (f) {
         var a = document.createElement("a");
         a.href = f.adresse;
@@ -1820,7 +1828,11 @@ window.MiniOutils = (function () {
     var vide = function () { champ.value = ""; filtre(); croix(); };
     champ.addEventListener("input", function () { filtre(); croix(); });
     // Liste refermée entre-temps (menu replié, clic ailleurs) : l'arrivée des dossiers ne la rouvre pas.
-    champ.addEventListener("focus", function () { chargeFiches(function () { if (champ.value && !$("resultats-bandeau").hidden) filtre(); }); });
+    champ.addEventListener("focus", function () {
+      var relit = function () { if (champ.value && !$("resultats-bandeau").hidden) filtre(); };
+      chargeFiches(relit);
+      if (petit.matches) chargeWiki(relit);
+    });
     champ.addEventListener("focus", function () { if (enBandeau()) filtre(); });   // bandeau : retrouve les résultats refermés
     effacer.addEventListener("click", function () { vide(); champ.focus(); });
     champ.addEventListener("keydown", function (e) {
@@ -1950,10 +1962,16 @@ window.MiniOutils = (function () {
       var cmd = commandes(mots).concat(tape.length < 2 ? [] : reglages().filter(function (c) { return correspond(mots, simple(c.titre + " " + c.mots)); }));
       var nommee = function (c) { return simple(c.titre).indexOf(tape) === 0 || simple(c.onglet || "") === tape; };
       ajouteLignes("Commandes", "commande", cmd.filter(nommee));
-      ajouteLignes("Outils et pages", "tableau", entreesTrouvees(mots).slice(0, 7).map(function (t) {
+      // Le wiki passe devant les outils quand une fiche répond mieux qu'eux (« soci » : Sociétés civiles immobilières).
+      var outilsTrouves = entreesTrouvees(mots), wiki = chercheWiki(mots, 6), ajouteWiki = function () {
+        ajouteLignes("Wiki", "livre", wiki.map(function (f) { return { titre: f.titre, sous: f.sous, lien: f.adresse }; }));
+      }, wikiDevant = wiki.length && (!outilsTrouves.length || wiki[0].rang < outilsTrouves[0].rang);
+      if (wikiDevant) ajouteWiki();
+      ajouteLignes("Outils et pages", "tableau", outilsTrouves.slice(0, 7).map(function (t) {
         var g = t.entree.closest(".groupe"), r = g && nav.querySelector('.rubrique[aria-controls="' + g.id + '"]');
         return { titre: t.entree.querySelector(".lib").textContent.trim(), sous: r ? r.textContent.trim() : "", lien: t.entree.getAttribute("href") || "", cible: t.entree.getAttribute("target"), faire: function () { t.entree.click(); } };
       }));
+      if (!wikiDevant) ajouteWiki();
       ajouteLignes("Enregistrements", "dossier", chercheFiches(mots, 6).map(fiche));
       ajouteLignes("Autres commandes", "commande", cmd.filter(function (c) { return !nommee(c); }));
       return l;
@@ -2014,12 +2032,13 @@ window.MiniOutils = (function () {
         palette.addEventListener("click", function (e) { if (e.target === palette) palette.close(); });
       }
       var c = palette.querySelector("input");
-      c.placeholder = compteConnecte() ? "Client, outil ou commande" : "Outil ou commande";
+      c.placeholder = compteConnecte() ? accesWiki() ? "Client, outil, commande ou fiche du wiki" : "Client, outil ou commande" : "Outil ou commande";
       c.value = texte || "";
       if (!palette.open) palette.showModal();
       c.focus(); c.setSelectionRange(c.value.length, c.value.length);
       peintPalette();
-      chargeFiches(function () { if (palette.open) peintPalette(true); });
+      var relit = function () { if (palette.open) peintPalette(true); };
+      chargeFiches(relit); chargeWiki(relit);
     };
     // Ordinateur : le champ du menu ouvre cette fenêtre. Sur téléphone, il garde ses résultats sous lui.
     champ.addEventListener("click", function () { if (!petit.matches) versPalette(champ.value); });
@@ -6541,6 +6560,55 @@ window.MiniOutils = (function () {
       var nom = simple(f.nom), tout = nom + " " + simple(f.outil);
       return mots.some(function (m) { return nom.indexOf(m) !== -1; }) && mots.every(function (m) { return tout.indexOf(m) !== -1; });
     }).slice(0, max);
+  }
+
+  // Fiches du wiki, pour les mêmes recherches : l'index « donnees-recherche » (titres et textes des sections) est lu dans la table
+  // protégée, seulement avec l'accès « wiki », une fois par page et à l'ouverture de la recherche. Il reste en mémoire : jamais écrit
+  // sur le poste. La base refait le contrôle : sans accès, elle ne rend rien.
+  var fichesWiki = [], wikiDe = "";
+  function accesWiki() {
+    var s = compteConnecte();
+    return s && !s.bloque && (s.admin === true || (s.outils || []).indexOf("wiki") !== -1) ? s.id || s.email : "";
+  }
+  function texteCherche(t) { return String(t).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[\u2018\u2019]/g, "'"); }
+  function chargeWiki(fait) {
+    var qui = accesWiki();
+    if (!qui) { fichesWiki = []; wikiDe = ""; return; }
+    if (wikiDe === qui) return;   // déjà lu, ou en cours
+    wikiDe = qui; fichesWiki = [];
+    var lit = function () {
+      window.MiniCompte.pageWiki("donnees-recherche").then(function (t) {
+        if (accesWiki() !== qui) return;
+        var z = document.createElement("textarea"), clair = function (x) { z.innerHTML = x || ""; return z.value; };   // « &amp; » des titres
+        fichesWiki = JSON.parse(t).map(function (f) {
+          return { page: f.p, titre: clair(f.t), rubrique: clair(f.r), nom: texteCherche(clair(f.t)), cles: texteCherche(clair(f.r)),
+                   sections: (f.s || []).map(function (s) { var titre = clair(s[1]); return { ancre: s[0], titre: titre, nom: texteCherche(titre), texte: texteCherche(s[2] || "") }; }) };
+        });
+        fait();
+      }).catch(function () { if (wikiDe === qui) wikiDe = ""; });   // hors connexion : nouvel essai à la prochaine ouverture
+    };
+    if (window.MiniCompte) { lit(); return; }
+    var script = document.querySelector('script[src="compte.js"]');
+    if (!script) { script = document.createElement("script"); script.src = "compte.js"; document.head.appendChild(script); }
+    script.addEventListener("load", lit);
+  }
+  // Un résultat par fiche : trouvée par son titre ou sa rubrique, elle s'ouvre en tête ; sinon à sa première section qui a tous
+  // les mots, dans son titre (rang 7) ou dans son texte (rang 8).
+  function chercheWiki(mots, max) {
+    if (!accesWiki() || mots.join("").length < 2) return [];
+    mots = mots.map(texteCherche);
+    var a = function (t) { return mots.every(function (m) { return contientMot(t, m); }); };
+    return fichesWiki.map(function (f, k) {
+      var r = { titre: f.titre, sous: f.rubrique, adresse: "wiki.html#" + f.page, ordre: k };
+      if (a(f.nom + " " + f.cles)) { r.rang = rangRecherche(mots, f.nom, f.cles); return r; }
+      var s = f.sections.filter(function (x) { return a(f.nom + " " + x.nom); })[0], dansTexte = !s;
+      if (!s) s = f.sections.filter(function (x) { return a(f.nom + " " + x.nom + " " + x.texte); })[0];
+      if (!s) return null;
+      r.rang = dansTexte ? 8 : 7;
+      if (s.titre) r.sous = s.titre;
+      if (s.ancre) r.adresse += "~" + s.ancre;
+      return r;
+    }).filter(Boolean).sort(function (x, y) { return x.rang - y.rang || x.ordre - y.ordre; }).slice(0, max);
   }
 
   // ---------- Dossiers récents (1.270.0) ----------
