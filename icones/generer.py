@@ -1,9 +1,5 @@
-"""Depuis 1.151.2, les icônes de l'application sont la silhouette d'Ariane (icones/generer-ariane.js) ;
-ce script ne produit plus que celles des fichiers « .ariane ». Autrefois : génère les icônes PNG de l'application (le « M » du logo en pixels sur fond bleu) et celle
-des fichiers « .ariane ».
-
-À relancer seulement si le dessin change :  python3 icones/generer.py
-Le dessin doit rester identique à PIXELS dans commun.js. Aucune dépendance.
+"""Ancien générateur, gardé pour mémoire : toutes les icônes viennent de icones/generer-ariane.js
+(application depuis 1.151.2, fichiers « .ariane » depuis 1.266.2). Il dessinait le « M » du logo en pixels.
 """
 import os
 import struct
@@ -140,6 +136,6 @@ ici = os.path.dirname(os.path.abspath(__file__))
 # png(os.path.join(ici, "icone-m-180.png"), 180, 6)  # remplacé par generer-ariane.js (1.151.2)
 # Fichier « .ariane » (export des dossiers) : icône montrée par le système quand l'application est installée
 # (file_handlers du manifeste).
-png_fichier(os.path.join(ici, "fichier-ariane-192.png"), 192)
-png_fichier(os.path.join(ici, "fichier-ariane-512.png"), 512)
-print("Icônes générées dans", ici)
+# png_fichier(os.path.join(ici, "fichier-ariane-192.png"), 192)  # remplacé par generer-ariane.js (1.266.2)
+# png_fichier(os.path.join(ici, "fichier-ariane-512.png"), 512)  # remplacé par generer-ariane.js (1.266.2)
+print("Rien à générer ici : voir icones/generer-ariane.js")
